@@ -984,7 +984,7 @@ mod tests {
         let shared = app_state_file(&project).text;
         assert!(shared.contains("final stored = prefs.get('counts') ?? prefs.get('ff_counts');"), "{shared}");
         assert!(shared.contains("prefs.setString('counts', jsonEncode("));
-        project.settings.insert("state.secure_persisted".into(), "true".into());
+        crate::project_setting::state::SECURE_PERSISTED.set(&mut project, true);
         let secure = app_state_file(&project).text;
         assert!(secure.contains("await _secureStorage.read(key: 'counts') ?? await _secureStorage.read(key: 'ff_counts')"));
         assert!(secure.contains("_persistSecure('counts', jsonEncode("));

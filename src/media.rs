@@ -1,5 +1,6 @@
 //! Real project images shared by the library, canvas, preview and Flutter export.
 use crate::{app::*, model::*};
+use crate::project_setting as setting;
 use egui::{
     pos2, vec2, Color32, ColorImage, Context, Painter, Rect, RichText, TextureHandle, Vec2,
 };
@@ -241,7 +242,7 @@ pub fn import_file(source: &Path, directory: &Path) -> Result<String, String> {
 }
 
 pub fn references(project: &Project, source: &str) -> usize {
-    let mut count = project.settings.iter().filter(|(key, value)| key.starts_with("assets.") && value.as_str() == source).count();
+    let mut count = project.settings.iter().filter(|(key, value)| key.starts_with(setting::assets::PREFIX) && value.as_str() == source).count();
     for root in project
         .pages
         .iter()
@@ -262,7 +263,7 @@ pub fn references(project: &Project, source: &str) -> usize {
 /// variable's value, a setting, custom code by the asset's source or exported path).
 pub fn export_sources(project: &Project) -> BTreeSet<String> {
     let all = sources(project);
-    if crate::settings::get(project, "download.unused_assets", "false") == "true" { return all; }
+    if setting::download::UNUSED_ASSETS.on(project) { return all; }
     let mut named = project.clone();
     named.assets.clear();
     let text = serde_json::to_string(&named).unwrap_or_default();
@@ -271,8 +272,8 @@ pub fn export_sources(project: &Project) -> BTreeSet<String> {
 
 pub fn sources(project: &Project) -> BTreeSet<String> {
     let mut sources: BTreeSet<String> = project.assets.iter().cloned().collect();
-    for key in ["assets.launcher_icon", "assets.adaptive_icon", "assets.adaptive_background_image", "assets.splash_image", "assets.splash_dark_image", "assets.loading_image", "assets.error_image", "assets.favicon", "web.social_image"] {
-        if let Some(source) = project.settings.get(key) { sources.insert(source.clone()); }
+    for key in [setting::assets::LAUNCHER_ICON, setting::assets::ADAPTIVE_ICON, setting::assets::ADAPTIVE_BACKGROUND_IMAGE, setting::assets::SPLASH_IMAGE, setting::assets::SPLASH_DARK_IMAGE, setting::assets::LOADING_IMAGE, setting::assets::ERROR_IMAGE, setting::assets::FAVICON, setting::web::SOCIAL_IMAGE] {
+        if let Some(source) = key.raw(project) { sources.insert(source.clone()); }
     }
     for root in project
         .pages
@@ -313,7 +314,7 @@ pub fn sources(project: &Project) -> BTreeSet<String> {
 /// The project's text fonts that google_fonts doesn't have: family → its files, regular then bold (« theme.text_fonts »,
 /// an import's), those on this computer.
 pub fn text_fonts(project: &Project) -> Vec<(String, Vec<String>)> {
-    project.settings.get("theme.text_fonts")
+    setting::theme::TEXT_FONTS.raw(project)
         .and_then(|map| serde_json::from_str::<std::collections::BTreeMap<String, Vec<String>>>(map).ok())
         .map(|m| m.into_iter().filter(|(family, files)| crate::text_engine::fonts::google_family(family).is_none() && !files.is_empty() && files.iter().all(|f| Path::new(f).is_file())).collect())
         .unwrap_or_default()
@@ -321,7 +322,7 @@ pub fn text_fonts(project: &Project) -> Vec<(String, Vec<String>)> {
 
 /// The project's icon fonts: family → file (« theme.icon_fonts », an import's).
 pub fn icon_fonts(project: &Project) -> Vec<(String, String)> {
-    project.settings.get("theme.icon_fonts")
+    setting::theme::ICON_FONTS.raw(project)
         .and_then(|map| serde_json::from_str::<std::collections::BTreeMap<String, String>>(map).ok())
         .map(|m| m.into_iter().filter(|(_, f)| !f.trim().is_empty()).collect()).unwrap_or_default()
 }
@@ -1184,7 +1185,7 @@ mod tests {
         let directory = scratch("all-kinds");
         let mut project = Project::blank("Media");
         // Media no widget uses: exported with Download Unused Project Assets (App Details).
-        project.settings.insert("download.unused_assets".into(), "true".into());
+        setting::download::UNUSED_ASSETS.set(&mut project, true);
         for (filename, bytes, folder) in [
             ("config.json", b"{\"enabled\":true}".as_slice(), "files"),
             ("clip.mp4", b"video-fixture".as_slice(), "videos"),
@@ -1322,7 +1323,7 @@ mod tests {
         drop(encoder);
         let mut p = Project::blank("Formats");
         // Media no widget uses: exported with Download Unused Project Assets (App Details).
-        p.settings.insert("download.unused_assets".into(), "true".into());
+        setting::download::UNUSED_ASSETS.set(&mut p, true);
         p.assets = vec![source.clone(), gif.to_string_lossy().into_owned()];
         for extension in ["jpg", "webp", "bmp"] {
             let path = dir.join(format!("raster.{extension}"));

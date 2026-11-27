@@ -1448,9 +1448,9 @@ mod tests {
         translated.props.spec.insert("radii".into(), "4,8,12,16".into());
         translated.props.padding = [8.0; 4];
         p.pages[0].root.children = vec![plain, icon, focused, themed, bound, translated];
-        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+        crate::project_setting::lang::LIST.set_rows(&mut p, &[vec!["en".into()], vec!["fr".into()]]);
         let source = crate::localization::sources(&p).into_iter().find(|s| s.text == "Réserver").unwrap();
-        crate::settings::set_rows(&mut p, "lang.translations", &[vec![source.key.clone(), "fr".into(), "Réserver (fr)".into()]]);
+        crate::project_setting::lang::TRANSLATIONS.set_rows(&mut p, &[vec![source.key.clone(), "fr".into(), "Réserver (fr)".into()]]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let start = code.find("FullButton(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
@@ -1560,7 +1560,7 @@ mod tests {
         let got = &code[start..end];
         let component_code = files.iter().find(|f| f.path.contains("rich_card")).unwrap().text.clone();
         // Selectable: the RichText joins the app's SelectionArea.
-        p.settings.insert("app.text_selection".into(), "true".into());
+        crate::project_setting::app::TEXT_SELECTION.set(&mut p, true);
         p.pages[0].root.children.truncate(7);
         p.pages[0].root.children.drain(..6);
         p.components.clear();
@@ -3002,7 +3002,7 @@ mod tests {
     fn data_table_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, Trigger};
         let mut p = Project::blank("Table issues");
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut bare = data_table(9961);
         bare.name = "Bare".into();
         bare.props.visible_if = "missing".into();
@@ -3192,7 +3192,7 @@ mod tests {
     fn tab_bar_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, Trigger};
         let mut p = Project::blank("Tab issues");
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut bare = tab_bar(9861);
         bare.name = "Bare".into();
         bare.props.visible_if = "missing".into();
@@ -3430,7 +3430,7 @@ mod tests {
     fn navigation_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, Trigger};
         let mut p = navigation_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::PageView, Kind::Carousel, Kind::Expandable, Kind::StickyHeader].into_iter().enumerate() {
             let mut n = numbered(kind, 7501 + i as u64);
@@ -3705,7 +3705,7 @@ mod tests {
     fn specialised_a_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let mut p = specialised_a_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::ProgressBar, Kind::Timer, Kind::Tooltip, Kind::AspectRatio, Kind::Blur, Kind::Transform].into_iter().enumerate() {
             let mut n = numbered(kind, 8701 + i as u64);
@@ -3939,7 +3939,7 @@ mod tests {
     fn specialised_b_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let mut p = specialised_b_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::Form, Kind::ConditionalBuilder, Kind::MouseRegion, Kind::Draggable, Kind::DragTarget, Kind::SwipeableStack, Kind::FlippableCard].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);
@@ -4181,7 +4181,7 @@ mod tests {
     fn specialised_c_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let mut p = specialised_c_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::Markdown, Kind::HtmlView, Kind::Barcode, Kind::LottieAnimation, Kind::RiveAnimation].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);
@@ -4462,7 +4462,7 @@ mod tests {
     fn specialised_d_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
         let mut p = specialised_d_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::VideoPlayer, Kind::AudioPlayer, Kind::YoutubePlayer, Kind::MediaDisplay, Kind::WebView, Kind::PdfViewer].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);
@@ -4800,7 +4800,7 @@ mod tests {
         expected.extend((9301..=9306).map(|id| format!("0 Calendar on HomePage has no action Some({id})")));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_e_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::GoogleMap, Kind::StaticMap, Kind::PlacePicker, Kind::LanguageSelector, Kind::Calendar].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);
@@ -5019,7 +5019,7 @@ mod tests {
         let expected: Vec<String> = unsourced.iter().map(|id| format!("2 Widget Configuration: Chart data source is not set. Some({id})")).collect();
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = chart_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut n = numbered(Kind::Chart, 9901);
         n.name = "ChartOne".into();
         n.props.visible_if = "missing".into();
@@ -5055,8 +5055,8 @@ mod tests {
         p.app_state.push(Variable::new("count", VarType::Integer, "1"));
         p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
         // AdMob and Mux set up in the settings (the export reads AdMob's: Show Test Ads, unset here, is on).
-        for (key, value) in [("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("mux.enabled", "true")] {
-            p.settings.insert(key.into(), value.into());
+        for (key, value) in [(crate::project_setting::admob::ENABLED.key(), "true"), (&crate::project_setting::admob::ANDROID_APP, "ca-app-pub-1~1"), (&crate::project_setting::admob::IOS_APP, "ca-app-pub-1~2"), (crate::project_setting::mux::ENABLED.key(), "true")] {
+            key.set(&mut p, value);
         }
         let mut kids = vec![];
 
@@ -5150,7 +5150,7 @@ mod tests {
         golden_eq!(component, "specialised_g_component.dart");
         golden_eq!(widgets, "specialised_g_widgets.dart");
         golden_eq!(pubspec, "specialised_g_pubspec.yaml");
-        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+        crate::project_setting::lang::LIST.set_rows(&mut p, &[vec!["en".into()], vec!["fr".into()]]);
         let translated = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         golden_eq!(translated, "specialised_g_translated.dart");
     }
@@ -5173,7 +5173,7 @@ mod tests {
         let expected: Vec<String> = [9031, 9032].iter().map(|id| format!("2 GenUI Chat Configuration: Firebase must be configured to use Firebase AI Logic backend Some({id})")).collect();
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_g_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::MuxBroadcast, Kind::AdBanner, Kind::ChatPage, Kind::GenUIChat, Kind::ChatPreview].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);
@@ -5445,7 +5445,7 @@ mod tests {
         expected.extend(["cache", "time"].map(|key| format!("1 {} Some(9013)", super::binding_problem(Kind::ShaderWrapper, key).unwrap())));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = shaders_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::ShaderWrapper, Kind::ShaderFill].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);
@@ -5707,7 +5707,7 @@ mod tests {
         ];
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = components_project();
-        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        crate::project_setting::a11y::SEMANTIC_WARNINGS.set(&mut p, true);
         let mut kids = vec![];
         for (i, kind) in [Kind::CustomWidget, Kind::ComponentRef, Kind::ChildSlot, Kind::PlaceholderWidget].into_iter().enumerate() {
             let mut n = numbered(kind, 9901 + i as u64);

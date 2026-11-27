@@ -12,7 +12,7 @@
 //! (`export_files`: lib/backend/sqlite/, sqflite and path in pubspec.yaml, SQLiteManager.initialize() in main.dart).
 use crate::app::FlowApp;
 use crate::model::Project;
-use crate::provider_pages::SqlQuery;
+use crate::project_setting as setting;
 use crate::setup_kit::flow::{
     self as kit, body, glyph, lucide, semibold, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MENU_HIGHLIGHT,
     MUTED, NOTE, PANEL, RULE, TEXT, TIP_BORDER,
@@ -44,12 +44,11 @@ pub fn ident_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '_' }
 /// The Issues panel's « SQLite Configuration » errors.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
-    if crate::settings::get(p, "sqlite.enabled", "false") != "true" { return v; }
-    let name = crate::settings::get(p, "sqlite.name", "");
-    let name = name.trim();
+    if !setting::sqlite::ENABLED.on(p) { return v; }
+    let name = setting::sqlite::NAME.str(p).trim();
     if name.is_empty() { v.push((2, "SQLite Configuration: SQLite database name is empty.".to_string())); }
     if name.chars().count() < 4 { v.push((2, "SQLite Configuration: SQLite database name must have 4 or more characters.".to_string())); }
-    if crate::settings::get(p, "sqlite.database", "").trim().is_empty() {
+    if setting::sqlite::DATABASE.is_blank(p) {
         v.push((2, "SQLite Configuration: SQLite initialization database file or SQL script must be provided.".to_string()));
     }
     v
@@ -113,8 +112,7 @@ fn row_of(r: &[String]) -> (String, String, bool, bool) {
     (get(0), ty, get(2) == "true", get(3) != "false")
 }
 
-fn queries(p: &Project, key: &str) -> Vec<SqlQuery> { serde_json::from_str(&crate::settings::get(p, key, "[]")).unwrap_or_default() }
-fn save_queries(p: &mut Project, key: &str, q: &[SqlQuery]) { p.settings.insert(key.into(), serde_json::to_string(q).unwrap_or_default()); }
+fn queries_key(read: bool) -> setting::Json { if read { setting::sqlite::READ_QUERIES } else { setting::sqlite::UPDATE_QUERIES } }
 
 // ------------------------------------------------------------------------------------------------ the state
 
@@ -177,9 +175,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
     // The subtitle under the logo, at the page's edge.
     text(ui, pos2(x, top + 66.0), Align2::LEFT_CENTER, SUBTITLE, body(crate::setup_kit::flow::SUBTITLE), MUTED);
     let p = app.project.scope();
-    let on = kit::on(p, "sqlite.enabled", false);
+    let on = setting::sqlite::ENABLED.on(p);
     if let (_, Some(nv)) = kit::switch_label(ui, x, origin + 101.5, Id::new("sqlite-enable"), "Enable SQLite", on, 42.0) {
-        kit::set(p, "sqlite.enabled", nv.to_string());
+        setting::sqlite::ENABLED.set(p, nv);
     }
     if !on { kit::goto(ui, origin + 130.0); return; }
     if let Some(t) = kit::tabs(ui, origin + 158.0, Id::new("sqlite-tabs"), &[(x + 11.0, TABS[0]), (x + 119.5, TABS[1]), (x + 226.5, TABS[2])], v.tab) {
@@ -205,12 +203,12 @@ fn database(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, to
     let l = text(ui, pos2(x, top + 87.0), Align2::LEFT_CENTER, "Database Name", body(BODY), MUTED);
     crate::setup_kit::flow::tip(ui, Id::new("sqlite-name-tip"), l, TIP_NAME);
     let f = Rect::from_min_size(pos2(x, top + 102.0), vec2(half, 31.0));
-    kit::setting_field(p, ui, f, "sqlite.name", "", name_char, FieldOptions::default());
+    kit::setting_field(p, ui, f, &setting::sqlite::NAME, "", name_char, FieldOptions::default());
     let fx = x + half + 16.0;
     let l = text(ui, pos2(fx, top + 87.0), Align2::LEFT_CENTER, "Database File (.db)", body(BODY), MUTED);
     crate::setup_kit::flow::tip(ui, Id::new("sqlite-file-tip"), l, TIP_FILE);
     let select = Rect::from_min_max(pos2(fx, top + 102.0), pos2(right - 37.0, top + 133.0));
-    let source = crate::settings::get(p, "sqlite.database", "");
+    let source = setting::sqlite::DATABASE.get(p);
     let resp = ui.interact(select, Id::new("sqlite-select-asset"), Sense::click());
     kit::field_frame(ui, select, false, Border::Normal);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -241,7 +239,7 @@ fn upload(app: &mut FlowApp) {
     match crate::media::import_file(&file, &crate::media::storage_dir(app.path.as_deref())) {
         Ok(source) => {
             if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
-            app.project.scope().settings.insert("sqlite.database".into(), source);
+            setting::sqlite::DATABASE.set(app.project.scope(), source);
         }
         Err(e) => app.toast(e),
     }
@@ -252,7 +250,7 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
     let files = db_assets(&app.project);
     let h = if files.is_empty() { 166.0 } else { files.len().min(8) as f32 * 32.0 + 10.0 };
     let rect = Rect::from_min_size(pos2(anchor.left(), anchor.bottom() + 4.5), vec2(anchor.width(), h));
-    let current = crate::settings::get(&app.project, "sqlite.database", "");
+    let current = setting::sqlite::DATABASE.get(&app.project);
     let mut pick = None;
     let mut up = false;
     egui::Area::new(Id::new("sqlite-asset-list")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
@@ -277,7 +275,7 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
             }
         }
     });
-    if let Some(f) = pick { app.project.scope().settings.insert("sqlite.database".into(), f); v.asset_list = false; }
+    if let Some(f) = pick { setting::sqlite::DATABASE.set(app.project.scope(), f); v.asset_list = false; }
     if up { v.asset_list = false; upload(app); return; }
     let outside = ctx.input(|i| i.pointer.any_pressed()) && !ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| rect.contains(p) || anchor.contains(p));
     if outside || ctx.input(|i| i.key_pressed(Key::Escape)) { v.asset_list = false; }
@@ -285,7 +283,7 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
 
 /// Read Queries / Update Queries: the line that says what they are, Add Query, and the list (or its empty card).
 fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, origin: f32, read: bool) {
-    let key = if read { "sqlite.read_queries" } else { "sqlite.update_queries" };
+    let key = queries_key(read);
     let line = if read { "Queries that read rows from your database." } else { "Queries that insert, update or delete rows." };
     text(ui, pos2(x, origin + 223.0), Align2::LEFT_CENTER, line, body(BODY), MUTED);
     let add = Rect::from_min_max(pos2(right - 113.0, origin + 211.5), pos2(right, origin + 238.5));
@@ -293,7 +291,7 @@ fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, o
         v.dialog = Some(Dialog { read, side: if read { 0 } else { 0 }, ..Default::default() });
     }
     kit::goto(ui, origin + 251.0);
-    let list = queries(p, key);
+    let list: Vec<SqlQuery> = key.load(p);
     if list.is_empty() {
         let r = kit::row(ui, 84.0);
         let rect = Rect::from_min_max(pos2(x, r.top()), pos2(right, r.bottom()));
@@ -322,7 +320,7 @@ fn queries_tab(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, right: f32, o
         if tresp.clicked() { remove = Some(i); }
         else if resp.clicked() { v.dialog = Some(Dialog { read, index: Some(i), query: q.clone(), before: q.clone(), ..Default::default() }); }
     }
-    if let Some(i) = remove { let mut list = list; list.remove(i); save_queries(p, key, &list); }
+    if let Some(i) = remove { let mut list = list; list.remove(i); key.store(p, &list); }
 }
 
 // ------------------------------------------------------------------------------------------------ the dialog
@@ -354,7 +352,7 @@ fn sql_layout(ui: &Ui, s: &str, wrap: f32) -> std::sync::Arc<egui::Galley> {
 
 fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let Some(mut d) = v.dialog.take() else { return };
-    let key = if d.read { "sqlite.read_queries" } else { "sqlite.update_queries" };
+    let key = queries_key(d.read);
     let dimmed = kit::dim(ctx, "sqlite-dialog-dim");
     let screen = ctx.content_rect();
     let rect = Rect::from_min_size(pos2((screen.center().x - 546.0).round(), (screen.center().y - 455.0).round() + 0.5), vec2(1098.0, 911.0));
@@ -393,7 +391,7 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     if d.type_list.is_some() { type_list(ctx, &mut d, rect); }
     if ctx.input(|i| i.key_pressed(Key::Escape)) && !d.confirm && d.type_list.is_none() { close_asked = true; }
     if save {
-        let mut all = queries(p, key);
+        let mut all: Vec<SqlQuery> = key.load(p);
         let others: Vec<SqlQuery> = all.iter().enumerate().filter(|(i, _)| Some(*i) != d.index).map(|(_, q)| q.clone()).collect();
         let mut q = d.query.clone();
         q.name = q.name.trim().to_string();
@@ -402,7 +400,7 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
             Some(e) => crate::setup_kit::show_toast_kind(ctx, &e, true),
             None => {
                 match d.index { Some(i) if i < all.len() => all[i] = q, _ => all.push(q) }
-                save_queries(p, key, &all);
+                key.store(p, &all);
                 return;
             }
         }
@@ -681,7 +679,7 @@ fn type_list(ctx: &egui::Context, d: &mut Dialog, _dialog: Rect) {
 
 /// Whether the exported app has the database: SQLite on, a name of 4 or more, its file.
 pub fn exported(p: &Project) -> bool {
-    kit::on(p, "sqlite.enabled", false) && issues(p).is_empty()
+    setting::sqlite::ENABLED.on(p) && issues(p).is_empty()
 }
 
 fn dart_type(ty: &str) -> &'static str {
@@ -732,9 +730,9 @@ fn arg(r: &[String]) -> String {
 /// The files of lib/backend/sqlite/: the manager that opens the database, the read and update queries.
 pub fn export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
     if !exported(p) { return vec![]; }
-    let name = crate::settings::get(p, "sqlite.name", "").trim().to_string();
-    let reads = queries(p, "sqlite.read_queries");
-    let updates = queries(p, "sqlite.update_queries");
+    let name = setting::sqlite::NAME.str(p).trim().to_string();
+    let reads: Vec<SqlQuery> = setting::sqlite::READ_QUERIES.load(p);
+    let updates: Vec<SqlQuery> = setting::sqlite::UPDATE_QUERIES.load(p);
     let lit = |s: &str| crate::codegen::dart_str(s);
     let params = |q: &SqlQuery| -> String {
         let list: Vec<String> = q.variables.iter().filter(|r| !row_of(r).0.trim().is_empty()).map(|r| {
@@ -841,24 +839,26 @@ mod tests {
     fn issues_follow_the_original() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         assert!(issues(&p).is_empty());
-        p.settings.insert("sqlite.enabled".into(), "true".into());
+        setting::sqlite::ENABLED.set(&mut p, true);
         assert_eq!(issues(&p).len(), 3);
-        p.settings.insert("sqlite.name".into(), "ab".into());
+        setting::sqlite::NAME.set(&mut p, "ab");
         assert_eq!(issues(&p).len(), 2);
-        p.settings.insert("sqlite.name".into(), "abcd".into());
+        setting::sqlite::NAME.set(&mut p, "abcd");
         assert_eq!(issues(&p).len(), 1);
-        p.settings.insert("sqlite.database".into(), "golden/sqlite/online_actions.db".into());
+        setting::sqlite::DATABASE.set(&mut p, "golden/sqlite/online_actions.db");
         assert!(issues(&p).is_empty());
     }
 
     #[test]
     fn the_export_has_the_manager_and_the_queries() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        for (k, v) in [("sqlite.enabled", "true"), ("sqlite.name", "shop data"), ("sqlite.database", "golden/sqlite/online_actions.db")] { p.settings.insert(k.into(), v.into()); }
+        setting::sqlite::ENABLED.set(&mut p, true);
+        setting::sqlite::NAME.set(&mut p, "shop data");
+        setting::sqlite::DATABASE.set(&mut p, "golden/sqlite/online_actions.db");
         let reads = vec![q("Get Items", "SELECT id, name FROM items WHERE price > ${minPrice}", &[&["minPrice", "Double", "false", "false"]], &[&["id", "Integer", "false", "false"], &["name", "String", "false", "true"]])];
         let updates = vec![q("Rename", "UPDATE items SET name = ${name} WHERE id = ${id}", &[&["name", "String", "false", "true"], &["id", "Integer", "false", "false"]], &[])];
-        p.settings.insert("sqlite.read_queries".into(), serde_json::to_string(&reads).unwrap());
-        p.settings.insert("sqlite.update_queries".into(), serde_json::to_string(&updates).unwrap());
+        setting::sqlite::READ_QUERIES.store(&mut p, &reads);
+        setting::sqlite::UPDATE_QUERIES.store(&mut p, &updates);
         let files = export_files(&p);
         let get = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone()).unwrap();
         let m = get("lib/backend/sqlite/sqlite_manager.dart");
@@ -870,7 +870,52 @@ mod tests {
         assert!(r.contains("String? get name => getField<String>('name');"));
         let u = get("lib/backend/sqlite/queries/update.dart");
         assert!(u.contains("Future<void> performRename(Database database, {String? name, required int id})"));
-        p.settings.insert("sqlite.enabled".into(), "false".into());
+        setting::sqlite::ENABLED.set(&mut p, false);
         assert!(export_files(&p).is_empty());
+    }
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct SqlQuery {
+    pub name: String,
+    pub sql: String,
+    pub variables: Vec<Vec<String>>,
+    pub columns: Vec<Vec<String>>,
+}
+
+pub(crate) fn migrate_sqlite(p: &mut Project) {
+    if setting::sqlite::QUERIES_MIGRATED.on(p) { return; }
+    let old = setting::sqlite::QUERIES.rows(p);
+    if old.is_empty() { return; }
+    for (key, read) in [(setting::sqlite::READ_QUERIES, true), (setting::sqlite::UPDATE_QUERIES, false)] {
+        let mut entries: Vec<SqlQuery> = key.load(p);
+        for row in &old {
+            let sql = row.get(1).cloned().unwrap_or_default();
+            let first = sql.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+            let is_read = matches!(first.as_str(), "SELECT" | "WITH" | "PRAGMA" | "EXPLAIN");
+            let name = row.first().cloned().unwrap_or_default();
+            if is_read == read && !entries.iter().any(|q| q.name == name && q.sql == sql) {
+                entries.push(SqlQuery { name, sql, ..Default::default() });
+            }
+        }
+        if !entries.is_empty() { key.store(p, &entries); }
+    }
+    setting::sqlite::QUERIES_MIGRATED.set(p, true);
+}
+
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_legacy_queries_remain_available_after_upgrade() {
+        let mut p = Project::blank("SQLite");
+        setting::sqlite::QUERIES.set_rows(&mut p, &[vec!["GetNotes".into(), "SELECT * FROM Notes".into()], vec!["AddNote".into(), "INSERT INTO Notes VALUES (1)".into()]]);
+        migrate_sqlite(&mut p); migrate_sqlite(&mut p);
+        let n = |k: setting::Json| k.load::<Vec<SqlQuery>>(&p).len();
+        assert_eq!(n(setting::sqlite::READ_QUERIES), 1);
+        assert_eq!(n(setting::sqlite::UPDATE_QUERIES), 1);
+        assert_eq!(setting::sqlite::QUERIES.rows(&p).len(), 2);
     }
 }

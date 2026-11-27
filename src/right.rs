@@ -1896,7 +1896,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         .filter(|c| editing_component.is_none_or(|e| c.id != e && !crate::model::reaches_component(&app.project, &c.root, e)))
         .map(|c| (c.id, c.name.clone())).collect();
     let component_definitions = app.project.components.clone();
-    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, "theme.spacing").into_iter()
+    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, &crate::project_setting::theme::SPACING).into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
     let parent_kind = app
         .selected

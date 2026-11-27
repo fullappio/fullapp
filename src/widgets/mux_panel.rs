@@ -532,7 +532,7 @@ mod tests {
         assert_eq!(super::rules(&p, &n), vec![(2, "Mux Broadcast Config: Mux Broadcast must be enabled in the project settings.".to_string())]);
         let entry = crate::diagnostics::entry(&p, &crate::diagnostics::Diagnostic { severity: crate::diagnostics::Severity::Error, message: super::rules(&p, &n)[0].1.clone(), at: None, blocks_export: false, file: None });
         assert_eq!((entry.title.as_str(), entry.message.as_str()), ("Mux Broadcast Config", "Mux Broadcast must be enabled in the project settings."));
-        p.settings.insert("mux.enabled".into(), "true".into());
+        crate::project_setting::mux::ENABLED.set(&mut p, true);
         assert!(super::rules(&p, &n).is_empty());
     }
 }

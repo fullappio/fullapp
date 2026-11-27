@@ -129,7 +129,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         LeftTab::AppState => single(app, ui, body, f32::INFINITY, crate::values::page),
         LeftTab::Media => single(app, ui, body, f32::INFINITY, |app, ui| crate::left::media(app, ui)),
         LeftTab::Theme => single(app, ui, body, 760.0, |app, ui| crate::left::theme(app, ui)),
-        LeftTab::Settings => two_columns(app, ui, body, 318.0, crate::settings::nav, crate::settings::content),
+        LeftTab::Settings => two_columns(app, ui, body, 318.0, crate::settings_nav::nav, crate::settings::content),
         _ => {}
     }
 }
@@ -532,7 +532,7 @@ pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color3
 fn data_type_menu(app: &mut FlowApp, ui: &mut Ui, i: usize, _kebab: bool) {
     let Some(dt) = app.project.data_types.get(i).cloned() else { return };
     if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() {
-        let description = app.project.settings.get(&format!("datatype.{}.description", dt.name)).cloned().unwrap_or_default();
+        let description = crate::project_setting::datatype::description(&dt.name).raw(&app.project).cloned().unwrap_or_default();
         open_data_type_dialog(ui.ctx(), Some(i), dt.name.clone(), description);
         ui.close();
     }
@@ -595,7 +595,7 @@ fn data_type_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
                         app.selected_type = app.project.data_types.len() - 1;
                     }
                 }
-                if !description.trim().is_empty() { app.project.scope().settings.insert(format!("datatype.{name}.description"), description.trim().to_string()); }
+                if !description.trim().is_empty() { crate::project_setting::datatype::description(&name).set(app.project.scope(), description.trim().to_string()); }
                 ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key));
             }
             Some(false) => ctx.data_mut(|d| d.remove::<(Option<usize>, String, String)>(key)),
@@ -643,7 +643,7 @@ fn data_type_editor(app: &mut FlowApp, ui: &mut Ui) {
     let names = crate::values::type_names(&app.project);
     let idx = app.selected_type.min(app.project.data_types.len() - 1);
     let mut remove = false;
-    let description = app.project.settings.get(&format!("datatype.{}.description", app.project.data_types[idx].name))
+    let description = crate::project_setting::datatype::description(&app.project.data_types[idx].name).raw(&app.project)
         .cloned().unwrap_or_default();
     let dt = &mut app.project.scope().data_types[idx];
     ui.add_space(4.0);

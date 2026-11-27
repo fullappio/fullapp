@@ -120,7 +120,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     images.extend(crate::app_assets::icon_files(project));
     images.extend(crate::live_activities::export::binary_files(project));
     if crate::inspector_export::uses_sqlite(project) || crate::sqlite_page::exported(project) {
-        images.push(("assets/database.db".into(),std::fs::read(crate::media::local_path(&crate::settings::get(project,"sqlite.database","")))?));
+        images.push(("assets/database.db".into(),std::fs::read(crate::media::local_path(&crate::project_setting::sqlite::DATABASE.str(project)))?));
     }
     let export_files = crate::file_editor::for_export(project, dir, &files);
     crate::file_editor::validate_export(&export_files)?;
@@ -133,8 +133,8 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let scaffold = crate::platform_scaffold::write_missing(project, dir)?;
     crate::mobile_deployment::patch_xcode(project, dir)?;
     crate::live_activities::export::patch_xcode(project, dir)?;
-    crate::settings::patch_permissions(dir, &crate::settings::enabled_permissions(project));
-    crate::project_settings::patch_admob(project, dir);
+    crate::permission::patch_permissions(dir, &crate::permission::permissions(project));
+    crate::admob_page::patch_admob(project, dir);
     kept.extend(crate::platform_settings::patch(project, dir)?);
     crate::file_editor::restore_kept(preserved)?;
     crate::file_editor::finish_export(project, dir, &kept)?;

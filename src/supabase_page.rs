@@ -7,12 +7,13 @@
 //!
 //! The settings are the project's: `supabase.enabled` (the self-hosted connection), `supabase.url`,
 //! `supabase.anon_key` and `supabase.url_variable` (the URL's variable, JSON), each of them per environment
-//! (`project_settings::connection_key`). Turning the connection off resets them (« Supabase Self Hosted Config:
+//! (`dev_environment::connection`). Turning the connection off resets them (« Supabase Self Hosted Config:
 //! reset to default »). The exported app initialises Supabase with them (`project_settings`, SUPABASE_CODE).
 //! Where the original keeps a Combine Text that Cancel was pressed on, FullApp gives back the value from before.
 use crate::app::FlowApp;
 use crate::model::Project;
-use crate::project_settings::{connection_key, connection_value};
+use crate::dev_environment::{connection, connection_value};
+use crate::project_setting::{self as setting, supabase};
 use crate::setup_kit::flow::{
     self as kit, body, glyph, lucide, semibold, space, text, Border, FieldOptions, BODY, ERROR_TEXT,
     MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT, TIP_BORDER, VARIABLE_ORANGE,
@@ -154,41 +155,53 @@ impl UrlVariable {
     }
 }
 
-pub fn url_variable(p: &Project) -> Option<UrlVariable> { variable(p, "supabase.url") }
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Field { #[default] Url, AnonKey }
+
+impl Field {
+    pub fn key(self) -> setting::Key {
+        match self { Field::Url => supabase::URL, Field::AnonKey => supabase::ANON_KEY }
+    }
+    pub fn variable(self) -> setting::Json {
+        match self { Field::Url => supabase::URL_VARIABLE, Field::AnonKey => supabase::ANON_KEY_VARIABLE }
+    }
+}
+
+pub fn url_variable(p: &Project) -> Option<UrlVariable> { variable(p, Field::Url) }
 
 /// A field's variable (`supabase.url` or `supabase.anon_key`), kept under « …_variable ».
-pub fn variable(p: &Project, field: &str) -> Option<UrlVariable> {
-    serde_json::from_str(&connection_value(p, &format!("{field}_variable"))).ok()
+pub fn variable(p: &Project, field: Field) -> Option<UrlVariable> {
+    serde_json::from_str(&connection_value(p, &field.variable())).ok()
 }
 
 /// The URL the app connects to: the variable's value, else the URL typed.
 pub fn api_url(p: &Project) -> String {
-    match url_variable(p) { Some(v) => v.value(), None => connection_value(p, "supabase.url") }.trim().to_string()
+    match url_variable(p) { Some(v) => v.value(), None => connection_value(p, &supabase::URL) }.trim().to_string()
 }
 pub fn api_key(p: &Project) -> String {
-    match variable(p, "supabase.anon_key") { Some(v) => v.value(), None => connection_value(p, "supabase.anon_key") }.trim().to_string()
+    match variable(p, Field::AnonKey) { Some(v) => v.value(), None => connection_value(p, &supabase::ANON_KEY) }.trim().to_string()
 }
 
-fn set_conn(p: &mut Project, field: &str, value: impl Into<String>) {
-    let key = connection_key(p, field);
-    p.settings.insert(key, value.into());
+fn set_conn(p: &mut Project, key: &setting::Key, value: impl Into<String>) {
+    let key = connection(p, key);
+    key.set(p, value);
 }
 
 /// « Supabase Self Hosted Config: reset to default »: the switch off forgets the URL, its variable and the key in
 /// every environment.
 pub fn reset(p: &mut Project) {
-    const FIELDS: [&str; 4] = ["supabase.url", "supabase.anon_key", "supabase.url_variable", "supabase.anon_key_variable"];
-    p.settings.retain(|k, _| !FIELDS.iter().any(|f| k == f || (k.starts_with("environment.") && k.ends_with(&format!(".{f}")))));
-    p.settings.insert("supabase.enabled".into(), "false".into());
+    let fields: [&setting::Key; 4] = [&supabase::URL, &supabase::ANON_KEY, &supabase::URL_VARIABLE, &supabase::ANON_KEY_VARIABLE];
+    p.settings.retain(|k, _| !fields.iter().any(|f| k == f.name() || (k.starts_with(crate::project_setting::environment::PREFIX) && k.ends_with(&format!(".{}", f.name())))));
+    supabase::ENABLED.set(p, false);
 }
 
 /// The Issues panel's « Supabase Setup » errors (as the original words them).
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
-    if crate::settings::get(p, "supabase.enabled", "false") != "true" { return v; }
-    let url_set = url_variable(p).is_some() || !connection_value(p, "supabase.url").trim().is_empty();
+    if !supabase::ENABLED.on(p) { return v; }
+    let url_set = url_variable(p).is_some() || !connection_value(p, &supabase::URL).trim().is_empty();
     let key = api_key(p);
-    let key_absent = !p.settings.contains_key(&connection_key(p, "supabase.anon_key")) && variable(p, "supabase.anon_key").is_none();
+    let key_absent = !connection(p, &supabase::ANON_KEY).is_set(p) && variable(p, Field::AnonKey).is_none();
     if !url_set { v.push((2, "Supabase Setup: Project uses Supabase but Project URL is not valid".into())); }
     if key.is_empty() {
         // Never given: « not valid »; emptied: « not specified » (the original's two messages).
@@ -217,7 +230,7 @@ struct View {
 #[derive(Clone, Default)]
 struct Panel {
     /// The field it sets: `supabase.url` or `supabase.anon_key`.
-    target: &'static str,
+    target: Field,
     /// The panel's top (it opens beside its button).
     top: f32,
     /// None: the list of sources; Some: the Combine Text being edited.
@@ -249,7 +262,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "supabase-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
     if v.panel.is_some() { panel(app.project.scope(), &ctx, &mut v); }
     if v.dialog.is_some() { dialog(app, &ctx, &mut v); }
-    crate::integration_pages::clear_schema_dialog(app.project.scope(), &ctx);
+    clear_schema_dialog(app.project.scope(), &ctx);
     crate::setup_kit::toasts(&ctx);
     crate::setup_kit::set(&ctx, VIEW, v);
 }
@@ -261,7 +274,7 @@ fn poll(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
     let Some(result) = done else { ctx.request_repaint(); return };
     v.fetching = None;
     match result {
-        Ok(schema) => match crate::project_settings::apply_schema(app.project.scope(), &schema) {
+        Ok(schema) => match crate::supabase_backend::apply_schema(app.project.scope(), &schema) {
             Ok(n) => crate::setup_kit::show_toast(ctx, &format!("Schema fetched: {n} table{}.", if n == 1 { "" } else { "s" })),
             Err(e) => crate::setup_kit::show_toast_kind(ctx, &e, true),
         },
@@ -301,13 +314,13 @@ fn oauth(ui: &mut Ui, x: f32, top: f32) {
 
 fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) {
     let p = app.project.scope();
-    let on = crate::settings::get(p, "supabase.enabled", "false") == "true";
+    let on = supabase::ENABLED.on(p);
     if !on {
         text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, SELF_HOSTED, body(BODY), Color32::from_rgb(0xD6, 0xDA, 0xDF));
     }
     let cy = if on { top + 133.0 } else { top + 165.0 };
     if let (_, Some(nv)) = kit::switch_label(ui, x, cy, Id::new("supabase-self-hosted"), SWITCH, on, 42.0) {
-        if nv { p.settings.insert("supabase.enabled".into(), "true".into()); } else { reset(p); v.panel = None; }
+        if nv { supabase::ENABLED.set(p, true); } else { reset(p); v.panel = None; }
     }
     if !on { kit::goto(ui, top + 210.0); return; }
     // The fields stop 40 inside the card (the warnings 24).
@@ -316,35 +329,35 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
     // API URL: its label, ⓘ and variable button; its field, or its variable.
     let (_, info) = kit::label_info(ui, x, top + 177.0, "API URL", Some(TIP_URL));
     let var_at = pos2(info.map_or(x + 70.0, |r| r.center().x + 24.0), top + 177.5);
-    if variable_button(ui, var_at, Id::new("supabase-url-var")) { open_panel(p, v, "supabase.url", var_at.y - 60.0); }
+    if variable_button(ui, var_at, Id::new("supabase-url-var")) { open_panel(p, v, Field::Url, var_at.y - 60.0); }
     let url_rect = Rect::from_min_size(pos2(x, top + 194.5), vec2(half, 32.0));
-    let shown = |p: &Project, v: &View, target: &str| match v.panel.as_ref().filter(|pn| pn.target == target) {
+    let shown = |p: &Project, v: &View, target: Field| match v.panel.as_ref().filter(|pn| pn.target == target) {
         Some(pn) => pn.editing.clone().or_else(|| pn.before.clone()),
         None => variable(p, target),
     };
-    if let Some(var) = shown(p, v, "supabase.url") {
-        bound_field(p, ui, v, url_rect, &var, "supabase.url");
+    if let Some(var) = shown(p, v, Field::Url) {
+        bound_field(p, ui, v, url_rect, &var, Field::Url);
     } else {
-        let key = connection_key(p, "supabase.url");
-        let hint = if p.settings.contains_key(&key) { "" } else { "Unset" };
-        let saved = crate::settings::get(p, &key, "");
+        let key = connection(p, &supabase::URL);
+        let hint = if key.is_set(p) { "" } else { "Unset" };
+        let saved = key.or(p, "");
         let e = kit::field_with(ui, url_rect, Id::new("supabase-url"), &saved, hint, kit::any, Border::Normal, FieldOptions { clear: true, ..Default::default() });
-        if e.changed { set_conn(p, "supabase.url", e.text.trim().to_string()); }
+        if e.changed { set_conn(p, &supabase::URL, e.text.trim().to_string()); }
     }
     // API key: a secret field.
     let (_, info) = kit::label_info(ui, key_x, top + 177.0, "API key", Some(TIP_KEY));
     let kvar_at = pos2(info.map_or(key_x + 70.0, |r| r.center().x + 24.0), top + 177.5);
-    if variable_button(ui, kvar_at, Id::new("supabase-key-var")) { open_panel(p, v, "supabase.anon_key", kvar_at.y - 60.0); }
+    if variable_button(ui, kvar_at, Id::new("supabase-key-var")) { open_panel(p, v, Field::AnonKey, kvar_at.y - 60.0); }
     let key_rect = Rect::from_min_size(pos2(key_x, top + 194.5), vec2(half, 32.0));
-    let key_text = if let Some(var) = shown(p, v, "supabase.anon_key") {
-        bound_field(p, ui, v, key_rect, &var, "supabase.anon_key");
+    let key_text = if let Some(var) = shown(p, v, Field::AnonKey) {
+        bound_field(p, ui, v, key_rect, &var, Field::AnonKey);
         api_key(p)
     } else {
-        let kkey = connection_key(p, "supabase.anon_key");
-        let hint = if p.settings.contains_key(&kkey) { "" } else { "Unset" };
-        let saved = crate::settings::get(p, &kkey, "");
+        let kkey = connection(p, &supabase::ANON_KEY);
+        let hint = if kkey.is_set(p) { "" } else { "Unset" };
+        let saved = kkey.or(p, "");
         let e = kit::field_with(ui, key_rect, Id::new("supabase-key"), &saved, hint, kit::any, Border::Normal, FieldOptions { secret: true, ..Default::default() });
-        if e.changed { set_conn(p, "supabase.anon_key", e.text.trim().to_string()); }
+        if e.changed { set_conn(p, &supabase::ANON_KEY, e.text.trim().to_string()); }
         e.text
     };
     // Get schema: once both are given.
@@ -396,13 +409,13 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
 }
 
 /// A field set from a variable: its type, its name in orange, the pencil that opens it.
-fn bound_field(p: &Project, ui: &mut Ui, v: &mut View, rect: Rect, var: &UrlVariable, target: &'static str) {
+fn bound_field(p: &Project, ui: &mut Ui, v: &mut View, rect: Rect, var: &UrlVariable, target: Field) {
     kit::field_frame(ui, rect, false, Border::Normal);
     text(ui, pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, &glyph::TYPE.to_string(), lucide(12.5), MUTED);
     text(ui, pos2(rect.left() + 33.5, rect.center().y), Align2::LEFT_CENTER, &var.describe(), semibold(BODY), VARIABLE_ORANGE);
     let pencil = pos2(rect.right() - 27.0, rect.center().y);
     let r = Rect::from_center_size(pencil, vec2(20.0, 20.0));
-    let resp = ui.interact(r, Id::new(("supabase-pencil", target)), Sense::click());
+    let resp = ui.interact(r, Id::new(("supabase-pencil", target.key().name())), Sense::click());
     if resp.hovered() { ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     text(ui, pencil, Align2::CENTER_CENTER, &glyph::PENCIL.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
     if resp.clicked() {
@@ -431,7 +444,7 @@ fn variable_button(ui: &mut Ui, at: egui::Pos2, id: Id) -> bool {
     resp.clicked()
 }
 
-fn open_panel(p: &Project, v: &mut View, target: &'static str, top: f32) {
+fn open_panel(p: &Project, v: &mut View, target: Field, top: f32) {
     v.panel = Some(Panel { target, top, before: variable(p, target), ..Default::default() });
 }
 
@@ -452,9 +465,8 @@ fn tables(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
             y += h.max(18.0) + 14.0;
         }
         let clear = Rect::from_min_size(pos2(x + 24.0, y), vec2(120.0, 32.0));
-        // Its confirmation (the original's confirmSupabaseClearSchemaV2): integration_pages::clear_schema_dialog.
         if kit::button(ui, clear, glyph::TRASH, "Clear schema", Id::new("supabase-clear-schema")) {
-            ui.ctx().data_mut(|d| d.insert_temp(Id::new(crate::integration_pages::CLEAR_SCHEMA_DIALOG), true));
+            ui.ctx().data_mut(|d| d.insert_temp(Id::new(CLEAR_SCHEMA_DIALOG), true));
         }
         kit::goto(ui, y + 56.0);
     });
@@ -602,14 +614,14 @@ fn panel(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     if apply.is_none() && (outside || ctx.input(|i| i.key_pressed(Key::Escape))) && !close { apply = Some(pn.before.clone()); }
     match apply {
         Some(value) => {
-            let vkey = format!("{}_variable", pn.target);
+            let vkey = pn.target.variable();
             match value {
                 Some(var) => { set_conn(p, &vkey, serde_json::to_string(&var).unwrap_or_default()); }
                 None => {
-                    let key = connection_key(p, &vkey);
-                    p.settings.remove(&key);
+                    let key = connection(p, &vkey);
+                    key.clear(p);
                     // Removed, the field is empty (not « Unset »), as the original shows it.
-                    if pn.before.is_some() || pn.editing.is_some() { set_conn(p, pn.target, String::new()); }
+                    if pn.before.is_some() || pn.editing.is_some() { set_conn(p, &pn.target.key(), String::new()); }
                 }
             }
             close = true;
@@ -728,7 +740,7 @@ impl EnterPressed for kit::FieldEdit {
 /// secret key (a new secret key goes in « apikey » only; a service_role JWT also as the bearer).
 fn start_fetch(p: &Project, v: &mut View, key: String, kind: KeyKind, ctx: &egui::Context) {
     let url = api_url(p).trim_end_matches('/').to_string();
-    let schema = crate::settings::get(p, "supabase.schema", "public");
+    let schema = supabase::SCHEMA.get(p);
     let job = std::sync::Arc::new(std::sync::Mutex::new(None));
     v.fetching = Some(job.clone());
     let ctx = ctx.clone();
@@ -751,7 +763,7 @@ pub fn schema_headers(key: &str, kind: KeyKind, schema: &str) -> Vec<(String, St
 /// isn't one); an answer that is an error says it.
 pub fn fetch_schema(url: &str, headers: &[(String, String)]) -> Result<serde_json::Value, String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) { return Err(UNREACHABLE.into()); }
-    crate::project_settings::request(&format!("{url}/rest/v1/"), headers, None).map_err(|e| {
+    crate::service_request::request(&format!("{url}/rest/v1/"), headers, None).map_err(|e| {
         if e.starts_with("Could not reach") || e.starts_with("Enter an http") { UNREACHABLE.to_string() } else { e }
     })
 }
@@ -781,31 +793,31 @@ mod tests {
     fn issues_follow_the_original() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         assert!(issues(&p).is_empty());
-        p.settings.insert("supabase.enabled".into(), "true".into());
+        supabase::ENABLED.set(&mut p, true);
         let i: Vec<String> = issues(&p).into_iter().map(|(_, m)| m).collect();
         assert_eq!(i, ["Supabase Setup: Project uses Supabase but Project URL is not valid", "Supabase Setup: Project uses Supabase but API key is not valid"]);
-        p.settings.insert("supabase.url".into(), "pas-une-url".into());
-        p.settings.insert("supabase.anon_key".into(), "".into());
+        supabase::URL.set(&mut p, "pas-une-url");
+        supabase::ANON_KEY.set(&mut p, "");
         assert_eq!(issues(&p).len(), 1);
         assert!(issues(&p)[0].1.ends_with("API key is not specified"));
-        p.settings.insert("supabase.anon_key".into(), JWT_SERVICE.into());
+        supabase::ANON_KEY.set(&mut p, JWT_SERVICE);
         assert!(issues(&p)[0].1.contains("secret key detected for Production"));
-        p.settings.insert("supabase.anon_key".into(), "sb_publishable_fake".into());
+        supabase::ANON_KEY.set(&mut p, "sb_publishable_fake");
         assert!(issues(&p).is_empty());
         reset(&mut p);
         assert!(issues(&p).is_empty());
-        assert!(!p.settings.contains_key("supabase.url") && !p.settings.contains_key("supabase.anon_key"));
+        assert!(!supabase::URL.is_set(&p) && !supabase::ANON_KEY.is_set(&p));
     }
 
     #[test]
     fn the_url_variable_gives_the_combined_text() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        p.settings.insert("supabase.enabled".into(), "true".into());
+        supabase::ENABLED.set(&mut p, true);
         let var = UrlVariable { source: "combine".into(), texts: vec!["https://abc".into(), ".supabase.co".into()], default: String::new(), constant: String::new() };
-        p.settings.insert("supabase.url_variable".into(), serde_json::to_string(&var).unwrap());
+        supabase::URL_VARIABLE.store(&mut p, &var);
         assert_eq!(api_url(&p), "https://abc.supabase.co");
         let empty = UrlVariable { texts: vec![String::new()], default: "https://d.example".into(), ..var };
-        p.settings.insert("supabase.url_variable".into(), serde_json::to_string(&empty).unwrap());
+        supabase::URL_VARIABLE.store(&mut p, &empty);
         assert_eq!(api_url(&p), "https://d.example");
         assert_eq!(UrlVariable::constant("Empty String").value(), "");
     }
@@ -845,10 +857,40 @@ mod tests {
         let schema = fetch_schema(&format!("http://{address}"), &schema_headers("sb_secret_abc", KeyKind::Secret, "public")).unwrap();
         server.join().unwrap();
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        assert_eq!(crate::project_settings::apply_schema(&mut p, &schema).unwrap(), 1);
+        assert_eq!(crate::supabase_backend::apply_schema(&mut p, &schema).unwrap(), 1);
         let fields = &p.data_types.iter().find(|t| t.folder == "Supabase" && t.name == "profiles").unwrap().fields;
         assert_eq!(fields.iter().find(|f| f.name == "created_at").unwrap().ty, crate::model::VarType::DateTime);
         assert!(fields.iter().find(|f| f.name == "scores").unwrap().is_list);
         assert!(schema_headers("eyJ.x.y", KeyKind::LegacyServiceRole, "public").iter().any(|(k, _)| k == "Authorization"));
+    }
+}
+
+pub(crate) const CLEAR_SCHEMA_DIALOG: &str = "supabase-clear-schema-dialog";
+
+pub(crate) fn clear_schema_dialog(p: &mut Project, ctx: &egui::Context) {
+    let id = egui::Id::new(CLEAR_SCHEMA_DIALOG);
+    if !ctx.data_mut(|d| d.get_temp::<bool>(id).unwrap_or(false)) {
+        return;
+    }
+    let mut close = false;
+    let response = egui::Modal::new(id.with("modal")).show(ctx, |ui| {
+        ui.set_width(420.0_f32.min(ctx.content_rect().width() - 60.0));
+        ui.label(egui::RichText::new("Clear the schema?").font(crate::settings_ui::bold(15.0)).color(crate::app::TEXT));
+        ui.add_space(12.0);
+        crate::settings_ui::note(ui, "Removes the imported tables from this project. Your Supabase project is unchanged.");
+        ui.add_space(18.0);
+        ui.horizontal(|ui| {
+            if ui.button("Cancel").clicked() {
+                close = true;
+            }
+            if crate::settings_ui::primary(ui, None, "Clear schema").clicked() {
+                p.data_types.retain(|t| t.folder != "Supabase");
+                supabase::SCHEMA_JSON.clear(p);
+                close = true;
+            }
+        });
+    });
+    if close || response.should_close() {
+        ctx.data_mut(|d| d.remove::<bool>(id));
     }
 }

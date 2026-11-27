@@ -11,14 +11,9 @@ use crate::codegen::{camel, dart_str, pascal, CodeFile};
 use crate::custom::Parameter;
 use crate::model::*;
 use crate::online_actions::{firebase, firebase_auth, supabase, FIREBASE_SETUP};
+use crate::project_setting as setting;
 use std::collections::BTreeSet;
 
-fn get(p: &Project, key: &str, default: &str) -> String {
-    crate::settings::get(p, key, default)
-}
-fn on(p: &Project, key: &str) -> bool {
-    get(p, key, "false") == "true"
-}
 
 /// The kinds of this module.
 pub const KINDS: &[&str] = &[
@@ -141,10 +136,10 @@ fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
 }
 
 fn auth_type(p: &Project) -> Option<&'static str> {
-    if !on(p, "auth.enabled") {
+    if !setting::auth::ENABLED.on(p) {
         return None;
     }
-    match get(p, "auth.type", "Firebase Auth").as_str() {
+    match setting::auth::TYPE.str(p) {
         "Supabase" if supabase(p) => Some("Supabase"),
         "Firebase Auth" if firebase(p) => Some("Firebase"),
         _ => None,
@@ -229,7 +224,7 @@ pub fn uploads_exported(p: &Project) -> bool {
 }
 /// Whether the SQLite helpers are needed by an action.
 pub fn uses_sqlite(p: &Project) -> bool {
-    !get(p, "sqlite.database", "").trim().is_empty() && uses(p, &["sqlite_query"])
+    !setting::sqlite::DATABASE.is_blank(p) && uses(p, &["sqlite_query"])
 }
 /// Whether lib/backend/cloud_functions/cloud_functions.dart (makeCloudCall) is written.
 pub fn uses_cloud_calls(p: &Project) -> bool {
@@ -334,7 +329,7 @@ extension NullSafePostgrestFilters on PostgrestFilterBuilder {
 
 /// The users collection whose devices Trigger Push Notification reaches, when the app keeps their tokens.
 pub fn push_users_collection(p: &Project) -> Option<String> {
-    (uses(p, &["trigger_push_notification"]) && firebase(p) && on(p, "push.enabled") && firebase_auth(p) && !crate::local_backend::firebase(p)).then(|| get(p, "auth.users_collection", "users").trim().to_string())
+    (uses(p, &["trigger_push_notification"]) && firebase(p) && setting::push::ENABLED.on(p) && firebase_auth(p) && !crate::local_backend::firebase(p)).then(|| setting::auth::USERS_COLLECTION.str(p).trim().to_string())
 }
 
 /// Whether a widget is a step of a walkthrough (its export is keyed for it).
@@ -409,7 +404,7 @@ mod tests {
         assert!(files.iter().any(|f| f.path == "functions/index.js" && f.text.contains("require('./stripe.js')")));
         let package = files.iter().find(|f| f.path == "functions/package.json").unwrap();
         assert!(package.text.contains("\"stripe\"") && package.text.contains("\"braintree\""));
-        let deps = crate::project_settings::detected_dependencies(&p);
+        let deps = crate::dependencies_model::detected_dependencies(&p);
         for (name, version) in [("cloud_firestore", "6.10.2"), ("text_search", "1.0.1"), ("purchases_flutter", "10.2.3"), ("image_picker", "1.1.2")] {
             assert!(deps.iter().any(|d| d.name == name && d.version == version), "{name} {version}");
         }
@@ -420,8 +415,8 @@ mod tests {
     fn without_their_service_the_actions_say_so() {
         let mut p = sample();
         // Gemini has no switch any more (no page in the original 7.2.44): without its keys it can't run.
-        for key in ["firebase.project_id", "supabase.enabled", "auth.enabled", "algolia.enabled", "stripe.enabled", "onesignal.enabled", "revenuecat.enabled", "admob.enabled", "gemini.enabled", "gemini.api_key", "gemini.android_key", "gemini.ios_key", "push.enabled", "sqlite.database", "braintree.enabled", "razorpay.enabled"] {
-            p.settings.remove(key);
+        for key in [&setting::firebase::PROJECT_ID, setting::supabase::ENABLED.key(), setting::auth::ENABLED.key(), setting::algolia::ENABLED.key(), setting::stripe::ENABLED.key(), setting::onesignal::ENABLED.key(), setting::revenuecat::ENABLED.key(), setting::admob::ENABLED.key(), setting::gemini::ENABLED.key(), &setting::gemini::API_KEY, &setting::gemini::ANDROID_KEY, &setting::gemini::IOS_KEY, setting::push::ENABLED.key(), &setting::sqlite::DATABASE, setting::braintree::ENABLED.key(), setting::razorpay::ENABLED.key()] {
+            key.clear(&mut p);
         }
         let calls = page_calls(&p);
         for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics"].contains(&c.kind.as_str())) {

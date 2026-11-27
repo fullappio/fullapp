@@ -9,7 +9,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
     Some(match c.kind.as_str() {
         // processStripePayment (pool 0x6a480…0x6a528).
         "stripe_payment" => {
-            if !firebase(p) || !on(p, "stripe.enabled") || c.get("email").trim().is_empty() {
+            if !firebase(p) || !setting::stripe::ENABLED.on(p) || c.get("email").trim().is_empty() {
                 return Some(vec![]);
             }
             vec![
@@ -23,7 +23,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         }
         // The Braintree drop-in (pool 0x6bc60…0x6bdb0): its nonce, then processBraintreePayment.
         "braintree" => {
-            if !firebase(p) || !on(p, "braintree.enabled") {
+            if !firebase(p) || !setting::braintree::ENABLED.on(p) {
                 return Some(vec![]);
             }
             vec![
@@ -44,7 +44,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         }
         // processRazorpayPayment (pool 0x6ab50…0x6abf0).
         "razorpay" => {
-            if !on(p, "razorpay.enabled") {
+            if !setting::razorpay::ENABLED.on(p) {
                 return Some(vec![]);
             }
             vec![
@@ -62,7 +62,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                     _ => vec![format!("final {out} = await LocalBackend.simulatedPurchase(context, {});", t("package"))],
                 });
             }
-            if !on(p, "revenuecat.enabled") {
+            if !setting::revenuecat::ENABLED.on(p) {
                 return Some(vec![]);
             }
             match c.get("action") {
@@ -73,19 +73,19 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         }
         // The AdMob generator (pool 0x6c680…0x6c6d8): load the interstitial, then show it.
         "admob" => {
-            if !on(p, "admob.enabled") || c.get("ad_unit").trim().is_empty() {
+            if !setting::admob::ENABLED.on(p) || c.get("ad_unit").trim().is_empty() {
                 return Some(vec![]);
             }
             let unit = t("ad_unit");
             vec![
-                format!("admob.loadInterstitialAd({unit}, {unit}, {},);", on(p, "admob.test_ads")),
+                format!("admob.loadInterstitialAd({unit}, {unit}, {},);", setting::admob::TEST_ADS.on_or(p, false)),
                 format!("final {out} = await admob.showInterstitialAd();"),
                 format!("if (!{out}) {{ debugPrint('The interstitial ad could not be shown.'); }}"),
             ]
         }
         // OneSignal Add User / Delete User (pool 0x69990…0x69a10): the project's Cloud Functions.
         "onesignal" => {
-            if !on(p, "onesignal.enabled") || !firebase_auth(p) {
+            if !setting::onesignal::ENABLED.on(p) || !firebase_auth(p) {
                 return Some(vec![]);
             }
             if c.get("action") == "Delete User" {
@@ -140,10 +140,10 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
 pub fn page_imports(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     let mut s = String::new();
-    if uses(p, &["revenuecat"]) && on(p, "revenuecat.enabled") {
+    if uses(p, &["revenuecat"]) && setting::revenuecat::ENABLED.on(p) {
         s.push_str(&names.apply("import '/«support_dir»/revenue_cat_util.dart' as revenue_cat;\n"));
     }
-    if uses(p, &["admob"]) && on(p, "admob.enabled") {
+    if uses(p, &["admob"]) && setting::admob::ENABLED.on(p) {
         s.push_str(&names.apply("import '/«support_dir»/admob_util.dart' as admob;\n"));
     }
     s
@@ -229,7 +229,7 @@ pub fn widget_exports(p: &Project) -> String {
     add(uses_auth(p), "export '/auth/auth_util.dart' show authManager, currentUserUid, currentUserEmail, currentUserReference, currentUserDocument, currentUserDisplayName, currentUserPhoto, currentUserPhoneNumber, currentUserEmailVerified, currentJwtToken;");
     add(!uses_auth(p), "export '/auth/auth_stub.dart';");
     add(uses_cloud_calls(p), "export '/backend/cloud_functions/cloud_functions.dart' show makeCloudCall;");
-    add(uses_sqlite(p) && !get(p, "sqlite.database", "").trim().is_empty(), &names.apply("export '/«support_dir»/sqlite_stub.dart' if (dart.library.io) '/«support_dir»/sqlite_native.dart' show «sqlite_read»;"));
+    add(uses_sqlite(p) && !setting::sqlite::DATABASE.is_blank(p), &names.apply("export '/«support_dir»/sqlite_stub.dart' if (dart.library.io) '/«support_dir»/sqlite_native.dart' show «sqlite_read»;"));
     add(uses_media(p) && !media_to_firebase(p) && supabase(p), "export '/backend/supabase/storage/upload_files.dart' show uploadSupabaseStorageFiles;");
     let tables: Vec<String> = p.data_types.iter().filter(|t| t.folder == "Supabase" && crate::action_exports::uses_table(p, &t.name)).map(|t| format!("{}Table", pascal(&t.name))).collect();
     add(!tables.is_empty(), &format!("export '/backend/supabase/supabase.dart' show SupaFlow, NullSafePostgrestFilters, {};", tables.join(", ")));

@@ -252,7 +252,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
         project.settings.insert(key.clone(), value.clone());
     }
     // Generation must apply edits even if a previous conversation was in planning mode.
-    if ai_builder::setting(&project, "ai.mode", "edit") == "plan" { project.settings.insert("ai.mode".into(), "edit".into()); }
+    if crate::project_setting::ai::MODE.str(&project) == "plan" { crate::project_setting::ai::MODE.set(&mut project, "edit"); }
     project.updated = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
     if !app.no_save {
         if let Err(error) = save_project(&path, &project) {
@@ -342,18 +342,18 @@ mod tests {
     #[test]
     fn home_setup_keeps_settings_separate_from_the_last_open_project() {
         let (ctx, mut app) = dashboard();
-        app.project.setup().settings.insert("ai.mode".into(), "plan".into());
+        crate::project_setting::ai::MODE.set(app.project.setup(), "plan");
         let before = app.project.clone();
         app.home_ai.setup = true;
-        app.home_ai.settings.insert("ai.mode".into(), "edit".into());
-        app.home_ai.settings.insert("ai.claude.model".into(), "home-model".into());
-        app.home_ai.settings.insert("ai.chime".into(), "true".into());
-        app.home_ai.settings.insert("ai.chime.name".into(), "Ping".into());
+        app.home_ai.settings.insert(crate::project_setting::ai::MODE.name().into(), "edit".into());
+        app.home_ai.settings.insert(crate::project_setting::ai::model("claude").name().into(), "home-model".into());
+        app.home_ai.settings.insert(crate::project_setting::ai::CHIME.name().into(), "true".into());
+        app.home_ai.settings.insert(crate::project_setting::ai::CHIME_NAME.name().into(), "Ping".into());
         ui_test::frame(&ctx, &mut app, [1100.0, 700.0], vec![]);
         assert_eq!(app.project, before);
-        assert_eq!(app.home_ai.settings["ai.claude.model"], "home-model");
-        assert_eq!(app.home_ai.settings["ai.mode"], "edit");
-        assert_eq!(app.home_ai.settings["ai.chime.name"], "Ping");
+        assert_eq!(app.home_ai.settings[crate::project_setting::ai::model("claude").name()], "home-model");
+        assert_eq!(app.home_ai.settings[crate::project_setting::ai::MODE.name()], "edit");
+        assert_eq!(app.home_ai.settings[crate::project_setting::ai::CHIME_NAME.name()], "Ping");
     }
 
     #[cfg(target_os = "macos")]
@@ -507,7 +507,7 @@ mod tests {
         app.local.export_for = path.display().to_string();
         app.ai.for_project = "another-project".into();
         app.ai.turns = 9;
-        app.home_ai.settings.insert("ai.mode".into(), "plan".into());
+        app.home_ai.settings.insert(crate::project_setting::ai::MODE.name().into(), "plan".into());
         app.ai.status.lock().unwrap()[0].path = Some(agent);
         app.ai.status.lock().unwrap()[0].signed_in = Some(true);
         start(&mut app, &ctx);

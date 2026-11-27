@@ -52,7 +52,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             let field = Rect::from_min_max(pos2(x + 24.0, top + 77.0), pos2(right - 139.0, top + 108.5));
             let id = Id::new("github-url");
             // The URL typed is kept while the page is open, not in the project, until Connect.
-            let saved = crate::settings::get(p, "github.repo", "");
+            let saved = crate::project_setting::github::REPO.get(p);
             let typed: String = ui.ctx().data(|d| d.get_temp::<String>(id.with("typed"))).unwrap_or(saved);
             let e = kit::field_with(ui, field, id, &typed, HINT, kit::any, Border::Normal, FieldOptions { filled: true, ..Default::default() });
             let value = e.text.clone();
@@ -62,7 +62,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             if kit::accent_button(ui, b, '\u{e103}', "Connect", Id::new("github-connect"), valid, body(BODY)).clicked() {
                 match emulated_repository(&value) {
                     Ok(()) => {
-                        kit::set(p, "github.repo", value.trim().to_string());
+                        crate::project_setting::github::REPO.set(p, value.trim().to_string());
                         crate::setup_kit::show_toast(ui.ctx(), "Repository connected (emulate). Push the downloaded code to it with git.");
                     }
                     Err(error) => crate::setup_kit::show_toast(ui.ctx(), &format!("GitHub emulator: {error}")),
@@ -77,9 +77,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         });
         space(ui, 16.5);
         kit::fold_card(ui, Id::new("github-advanced"), x, right, "Advanced Settings", None, |ui, top| {
-            let on = kit::on(p, "github.dart_fix", true);
+            let on = crate::project_setting::github::DART_FIX.on(p);
             let (l, nv) = kit::switch_label(ui, x + 24.0, top + 71.5, Id::new("github-dart-fix"), "Run \"dart fix\"", on, 38.0);
-            if let Some(nv) = nv { kit::set(p, "github.dart_fix", nv.to_string()); }
+            if let Some(nv) = nv { crate::project_setting::github::DART_FIX.set(p, nv); }
             let info = pos2(l.right() + 9.5, top + 73.0);
             text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), kit::lucide(12.5), MUTED);
             kit::tip_below(ui, Id::new("github-dart-fix-tip"), Rect::from_center_size(info, vec2(14.0, 14.0)), TIP_DART_FIX);

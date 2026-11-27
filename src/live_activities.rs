@@ -10,6 +10,7 @@
 //! the Dart service that starts, updates and ends a card, the iOS widget extension (ActivityKit) and Android's
 //! ongoing notification. The accent colour picker is in `picker` (live_activities_picker.rs).
 use crate::app::FlowApp;
+use crate::project_setting as setting;
 use crate::setup_kit::app::{self as kit, body, bold, icon, lucide, semibold, CARD_EDGE, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
@@ -19,8 +20,6 @@ pub mod export;
 #[path = "live_activities_picker.rs"]
 mod picker;
 
-pub const ENABLED: &str = "live_activities.enabled";
-pub const LIST: &str = "live_activities.list";
 /// The name of an added activity, and the one a name emptied goes back to.
 pub const DEFAULT_NAME: &str = "Live Activity";
 
@@ -99,7 +98,7 @@ impl LiveActivity {
     pub fn help(&self) -> &str { if self.description.trim().is_empty() { self.template.description() } else { &self.description } }
 }
 
-pub fn enabled(p: &crate::model::Project) -> bool { kit::on(p, ENABLED, false) }
+pub fn enabled(p: &crate::model::Project) -> bool { setting::live_activities::ENABLED.on(p) }
 
 /// The activities of the project, in the list's order (none while the page is off).
 pub fn activities(p: &crate::model::Project) -> Vec<LiveActivity> {
@@ -107,15 +106,15 @@ pub fn activities(p: &crate::model::Project) -> Vec<LiveActivity> {
     stored(p)
 }
 fn stored(p: &crate::model::Project) -> Vec<LiveActivity> {
-    p.settings.get(LIST).and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
+    setting::live_activities::LIST.parse(p).unwrap_or_default()
 }
 pub fn store(p: &mut crate::model::Project, list: &[LiveActivity]) {
-    if list.is_empty() { p.settings.remove(LIST); } else { kit::set(p, LIST, serde_json::to_string(list).unwrap_or_default()); }
+    if list.is_empty() { setting::live_activities::LIST.clear(p); } else { setting::live_activities::LIST.store(p, list); }
 }
 /// « Live Activity Settings: reset to default »: the switch off and no activity.
 pub fn reset(p: &mut crate::model::Project) {
-    p.settings.remove(LIST);
-    p.settings.remove(ENABLED);
+    setting::live_activities::LIST.clear(p);
+    setting::live_activities::ENABLED.clear(p);
 }
 
 /// The names given to more than one activity, with how many have each (in the list's order).
@@ -183,11 +182,10 @@ fn color(c: [u8; 4]) -> Color32 { Color32::from_rgba_unmultiplied(c[0], c[1], c[
 fn delete_id() -> Id { Id::new("live-activities-delete") }
 
 /// Draws the page.
-pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "live-activities-scroll", |ui, card, x| content(app, ui, card, x));
     picker::show(app, ui);
     delete_dialog(app, ui);
-    true
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
@@ -195,7 +193,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
     kit::space(ui, 11.5);
     let on = enabled(&app.project);
     if let Some(v) = switch_row(ui, x, Id::new("live-activities-enable"), "Enable Live Activities", on) {
-        if v { kit::set(app.project.scope(), ENABLED, "true"); } else { reset(app.project.scope()); }
+        if v { setting::live_activities::ENABLED.set(app.project.scope(), true); } else { reset(app.project.scope()); }
     }
     if !enabled(&app.project) { kit::space(ui, 24.0); return; }
     kit::space(ui, 6.0);
@@ -601,7 +599,7 @@ mod tests {
     fn the_list_is_saved_read_back_and_reset() {
         let mut p = project();
         assert!(activities(&p).is_empty() && !enabled(&p));
-        kit::set(&mut p, ENABLED, "true");
+        setting::live_activities::ENABLED.set(&mut p, true);
         let list = vec![
             LiveActivity { name: "Order".into(), template: Template::Countdown, channel: "Orders".into(), description: "Food".into(), accent: "#FF0000".into(), icon: "/tmp/i.png".into() },
             LiveActivity { accent: "Error".into(), template: Template::Queue, ..Default::default() },
@@ -616,18 +614,18 @@ mod tests {
         assert_eq!(list[1].help(), Template::Queue.description());
         assert_eq!(list[0].help(), "Food");
         reset(&mut p);
-        assert!(!p.settings.contains_key(LIST) && !p.settings.contains_key(ENABLED));
+        assert!(!setting::live_activities::LIST.is_set(&p) && !setting::live_activities::ENABLED.is_set(&p));
     }
 
     #[test]
     fn two_activities_of_one_name_are_an_error() {
         let mut p = project();
-        kit::set(&mut p, ENABLED, "true");
+        setting::live_activities::ENABLED.set(&mut p, true);
         store(&mut p, &[LiveActivity::default(), LiveActivity { name: "Score".into(), ..Default::default() }]);
         assert!(issues(&p).is_empty());
         store(&mut p, &[LiveActivity::default(), LiveActivity::default()]);
         assert_eq!(issues(&p), vec![(2, "Live Activities Config — 2 live activities are named \"Live Activity\". Give each one its own name in Settings > Live Activities.".to_string())]);
-        kit::set(&mut p, ENABLED, "false");
+        setting::live_activities::ENABLED.set(&mut p, false);
         assert!(issues(&p).is_empty(), "off, the page has no problem");
     }
 

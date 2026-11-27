@@ -6,12 +6,13 @@
 //! (AndroidManifest.xml's com.google.android.geo.API_KEY, the AppDelegate's GMSServices.provideAPIKey,
 //! file_editor::with_google_maps; web/index.html's Maps script, platform_scaffold).
 use crate::app::FlowApp;
+use crate::project_setting::{maps, Key};
 use crate::setup_kit::flow::{self as kit, body, glyph, space, text, FieldOptions, BODY, MUTED};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/google-maps/generate-maps-keys/";
 pub const TUTORIAL: &str = "https://www.youtube.com/watch?v=_s1Ql4Fd4Wo";
-pub const KEYS: [(&str, &str); 3] = [("maps.android", "Android API Key"), ("maps.ios", "iOS API Key"), ("maps.web", "Web API Key")];
+pub const KEYS: [(Key, &str); 3] = [(maps::ANDROID, "Android API Key"), (maps::IOS, "iOS API Key"), (maps::WEB, "Web API Key")];
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "maps-scroll", |ui, _card, x| {
@@ -37,9 +38,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 
 /// A key's field: one line, or the lines a long key wraps to (the field grows), its « × » centred on its height.
 /// Its bottom.
-fn key_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, top: f32, w: f32, key: &str) -> f32 {
-    let id = Id::new(("integration-field", key));
-    let shown = kit::draft(ui, id, &crate::settings::get(p, key, ""));
+fn key_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, top: f32, w: f32, key: &Key) -> f32 {
+    let id = Id::new(("integration-field", key.name()));
+    let shown = kit::draft(ui, id, key.str(p));
     let h = kit::flutter_edit_height(ui, &shown, w - 24.0).round();
     let multiline = h > 32.0;
     let rect = Rect::from_min_size(pos2(x, top), vec2(w, if multiline { h } else { 31.0 }));

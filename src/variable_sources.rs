@@ -42,7 +42,7 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         let parameters = if label.starts_with("Fraction") { vec![arg("fraction", "Fraction", Double, "0.5")] } else { vec![] };
         let mut c = configured(Source::Global, label, ty, parameters);
         c.is_list = label == "Current Route Stack";
-        if label == "Is User Logged In" && crate::settings::get(project, "auth.enabled", "false") != "true" {
+        if label == "Is User Logged In" && !crate::project_setting::auth::ENABLED.on(project) {
             c.available = false; c.hint = "Enable Authentication in App Settings.".into();
         }
         if label == "Current Device Location" { c.hint = "Requires location permission on the running device.".into(); }
@@ -74,7 +74,7 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         ("Original App User ID", String, false), ("Has Active Subscription", Boolean, false)] {
         let mut c = Choice::new(Source::RevenueCat, name, ty); c.is_list = list;
         c.binding.ty = Some(ty);
-        c.available = crate::settings::get(project, "revenuecat.enabled", "false") == "true";
+        c.available = crate::project_setting::revenuecat::ENABLED.on(project);
         c.hint = if c.available { "Read from RevenueCat on the running app; no subscription data is fabricated in the canvas." } else { "Enable and configure RevenueCat in App Settings." }.into();
         out.push(c);
     }
@@ -93,7 +93,7 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
     out.push(configured(Source::Sample, "Image", ImagePath, vec![arg("width", "Width", Integer, "200"), arg("height", "Height", Integer, "200")]));
     for v in &project.remote_config {
         let mut c = Choice::new(Source::RemoteConfig, &v.name, v.ty);
-        c.available = crate::settings::get(project, "firebase.remote_config", "false") == "true";
+        c.available = crate::project_setting::firebase::REMOTE_CONFIG.on(project);
         c.hint = "Uses the configured in-app default until Firebase provides a value.".into(); out.push(c);
     }
 }
@@ -1668,14 +1668,14 @@ mod tests {
     #[test]
     fn complete_variable_export_fixture() {
         let mut p = Project::blank("Variable source checks");
-        p.settings.insert("lang.default".into(), "fr".into());
+        crate::project_setting::lang::DEFAULT.set(&mut p, "fr");
         p.design_tokens.push(Variable::new("spacing", VarType::Double, "24"));
         if std::env::var("FLOW_VARIABLE_SERVICES").is_ok() {
-            p.settings.insert("firebase.remote_config".into(), "true".into());
-            p.settings.insert("revenuecat.enabled".into(), "true".into());
+            crate::project_setting::firebase::REMOTE_CONFIG.set(&mut p, true);
+            crate::project_setting::revenuecat::ENABLED.set(&mut p, true);
             p.remote_config.push(Variable::new("discount", VarType::Double, "15.5"));
             p.remote_config.push(Variable::new("content", VarType::DataType, r#"{"title":"Hello"}"#));
-            p.settings.insert("auth.enabled".into(), "true".into());
+            crate::project_setting::auth::ENABLED.set(&mut p, true);
             for (source, name, path) in [(Source::Global, "Current Device Location", "$.latitude"), (Source::RevenueCat, "Current Offering", "$.availablePackages[0].storeProduct.price"), (Source::RemoteConfig, "discount", "")] {
                 let mut binding = configured_binding(&p, source, name, VarType::Double);
                 if !path.is_empty() { binding.operation = "Get JSON Field".into(); binding.args.insert("path".into(), Input::literal(VarType::String, path)); }
@@ -1807,7 +1807,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
         .replace("/*FF_LAST_NAMES*/", include_str!("sample_last_names.json").trim());
     // Enable Route Observers (App Details): the observer is a RouteObserver, so custom widgets can implement
     // RouteAware and subscribe to it, as the original's `RouteObserver<ModalRoute>`.
-    if crate::settings::get(p, "routing.observers", "false") == "true" {
+    if crate::project_setting::routing::OBSERVERS.on(p) {
         let observer = names.apply("class «variable_route_observer» extends NavigatorObserver {");
         text = text.replacen(&observer, &observer.replace("extends NavigatorObserver", "extends RouteObserver<ModalRoute<dynamic>>"), 1)
             .replacen("void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.add(route); }", "void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didPush(route, previousRoute); _stack.add(route); }", 1)
@@ -1820,14 +1820,14 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     if p.custom_code.iter().any(|f| !f.exclude && f.source.contains("dateTimeFormat(")) && !text.contains("dateTimeFormat(") {
         text.push_str("\nString dateTimeFormat(String format, DateTime? dateTime, {String? locale}) => dateTime == null ? '' : DateFormat(format, locale).format(dateTime);\n");
     }
-    let remote = crate::settings::get(p, "firebase.remote_config", "false") == "true";
-    let revenue = crate::settings::get(p, "revenuecat.enabled", "false") == "true";
-    let auth = crate::settings::get(p, "auth.enabled", "false") == "true";
-    let firebase_auth = auth && crate::settings::get(p, "auth.type", "Firebase Auth") == "Firebase Auth";
+    let remote = crate::project_setting::firebase::REMOTE_CONFIG.on(p);
+    let revenue = crate::project_setting::revenuecat::ENABLED.on(p);
+    let auth = crate::project_setting::auth::ENABLED.on(p);
+    let firebase_auth = auth && crate::project_setting::auth::TYPE.str(p) == "Firebase Auth";
     // A Firestore query, or a Google Map's Document markers.
     let firestore_query = crate::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
-    let supabase = auth && crate::settings::get(p, "auth.type", "Firebase Auth") == "Supabase" && crate::settings::get(p, "supabase.enabled", "false") == "true";
+    let supabase = auth && crate::project_setting::auth::TYPE.str(p) == "Supabase" && crate::project_setting::supabase::ENABLED.on(p);
     // The actions calling Firebase (Cloud Functions, Storage, chat) need it initialised too (crate::online_actions).
     let firebase_actions = crate::online_actions::uses_firebase(p) || crate::action_exports::uses_firebase(p);
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
@@ -1923,7 +1923,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
 /// Whether the project signs its users in with Custom authentication (Settings › Authentication › Custom): its Log In
 /// action keeps a session the app reads (`custom_auth_dart`).
 pub fn custom_auth(p: &Project) -> bool {
-    crate::settings::get(p, "auth.enabled", "false") == "true" && crate::settings::get(p, "auth.type", "Firebase Auth") == "Custom"
+    crate::project_setting::auth::ENABLED.on(p) && crate::project_setting::auth::TYPE.str(p) == "Custom"
 }
 
 /// Custom authentication's session in the variable services: the token, refresh token, expiry, user id and user data

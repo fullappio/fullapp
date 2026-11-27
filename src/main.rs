@@ -58,8 +58,6 @@ mod walkthroughs;
 mod general_controls;
 mod audit_browser;
 mod variable_icons;
-mod integration_pages;
-mod provider_pages;
 mod actions;
 mod online_actions;
 mod action_exports;
@@ -93,7 +91,6 @@ mod model;
 mod storage;
 mod dsl;
 mod shaders;
-mod settings_header;
 mod settings_ui;
 mod icon_picker;
 mod fa_renamed;
@@ -138,15 +135,19 @@ mod settings;
 mod settings_nav;
 mod skills;
 mod settings_visual;
-mod general_settings;
 mod nav_icons;
 mod languages;
 mod localization;
 mod translation_editor;
-mod project_settings;
+mod permission;
+mod nav_bar_component;
+mod deployment_hash;
+mod branch;
+mod dev_environment;
+mod supabase_backend;
+mod service_request;
+mod project_setting;
 mod project_yaml;
-mod setup_pages;
-mod deployment_pages;
 mod platform_settings;
 mod storyboard;
 mod workspace;
@@ -484,7 +485,7 @@ fn main() -> eframe::Result<()> {
         }
         for page in project.pages.iter().filter(|p| p.name == *name) { println!("page {} bar={:?}", page.name, page.app_bar.as_ref().map(|b| (&b.title, b.toolbar_height))); dump(&page.root, 1); }
         for c in project.components.iter().filter(|c| c.name == *name) { println!("component {}", c.name); dump(&c.root, 1); }
-        for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with("theme.") || k.starts_with("navbar.")) { println!("setting {k} = {v}"); }
+        for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with(crate::project_setting::theme::PREFIX) || k.starts_with(crate::project_setting::navbar::PREFIX)) { println!("setting {k} = {v}"); }
         return Ok(());
     }
     // --flutterflow-to-project <archive> <project.json>: the archive imported as an editor project file (what opening it

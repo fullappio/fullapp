@@ -66,7 +66,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let mut add = |cond: bool, path: &str, text: String| if cond { v.push(CodeFile { path: path.into(), text }) };
     add(uses_records(p), "lib/backend/backend.dart", backend_file(p));
     if uses_auth(p) {
-        let users = dart_str(get(p, "auth.users_collection", "users").trim());
+        let users = dart_str(setting::auth::USERS_COLLECTION.str(p).trim());
         add(true, "lib/auth/auth_util.dart", if auth_type(p) == Some("Supabase") { SUPABASE_AUTH.into() } else { FIREBASE_AUTH.replace("USERS_COLLECTION", &users) });
     } else {
         // No authentication written (none set up yet): the signed-in user the values read is nobody, so that what reads
@@ -82,7 +82,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     add(uses(p, &["firebase_analytics"]) && firebase(p), "lib/backend/firebase_analytics/analytics.dart", ANALYTICS.into());
     if uses(p, &["trigger_push_notification"]) && firebase(p) {
         add(true, "lib/backend/push_notifications/push_notifications_util.dart", crate::push_page::util_dart(p, PUSH_UTIL));
-        add(true, "functions/push_notifications.js", crate::push_page::functions_js(p, PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(get(p, "auth.users_collection", "users").trim()))));
+        add(true, "functions/push_notifications.js", crate::push_page::functions_js(p, PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(setting::auth::USERS_COLLECTION.str(p).trim()))));
     }
     // The payment services' files, with the keys of the mode chosen (crate::payments). Stripe's is there as soon as
     // Stripe is on: main() calls its initializeStripe().
@@ -99,10 +99,10 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     add(uses(p, &["razorpay"]) && firebase(p), "functions/razorpay.js", crate::payments::razorpay_js(p));
     add(uses(p, &["revenuecat"]), &names.apply("lib/«support_dir»/revenue_cat_util.dart"), REVENUE_CAT.into());
     add(uses(p, &["admob"]), &names.apply("lib/«support_dir»/admob_util.dart"), ADMOB.into());
-    add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(&crate::integrations::gemini_key(p, "gemini.api_key"))).replace("ANDROID_KEY", &dart_str(&crate::integrations::gemini_key(p, "gemini.android_key"))).replace("IOS_KEY", &dart_str(&crate::integrations::gemini_key(p, "gemini.ios_key"))));
+    add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(&crate::integrations::gemini_key(p, &setting::gemini::API_KEY))).replace("ANDROID_KEY", &dart_str(&crate::integrations::gemini_key(p, &setting::gemini::ANDROID_KEY))).replace("IOS_KEY", &dart_str(&crate::integrations::gemini_key(p, &setting::gemini::IOS_KEY))));
     if uses(p, &["onesignal"]) && firebase(p) {
-        let j = |k: &str| serde_json::to_string(&get(p, k, "")).unwrap();
-        add(true, "functions/onesignal.js", ONESIGNAL_JS.replace("APP_ID", &j("onesignal.app_id")).replace("API_KEY", &j("onesignal.api_key")));
+        let j = |k: &setting::Key| serde_json::to_string(k.str(p)).unwrap();
+        add(true, "functions/onesignal.js", ONESIGNAL_JS.replace("APP_ID", &j(&setting::onesignal::APP_ID)).replace("API_KEY", &j(&setting::onesignal::API_KEY)));
     }
     if uses(p, &["ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"]) && firebase(p) {
         add(true, "lib/backend/ai_agents/ai_agent.dart", AI_AGENT.into());
@@ -153,10 +153,10 @@ fn action_utils(p: &Project) -> String {
     }
     if uses(p, &["algolia_search"]) {
         imports.extend(["import 'dart:convert';", "import 'package:http/http.dart' as http;"]);
-        body.push_str(&names.apply(ALGOLIA).replace("APP_ID", &dart_str(&get(p, "algolia.app_id", ""))).replace("SEARCH_KEY", &dart_str(&get(p, "algolia.search_key", ""))));
+        body.push_str(&names.apply(ALGOLIA).replace("APP_ID", &dart_str(&setting::algolia::APP_ID.get(p))).replace("SEARCH_KEY", &dart_str(&setting::algolia::SEARCH_KEY.get(p))));
     }
     // App Details › Persist Text Scaling Factor: the factor an action set is kept on the device across launches.
-    if uses(p, &["update_text_scaling"]) && get(p, "display.persist_text_scale", "false") == "true" {
+    if uses(p, &["update_text_scaling"]) && setting::display::PERSIST_TEXT_SCALE.on(p) {
         imports.insert("import 'package:shared_preferences/shared_preferences.dart';");
         body.push_str("\nconst _textScaleFactorKey = 'textScaleFactor';\n\n/// Persist Text Scaling Factor: the factor kept from the last launch, saved at each change.\nFuture<void> initializeTextScaleFactor() async {\n  final prefs = await SharedPreferences.getInstance();\n  textScaleFactorNotifier.value = prefs.getDouble(_textScaleFactorKey);\n  textScaleFactorNotifier.addListener(() {\n    final factor = textScaleFactorNotifier.value;\n    if (factor != null) prefs.setDouble(_textScaleFactorKey, factor);\n  });\n}\n");
     }

@@ -5,7 +5,7 @@
 //! environment, private or not), each edited in place.
 //!
 //! The project keeps them where it always did: the environments after Production and Development in the rows of
-//! `env.manage` (crate::project_settings::environments), the active one in `Project::current_env`, the values in
+//! `env.manage` (crate::dev_environment::environments), the active one in `Project::current_env`, the values in
 //! `Project::env_values` (one per environment, in that order). The export writes the active environment's public
 //! values (crate::schema::env_file, crate::schema::env_asset); the Issues panel says a value left empty in an
 //! environment (`missing_values`, FlowApp::project_issues).
@@ -15,6 +15,7 @@
 //! limit on the number of environments, no « Upgrade ».
 use crate::app::FlowApp;
 use crate::model::{Project, VarType};
+use crate::project_setting as setting;
 use crate::setup_kit::flow::{self as kit, body, bold, Border, ACCENT, CARD_BORDER, ERROR_TEXT, FIELD, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT};
 use crate::schema::EnvValue;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -59,9 +60,9 @@ const DELETE_FILL: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
 // ------------------------------------------------------------------------------------------------ the environments
 
 /// The environments the page lists: Production, then those added (Development, the historical second column, only when
-/// it is used: crate::deployment_pages::visible_environments).
+/// it is used: crate::dev_environment::visible_environments).
 pub fn environments(p: &Project) -> Vec<String> {
-    crate::deployment_pages::visible_environments(p)
+    crate::dev_environment::visible_environments(p)
 }
 
 /// The project's active environment, the one the export and Local Run use.
@@ -88,9 +89,9 @@ pub fn env_name_error(p: &Project, name: &str, except: Option<&str>) -> Option<&
     }
 }
 
-/// Every value has one slot per environment (project_settings::environments' order).
+/// Every value has one slot per environment (crate::dev_environment::environments' order).
 fn fit_values(p: &mut Project) {
-    let count = crate::project_settings::environments(p).len();
+    let count = crate::dev_environment::environments(p).len();
     for value in &mut p.env_values {
         if value.values.len() < count { value.values.resize(count, String::new()); }
     }
@@ -100,9 +101,9 @@ fn fit_values(p: &mut Project) {
 pub fn add_environment(p: &mut Project, name: &str) -> Result<(), &'static str> {
     if let Some(e) = env_name_error(p, name, None) { return Err(e); }
     let name = name.trim().to_string();
-    let mut managed = crate::settings::rows(p, "env.manage");
+    let mut managed = setting::env::MANAGE.rows(p);
     managed.push(vec![name.clone(), String::new()]);
-    crate::settings::set_rows(p, "env.manage", &managed);
+    setting::env::MANAGE.set_rows(p, &managed);
     fit_values(p);
     p.current_env = name;
     Ok(())
@@ -116,13 +117,13 @@ pub fn rename_environment(p: &mut Project, old: &str, new: &str) -> Result<(), &
     let new = new.trim().to_string();
     if new == old { return Ok(()); }
     let was_active = active(p) == old;
-    let mut managed = crate::settings::rows(p, "env.manage");
+    let mut managed = setting::env::MANAGE.rows(p);
     if old == "Development" {
         managed.retain(|r| r.first().is_none_or(|n| n != old));
         managed.push(vec![new.clone(), String::new()]);
-        crate::settings::set_rows(p, "env.manage", &managed);
+        setting::env::MANAGE.set_rows(p, &managed);
         fit_values(p);
-        let index = crate::project_settings::environments(p).iter().position(|n| *n == new).unwrap_or(0);
+        let index = crate::dev_environment::environments(p).iter().position(|n| *n == new).unwrap_or(0);
         for value in &mut p.env_values {
             let moved = std::mem::take(&mut value.values[1]);
             value.values[index] = moved;
@@ -131,13 +132,13 @@ pub fn rename_environment(p: &mut Project, old: &str, new: &str) -> Result<(), &
         for row in &mut managed {
             if row.first().is_some_and(|n| n == old) { row[0] = new.clone(); }
         }
-        crate::settings::set_rows(p, "env.manage", &managed);
+        setting::env::MANAGE.set_rows(p, &managed);
     }
-    let prefix = format!("environment.{old}.");
+    let prefix = setting::environment::prefix(old);
     let moved: Vec<(String, String)> = p.settings.iter().filter(|(k, _)| k.starts_with(&prefix)).map(|(k, v)| (k.clone(), v.clone())).collect();
     for (key, value) in moved {
         p.settings.remove(&key);
-        p.settings.insert(format!("environment.{new}.{}", &key[prefix.len()..]), value);
+        p.settings.insert(format!("{}{}", setting::environment::prefix(&new), &key[prefix.len()..]), value);
     }
     if was_active { p.current_env = new; }
     Ok(())
@@ -151,13 +152,14 @@ pub fn delete_environment(p: &mut Project, name: &str) {
         for value in &mut p.env_values {
             if let Some(v) = value.values.get_mut(1) { v.clear(); }
         }
-        let mut managed = crate::settings::rows(p, "env.manage");
+        let mut managed = setting::env::MANAGE.rows(p);
         managed.retain(|r| r.first().is_none_or(|n| n != name));
-        crate::settings::set_rows(p, "env.manage", &managed);
-        p.settings.retain(|k, _| !k.starts_with("environment.Development."));
+        setting::env::MANAGE.set_rows(p, &managed);
+        let prefix = setting::environment::prefix("Development");
+        p.settings.retain(|k, _| !k.starts_with(&prefix));
         if p.current_env == name { p.current_env = "Production".into(); }
     } else {
-        crate::project_settings::remove_environment(p, name);
+        crate::dev_environment::remove_environment(p, name);
     }
     if !environments(p).contains(&crate::schema::env_name(&p.current_env).to_string()) { p.current_env = "Production".into(); }
 }
@@ -185,14 +187,14 @@ pub fn value_name_error(p: &Project, name: &str, except: Option<usize>) -> Optio
 
 pub fn add_value(p: &mut Project, name: &str, ty: VarType, private: bool) -> Result<(), String> {
     if let Some(e) = value_name_error(p, name, None) { return Err(e); }
-    let count = crate::project_settings::environments(p).len();
+    let count = crate::dev_environment::environments(p).len();
     p.env_values.push(EnvValue { name: name.to_string(), ty, private, values: vec![String::new(); count] });
     Ok(())
 }
 
 /// The column of `env` in every value's list of values.
 pub fn column(p: &Project, env: &str) -> usize {
-    crate::project_settings::environments(p).iter().position(|n| n == env).unwrap_or(0)
+    crate::dev_environment::environments(p).iter().position(|n| n == env).unwrap_or(0)
 }
 
 /// The value `i` has in `env`.

@@ -15,6 +15,7 @@ use crate::setup_kit::flow::{
     MUTED, NOTE, ORANGE, PANEL, SWITCH_OFF, SWITCH_ON, TEXT, TIP, TIP_BORDER, WIDE,
 };
 use crate::platform_settings as ps;
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/settings-and-integrations/project-setup/platforms";
@@ -69,44 +70,60 @@ pub const TIP_WASM: &str = "(Advanced) If checked, your app will build using\nFl
 
 /// Why a field's text can't be kept (shown red under it while it is typed; the field goes back to the saved value
 /// when left), or None.
-pub fn field_error(p: &crate::model::Project, key: &str, value: &str) -> Option<String> {
+pub fn field_error(p: &crate::model::Project, key: &setting::Key, value: &str) -> Option<String> {
     let value = value.trim();
     if value.is_empty() { return None; }
-    match key {
-        "android.kotlin" => (ps::version3(value).is_none()).then(|| "Use a version like 2.2.20.".to_string()),
-        "ios.deployment_target" => (ps::version3(value).is_none()).then(|| "Use a version like 15.0.0.".to_string()),
-        "android.min_sdk" | "android.compile_sdk" | "android.target_sdk" => {
-            let Some(n) = ps::api_level(value) else { return Some("Enter an API level, like 24.".into()) };
-            let min = if key == "android.min_sdk" { n.max(ps::ANDROID_MIN_SDK) } else { ps::minimum_android(p) };
-            let compile = if key == "android.compile_sdk" { n } else { ps::compile_sdk(p) };
-            let target = if key == "android.target_sdk" { n } else { ps::target_sdk(p) };
-            match key {
-                "android.min_sdk" if min > compile => Some(format!("At most the Compile SDK ({compile}).")),
-                "android.min_sdk" if min > target => Some(format!("At most the Target SDK ({target}).")),
-                "android.compile_sdk" if n < min => Some(format!("At least the Minimum SDK ({min}).")),
-                "android.compile_sdk" if n < target => Some(format!("At least the Target SDK ({target}).")),
-                "android.target_sdk" if n < min => Some(format!("At least the Minimum SDK ({min}).")),
-                "android.target_sdk" if n > compile => Some(format!("At most the Compile SDK ({compile}).")),
-                _ => None,
-            }
+    let name = key.name();
+    let is_min = name == setting::android::MIN_SDK.name();
+    let is_compile = name == setting::android::COMPILE_SDK.name();
+    let is_target = name == setting::android::TARGET_SDK.name();
+    if name == setting::android::KOTLIN.name() {
+        (ps::version3(value).is_none()).then(|| "Use a version like 2.2.20.".to_string())
+    } else if name == setting::ios::DEPLOYMENT_TARGET.name() {
+        (ps::version3(value).is_none()).then(|| "Use a version like 15.0.0.".to_string())
+    } else if is_min || is_compile || is_target {
+        let Some(n) = ps::api_level(value) else { return Some("Enter an API level, like 24.".into()) };
+        let min = if is_min { n.max(ps::ANDROID_MIN_SDK) } else { ps::minimum_android(p) };
+        let compile = if is_compile { n } else { ps::compile_sdk(p) };
+        let target = if is_target { n } else { ps::target_sdk(p) };
+        if is_min && min > compile {
+            Some(format!("At most the Compile SDK ({compile})."))
+        } else if is_min && min > target {
+            Some(format!("At most the Target SDK ({target})."))
+        } else if is_compile && n < min {
+            Some(format!("At least the Minimum SDK ({min})."))
+        } else if is_compile && n < target {
+            Some(format!("At least the Target SDK ({target})."))
+        } else if is_target && n < min {
+            Some(format!("At least the Minimum SDK ({min})."))
+        } else if is_target && n > compile {
+            Some(format!("At most the Compile SDK ({compile})."))
+        } else {
+            None
         }
-        "web.cors_proxy_url" => (!ps::proxy_url_valid(value)).then(|| "Enter a URL starting with https://".to_string()),
-        "web.canvaskit_base_url" => (!ps::canvaskit_url_valid(value)).then(|| "Enter a URL or a path ending with /".to_string()),
-        _ => None,
+    } else if name == setting::web::CORS_PROXY_URL.name() {
+        (!ps::proxy_url_valid(value)).then(|| "Enter a URL starting with https://".to_string())
+    } else if name == setting::web::CANVASKIT_BASE_URL.name() {
+        (!ps::canvaskit_url_valid(value)).then(|| "Enter a URL or a path ending with /".to_string())
+    } else {
+        None
     }
 }
 
 /// What the export does instead of a saved value it can't use as is (said under the field, in the warning colour).
-pub fn field_note(p: &crate::model::Project, key: &str) -> Option<String> {
-    let saved = crate::settings::get(p, key, "");
+pub fn field_note(p: &crate::model::Project, key: &setting::Key) -> Option<String> {
+    let saved = key.or(p, "");
     let saved = saved.trim();
     if saved.is_empty() || field_error(p, key, saved).is_some() { return None; }
-    match key {
-        "android.kotlin" => (ps::kotlin(p) != saved).then(|| format!("Export uses {} (Flutter's minimum).", ps::kotlin(p))),
-        "android.min_sdk" => (ps::minimum_android(p).to_string() != saved).then(|| format!("Export uses {} (Flutter's minimum).", ps::minimum_android(p))),
-        "ios.deployment_target" => ps::version3(saved).filter(|v| v[0] < ps::IOS_MIN_MAJOR)
-            .map(|_| format!("Export uses {} (lowest supported).", ps::minimum_ios(p))),
-        _ => None,
+    let name = key.name();
+    if name == setting::android::KOTLIN.name() {
+        (ps::kotlin(p) != saved).then(|| format!("Export uses {} (Flutter's minimum).", ps::kotlin(p)))
+    } else if name == setting::android::MIN_SDK.name() {
+        (ps::minimum_android(p).to_string() != saved).then(|| format!("Export uses {} (Flutter's minimum).", ps::minimum_android(p)))
+    } else if name == setting::ios::DEPLOYMENT_TARGET.name() {
+        ps::version3(saved).filter(|v| v[0] < ps::IOS_MIN_MAJOR).map(|_| format!("Export uses {} (lowest supported).", ps::minimum_ios(p)))
+    } else {
+        None
     }
 }
 
@@ -114,7 +131,7 @@ pub fn field_note(p: &crate::model::Project, key: &str) -> Option<String> {
 /// deployed with Firebase, which FullApp doesn't deploy (the original's « CanvasKit CORS Proxy » error).
 pub fn issues(p: &crate::model::Project) -> Vec<(u8, String)> {
     let mut v = vec![];
-    if ps::enabled(p).contains(&"web") && crate::settings::get(p, "web.cors_proxy", "None") == "Deploy with Firebase" {
+    if ps::enabled(p).contains(&"web") && setting::web::CORS_PROXY.str(p) == "Deploy with Firebase" {
         v.push((2, "CanvasKit CORS Proxy: Firebase functions not deployed for CORS proxy url.".to_string()));
     }
     v
@@ -183,10 +200,10 @@ fn switch(ui: &mut Ui, x: f32, cy: f32, key: &str, name: &str, value: bool, lock
     (l, resp.clicked().then_some(!value))
 }
 
-/// A switch saved under `key` (`default` when unset), centred on `cy`.
-fn setting_switch(p: &mut crate::model::Project, ui: &mut Ui, x: f32, cy: f32, key: &str, name: &str, default: bool, tooltip: Option<&str>) {
-    let value = kit::on(p, key, default);
-    if let Some(v) = switch(ui, x, cy, key, name, value, false, tooltip).1 { kit::set(p, key, v.to_string()); }
+/// A switch saved under `key`, centred on `cy`.
+fn setting_switch(p: &mut crate::model::Project, ui: &mut Ui, x: f32, cy: f32, key: &setting::Flag, name: &str, tooltip: Option<&str>) {
+    let value = key.on(p);
+    if let Some(v) = switch(ui, x, cy, key.name(), name, value, false, tooltip).1 { key.set(p, v); }
 }
 
 /// A card that folds: its frame, the bold title and its chevron (white while the title is hovered; a click folds
@@ -270,17 +287,17 @@ fn digits(c: char) -> bool { c.is_ascii_digit() }
 
 /// A setting's field: kept as typed while valid (empty: back to the default), red with the reason under it while
 /// not, the saved value back when left; a value the export can't use as is said under it in the warning colour.
-fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &str, hint: &str, hint_color: Color32, allow: fn(char) -> bool) {
-    let id = Id::new(("platforms-field", key));
-    let saved = crate::settings::get(p, key, "");
+fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &setting::Key, hint: &str, hint_color: Color32, allow: fn(char) -> bool) {
+    let id = Id::new(("platforms-field", key.name()));
+    let saved = key.or(p, "");
     let shown = ui.ctx().data(|d| d.get_temp::<String>(id.with("draft"))).unwrap_or_else(|| saved.clone());
     let error = field_error(p, key, &shown);
     let f = field(ui, rect, id, &saved, hint, hint_color, allow, if error.is_some() { Border::Error } else { Border::Normal });
     if f.changed {
         let value = f.text.trim().to_string();
-        if value.is_empty() { p.settings.remove(key); } else if field_error(p, key, &value).is_none() { kit::set(p, key, value); }
+        if value.is_empty() { key.clear(p); } else if field_error(p, key, &value).is_none() { key.set(p, value); }
     }
-    let error = field_error(p, key, &f.text).filter(|_| f.focused || f.text != crate::settings::get(p, key, ""));
+    let error = field_error(p, key, &f.text).filter(|_| f.focused || f.text != key.or(p, ""));
     let (message, color) = match error {
         Some(e) => (e, ERROR_NOTE),
         None => match field_note(p, key).filter(|_| !f.focused) { Some(n) => (n, WARNING), None => return },
@@ -340,13 +357,12 @@ fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     caps(ui, x, top + 180.5, "WEB");
     let p = app.project.scope();
     let web = ps::enabled(p).contains(&"web");
-    if let Some(v) = switch(ui, x, top + 217.0, "web", "Web (enables deep linking)", web, false, None).1 { kit::set(p, "platform.web", v.to_string()); }
+    if let Some(v) = switch(ui, x, top + 217.0, "web", "Web (enables deep linking)", web, false, None).1 { setting::platform::WEB.set(p, v); }
     caps(ui, x, top + 273.5, "DESKTOP");
-    for (i, (key, name, warning)) in [("macos", "macOS (alpha)", TIP_MACOS), ("windows", "Windows (alpha)", TIP_WINDOWS), ("linux", "Linux", TIP_LINUX)].into_iter().enumerate() {
-        let setting = format!("platform.{key}");
-        let value = kit::on(p, &setting, false);
+    for (i, (flag, key, name, warning)) in [(setting::platform::MACOS, "macos", "macOS (alpha)", TIP_MACOS), (setting::platform::WINDOWS, "windows", "Windows (alpha)", TIP_WINDOWS), (setting::platform::LINUX, "linux", "Linux", TIP_LINUX)].into_iter().enumerate() {
+        let value = flag.on(p);
         let (l, clicked) = switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 310.0, key, name, value, false, None);
-        if let Some(v) = clicked { kit::set(p, &setting, v.to_string()); }
+        if let Some(v) = clicked { flag.set(p, v); }
         // The warning dims while its tooltip shows.
         let at = pos2(l.right() + 11.5, top + 310.5);
         let hovered = ui.rect_contains_pointer(Rect::from_center_size(at, vec2(13.0, 12.0)));
@@ -361,17 +377,17 @@ fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
     for (i, (key, name, hint, tooltip, allow)) in [
-        ("android.kotlin", "Kotlin Version", ps::KOTLIN_DEFAULT, TIP_KOTLIN, any as fn(char) -> bool),
-        ("android.min_sdk", "Minimum SDK Version", "24", TIP_MIN_SDK, digits),
-        ("android.compile_sdk", "Compile SDK Version", "36", TIP_COMPILE_SDK, digits),
-        ("android.target_sdk", "Target SDK Version", "36", TIP_TARGET_SDK, digits),
+        (setting::android::KOTLIN, "Kotlin Version", ps::KOTLIN_DEFAULT, TIP_KOTLIN, any as fn(char) -> bool),
+        (setting::android::MIN_SDK.key().clone(), "Minimum SDK Version", "24", TIP_MIN_SDK, digits),
+        (setting::android::COMPILE_SDK.key().clone(), "Compile SDK Version", "36", TIP_COMPILE_SDK, digits),
+        (setting::android::TARGET_SDK.key().clone(), "Target SDK Version", "36", TIP_TARGET_SDK, digits),
     ].into_iter().enumerate() {
         let left = x + i as f32 * (SDK_FIELD + SDK_GAP);
         label(ui, left, top + 65.0, name, Some(tooltip));
-        setting_field(p, ui, Rect::from_min_size(pos2(left, top + 79.0), vec2(SDK_FIELD, FIELD)), key, hint, HINT, allow);
+        setting_field(p, ui, Rect::from_min_size(pos2(left, top + 79.0), vec2(SDK_FIELD, FIELD)), &key, hint, HINT, allow);
     }
-    setting_switch(p, ui, x, top + 151.5, "android.broad_media", "Request Broad Access to Media", false, Some(TIP_BROAD_MEDIA));
-    setting_switch(p, ui, x, top + 191.5, "android.edge_to_edge", "Use Edge to Edge", false, Some(TIP_EDGE));
+    setting_switch(p, ui, x, top + 151.5, &setting::android::BROAD_MEDIA, "Request Broad Access to Media", Some(TIP_BROAD_MEDIA));
+    setting_switch(p, ui, x, top + 191.5, &setting::android::EDGE_TO_EDGE, "Use Edge to Edge", Some(TIP_EDGE));
     goto(ui, top + 231.0);
 }
 
@@ -381,12 +397,12 @@ fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     let p = app.project.scope();
     label(ui, x, top + 65.0, "Minimum iOS Version", Some(TIP_IOS_MIN));
-    setting_field(p, ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(SDK_FIELD, FIELD)), "ios.deployment_target", "15.0.0", HINT, any);
-    let disabled = !kit::on(p, "ios.ipad", true);
-    if let Some(v) = switch(ui, x, top + 151.5, "ios.ipad", "Disable iPad Support", disabled, false, Some(TIP_IPAD)).1 {
-        kit::set(p, "ios.ipad", (!v).to_string());
+    setting_field(p, ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(SDK_FIELD, FIELD)), &setting::ios::DEPLOYMENT_TARGET, "15.0.0", HINT, any);
+    let disabled = !setting::ios::IPAD.on(p);
+    if let Some(v) = switch(ui, x, top + 151.5, setting::ios::IPAD.name(), "Disable iPad Support", disabled, false, Some(TIP_IPAD)).1 {
+        setting::ios::IPAD.set(p, !v);
     }
-    setting_switch(p, ui, x, top + 191.5, "ios.disable_spm", "Disable Swift Package Manager", false, Some(TIP_SPM));
+    setting_switch(p, ui, x, top + 191.5, &setting::ios::DISABLE_SPM, "Disable Swift Package Manager", Some(TIP_SPM));
     goto(ui, top + 231.0);
 }
 
@@ -399,11 +415,11 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     label(ui, x, top + 135.5, "CORS Proxy for Images (Optional)", Some(TIP_CORS));
     // The drop-downs last, so that an open list's clicks aren't the rows' under it.
     let mut y = top + 182.0;
-    let proxy = crate::settings::get(p, "web.cors_proxy", "None");
+    let proxy = setting::web::CORS_PROXY.get(p);
     match proxy.as_str() {
         "Custom Proxy URL" => {
             label(ui, x, y + 24.5, "Custom Proxy URL", None);
-            setting_field(p, ui, Rect::from_min_size(pos2(x, y + 39.0), vec2(WEB_FIELD, FIELD)), "web.cors_proxy_url", "", MUTED, any);
+            setting_field(p, ui, Rect::from_min_size(pos2(x, y + 39.0), vec2(WEB_FIELD, FIELD)), &setting::web::CORS_PROXY_URL, "", MUTED, any);
             y += 71.0;
         }
         "Deploy with Firebase" => {
@@ -424,26 +440,26 @@ fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
         _ => {}
     }
     let mut cy = y + 40.5;
-    setting_switch(p, ui, x, cy, "web.emoji", "Import Emoji Library", true, Some(TIP_EMOJI));
+    setting_switch(p, ui, x, cy, &setting::web::EMOJI, "Import Emoji Library", Some(TIP_EMOJI));
     cy += 40.0;
-    setting_switch(p, ui, x, cy, "web.bundle_canvaskit", "Bundle CanvasKit for Offline Use", false, Some(TIP_CANVASKIT));
-    if kit::on(p, "web.bundle_canvaskit", false) {
+    setting_switch(p, ui, x, cy, &setting::web::BUNDLE_CANVASKIT, "Bundle CanvasKit for Offline Use", Some(TIP_CANVASKIT));
+    if setting::web::BUNDLE_CANVASKIT.on(p) {
         label(ui, x, cy + 33.0, "CanvasKit Base URL", None);
-        setting_field(p, ui, Rect::from_min_size(pos2(x, cy + 47.0), vec2(WEB_FIELD, FIELD)), "web.canvaskit_base_url", ps::CANVASKIT_BASE_URL, MUTED, any);
+        setting_field(p, ui, Rect::from_min_size(pos2(x, cy + 47.0), vec2(WEB_FIELD, FIELD)), &setting::web::CANVASKIT_BASE_URL, ps::CANVASKIT_BASE_URL, MUTED, any);
         cy += 107.0;
     } else {
         cy += 40.0;
     }
-    setting_switch(p, ui, x, cy, "web.wasm", "Use WASM (beta)", false, Some(TIP_WASM));
+    setting_switch(p, ui, x, cy, &setting::web::WASM, "Use WASM (beta)", Some(TIP_WASM));
     goto(ui, cy + 39.5);
     // The two drop-downs over the rest.
     let strategy = URL_STRATEGIES.iter().position(|s| ps::url_strategy_label(p) == *s).unwrap_or(0);
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(WEB_FIELD, FIELD)), Id::new("web.url_strategy"), strategy, URL_STRATEGIES) {
-        kit::set(p, "web.url_strategy", ["path", "hash", "none"][i]);
+    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(WEB_FIELD, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), strategy, URL_STRATEGIES) {
+        setting::web::URL_STRATEGY.set(p, ["path", "hash", "none"][i]);
     }
     let current = CORS_PROXIES.iter().position(|s| *s == proxy).unwrap_or(0);
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 150.0), vec2(WEB_FIELD, FIELD)), Id::new("web.cors_proxy"), current, CORS_PROXIES) {
-        kit::set(p, "web.cors_proxy", CORS_PROXIES[i]);
+    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 150.0), vec2(WEB_FIELD, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, CORS_PROXIES) {
+        setting::web::CORS_PROXY.set(p, CORS_PROXIES[i]);
     }
 }
 
@@ -460,14 +476,26 @@ mod tests {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         // FullApp's blank project keeps Web on (the original's mytesta had it off: the parity states set it).
         assert_eq!(ps::enabled(&p), vec!["android", "ios", "web"]);
-        for (key, value) in [("platform.web", "true"), ("platform.macos", "true"), ("platform.windows", "true"), ("platform.linux", "true"),
-            ("android.kotlin", "2.1.0"), ("android.min_sdk", "26"), ("android.compile_sdk", "35"), ("android.target_sdk", "35"),
-            ("android.broad_media", "true"), ("android.edge_to_edge", "true"), ("ios.deployment_target", "16.0.0"), ("ios.ipad", "false"),
-            ("ios.disable_spm", "true"), ("web.url_strategy", "none"), ("web.cors_proxy", "Custom Proxy URL"),
-            ("web.cors_proxy_url", "https://proxy.example.com/?url="), ("web.emoji", "false"), ("web.bundle_canvaskit", "true"),
-            ("web.canvaskit_base_url", "/static/canvaskit/"), ("web.wasm", "true")] {
-            kit::set(&mut p, key, value);
-        }
+        setting::platform::WEB.set(&mut p, true);
+        setting::platform::MACOS.set(&mut p, true);
+        setting::platform::WINDOWS.set(&mut p, true);
+        setting::platform::LINUX.set(&mut p, true);
+        setting::android::KOTLIN.set(&mut p, "2.1.0");
+        setting::android::MIN_SDK.set(&mut p, "26");
+        setting::android::COMPILE_SDK.set(&mut p, "35");
+        setting::android::TARGET_SDK.set(&mut p, "35");
+        setting::android::BROAD_MEDIA.set(&mut p, true);
+        setting::android::EDGE_TO_EDGE.set(&mut p, true);
+        setting::ios::DEPLOYMENT_TARGET.set(&mut p, "16.0.0");
+        setting::ios::IPAD.set(&mut p, false);
+        setting::ios::DISABLE_SPM.set(&mut p, true);
+        setting::web::URL_STRATEGY.set(&mut p, "none");
+        setting::web::CORS_PROXY.set(&mut p, "Custom Proxy URL");
+        setting::web::CORS_PROXY_URL.set(&mut p, "https://proxy.example.com/?url=");
+        setting::web::EMOJI.set(&mut p, false);
+        setting::web::BUNDLE_CANVASKIT.set(&mut p, true);
+        setting::web::CANVASKIT_BASE_URL.set(&mut p, "/static/canvaskit/");
+        setting::web::WASM.set(&mut p, true);
         let back = reread(&p);
         assert_eq!(back.settings, p.settings);
         assert_eq!(ps::enabled(&back), vec!["android", "ios", "web", "macos", "windows", "linux"]);
@@ -486,52 +514,52 @@ mod tests {
     #[test]
     fn invalid_values_are_explained_and_not_kept() {
         let mut p = Project::blank("t");
-        assert_eq!(field_error(&p, "android.kotlin", "abc").as_deref(), Some("Use a version like 2.2.20."));
-        assert_eq!(field_error(&p, "android.kotlin", "2.1"), field_error(&p, "android.kotlin", "abc"));
-        assert_eq!(field_error(&p, "android.kotlin", "2.1.0"), None);
-        assert_eq!(field_error(&p, "android.kotlin", ""), None);
-        for bad in ["abc", "-1", "16", "16.0"] { assert_eq!(field_error(&p, "ios.deployment_target", bad).as_deref(), Some("Use a version like 15.0.0."), "{bad}"); }
-        assert_eq!(field_error(&p, "ios.deployment_target", "16.0.0"), None);
-        assert_eq!(field_error(&p, "android.compile_sdk", "20").as_deref(), Some("At least the Minimum SDK (24)."));
-        assert_eq!(field_error(&p, "android.target_sdk", "20").as_deref(), Some("At least the Minimum SDK (24)."));
-        assert_eq!(field_error(&p, "android.target_sdk", "37").as_deref(), Some("At most the Compile SDK (36)."));
-        assert_eq!(field_error(&p, "android.min_sdk", "40").as_deref(), Some("At most the Compile SDK (36)."));
-        assert_eq!(field_error(&p, "android.min_sdk", "99999999999999999999").as_deref(), Some("Enter an API level, like 24."));
-        assert_eq!(field_error(&p, "android.min_sdk", "21"), None);
-        kit::set(&mut p, "android.min_sdk", "30");
-        assert_eq!(field_error(&p, "android.compile_sdk", "29").as_deref(), Some("At least the Minimum SDK (30)."));
-        kit::set(&mut p, "android.compile_sdk", "34");
-        assert_eq!(field_error(&p, "android.target_sdk", "35").as_deref(), Some("At most the Compile SDK (34)."));
-        assert_eq!(field_error(&p, "web.cors_proxy_url", "pas une url").as_deref(), Some("Enter a URL starting with https://"));
-        assert_eq!(field_error(&p, "web.cors_proxy_url", "https://corsproxy.io/?url="), None);
-        assert_eq!(field_error(&p, "web.canvaskit_base_url", "pas une url").as_deref(), Some("Enter a URL or a path ending with /"));
-        for ok in ["/canvaskit/", "canvaskit/", "https://cdn.example.com/canvaskit/"] { assert_eq!(field_error(&p, "web.canvaskit_base_url", ok), None, "{ok}"); }
+        assert_eq!(field_error(&p, &setting::android::KOTLIN, "abc").as_deref(), Some("Use a version like 2.2.20."));
+        assert_eq!(field_error(&p, &setting::android::KOTLIN, "2.1"), field_error(&p, &setting::android::KOTLIN, "abc"));
+        assert_eq!(field_error(&p, &setting::android::KOTLIN, "2.1.0"), None);
+        assert_eq!(field_error(&p, &setting::android::KOTLIN, ""), None);
+        for bad in ["abc", "-1", "16", "16.0"] { assert_eq!(field_error(&p, &setting::ios::DEPLOYMENT_TARGET, bad).as_deref(), Some("Use a version like 15.0.0."), "{bad}"); }
+        assert_eq!(field_error(&p, &setting::ios::DEPLOYMENT_TARGET, "16.0.0"), None);
+        assert_eq!(field_error(&p, setting::android::COMPILE_SDK.key(), "20").as_deref(), Some("At least the Minimum SDK (24)."));
+        assert_eq!(field_error(&p, setting::android::TARGET_SDK.key(), "20").as_deref(), Some("At least the Minimum SDK (24)."));
+        assert_eq!(field_error(&p, setting::android::TARGET_SDK.key(), "37").as_deref(), Some("At most the Compile SDK (36)."));
+        assert_eq!(field_error(&p, setting::android::MIN_SDK.key(), "40").as_deref(), Some("At most the Compile SDK (36)."));
+        assert_eq!(field_error(&p, setting::android::MIN_SDK.key(), "99999999999999999999").as_deref(), Some("Enter an API level, like 24."));
+        assert_eq!(field_error(&p, setting::android::MIN_SDK.key(), "21"), None);
+        setting::android::MIN_SDK.set(&mut p, "30");
+        assert_eq!(field_error(&p, setting::android::COMPILE_SDK.key(), "29").as_deref(), Some("At least the Minimum SDK (30)."));
+        setting::android::COMPILE_SDK.set(&mut p, "34");
+        assert_eq!(field_error(&p, setting::android::TARGET_SDK.key(), "35").as_deref(), Some("At most the Compile SDK (34)."));
+        assert_eq!(field_error(&p, &setting::web::CORS_PROXY_URL, "pas une url").as_deref(), Some("Enter a URL starting with https://"));
+        assert_eq!(field_error(&p, &setting::web::CORS_PROXY_URL, "https://corsproxy.io/?url="), None);
+        assert_eq!(field_error(&p, &setting::web::CANVASKIT_BASE_URL, "pas une url").as_deref(), Some("Enter a URL or a path ending with /"));
+        for ok in ["/canvaskit/", "canvaskit/", "https://cdn.example.com/canvaskit/"] { assert_eq!(field_error(&p, &setting::web::CANVASKIT_BASE_URL, ok), None, "{ok}"); }
     }
 
     /// A value the export replaces (below what Flutter 3.38 builds) is said under its field.
     #[test]
     fn values_the_export_replaces_are_said() {
         let mut p = Project::blank("t");
-        kit::set(&mut p, "android.min_sdk", "21");
-        assert_eq!(field_note(&p, "android.min_sdk").as_deref(), Some("Export uses 24 (Flutter's minimum)."));
-        kit::set(&mut p, "android.kotlin", "1.9.0");
-        assert_eq!(field_note(&p, "android.kotlin").as_deref(), Some("Export uses 2.2.20 (Flutter's minimum)."));
-        kit::set(&mut p, "android.kotlin", "2.1.0");
-        assert_eq!(field_note(&p, "android.kotlin"), None);
-        kit::set(&mut p, "ios.deployment_target", "12.0.0");
-        assert_eq!(field_note(&p, "ios.deployment_target").as_deref(), Some("Export uses 15.0 (lowest supported)."));
-        kit::set(&mut p, "ios.deployment_target", "16.0.0");
-        assert_eq!(field_note(&p, "ios.deployment_target"), None);
+        setting::android::MIN_SDK.set(&mut p, "21");
+        assert_eq!(field_note(&p, setting::android::MIN_SDK.key()).as_deref(), Some("Export uses 24 (Flutter's minimum)."));
+        setting::android::KOTLIN.set(&mut p, "1.9.0");
+        assert_eq!(field_note(&p, &setting::android::KOTLIN).as_deref(), Some("Export uses 2.2.20 (Flutter's minimum)."));
+        setting::android::KOTLIN.set(&mut p, "2.1.0");
+        assert_eq!(field_note(&p, &setting::android::KOTLIN), None);
+        setting::ios::DEPLOYMENT_TARGET.set(&mut p, "12.0.0");
+        assert_eq!(field_note(&p, &setting::ios::DEPLOYMENT_TARGET).as_deref(), Some("Export uses 15.0 (lowest supported)."));
+        setting::ios::DEPLOYMENT_TARGET.set(&mut p, "16.0.0");
+        assert_eq!(field_note(&p, &setting::ios::DEPLOYMENT_TARGET), None);
     }
 
     /// Deploy with Firebase isn't deployed by FullApp: the project says so, as the original's Issues panel.
     #[test]
     fn an_undeployed_firebase_proxy_is_an_issue() {
         let mut p = Project::blank("t");
-        kit::set(&mut p, "web.cors_proxy", "Deploy with Firebase");
+        setting::web::CORS_PROXY.set(&mut p, "Deploy with Firebase");
         assert_eq!(issues(&p).len(), 1);
         assert!(crate::app::FlowApp::project_issues(&p).iter().any(|(s, m, _)| *s == 2 && m.starts_with("CanvasKit CORS Proxy")));
-        kit::set(&mut p, "platform.web", "false");
+        setting::platform::WEB.set(&mut p, false);
         assert!(issues(&p).is_empty());
     }
 
@@ -544,11 +572,11 @@ mod tests {
     #[test]
     fn target_platforms_choose_the_exported_folders() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
-        kit::set(&mut p, "platform.web", "false");
+        setting::platform::WEB.set(&mut p, false);
         let folders = |p: &Project| { let mut f: Vec<String> = crate::platform_scaffold::files(p).into_iter().map(|(path, _)| path.split('/').next().unwrap().to_string()).collect(); f.sort(); f.dedup(); f };
         assert_eq!(folders(&p), vec!["android", "ios"]);
         assert!(file(&p, "web/index.html").is_none() && file(&p, "web/flutter_bootstrap.js").is_none());
-        for key in ["platform.web", "platform.macos", "platform.windows", "platform.linux"] { kit::set(&mut p, key, "true"); }
+        for key in [setting::platform::WEB, setting::platform::MACOS, setting::platform::WINDOWS, setting::platform::LINUX] { key.set(&mut p, true); }
         assert_eq!(folders(&p), vec!["android", "ios", "linux", "macos", "web", "windows"]);
         assert!(file(&p, "web/index.html").is_some() && file(&p, "web/flutter_bootstrap.js").is_some());
     }
@@ -558,17 +586,17 @@ mod tests {
     #[test]
     fn url_strategy_is_written_in_main_dart() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
-        kit::set(&mut p, "platform.web", "false");
+        setting::platform::WEB.set(&mut p, false);
         let main = |p: &Project| file(p, "lib/main.dart").unwrap();
         assert!(!main(&p).contains("UrlStrategy") && !file(&p, "pubspec.yaml").unwrap().contains("flutter_web_plugins"));
-        kit::set(&mut p, "platform.web", "true");
+        setting::platform::WEB.set(&mut p, true);
         let m = main(&p);
         assert!(m.contains("import 'package:flutter_web_plugins/url_strategy.dart';"), "{m}");
         assert!(m.contains("  WidgetsFlutterBinding.ensureInitialized();\n  usePathUrlStrategy();\n"), "{m}");
         assert!(file(&p, "pubspec.yaml").unwrap().contains("  flutter_web_plugins:\n    sdk: flutter\n"));
-        kit::set(&mut p, "web.url_strategy", "hash");
+        setting::web::URL_STRATEGY.set(&mut p, "hash");
         assert!(!main(&p).contains("UrlStrategy") && !file(&p, "pubspec.yaml").unwrap().contains("flutter_web_plugins"));
-        kit::set(&mut p, "web.url_strategy", "none");
+        setting::web::URL_STRATEGY.set(&mut p, "none");
         assert!(main(&p).contains("  WidgetsFlutterBinding.ensureInitialized();\n  setUrlStrategy(null);\n"));
     }
 
@@ -589,14 +617,14 @@ mod tests {
         std::fs::write(dir.join("android/app/src/main/res/values/styles.xml"), styles).unwrap();
         ps::patch(&p, &dir).unwrap();
         assert!(std::fs::read_to_string(dir.join("android/app/src/main/res/values/styles.xml")).unwrap().contains("windowOptOutEdgeToEdgeEnforcement"));
-        kit::set(&mut p, "android.edge_to_edge", "true");
+        setting::android::EDGE_TO_EDGE.set(&mut p, true);
         ps::patch(&p, &dir).unwrap();
         assert!(!std::fs::read_to_string(dir.join("android/app/src/main/res/values/styles.xml")).unwrap().contains("windowOptOutEdgeToEdgeEnforcement"));
         let m = file(&p, "lib/main.dart").unwrap();
         assert!(m.contains("import 'package:flutter/services.dart';") && m.contains("  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);\n"), "{m}");
-        kit::set(&mut p, "android.edge_to_edge", "false");
-        kit::set(&mut p, "android.compile_sdk", "34");
-        kit::set(&mut p, "android.target_sdk", "34");
+        setting::android::EDGE_TO_EDGE.set(&mut p, false);
+        setting::android::COMPILE_SDK.set(&mut p, "34");
+        setting::android::TARGET_SDK.set(&mut p, "34");
         ps::patch(&p, &dir).unwrap();
         assert!(!std::fs::read_to_string(dir.join("android/app/src/main/res/values/styles.xml")).unwrap().contains("windowOptOutEdgeToEdgeEnforcement"));
     }
@@ -622,15 +650,17 @@ mod tests {
         let (g, k) = read(&dir);
         assert!(g.contains("compileSdk = flutter.compileSdkVersion") && g.contains("minSdk = 24") && g.contains("targetSdk = flutter.targetSdkVersion"), "{g}");
         assert!(k.contains("version \"2.2.20\""));
-        for (key, value) in [("android.min_sdk", "26"), ("android.compile_sdk", "35"), ("android.kotlin", "2.1.0")] { kit::set(&mut p, key, value); }
+        setting::android::MIN_SDK.set(&mut p, "26");
+        setting::android::COMPILE_SDK.set(&mut p, "35");
+        setting::android::KOTLIN.set(&mut p, "2.1.0");
         write(&dir);
         ps::patch(&p, &dir).unwrap();
         let (g, k) = read(&dir);
         // The target follows a lower compile SDK.
         assert!(g.contains("compileSdk = 35") && g.contains("minSdk = 26") && g.contains("targetSdk = 35"), "{g}");
         assert!(k.contains("version \"2.1.0\""), "{k}");
-        kit::set(&mut p, "android.compile_sdk", "20");
-        kit::set(&mut p, "android.target_sdk", "20");
+        setting::android::COMPILE_SDK.set(&mut p, "20");
+        setting::android::TARGET_SDK.set(&mut p, "20");
         write(&dir);
         ps::patch(&p, &dir).unwrap();
         let (g, _) = read(&dir);
@@ -655,9 +685,9 @@ mod tests {
         assert!(std::fs::read_to_string(dir.join("ios/Podfile")).unwrap().contains("platform :ios, '15.0'"));
         assert!(std::fs::read_to_string(dir.join("ios/Runner.xcodeproj/project.pbxproj")).unwrap().contains("TARGETED_DEVICE_FAMILY = \"1,2\";"));
         assert!(file(&p, "pubspec.yaml").unwrap().contains("enable-swift-package-manager: true"));
-        kit::set(&mut p, "ios.deployment_target", "16.0.0");
-        kit::set(&mut p, "ios.ipad", "false");
-        kit::set(&mut p, "ios.disable_spm", "true");
+        setting::ios::DEPLOYMENT_TARGET.set(&mut p, "16.0.0");
+        setting::ios::IPAD.set(&mut p, false);
+        setting::ios::DISABLE_SPM.set(&mut p, true);
         write(&dir);
         ps::patch(&p, &dir).unwrap();
         assert!(std::fs::read_to_string(dir.join("ios/Podfile")).unwrap().contains("platform :ios, '16.0'"));
@@ -671,18 +701,18 @@ mod tests {
     #[test]
     fn web_switches_reach_flutter_bootstrap_and_the_build() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
-        kit::set(&mut p, "platform.web", "true");
+        setting::platform::WEB.set(&mut p, true);
         let boot = |p: &Project| file(p, "web/flutter_bootstrap.js").unwrap();
         let b = boot(&p);
         assert!(b.starts_with("{{flutter_js}}\n{{flutter_build_config}}\n") && b.contains("initializeEngine({useColorEmoji: true,})"), "{b}");
-        kit::set(&mut p, "web.emoji", "false");
+        setting::web::EMOJI.set(&mut p, false);
         assert!(boot(&p).contains("initializeEngine({})"));
-        kit::set(&mut p, "web.bundle_canvaskit", "true");
+        setting::web::BUNDLE_CANVASKIT.set(&mut p, true);
         assert!(boot(&p).contains("initializeEngine({canvasKitBaseUrl: \"/canvaskit/\",})"));
-        kit::set(&mut p, "web.canvaskit_base_url", "https://cdn.example.com/ck/");
+        setting::web::CANVASKIT_BASE_URL.set(&mut p, "https://cdn.example.com/ck/");
         assert!(boot(&p).contains("canvasKitBaseUrl: \"https://cdn.example.com/ck/\""));
         assert!(ps::web_build_args(&p).is_empty());
-        kit::set(&mut p, "web.wasm", "true");
+        setting::web::WASM.set(&mut p, true);
         assert_eq!(ps::web_build_args(&p), vec!["--wasm"]);
         // The template's index.html loads it.
         assert!(file(&p, "web/index.html").unwrap().contains("flutter_bootstrap.js"));
@@ -693,20 +723,20 @@ mod tests {
     #[test]
     fn the_cors_proxy_wraps_network_images() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
-        kit::set(&mut p, "platform.web", "true");
+        setting::platform::WEB.set(&mut p, true);
         p.pages[0].root.children.push(crate::model::Node::new(crate::model::Kind::Image).with(|w| *w.image_path_mut() = "https://example.com/a.png".into()));
         let page_file = |p: &Project| crate::codegen::all_files(p).into_iter().find(|f| f.path.ends_with("home_page.dart")).map(|f| f.text).unwrap();
         assert!(page_file(&p).contains("Image.network('https://example.com/a.png'"));
-        kit::set(&mut p, "web.cors_proxy", "Custom Proxy URL");
-        kit::set(&mut p, "web.cors_proxy_url", "pas une url");
+        setting::web::CORS_PROXY.set(&mut p, "Custom Proxy URL");
+        setting::web::CORS_PROXY_URL.set(&mut p, "pas une url");
         assert!(ps::web_image_proxy_file(&p).is_none() && page_file(&p).contains("Image.network('https://example.com/a.png'"));
-        kit::set(&mut p, "web.cors_proxy_url", "https://proxy.example.com/?url=");
+        setting::web::CORS_PROXY_URL.set(&mut p, "https://proxy.example.com/?url=");
         assert!(page_file(&p).contains("Image.network(webImageUrl('https://example.com/a.png')"), "{}", page_file(&p));
         let names = crate::codegen::Names::STANDARD;
         let proxy = file(&p, &format!("lib/{}", names.support("web_image_proxy.dart"))).unwrap();
         assert!(proxy.contains("const String corsProxyUrl = 'https://proxy.example.com/?url=';") && proxy.contains("kIsWeb"), "{proxy}");
         assert!(file(&p, &format!("lib/{}", names.support(names.util_file))).unwrap().starts_with("export 'web_image_proxy.dart';\n"));
-        kit::set(&mut p, "web.cors_proxy", "Deploy with Firebase");
+        setting::web::CORS_PROXY.set(&mut p, "Deploy with Firebase");
         assert!(page_file(&p).contains("Image.network('https://example.com/a.png'"));
     }
 
@@ -715,10 +745,10 @@ mod tests {
     #[test]
     fn broad_media_access_declares_the_media_permission() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
-        kit::set(&mut p, "perm.Photo Library", "true");
-        let android = |p: &Project| crate::project_settings::permissions(p).into_iter().filter_map(|x| x.android).collect::<Vec<_>>();
+        setting::perm::on("Photo Library").set(&mut p, true);
+        let android = |p: &Project| crate::permission::permissions(p).into_iter().filter_map(|x| x.android).collect::<Vec<_>>();
         assert!(!android(&p).iter().any(|a| a.contains("READ_MEDIA_IMAGES")));
-        kit::set(&mut p, "android.broad_media", "true");
+        setting::android::BROAD_MEDIA.set(&mut p, true);
         assert!(android(&p).iter().any(|a| a == "android.permission.READ_MEDIA_IMAGES"), "{:?}", android(&p));
     }
 }

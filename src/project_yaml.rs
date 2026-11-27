@@ -13,6 +13,7 @@
 //! `project_yaml_read` reads it back to the same project; "Project YAMLs" (crate::yaml_edit) applies any edited file.
 
 use crate::model::{Component, Node, Project, VarType, Variable};
+use crate::project_setting as setting;
 use std::fmt::Write as _;
 
 /// 36⁸: the keys' space (8 characters of 0-9a-z).
@@ -328,8 +329,8 @@ pub(crate) fn argb(c: [u8; 4]) -> String {
 }
 
 /// A setting's colour: a theme colour by role (`themeColor: PRIMARY_TEXT`) or a value.
-fn color_lines(out: &mut String, indent: &str, field: &str, project: &Project, setting: &str) {
-    let value = crate::settings::get(project, setting, "");
+fn color_lines(out: &mut String, indent: &str, field: &str, project: &Project, key: &setting::Key) {
+    let value = key.get(project);
     let value = value.trim();
     if value.is_empty() { return; }
     if project.theme.colors.iter().any(|c| c.name == value) {
@@ -361,53 +362,51 @@ fn theme_files(files: &mut Vec<(String, String)>, project: &Project) {
     }
     files.push(("theme.yaml".into(), typography));
     let mut nav = String::new();
-    color_lines(&mut nav, "", "backgroundColor", project, "navbar.background");
-    color_lines(&mut nav, "", "selectedIconColor", project, "navbar.selected");
-    color_lines(&mut nav, "", "unselectedIconColor", project, "navbar.unselected");
+    color_lines(&mut nav, "", "backgroundColor", project, &setting::navbar::BACKGROUND);
+    color_lines(&mut nav, "", "selectedIconColor", project, &setting::navbar::SELECTED);
+    color_lines(&mut nav, "", "unselectedIconColor", project, &setting::navbar::UNSELECTED);
     files.push(("nav-bar.yaml".into(), nav));
     let mut bar = String::new();
-    color_lines(&mut bar, "", "backgroundColor", project, "appbar.background");
-    if let Ok(elevation) = crate::settings::get(project, "appbar.elevation", "").trim().parse::<f32>() { let _ = writeln!(bar, "elevation: {elevation}"); }
-    let style = crate::settings::get(project, "appbar.text_style", "");
-    let size = crate::settings::get(project, "appbar.title_size", "");
+    color_lines(&mut bar, "", "backgroundColor", project, &setting::appbar::BACKGROUND);
+    if let Ok(elevation) = setting::appbar::ELEVATION.str(project).trim().parse::<f32>() { let _ = writeln!(bar, "elevation: {elevation}"); }
+    let style = setting::appbar::TEXT_STYLE.get(project);
+    let size = setting::appbar::TITLE_SIZE.get(project);
     if !style.trim().is_empty() || !size.trim().is_empty() {
         bar.push_str("textStyle:\n");
         if !style.trim().is_empty() { let _ = writeln!(bar, "  themeStyle: {}", style_name(&style)); }
         if let Ok(size) = size.trim().parse::<f32>() { let _ = write!(bar, "  fontSizeValue:\n    inputValue: {size}\n"); }
-        color_lines(&mut bar, "  ", "colorValue", project, "appbar.title_color");
+        color_lines(&mut bar, "  ", "colorValue", project, &setting::appbar::TITLE_COLOR);
     }
     files.push(("app-bar.yaml".into(), bar));
 }
 
 fn settings_files(files: &mut Vec<(String, String)>, project: &Project) {
-    use crate::settings::get;
-    let on = |key: &str, default: &str| get(project, key, default) == "true";
     let codes = crate::localization::codes(project);
     let mut languages = String::from("languages:\n");
     for code in &codes { let _ = writeln!(languages, "  - language: {code}"); }
     let first = codes.first().cloned().unwrap_or_else(|| "en".into());
     // Translation editor: lang.default (Primary Language) and lang.preview (Display Language).
-    let primary = get(project, "lang.default", &first);
-    let display = get(project, "lang.preview", &primary);
+    let primary = setting::lang::DEFAULT.or(project, &first);
+    let display = setting::lang::PREVIEW.or(project, &primary);
     let _ = write!(languages, "primaryLanguage:\n  language: {primary}\ndisplayLanguage:\n  language: {display}\n");
     files.push(("languages.yaml".into(), languages));
     files.push(("material-theme.yaml".into(), "useMaterial2: true\n".into()));
     let mut web = String::from("webSettings:\n  PROD:\n");
-    color_lines(&mut web, "    ", "statusBarColor", project, "web.status_bar_color");
+    color_lines(&mut web, "    ", "statusBarColor", project, &setting::web::STATUS_BAR_COLOR);
     web.push_str("    orientation: PORTRAIT_PRIMARY\n");
     files.push(("web-publishing.yaml".into(), web));
     let env = crate::schema::env_name(&project.current_env).to_string();
     let env_key = if env == "Production" { "PROD".to_string() } else { env.to_uppercase().replace(' ', "_") };
     files.push(("environment-settings.yaml".into(), format!("currentEnvironment:\n  name: {}\n  key: {env_key}\n", quote(&env))));
-    files.push(("download-code-settings.yaml".into(), format!("applyFixesToGithub: {}\napplyFixesToDownload: {}\n", on("github.dart_fix", "true"), on("download.dart_fix", "false"))));
+    files.push(("download-code-settings.yaml".into(), format!("applyFixesToGithub: {}\napplyFixesToDownload: {}\n", setting::github::DART_FIX.on(project), setting::download::DART_FIX.on(project))));
     files.push(("tests.yaml".into(), if project.test_groups.is_empty() { "rootGroup: {}\n".into() } else { format!("rootGroup:\n  groups: {}\n", project.test_groups.len()) }));
-    files.push(("authentication.yaml".into(), format!("active: {}\nfirebase: {{}}\n", on("auth.enabled", "false"))));
-    files.push(("push-notifications.yaml".into(), format!("autoPromptUsersForNotificationsPermission: {}\n", on("push.permission_on_launch", "true"))));
+    files.push(("authentication.yaml".into(), format!("active: {}\nfirebase: {{}}\n", setting::auth::ENABLED.on(project))));
+    files.push(("push-notifications.yaml".into(), format!("autoPromptUsersForNotificationsPermission: {}\n", setting::push::PERMISSION_ON_LAUNCH.on(project))));
     // Settings › Google Analytics: the switch and its four automatic events.
-    files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\nautomaticEventSettings:\n  onPageLoad: {}\n  onActionsStart: {}\n  onIndividualActions: {}\n  onAuth: {}\n", on("ga.enabled", "false"), on("ga.page_view", "false"), on("ga.action_start", "false"), on("ga.actions", "false"), on("ga.auth", "false"))));
-    files.push(("ad-mob.yaml".into(), format!("showTestAds: {}\nenabled: {}\n", on("admob.test_ads", "true"), on("admob.enabled", "false"))));
-    files.push(("revenue-cat.yaml".into(), format!("enabled: {}\nloadDataAfterAppLaunch: {}\n", on("revenuecat.enabled", "false"), on("revenuecat.load_on_launch", "true"))));
-    files.push(("sqlite.yaml".into(), format!("enabled: {}\n", on("sqlite.enabled", "false"))));
+    files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\nautomaticEventSettings:\n  onPageLoad: {}\n  onActionsStart: {}\n  onIndividualActions: {}\n  onAuth: {}\n", setting::ga::ENABLED.on(project), setting::ga::PAGE_VIEW.on(project), setting::ga::ACTION_START.on(project), setting::ga::ACTIONS.on(project), setting::ga::AUTH.on(project))));
+    files.push(("ad-mob.yaml".into(), format!("showTestAds: {}\nenabled: {}\n", setting::admob::TEST_ADS.on(project), setting::admob::ENABLED.on(project))));
+    files.push(("revenue-cat.yaml".into(), format!("enabled: {}\nloadDataAfterAppLaunch: {}\n", setting::revenuecat::ENABLED.on(project), setting::revenuecat::LOAD_ON_LAUNCH.on(project))));
+    files.push(("sqlite.yaml".into(), format!("enabled: {}\n", setting::sqlite::ENABLED.on(project))));
 }
 
 /// "On Tap" → ON_TAP.

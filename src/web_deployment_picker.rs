@@ -4,6 +4,7 @@
 //! 53…56-status-bar-*).
 use super::{get, key, normalize_hex, hex_valid, hex_char, tip, Place, STATUS_BAR_DEFAULT};
 use crate::app::FlowApp;
+use crate::project_setting as setting;
 use crate::setup_kit::app::{self as kit, body, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -12,18 +13,16 @@ const PIPETTE: char = '\u{e13b}';
 const ERASER: char = '\u{e28f}';
 const TABS: Color32 = Color32::from_rgb(0x25, 0x29, 0x2F);
 const DARK: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
-/// The editor's recently used colours (`#rrggbbaa`, newest first), as the picker's Recent row shows them.
-pub const RECENT: &str = "editor.recent_colors";
 
 // ------------------------------------------------------------------------------------------------ assets
 
 /// « 🖼 Select asset ⌄ » (or the asset's name) and the upload button beside it; a click opens the project's images
 /// (the empty state when it has none). `scoped`: the setting is per environment (Social Share Image), else the
 /// app's own (Favicon, shared with App Assets).
-pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, scoped: bool, extensions: &[&str]) {
-    let k = if scoped { key(&app.project, setting) } else { setting.to_string() };
-    let current = crate::settings::get(&app.project, &k, "");
-    let id = Id::new(("web-asset", setting));
+pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::Key, scoped: bool, extensions: &[&str]) {
+    let k = if scoped { key(&app.project, field) } else { field.clone() };
+    let current = k.or(&app.project, "");
+    let id = Id::new(("web-asset", field.name()));
     let open_id = id.with("open");
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
     let resp = ui.interact(rect, id, Sense::click());
@@ -94,7 +93,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
         }
     }
     if let Some(source) = picked {
-        if source.is_empty() { app.project.scope().settings.remove(&k); } else { app.project.scope().settings.insert(k, source); }
+        if source.is_empty() { k.clear(app.project.scope()); } else { k.set(app.project.scope(), source); }
     }
 }
 
@@ -141,11 +140,11 @@ fn swatch(p: &egui::Painter, rect: Rect, c: Option<Color32>) {
 /// digits are typed, « Hex value... » when empty; a valid value is kept when left, else the previous comes back) and ×,
 /// which clears it.
 pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
-    let saved = get(&app.project, "web.status_bar_color", STATUS_BAR_DEFAULT);
-    let id = Id::new("web.status_bar_color");
+    let saved = get(&app.project, &setting::web::STATUS_BAR_COLOR, STATUS_BAR_DEFAULT);
+    let id = Id::new(setting::web::STATUS_BAR_COLOR.name());
     let e = super::field(ui, rect, id, &saved, "Hex value...", hex_char, super::Look { right: 34.0, select_all: true, ..Default::default() }.with_left(33.0));
     if (e.left || e.enter) && hex_valid(&e.text) && normalize_hex(&e.text) != saved {
-        super::put(app.project.scope(), "web.status_bar_color", normalize_hex(&e.text));
+        super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, normalize_hex(&e.text));
     }
     let sw = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(16.0, 16.0));
     swatch(ui.painter(), sw, color_of(&saved));
@@ -161,12 +160,12 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     let xr = ui.interact(x, id.with("clear"), Sense::click());
     ui.painter().text(x.center(), Align2::CENTER_CENTER, kit::icon::X.to_string(), lucide(13.0), if xr.hovered() { TEXT } else { MUTED });
     if xr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if xr.clicked() { super::put(app.project.scope(), "web.status_bar_color", ""); }
+    if xr.clicked() { super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, ""); }
     if open {
         let keep = picker(app, ui, Rect::from_min_size(pos2(rect.right() + 6.0, rect.top() - 12.0), vec2(288.0, 508.0)), id, sr.clicked());
         if !keep {
             open = false;
-            let v = get(&app.project, "web.status_bar_color", "");
+            let v = get(&app.project, &setting::web::STATUS_BAR_COLOR, "");
             remember(app.project.scope(), &v);
         }
     }
@@ -178,10 +177,10 @@ fn remember(p: &mut crate::model::Project, hex: &str) {
     let Some(c) = color_of(hex) else { return };
     let [r, g, b, a] = c.to_srgba_unmultiplied();
     let v = format!("#{r:02x}{g:02x}{b:02x}{a:02x}");
-    let mut list: Vec<String> = crate::settings::get(p, RECENT, "").split(',').filter(|s| !s.is_empty() && **s != v).map(String::from).collect();
+    let mut list: Vec<String> = setting::editor::RECENT_COLORS.or(p, "").split(',').filter(|s| !s.is_empty() && **s != v).map(String::from).collect();
     list.insert(0, v);
     list.truncate(16);
-    p.settings.insert(RECENT.into(), list.join(","));
+    setting::editor::RECENT_COLORS.set(p, list.join(","));
 }
 
 fn gradient(p: &egui::Painter, rect: Rect, cols: usize, rows: usize, color: impl Fn(f32, f32) -> Color32) {
@@ -211,7 +210,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     let mut tab = ui.ctx().data(|d| d.get_temp::<u8>(tab_id).unwrap_or(0));
     let mut keep = true;
     let mut set: Option<String> = None;
-    let recent: Vec<String> = crate::settings::get(&app.project, RECENT, "").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    let recent: Vec<String> = setting::editor::RECENT_COLORS.or(&app.project, "").split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     let project: Vec<(String, Color32)> = app.project.theme.colors.iter().map(|c| (c.name.clone(), Color32::from_rgba_unmultiplied(c.light[0], c.light[1], c.light[2], c.light[3]))).collect();
     let area = egui::Area::new(id.with("picker")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         let (m, _) = ui.allocate_exact_size(rect.size(), Sense::click());
@@ -332,7 +331,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     let outside = !opening && ui.input(|i| i.pointer.any_click())
         && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default()));
     if outside || ui.input(|i| i.key_pressed(Key::Escape)) { keep = false; }
-    if let Some(v) = set { super::put(app.project.scope(), "web.status_bar_color", v); }
+    if let Some(v) = set { super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, v); }
     ui.ctx().data_mut(|d| { d.insert_temp(hsva_id, hsva); d.insert_temp(tab_id, tab); });
     keep
 }

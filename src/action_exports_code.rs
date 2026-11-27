@@ -74,7 +74,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "sqlite_query" => {
-            if get(p, "sqlite.database", "").trim().is_empty() {
+            if setting::sqlite::DATABASE.is_blank(p) {
                 v.push("Upload the SQLite database in Settings before running this query.".into());
             }
             if empty("query") {
@@ -88,7 +88,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         // AlgoliaSearchActionCodeGen's errors (pool 0xd7cb8…0xd7d00).
         "algolia_search" => {
-            if !on(p, "algolia.enabled") {
+            if !setting::algolia::ENABLED.on(p) {
                 v.push("Algolia search for {owner} cannot be used if Algolia integration is not enabled.".into());
             }
             if empty("index") {
@@ -112,7 +112,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         kind if AUTH.contains(&kind) => {
-            if !on(p, "auth.enabled") {
+            if !setting::auth::ENABLED.on(p) {
                 v.push(format!("{label} cannot be used because authentication is not enabled."));
             } else if auth_type(p).is_none() {
                 // Turned on but its service not set up yet: that is the service's own error (Firebase Setup, Supabase
@@ -157,7 +157,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "upload_save_media" if !media_to_firebase(p) && !supabase(p) => v.push("Firebase Auth or Supabase must be properly configured in order to upload data.".into()),
         "trigger_push_notification" => {
-            if !on(p, "push.enabled") || !firebase_auth(p) || get(p, "auth.users_collection", "users").trim().is_empty() {
+            if !setting::push::ENABLED.on(p) || !firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
                 v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
             }
             if empty("title") || empty("message") {
@@ -165,7 +165,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "onesignal" => {
-            if !on(p, "onesignal.enabled") {
+            if !setting::onesignal::ENABLED.on(p) {
                 v.push("OneSignal Add User Action by {owner} cannot be used if OneSignal integration is not enabled.".into());
             }
             if !firebase_auth(p) {
@@ -174,7 +174,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "stripe_payment" => {
             needs_firebase(&mut v);
-            if !on(p, "stripe.enabled") {
+            if !setting::stripe::ENABLED.on(p) {
                 v.push("Stripe Payment action for {owner} cannot be used if Stripe integration is not enabled.".into());
             }
             if empty("email") {
@@ -183,20 +183,20 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "braintree" => {
             needs_firebase(&mut v);
-            if !on(p, "braintree.enabled") {
+            if !setting::braintree::ENABLED.on(p) {
                 v.push("Braintree Payment action for {owner} cannot be used if Braintree integration is not enabled.".into());
             }
         }
         "razorpay" => {
             needs_firebase(&mut v);
-            if !on(p, "razorpay.enabled") {
+            if !setting::razorpay::ENABLED.on(p) {
                 v.push("Razorpay Payment action for {owner} cannot be used if Razorpay integration is not enabled.".into());
             }
         }
         // On the local backend, purchases are simulated in the app (crate::local_backend).
-        "revenuecat" if !on(p, "revenuecat.enabled") && !crate::local_backend::services(p) => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
+        "revenuecat" if !setting::revenuecat::ENABLED.on(p) && !crate::local_backend::services(p) => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
         "admob" => {
-            if !on(p, "admob.enabled") {
+            if !setting::admob::ENABLED.on(p) {
                 v.push("AdMob action for {owner} cannot be used if AdMob integration is not enabled.".into());
             }
             if empty("ad_unit") {
@@ -325,7 +325,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             }
         }
         "sqlite_query" => {
-            if get(p, "sqlite.database", "").trim().is_empty() || c.get("query").trim().is_empty() {
+            if setting::sqlite::DATABASE.is_blank(p) || c.get("query").trim().is_empty() {
                 return Some(vec![]);
             }
             vec![format!("final {out} = await {sqlite_read}({}, []);", dart_str(c.get("query").trim()), sqlite_read = g.names.sqlite_read)]
@@ -336,7 +336,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             vec![set_state(&format!("{refresh_backend_request}('{}');", n.id, refresh_backend_request = g.names.refresh_backend_request))]
         }
         "algolia_search" => {
-            if !on(p, "algolia.enabled") || c.get("index").trim().is_empty() {
+            if !setting::algolia::ENABLED.on(p) || c.get("index").trim().is_empty() {
                 return Some(vec![]);
             }
             let max = c.get("max").trim().parse::<i64>().unwrap_or(20).max(1);
@@ -542,7 +542,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let upload = if media_to_firebase(p) {
                 "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
             } else {
-                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&get(p, "supabase.bucket", "")))
+                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&setting::supabase::BUCKET.get(p)))
             };
             // The file, kept for a Form's rule too (crate::form_validation::KEEP: `_values['<widget>']`, read by Validate Form).
             let rule = c.get(crate::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !block);
@@ -579,7 +579,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             if crate::local_backend::simulates_push(p) {
                 return Some(vec![format!("await LocalBackend.simulatedPush(context, {}, {});", t("title"), t("message"))]);
             }
-            if !on(p, "push.enabled") || !firebase_auth(p) {
+            if !setting::push::ENABLED.on(p) || !firebase_auth(p) {
                 return Some(vec![]);
             }
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();

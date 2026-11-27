@@ -235,7 +235,7 @@ pub fn new_file(project: &Project, category: &str) -> SourceFile {
     file.source.clear();
     update_signature(&mut file);
     if category == "Cloud Functions" {
-        file.source = crate::sources::cloud_boilerplate_with_region(&file, &crate::settings::get(project, "firebase.region", ""));
+        file.source = crate::sources::cloud_boilerplate_with_region(&file, crate::project_setting::firebase::REGION.str(project));
     }
     // A Supabase Edge Function verifies the caller's JWT unless turned off (Supabase's default); its code is Supabase's
     // template.

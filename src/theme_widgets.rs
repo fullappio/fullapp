@@ -1,5 +1,6 @@
 //! Named widget themes and the visual style editor, following captures 355–356.
 use crate::{app::*, model::*};
+use crate::project_setting as setting;
 use egui::{vec2, RichText, Ui};
 
 // The widgets whose name row carries "Save As Theme Widget" on the live captures
@@ -152,8 +153,8 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     }
 }
 
-fn token(ui: &mut Ui, project: &Project, key: &str, value: &mut f32, all: Option<&mut [f32; 4]>) {
-    let rows = crate::settings::rows(project, key);
+fn token(ui: &mut Ui, project: &Project, key: &setting::Rows, value: &mut f32, all: Option<&mut [f32; 4]>) {
+    let rows = key.rows(project);
     let mut selected = None;
     ui.menu_button("Tokens", |ui| {
         for row in rows {
@@ -188,7 +189,7 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
     if p.gradient() { crate::right::color_field(ui, "style_gradient", p.gradient_to_mut(), &project.theme, false); }
     ui.horizontal(|ui| {
         ui.label("Corner radius"); ui.add(egui::DragValue::new(p.radius_mut()).range(0.0..=200.0));
-        token(ui, project, "theme.radii", p.radius_mut(), None);
+        token(ui, project, &setting::theme::RADII, p.radius_mut(), None);
     });
     crate::right::color_field(ui, "style_border", p.border_color_mut(), &project.theme, true);
     ui.horizontal(|ui| { ui.label("Border width"); ui.add(egui::DragValue::new(p.border_width_mut()).range(0.0..=20.0)); });
@@ -196,7 +197,7 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
     ui.label(RichText::new("Shadows").strong());
     ui.horizontal(|ui| {
         ui.label("Elevation"); ui.add(egui::DragValue::new(p.elevation_mut()).range(0.0..=24.0));
-        token(ui, project, "theme.shadows", p.elevation_mut(), None);
+        token(ui, project, &setting::theme::SHADOWS, p.elevation_mut(), None);
     });
     ui.separator();
     ui.label(RichText::new("Padding").strong());
@@ -204,7 +205,7 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
         ui.horizontal(|ui| { ui.add_sized([65.0, 24.0], egui::Label::new(name)); ui.add(egui::DragValue::new(&mut p.padding[i]).range(0.0..=200.0)); });
     }
     let mut all = p.padding[0];
-    token(ui, project, "theme.spacing", &mut all, Some(&mut p.padding));
+    token(ui, project, &setting::theme::SPACING, &mut all, Some(&mut p.padding));
 }
 
 pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {

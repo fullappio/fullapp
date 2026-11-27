@@ -11,14 +11,11 @@
 //! (lib/library_values.dart) and the version is the pubspec's.
 use crate::app::FlowApp;
 use crate::setup_kit::app::{self as kit, body, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 #[path = "library_page_dialog.rs"]
 mod dialog;
-
-pub const VERSION: &str = "lib.version";
-pub const DESCRIPTION: &str = "lib.description";
-pub const VALUES: &str = "lib.values";
 
 pub const DOCS: &str = "https://docs.flutterflow.io/resources/projects/libraries/";
 pub const SUBTITLE: &str = "Publish this project as a library for your other FullApp projects.";
@@ -82,7 +79,7 @@ fn params_of(text: &str) -> Vec<Param> {
 
 /// The values, read from `lib.values` (older rows: name, type, default and maybe nullable).
 pub fn values(p: &crate::model::Project) -> Vec<LibValue> {
-    crate::settings::rows(p, VALUES).into_iter().filter(|r| r.first().is_some_and(|n| !n.is_empty())).map(|r| {
+    setting::lib::VALUES.rows(p).into_iter().filter(|r| r.first().is_some_and(|n| !n.is_empty())).map(|r| {
         let cell = |i: usize| r.get(i).cloned().unwrap_or_default();
         let ty = cell(1);
         LibValue {
@@ -96,14 +93,14 @@ pub fn values(p: &crate::model::Project) -> Vec<LibValue> {
     }).collect()
 }
 pub fn store(p: &mut crate::model::Project, list: &[LibValue]) {
-    if list.is_empty() { p.settings.remove(VALUES); return; }
+    if list.is_empty() { setting::lib::VALUES.clear(p); return; }
     let rows: Vec<Vec<String>> = list.iter().map(|v| {
         let mut row = vec![v.name.clone(), v.ty.clone(), v.default.clone(), v.nullable.to_string()];
         if !v.data_type.is_empty() || !v.params.is_empty() { row.push(v.data_type.clone()); }
         if !v.params.is_empty() { row.push(params_json(&v.params)); }
         row
     }).collect();
-    crate::settings::set_rows(p, VALUES, &rows);
+    setting::lib::VALUES.set_rows(p, &rows);
 }
 
 /// A version as the original takes it: three numbers, `x.y.z`.
@@ -121,7 +118,7 @@ fn numbers(s: &str) -> [u64; 3] {
 /// The versions published from this project (crate::dependencies_model, `lib.published`): (version, description,
 /// time in s), newest first.
 pub fn history(p: &crate::model::Project) -> Vec<(String, String, u64)> {
-    let rows = crate::settings::rows(p, crate::dependencies_model::LIB_PUBLISHED);
+    let rows = setting::lib::PUBLISHED.rows(p);
     crate::dependencies_model::published_versions(p).into_iter().map(|v| {
         let row = rows.iter().rev().find(|r| r.first() == Some(&v));
         let time = row.and_then(|r| r.get(1)).and_then(|t| t.parse().ok()).unwrap_or(0);
@@ -139,12 +136,12 @@ pub fn proposal(p: &crate::model::Project) -> String {
 }
 /// The version of the library: the one typed (kept while valid), else the proposal.
 pub fn version(p: &crate::model::Project) -> String {
-    let typed = crate::settings::get(p, VERSION, "");
+    let typed = setting::lib::VERSION.or(p, "");
     if version_valid(&typed) { typed } else { proposal(p) }
 }
 /// A project is a library once it has values, a version typed or a version published.
 pub fn is_library(p: &crate::model::Project) -> bool {
-    !values(p).is_empty() || !history(p).is_empty() || version_valid(&crate::settings::get(p, VERSION, ""))
+    !values(p).is_empty() || !history(p).is_empty() || version_valid(&setting::lib::VERSION.or(p, ""))
 }
 
 /// The name check of the « Add Library Value » dialog (its messages, captures 19 and 28), then FullApp's own rules of a
@@ -165,14 +162,14 @@ pub fn publish(app: &mut FlowApp) -> Result<String, String> {
     if let Some(last) = latest(&app.project) {
         if numbers(&v) <= numbers(&last) { return Err(format!("Version {v} must be greater than the latest published version {last}.")); }
     }
-    let description = crate::settings::get(&app.project, DESCRIPTION, "").trim().to_string();
+    let description = setting::lib::DESCRIPTION.str(&app.project).trim().to_string();
     if let Some(path) = app.path.clone() {
         let label = if description.is_empty() { format!("Library version {v}") } else { format!("Library version {v}: {description}") };
         crate::versions::capture(&path, &app.project, &label, false).map_err(|e| format!("Couldn't commit: {e}"))?;
     }
     crate::dependencies_model::publish(app.project.scope(), &v, &description)?;
-    app.project.scope().settings.remove(VERSION);
-    app.project.scope().settings.remove(DESCRIPTION);
+    setting::lib::VERSION.clear(app.project.scope());
+    setting::lib::DESCRIPTION.clear(app.project.scope());
     Ok(v)
 }
 
@@ -319,10 +316,9 @@ const FIELD: f32 = 32.0;
 
 /// The page. The version is worked out on the spot (the original waits for its library service's latest version and
 /// shows a spinner meanwhile; FullApp has nothing to wait for).
-pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "library-page-scroll", |ui, card, x| content(app, ui, card, x));
     dialog::show(app, ui);
-    true
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
@@ -416,7 +412,7 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let invalid = ui.memory(|m| m.has_focus(id)) && !version_valid(&shown);
     let e = kit::edit(ui, field, id, &saved, VERSION_HINT, kit::any, if invalid { kit::Border::Error } else { kit::Border::Normal });
     // Kept while valid; an invalid one is dropped when left (the field shows the version before it).
-    if e.changed && version_valid(&e.text) { kit::set(app.project.scope(), VERSION, e.text.clone()); }
+    if e.changed && version_valid(&e.text) { setting::lib::VERSION.set(app.project.scope(), e.text.clone()); }
     let refresh = pos2(ix + 504.0, field.center().y);
     {
         let hit = Rect::from_center_size(refresh, vec2(28.0, 28.0));
@@ -427,7 +423,7 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         // Refresh: the version proposed after the latest published, at once.
         if resp.clicked() {
-            app.project.scope().settings.remove(VERSION);
+            setting::lib::VERSION.clear(app.project.scope());
             ui.memory_mut(|m| m.surrender_focus(id));
             ui.ctx().data_mut(|d| d.remove::<String>(id.with("draft")));
         }
@@ -438,9 +434,9 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     kit::space(ui, LABEL_GAP);
     let r = kit::row(ui, 76.0);
     let area = Rect::from_min_size(pos2(ix, r.top()), vec2(480.0, 76.0));
-    let saved = crate::settings::get(&app.project, DESCRIPTION, "");
+    let saved = setting::lib::DESCRIPTION.get(&app.project);
     if let Some(text) = multiline(ui, area, Id::new("library-description"), &saved, DESCRIPTION_HINT) {
-        if text.is_empty() { app.project.scope().settings.remove(DESCRIPTION); } else { kit::set(app.project.scope(), DESCRIPTION, text); }
+        if text.is_empty() { setting::lib::DESCRIPTION.clear(app.project.scope()); } else { setting::lib::DESCRIPTION.set(app.project.scope(), text); }
     }
     kit::space(ui, 24.0);
     let r = kit::row(ui, FIELD);
@@ -671,10 +667,10 @@ mod tests {
         assert_eq!(proposal(&p), "0.0.1");
         assert_eq!(version(&p), "0.0.1");
         assert!(!is_library(&p));
-        kit::set(&mut p, VERSION, "2.0.0");
+        setting::lib::VERSION.set(&mut p, "2.0.0");
         assert_eq!(version(&p), "2.0.0");
         assert!(is_library(&p));
-        kit::set(&mut p, VERSION, "abc");
+        setting::lib::VERSION.set(&mut p, "abc");
         assert_eq!(version(&p), "0.0.1", "an invalid version is never used");
         // The versions published (crate::dependencies_model), whatever order they were published in.
         crate::dependencies_model::publish(&mut p, "1.2.3", "first").unwrap();
@@ -708,17 +704,17 @@ mod tests {
             LibValue { name: "task".into(), ty: "Data Type".into(), data_type: "Task".into(), ..Default::default() },
         ];
         store(&mut p, &list);
-        kit::set(&mut p, VERSION, "1.0.0");
-        kit::set(&mut p, DESCRIPTION, "First version");
+        setting::lib::VERSION.set(&mut p, "1.0.0");
+        setting::lib::DESCRIPTION.set(&mut p, "First version");
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         assert_eq!(values(&back), list);
-        assert_eq!(crate::settings::get(&back, VERSION, ""), "1.0.0");
-        assert_eq!(crate::settings::get(&back, DESCRIPTION, ""), "First version");
+        assert_eq!(setting::lib::VERSION.or(&back, ""), "1.0.0");
+        assert_eq!(setting::lib::DESCRIPTION.get(&back), "First version");
         // Older rows (name, type, default) read as nullable Strings.
-        crate::settings::set_rows(&mut p, VALUES, &[vec!["APIKey".into(), "String".into(), "x".into()]]);
+        setting::lib::VALUES.set_rows(&mut p, &[vec!["APIKey".into(), "String".into(), "x".into()]]);
         assert_eq!(values(&p), vec![LibValue { name: "APIKey".into(), default: "x".into(), ..Default::default() }]);
         store(&mut p, &[]);
-        assert!(!p.settings.contains_key(VALUES));
+        assert!(!setting::lib::VALUES.is_set(&p));
     }
 
     #[test]
@@ -727,21 +723,21 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, None, false);
         app.project.open(project());
-        kit::set(app.project.setup(), DESCRIPTION, "desc test");
+        setting::lib::DESCRIPTION.set(app.project.setup(), "desc test");
         assert_eq!(publish(&mut app).unwrap(), "0.0.1");
         assert_eq!(deps::published_versions(&app.project), vec!["0.0.1".to_string()]);
         assert!(deps::project_id(&app.project).is_some(), "the first publication names the library");
         assert_eq!(history(&app.project).len(), 1);
         assert_eq!(history(&app.project)[0].1, "desc test");
-        assert_eq!(crate::settings::get(&app.project, DESCRIPTION, ""), "");
+        assert_eq!(setting::lib::DESCRIPTION.get(&app.project), "");
         assert_eq!(version(&app.project), "0.0.2");
         // A project depending on the library gets its latest version.
         let mut user = project();
         assert_eq!(deps::add_library(&mut user, &app.project), Ok(0));
         assert_eq!(deps::library_deps(&user)[0].version, "0.0.1");
-        kit::set(app.project.setup(), VERSION, "0.0.1");
+        setting::lib::VERSION.set(app.project.setup(), "0.0.1");
         assert!(publish(&mut app).is_err(), "a version not above the latest is refused");
-        kit::set(app.project.setup(), VERSION, "1.0.0");
+        setting::lib::VERSION.set(app.project.setup(), "1.0.0");
         assert_eq!(publish(&mut app).unwrap(), "1.0.0");
         assert_eq!(proposal(&app.project), "1.0.1");
         // The new version is there for it to choose.
@@ -775,7 +771,7 @@ mod tests {
             ], ..Default::default() },
             LibValue { name: "onReady".into(), ty: "Action".into(), nullable: false, ..Default::default() },
         ]);
-        kit::set(&mut p, VERSION, "1.2.0");
+        setting::lib::VERSION.set(&mut p, "1.2.0");
         p
     }
 

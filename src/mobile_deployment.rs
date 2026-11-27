@@ -4,7 +4,7 @@
 //! (Google Play Console, Advanced Settings, Deployment History), with the original's validations and tooltips.
 //!
 //! The settings are the project's (`project.settings`; the deployment's own per environment, as
-//! `project_settings::connection_key` scopes them). Their effect on the exported code is here too: the pubspec's
+//! `dev_environment::connection` scopes them). Their effect on the exported code is here too: the pubspec's
 //! `version: x.y.z+n` (Android's versionName/versionCode and iOS's build name/number follow it), the release signing
 //! with the upload keystore (`android/key.properties`, `signingConfigs.release`) and iOS's privacy manifest
 //! (`ios/Runner/PrivacyInfo.xcprivacy`, in the Runner target's resources). Uploads to the stores are FlutterFlow's
@@ -12,6 +12,7 @@
 use crate::app::FlowApp;
 use crate::setup_kit::app::{self as kit, bold, body, icon, lucide, row, space, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL, RULE, SECTION, TEXT, TIP, TIP_BORDER};
 use crate::model::Project;
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 // ------------------------------------------------------------------------------------------------ the original's words
@@ -59,8 +60,8 @@ pub const APIS: &[Api] = &[
 ];
 impl Api {
     pub fn tooltip(&self) -> String { format!("If your app requires \"{}\" enable this and choose the reason.", self.category) }
-    pub fn key(&self) -> String { format!("privacy.api.{}", self.id) }
-    pub fn reason_key(&self) -> String { format!("privacy.api.{}.reason", self.id) }
+    pub fn key(&self) -> setting::Flag { setting::privacy::api(self.id) }
+    pub fn reason_key(&self) -> setting::Text { setting::privacy::api_reason(self.id) }
 }
 
 // Colours sampled on the captures.
@@ -92,15 +93,15 @@ const GOOGLE_PLAY: char = '\u{f3ab}';
 
 // ------------------------------------------------------------------------------------------------ the settings
 
-fn key(p: &Project, field: &str) -> String { crate::project_settings::connection_key(p, field) }
+fn key(p: &Project, field: &setting::Key) -> setting::Key { crate::dev_environment::connection(p, field) }
 /// A deployment setting of the current environment.
-pub fn value(p: &Project, field: &str) -> String { crate::settings::get(p, &key(p, field), "") }
-fn put(p: &mut Project, field: &str, v: impl Into<String>) {
+pub fn value(p: &Project, field: &setting::Key) -> String { crate::dev_environment::connection_value(p, field) }
+fn put(p: &mut Project, field: &setting::Key, v: impl Into<String>) {
     let k = key(p, field);
     let v = v.into();
-    if v.is_empty() && field != "deploy.keystore_alias" { p.settings.remove(&k); } else { p.settings.insert(k, v); }
+    if v.is_empty() && field.name() != setting::deploy::KEYSTORE_ALIAS.name() { k.clear(p); } else { k.set(p, v); }
 }
-fn flag(p: &Project, field: &str) -> bool { value(p, field) == "true" }
+fn flag(p: &Project, field: &setting::Key) -> bool { value(p, field) == "true" }
 
 /// An app version FullApp accepts: x.y.z, or x.y.z+n as the tooltip's example (1.0.3+2).
 pub fn version_valid(s: &str) -> bool {
@@ -115,32 +116,32 @@ pub fn app_id_valid(s: &str) -> bool { s.is_empty() || (s.len() == 10 && s.chars
 /// The pubspec's `version`: App Version's x.y.z (1.0.0 without one), then the build number: Build Number's, else
 /// App Version's +n, else 1.
 pub fn pubspec_version(p: &Project) -> String {
-    let version = value(p, "deploy.version");
+    let version = value(p, &setting::deploy::VERSION);
     let version = if version_valid(version.trim()) { version.trim().to_string() } else { "1.0.0".into() };
     let (name, from_version) = match version.split_once('+') { Some((n, b)) => (n.to_string(), Some(b.to_string())), None => (version.clone(), None) };
-    let build = value(p, "deploy.build");
+    let build = value(p, &setting::deploy::BUILD);
     let build = build.trim();
     let build = if !build.is_empty() && build.chars().all(|c| c.is_ascii_digit()) { build.trim_start_matches('0').to_string() } else { String::new() };
-    let build = if !build.is_empty() { build } else if value(p, "deploy.build").trim().chars().any(|c| c.is_ascii_digit()) { "0".into() } else { from_version.unwrap_or_else(|| "1".into()) };
+    let build = if !build.is_empty() { build } else if value(p, &setting::deploy::BUILD).trim().chars().any(|c| c.is_ascii_digit()) { "0".into() } else { from_version.unwrap_or_else(|| "1".into()) };
     format!("{name}+{build}")
 }
 
 /// Whether an API of the privacy manifest is on, and its reason (kept while it is off: turned back on, it has it).
-pub fn api_on(p: &Project, api: &Api) -> bool { crate::settings::get(p, &api.key(), "false") == "true" }
-pub fn api_reason(p: &Project, api: &Api) -> String { crate::settings::get(p, &api.reason_key(), "") }
+pub fn api_on(p: &Project, api: &Api) -> bool { api.key().on(p) }
+pub fn api_reason(p: &Project, api: &Api) -> String { api.reason_key().get(p) }
 pub fn declared(p: &Project) -> usize { APIS.iter().filter(|a| api_on(p, a)).count() }
 
 /// App Store Connect's state: none of its four values, some, all.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Setup { NotSetUp, Incomplete, Ready }
 pub fn app_store_setup(p: &Project) -> Setup {
-    let filled = ["deploy.asc_issuer", "deploy.asc_private_key", "deploy.asc_key_id", "deploy.app_id"].iter().filter(|f| !value(p, f).trim().is_empty()).count();
+    let filled = [setting::deploy::ASC_ISSUER, setting::deploy::ASC_PRIVATE_KEY, setting::deploy::ASC_KEY_ID, setting::deploy::APP_ID].iter().filter(|f| !value(p, f).trim().is_empty()).count();
     match filled { 0 => Setup::NotSetUp, 4 => Setup::Ready, _ => Setup::Incomplete }
 }
 /// Google Play Console's: the service account's credentials make it; a track without them doesn't (the original stays
 /// « Not set up » with a track chosen).
 pub fn play_setup(p: &Project) -> Setup {
-    match (!value(p, "deploy.play_service_account").is_empty(), !value(p, "deploy.track").is_empty()) {
+    match (!value(p, &setting::deploy::PLAY_SERVICE_ACCOUNT).is_empty(), !value(p, &setting::deploy::TRACK).is_empty()) {
         (false, _) => Setup::NotSetUp,
         (true, false) => Setup::Incomplete,
         (true, true) => Setup::Ready,
@@ -173,9 +174,9 @@ pub fn privacy_manifest(p: &Project) -> Option<String> {
 /// The keystore the release is signed with (Upload Keystore on and a file chosen) and its alias (« mykey » when the
 /// field is empty, as its tooltip says).
 pub fn upload_keystore(p: &Project) -> Option<(String, String)> {
-    let file = value(p, "deploy.keystore");
-    if !flag(p, "deploy.upload_keystore") || file.trim().is_empty() { return None; }
-    let alias = crate::settings::get(p, &key(p, "deploy.keystore_alias"), "mykey");
+    let file = value(p, &setting::deploy::KEYSTORE);
+    if !flag(p, &setting::deploy::UPLOAD_KEYSTORE) || file.trim().is_empty() { return None; }
+    let alias = key(p, &setting::deploy::KEYSTORE_ALIAS).or(p, "mykey");
     Some((file, if alias.trim().is_empty() { "mykey".into() } else { alias.trim().to_string() }))
 }
 
@@ -448,8 +449,8 @@ fn switch_at(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, value: bool
 
 /// A file chooser button (the outlined « ⇪ Upload … »): once a file is chosen, its name and a « × » that forgets it.
 /// The path is kept in the project (never the file's contents).
-fn upload(ui: &mut Ui, p: &mut Project, rect: Rect, field: &str, label: &str, filter: &str, extensions: &[&str]) {
-    let id = Id::new(("mobile-deployment-upload", field));
+fn upload(ui: &mut Ui, p: &mut Project, rect: Rect, field: &setting::Key, label: &str, filter: &str, extensions: &[&str]) {
+    let id = Id::new(("mobile-deployment-upload", field.name()));
     let path = value(p, field);
     if path.is_empty() {
         if kit::button(ui, rect, icon::UPLOAD, label, id).clicked() {
@@ -541,7 +542,7 @@ const HALF: f32 = 480.0;
 // ------------------------------------------------------------------------------------------------ the page
 
 /// Draws the page.
-pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     // Deployment Source folds again when the page is opened again, as the original's.
     let pass = ui.ctx().cumulative_pass_nr();
     let last_id = Id::new("mobile-deployment-last-pass");
@@ -549,7 +550,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
     if last.is_none_or(|l| pass > l + 1) { ui.ctx().data_mut(|d| d.remove::<bool>(Id::new("mobile-deployment-source"))); }
     ui.ctx().data_mut(|d| d.insert_temp(last_id, pass));
     kit::page(ui, "mobile-deployment-scroll", |ui, card, x| content(app, ui, card, x));
-    true
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
@@ -620,14 +620,14 @@ fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let r = row(ui, FIELD);
     let p = app.project.scope();
     let id = Id::new("mobile-deployment-version");
-    let saved = value(p, "deploy.version");
+    let saved = value(p, &setting::deploy::VERSION);
     let shown = kit::draft(ui, id, &saved);
     let border = if shown.is_empty() || version_valid(&shown) { Border::Normal } else { Border::Error };
     let e = field(ui, Rect::from_min_size(pos2(x, r.top()), vec2(248.0, FIELD)), id, &saved, "1.0.0", HINT, kit::any, border, true);
-    if e.changed && (e.text.is_empty() || version_valid(&e.text)) { put(p, "deploy.version", e.text.clone()); }
-    let saved = value(p, "deploy.build");
+    if e.changed && (e.text.is_empty() || version_valid(&e.text)) { put(p, &setting::deploy::VERSION, e.text.clone()); }
+    let saved = value(p, &setting::deploy::BUILD);
     let e = field(ui, Rect::from_min_size(pos2(x + 264.0, r.top()), vec2(248.0, FIELD)), Id::new("mobile-deployment-build"), &saved, "", HINT, kit::digits, Border::Normal, true);
-    if e.changed { put(p, "deploy.build", e.text); }
+    if e.changed { put(p, &setting::deploy::BUILD, e.text); }
     space(ui, 19.5);
 }
 
@@ -642,29 +642,29 @@ fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         label_tip(ui, cx + HALF + 16.0, r.center().y, "Private Key", Id::new("mobile-deployment-tip-private-key"), TIP_PRIVATE_KEY);
         space(ui, 6.0);
         let r = row(ui, FIELD);
-        text_field(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), "deploy.asc_issuer");
-        upload(ui, p, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), "deploy.asc_private_key", "Upload Private Key", "Private Key", &["p8"]);
+        text_field(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), &setting::deploy::ASC_ISSUER);
+        upload(ui, p, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), &setting::deploy::ASC_PRIVATE_KEY, "Upload Private Key", "Private Key", &["p8"]);
         space(ui, 17.0);
         let r = row(ui, LABEL_ROW);
         label_tip(ui, cx, r.center().y, "Key ID", Id::new("mobile-deployment-tip-key-id"), TIP_KEY_ID);
         label_tip(ui, cx + HALF + 16.0, r.center().y, "App ID", Id::new("mobile-deployment-tip-app-id"), TIP_APP_ID);
         space(ui, 6.0);
         let r = row(ui, FIELD);
-        text_field(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), "deploy.asc_key_id");
+        text_field(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), &setting::deploy::ASC_KEY_ID);
         // App ID: ten digits or nothing (the original refused to empty it once set: FullApp lets it be emptied).
         let id = Id::new("mobile-deployment-app-id");
-        let saved = value(p, "deploy.app_id");
+        let saved = value(p, &setting::deploy::APP_ID);
         let shown = kit::draft(ui, id, &saved);
         let border = if app_id_valid(&shown) { Border::Normal } else { Border::Error };
         let e = field(ui, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), id, &saved, "", HINT, kit::any, border, false);
-        if e.changed && app_id_valid(&e.text) { put(p, "deploy.app_id", e.text); }
+        if e.changed && app_id_valid(&e.text) { put(p, &setting::deploy::APP_ID, e.text); }
     });
 }
 
 /// A field saved at each keystroke.
-fn text_field(ui: &mut Ui, p: &mut Project, rect: Rect, field_key: &str) {
+fn text_field(ui: &mut Ui, p: &mut Project, rect: Rect, field_key: &setting::Key) {
     let saved = value(p, field_key);
-    let e = field(ui, rect, Id::new(("mobile-deployment-field", field_key)), &saved, "", HINT, kit::any, Border::Normal, false);
+    let e = field(ui, rect, Id::new(("mobile-deployment-field", field_key.name())), &saved, "", HINT, kit::any, Border::Normal, false);
     if e.changed { put(p, field_key, e.text); }
 }
 
@@ -683,13 +683,13 @@ fn privacy(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             let cy = r.center().y;
             let on = api_on(p, api);
             if let Some(v) = switch_at(ui, cx, cy, Id::new(("mobile-deployment-api", api.id)), api.label, on, &api.tooltip()) {
-                p.settings.insert(api.key(), v.to_string());
+                api.key().set(p, v);
             }
             if on {
                 let current = api.reasons.iter().position(|r| *r == api_reason(p, api));
                 let rect = Rect::from_min_size(pos2(cx + 292.0, r.top()), vec2(140.0, FIELD));
                 if let Some(i) = select(ui, rect, Id::new(("mobile-deployment-reason", api.id)), current, api.reasons, "Reason") {
-                    p.settings.insert(api.reason_key(), api.reasons[i].to_string());
+                    api.reason_key().set(p, api.reasons[i]);
                 }
             }
         }
@@ -722,12 +722,12 @@ fn play_console(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(SERVICE_ACCOUNT_DOCS)); }
         space(ui, 6.0);
         let r = row(ui, FIELD);
-        let track = value(p, "deploy.track");
+        let track = value(p, &setting::deploy::TRACK);
         let current = TRACKS.iter().position(|t| t.eq_ignore_ascii_case(&track));
         if let Some(i) = select(ui, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), Id::new("mobile-deployment-track"), current, TRACKS, "Unset") {
-            put(p, "deploy.track", TRACKS[i].to_lowercase());
+            put(p, &setting::deploy::TRACK, TRACKS[i].to_lowercase());
         }
-        upload(ui, p, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), "deploy.play_service_account", "Upload Credentials", "Service Account Credentials", &["json"]);
+        upload(ui, p, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), &setting::deploy::PLAY_SERVICE_ACCOUNT, "Upload Credentials", "Service Account Credentials", &["json"]);
     });
 }
 
@@ -737,9 +737,9 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let p = app.project.scope();
         space(ui, 15.0);
         let r = row(ui, 30.0);
-        let on = flag(p, "deploy.upload_keystore");
+        let on = flag(p, &setting::deploy::UPLOAD_KEYSTORE);
         if let Some(v) = switch_at(ui, cx, r.center().y, Id::new("mobile-deployment-upload-keystore"), "Upload Keystore", on, TIP_UPLOAD_KEYSTORE) {
-            put(p, "deploy.upload_keystore", if v { "true" } else { "" });
+            put(p, &setting::deploy::UPLOAD_KEYSTORE, if v { "true" } else { "" });
         }
         if on {
             space(ui, 12.0);
@@ -748,20 +748,20 @@ fn advanced(app: &mut FlowApp, ui: &mut Ui, x: f32) {
             label_tip(ui, cx + HALF + 16.0, r.center().y, "Keystore Alias", Id::new("mobile-deployment-tip-keystore-alias"), TIP_KEYSTORE_ALIAS);
             space(ui, 6.0);
             let r = row(ui, FIELD);
-            upload(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), "deploy.keystore", "Upload Keystore", "Keystore", &["jks", "keystore"]);
-            let k = key(p, "deploy.keystore_alias");
-            let saved = crate::settings::get(p, &k, "mykey");
+            upload(ui, p, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), &setting::deploy::KEYSTORE, "Upload Keystore", "Keystore", &["jks", "keystore"]);
+            let k = key(p, &setting::deploy::KEYSTORE_ALIAS);
+            let saved = k.or(p, "mykey");
             let e = field(ui, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), Id::new("mobile-deployment-alias"), &saved, "", HINT, kit::any, Border::Normal, false);
-            if e.changed { p.settings.insert(k, e.text); }
+            if e.changed { k.set(p, e.text); }
             space(ui, 14.0);
         } else {
             space(ui, 2.0);
         }
-        for (i, (field_key, name, tooltip)) in [("deploy.changes_not_sent", "Changes not sent for review", TIP_CHANGES_NOT_SENT), ("deploy.submit_draft", "Submit as draft", TIP_SUBMIT_DRAFT)].into_iter().enumerate() {
+        for (i, (field_key, name, tooltip)) in [(setting::deploy::CHANGES_NOT_SENT, "Changes not sent for review", TIP_CHANGES_NOT_SENT), (setting::deploy::SUBMIT_DRAFT, "Submit as draft", TIP_SUBMIT_DRAFT)].into_iter().enumerate() {
             if i > 0 { space(ui, 1.0); }
             let r = row(ui, 30.0);
-            if let Some(v) = switch_at(ui, cx, r.center().y, Id::new(("mobile-deployment-switch", field_key)), name, flag(p, field_key), tooltip) {
-                put(p, field_key, if v { "true" } else { "" });
+            if let Some(v) = switch_at(ui, cx, r.center().y, Id::new(("mobile-deployment-switch", field_key.name())), name, flag(p, &field_key), tooltip) {
+                put(p, &field_key, if v { "true" } else { "" });
             }
         }
     });
@@ -787,15 +787,15 @@ mod tests {
     fn the_pubspec_version_follows_app_version_and_build_number() {
         let mut p = blank();
         assert_eq!(pubspec_version(&p), "1.0.0+1");
-        p.settings.insert("deploy.version".into(), "1.2.3".into());
+        setting::deploy::VERSION.set(&mut p, "1.2.3");
         assert_eq!(pubspec_version(&p), "1.2.3+1");
-        p.settings.insert("deploy.version".into(), "1.0.3+2".into());
+        setting::deploy::VERSION.set(&mut p, "1.0.3+2");
         assert_eq!(pubspec_version(&p), "1.0.3+2", "the +n is the build number when there is no other");
-        p.settings.insert("deploy.build".into(), "7".into());
+        setting::deploy::BUILD.set(&mut p, "7");
         assert_eq!(pubspec_version(&p), "1.0.3+7", "Build Number wins");
-        p.settings.insert("deploy.build".into(), "0".into());
+        setting::deploy::BUILD.set(&mut p, "0");
         assert_eq!(pubspec_version(&p), "1.0.3+0");
-        p.settings.insert("deploy.version".into(), "abc".into());
+        setting::deploy::VERSION.set(&mut p, "abc");
         assert_eq!(pubspec_version(&p), "1.0.0+0", "an invalid version (an import's) isn't exported");
         let files = crate::codegen::all_files(&p);
         let pubspec = files.iter().find(|f| f.path == "pubspec.yaml").unwrap();
@@ -806,27 +806,29 @@ mod tests {
     fn statuses_follow_the_fields() {
         let mut p = blank();
         assert_eq!(app_store_setup(&p), Setup::NotSetUp);
-        p.settings.insert("deploy.asc_issuer".into(), "abc".into());
+        setting::deploy::ASC_ISSUER.set(&mut p, "abc");
         assert_eq!(app_store_setup(&p), Setup::Incomplete);
-        for (k, v) in [("deploy.asc_private_key", "/k/AuthKey.p8"), ("deploy.asc_key_id", "K"), ("deploy.app_id", "0000000000")] { p.settings.insert(k.into(), v.into()); }
+        setting::deploy::ASC_PRIVATE_KEY.set(&mut p, "/k/AuthKey.p8");
+        setting::deploy::ASC_KEY_ID.set(&mut p, "K");
+        setting::deploy::APP_ID.set(&mut p, "0000000000");
         assert_eq!(app_store_setup(&p), Setup::Ready);
         assert_eq!(play_setup(&p), Setup::NotSetUp);
-        p.settings.insert("deploy.track".into(), "internal".into());
+        setting::deploy::TRACK.set(&mut p, "internal");
         assert_eq!(play_setup(&p), Setup::NotSetUp, "a track alone doesn't set it up (the original's)");
-        p.settings.insert("deploy.play_service_account".into(), "/k/sa.json".into());
+        setting::deploy::PLAY_SERVICE_ACCOUNT.set(&mut p, "/k/sa.json");
         assert_eq!(play_setup(&p), Setup::Ready);
     }
 
     #[test]
     fn deployment_settings_belong_to_the_environment() {
         let mut p = blank();
-        put(&mut p, "deploy.version", "2.0.0");
-        assert_eq!(p.settings.get("deploy.version").map(String::as_str), Some("2.0.0"));
-        crate::deployment_pages::add_environment(&mut p, "Staging");
+        put(&mut p, &setting::deploy::VERSION, "2.0.0");
+        assert_eq!(setting::deploy::VERSION.raw(&p).map(String::as_str), Some("2.0.0"));
+        crate::dev_environment::add_environment(&mut p, "Staging");
         p.current_env = "Staging".into();
-        assert_eq!(value(&p, "deploy.version"), "");
-        put(&mut p, "deploy.version", "2.1.0");
-        assert_eq!(p.settings.get("environment.Staging.deploy.version").map(String::as_str), Some("2.1.0"));
+        assert_eq!(value(&p, &setting::deploy::VERSION), "");
+        put(&mut p, &setting::deploy::VERSION, "2.1.0");
+        assert_eq!(setting::environment::scoped("Staging", &setting::deploy::VERSION).raw(&p).map(String::as_str), Some("2.1.0"));
         assert_eq!(pubspec_version(&p), "2.1.0+1");
     }
 
@@ -835,18 +837,18 @@ mod tests {
         let mut p = blank();
         assert!(privacy_manifest(&p).is_none());
         assert!(issues(&p).is_empty());
-        p.settings.insert("privacy.api.file_timestamp".into(), "true".into());
-        p.settings.insert("privacy.api.file_timestamp.reason".into(), "C617.1".into());
-        p.settings.insert("privacy.api.user_defaults".into(), "true".into());
+        setting::privacy::api("file_timestamp").set(&mut p, true);
+        setting::privacy::api_reason("file_timestamp").set(&mut p, "C617.1");
+        setting::privacy::api("user_defaults").set(&mut p, true);
         let m = privacy_manifest(&p).unwrap();
         assert!(m.contains("<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>\n\t\t\t<key>NSPrivacyAccessedAPITypeReasons</key>\n\t\t\t<array>\n\t\t\t\t<string>C617.1</string>"), "{m}");
         assert!(m.contains("NSPrivacyAccessedAPICategoryUserDefaults") && !m.contains("SystemBootTime"), "{m}");
         assert!(roxmltree::Document::parse_with_options(&m, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).is_ok());
         assert_eq!(issues(&p), vec![(1, "Privacy Manifest: choose a reason for User defaults APIs.".to_string())]);
         // Off then on again: the reason is kept.
-        p.settings.insert("privacy.api.file_timestamp".into(), "false".into());
+        setting::privacy::api("file_timestamp").set(&mut p, false);
         assert!(!privacy_manifest(&p).unwrap().contains("FileTimestamp"));
-        p.settings.insert("privacy.api.file_timestamp".into(), "true".into());
+        setting::privacy::api("file_timestamp").set(&mut p, true);
         assert!(privacy_manifest(&p).unwrap().contains("C617.1"));
         let files = crate::codegen::all_files(&p);
         assert!(files.iter().any(|f| f.path == PRIVACY_MANIFEST && f.text == m));
@@ -866,13 +868,13 @@ mod tests {
         let mut p = blank();
         let gradle = |p: &Project| crate::codegen::all_files(p).into_iter().find(|f| f.path == "android/app/build.gradle").unwrap().text;
         assert!(gradle(&p).contains("signingConfig signingConfigs.debug") && !gradle(&p).contains("keystoreProperties"));
-        p.settings.insert("deploy.upload_keystore".into(), "true".into());
+        setting::deploy::UPLOAD_KEYSTORE.set(&mut p, true);
         assert!(key_properties(&p).is_none(), "no file chosen: debug keys");
-        p.settings.insert("deploy.keystore".into(), "/home/me/keys/upload.jks".into());
+        setting::deploy::KEYSTORE.set(&mut p, "/home/me/keys/upload.jks");
         let props = key_properties(&p).unwrap();
         assert!(props.contains("storeFile=/home/me/keys/upload.jks\nkeyAlias=mykey\n"), "{props}");
         assert!(!props.contains("Password="), "{props}");
-        p.settings.insert("deploy.keystore_alias".into(), "upload".into());
+        setting::deploy::KEYSTORE_ALIAS.set(&mut p, "upload");
         let files = crate::codegen::all_files(&p);
         assert!(files.iter().any(|f| f.path == "android/key.properties" && f.text.contains("keyAlias=upload\n")));
         let g = gradle(&p);
@@ -880,7 +882,7 @@ mod tests {
         assert!(g.contains("storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null"), "{g}");
         assert!(g.contains("signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug"), "{g}");
         assert_eq!(gradle_signing(&g), g, "applied once");
-        p.settings.insert("deploy.keystore_alias".into(), "".into());
+        setting::deploy::KEYSTORE_ALIAS.set(&mut p, "");
         assert!(key_properties(&p).unwrap().contains("keyAlias=mykey\n"), "an empty alias is the default one");
     }
 
@@ -889,7 +891,7 @@ mod tests {
         let p = sample();
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         for (k, v) in &p.settings {
-            if k.starts_with("deploy.") || k.starts_with("privacy.") { assert_eq!(back.settings.get(k), Some(v), "{k}"); }
+            if k.starts_with(crate::project_setting::deploy::PREFIX) || k.starts_with(crate::project_setting::privacy::PREFIX) { assert_eq!(back.settings.get(k), Some(v), "{k}"); }
         }
         assert_eq!(pubspec_version(&back), "1.0.3+2");
         assert_eq!(privacy_manifest(&back), privacy_manifest(&p));
@@ -898,11 +900,16 @@ mod tests {
     /// A project using every setting of the page, as the parity states set them.
     pub fn sample() -> Project {
         let mut p = blank();
-        for (k, v) in [("deploy.version", "1.0.3+2"), ("deploy.asc_issuer", "abc"), ("deploy.asc_key_id", "K1"), ("deploy.app_id", "0000000000"),
-            ("deploy.track", "internal"), ("deploy.upload_keystore", "true"), ("deploy.keystore", "/tmp/upload-keystore.jks"), ("deploy.keystore_alias", "upload"),
-            ("deploy.changes_not_sent", "true"), ("deploy.submit_draft", "true"), ("privacy.api.file_timestamp", "true"), ("privacy.api.file_timestamp.reason", "C617.1"),
-            ("privacy.api.user_defaults", "true"), ("privacy.api.user_defaults.reason", "CA92.1"), ("privacy.api.disk_space", "true"), ("privacy.api.disk_space.reason", "E174.1")] {
-            p.settings.insert(k.into(), v.into());
+        for (k, v) in [(setting::deploy::VERSION, "1.0.3+2"), (setting::deploy::ASC_ISSUER, "abc"), (setting::deploy::ASC_KEY_ID, "K1"), (setting::deploy::APP_ID, "0000000000"),
+            (setting::deploy::TRACK, "internal"), (setting::deploy::KEYSTORE, "/tmp/upload-keystore.jks"), (setting::deploy::KEYSTORE_ALIAS, "upload")] {
+            k.set(&mut p, v);
+        }
+        for k in [setting::deploy::UPLOAD_KEYSTORE, setting::deploy::CHANGES_NOT_SENT, setting::deploy::SUBMIT_DRAFT] {
+            k.set(&mut p, true);
+        }
+        for (api, reason) in [("file_timestamp", "C617.1"), ("user_defaults", "CA92.1"), ("disk_space", "E174.1")] {
+            setting::privacy::api(api).set(&mut p, true);
+            setting::privacy::api_reason(api).set(&mut p, reason);
         }
         p
     }

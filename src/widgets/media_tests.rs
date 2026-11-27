@@ -126,8 +126,8 @@ fn the_widgets_make_the_originals_issues() {
     assert_eq!(rules(&p, &map).len(), 2);
     map.props.spec.insert("markers".into(), "Multiple".into());
     assert_eq!(rules(&p, &map).len(), 3);
-    p.settings.insert("maps.android".into(), "key".into());
-    p.settings.insert("maps.ios".into(), "key".into());
+    crate::project_setting::maps::ANDROID.set(&mut p, "key");
+    crate::project_setting::maps::IOS.set(&mut p, "key");
     assert_eq!(rules(&p, &map).len(), 1);
     assert!(rules(&p, &Node::new(Kind::StaticMap)).is_empty());
     let media = Node::new(Kind::MediaDisplay);

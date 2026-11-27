@@ -4,7 +4,6 @@
 //! that filter what is typed, drop-down lists, segmented toggles, tooltips under their widget, and the colour field
 //! with its Custom / Theme pop-up.
 use crate::app::FlowApp;
-use crate::settings::get;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
 /// Colours and sizes shared with App Details (src/app_details.rs), sampled on the captures.
@@ -175,11 +174,11 @@ pub fn settle_number(s: &str, rule: Digits) -> String {
 /// the field is left or Enter is pressed. `suffix` draws a glyph button at the right (∞): its click returns true.
 pub struct FieldOut { pub response: Response, pub suffix_clicked: bool, pub changed: bool }
 
-pub fn number_field(ui: &mut Ui, project: &mut crate::model::Project, key: &str, rect: Rect, rule: Digits, hint: &str, suffix: Option<(char, &str)>) -> FieldOut {
-    let id = Id::new(("ff_number", key));
+pub fn number_field(ui: &mut Ui, project: &mut crate::model::Project, key: &crate::project_setting::Key, rect: Rect, rule: Digits, hint: &str, suffix: Option<(char, &str)>) -> FieldOut {
+    let id = Id::new(("ff_number", key.name()));
     let edit_id = id.with("edit");
     let was_id = id.with("was");
-    let saved = get(project, key, "");
+    let saved = key.or(project, "");
     let was_focused = ui.data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
     let mut buffer = if was_focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| saved.clone()) } else { saved.clone() };
     let focused_now = ui.memory(|m| m.has_focus(edit_id));
@@ -194,7 +193,7 @@ pub fn number_field(ui: &mut Ui, project: &mut crate::model::Project, key: &str,
     if response.changed() {
         buffer = filter_number(&buffer, rule);
         // The value applies while it is typed (the preview follows), as in the original.
-        project.settings.insert(key.into(), buffer.clone());
+        key.set(project, buffer.clone());
         changed = true;
     }
     let focused = response.has_focus();
@@ -204,7 +203,7 @@ pub fn number_field(ui: &mut Ui, project: &mut crate::model::Project, key: &str,
     } else if was_focused || enter {
         // Left (or Enter): the value settles (« 200 » → « 200.0 », an integer too large is cleared).
         let settled = settle_number(&buffer, rule);
-        if settled != saved { project.settings.insert(key.into(), settled); changed = true; }
+        if settled != saved { key.set(project, settled); changed = true; }
         ui.data_mut(|d| { d.remove::<String>(id); d.remove::<bool>(was_id); });
         if focused { ui.memory_mut(|m| m.surrender_focus(edit_id)); }
     }
@@ -281,9 +280,9 @@ pub fn dropdown(ui: &mut Ui, id: Id, rect: Rect, value: &str, hint: &str, choice
 /// the image glyph and « Select asset »; a click lists the project's images (search, a grid of thumbnails with their
 /// name and a check on the chosen one; « No assets yet » / « Upload asset » when there are none; « No matches » for a
 /// search that finds nothing). Returns the source chosen.
-pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect) -> Option<String> {
-    let id = Id::new(("ff_asset", key));
-    let current = get(&app.project, key, "");
+pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &crate::project_setting::Key, rect: Rect) -> Option<String> {
+    let id = Id::new(("ff_asset", key.name()));
+    let current = key.or(&app.project, "");
     let response = ui.interact(rect, id, Sense::click());
     let open_id = id.with("open");
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
@@ -370,7 +369,7 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect) -> Op
     }
     if !open { ui.data_mut(|d| d.remove::<bool>(id.with("focused_once"))); }
     ui.data_mut(|d| d.insert_temp(open_id, open));
-    if let Some(source) = &picked { app.project.scope().settings.insert(key.into(), source.clone()); }
+    if let Some(source) = &picked { key.set(app.project.scope(), source.clone()); }
     picked
 }
 
@@ -388,19 +387,19 @@ pub fn upload(app: &mut FlowApp) -> Option<String> {
 
 /// The picker with its upload button at its right and, once an image is chosen, the bin above that button.
 /// `label` is drawn 7 above the picker's top when given. Returns the picker's rect.
-pub fn asset_row(app: &mut FlowApp, ui: &mut Ui, key: &str, label_text: &str, width: f32) -> Rect {
-    let chosen = !get(&app.project, key, "").is_empty();
+pub fn asset_row(app: &mut FlowApp, ui: &mut Ui, key: &crate::project_setting::Key, label_text: &str, width: f32) -> Rect {
+    let chosen = !key.or(&app.project, "").is_empty();
     let top = ui.cursor().top();
     let left = ui.cursor().left();
     let label_y = top + if chosen { 8.0 } else { 6.0 };
     text(ui, pos2(left, label_y), Align2::LEFT_CENTER, label_text, regular(13.0), MUTED);
     let field = Rect::from_min_size(pos2(left, top + if chosen { 25.0 } else { 19.0 }), vec2(width, 32.0));
     asset_select(app, ui, key, field);
-    let up = icon_button(ui, pos2(field.right() + 20.0, field.center().y), UPLOAD, Id::new(("ff_upload", key)), "Upload asset");
-    if up.clicked() { if let Some(source) = upload(app) { app.project.scope().settings.insert(key.into(), source); } }
+    let up = icon_button(ui, pos2(field.right() + 20.0, field.center().y), UPLOAD, Id::new(("ff_upload", key.name())), "Upload asset");
+    if up.clicked() { if let Some(source) = upload(app) { key.set(app.project.scope(), source); } }
     if chosen {
-        let bin = icon_button(ui, pos2(field.right() + 22.0, top + 10.0), TRASH, Id::new(("ff_remove", key)), "Remove");
-        if bin.clicked() { app.project.scope().settings.remove(key); }
+        let bin = icon_button(ui, pos2(field.right() + 22.0, top + 10.0), TRASH, Id::new(("ff_remove", key.name())), "Remove");
+        if bin.clicked() { key.clear(app.project.scope()); }
     }
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(field.right() + 36.0, field.bottom())), Sense::hover());
     field
@@ -482,30 +481,30 @@ pub fn project_colors(p: &crate::model::Project) -> Vec<(String, Color32)> {
 
 /// The colours last chosen in a colour pop-up (most recent first), kept with the project.
 pub fn recent_colors(p: &crate::model::Project) -> Vec<Color32> {
-    get(p, "colors.recent", "").split(',').filter_map(parse_hex).take(16).collect()
+    crate::project_setting::colors::RECENT.get(p).split(',').filter_map(parse_hex).take(16).collect()
 }
 
 fn remember(p: &mut crate::model::Project, c: Color32) {
-    let mut list: Vec<String> = get(p, "colors.recent", "").split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
+    let mut list: Vec<String> = crate::project_setting::colors::RECENT.get(p).split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
     let h = hex8(c);
     list.retain(|x| *x != h);
     list.insert(0, h);
     list.truncate(16);
-    p.settings.insert("colors.recent".into(), list.join(","));
+    crate::project_setting::colors::RECENT.set(p, list.join(","));
 }
 
 /// A colour field bound to a setting in `rect`: the swatch (its value as a tooltip; a click opens the pop-up) and the
 /// name (a click turns it into a hex field, « #AARRGGBB » selected, whose hex characters are applied on Enter or
 /// when it is left). `unset` is what an empty value shows. `clear` adds a × that empties the value.
-pub fn color_field(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, default: &str, unset: &str, clear: bool) {
+pub fn color_field(app: &mut FlowApp, ui: &mut Ui, key: &crate::project_setting::Key, rect: Rect, default: &str, unset: &str, clear: bool) {
     color_field_at(app, ui, key, rect, default, unset, clear, rect.left() - 7.0)
 }
 
 /// The same with the pop-up's right edge at `popup_right` (the original opens it left of the row's first field).
 #[allow(clippy::too_many_arguments)]
-pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, default: &str, unset: &str, clear: bool, popup_right: f32) {
-    let id = Id::new(("ff_color", key));
-    let value = app.project.settings.get(key).cloned().unwrap_or_else(|| default.to_string());
+pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &crate::project_setting::Key, rect: Rect, default: &str, unset: &str, clear: bool, popup_right: f32) {
+    let id = Id::new(("ff_color", key.name()));
+    let value = key.or(&app.project, default);
     let color = color_of(&app.project, &value);
     let editing_id = id.with("editing");
     let editing = ui.data(|d| d.get_temp::<bool>(editing_id).unwrap_or(false));
@@ -545,7 +544,7 @@ pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, def
         } else if (out.response.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter))) && ui.data(|d| d.get_temp::<bool>(id.with("focused")).unwrap_or(false)) {
             let hex = buffer.trim_start_matches('#');
             if let Some(c) = parse_hex(hex) {
-                app.project.scope().settings.insert(key.into(), hex8(c));
+                key.set(app.project.scope(), hex8(c));
                 remember(app.project.scope(), c);
             }
             ui.data_mut(|d| { d.remove::<bool>(editing_id); d.remove::<bool>(id.with("focused")); d.remove::<String>(buf_id); });
@@ -573,7 +572,7 @@ pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, def
     }
     if clear && !value.trim().is_empty() {
         let x = icon_button(ui, pos2(rect.right() - 15.0, rect.center().y), CLOSE, id.with("clear"), "");
-        if x.clicked() { app.project.scope().settings.insert(key.into(), String::new()); }
+        if x.clicked() { key.set(app.project.scope(), String::new()); }
     }
     let popup_id = id.with("popup");
     if swatch_response.clicked() { ui.data_mut(|d| { let open = d.get_temp::<bool>(popup_id).unwrap_or(false); d.insert_temp(popup_id, !open); }); }
@@ -610,7 +609,7 @@ fn hsv_of(c: Color32) -> (f32, f32, f32) {
 /// The colour pop-up, left of the field: Custom (saturation/value square, hue and opacity bars, HEX/HSL/RGB, the
 /// value and its opacity, Recent and Project colors) and Theme (search and the theme's colours). Returns whether it
 /// stays open.
-fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, value: &str, popup_right: f32) -> bool {
+fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &crate::project_setting::Key, id: Id, field: Rect, value: &str, popup_right: f32) -> bool {
     let tab_id = id.with("tab");
     // The properties panel's opens on Theme for a theme colour (01-page/68-couleur-palette).
     let panel = ui.data(|d| d.get_temp::<bool>(Id::new("color_field_panel"))).unwrap_or(false);
@@ -804,7 +803,7 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
             if c.starts_with('#') { remember(app.project.scope(), col); }
             ui.data_mut(|d| d.insert_temp(last_id, col));
         }
-        app.project.scope().settings.insert(key.into(), c);
+        key.set(app.project.scope(), c);
     }
     let pointer = ui.input(|i| i.pointer.interact_pos());
     let pressed_outside = ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !area.response.rect.contains(p) && !field.contains(p));

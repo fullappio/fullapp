@@ -10,7 +10,7 @@
 //! `web/.well-known/apple-app-site-association`). Counting clicks needs the server that hosts the domain: Analytics
 //! says so.
 use crate::model::Project;
-use crate::settings::{get, rows, set_rows};
+use crate::project_setting::{dl, Key};
 use crate::setup_kit::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -28,21 +28,20 @@ const EMPTY_EDGE: Color32 = Color32::from_rgb(0x1E, 0x21, 0x26);
 const CARD_EDGE: Color32 = Color32::from_rgb(0x22, 0x26, 0x2C);
 const PAID: &str = "Dynamic Links is a paid add-on for each registered project.";
 
-pub fn enabled(p: &Project) -> bool { get(p, "dl.enabled", "false") == "true" }
-fn set(p: &mut Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
+pub fn enabled(p: &Project) -> bool { dl::ENABLED.on(p) }
 
 /// The domain the links are on (« links.example.com »), when it is one.
 pub fn domain(p: &Project) -> Option<String> {
-    let d = get(p, "dl.domain", "").trim().trim_start_matches("https://").trim_end_matches('/').to_lowercase();
+    let d = dl::DOMAIN.str(p).trim().trim_start_matches("https://").trim_end_matches('/').to_lowercase();
     crate::app_details::host_valid(&d).then_some(d).filter(|d| d.contains('.'))
 }
 
 /// The SHA-256 fingerprints of the Android signing certificates (one per line or comma), the valid ones.
 pub fn fingerprints(p: &Project) -> Vec<String> {
-    let mut v: Vec<String> = get(p, "dl.android_sha256", "").split([',', '\n']).map(|s| s.trim().to_uppercase()).filter(|s| !s.is_empty()).collect();
+    let mut v: Vec<String> = dl::ANDROID_SHA256.str(p).split([',', '\n']).map(|s| s.trim().to_uppercase()).filter(|s| !s.is_empty()).collect();
     // Older projects kept them as rows.
-    v.extend(rows(p, "dl.sha256").into_iter().filter_map(|r| r.first().map(|s| s.trim().to_uppercase())).filter(|s| !s.is_empty()));
-    v.retain(|s| crate::integration_pages::fingerprint_error(s).is_none());
+    v.extend(dl::SHA256.rows(p).into_iter().filter_map(|r| r.first().map(|s| s.trim().to_uppercase())).filter(|s| !s.is_empty()));
+    v.retain(|s| fingerprint_error(s).is_none());
     v.dedup();
     v
 }
@@ -58,7 +57,7 @@ pub fn active(p: &Project) -> bool { enabled(p) && domain(p).is_some() }
 pub struct Link { pub name: String, pub page: String, pub params: Vec<(String, String)> }
 
 pub fn links(p: &Project) -> Vec<Link> {
-    rows(p, "dl.links").into_iter().filter(|r| r.first().is_some_and(|n| !n.trim().is_empty())).map(|r| Link {
+    dl::LINKS.rows(p).into_iter().filter(|r| r.first().is_some_and(|n| !n.trim().is_empty())).map(|r| Link {
         name: r[0].clone(),
         page: r.get(1).cloned().unwrap_or_default(),
         params: r.get(2).map(|s| s.lines().filter_map(|l| l.split_once('=').map(|(a, b)| (a.to_string(), b.to_string()))).collect()).unwrap_or_default(),
@@ -66,14 +65,14 @@ pub fn links(p: &Project) -> Vec<Link> {
 }
 
 pub fn add_link(p: &mut Project, link: &Link) {
-    let mut all = rows(p, "dl.links");
+    let mut all = dl::LINKS.rows(p);
     all.push(vec![link.name.trim().to_string(), link.page.clone(), link.params.iter().map(|(a, b)| format!("{a}={}", b.replace('\n', " "))).collect::<Vec<_>>().join("\n")]);
-    set_rows(p, "dl.links", &all);
+    dl::LINKS.set_rows(p, &all);
 }
 
 pub fn remove_link(p: &mut Project, name: &str) {
-    let all: Vec<Vec<String>> = rows(p, "dl.links").into_iter().filter(|r| r.first().is_none_or(|n| n != name)).collect();
-    set_rows(p, "dl.links", &all);
+    let all: Vec<Vec<String>> = dl::LINKS.rows(p).into_iter().filter(|r| r.first().is_none_or(|n| n != name)).collect();
+    dl::LINKS.set_rows(p, &all);
 }
 
 /// The address a link opens: `https://<domain>/<the page's route name>?<its parameters>`, the path and query the
@@ -129,7 +128,7 @@ pub fn files(p: &Project) -> Vec<crate::codegen::CodeFile> {
     v.push(crate::codegen::CodeFile { path: "web/.well-known/assetlinks.json".into(), text: format!(
         "[\n  {{\n    \"relation\": [\"delegate_permission/common.handle_all_urls\"],\n    \"target\": {{\n      \"namespace\": \"android_app\",\n      \"package_name\": {},\n      \"sha256_cert_fingerprints\": [{}]\n    }}\n  }}\n]\n",
         serde_json::to_string(&package).unwrap(), prints.join(", ")) });
-    let team = get(p, "dl.team_id", "").trim().to_uppercase();
+    let team = dl::TEAM_ID.str(p).trim().to_uppercase();
     let app_id = format!("{}.{}", if team_valid(&team) { team } else { "TEAMID".into() }, crate::app_details::ios_bundle(p));
     v.push(crate::codegen::CodeFile { path: "web/.well-known/apple-app-site-association".into(), text: format!(
         "{{\n  \"applinks\": {{\n    \"details\": [\n      {{\n        \"appIDs\": [{}],\n        \"components\": [{{ \"/\": \"/*\" }}]\n      }}\n    ]\n  }}\n}}\n", serde_json::to_string(&app_id).unwrap()) });
@@ -143,7 +142,7 @@ pub fn issues(p: &Project) -> Vec<String> {
     if domain(p).is_none() { v.push("Dynamic Links needs the domain that hosts the links.".to_string()); }
     else {
         if fingerprints(p).is_empty() { v.push("Dynamic Links: add the SHA-256 fingerprint of the Android signing certificate, or Android opens links in the browser.".into()); }
-        if !team_valid(get(p, "dl.team_id", "").trim()) { v.push("Dynamic Links: add the Apple Team ID, or iOS opens links in the browser.".into()); }
+        if !team_valid(dl::TEAM_ID.str(p).trim()) { v.push("Dynamic Links: add the Apple Team ID, or iOS opens links in the browser.".into()); }
     }
     v
 }
@@ -163,12 +162,15 @@ pub fn open_dialog(ctx: &egui::Context) {
 #[derive(Clone, Default)]
 struct Draft { name: String, page: usize, params: Vec<String>, list: bool, tried: bool }
 
-pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, s: &crate::settings::Section) -> bool {
-    if s.group != "DYNAMIC LINKS" { return false; }
+pub fn setup_page(app: &mut crate::app::FlowApp, ui: &mut Ui) { page(app, ui, "Setup") }
+pub fn links_section(app: &mut crate::app::FlowApp, ui: &mut Ui) { page(app, ui, "Links") }
+pub fn analytics_section(app: &mut crate::app::FlowApp, ui: &mut Ui) { page(app, ui, "Analytics") }
+
+fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, name: &str) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "dynamic-links-view");
     let mut go_setup = false;
-    match s.name {
+    match name {
         "Setup" => k::page(ui, "dl-setup", "Setup", "Share links that open a specific page in your app, and fall back to your web app or the app store when it is not installed.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| setup(app.project.scope(), ui, card, x)),
         "Links" => title_only(ui, "dl-links", "Links", |ui, x| go_setup = links_page(app.project.scope(), ui, &mut v, x)),
         _ => k::page(ui, "dl-analytics", "Analytics", "Clicks on your links, how many opened your app, and how many went to an app store instead.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, _, x| go_setup = analytics_page(&app.project, ui, x)),
@@ -179,7 +181,6 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, s: &crate::settings::Sec
     }
     k::toasts(&ctx);
     k::set(&ctx, "dynamic-links-view", v);
-    true
 }
 
 /// A page with a title and its Docs chip but no subtitle (Links): `content` gets the content's left edge, its cursor
@@ -222,7 +223,7 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let top = ui.cursor().min.y;
     let cy = top + 27.5;
     let mut on = enabled(p);
-    if k::switch_row_gap(ui, x, cy, &mut on, "Enable FullApp Dynamic Links", k::CONTROL, k::MUTED, 42.0) { set(p, "dl.enabled", on.to_string()); }
+    if k::switch_row_gap(ui, x, cy, &mut on, "Enable FullApp Dynamic Links", k::CONTROL, k::MUTED, 42.0) { dl::ENABLED.set(p, on); }
     let label_w = k::width(ui, "Enable FullApp Dynamic Links", k::regular(k::CONTROL));
     badge(ui, x + 42.0 + label_w + 12.0, cy);
     k::text(ui, x + 42.0, cy + 25.0, PAID, k::regular(crate::app_details::NOTE), k::MUTED);
@@ -231,23 +232,22 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
         let mut y = cy + 59.0;
         // The domain, then each platform: a card each, as the payment pages draw theirs.
         y = card(ui, x, y, "Link domain", "The domain your links are on. Serve the export's web/.well-known files from it.", |ui, first| {
-            let d = get(p, "dl.domain", "");
-            let error = (!d.trim().is_empty() && domain(p).is_none()).then_some("Enter a domain, such as links.example.com.");
-            setting(p, ui, x + 24.0, first, "dl.domain", "Domain", "links.example.com", error)
+            let error = (!dl::DOMAIN.is_blank(p) && domain(p).is_none()).then_some("Enter a domain, such as links.example.com.");
+            setting(p, ui, x + 24.0, first, &dl::DOMAIN, "Domain", "links.example.com", error)
         }) + 17.0;
         y = card(ui, x, y, "Android", "App Links open the app instead of the browser.", |ui, first| {
             k::text(ui, x + 24.0, first, "Package name", k::regular(k::CONTROL), k::MUTED);
             k::text(ui, x + 24.0, first + 22.0, &crate::app_details::android_package(p), k::regular(k::CONTROL), k::TEXT);
-            let value = get(p, "dl.android_sha256", "");
-            let bad = value.split([',', '\n']).map(str::trim).find(|s| !s.is_empty() && crate::integration_pages::fingerprint_error(s).is_some()).and_then(crate::integration_pages::fingerprint_error);
-            setting(p, ui, x + 24.0, first + 57.0, "dl.android_sha256", "SHA-256 certificate fingerprint", "AB:CD:…", bad.as_deref())
+            let value = dl::ANDROID_SHA256.get(p);
+            let bad = value.split([',', '\n']).map(str::trim).find(|s| !s.is_empty() && fingerprint_error(s).is_some()).and_then(fingerprint_error);
+            setting(p, ui, x + 24.0, first + 57.0, &dl::ANDROID_SHA256, "SHA-256 certificate fingerprint", "AB:CD:…", bad.as_deref())
         }) + 17.0;
         y = card(ui, x, y, "iOS", "Universal Links open the app instead of Safari.", |ui, first| {
             k::text(ui, x + 24.0, first, "Bundle ID", k::regular(k::CONTROL), k::MUTED);
             k::text(ui, x + 24.0, first + 22.0, &crate::app_details::ios_bundle(p), k::regular(k::CONTROL), k::TEXT);
-            let team = get(p, "dl.team_id", "");
+            let team = dl::TEAM_ID.get(p);
             let error = (!team.trim().is_empty() && !team_valid(team.trim())).then_some("Enter your 10-character Apple Team ID.");
-            setting(p, ui, x + 24.0, first + 57.0, "dl.team_id", "Apple Team ID", "ABCDE12345", error)
+            setting(p, ui, x + 24.0, first + 57.0, &dl::TEAM_ID, "Apple Team ID", "ABCDE12345", error)
         });
         bottom = y;
     }
@@ -265,18 +265,18 @@ fn card(ui: &mut Ui, x: f32, top: f32, title: &str, help: &str, body: impl FnOnc
 }
 
 /// A labelled field bound to a setting, the label centred on `cy`; returns its bottom (with its message's room).
-fn setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &str, label: &str, hint: &str, error: Option<&str>) -> f32 {
+fn setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Key, label: &str, hint: &str, error: Option<&str>) -> f32 {
     k::text(ui, x, cy, label, k::regular(k::CONTROL), k::MUTED);
     let rect = Rect::from_min_size(pos2(x, cy + 14.0), vec2(480.0, 32.0));
-    let id = Id::new(("dl-field", key));
+    let id = Id::new(("dl-field", key.name()));
     let focused = ui.memory(|m| m.has_focus(id));
     k::field_frame(ui, rect, focused, error.is_some());
-    let mut value = get(p, key, "");
+    let mut value = key.get(p);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let edit = egui::TextEdit::singleline(&mut value).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 })
         .vertical_align(egui::Align::Center).font(k::regular(k::CONTROL)).text_color(k::TEXT)
         .hint_text(egui::RichText::new(hint).color(k::MUTED).font(k::regular(k::CONTROL)));
-    if child.add_sized(rect.size(), edit).changed() { set(p, key, value); }
+    if child.add_sized(rect.size(), edit).changed() { key.set(p, value); }
     match error {
         Some(e) => { k::text(ui, rect.left() + 2.0, rect.bottom() + 11.0, e, k::regular(crate::app_details::NOTE), crate::app_details::ERROR_TEXT); rect.bottom() + 16.0 }
         None => rect.bottom(),
@@ -440,9 +440,9 @@ mod tests {
     use super::*;
     use crate::audit::ui_test::{click, frame};
 
-    fn project(settings: &[(&str, &str)]) -> Project {
+    fn project(settings: &[(&Key, &str)]) -> Project {
         let mut p = crate::settings_parity::start_project("mytesta");
-        for (k, v) in settings { p.settings.insert((*k).into(), (*v).into()); }
+        for (k, v) in settings { k.set(&mut p, *v); }
         p
     }
 
@@ -466,7 +466,7 @@ mod tests {
 
     #[test]
     fn links_and_their_export() {
-        let mut p = project(&[("dl.enabled", "true"), ("dl.domain", "https://Links.Example.com/"), ("dl.team_id", "ABCDE12345"), ("dl.android_sha256", &vec!["ab"; 32].join(":"))]);
+        let mut p = project(&[(&dl::ENABLED, "true"), (&dl::DOMAIN, "https://Links.Example.com/"), (&dl::TEAM_ID, "ABCDE12345"), (&dl::ANDROID_SHA256, &vec!["ab"; 32].join(":"))]);
         assert_eq!(domain(&p).as_deref(), Some("links.example.com"));
         let page = p.pages[0].name.clone();
         p.pages[0].params.push(crate::model::Variable::new("code", crate::model::VarType::String, ""));
@@ -487,10 +487,62 @@ mod tests {
         remove_link(&mut p, "Promo");
         assert!(links(&p).is_empty());
         // Off: nothing in the export, the settings kept.
-        p.settings.insert("dl.enabled".into(), "false".into());
+        dl::ENABLED.set(&mut p, false);
         assert!(android_intent(&p).is_empty() && files(&p).is_empty());
-        assert_eq!(get(&p, "dl.team_id", ""), "ABCDE12345");
-        let p = project(&[("dl.enabled", "true")]);
+        assert_eq!(dl::TEAM_ID.or(&p, ""), "ABCDE12345");
+        let p = project(&[(&dl::ENABLED, "true")]);
         assert_eq!(issues(&p), ["Dynamic Links needs the domain that hosts the links."]);
+    }
+}
+
+pub(crate) fn fingerprint_error(value: &str) -> Option<String> {
+    let value = value.trim();
+    let pairs: Vec<_> = value.split(':').collect();
+    if value.is_empty()
+        || (pairs.len() == 32
+            && pairs
+                .iter()
+                .all(|pair| pair.len() == 2 && pair.bytes().all(|c| c.is_ascii_hexdigit())))
+    {
+        None
+    } else if pairs.len() == 20 {
+        Some("That is a SHA-1 fingerprint. App Links need the SHA-256 one.".into())
+    } else {
+        Some(format!(
+            "Expected 32 colon-separated hex pairs, got {}.",
+            pairs.len()
+        ))
+    }
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    use super::*;
+
+    #[test]
+    fn fingerprint_validation_matches_original_colon_pair_rules() {
+        assert!(fingerprint_error("").is_none());
+        assert!(fingerprint_error("  \n ").is_none());
+        assert!(fingerprint_error(&vec!["AB"; 32].join(":")).is_none());
+        assert!(fingerprint_error(&format!(" {} ", vec!["ab"; 32].join(":"))).is_none());
+        assert!(fingerprint_error(&vec!["ab"; 20].join(":"))
+            .unwrap()
+            .contains("SHA-1"));
+        assert!(fingerprint_error(&vec!["zz"; 20].join(":"))
+            .unwrap()
+            .contains("SHA-1"));
+        assert_eq!(
+            fingerprint_error(&"AB".repeat(32)).unwrap(),
+            "Expected 32 colon-separated hex pairs, got 1."
+        );
+        assert_eq!(
+            fingerprint_error(&vec!["AB"; 31].join(":")).unwrap(),
+            "Expected 32 colon-separated hex pairs, got 31."
+        );
+        assert_eq!(
+            fingerprint_error(&vec!["GG"; 32].join(":")).unwrap(),
+            "Expected 32 colon-separated hex pairs, got 32."
+        );
+        assert!(fingerprint_error(&vec!["A"; 32].join(":")).is_some());
     }
 }

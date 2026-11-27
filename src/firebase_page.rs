@@ -10,7 +10,7 @@
 //! the settings are the project's, and `firebase_export` turns them into the exported app's code.
 use crate::firebase_export as fx;
 use crate::model::{Project, VarType, Variable};
-use crate::settings::get;
+use crate::project_setting::{self as setting, firebase, Flag, Key};
 use crate::setup_kit::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -24,9 +24,6 @@ const TUTORIAL: &str = "https://www.youtube.com/watch?v=FcMSWDK9hdA";
 
 /// The setup wizard's step shown, if it is open.
 pub fn wizard_step(ctx: &egui::Context) -> Option<u8> { k::get::<View>(ctx, "firebase-view").wizard.map(|w| w.step) }
-
-fn on(p: &Project, key: &str) -> bool { get(p, key, "false") == "true" }
-fn set(p: &mut Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
 
 /// The page's own state (which sections are open, the lists, the dialogs).
 #[derive(Clone, Default)]
@@ -108,16 +105,16 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, error:
 }
 
 /// A setting edited in a field: the value typed is saved as it is typed.
-fn setting_field(p: &mut Project, ui: &mut Ui, rect: Rect, key: &str, error: impl Fn(&str) -> Option<&'static str>) {
-    let mut value = get(p, key, "");
+fn setting_field(p: &mut Project, ui: &mut Ui, rect: Rect, key: &Key, error: impl Fn(&str) -> Option<&'static str>) {
+    let mut value = key.get(p);
     let e = error(&value);
-    let response = field(ui, rect, Id::new(("firebase-field", key)), &mut value, "", e);
-    if response.changed() { set(p, key, value.clone()); }
+    let response = field(ui, rect, Id::new(("firebase-field", key.name())), &mut value, "", e);
+    if response.changed() { key.set(p, value.clone()); }
     // A field holding text shows its clear button (×).
     if !value.is_empty() {
         let x = Rect::from_center_size(pos2(rect.right() - 17.0, rect.center().y), vec2(20.0, 20.0));
         k::glyph(ui, x.center(), icon::X, 13.0, k::TEXT);
-        if ui.interact(x, ui.id().with(("clear", key)), Sense::click()).clicked() { set(p, key, ""); }
+        if ui.interact(x, ui.id().with(("clear", key.name())), Sense::click()).clicked() { key.set(p, ""); }
     }
 }
 
@@ -140,9 +137,9 @@ fn section_header(ui: &mut Ui, card: Rect, x: f32, rule_y: f32, g: char, title: 
 }
 
 /// A switch row, centred on `cy`, bound to a setting.
-fn switch_setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &str, label_text: &str) -> bool {
-    let mut value = on(p, key);
-    if k::switch_row_gap(ui, x, cy, &mut value, label_text, k::CONTROL, k::MUTED, 42.0) { set(p, key, value.to_string()); }
+fn switch_setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Flag, label_text: &str) -> bool {
+    let mut value = key.on(p);
+    if k::switch_row_gap(ui, x, cy, &mut value, label_text, k::CONTROL, k::MUTED, 42.0) { key.set(p, value); }
     value
 }
 
@@ -183,7 +180,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
         let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::local_backend::settings_block(ui, app.project.scope(), false)).response.rect.height();
         y += used + 6.0;
     } else if connected {
-        let id = get(&app.project, "firebase.project_id", "");
+        let id = firebase::PROJECT_ID.get(&app.project);
         let platforms: Vec<&str> = fx::options(&app.project).keys().map(|p| match p.as_str() { "android" => "Android", "ios" => "iOS", _ => "Web" }).collect();
         k::glyph(ui, pos2(x + 7.0, y + 4.0), icon::CIRCLE_CHECK, 13.0, k::GREEN);
         let t = k::text(ui, x + 20.0, y + 4.0, &format!("Connected to {id} ({})", platforms.join(", ")), k::regular(k::CONTROL), k::TEXT);
@@ -201,22 +198,22 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     if open {
         label(ui, x, hc + 28.0, "Cloud Functions Region (Experimental)");
         let select = Rect::from_min_size(pos2(x, hc + 42.0), vec2(280.0, 32.0));
-        let region = get(p, "firebase.region", "");
+        let region = firebase::REGION.get(p);
         let shown = if region.is_empty() { "[Default]".to_string() } else { region.clone() };
         if k::select_box(ui, select, "region", &shown).clicked() { v.list = if v.list == Some("region") { None } else { Some("region") }; v.list_query.clear(); }
         if v.list == Some("region") {
             let options: Vec<String> = std::iter::once("[Default]".to_string()).chain(fx::REGIONS.iter().map(|r| r.to_string())).collect();
             let current = options.iter().position(|o| *o == shown).unwrap_or(0);
             match k::list_popup(&ctx, Id::new("firebase-region-list"), select, &options, current, Some(&mut v.list_query)) {
-                k::ListResult::Picked(i) => { set(p, "firebase.region", if i == 0 { String::new() } else { options[i].clone() }); v.list = None; }
+                k::ListResult::Picked(i) => { firebase::REGION.set(p, if i == 0 { String::new() } else { options[i].clone() }); v.list = None; }
                 k::ListResult::Closed => v.list = None,
                 k::ListResult::Open => {}
             }
         }
         label(ui, x, select.bottom() + 24.0, "Firestore Database ID");
         let rect = Rect::from_min_size(pos2(x, select.bottom() + 38.0), vec2(280.0, 32.0));
-        setting_field(p, ui, rect, "firebase.database_id", |s| (!fx::database_id_valid(s)).then_some("Use 4 to 63 lowercase letters, numbers or hyphens, starting with a letter."));
-        y = rect.bottom() + if fx::database_id_valid(&get(p, "firebase.database_id", "")) { 12.0 } else { 28.0 };
+        setting_field(p, ui, rect, &firebase::DATABASE_ID, |s| (!fx::database_id_valid(s)).then_some("Use 4 to 63 lowercase letters, numbers or hyphens, starting with a letter."));
+        y = rect.bottom() + if fx::database_id_valid(firebase::DATABASE_ID.str(p)) { 12.0 } else { 28.0 };
     }
 
     // Remote Config.
@@ -227,7 +224,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     if open {
         k::text(ui, x, hc + 30.0, "Change the behavior and appearance of your app without publishing an app update.", k::regular(k::CONTROL), k::MUTED);
         let sy = hc + 61.0;
-        let enabled = switch_setting(p, ui, x, sy, "firebase.remote_config", "Enable Remote Config");
+        let enabled = switch_setting(p, ui, x, sy, &firebase::REMOTE_CONFIG, "Enable Remote Config");
         y = sy + 22.0;
         if enabled {
             let mut wy = sy;
@@ -271,7 +268,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     if open {
         k::text(ui, x, hc + 30.0, "Track app crashes with Firebase Crashlytics. Enable it from the Crashlytics dashboard in the Firebase console.", k::regular(k::CONTROL), k::MUTED);
         let sy = hc + 61.0;
-        let enabled = switch_setting(p, ui, x, sy, "firebase.crashlytics", "Enable Crashlytics");
+        let enabled = switch_setting(p, ui, x, sy, &firebase::CRASHLYTICS, "Enable Crashlytics");
         y = sy + 22.0;
         if enabled && !connected { warning(ui, x, sy + 28.0, "Connect a Firebase project to use Crashlytics."); y = sy + 49.0; }
     }
@@ -284,7 +281,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     if open {
         k::text(ui, x, hc + 30.0, "Protect your API resources from abuse by preventing unauthorized clients from accessing your backend resources.", k::regular(k::CONTROL), k::MUTED);
         let sy = hc + 60.0;
-        let enabled = switch_setting(p, ui, x, sy, "firebase.app_check", "Enable App Check");
+        let enabled = switch_setting(p, ui, x, sy, &firebase::APP_CHECK, "Enable App Check");
         y = sy + 22.0;
         if enabled {
             let mut fy = sy;
@@ -295,22 +292,23 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
             k::text(ui, g.right(), fy, " to configure your Firebase project to use App Check. Fill out the fields below when you are done.", k::regular(k::CONTROL), k::TEXT);
             if ui.interact(g, ui.id().with("app-check-guide"), Sense::click()).clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab("https://firebase.google.com/docs/app-check")); }
             let mut ly = fy + 34.0;
-            for (key, name, error) in [("firebase.recaptcha_v3", "reCAPTCHA v3 Site Key (Optional)", true), ("firebase.recaptcha_enterprise", "reCAPTCHA Enterprise Site Key (Optional)", true), ("firebase.app_check_debug_token", "Run/Test Mode Debug Token (Optional)", false)] {
+            for (key, name, error) in [(firebase::RECAPTCHA_V3, "reCAPTCHA v3 Site Key (Optional)", true), (firebase::RECAPTCHA_ENTERPRISE, "reCAPTCHA Enterprise Site Key (Optional)", true), (firebase::APP_CHECK_DEBUG_TOKEN, "Run/Test Mode Debug Token (Optional)", false)] {
                 label(ui, x, ly, name);
                 let rect = Rect::from_min_size(pos2(x, ly + 14.0), vec2(500.0, 32.0));
-                setting_field(p, ui, rect, key, |s| (error && !fx::site_key_valid(s)).then_some("A site key is 40 letters, numbers, - or _."));
-                ly = rect.bottom() + if error && !fx::site_key_valid(&get(p, key, "")) { 35.0 } else { 19.0 };
+                setting_field(p, ui, rect, &key, |s| (error && !fx::site_key_valid(s)).then_some("A site key is 40 letters, numbers, - or _."));
+                ly = rect.bottom() + if error && !fx::site_key_valid(key.str(p)) { 35.0 } else { 19.0 };
             }
-            for (key, name, options, default) in [("firebase.android_provider", "Android Provider", &fx::ANDROID_PROVIDERS[..], "Play Integrity"), ("firebase.ios_provider", "iOS Provider", &fx::IOS_PROVIDERS[..], "Device Check")] {
+            for (key, name, options) in [(firebase::ANDROID_PROVIDER, "Android Provider", &fx::ANDROID_PROVIDERS[..]), (firebase::IOS_PROVIDER, "iOS Provider", &fx::IOS_PROVIDERS[..])] {
                 label(ui, x, ly, name);
                 let select = Rect::from_min_size(pos2(x, ly + 14.0), vec2(500.0, 32.0));
-                let value = get(p, key, default);
-                if k::select_box(ui, select, key, &value).clicked() { v.list = if v.list == Some(key_name(key)) { None } else { Some(key_name(key)) }; }
-                if v.list == Some(key_name(key)) {
+                let value = key.get(p);
+                let list = key_name(&key);
+                if k::select_box(ui, select, key.name(), &value).clicked() { v.list = if v.list == Some(list) { None } else { Some(list) }; }
+                if v.list == Some(list) {
                     let opts: Vec<String> = options.iter().map(|s| s.to_string()).collect();
                     let current = opts.iter().position(|o| *o == value).unwrap_or(0);
-                    match k::list_popup(&ctx, Id::new(("firebase-list", key)), select, &opts, current, None) {
-                        k::ListResult::Picked(i) => { set(p, key, opts[i].clone()); v.list = None; }
+                    match k::list_popup(&ctx, Id::new(("firebase-list", key.name())), select, &opts, current, None) {
+                        k::ListResult::Picked(i) => { key.set(p, opts[i].clone()); v.list = None; }
                         k::ListResult::Closed => v.list = None,
                         k::ListResult::Open => {}
                     }
@@ -329,7 +327,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     if open {
         k::text(ui, x, hc + 30.0, "Get actionable insights into your app's performance and the latencies your users experience.", k::regular(k::CONTROL), k::MUTED);
         let sy = hc + 61.0;
-        let enabled = switch_setting(p, ui, x, sy, "firebase.perf", "Enable Performance Monitoring");
+        let enabled = switch_setting(p, ui, x, sy, &firebase::PERF, "Enable Performance Monitoring");
         y = sy + 22.0;
         if enabled && !connected { warning(ui, x, sy + 27.0, "Connect a Firebase project to use Performance Monitoring."); y = sy + 48.0; }
     }
@@ -338,7 +336,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, v: &mut View, card: Rect,
     ui.allocate_space(vec2(1.0, used.max(0.0)));
 }
 
-fn key_name(key: &str) -> &'static str { if key.contains("android") { "android" } else { "ios" } }
+fn key_name(key: &Key) -> &'static str { if key.name().contains("android") { "android" } else { "ios" } }
 
 /// Google's "G", four arcs.
 fn google_logo(ui: &Ui, c: egui::Pos2) {
@@ -583,7 +581,7 @@ fn themes() -> Vec<ThemeCard> {
 
 fn new_wizard(p: &Project, step: u8) -> Wizard {
     Wizard { step, name: p.name.clone(), package: crate::model::bundle_id(p), theme: 0, dark: false, web: crate::platform_settings::enabled(p).contains(&"web"), firebase: true,
-        project_id: get(p, "firebase.project_id", ""), web_config: String::new(), message: String::new() }
+        project_id: firebase::PROJECT_ID.get(p), web_config: String::new(), message: String::new() }
 }
 
 fn rgb(c: u32) -> Color32 { Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8) }
@@ -699,11 +697,11 @@ fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
 fn apply_step_one(app: &mut crate::app::FlowApp, w: &Wizard) {
     let p = app.project.scope();
     p.name = w.name.trim().to_string();
-    p.settings.insert("app.package_id".into(), w.package.trim().to_string());
+    setting::app::PACKAGE_ID.set(p, w.package.trim().to_string());
     if w.theme > 0 {
         if let Some(preset) = crate::theme_presets::PRESETS.get(w.theme - 1) { p.theme = crate::theme_presets::apply_preset(&p.theme, preset); }
     }
-    p.settings.insert("platform.web".into(), w.web.to_string());
+    setting::platform::WEB.set(p, w.web);
 }
 
 /// Step 2: the Firebase project's id and its configuration files (`google-services.json`, `GoogleService-Info.plist`,
@@ -734,7 +732,7 @@ fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rec
                             Ok(fields) => {
                                 if w.project_id.is_empty() { w.project_id = fields.get("projectId").cloned().unwrap_or_default(); }
                                 fx::set_options(p, platform, fields);
-                                p.settings.insert(if platform == "android" { "firebase.android_json" } else { "firebase.ios_plist" }.into(), text);
+                                (if platform == "android" { firebase::ANDROID_JSON } else { firebase::IOS_PLIST }).set(p, text);
                                 w.message.clear();
                             }
                             Err(e) => w.message = e,
@@ -765,7 +763,7 @@ fn firebase_step(app: &mut crate::app::FlowApp, ui: &mut Ui, w: &mut Wizard, rec
     if k::secondary(ui, back, "Back", "wizard-back").clicked() { w.step = 1; }
     let ready = !w.project_id.trim().is_empty() && error.is_none();
     if k::primary(ui, finish, None, "Finish", ready, "wizard-finish").clicked() {
-        p.settings.insert("firebase.project_id".into(), w.project_id.trim().to_string());
+        firebase::PROJECT_ID.set(p, w.project_id.trim().to_string());
         *close = true;
         k::show_toast(ui.ctx(), "Firebase project connected.");
     }
@@ -778,7 +776,7 @@ mod tests {
     #[test]
     fn remote_config_parameters_are_saved_with_their_type_and_exported() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        p.settings.insert("firebase.remote_config".into(), "true".into());
+        firebase::REMOTE_CONFIG.set(&mut p, true);
         p.remote_config.push(Variable::new(&fx::parameter_name("mon param!"), VarType::Integer, &fx::typed_value(VarType::Integer, "ab-1.5x")));
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         assert_eq!((back.remote_config[0].name.as_str(), back.remote_config[0].ty, back.remote_config[0].default.as_str()), ("monparam", VarType::Integer, "-15"));
@@ -789,15 +787,38 @@ mod tests {
     #[test]
     fn section_settings_read_back() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        for (k, v) in [("firebase.region", "europe-west1"), ("firebase.database_id", "my-db"), ("firebase.crashlytics", "true"), ("firebase.app_check", "true"),
-            ("firebase.android_provider", "Debug"), ("firebase.ios_provider", "Attestation"), ("firebase.perf", "true"), ("firebase.recaptcha_v3", "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1")] {
-            set(&mut p, k, v);
+        let settings: &[(&Key, &str)] = &[(&firebase::REGION, "europe-west1"), (&firebase::DATABASE_ID, "my-db"), (&firebase::CRASHLYTICS, "true"), (&firebase::APP_CHECK, "true"),
+            (&firebase::ANDROID_PROVIDER, "Debug"), (&firebase::IOS_PROVIDER, "Attestation"), (&firebase::PERF, "true"), (&firebase::RECAPTCHA_V3, "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1")];
+        for (k, v) in settings {
+            k.set(&mut p, *v);
         }
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
-        for (k, v) in [("firebase.region", "europe-west1"), ("firebase.database_id", "my-db"), ("firebase.ios_provider", "Attestation"), ("firebase.perf", "true")] {
-            assert_eq!(get(&back, k, ""), v);
+        let expected: &[(&Key, &str)] = &[(&firebase::REGION, "europe-west1"), (&firebase::DATABASE_ID, "my-db"), (&firebase::IOS_PROVIDER, "Attestation"), (&firebase::PERF, "true")];
+        for (k, v) in expected {
+            assert_eq!(k.or(&back, ""), *v);
         }
         // The region the Cloud Functions are deployed to and called in.
         assert!(fx::REGIONS.contains(&"europe-west1") && fx::REGIONS.len() == 23);
+    }
+}
+
+#[cfg(test)]
+mod wizard_tests {
+    use crate::app::*;
+    use crate::audit::ui_test::click;
+
+    #[test]
+    fn firebase_sign_in_opens_the_wizard_and_skip_closes_it() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.left = LeftTab::Settings;
+        app.schema.settings_sel = crate::settings::index_of("Firebase").unwrap();
+        click(&ctx, &mut app, [1600.0, 1000.0], "Sign in with Google");
+        assert_eq!(crate::firebase_page::wizard_step(&ctx), Some(2));
+        click(&ctx, &mut app, [1600.0, 1000.0], "Back");
+        assert_eq!(crate::firebase_page::wizard_step(&ctx), Some(1));
+        click(&ctx, &mut app, [1600.0, 1000.0], "Skip");
+        assert_eq!(crate::firebase_page::wizard_step(&ctx), None);
     }
 }

@@ -9,7 +9,7 @@
 //! Remote Config's parameters and their defaults are written by `variable_sources::export_file`.
 use crate::codegen::CodeFile;
 use crate::model::Project;
-use crate::settings::get;
+use crate::project_setting::firebase;
 use std::collections::BTreeMap;
 
 pub const PLATFORMS: [&str; 3] = ["android", "ios", "web"];
@@ -18,11 +18,9 @@ pub const IOS_PROVIDERS: [&str; 4] = ["Device Check", "Attestation", "Attestatio
 /// The Cloud Functions regions the original lists after « [Default] ».
 pub const REGIONS: [&str; 23] = ["asia-east1", "asia-east2", "asia-northeast1", "asia-northeast2", "asia-northeast3", "asia-southeast1", "asia-southeast2", "asia-south1", "australia-southeast1", "europe-central2", "europe-west1", "europe-west2", "europe-west3", "europe-west6", "northamerica-northeast1", "southamerica-east1", "us-central1", "us-east1", "us-east4", "us-west1", "us-west2", "us-west3", "us-west4"];
 
-fn on(p: &Project, key: &str) -> bool { get(p, key, "false") == "true" }
-
 /// The options saved for each platform (`firebase.options`: platform → field → value).
 pub fn options(p: &Project) -> BTreeMap<String, BTreeMap<String, String>> {
-    serde_json::from_str(&get(p, "firebase.options", "{}")).unwrap_or_default()
+    firebase::OPTIONS.load(p)
 }
 
 pub fn set_options(p: &mut Project, platform: &str, fields: BTreeMap<String, String>) {
@@ -32,9 +30,9 @@ pub fn set_options(p: &mut Project, platform: &str, fields: BTreeMap<String, Str
     }
     let mut all = options(p);
     if fields.is_empty() { all.remove(platform); } else { all.insert(platform.into(), fields); }
-    p.settings.insert("firebase.options".into(), serde_json::to_string(&all).unwrap_or_default());
+    firebase::OPTIONS.store(p, &all);
     if let Some(id) = all.values().find_map(|f| f.get("projectId")).filter(|id| !id.is_empty()) {
-        if get(p, "firebase.project_id", "").trim().is_empty() { p.settings.insert("firebase.project_id".into(), id.clone()); }
+        if firebase::PROJECT_ID.is_blank(p) { firebase::PROJECT_ID.set(p, id.clone()); }
     }
 }
 
@@ -45,7 +43,7 @@ fn complete(f: &BTreeMap<String, String>) -> bool {
 
 /// A Firebase project is connected: its id, and at least one platform's options.
 pub fn connected(p: &Project) -> bool {
-    !get(p, "firebase.project_id", "").trim().is_empty() && options(p).values().any(complete)
+    !firebase::PROJECT_ID.is_blank(p) && options(p).values().any(complete)
 }
 
 /// `google-services.json` → the Android options (the client of the app's package, else the first).
@@ -149,22 +147,22 @@ pub fn typed_value(ty: crate::model::VarType, s: &str) -> String {
 }
 
 fn database_id(p: &Project) -> Option<String> {
-    let id = get(p, "firebase.database_id", "").trim().to_string();
+    let id = firebase::DATABASE_ID.str(p).trim().to_string();
     (!id.is_empty() && id != "(default)" && database_id_valid(&id)).then_some(id)
 }
 
 /// Whether the exported app starts Firebase itself in `main()`.
 pub fn initializes(p: &Project) -> bool {
-    connected(p) || on(p, "firebase.app_check") || on(p, "firebase.crashlytics") || on(p, "firebase.perf")
+    connected(p) || firebase::APP_CHECK.on(p) || firebase::CRASHLYTICS.on(p) || firebase::PERF.on(p)
 }
 
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let mut v = vec![];
     if initializes(p) { v.push(("firebase_core", "4.15.2", "Firebase")); }
     // The versions that go with firebase_core 4.15 (pub.dev, 21/11/2026).
-    if on(p, "firebase.app_check") { v.push(("firebase_app_check", "0.4.9", "Firebase App Check")); }
-    if on(p, "firebase.crashlytics") { v.push(("firebase_crashlytics", "5.4.1", "Firebase Crashlytics")); }
-    if on(p, "firebase.perf") { v.push(("firebase_performance", "0.11.7", "Firebase Performance Monitoring")); }
+    if firebase::APP_CHECK.on(p) { v.push(("firebase_app_check", "0.4.9", "Firebase App Check")); }
+    if firebase::CRASHLYTICS.on(p) { v.push(("firebase_crashlytics", "5.4.1", "Firebase Crashlytics")); }
+    if firebase::PERF.on(p) { v.push(("firebase_performance", "0.11.7", "Firebase Performance Monitoring")); }
     v
 }
 
@@ -212,12 +210,12 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
         imports.push_str("import 'backend/local_backend.dart';\n");
         body.push_str("    await LocalBackend.connectFirebase();\n");
     }
-    if on(p, "firebase.app_check") && !crate::local_backend::firebase(p) {
+    if firebase::APP_CHECK.on(p) && !crate::local_backend::firebase(p) {
         imports.push_str("import 'package:firebase_app_check/firebase_app_check.dart';\n");
-        let token = get(p, "firebase.app_check_debug_token", "").trim().to_string();
+        let token = firebase::APP_CHECK_DEBUG_TOKEN.str(p).trim().to_string();
         let debug = |class: &str| if token.is_empty() { format!("{class}()") } else { format!("{class}(debugToken: {})", dart(&token)) };
-        let v3 = get(p, "firebase.recaptcha_v3", "").trim().to_string();
-        let enterprise = get(p, "firebase.recaptcha_enterprise", "").trim().to_string();
+        let v3 = firebase::RECAPTCHA_V3.str(p).trim().to_string();
+        let enterprise = firebase::RECAPTCHA_ENTERPRISE.str(p).trim().to_string();
         let web = if !v3.is_empty() && site_key_valid(&v3) { Some(format!("ReCaptchaV3Provider({})", dart(&v3))) }
             else if !enterprise.is_empty() && site_key_valid(&enterprise) { Some(format!("ReCaptchaEnterpriseProvider({})", dart(&enterprise))) } else { None };
         let web = match (web, token.is_empty()) {
@@ -227,8 +225,8 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
             (None, true) => String::new(),
         };
         // The Android and Apple debug providers have constant constructors (prefer_const_constructors).
-        let android = match get(p, "firebase.android_provider", "Play Integrity").as_str() { "Debug" => format!("const {}", debug("AndroidDebugProvider")), _ => "const AndroidPlayIntegrityProvider()".into() };
-        let apple = match get(p, "firebase.ios_provider", "Device Check").as_str() {
+        let android = match firebase::ANDROID_PROVIDER.str(p) { "Debug" => format!("const {}", debug("AndroidDebugProvider")), _ => "const AndroidPlayIntegrityProvider()".into() };
+        let apple = match firebase::IOS_PROVIDER.str(p) {
             "Attestation" => "const AppleAppAttestProvider()".to_string(),
             "Attestation with Device Check Fallback" => "const AppleAppAttestWithDeviceCheckFallbackProvider()".to_string(),
             "Debug" => format!("const {}", debug("AppleDebugProvider")),
@@ -241,12 +239,12 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
         let indent = |s: &str, n: usize| s.lines().map(|l| format!("{}{l}\n", " ".repeat(n))).collect::<String>();
         if web.is_empty() { body.push_str(&format!("    if (!kIsWeb) {{\n{}    }}\n", indent(&activate, 6))); } else { body.push_str(&indent(&activate, 4)); }
     }
-    if on(p, "firebase.crashlytics") {
+    if firebase::CRASHLYTICS.on(p) {
         imports.push_str("import 'package:firebase_crashlytics/firebase_crashlytics.dart';\n");
         // Crashlytics has no web SDK: on Android and iOS the Flutter framework's and the platform's errors go to it.
         body.push_str("    if (!kIsWeb) {\n      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;\n      PlatformDispatcher.instance.onError = (error, stack) {\n        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);\n        return true;\n      };\n    }\n");
     }
-    if on(p, "firebase.perf") {
+    if firebase::PERF.on(p) {
         imports.push_str("import 'package:firebase_performance/firebase_performance.dart';\n");
         body.push_str("    await FirebasePerformance.instance.setPerformanceCollectionEnabled(true);\n");
     }
@@ -257,9 +255,9 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
 /// The files the Firebase settings add to the export.
 pub fn files(p: &Project) -> Vec<CodeFile> {
     let mut v: Vec<CodeFile> = options_file(p).into_iter().collect();
-    let android = get(p, "firebase.android_json", "");
+    let android = firebase::ANDROID_JSON.get(p);
     if !android.trim().is_empty() { v.push(CodeFile { path: "android/app/google-services.json".into(), text: android }); }
-    let ios = get(p, "firebase.ios_plist", "");
+    let ios = firebase::IOS_PLIST.get(p);
     if !ios.trim().is_empty() { v.push(CodeFile { path: "ios/Runner/GoogleService-Info.plist".into(), text: ios }); }
     v
 }
@@ -295,7 +293,7 @@ pub(crate) mod tests {
         set_options(&mut p, "android", parse_google_services(GOOGLE_SERVICES, "com.mycompany.mytesta").unwrap());
         set_options(&mut p, "ios", parse_service_plist(PLIST).unwrap());
         set_options(&mut p, "web", parse_web_config("const firebaseConfig = {\n  apiKey: \"AIzaWeb\",\n  authDomain: \"mytesta-1.firebaseapp.com\",\n  projectId: \"mytesta-1\",\n  messagingSenderId: \"123456789012\",\n  appId: \"1:123456789012:web:9\"\n};").unwrap());
-        assert_eq!(get(&p, "firebase.project_id", ""), "mytesta-1");
+        assert_eq!(firebase::PROJECT_ID.or(&p, ""), "mytesta-1");
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         let file = options_file(&back).unwrap();
         assert_eq!(file.path, "lib/firebase_options.dart");
@@ -311,11 +309,11 @@ pub(crate) mod tests {
     #[test]
     fn app_check_crashlytics_and_performance_change_main_and_the_packages() {
         let mut p = project();
-        for k in ["firebase.app_check", "firebase.crashlytics", "firebase.perf"] { p.settings.insert(k.into(), "true".into()); }
-        p.settings.insert("firebase.recaptcha_v3".into(), "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1".into());
-        p.settings.insert("firebase.android_provider".into(), "Debug".into());
-        p.settings.insert("firebase.ios_provider".into(), "Attestation with Device Check Fallback".into());
-        p.settings.insert("firebase.app_check_debug_token".into(), "tok-123".into());
+        for k in [firebase::APP_CHECK, firebase::CRASHLYTICS, firebase::PERF] { k.set(&mut p, true); }
+        firebase::RECAPTCHA_V3.set(&mut p, "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1");
+        firebase::ANDROID_PROVIDER.set(&mut p, "Debug");
+        firebase::IOS_PROVIDER.set(&mut p, "Attestation with Device Check Fallback");
+        firebase::APP_CHECK_DEBUG_TOKEN.set(&mut p, "tok-123");
         let (imports, body) = main_init(&p).unwrap();
         for s in ["firebase_app_check.dart", "firebase_crashlytics.dart", "firebase_performance.dart"] { assert!(imports.contains(s)); }
         for s in ["providerWeb: kDebugMode ? WebDebugProvider(debugToken: 'tok-123') : ReCaptchaV3Provider('6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1')",
@@ -330,8 +328,8 @@ pub(crate) mod tests {
         let pubspec = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "pubspec.yaml").unwrap().text;
         assert!(pubspec.contains("firebase_app_check: 0.4.9") && pubspec.contains("firebase_crashlytics: 5.4.1"), "{pubspec}");
         // Without a key on the web, App Check is only activated on Android and iOS.
-        p.settings.insert("firebase.recaptcha_v3".into(), String::new());
-        p.settings.insert("firebase.app_check_debug_token".into(), String::new());
+        firebase::RECAPTCHA_V3.set(&mut p, String::new());
+        firebase::APP_CHECK_DEBUG_TOKEN.set(&mut p, String::new());
         let (_, body) = main_init(&p).unwrap();
         assert!(body.contains("if (!kIsWeb) {\n      await FirebaseAppCheck.instance.activate(") && !body.contains("providerWeb"), "{body}");
     }
@@ -346,10 +344,10 @@ pub(crate) mod tests {
         assert_eq!(typed_value(VarType::Double, "-1.5.2x"), "-1.52");
         let mut p = project();
         let mut files = vec![CodeFile { path: "lib/a.dart".into(), text: "x = FirebaseFirestore.instance.collection('a');".into() }];
-        p.settings.insert("firebase.database_id".into(), "Base Invalide!/é".into());
+        firebase::DATABASE_ID.set(&mut p, "Base Invalide!/é");
         finish(&p, &mut files);
         assert!(!files[0].text.contains("instanceFor"));
-        p.settings.insert("firebase.database_id".into(), "my-db".into());
+        firebase::DATABASE_ID.set(&mut p, "my-db");
         finish(&p, &mut files);
         assert!(files[0].text.contains("FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'my-db').collection('a')") && files[0].text.starts_with("import 'package:firebase_core/"), "{}", files[0].text);
     }
@@ -361,13 +359,14 @@ pub(crate) mod tests {
         set_options(&mut p, "android", parse_google_services(GOOGLE_SERVICES, "com.mycompany.mytesta").unwrap());
         set_options(&mut p, "ios", parse_service_plist(PLIST).unwrap());
         set_options(&mut p, "web", parse_web_config("apiKey: 'AIzaWeb', authDomain: 'mytesta-1.firebaseapp.com', projectId: 'mytesta-1', messagingSenderId: '123456789012', appId: '1:123456789012:web:9'").unwrap());
-        p.settings.insert("firebase.android_json".into(), GOOGLE_SERVICES.into());
-        p.settings.insert("firebase.ios_plist".into(), PLIST.into());
-        for (k, v) in [("firebase.app_check", "true"), ("firebase.crashlytics", "true"), ("firebase.perf", "true"), ("firebase.remote_config", "true"),
-            ("firebase.recaptcha_v3", "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1"), ("firebase.android_provider", "Debug"), ("firebase.ios_provider", "Attestation"),
-            ("firebase.app_check_debug_token", "tok-123"), ("firebase.region", "europe-west1"), ("firebase.database_id", "my-db"),
-            ("collab.plan_sharing", "Restricted Team Project"), ("collab.hide_duplicate", "true"), ("lang.persist", "true")] {
-            p.settings.insert(k.into(), v.into());
+        firebase::ANDROID_JSON.set(&mut p, GOOGLE_SERVICES);
+        firebase::IOS_PLIST.set(&mut p, PLIST);
+        let settings: &[(&crate::project_setting::Key, &str)] = &[(&firebase::APP_CHECK, "true"), (&firebase::CRASHLYTICS, "true"), (&firebase::PERF, "true"), (&firebase::REMOTE_CONFIG, "true"),
+            (&firebase::RECAPTCHA_V3, "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1"), (&firebase::ANDROID_PROVIDER, "Debug"), (&firebase::IOS_PROVIDER, "Attestation"),
+            (&firebase::APP_CHECK_DEBUG_TOKEN, "tok-123"), (&firebase::REGION, "europe-west1"), (&firebase::DATABASE_ID, "my-db"),
+            (&crate::project_setting::collab::PLAN_SHARING, "Restricted Team Project"), (&crate::project_setting::collab::HIDE_DUPLICATE, "true"), (&crate::project_setting::lang::PERSIST, "true")];
+        for (k, v) in settings {
+            k.set(&mut p, *v);
         }
         p.remote_config.push(crate::model::Variable::new("monparam", VarType::Integer, "-15"));
         p.remote_config.push(crate::model::Variable::new("banner", VarType::String, "Hello"));

@@ -8,6 +8,8 @@
 //! (`platform_settings::enabled`), the scaffold's files that the folder doesn't have yet: never one the person already
 //! has, nor one the export writes itself.
 
+use crate::project_setting as setting;
+
 /// The scaffold's placeholders, as `flutter create` was run to make it.
 const ORG: &str = "com.ffscaffoldorg";
 const PACKAGE: &str = "ffscaffoldpkg";
@@ -45,16 +47,16 @@ fn html(text: &str) -> String { text.replace('&', "&amp;").replace('<', "&lt;").
 /// Engine Indexing (off: `noindex`) and Custom Headers. The strings are the original's (snapshot pool 0xb2298…0xb23a0).
 pub fn web_index(project: &crate::model::Project) -> String {
     let template = crate::platform_scaffold_files::FILES.iter().find(|(p, _)| *p == WEB_INDEX).map(|(_, b)| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
-    let value = |field: &str| crate::project_settings::connection_value(project, field).trim().to_string();
+    let value = |field: &setting::Key| crate::dev_environment::connection_value(project, field).trim().to_string();
     let packages = crate::codegen::used_package_names(project);
-    let display = crate::settings::get(project, "app.display_name", &project.name);
-    let title = Some(value("web.title")).filter(|t| !t.is_empty()).unwrap_or(display);
-    let seo_title = Some(value("web.seo_title")).filter(|t| !t.is_empty()).unwrap_or_else(|| title.clone());
-    let description = Some(value("web.description")).filter(|t| !t.is_empty()).unwrap_or_else(|| "A new Flutter project.".into());
+    let display = setting::app::DISPLAY_NAME.or(project, &project.name);
+    let title = Some(value(&setting::web::TITLE)).filter(|t| !t.is_empty()).unwrap_or(display);
+    let seo_title = Some(value(&setting::web::SEO_TITLE)).filter(|t| !t.is_empty()).unwrap_or_else(|| title.clone());
+    let description = Some(value(&setting::web::DESCRIPTION)).filter(|t| !t.is_empty()).unwrap_or_else(|| "A new Flutter project.".into());
     let asset = |source: String| if source.starts_with("http://") || source.starts_with("https://") { source } else { format!("assets/{}", crate::media::export_path(&source)) };
     let mut head = String::new();
     if packages.iter().any(|p| p == "google_maps_flutter") {
-        head.push_str(&format!("  <script src=\"https://maps.googleapis.com/maps/api/js?key={}\"></script>\n", html(&crate::settings::get(project, "maps.web", "").trim().replace(' ', "%20"))));
+        head.push_str(&format!("  <script src=\"https://maps.googleapis.com/maps/api/js?key={}\"></script>\n", html(&setting::maps::WEB.str(project).trim().replace(' ', "%20"))));
     }
     // The local backend (crate::local_backend): the Auth emulator's banner would cover the app's bottom bar; FullApp's
     // window says the app runs on local services.
@@ -64,15 +66,15 @@ pub fn web_index(project: &crate::model::Project) -> String {
     if packages.iter().any(|p| p == "pdfx") {
         head.push_str("  <script src='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs' type='module'></script>\n  <script type='module'>\n  var { pdfjsLib } = globalThis;\n  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';\n\n  var pdfRenderOptions = {\n    cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/',\n    cMapPacked: true,\n  }\n  </script>\n");
     }
-    let headers = crate::project_settings::connection_value(project, "web.custom_headers");
+    let headers = crate::dev_environment::connection_value(project, &setting::web::CUSTOM_HEADERS);
     if !headers.trim().is_empty() { head.push_str(&format!("  {}\n", headers.trim())); }
-    if value("web.indexing") != "true" { head.push_str("  <meta name=\"robots\" content=\"noindex\" />\n"); }
-    let color = value("web.status_bar_color");
+    if value(&setting::web::INDEXING) != "true" { head.push_str("  <meta name=\"robots\" content=\"noindex\" />\n"); }
+    let color = value(&setting::web::STATUS_BAR_COLOR);
     if color.starts_with('#') {
         head.push_str(&format!("  <!-- Status Bar color in Safari browser (iOS) and PWA -->\n  <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"{0}\">\n  <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\"  content=\"{0}\">\n", html(&color)));
     }
     head.push_str(&format!("  <meta property=\"og:title\" content=\"{0}\" />\n  <meta property=\"og:description\" content=\"{1}\" />\n  <meta name=\"twitter:title\" content=\"{0}\" />\n  <meta name=\"twitter:description\" content=\"{1}\" />\n", html(&seo_title), html(&description)));
-    let image = value("web.social_image");
+    let image = value(&setting::web::SOCIAL_IMAGE);
     if !image.is_empty() {
         head.push_str(&format!("  <meta property=\"og:image\" content=\"{0}\" />\n  <meta name=\"twitter:image\" content=\"{0}\" />\n  <meta name=\"twitter:card\" content=\"summary_large_image\" />\n", html(&asset(image))));
     }
@@ -80,7 +82,7 @@ pub fn web_index(project: &crate::model::Project) -> String {
         .replace("<meta name=\"description\" content=\"A new Flutter project.\">", &format!("<meta name=\"description\" content=\"{}\">", html(&description)))
         .replace(&format!("<title>{PACKAGE}</title>"), &format!("<title> {} </title>", html(&title)))
         .replace(PACKAGE, &html(&title));
-    let favicon = crate::settings::get(project, "assets.favicon", "");
+    let favicon = setting::assets::FAVICON.get(project);
     if !favicon.trim().is_empty() {
         page = page.replace("<link rel=\"icon\" type=\"image/png\" href=\"favicon.png\"/>", &format!("<link rel=\"icon\" href=\"{}\" sizes=\"any\"/>", html(&asset(favicon))));
     }
@@ -155,7 +157,7 @@ mod tests {
     fn the_scaffold_leaves_the_exports_files_and_names_the_project() {
         let mut p = crate::model::Project::blank("Shop");
         p.package_name = "my_shop".into();
-        for platform in ["macos", "windows", "linux"] { p.settings.insert(format!("platform.{platform}"), "true".into()); }
+        for platform in [setting::platform::MACOS, setting::platform::WINDOWS, setting::platform::LINUX] { platform.set(&mut p, true); }
         let scaffold = files(&p);
         let generated: std::collections::HashSet<String> = crate::codegen::all_files(&p).into_iter().map(|f| f.path).collect();
         for (path, _) in &scaffold { assert!(!generated.contains(path), "{path} is written by the export"); }
@@ -179,10 +181,11 @@ mod tests {
         assert!(!file(&p, "android/app/src/main/AndroidManifest.xml").contains("geo.API_KEY") && !file(&p, "ios/Runner/AppDelegate.swift").contains("GoogleMaps"));
         assert!(!files(&p).iter().any(|(path, _)| path == WEB_INDEX), "the export writes the page itself");
         p.pages[0].root.children = vec![Node::new(Kind::GoogleMap), Node::new(Kind::PdfViewer)];
-        for (key, value) in [("maps.android", "and-key"), ("maps.ios", "ios\"key"), ("maps.web", "web-key"), ("web.title", "Shop <1>"), ("web.description", "Fresh \"food\""),
-            ("web.indexing", "true"), ("web.custom_headers", "<meta name=\"x\" content=\"y\">"), ("assets.favicon", "/tmp/My Icon.png"), ("web.status_bar_color", "#123456")] {
-            p.settings.insert(key.into(), value.into());
+        for (key, value) in [(setting::maps::ANDROID, "and-key"), (setting::maps::IOS, "ios\"key"), (setting::maps::WEB, "web-key"), (setting::web::TITLE, "Shop <1>"), (setting::web::DESCRIPTION, "Fresh \"food\""),
+            (setting::web::CUSTOM_HEADERS, "<meta name=\"x\" content=\"y\">"), (setting::assets::FAVICON, "/tmp/My Icon.png"), (setting::web::STATUS_BAR_COLOR, "#123456")] {
+            key.set(&mut p, value);
         }
+        setting::web::INDEXING.set(&mut p, true);
         let index = file(&p, WEB_INDEX);
         for part in ["<script src=\"https://maps.googleapis.com/maps/api/js?key=web-key\"></script>", "pdfjs-dist@4.6.82/build/pdf.min.mjs", "<title> Shop &lt;1&gt; </title>",
             "<meta name=\"description\" content=\"Fresh &quot;food&quot;\">", "<meta name=\"x\" content=\"y\">", &*format!("<link rel=\"icon\" href=\"assets/{}\" sizes=\"any\"/>", crate::media::export_path("/tmp/My Icon.png")),
@@ -195,7 +198,7 @@ mod tests {
         let delegate = file(&p, "ios/Runner/AppDelegate.swift");
         assert!(delegate.contains("import GoogleMaps\n") && delegate.contains("GMSServices.provideAPIKey(\"ios\\\"key\")"), "{delegate}");
         // Exported again over an app folder that already has them: the key once, not twice.
-        p.settings.remove("assets.favicon");
+        setting::assets::FAVICON.clear(&mut p);
         let dir = std::env::temp_dir().join(format!("fullapp-maps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for _ in 0..2 { crate::codegen::export_report(&p, &dir).unwrap(); }

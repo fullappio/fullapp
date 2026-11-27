@@ -170,7 +170,7 @@ fn generate(project: &Project, jobs: &[Job], which: &[usize]) -> Vec<(usize, Cod
 
 /// One fingerprint per page then per component (see the module doc).
 fn fingerprints(project: &Project) -> Vec<u128> {
-    let texts = crate::localization::codes(project).len() == 1 && crate::settings::rows(project, "lang.translations").is_empty();
+    let texts = crate::localization::codes(project).len() == 1 && crate::project_setting::lang::TRANSLATIONS.rows(project).is_empty();
     let mut shell = Fp::new(Mode::Shell, texts);
     let _ = project.serialize(&mut shell);
     let trees: Vec<(u128, u128)> = project.pages.iter().map(|p| tree(&p.root, texts)).chain(project.components.iter().map(|c| tree(&c.root, texts))).collect();

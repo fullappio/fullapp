@@ -27,7 +27,7 @@ pub(super) fn state_encode(ty: VarType, value: &str) -> String {
 
 pub fn app_state_file(project: &Project) -> CodeFile {
     let names = &Names::STANDARD;
-    let secure = crate::settings::get(project, "state.secure_persisted", "false") == "true";
+    let secure = crate::project_setting::state::SECURE_PERSISTED.on(project);
     let mut t = String::from("import 'dart:convert';\nimport 'package:flutter/material.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\n");
     if secure {
         t.push_str("import 'package:flutter_secure_storage/flutter_secure_storage.dart';\n");

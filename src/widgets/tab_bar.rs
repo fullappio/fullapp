@@ -740,7 +740,7 @@ const M3_INDICATOR_THICKNESS: f64 = 3.0;
 
 /// The project's theme uses Material 3 (Theme › Use Material 3 theme; off by default, as the original's canvas).
 fn material3(project: &crate::model::Project) -> bool {
-    crate::settings::get(project, "theme.material3", "false") == "true"
+    crate::project_setting::theme::MATERIAL3.on(project)
 }
 /// `ColorScheme.fromSeed(Color(0xff6750a4)).outlineVariant` (the exported light theme's divider under the tabs).
 const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;

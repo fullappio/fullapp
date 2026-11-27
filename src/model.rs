@@ -3533,7 +3533,7 @@ impl Project {
 pub fn bundle_id(project: &Project) -> String {
     let tail: String = project.name.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect();
     let tail = if tail.is_empty() { "myapp".to_string() } else { tail };
-    crate::settings::get(project, "app.package_id", &format!("com.mycompany.{tail}"))
+    crate::project_setting::app::PACKAGE_ID.or(project, &format!("com.mycompany.{tail}"))
 }
 
 pub fn package_for(name: &str) -> String {

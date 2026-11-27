@@ -203,16 +203,14 @@ fn rebase_media(project: &mut Project, source: &Path, destination: &Path) {
     };
     project.assets.iter_mut().for_each(replace);
     for (key, value) in &mut project.settings {
-        if key.starts_with("assets.") {
+        if key.starts_with(crate::project_setting::assets::PREFIX) {
             replace(value);
         }
     }
-    if let Some(fonts) = project.settings.get_mut("theme.icon_fonts") {
-        if let Ok(mut files) = serde_json::from_str::<BTreeMap<String, String>>(fonts) {
-            files.values_mut().for_each(replace);
-            if let Ok(updated) = serde_json::to_string(&files) {
-                *fonts = updated;
-            }
+    if let Some(mut files) = crate::project_setting::theme::ICON_FONTS.parse::<BTreeMap<String, String>>(project) {
+        files.values_mut().for_each(replace);
+        if let Ok(updated) = serde_json::to_string(&files) {
+            crate::project_setting::theme::ICON_FONTS.set(project, updated);
         }
     }
     let roots = project.pages.iter_mut().map(|page| &mut page.root).chain(

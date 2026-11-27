@@ -146,7 +146,7 @@ fn bench(source: &Source, assets: Option<&Path>, dead: &BTreeSet<String>) -> Ben
         }
     }
     for asset in &project.assets { check(&mut b, asset); }
-    if let Some(fonts) = project.settings.get("theme.text_fonts").and_then(|f| serde_json::from_str::<BTreeMap<String, Vec<String>>>(f).ok()) {
+    if let Some(fonts) = crate::project_setting::theme::TEXT_FONTS.parse::<BTreeMap<String, Vec<String>>>(&project) {
         for files in fonts.values() { for f in files { check(&mut b, f); } }
     }
     b

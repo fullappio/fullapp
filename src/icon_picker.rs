@@ -11,6 +11,7 @@
 //! `custom:<family>:<code point>:<name>`.
 
 use crate::app::{ACCENT, MUTED, PANEL2, TEXT};
+use crate::project_setting as setting;
 use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use std::sync::OnceLock;
 
@@ -213,14 +214,14 @@ pub fn register_project_fonts(ctx: &egui::Context, project: &crate::model::Proje
         }
         if ok { asked.push(key); }
     };
-    if let Some(map) = project.settings.get("theme.text_fonts") {
+    if let Some(map) = setting::theme::TEXT_FONTS.raw(project) {
         let fonts: std::collections::BTreeMap<String, Vec<String>> = serde_json::from_str(map).unwrap_or_default();
         for (family, files) in fonts {
             let faces = files.iter().zip(["", "-bold"]).map(|(f, suffix)| (format!("text-{family}{suffix}"), f.clone())).collect();
             load(ctx, format!("text:{family}"), faces);
         }
     }
-    if let Some(map) = project.settings.get("theme.icon_fonts") {
+    if let Some(map) = setting::theme::ICON_FONTS.raw(project) {
         let fonts: std::collections::BTreeMap<String, String> = serde_json::from_str(map).unwrap_or_default();
         for (family, path) in fonts { load(ctx, family.clone(), vec![(format!("icons-{family}"), path)]); }
     }
@@ -358,7 +359,7 @@ pub fn label(value: &str) -> String {
 
 /// The theme's custom icons ("theme.icons": Name, Font Family, Code Point) as picker values.
 pub fn custom_icons(project: &crate::model::Project) -> Vec<String> {
-    crate::settings::rows(project, "theme.icons").into_iter().filter_map(|row| {
+    setting::theme::ICONS.rows(project).into_iter().filter_map(|row| {
         let name = row.first()?.trim();
         let family = row.get(1)?.trim();
         let code = u32::from_str_radix(row.get(2)?.trim().trim_start_matches("0x"), 16).ok()?;
@@ -581,7 +582,7 @@ mod tests {
         let file = std::path::Path::new(env!("HOME")).join("Downloads/flutter-icons-0b4b34bb/fonts/MyFlutterApp.ttf");
         if file.exists() {
             let mut project = crate::model::Project::blank("Icons");
-            project.settings.insert("theme.icon_fonts".into(), serde_json::json!({"MyFlutterApp": file.to_string_lossy()}).to_string());
+            setting::theme::ICON_FONTS.set(&mut project, serde_json::json!({"MyFlutterApp": file.to_string_lossy()}).to_string());
             for _ in 0..2 { let _ = ctx.run(egui::RawInput::default(), |ctx| register_project_fonts(ctx, &project)); }
             assert!(has("custom:MyFlutterApp:e801:crownn"), "the crown of the project's own font");
             assert!(has("fab:apple:f179"), "still the brand icons after loading it");

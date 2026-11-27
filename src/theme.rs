@@ -8,6 +8,7 @@
 //! 0x4296da0, "Explore theme presets" 0x3e81b10, "Import from Coolors" 0x41b95a0.
 use crate::app::*;
 use crate::model::*;
+use crate::project_setting as setting;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 
 fn lucide(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
@@ -20,15 +21,40 @@ pub const DEFAULT_RADII: [(&str, &str); 4] = [("sm", "8.0"), ("md", "16.0"), ("l
 pub const DEFAULT_SHADOWS: [(&str, &str, &str); 4] = [("sm", "1", "3"), ("md", "3", "6"), ("lg", "8", "15"), ("xl", "16", "25")];
 
 /// Saved token rows, or the original's defaults when the project has none yet.
-pub fn token_rows(p: &Project, key: &str) -> Vec<Vec<String>> {
-    let rows = crate::settings::rows(p, key);
+pub fn token_rows(p: &Project, key: &setting::Rows) -> Vec<Vec<String>> {
+    let rows = key.rows(p);
     if !rows.is_empty() { return rows; }
-    match key {
-        "theme.spacing" => DEFAULT_SPACING.iter().map(|(n, v)| vec![n.to_string(), v.to_string()]).collect(),
-        "theme.radii" => DEFAULT_RADII.iter().map(|(n, v)| vec![n.to_string(), v.to_string()]).collect(),
-        "theme.shadows" => DEFAULT_SHADOWS.iter().map(|(n, y, b)| vec![n.to_string(), y.to_string(), b.to_string()]).collect(),
-        _ => vec![],
+    if key.name() == setting::theme::SPACING.name() {
+        DEFAULT_SPACING.iter().map(|(n, v)| vec![n.to_string(), v.to_string()]).collect()
+    } else if key.name() == setting::theme::RADII.name() {
+        DEFAULT_RADII.iter().map(|(n, v)| vec![n.to_string(), v.to_string()]).collect()
+    } else if key.name() == setting::theme::SHADOWS.name() {
+        DEFAULT_SHADOWS.iter().map(|(n, y, b)| vec![n.to_string(), y.to_string(), b.to_string()]).collect()
+    } else {
+        vec![]
     }
+}
+
+fn edit_table(p: &mut Project, ui: &mut Ui, key: &setting::Rows, columns: &[&str]) {
+    let mut entries = key.rows(p);
+    let before = entries.clone();
+    let mut remove = None;
+    let width = ((ui.available_width() - 28.0 - 8.0 * columns.len() as f32) / columns.len() as f32).max(28.0);
+    ui.push_id(key.name(), |ui| {
+        ui.horizontal(|ui| {
+            for name in columns { ui.add_sized([width, 24.0], egui::Label::new(RichText::new(*name).size(11.0).color(MUTED)).truncate()); }
+        });
+        for (i, row) in entries.iter_mut().enumerate() {
+            row.resize(columns.len(), String::new());
+            ui.push_id(i, |ui| ui.horizontal(|ui| {
+                for cell in row { ui.add_sized([width, 26.0], egui::TextEdit::singleline(cell)); }
+                if ui.small_button("×").clicked() { remove = Some(i); }
+            }));
+        }
+    });
+    if let Some(i) = remove { entries.remove(i); }
+    if ui.small_button("+ Add").clicked() { entries.push(vec![String::new(); columns.len()]); }
+    if entries != before { key.set_rows(p, &entries); }
 }
 
 /// A section head: bold title, an optional muted count, glyph buttons and a chevron, all in a
@@ -207,20 +233,20 @@ fn flyout(ctx: &egui::Context, id: &str, anchor: egui::Rect, title: &str, width:
     keep
 }
 
-fn setting_field(p: &mut Project, ui: &mut Ui, key: &str, label: &str, default: &str, width: f32) {
+fn setting_field(p: &mut Project, ui: &mut Ui, key: &setting::Key, label: &str, default: &str, width: f32) {
     ui.vertical(|ui| {
         ui.set_width(width);
         ui.label(RichText::new(label).size(12.5).color(MUTED));
-        let mut value = crate::settings::get(p, key, default);
-        if ui.add_sized([width, 28.0], egui::TextEdit::singleline(&mut value).vertical_align(egui::Align::Center)).changed() { p.settings.insert(key.into(), value); }
+        let mut value = key.or(p, default);
+        if ui.add_sized([width, 28.0], egui::TextEdit::singleline(&mut value).vertical_align(egui::Align::Center)).changed() { key.set(p, value); }
     });
 }
 
-fn theme_color_choice(p: &mut Project, ui: &mut Ui, key: &str, label: &str, default: &str, width: f32) {
+fn theme_color_choice(p: &mut Project, ui: &mut Ui, key: &setting::Key, label: &str, default: &str, width: f32) {
     ui.vertical(|ui| {
         ui.set_width(width);
         ui.label(RichText::new(label).size(12.5).color(MUTED));
-        let mut value = crate::settings::get(p, key, default);
+        let mut value = key.or(p, default);
         let names: Vec<String> = p.theme.colors.iter().map(|c| c.name.clone()).collect();
         let swatch = p.theme.colors.iter().find(|c| c.name == value).map(|c| crate::render::c32(c.light));
         let shown = if value.is_empty() { "Unset".to_string() } else { value.clone() };
@@ -231,7 +257,7 @@ fn theme_color_choice(p: &mut Project, ui: &mut Ui, key: &str, label: &str, defa
             ui.selectable_value(&mut value, String::new(), "Unset");
             for n in &names { ui.selectable_value(&mut value, n.clone(), n); }
         });
-        if value != crate::settings::get(p, key, default) { p.settings.insert(key.into(), value); }
+        if value != key.or(p, default) { key.set(p, value); }
     });
 }
 
@@ -273,55 +299,55 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
                 ui.vertical(|ui| {
                     ui.set_width(107.0);
                     ui.label(RichText::new("Indicator type").size(12.5).color(MUTED));
-                    let mut kind = crate::settings::get(p, "assets.loading_indicator", "Circular");
+                    let mut kind = setting::assets::LOADING_INDICATOR.get(p);
                     egui::ComboBox::from_id_salt("loading-indicator-type").width(100.0).selected_text(&kind).show_ui(ui, |ui| {
                         for option in ["Circular", "Linear", "Three Bounce", "Fading Circle", "Pulse", "Wave"] { ui.selectable_value(&mut kind, option.to_string(), option); }
                     });
-                    if kind != crate::settings::get(p, "assets.loading_indicator", "Circular") { p.settings.insert("assets.loading_indicator".into(), kind); }
+                    if kind != setting::assets::LOADING_INDICATOR.str(p) { setting::assets::LOADING_INDICATOR.set(p, kind); }
                 });
-                theme_color_choice(p, ui, "assets.loading_theme_color", "Color", "Primary", 107.0);
+                theme_color_choice(p, ui, &setting::assets::LOADING_THEME_COLOR, "Color", "Primary", 107.0);
             });
             ui.add_space(6.0);
-            setting_field(p, ui, "assets.loading_size", "Size (diameter)", "50.0", 107.0);
+            setting_field(p, ui, &setting::assets::LOADING_SIZE, "Size (diameter)", "50.0", 107.0);
             ui.add_space(6.0);
             ui.label(RichText::new("Preview").size(12.5).color(MUTED));
             crate::settings_visual::loading_preview(p, ui);
         }),
         "Scrollbar" => flyout(ctx, which, anchor, "Scrollbar", 230.0, |ui| {
-            for row in [[("theme.scrollbar.thumb", "Thumb color"), ("theme.scrollbar.thickness", "Thickness")],
-                        [("theme.scrollbar.radius", "Border radius"), ("theme.scrollbar.min_thumb", "Min thumb length")],
-                        [("theme.scrollbar.main_margin", "Main axis margin"), ("theme.scrollbar.cross_margin", "Cross axis margin")]] {
+            for row in [[(setting::theme::SCROLLBAR_THUMB, "Thumb color"), (setting::theme::SCROLLBAR_THICKNESS, "Thickness")],
+                        [(setting::theme::SCROLLBAR_RADIUS, "Border radius"), (setting::theme::SCROLLBAR_MIN_THUMB, "Min thumb length")],
+                        [(setting::theme::SCROLLBAR_MAIN_MARGIN, "Main axis margin"), (setting::theme::SCROLLBAR_CROSS_MARGIN, "Cross axis margin")]] {
                 ui.horizontal_top(|ui| {
                     for (key, label) in row {
-                        if key.ends_with("thumb") { theme_color_choice(p, ui, key, label, "", 107.0); } else { setting_field(p, ui, key, label, "", 107.0); }
+                        if key.name().ends_with("thumb") { theme_color_choice(p, ui, &key, label, "", 107.0); } else { setting_field(p, ui, &key, label, "", 107.0); }
                     }
                 });
                 ui.add_space(4.0);
             }
-            for (key, label) in [("theme.scrollbar.always", "Thumb always visible"), ("theme.scrollbar.horizontal", "Horizontal scrollbar always visible"), ("theme.scrollbar.interactive", "Interactive")] {
+            for (key, label) in [(setting::theme::SCROLLBAR_ALWAYS, "Thumb always visible"), (setting::theme::SCROLLBAR_HORIZONTAL, "Horizontal scrollbar always visible"), (setting::theme::SCROLLBAR_INTERACTIVE, "Interactive")] {
                 crate::settings_ui::row(ui, 24.0, |ui| {
                     ui.label(RichText::new(label).size(12.5).color(TEXT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let mut on = crate::settings::get(p, key, "false") == "true";
-                        if crate::settings_ui::switch(ui, &mut on, label).changed() { p.settings.insert(key.into(), on.to_string()); }
+                        let mut on = key.on(p);
+                        if crate::settings_ui::switch(ui, &mut on, label).changed() { key.set(p, on); }
                     });
                 });
             }
         }),
         "Pull to refresh" => flyout(ctx, which, anchor, "Pull to refresh", 230.0, |ui| {
             ui.horizontal_top(|ui| {
-                theme_color_choice(p, ui, "theme.refresh.color", "Color", "", 107.0);
-                theme_color_choice(p, ui, "theme.refresh.background", "Background color", "", 107.0);
+                theme_color_choice(p, ui, &setting::theme::REFRESH_COLOR, "Color", "", 107.0);
+                theme_color_choice(p, ui, &setting::theme::REFRESH_BACKGROUND, "Background color", "", 107.0);
             });
             ui.add_space(6.0);
-            setting_field(p, ui, "theme.refresh.stroke", "Stroke width", "", 107.0);
+            setting_field(p, ui, &setting::theme::REFRESH_STROKE, "Stroke width", "", 107.0);
         }),
         "Date & time picker" => flyout(ctx, which, anchor, "Date & time picker", 230.0, |ui| {
             crate::settings_ui::row(ui, 24.0, |ui| {
                 ui.label(RichText::new("Use legacy date/time picker").size(12.5).color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut on = crate::settings::get(p, "theme.legacy_date_picker", "false") == "true";
-                    if crate::settings_ui::switch(ui, &mut on, "Use legacy date/time picker").changed() { p.settings.insert("theme.legacy_date_picker".into(), on.to_string()); }
+                    let mut on = setting::theme::LEGACY_DATE_PICKER.on(p);
+                    if crate::settings_ui::switch(ui, &mut on, "Use legacy date/time picker").changed() { setting::theme::LEGACY_DATE_PICKER.set(p, on); }
                 });
             });
         }),
@@ -329,8 +355,8 @@ fn design_flyout(app: &mut FlowApp, ctx: &egui::Context, which: &str, anchor: eg
             crate::settings_ui::row(ui, 24.0, |ui| {
                 ui.label(RichText::new("Use Material 3 theme").size(12.5).color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut on = crate::settings::get(p, "theme.material3", "false") == "true";
-                    if crate::settings_ui::switch(ui, &mut on, "Use Material 3 theme").changed() { p.settings.insert("theme.material3".into(), on.to_string()); }
+                    let mut on = setting::theme::MATERIAL3.on(p);
+                    if crate::settings_ui::switch(ui, &mut on, "Use Material 3 theme").changed() { setting::theme::MATERIAL3.set(p, on); }
                 });
             });
         }),
@@ -446,13 +472,13 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 }
                 ui.add_space(4.0);
-                let icons = crate::settings::rows(&app.project, "theme.icons").len();
-                let fonts = crate::settings::rows(&app.project, "theme.custom_fonts").len();
+                let icons = setting::theme::ICONS.rows(&app.project).len();
+                let fonts = setting::theme::CUSTOM_FONTS.rows(&app.project).len();
                 let fonts_open = ui.make_persistent_id("theme-custom-fonts");
                 if link_row(ui, '\u{e198}', "Custom fonts", &fonts.to_string(), false).clicked() { ui.data_mut(|d| { let v = d.get_temp::<bool>(fonts_open).unwrap_or(false); d.insert_temp(fonts_open, !v); }); }
                 if ui.data(|d| d.get_temp::<bool>(fonts_open).unwrap_or(false)) {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.custom_fonts", &["Family", "File"]);
+                    edit_table(app.project.scope(), ui, &setting::theme::CUSTOM_FONTS, &["Family", "File"]);
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
                 let icons_open = ui.make_persistent_id("theme-custom-icons");
@@ -460,33 +486,33 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 if link_row(ui, '\u{e2ad}', "Custom icons", &icons.to_string(), false).clicked() { ui.data_mut(|d| { let v = d.get_temp::<bool>(icons_open).unwrap_or(false); d.insert_temp(icons_open, !v); }); }
                 if ui.data(|d| d.get_temp::<bool>(icons_open).unwrap_or(false)) {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.icons", &["Name", "Font Family", "Code Point"]);
+                    edit_table(app.project.scope(), ui, &setting::theme::ICONS, &["Name", "Font Family", "Code Point"]);
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
                 ui.add_space(6.0);
             }
         }
-        for (label, key) in [("Spacing", "theme.spacing"), ("Corner radius", "theme.radii")] {
+        for (label, key) in [("Spacing", setting::theme::SPACING), ("Corner radius", setting::theme::RADII)] {
             if !matches(&query, label) { continue; }
-            let rows = token_rows(&app.project, key);
-            let (open, _) = section(ui, key, label, Some(rows.len()), &[], false, true);
+            let rows = token_rows(&app.project, &key);
+            let (open, _) = section(ui, key.name(), label, Some(rows.len()), &[], false, true);
             if open {
                 let mut next = rows.clone();
                 for (i, row) in next.iter_mut().enumerate() {
                     row.resize(2, String::new());
                     crate::settings_ui::row(ui, 34.0, |ui| {
                         ui.add_space(4.0);
-                        ui.add_sized([ui.available_width() - 132.0, 26.0], egui::TextEdit::singleline(&mut row[0]).frame(false).text_color(MUTED).id_salt((key, i, 0)));
-                        ui.add_sized([126.0, 28.0], egui::TextEdit::singleline(&mut row[1]).vertical_align(egui::Align::Center).id_salt((key, i, 1)));
+                        ui.add_sized([ui.available_width() - 132.0, 26.0], egui::TextEdit::singleline(&mut row[0]).frame(false).text_color(MUTED).id_salt((key.name(), i, 0)));
+                        ui.add_sized([126.0, 28.0], egui::TextEdit::singleline(&mut row[1]).vertical_align(egui::Align::Center).id_salt((key.name(), i, 1)));
                     });
                 }
-                if next != rows { crate::settings::set_rows(app.project.scope(), key, &next); }
+                if next != rows { key.set_rows(app.project.scope(), &next); }
                 ui.add_space(8.0);
             }
         }
         if matches(&query, "Shadows") {
-            let rows = token_rows(&app.project, "theme.shadows");
-            let (open, _) = section(ui, "theme.shadows", "Shadows", Some(rows.len()), &[], false, true);
+            let rows = token_rows(&app.project, &setting::theme::SHADOWS);
+            let (open, _) = section(ui, setting::theme::SHADOWS.name(), "Shadows", Some(rows.len()), &[], false, true);
             if open {
                 for row in &rows {
                     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), egui::Sense::hover());
@@ -498,8 +524,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 }
                 ui.spacing_mut().item_spacing.y = 4.0;
                 egui::CollapsingHeader::new(RichText::new("Edit shadows").size(12.0).color(MUTED)).id_salt("edit-shadows").show(ui, |ui| {
-                    if crate::settings::rows(&app.project, "theme.shadows").is_empty() { crate::settings::set_rows(app.project.scope(), "theme.shadows", &rows); }
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.shadows", &["Name", "Y", "Blur"]);
+                    if setting::theme::SHADOWS.rows(&app.project).is_empty() { setting::theme::SHADOWS.set_rows(app.project.scope(), &rows); }
+                    edit_table(app.project.scope(), ui, &setting::theme::SHADOWS, &["Name", "Y", "Blur"]);
                 });
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.add_space(6.0);
@@ -540,7 +566,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     crate::variable_sources::variables_editor(ui, "Design Tokens", &mut *app.project.part(|p| &mut p.design_tokens), false);
                 });
                 egui::CollapsingHeader::new(RichText::new("Dimensions").size(12.5)).id_salt("theme-dimensions").show(ui, |ui| {
-                    crate::settings::edit_table(app.project.scope(), ui, "theme.dimensions", &["Name", "Value"]);
+                    edit_table(app.project.scope(), ui, &setting::theme::DIMENSIONS, &["Name", "Value"]);
                 });
                 egui::CollapsingHeader::new(RichText::new("Widget defaults").size(12.5)).id_salt("widget-defaults").show(ui, |ui| widget_defaults(app, ui));
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -587,19 +613,19 @@ fn widget_defaults(app: &mut FlowApp, ui: &mut Ui) {
     ui.label(RichText::new("Defaults applied when adding a widget.").size(11.0).color(MUTED));
     for kind in [Kind::Button, Kind::TextField, Kind::Card, Kind::Container] {
         egui::CollapsingHeader::new(kind.label()).show(ui, |ui| {
-            let key = format!("theme.widget.{}.radius", kind.label());
-            let saved = crate::settings::get(&app.project, &key, "8");
+            let key = setting::theme::widget_radius(kind.label());
+            let saved = key.or(&app.project, "8");
             let mut radius = saved.parse::<f32>().unwrap_or(8.0);
             ui.horizontal(|ui| {
                 ui.label("Border Radius");
-                if ui.add(egui::DragValue::new(&mut radius).range(0.0..=100.0)).changed() { app.project.scope().settings.insert(key, radius.to_string()); }
+                if ui.add(egui::DragValue::new(&mut radius).range(0.0..=100.0)).changed() { key.set(app.project.scope(), radius.to_string()); }
             });
-            let key = format!("theme.widget.{}.background", kind.label());
-            let mut color = crate::settings::get(&app.project, &key, "Primary");
-            egui::ComboBox::from_id_salt(&key).selected_text(&color).width(160.0).show_ui(ui, |ui| {
+            let key = setting::theme::widget_background(kind.label());
+            let mut color = key.or(&app.project, "Primary");
+            egui::ComboBox::from_id_salt(key.name()).selected_text(&color).width(160.0).show_ui(ui, |ui| {
                 for c in &app.project.theme.colors { ui.selectable_value(&mut color, c.name.clone(), &c.name); }
             });
-            if color != crate::settings::get(&app.project, &key, "Primary") { app.project.scope().settings.insert(key, color); }
+            if color != key.or(&app.project, "Primary") { key.set(app.project.scope(), color); }
         });
     }
 }
@@ -627,11 +653,10 @@ fn font(ui: &mut Ui, label: &str, value: &mut String) {
 }
 
 pub fn apply_widget_defaults(project: &Project, node: &mut Node) {
-    let prefix = format!("theme.widget.{}", node.kind.label());
-    if let Some(radius) = project.settings.get(&format!("{prefix}.radius")).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()) {
+    if let Some(radius) = setting::theme::widget_radius(node.kind.label()).raw(project).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()) {
         *node.props.radius_mut() = radius.clamp(0.0, 100.0);
     }
-    if let Some(color) = project.settings.get(&format!("{prefix}.background")) {
+    if let Some(color) = setting::theme::widget_background(node.kind.label()).raw(project) {
         *node.props.fill_mut() = ColorRef::theme(color);
     }
 }

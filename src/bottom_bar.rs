@@ -330,7 +330,7 @@ mod tests {
     #[test]
     fn the_environment_menu_lists_dev_environments_and_switches_the_active_one() {
         let mut p = crate::settings_parity::start_project("mytesta");
-        crate::settings::set_rows(&mut p, "env.manage", &[vec!["Staging".into()]]);
+        crate::project_setting::env::MANAGE.set_rows(&mut p, &[vec!["Staging".into()]]);
         p.env_values.push(crate::schema::EnvValue { name: "apiBaseUrl".into(), values: vec!["https://prod".into(), String::new(), "https://staging".into()], ..Default::default() });
         let (ctx, mut app) = editor(p, "OneSignal");
         click(&ctx, &mut app, SIZE, "Production");

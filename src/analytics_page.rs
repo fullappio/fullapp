@@ -8,18 +8,19 @@
 //! action, the authentication events.
 use crate::app::FlowApp;
 use crate::model::Project;
+use crate::project_setting::{ga, Flag};
 use crate::setup_kit::flow::{self as kit, body, glyph, space, text, BODY, MUTED};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/google-analytics/";
-pub const SWITCHES: [(&str, &str, &str); 4] = [
-    ("ga.page_view", "On Page Load", "Logs a \"screen_view\" event with the page name."),
-    ("ga.action_start", "On Actions Start", "Logs \"{WIDGET_NAME}_{TRIGGER_TYPE}\" when a widget starts its actions, e.g. on tap."),
-    ("ga.actions", "On Each Individual Action", "Logs \"{WIDGET_NAME}_{ACTION_NAME}\" for every action a widget runs."),
-    ("ga.auth", "On Authentication", "Logs sign up, login, logout and other auth events as \"{ACTION_TYPE}\"."),
+pub const SWITCHES: [(Flag, &str, &str); 4] = [
+    (ga::PAGE_VIEW, "On Page Load", "Logs a \"screen_view\" event with the page name."),
+    (ga::ACTION_START, "On Actions Start", "Logs \"{WIDGET_NAME}_{TRIGGER_TYPE}\" when a widget starts its actions, e.g. on tap."),
+    (ga::ACTIONS, "On Each Individual Action", "Logs \"{WIDGET_NAME}_{ACTION_NAME}\" for every action a widget runs."),
+    (ga::AUTH, "On Authentication", "Logs sign up, login, logout and other auth events as \"{ACTION_TYPE}\"."),
 ];
 
-pub fn on(p: &Project) -> bool { kit::on(p, "ga.enabled", false) }
+pub fn on(p: &Project) -> bool { ga::ENABLED.on(p) }
 
 /// The Issues panel's « Firebase Setup » error: Analytics needs the project's Firebase configuration.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
@@ -35,19 +36,19 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         kit::header_chips(ui, x, "Google Analytics", &[(glyph::BOOK_OPEN, "Docs", DOCS)], &[("Track user events. Turn on Analytics in Firebase first.", None)]);
         let p = app.project.scope();
         let enabled = on(p);
-        if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("ga-enable"), "Enable Google Analytics", enabled, 42.0) { kit::set(p, "ga.enabled", nv.to_string()); }
+        if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("ga-enable"), "Enable Google Analytics", enabled, 42.0) { ga::ENABLED.set(p, nv); }
         if !enabled { kit::goto(ui, o + 175.0); return; }
         kit::goto(ui, o + 183.5);
         let right = x + crate::setup_kit::flow::WIDE;
         kit::fold_card(ui, Id::new("ga-events"), x, right, "Automatically Log Events", Some("Events logged without adding any actions."), |ui, top| {
             for (i, (key, label, tip)) in SWITCHES.iter().enumerate() {
                 let cy = top + 88.0 + i as f32 * 31.0;
-                let value = kit::on(p, key, false);
-                let (l, nv) = kit::switch_label(ui, x + 24.0, cy, Id::new(("ga-switch", *key)), label, value, 41.0);
-                if let Some(nv) = nv { kit::set(p, key, nv.to_string()); }
+                let value = key.on(p);
+                let (l, nv) = kit::switch_label(ui, x + 24.0, cy, Id::new(("ga-switch", key.name())), label, value, 41.0);
+                if let Some(nv) = nv { key.set(p, nv); }
                 let info = pos2(l.right() + 13.0, cy + 0.5);
                 text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), kit::lucide(12.5), MUTED);
-                kit::tip_below_wrap(ui, Id::new(("ga-tip", *key)), Rect::from_center_size(info, vec2(14.0, 14.0)).translate(vec2(0.0, 2.0)), tip, 365.0);
+                kit::tip_below_wrap(ui, Id::new(("ga-tip", key.name())), Rect::from_center_size(info, vec2(14.0, 14.0)).translate(vec2(0.0, 2.0)), tip, 365.0);
             }
             kit::goto(ui, top + 211.5);
         });
@@ -103,7 +104,7 @@ impl FlowScope {
         let found = NODES.with(|s| s.borrow().iter().rev().find_map(|(name, flows)| flows.iter().find(|(_, a)| a.as_slice() == actions).map(|(t, _)| (name.clone(), t.clone()))));
         let (name, trigger) = found?;
         let previous = WIDGET.with(|w| w.borrow_mut().replace(name.clone()));
-        let start_line = kit::on(p, "ga.action_start", false).then(|| format!("logFirebaseEvent({});", crate::codegen::dart_str(&format!("{name}_{trigger}"))));
+        let start_line = ga::ACTION_START.on(p).then(|| format!("logFirebaseEvent({});", crate::codegen::dart_str(&format!("{name}_{trigger}"))));
         Some(FlowScope { start_line, previous })
     }
 }
@@ -131,12 +132,12 @@ pub fn action_lines(p: &Project, a: &crate::model::Action) -> Vec<String> {
     if !exported(p) { return vec![]; }
     let kind = action_kind(a);
     let mut v = vec![];
-    if kit::on(p, "ga.actions", false) {
+    if ga::ACTIONS.on(p) {
         if let Some(w) = WIDGET.with(|w| w.borrow().clone()) {
             v.push(format!("logFirebaseEvent({});", crate::codegen::dart_str(&format!("{w}_{kind}"))));
         }
     }
-    if kit::on(p, "ga.auth", false) && AUTH.contains(&kind.as_str()) {
+    if ga::AUTH.on(p) && AUTH.contains(&kind.as_str()) {
         v.push(format!("logFirebaseEvent({});", crate::codegen::dart_str(&kind)));
     }
     v

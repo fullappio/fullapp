@@ -9,6 +9,7 @@
 //! action_exports_files::walkthroughs_file (tutorial_coach_mark), started by the Start Walkthrough action.
 use crate::app::{FlowApp, LeftTab};
 use crate::general_controls::*;
+use crate::project_setting as setting;
 use crate::settings_visual::{tour_errors, tours, Tour, TourStep};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use std::collections::BTreeSet;
@@ -198,7 +199,7 @@ fn list(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     }
     if let Some(index) = remove {
         all.remove(index);
-        app.project.scope().settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
+        setting::walk::TOURS.store(app.project.scope(), &all);
     }
 }
 
@@ -316,7 +317,7 @@ fn editor(app: &mut FlowApp, ui: &mut Ui, inner: Rect) {
     if save {
         let mut all = tours(&app.project);
         match all.iter_mut().find(|t| t.id == d.tour.id) { Some(t) => *t = d.tour.clone(), None => all.push(d.tour.clone()) }
-        app.project.scope().settings.insert("walk.tours".into(), serde_json::to_string(&all).unwrap());
+        setting::walk::TOURS.store(app.project.scope(), &all);
         close(ui.ctx());
         return;
     }
@@ -511,12 +512,12 @@ fn steps(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, x: f32, lx_end: f32) {
                 if r.clicked() { step.shape = shape.into(); }
             }
             text(ui, pos2(cx, y0 + 141.0), Align2::LEFT_CENTER, "Overlay Color", regular(BODY), MUTED);
-            let key = format!("walk.draft.overlay.{id}");
-            app.project.scope().settings.insert(key.clone(), step.overlay.clone());
+            let key = setting::draft::walk_overlay(id);
+            key.set(app.project.scope(), step.overlay.clone());
             // The pop-up opens right of the steps (the original's place for it here).
             color_field_at(app, ui, &key, Rect::from_min_size(pos2(cx, y0 + 154.0), vec2(131.0, 30.0)), "", "Unset", true, lx_end + 23.0 + 288.0);
             let step = &mut d.tour.steps[i];
-            step.overlay = app.project.scope().settings.remove(&key).unwrap_or_default();
+            step.overlay = key.clear(app.project.scope()).unwrap_or_default();
             text(ui, pos2(cx + 144.0, y0 + 141.0), Align2::LEFT_CENTER, "Skip Alignment", regular(BODY), MUTED);
             let skip: Vec<String> = SKIP_ALIGNMENTS.iter().map(|s| s.to_string()).collect();
             if let Some(v) = dropdown(ui, Id::new(("walk-skip", id)), Rect::from_min_size(pos2(cx + 144.0, y0 + 154.0), vec2(259.0, 30.0)), &step.skip_alignment, "", &skip, None) {
@@ -803,15 +804,15 @@ pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
     let source = image.to_string_lossy().into_owned();
     p.assets.push(source.clone());
     for (k, v) in [
-        ("assets.splash_image", source.as_str()), ("assets.splash_fit", "Contain"), ("assets.splash_width", "200.0"), ("assets.splash_height_unit", "%"),
-        ("assets.splash_height_pct", "40"), ("assets.splash_duration", "1500"), ("assets.splash_color", "Primary"), ("assets.preloading_color", "#FF14181B"),
-        ("assets.launcher_icon", source.as_str()), ("assets.adaptive_icon", source.as_str()), ("assets.adaptive_background_type", "Color"),
-        ("assets.adaptive_background", "#FFFFFFFF"), ("assets.error_image", source.as_str()),
-        ("navbar.style", "Google Nav Bar"), ("navbar.button_margin", "4,2,4,2"), ("navbar.button_padding", "8"), ("navbar.alignment", "Space Evenly"),
-        ("navbar.safe_area", "false"), ("navbar.visibility", r#"{"mobile":true,"tablet":true,"tablet_landscape":false,"desktop":false}"#),
-        ("appbar.type", "Back Button \u{2192} Left Title"), ("appbar.back_icon", "chevron_left_rounded"), ("appbar.icon_size", "26.0"),
-        ("appbar.font_family", "Secondary Family"), ("appbar.title_size", "20.0"), ("appbar.text_style", "Title Large"),
-    ] { p.settings.insert(k.into(), v.into()); }
+        (&setting::assets::SPLASH_IMAGE, source.as_str()), (&setting::assets::SPLASH_FIT, "Contain"), (setting::assets::SPLASH_WIDTH.key(), "200.0"), (&setting::assets::SPLASH_HEIGHT_UNIT, "%"),
+        (&setting::assets::SPLASH_HEIGHT_PCT, "40"), (setting::assets::SPLASH_DURATION.key(), "1500"), (&setting::assets::SPLASH_COLOR, "Primary"), (&setting::assets::PRELOADING_COLOR, "#FF14181B"),
+        (&setting::assets::LAUNCHER_ICON, source.as_str()), (&setting::assets::ADAPTIVE_ICON, source.as_str()), (&setting::assets::ADAPTIVE_BACKGROUND_TYPE, "Color"),
+        (&setting::assets::ADAPTIVE_BACKGROUND, "#FFFFFFFF"), (&setting::assets::ERROR_IMAGE, source.as_str()),
+        (&setting::navbar::STYLE, "Google Nav Bar"), (&setting::navbar::BUTTON_MARGIN, "4,2,4,2"), (&setting::navbar::BUTTON_PADDING, "8"), (&setting::navbar::ALIGNMENT, "Space Evenly"),
+        (setting::navbar::SAFE_AREA.key(), "false"), (setting::navbar::VISIBILITY.key(), r#"{"mobile":true,"tablet":true,"tablet_landscape":false,"desktop":false}"#),
+        (&setting::appbar::TYPE, "Back Button \u{2192} Left Title"), (&setting::appbar::BACK_ICON, "chevron_left_rounded"), (&setting::appbar::ICON_SIZE, "26.0"),
+        (&setting::appbar::FONT_FAMILY, "Secondary Family"), (setting::appbar::TITLE_SIZE.key(), "20.0"), (&setting::appbar::TEXT_STYLE, "Title Large"),
+    ] { k.set(&mut p, v); }
     // Two pages on the nav bar, the second with its own icon size and a different active icon.
     p.show_nav_bar = true;
     let mut second = page_from_template("Blank", "SecondPage");
@@ -823,7 +824,7 @@ pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
     p.pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home_outlined".into() });
     let order = vec![p.pages[0].id, second.id];
     p.pages.push(second);
-    p.settings.insert("navbar.order".into(), serde_json::to_string(&order).unwrap());
+    setting::navbar::ORDER.store(&mut p, &order);
     // A walkthrough on the home page's App Bar title, its content a component, started by a button.
     let component = Component { id: new_id(), name: "TourContent".into(), root: { let mut n = Node::new(Kind::Text); *n.props.text_mut() = "Hello".into(); n } };
     let content = component.id;
@@ -840,7 +841,7 @@ pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
         TourStep { target: title, content, placement: "Bottom".into(), overlay: "#CC000000".into(), skip_alignment: "Top Right".into(), ..Default::default() },
         TourStep { target: button, content, placement: "Top".into(), shape: "Rectangle".into(), disabled: true, ..Default::default() },
     ], ..Default::default() };
-    p.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour]).unwrap());
+    setting::walk::TOURS.store(&mut p, &vec![tour]);
     p
 }
 
@@ -880,7 +881,7 @@ mod export_tests {
     fn a_saved_walkthrough_reads_back() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
         let tour = Tour { name: "Abcd".into(), page: p.initial_page, steps: vec![TourStep { title: "Etape".into(), disabled: true, shape: "Rectangle".into(), ..Default::default() }], ..Default::default() };
-        p.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour.clone()]).unwrap());
+        setting::walk::TOURS.store(&mut p, &vec![tour.clone()]);
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         assert_eq!(tours(&back), vec![tour]);
     }

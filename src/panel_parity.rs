@@ -343,8 +343,8 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
             app.project.setup().collections.clear();
             app.project.setup().api_calls.clear();
             app.project.setup().data_types.retain(|t| t.folder != "Supabase");
-            app.project.setup().settings.remove("sqlite.read_queries");
-            app.project.setup().settings.remove("algolia.indexes");
+            crate::project_setting::sqlite::READ_QUERIES.clear(app.project.setup());
+            crate::project_setting::algolia::INDEXES.clear(app.project.setup());
             crate::inspector::query_window_audit(ctx, *kind);
         }
         if let Some((_, category)) = ACTION_STATES.iter().find(|(n, _)| *n == name) {

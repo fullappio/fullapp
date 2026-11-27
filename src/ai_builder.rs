@@ -457,8 +457,12 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
 
 // ---------------------------------------------------------------- the command for one message
 
-pub fn setting(p: &crate::model::Project, key: &str, default: &str) -> String {
-    p.settings.get(key).cloned().unwrap_or_else(|| default.to_string())
+fn rules_key(list: &str) -> crate::project_setting::Text {
+    match list {
+        "allow" => crate::project_setting::ai::RULES_ALLOW,
+        "ask" => crate::project_setting::ai::RULES_ASK,
+        _ => crate::project_setting::ai::RULES_DENY,
+    }
 }
 
 /// What "Accept edits" lets the agent do without asking: edit files, read the project and run the usual Flutter
@@ -533,13 +537,12 @@ pub fn to_gemini(rule: &str) -> Option<String> {
 
 /// The rules of one list ("allow", "ask" or "deny") kept with the project; allow starts with DEFAULT_ALLOW.
 pub fn rules(p: &crate::model::Project, list: &str) -> Vec<String> {
-    let key = format!("ai.rules.{list}");
-    let text = match p.settings.get(&key) {
+    let text = match rules_key(list).raw(p) {
         Some(t) => t.clone(),
         None if list == "allow" => {
             // rules allowed before lists existed (Claude syntax) join the defaults
             let mut v: Vec<String> = DEFAULT_ALLOW.iter().map(|s| s.to_string()).collect();
-            for old in setting(p, "ai.allowed", "").lines() {
+            for old in crate::project_setting::ai::ALLOWED.str(p).lines() {
                 let r = old.trim().strip_prefix("Bash(").and_then(|x| x.strip_suffix(":*)")).map(|c| format!("command({c})")).unwrap_or_else(|| old.trim().to_string());
                 if !r.is_empty() && !v.contains(&r) {
                     v.push(r);
@@ -1782,9 +1785,9 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
-    let model = setting(&app.project, &format!("ai.{}.model", a.key()), "");
-    let mode = setting(&app.project, "ai.mode", "edit");
-    let cont = a.can_continue() && app.ai.turns > 0 && setting(&app.project, "ai.continue", "true") == "true";
+    let model = crate::project_setting::ai::model(a.key()).get(&app.project);
+    let mode = crate::project_setting::ai::MODE.get(&app.project);
+    let cont = a.can_continue() && app.ai.turns > 0 && crate::project_setting::ai::CONTINUE.on(&app.project);
     let (mut allow, deny) = effective_rules(&app.project, once);
     if let Ok(exe) = std::env::current_exe() {
         allow.push(format!("command({})", exe.display()));
@@ -1806,10 +1809,10 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         Err(error) => { app.ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
     let argv = args_rules(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny);
-    let chime = setting(&app.project, "ai.chime", "false") == "true";
+    let chime = crate::project_setting::ai::CHIME.on(&app.project);
     // Original native handler 0x10001bd5c: absent name -> Glass; a supplied
     // String is forwarded verbatim. This project preference is our UI adapter.
-    let chime_name = app.project.settings.get("ai.chime.name").cloned();
+    let chime_name = crate::project_setting::ai::CHIME_NAME.raw(&app.project).cloned();
     app.ai.prompt.clear();
     app.ai.turns += 1;
     app.ai.started = Some(Instant::now());
@@ -1981,7 +1984,7 @@ fn test(app: &mut FlowApp, i: usize, ctx: &egui::Context) {
     let Some(bin) = app.ai.status.lock().unwrap()[i].path.clone() else { return };
     let dir = project_dir(app);
     let _ = std::fs::create_dir_all(&dir);
-    let model = setting(&app.project, &format!("ai.{}.model", a.key()), "");
+    let model = crate::project_setting::ai::model(a.key()).get(&app.project);
     let argv = args(a, "Reply with the single word OK and nothing else.", &dir, &model, false, false);
     app.ai.status.lock().unwrap()[i].testing = true;
     let (status, ctx) = (app.ai.status.clone(), ctx.clone());
@@ -2119,8 +2122,8 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
     let a = AGENTS[app.ai.sel];
     ui.separator();
     ui.label(RichText::new(format!("{} settings", a.name())).strong());
-    let key = format!("ai.{}.model", a.key());
-    let mut model = setting(&app.project, &key, "");
+    let key = crate::project_setting::ai::model(a.key());
+    let mut model = key.get(&app.project);
     let options = app.ai.status.lock().unwrap()[app.ai.sel].models.clone();
     ui.label(RichText::new("Model").color(MUTED).size(12.0));
     ui.horizontal(|ui| {
@@ -2132,8 +2135,8 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
         });
         ui.add(egui::TextEdit::singleline(&mut model).hint_text("or type a model").desired_width(ui.available_width()));
     });
-    if model.trim() != setting(&app.project, &key, "") {
-        app.project.scope().settings.insert(key, model.trim().to_string());
+    if model.trim() != key.str(&app.project) {
+        key.set(app.project.scope(), model.trim().to_string());
     }
     if a == Agent::Gemini && project_context {
         let dir = project_dir(app);
@@ -2147,7 +2150,7 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
             app.ai.chat.lock().unwrap().push(msg);
         }
     }
-    let mut mode = setting(&app.project, "ai.mode", "edit");
+    let mut mode = crate::project_setting::ai::MODE.get(&app.project);
     ui.label(RichText::new("Permissions").color(MUTED).size(12.0));
     ui.radio_value(&mut mode, "edit".to_string(), "Accept edits").on_hover_text("Edits files and runs flutter, dart and other development commands in the project without asking. Anything else stops and asks you once.");
     ui.radio_value(&mut mode, "full".to_string(), "Full access").on_hover_text("Never asks: the agent may run any command on this Mac. Fastest, use it on projects you trust.");
@@ -2164,7 +2167,7 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
                 _ => "command(rm)",
             };
             if ui.add(egui::TextEdit::multiline(&mut text).hint_text(hint).desired_rows(if list == "allow" { 4 } else { 2 }).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace)).changed() {
-                app.project.scope().settings.insert(format!("ai.rules.{list}"), text);
+                rules_key(list).set(app.project.scope(), text);
             }
             let bad: Vec<String> = rules(&app.project, list).into_iter().filter(|r| split_rule(r).is_none() && r.contains(' ')).collect();
             if !bad.is_empty() {
@@ -2173,33 +2176,33 @@ fn agents_panel_for(app: &mut FlowApp, ui: &mut Ui, project_context: bool) {
         }
         if ui.small_button("Reset to the defaults").clicked() {
             for l in ["allow", "ask", "deny"] {
-                app.project.scope().settings.remove(&format!("ai.rules.{l}"));
+                rules_key(l).clear(app.project.scope());
             }
-            app.project.scope().settings.remove("ai.allowed");
+            crate::project_setting::ai::ALLOWED.clear(app.project.scope());
         }
     });
-    if mode != setting(&app.project, "ai.mode", "edit") {
-        app.project.scope().settings.insert("ai.mode".into(), mode);
+    if mode != crate::project_setting::ai::MODE.str(&app.project) {
+        crate::project_setting::ai::MODE.set(app.project.scope(), mode);
     }
-    let mut chime = setting(&app.project, "ai.chime", "false") == "true";
+    let mut chime = crate::project_setting::ai::CHIME.on(&app.project);
     if ui.checkbox(&mut chime, "Play a chime when the agent finishes").changed() {
-        app.project.scope().settings.insert("ai.chime".into(), chime.to_string());
+        crate::project_setting::ai::CHIME.set(app.project.scope(), chime);
     }
     #[cfg(target_os = "macos")]
     if chime {
-        let mut name = setting(&app.project, "ai.chime.name", crate::sound::DEFAULT_SOUND);
+        let mut name = crate::project_setting::ai::CHIME_NAME.or(&app.project, crate::sound::DEFAULT_SOUND);
         ui.horizontal(|ui| {
             ui.label("Completion sound");
             if ui.add(egui::TextEdit::singleline(&mut name).desired_width(140.0))
                 .on_hover_text("A macOS sound name, such as Glass or Ping. If unavailable, Ping plays.").changed() {
-                app.project.settings.insert("ai.chime.name".into(), name);
+                crate::project_setting::ai::CHIME_NAME.set(&mut app.project, name);
             }
         });
     }
-    let mut cont = setting(&app.project, "ai.continue", "true") == "true";
+    let mut cont = crate::project_setting::ai::CONTINUE.on(&app.project);
     ui.add_enabled_ui(a.can_continue(), |ui| {
         if ui.checkbox(&mut cont, "Continue the conversation").on_disabled_hover_text("This agent starts each message fresh; it reads AGENTS.md every time.").changed() {
-            app.project.scope().settings.insert("ai.continue".into(), cont.to_string());
+            crate::project_setting::ai::CONTINUE.set(app.project.scope(), cont);
         }
     });
 }
@@ -2397,7 +2400,7 @@ pub fn chat_panel(app: &mut FlowApp, ui: &mut Ui) {
                     if blocked.is_empty() && ui.add(egui::Button::new(RichText::new("Yes, continue").color(Color32::WHITE)).fill(ACCENT)).clicked() {
                         go = Some("yes");
                     }
-                    if setting(&app.project, "ai.mode", "edit") != "full" && ui.button("Use Full access and continue").on_hover_text("The agent won't ask again in this project.").clicked() {
+                    if crate::project_setting::ai::MODE.str(&app.project) != "full" && ui.button("Use Full access and continue").on_hover_text("The agent won't ask again in this project.").clicked() {
                         go = Some("full");
                     }
                 });
@@ -2413,16 +2416,16 @@ pub fn chat_panel(app: &mut FlowApp, ui: &mut Ui) {
                             list.push(b.clone());
                         }
                     }
-                    app.project.scope().settings.insert("ai.rules.allow".into(), list.join("\n"));
+                    crate::project_setting::ai::RULES_ALLOW.set(app.project.scope(), list.join("\n"));
                     // allowing it always takes it off the ask and deny lists, which would otherwise win
-                    app.project.scope().settings.insert("ai.rules.ask".into(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
-                    app.project.scope().settings.insert("ai.rules.deny".into(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
+                    crate::project_setting::ai::RULES_ASK.set(app.project.scope(), ask.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
+                    crate::project_setting::ai::RULES_DENY.set(app.project.scope(), deny.into_iter().filter(|r| !blocked.contains(r)).collect::<Vec<_>>().join("\n"));
                 }
                 if g == "once" {
                     once = blocked.clone();
                 }
                 if g == "full" {
-                    app.project.scope().settings.insert("ai.mode".into(), "full".into());
+                    crate::project_setting::ai::MODE.set(app.project.scope(), "full");
                 }
                 app.ai.prompt = if g == "reject" {
                     format!("Permission rejected for: {}. Don't use it; find another way and continue.", blocked.join(", "))
@@ -2462,7 +2465,7 @@ pub fn chat_panel(app: &mut FlowApp, ui: &mut Ui) {
         } else if ui.add_enabled(installed && !app.ai.prompt.trim().is_empty(), egui::Button::new(RichText::new("Send ▶").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(90.0, 30.0))).clicked() || (send_now && installed) {
             send(app, &ctx);
         }
-        let mode = mode_label(&setting(&app.project, "ai.mode", "edit"));
+        let mode = mode_label(crate::project_setting::ai::MODE.str(&app.project));
         ui.label(RichText::new(format!("{} · {mode}", a.name())).color(MUTED).size(12.0));
     });
 }
@@ -2623,7 +2626,7 @@ fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
 pub fn merge_agent(base: Option<&crate::model::Project>, current: &crate::model::Project, incoming: &crate::model::Project) -> Result<(crate::model::Project, bool), String> {
     let Some(base) = base.filter(|base| *base != current) else { return Ok((incoming.clone(), false)) };
     let value = |p: &crate::model::Project| serde_json::to_value(p).map_err(|e| e.to_string());
-    let merged = crate::project_settings::merge_json(&value(base)?, &value(current)?, &value(incoming)?, "")
+    let merged = crate::branch::merge_json(&value(base)?, &value(current)?, &value(incoming)?, "")
         .map_err(|path| path.replace('"', ""))?;
     crate::model::project_from_full_value(merged).map(|p| (p, true))
 }
@@ -2944,9 +2947,9 @@ mod tests {
         assert_eq!(to_claude("mcp(fullapp/add_page)").as_deref(), Some("mcp__fullapp__add_page"));
         assert_eq!(to_gemini("command(flutterflow)").as_deref(), Some("run_shell_command(flutterflow)"));
         let mut proj = crate::model::Project::blank("Demo");
-        proj.settings.insert("ai.rules.allow".into(), "command(git)\ncommand(npm)\ncommand(flutter)".into());
-        proj.settings.insert("ai.rules.ask".into(), "command(npm)".into());
-        proj.settings.insert("ai.rules.deny".into(), "command(git)".into());
+        crate::project_setting::ai::RULES_ALLOW.set(&mut proj, "command(git)\ncommand(npm)\ncommand(flutter)");
+        crate::project_setting::ai::RULES_ASK.set(&mut proj, "command(npm)");
+        crate::project_setting::ai::RULES_DENY.set(&mut proj, "command(git)");
         let (allow, deny) = effective_rules(&proj, &["command(curl)".to_string()]);
         assert!(allow.contains(&"command(flutter)".to_string()) && allow.contains(&"command(curl)".to_string()));
         assert!(!allow.contains(&"command(npm)".to_string()) && !allow.contains(&"command(git)".to_string()));
@@ -2955,7 +2958,7 @@ mod tests {
         assert!(c.contains(&"Bash(curl:*)".to_string()) && c.contains(&"--disallowedTools".to_string()) && !c.contains(&"Bash(npm:*)".to_string()));
         // defaults when nothing is set, and rules allowed before the lists existed carry over
         let mut old = crate::model::Project::blank("Demo");
-        old.settings.insert("ai.allowed".into(), "Bash(npm:*)".into());
+        crate::project_setting::ai::ALLOWED.set(&mut old, "Bash(npm:*)");
         let r = rules(&old, "allow");
         // the defaults always apply (cd and the person's command proxy included), deny still wins
         let (a2, _) = effective_rules(&old, &[]);

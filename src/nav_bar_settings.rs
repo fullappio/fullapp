@@ -16,7 +16,7 @@
 use crate::app::{Editing, FlowApp, LeftTab};
 use crate::general_controls::*;
 use crate::model::{NavItem, Project};
-use crate::settings::get;
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/resources/ui/pages/nav-bar-and-app-bar/";
@@ -49,8 +49,7 @@ const COL: f32 = 280.0;
 const FIELD_W: f32 = 264.0;
 
 pub fn style(p: &Project) -> &'static str {
-    let s = get(p, "navbar.style", "");
-    match s.as_str() {
+    match setting::navbar::STYLE.or(p, "").as_str() {
         "Google Nav Bar" => STYLES[1],
         "Floating Nav Bar" | "Floating" => STYLES[2],
         "Custom Nav Bar Component" => STYLES[3],
@@ -59,31 +58,31 @@ pub fn style(p: &Project) -> &'static str {
 }
 
 pub fn nav_visibility(p: &Project) -> crate::responsive::Visibility {
-    serde_json::from_str(&get(p, "navbar.visibility", "")).unwrap_or(crate::responsive::Visibility { mobile: true, tablet: true, tablet_landscape: true, desktop: true })
+    setting::navbar::VISIBILITY.parse(p).unwrap_or(crate::responsive::Visibility { mobile: true, tablet: true, tablet_landscape: true, desktop: true })
 }
 
 pub fn app_bar_visibility(p: &Project) -> crate::responsive::Visibility {
-    serde_json::from_str(&get(p, "appbar.visibility", "")).unwrap_or(crate::responsive::Visibility { mobile: true, tablet: true, tablet_landscape: true, desktop: true })
+    setting::appbar::VISIBILITY.parse(p).unwrap_or(crate::responsive::Visibility { mobile: true, tablet: true, tablet_landscape: true, desktop: true })
 }
 
 pub fn app_bar_type(p: &Project) -> &'static str {
-    let t = get(p, "appbar.type", "");
+    let t = setting::appbar::TYPE.get(p);
     APP_BAR_TYPES.iter().copied().find(|x| *x == t).unwrap_or(APP_BAR_TYPES[0])
 }
 
 /// The App Bar's back icon (an icon picker value): « arrow_back_rounded » unless chosen.
 pub fn back_icon(p: &Project) -> String {
-    let v = get(p, "appbar.back_icon", "");
+    let v = setting::appbar::BACK_ICON.get(p);
     if !v.is_empty() { return v; }
-    match get(p, "appbar.back", "").as_str() { "Chevron" => "chevron_left_rounded".into(), _ => "arrow_back_rounded".into() }
+    match setting::appbar::BACK.or(p, "").as_str() { "Chevron" => "chevron_left_rounded".into(), _ => "arrow_back_rounded".into() }
 }
 
 /// The App Bar's title style: the theme style chosen (Headline Medium), or « Custom ».
-pub fn text_style(p: &Project) -> String { get(p, "appbar.text_style", "Headline Medium") }
+pub fn text_style(p: &Project) -> String { setting::appbar::TEXT_STYLE.or(p, "Headline Medium") }
 
 /// The App Bar's title size, colour and family: the theme style's unless Custom; the fields override them.
 pub fn title_size(p: &Project) -> Option<f32> {
-    let v = get(p, "appbar.title_size", "");
+    let v = setting::appbar::TITLE_SIZE.get(p);
     if text_style(p) == "Custom" { return v.trim().parse().ok(); }
     v.trim().parse().ok().or(Some(22.0))
 }
@@ -92,8 +91,8 @@ pub fn title_size(p: &Project) -> Option<f32> {
 pub fn new_item() -> NavItem { NavItem { label: "Home".into(), icon: "home_outlined".into() } }
 
 /// Margin or padding of the nav buttons: left, top, right, bottom (« 4 » alone for all four).
-pub fn sides(p: &Project, key: &str) -> Option<[f32; 4]> {
-    let v = get(p, key, "");
+pub fn sides(p: &Project, key: &setting::Key) -> Option<[f32; 4]> {
+    let v = key.or(p, "");
     let parts: Vec<Option<f32>> = v.split(',').map(|s| s.trim().parse::<f32>().ok().filter(|v| v.is_finite())).collect();
     match parts.as_slice() {
         [Some(a)] => Some([*a; 4]),
@@ -181,12 +180,12 @@ fn custom_icons_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
     if add {
         if let (Some(font), Some(dart)) = (&font, &dart) {
             let family = std::path::Path::new(font).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "CustomIcons".into());
-            let mut fonts: std::collections::BTreeMap<String, String> = serde_json::from_str(&get(&app.project, "theme.icon_fonts", "{}")).unwrap_or_default();
+            let mut fonts: std::collections::BTreeMap<String, String> = setting::theme::ICON_FONTS.load(&app.project);
             fonts.insert(family.clone(), font.clone());
-            app.project.scope().settings.insert("theme.icon_fonts".into(), serde_json::to_string(&fonts).unwrap());
-            let mut rows = crate::settings::rows(&app.project, "theme.icons");
+            setting::theme::ICON_FONTS.store(app.project.scope(), &fonts);
+            let mut rows = setting::theme::ICONS.rows(&app.project);
             for (name, code) in dart_icons(dart) { rows.push(vec![name, family.clone(), format!("{code:x}")]); }
-            crate::settings::set_rows(app.project.scope(), "theme.icons", &rows);
+            setting::theme::ICONS.set_rows(app.project.scope(), &rows);
             if !app.project.assets.contains(font) { app.project.scope().assets.push(font.clone()); }
         }
     }
@@ -265,7 +264,7 @@ fn nav_bar(app: &mut FlowApp, ui: &mut Ui) {
         let l = text(ui, pos2(left, r.center().y), Align2::LEFT_CENTER, "Show Nav Bar", regular(BODY), MUTED);
         if switch(ui, Id::new("show-nav-bar"), pos2(l.right() + 32.0, r.center().y), true) { app.project.scope().show_nav_bar = false; }
         let mut v = nav_visibility(&app.project);
-        if visibility_row(ui, "nav", left + 179.0, r.center().y, &mut v) { app.project.scope().settings.insert("navbar.visibility".into(), serde_json::to_string(&v).unwrap()); }
+        if visibility_row(ui, "nav", left + 179.0, r.center().y, &mut v) { setting::navbar::VISIBILITY.store(app.project.scope(), &v); }
         space(ui, ui.available_width(), 16.0);
         let enough = crate::settings_visual::nav_pages(&app.project).len() >= 2;
         let custom = style(&app.project) == STYLES[3];
@@ -298,7 +297,7 @@ fn layout(app: &mut FlowApp, ui: &mut Ui) {
     let current = style(&app.project);
     let choices: Vec<String> = STYLES.iter().map(|s| s.to_string()).collect();
     if let Some(c) = dropdown(ui, Id::new("nav-bar-style"), Rect::from_min_size(pos2(left, top + 20.0), vec2(320.0, 32.0)), current, "", &choices, None) {
-        app.project.scope().settings.insert("navbar.style".into(), c);
+        setting::navbar::STYLE.set(app.project.scope(), c);
     }
     let custom = style(&app.project) == STYLES[3];
     let px = left + 353.0;
@@ -308,7 +307,7 @@ fn layout(app: &mut FlowApp, ui: &mut Ui) {
         bottom = component_section(app, ui, left, top + 62.0);
         let r = Rect::from_min_size(pos2(px - 1.0, top + 20.0), vec2(360.0, 58.0));
         ui.painter().rect_filled(r, 6.0, Color32::from_rgb(0x23, 0x28, 0x2E));
-        if let Some(c) = crate::general_settings::nav_bar_component(&app.project) {
+        if let Some(c) = crate::nav_bar_component::nav_bar_component(&app.project) {
             text(ui, r.center(), Align2::CENTER_CENTER, &c.name, regular(BODY), BRIGHT);
         } else {
             let mut job = egui::text::LayoutJob::simple("No nav bar component selected. Pick one in App Settings \u{2192} Nav Bar.".into(), regular(BODY), MUTED, 310.0);
@@ -330,9 +329,9 @@ fn layout(app: &mut FlowApp, ui: &mut Ui) {
 fn preview(ui: &Ui, p: &Project, r: Rect) {
     let pages = crate::settings_visual::nav_pages(p);
     let s = style(p);
-    let bg = color_of(p, &get(p, "navbar.background", "Primary Background")).unwrap_or(Color32::WHITE);
-    let selected = color_of(p, &get(p, "navbar.selected", "Primary")).unwrap_or(ACCENT);
-    let unselected = color_of(p, &get(p, "navbar.unselected", "Secondary Text")).unwrap_or(Color32::GRAY);
+    let bg = color_of(p, &setting::navbar::BACKGROUND.or(p, "Primary Background")).unwrap_or(Color32::WHITE);
+    let selected = color_of(p, &setting::navbar::SELECTED.or(p, "Primary")).unwrap_or(ACCENT);
+    let unselected = color_of(p, &setting::navbar::UNSELECTED.or(p, "Secondary Text")).unwrap_or(Color32::GRAY);
     let painter = ui.painter().with_clip_rect(r.expand(1.0));
     let edge = Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x46));
     let icon_of = |page: &crate::model::Page, on: bool| {
@@ -359,8 +358,8 @@ fn preview(ui: &Ui, p: &Project, r: Rect) {
     }
     painter.rect(r, 8.0, bg, edge, StrokeKind::Inside);
     let floating = s == STYLES[2];
-    let label_sel = floating || get(p, "navbar.labels_selected", "false") == "true";
-    let label_unsel = floating || get(p, "navbar.labels_unselected", "false") == "true";
+    let label_sel = floating || setting::navbar::LABELS_SELECTED.on(p);
+    let label_unsel = floating || setting::navbar::LABELS_UNSELECTED.on(p);
     let n = pages.len().max(1) as f32;
     // Floating spreads its tabs over the bar's width; the default bar centres each in its share.
     let (x0, w) = if floating { (r.left() + 8.0, r.width() - 16.0) } else { (r.left(), r.width()) };
@@ -386,9 +385,9 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
     glyph(ui, info.center(), INFO, 12.0, MUTED);
     let ir = ui.interact(info, Id::new("nav-component-info"), Sense::hover());
     if ir.hovered() { let lr = ui.interact(l.union(info), Id::new("nav-component-label"), Sense::hover()); tip_at(ui, &lr, TIP_COMPONENT, true); }
-    let chosen: Option<u64> = get(&app.project, "navbar.component", "").parse().ok();
-    let current = chosen.and_then(|id| app.project.components.iter().find(|c| c.id == id)).map(|c| (c.id, c.name.clone(), crate::general_settings::nav_bar_contract(c)));
-    let compatible: Vec<String> = app.project.components.iter().filter(|c| crate::general_settings::nav_bar_contract(c).is_empty()).map(|c| c.name.clone()).collect();
+    let chosen: Option<u64> = setting::navbar::COMPONENT.str(&app.project).parse().ok();
+    let current = chosen.and_then(|id| app.project.components.iter().find(|c| c.id == id)).map(|c| (c.id, c.name.clone(), crate::nav_bar_component::nav_bar_contract(c)));
+    let compatible: Vec<String> = app.project.components.iter().filter(|c| crate::nav_bar_component::nav_bar_contract(c).is_empty()).map(|c| c.name.clone()).collect();
     let field = Rect::from_min_size(pos2(left, top + 21.0), vec2(320.0, 32.0));
     let shown = current.as_ref().map(|c| c.1.clone()).unwrap_or_default();
     if compatible.is_empty() {
@@ -412,7 +411,7 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
         }
         ui.data_mut(|d| d.insert_temp(open_id, open));
     } else if let Some(name) = dropdown(ui, Id::new("nav-component-field"), field, &shown, "Choose a component", &compatible, Some((SEARCH, MUTED))) {
-        if let Some(id) = app.project.components.iter().find(|c| c.name == name).map(|c| c.id) { app.project.scope().settings.insert("navbar.component".into(), id.to_string()); }
+        if let Some(id) = app.project.components.iter().find(|c| c.name == name).map(|c| c.id) { setting::navbar::COMPONENT.set(app.project.scope(), id.to_string()); }
     }
     let mut y = field.bottom() + 12.0;
     match &current {
@@ -442,8 +441,8 @@ fn component_section(app: &mut FlowApp, ui: &mut Ui, left: f32, top: f32) -> f32
             text(ui, pos2(b.left() + 37.0, b.center().y), Align2::LEFT_CENTER, "Create Nav Bar Component", regular(BODY), Color32::WHITE);
             tip(ui, &resp, "Creates a component with one tab per Nav Bar page, using each page's icon and label, with selectedIndex and onItemTapped already wired.");
             if resp.clicked() {
-                match crate::general_settings::create_nav_bar_component(app.project.scope()) {
-                    Ok(id) => { app.project.scope().settings.insert("navbar.component".into(), id.to_string()); }
+                match crate::nav_bar_component::create_nav_bar_component(app.project.scope()) {
+                    Ok(id) => { setting::navbar::COMPONENT.set(app.project.scope(), id.to_string()); }
                     Err(e) => app.toast(format!("Could not create a nav bar component: {e}")),
                 }
             }
@@ -483,7 +482,7 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
         if let Some(page) = chosen.and_then(|id| app.project.scope().pages.iter_mut().find(|p| p.id == id)) { page.nav_item = Some(new_item()); }
         let mut order: Vec<u64> = rows.clone();
         order.extend(chosen);
-        app.project.scope().settings.insert("navbar.order".into(), serde_json::to_string(&order).unwrap());
+        setting::navbar::ORDER.store(app.project.scope(), &order);
         chosen = None;
     }
     match chosen { Some(c) => ui.data_mut(|d| d.insert_temp(choice_id, c)), None => ui.data_mut(|d| d.remove::<u64>(choice_id)) }
@@ -533,12 +532,12 @@ fn pages(app: &mut FlowApp, ui: &mut Ui, custom: bool) {
         let mut order = rows.clone();
         let v = order.remove(from);
         order.insert(to, v);
-        app.project.scope().settings.insert("navbar.order".into(), serde_json::to_string(&order).unwrap());
+        setting::navbar::ORDER.store(app.project.scope(), &order);
     }
     if let Some(id) = remove {
         if let Some(page) = app.project.scope().pages.iter_mut().find(|p| p.id == id) { page.nav_item = None; }
         let order: Vec<u64> = rows.iter().copied().filter(|r| *r != id).collect();
-        app.project.scope().settings.insert("navbar.order".into(), serde_json::to_string(&order).unwrap());
+        setting::navbar::ORDER.store(app.project.scope(), &order);
     }
     let end = if rows.is_empty() { field.bottom() } else { y - 1.0 };
     ui.allocate_rect(Rect::from_min_max(pos2(left, ui.cursor().top()), pos2(left + 10.0, end)), Sense::hover());
@@ -719,68 +718,67 @@ fn styling(app: &mut FlowApp, ui: &mut Ui) {
     let s = style(&app.project);
     let standard = s == STYLES[0];
     let col = |i: usize| left + COL * i as f32;
-    let color = |app: &mut FlowApp, ui: &mut Ui, i: usize, y: f32, key: &str, name: &str, default: &str| {
+    let color = |app: &mut FlowApp, ui: &mut Ui, i: usize, y: f32, key: &setting::Key, name: &str, default: &str| {
         text(ui, pos2(col(i), y), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
         color_field_at(app, ui, key, Rect::from_min_size(pos2(col(i), y + 13.0), vec2(FIELD_W, 32.0)), default, "Unset", false, col(i) - 7.0);
     };
-    color(app, ui, 0, top + 7.0, "navbar.background", "Nav Bar Color", "Primary Background");
-    color(app, ui, 1, top + 7.0, "navbar.selected", if standard { "Selected Icon Color" } else { "Selected Icon & Text Color" }, "Primary");
-    color(app, ui, 2, top + 7.0, "navbar.unselected", if standard { "Unselected Icon Color" } else { "Unselected Icon & Text Color" }, "Secondary Text");
+    color(app, ui, 0, top + 7.0, &setting::navbar::BACKGROUND, "Nav Bar Color", "Primary Background");
+    color(app, ui, 1, top + 7.0, &setting::navbar::SELECTED, if standard { "Selected Icon Color" } else { "Selected Icon & Text Color" }, "Primary");
+    color(app, ui, 2, top + 7.0, &setting::navbar::UNSELECTED, if standard { "Unselected Icon Color" } else { "Unselected Icon & Text Color" }, "Secondary Text");
     let mut bottom;
     if standard {
         let y = top + 93.0;
-        for (i, (key, name)) in [("navbar.labels_selected", "Show Labels (Selected)"), ("navbar.labels_unselected", "Show Labels (Unselected)")].into_iter().enumerate() {
+        for (i, (key, name)) in [(setting::navbar::LABELS_SELECTED, "Show Labels (Selected)"), (setting::navbar::LABELS_UNSELECTED, "Show Labels (Unselected)")].into_iter().enumerate() {
             let l = text(ui, pos2(col(i), y), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
             let _ = l;
-            let on = get(&app.project, key, "false") == "true";
-            if switch(ui, Id::new(("nav-switch", key)), pos2(col(i) + FIELD_W - 15.0, y), on) { app.project.scope().settings.insert(key.into(), (!on).to_string()); }
+            let on = key.on(&app.project);
+            if switch(ui, Id::new(("nav-switch", key.name())), pos2(col(i) + FIELD_W - 15.0, y), on) { key.set(app.project.scope(), !on); }
         }
         bottom = y + 10.0;
     } else {
-        color(app, ui, 3, top + 7.0, "navbar.indicator", "Selected Background Color", "");
-        let num = |app: &mut FlowApp, ui: &mut Ui, i: usize, y: f32, key: &str, name: &str| {
+        color(app, ui, 3, top + 7.0, &setting::navbar::INDICATOR, "Selected Background Color", "");
+        let num = |app: &mut FlowApp, ui: &mut Ui, i: usize, y: f32, key: &setting::Key, name: &str| {
             text(ui, pos2(col(i), y), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
             number_field(ui, app.project.scope(), key, Rect::from_min_size(pos2(col(i), y + 13.0), vec2(FIELD_W, 32.0)), Digits { decimal: true, max_digits: 18 }, "", None);
         };
         let y2 = top + 79.0;
         if s == STYLES[1] {
-            num(app, ui, 0, y2, "navbar.border_width", "Border Width");
-            num(app, ui, 1, y2, "navbar.button_radius", "Border Radius");
-            color(app, ui, 2, y2, "navbar.border", "Border Color", "");
-            num(app, ui, 3, y2, "navbar.gap", "Gap Between Icon and Text");
+            num(app, ui, 0, y2, &setting::navbar::BORDER_WIDTH, "Border Width");
+            num(app, ui, 1, y2, &setting::navbar::BUTTON_RADIUS, "Border Radius");
+            color(app, ui, 2, y2, &setting::navbar::BORDER, "Border Color", "");
+            num(app, ui, 3, y2, &setting::navbar::GAP, "Gap Between Icon and Text");
             let y3 = y2 + 72.0;
             text(ui, pos2(col(0), y3), Align2::LEFT_CENTER, "Animation Duration (ms)", regular(BODY), MUTED);
-            number_field(ui, app.project.scope(), "navbar.animation_ms", Rect::from_min_size(pos2(col(0), y3 + 13.0), vec2(FIELD_W, 32.0)), Digits { decimal: false, max_digits: 18 }, "", None);
+            number_field(ui, app.project.scope(), &setting::navbar::ANIMATION_MS, Rect::from_min_size(pos2(col(0), y3 + 13.0), vec2(FIELD_W, 32.0)), Digits { decimal: false, max_digits: 18 }, "", None);
             let y4 = y3 + 83.0;
-            edges(app, ui, col(0), y4, "navbar.button_margin", "Nav Button Margin", false);
-            edges(app, ui, col(1), y4, "navbar.button_padding", "Nav Button Padding", true);
+            edges(app, ui, col(0), y4, &setting::navbar::BUTTON_MARGIN, "Nav Button Margin", false);
+            edges(app, ui, col(1), y4, &setting::navbar::BUTTON_PADDING, "Nav Button Padding", true);
             alignment(app, ui, col(2), y4);
             let y5 = y4 + 189.0;
-            for (i, (key, name, default)) in [("navbar.unselected_border", "Show Unselected Border", false), ("navbar.haptic", "Haptic Feedback", false), ("navbar.safe_area", "Safe Area", false)].into_iter().enumerate() {
+            for (i, (key, name, default)) in [(setting::navbar::UNSELECTED_BORDER, "Show Unselected Border", false), (setting::navbar::HAPTIC, "Haptic Feedback", false), (setting::navbar::SAFE_AREA, "Safe Area", false)].into_iter().enumerate() {
                 text(ui, pos2(col(i), y5), Align2::LEFT_CENTER, name, regular(BODY), MUTED);
-                let on = get(&app.project, key, if default { "true" } else { "false" }) == "true";
-                if switch(ui, Id::new(("nav-switch", key)), pos2(col(i) + FIELD_W - 15.0, y5), on) { app.project.scope().settings.insert(key.into(), (!on).to_string()); }
+                let on = key.on_or(&app.project, default);
+                if switch(ui, Id::new(("nav-switch", key.name())), pos2(col(i) + FIELD_W - 15.0, y5), on) { key.set(app.project.scope(), !on); }
             }
             bottom = y5 + 10.0;
         } else {
-            // Floating: Width (PX / % and ∞), Border Radius, Elevation, Button Border Radius.
             text(ui, pos2(col(0), y2), Align2::LEFT_CENTER, "Width", regular(BODY), MUTED);
-            let unit = get(&app.project, "navbar.width_unit", "PX");
+            let unit = setting::navbar::WIDTH_UNIT.get(&app.project);
             let toggle = Rect::from_min_size(pos2(col(0) + FIELD_W - 47.0, y2 - 9.0), vec2(47.0, 18.0));
             if let Some(u) = segmented(ui, Id::new("navbar-width-unit"), toggle, &["PX", "%"], if unit == "%" { 1 } else { 0 }, bold(10.0)) {
-                app.project.scope().settings.insert("navbar.width_unit".into(), if u == 1 { "%".into() } else { "PX".into() });
+                setting::navbar::WIDTH_UNIT.set(app.project.scope(), if u == 1 { "%" } else { "PX" });
             }
-            let unit = get(&app.project, "navbar.width_unit", "PX");
-            let key = if unit == "%" { "navbar.width_pct" } else { "navbar.width" };
-            let out = number_field(ui, app.project.scope(), key, Rect::from_min_size(pos2(col(0), y2 + 13.0), vec2(FIELD_W, 32.0)), Digits { decimal: true, max_digits: 18 }, "",
+            let unit = setting::navbar::WIDTH_UNIT.get(&app.project);
+            let key = if unit == "%" { setting::navbar::WIDTH_PCT } else { setting::navbar::WIDTH };
+            let out = number_field(ui, app.project.scope(), &key, Rect::from_min_size(pos2(col(0), y2 + 13.0), vec2(FIELD_W, 32.0)), Digits { decimal: true, max_digits: 18 }, "",
                 if unit == "%" { None } else { Some((INFINITY, "Set to infinity")) });
-            if out.suffix_clicked { app.project.scope().settings.insert("navbar.width".into(), "inf".into()); }
-            num(app, ui, 1, y2, "navbar.radius", "Border Radius");
-            num(app, ui, 2, y2, "navbar.elevation", "Elevation");
-            num(app, ui, 3, y2, "navbar.button_radius", "Button Border Radius");
+            if out.suffix_clicked { setting::navbar::WIDTH.set(app.project.scope(), "inf"); }
+            num(app, ui, 1, y2, &setting::navbar::RADIUS, "Border Radius");
+            num(app, ui, 2, y2, &setting::navbar::ELEVATION, "Elevation");
+            num(app, ui, 3, y2, &setting::navbar::BUTTON_RADIUS, "Button Border Radius");
             let y4 = y2 + 88.0;
-            edges(app, ui, col(0), y4, "navbar.button_margin", "Nav Button Margin", false);
-            edges(app, ui, col(1), y4, "navbar.button_padding", "Nav Button Padding", true);
+            edges(app, ui, col(0), y4, &setting::navbar::BUTTON_MARGIN, "Nav Button Margin", false);
+            edges(app, ui, col(1), y4, &setting::navbar::BUTTON_PADDING, "Nav Button Padding", true);
             bottom = y4 + 150.0;
         }
     }
@@ -790,28 +788,28 @@ fn styling(app: &mut FlowApp, ui: &mut Ui) {
 
 /// A « Nav Button … » block: the truncated name on two lines, Independent Padding, the spacing token and Reset, and
 /// the T / L / R / B box whose sides are typed in place.
-fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &str, name: &str, with_tip: bool) {
+fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &setting::Key, name: &str, with_tip: bool) {
     let l1 = text(ui, pos2(x, y - 6.0), Align2::LEFT_CENTER, "Nav", regular(BODY), MUTED);
     let l2 = text(ui, pos2(x, y + 11.0), Align2::LEFT_CENTER, "Button ...", regular(BODY), MUTED);
-    let lr = ui.interact(l1.union(l2), Id::new(("edges-label", key)), Sense::hover());
+    let lr = ui.interact(l1.union(l2), Id::new(("edges-label", key.name())), Sense::hover());
     if with_tip { tip(ui, &lr, TIP_PADDING); } else { let _ = name; }
-    let independent_id = Id::new(("edges-independent", key));
+    let independent_id = Id::new(("edges-independent", key.name()));
     let independent = ui.data(|d| d.get_temp::<bool>(independent_id).unwrap_or(true));
     // Independent / uniform sides: a two-cell toggle of glyphs.
     let track = Rect::from_min_size(pos2(x + 65.0, y - 10.0), vec2(79.0, 24.0));
     ui.painter().rect_filled(track, 5.0, TRACK);
     for (i, (ch, name)) in [(crate::app::LUCIDE_SCAN, "Independent Padding"), (crate::app::LUCIDE_SQUARE, "Uniform Padding")].into_iter().enumerate() {
         let cell = Rect::from_min_size(pos2(track.left() + 2.0 + 37.5 * i as f32, track.top() + 2.0), vec2(37.5, 20.0));
-        let r = ui.interact(cell, Id::new(("edges-mode", key, i)), Sense::click());
+        let r = ui.interact(cell, Id::new(("edges-mode", key.name(), i)), Sense::click());
         let on = (i == 0) == independent;
         if on { ui.painter().rect(cell, 4.0, PAGE, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
         glyph(ui, cell.center(), ch, 12.0, if on { BRIGHT } else { MUTED });
         tip(ui, &r, name);
         if r.clicked() { ui.data_mut(|d| d.insert_temp(independent_id, i == 0)); }
     }
-    icon_button(ui, pos2(x + 220.0, y + 2.0), '\u{e0f3}', Id::new(("edges-token", key)), "Set from spacing design token");
-    let reset = icon_button(ui, pos2(x + 248.0, y + 2.0), '\u{e148}', Id::new(("edges-reset", key)), "Reset Padding");
-    if reset.clicked() { app.project.scope().settings.remove(key); }
+    icon_button(ui, pos2(x + 220.0, y + 2.0), '\u{e0f3}', Id::new(("edges-token", key.name())), "Set from spacing design token");
+    let reset = icon_button(ui, pos2(x + 248.0, y + 2.0), '\u{e148}', Id::new(("edges-reset", key.name())), "Reset Padding");
+    if reset.clicked() { key.clear(app.project.scope()); }
     let bx = Rect::from_min_size(pos2(x, y + 26.0), vec2(FIELD_W, 129.0));
     ui.painter().rect(bx, 6.0, PAGE, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
     let mut v: [String; 4] = match sides(&app.project, key) { Some(s) => s.map(|x| if x == 0.0 { String::new() } else { crate::codegen::dart_f32(x) }), None => Default::default() };
@@ -820,7 +818,7 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &str, name: &str, 
     let spots = [(bx.left() + 40.0, bx.center().y, "L"), (bx.center().x, bx.top() + 33.0, "T"), (bx.right() - 40.0, bx.center().y, "R"), (bx.center().x, bx.bottom() - 32.0, "B")];
     for (i, (cx, cy, letter)) in spots.into_iter().enumerate() {
         let r = Rect::from_center_size(pos2(cx, cy), vec2(34.0, 18.0));
-        let eid = Id::new(("edges-edit", key, i));
+        let eid = Id::new(("edges-edit", key.name(), i));
         let focused = ui.memory(|m| m.has_focus(eid));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let resp = child.add_sized(r.size(), egui::TextEdit::singleline(&mut v[i]).id(eid).frame(false).font(regular(12.0)).text_color(BRIGHT)
@@ -838,15 +836,15 @@ fn edges(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32, key: &str, name: &str, 
     }
     if v != before {
         let all_empty = v.iter().all(|s| s.trim().is_empty());
-        if all_empty { app.project.scope().settings.remove(key); }
-        else { app.project.scope().settings.insert(key.into(), [&v[0], &v[1], &v[2], &v[3]].iter().map(|s| if s.trim().is_empty() { "0".to_string() } else { s.to_string() }).collect::<Vec<_>>().join(",")); }
+        if all_empty { key.clear(app.project.scope()); }
+        else { key.set(app.project.scope(), [&v[0], &v[1], &v[2], &v[3]].iter().map(|s| if s.trim().is_empty() { "0".to_string() } else { s.to_string() }).collect::<Vec<_>>().join(",")); }
     }
 }
 
 /// Nav Button Alignment: six buttons in a track (Start by default).
 fn alignment(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32) {
     text(ui, pos2(x, y - 6.0), Align2::LEFT_CENTER, "Nav Button Alignment", regular(BODY), MUTED);
-    let current = get(&app.project, "navbar.alignment", "Start");
+    let current = setting::navbar::ALIGNMENT.get(&app.project);
     let track = Rect::from_min_size(pos2(x, y + 7.0), vec2(360.0, 30.0));
     ui.painter().rect_filled(track, 6.0, TRACK);
     const GLYPHS: [char; 6] = ['\u{e276}', '\u{e270}', '\u{e272}', '\u{e27a}', '\u{e278}', '\u{e27c}'];
@@ -857,7 +855,7 @@ fn alignment(app: &mut FlowApp, ui: &mut Ui, x: f32, y: f32) {
         if on { ui.painter().rect(cell, 5.0, PAGE, Stroke::new(1.0, Color32::from_rgb(0x1C, 0x1F, 0x24)), StrokeKind::Inside); }
         glyph(ui, cell.center(), GLYPHS[i], 13.0, if on { BRIGHT } else { MUTED });
         tip(ui, &r, tooltip);
-        if r.clicked() { app.project.scope().settings.insert("navbar.alignment".into(), name.to_string()); }
+        if r.clicked() { setting::navbar::ALIGNMENT.set(app.project.scope(), name.to_string()); }
     }
 }
 
@@ -872,10 +870,10 @@ fn app_bar(app: &mut FlowApp, ui: &mut Ui) {
     glyph(ui, i.center(), INFO, 12.0, MUTED);
     let ir = ui.interact(i, Id::new("add-app-bar-info"), Sense::hover());
     tip(ui, &ir, TIP_ADD_APP_BAR);
-    let on = get(&app.project, "appbar.show", "true") == "true";
-    if switch(ui, Id::new("add-app-bar"), pos2(l.right() + 55.0, r.center().y), on) { app.project.scope().settings.insert("appbar.show".into(), (!on).to_string()); }
+    let on = setting::appbar::SHOW.on(&app.project);
+    if switch(ui, Id::new("add-app-bar"), pos2(l.right() + 55.0, r.center().y), on) { setting::appbar::SHOW.set(app.project.scope(), !on); }
     let mut v = app_bar_visibility(&app.project);
-    if visibility_row(ui, "app", left + 284.0, r.center().y, &mut v) { app.project.scope().settings.insert("appbar.visibility".into(), serde_json::to_string(&v).unwrap()); }
+    if visibility_row(ui, "app", left + 284.0, r.center().y, &mut v) { setting::appbar::VISIBILITY.store(app.project.scope(), &v); }
     space(ui, ui.available_width(), 24.0);
     card(ui, "appbar-styling", "Styling", "The default type and styling for your App Bar. You can override it on any page in the UI builder.", |ui| app_bar_styling(app, ui));
 }
@@ -897,27 +895,27 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
         let tall = i == 1;
         let r = Rect::from_min_size(pos2(col(i), top + 22.0), vec2(FIELD_W, if tall { 107.0 } else { 80.0 }));
         if type_card(ui, &app.project, r, name, *name == current) {
-            app.project.scope().settings.insert("appbar.type".into(), name.to_string());
-            app.project.scope().settings.insert("appbar.center_title".into(), (i == 2).to_string());
+            setting::appbar::TYPE.set(app.project.scope(), name.to_string());
+            setting::appbar::CENTER_TITLE.set(app.project.scope(), i == 2);
         }
     }
     let y = top + 170.0;
     caps(ui, left, y, "STYLE");
     // Height (PX / %), Elevation, Background Color.
     text(ui, pos2(col(0), y + 32.0), Align2::LEFT_CENTER, "Height", regular(BODY), MUTED);
-    let unit = get(&app.project, "appbar.height_unit", "PX");
+    let unit = setting::appbar::HEIGHT_UNIT.get(&app.project);
     let toggle = Rect::from_min_size(pos2(col(0) + FIELD_W - 47.0, y + 23.0), vec2(47.0, 18.0));
     if let Some(u) = segmented(ui, Id::new("appbar-height-unit"), toggle, &["PX", "%"], if unit == "%" { 1 } else { 0 }, bold(10.0)) {
-        app.project.scope().settings.insert("appbar.height_unit".into(), if u == 1 { "%".into() } else { "PX".into() });
+        setting::appbar::HEIGHT_UNIT.set(app.project.scope(), if u == 1 { "%" } else { "PX" });
     }
-    let unit = get(&app.project, "appbar.height_unit", "PX");
-    let key = if unit == "%" { "appbar.height_pct" } else { "appbar.height" };
+    let unit = setting::appbar::HEIGHT_UNIT.get(&app.project);
+    let key = if unit == "%" { setting::appbar::HEIGHT_PCT } else { setting::appbar::HEIGHT.key().clone() };
     let dec = Digits { decimal: true, max_digits: 18 };
-    number_field(ui, app.project.scope(), key, Rect::from_min_size(pos2(col(0), y + 42.0), vec2(FIELD_W, 32.0)), dec, "", None);
+    number_field(ui, app.project.scope(), &key, Rect::from_min_size(pos2(col(0), y + 42.0), vec2(FIELD_W, 32.0)), dec, "", None);
     text(ui, pos2(col(1), y + 32.0), Align2::LEFT_CENTER, "Elevation", regular(BODY), MUTED);
-    default_number(app, ui, "appbar.elevation", "2.0", Rect::from_min_size(pos2(col(1), y + 42.0), vec2(FIELD_W, 32.0)));
+    default_number(app, ui, &setting::appbar::ELEVATION, "2.0", Rect::from_min_size(pos2(col(1), y + 42.0), vec2(FIELD_W, 32.0)));
     text(ui, pos2(col(2), y + 32.0), Align2::LEFT_CENTER, "Background Color", regular(BODY), MUTED);
-    color_field_at(app, ui, "appbar.background", Rect::from_min_size(pos2(col(2), y + 42.0), vec2(FIELD_W, 32.0)), "Primary", "Unset", false, col(2) - 7.0);
+    color_field_at(app, ui, &setting::appbar::BACKGROUND, Rect::from_min_size(pos2(col(2), y + 42.0), vec2(FIELD_W, 32.0)), "Primary", "Unset", false, col(2) - 7.0);
     let y = y + 117.0;
     caps(ui, left, y, "ICON");
     text(ui, pos2(col(0), y + 30.0), Align2::LEFT_CENTER, "Default Icon", regular(BODY), MUTED);
@@ -925,20 +923,20 @@ fn app_bar_styling(app: &mut FlowApp, ui: &mut Ui) {
     let before = icon.clone();
     let custom = crate::icon_picker::custom_icons(&app.project);
     icon_field(ui, Id::new("appbar-back-icon"), Rect::from_min_size(pos2(col(0), y + 43.0), vec2(FIELD_W, 32.0)), &mut icon, &custom);
-    if icon != before { app.project.scope().settings.insert("appbar.back_icon".into(), icon); }
+    if icon != before { setting::appbar::BACK_ICON.set(app.project.scope(), icon); }
     text(ui, pos2(col(1), y + 30.0), Align2::LEFT_CENTER, "Icon Size", regular(BODY), MUTED);
-    default_number(app, ui, "appbar.icon_size", "30.0", Rect::from_min_size(pos2(col(1), y + 43.0), vec2(FIELD_W, 32.0)));
+    default_number(app, ui, &setting::appbar::ICON_SIZE, "30.0", Rect::from_min_size(pos2(col(1), y + 43.0), vec2(FIELD_W, 32.0)));
     text(ui, pos2(col(2), y + 30.0), Align2::LEFT_CENTER, "Icon Color", regular(BODY), MUTED);
-    color_field_at(app, ui, "appbar.icon_color", Rect::from_min_size(pos2(col(2), y + 43.0), vec2(FIELD_W, 32.0)), "#FFFFFFFF", "Unset", false, col(2) - 7.0);
+    color_field_at(app, ui, &setting::appbar::ICON_COLOR, Rect::from_min_size(pos2(col(2), y + 43.0), vec2(FIELD_W, 32.0)), "#FFFFFFFF", "Unset", false, col(2) - 7.0);
     let y = y + 117.0;
     caps(ui, left, y, "TEXT");
     let custom_style = text_style(&app.project) == "Custom";
     text(ui, pos2(col(0), y + 30.0), Align2::LEFT_CENTER, "Font Family", regular(BODY), MUTED);
     font_field(app, ui, Rect::from_min_size(pos2(col(0), y + 43.0), vec2(FIELD_W, 32.0)), if custom_style { "" } else { "Primary Family" });
     text(ui, pos2(col(1), y + 30.0), Align2::LEFT_CENTER, "Font Size", regular(BODY), MUTED);
-    default_number(app, ui, "appbar.title_size", if custom_style { "" } else { "22.0" }, Rect::from_min_size(pos2(col(1), y + 43.0), vec2(FIELD_W, 32.0)));
+    default_number(app, ui, &setting::appbar::TITLE_SIZE, if custom_style { "" } else { "22.0" }, Rect::from_min_size(pos2(col(1), y + 43.0), vec2(FIELD_W, 32.0)));
     text(ui, pos2(col(2), y + 30.0), Align2::LEFT_CENTER, "Text Color", regular(BODY), MUTED);
-    color_field_at(app, ui, "appbar.title_color", Rect::from_min_size(pos2(col(2), y + 43.0), vec2(FIELD_W, 32.0)), if custom_style { "" } else { "#FFFFFFFF" }, "Unset", false, col(2) - 7.0);
+    color_field_at(app, ui, &setting::appbar::TITLE_COLOR, Rect::from_min_size(pos2(col(2), y + 43.0), vec2(FIELD_W, 32.0)), if custom_style { "" } else { "#FFFFFFFF" }, "Unset", false, col(2) - 7.0);
     text(ui, pos2(col(3), y + 30.0), Align2::LEFT_CENTER, "Theme Text Style", regular(BODY), MUTED);
     style_field(app, ui, Rect::from_min_size(pos2(col(3), y + 43.0), vec2(FIELD_W, 32.0)));
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(left + 10.0, y + 75.0)), Sense::hover());
@@ -951,23 +949,23 @@ const POPULAR_FONTS: [&str; 24] = ["Roboto", "Open Sans", "Noto Sans JP", "Lato"
 
 /// The project's custom fonts (Theme › Custom fonts): family names.
 pub fn custom_fonts(p: &Project) -> Vec<String> {
-    let map: std::collections::BTreeMap<String, Vec<String>> = serde_json::from_str(&get(p, "theme.text_fonts", "{}")).unwrap_or_default();
+    let map: std::collections::BTreeMap<String, Vec<String>> = setting::theme::TEXT_FONTS.load(p);
     let mut out: Vec<String> = map.into_keys().collect();
-    for row in crate::settings::rows(p, "theme.custom_fonts") { if let Some(f) = row.first().filter(|f| !f.trim().is_empty() && !out.contains(f)) { out.push(f.clone()); } }
+    for row in setting::theme::CUSTOM_FONTS.rows(p) { if let Some(f) = row.first().filter(|f| !f.trim().is_empty() && !out.contains(f)) { out.push(f.clone()); } }
     out
 }
 
 /// Font Family: « Primary Family », « Secondary Family » or a font; a click opens the Google / Custom pop-up.
 fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
     let id = Id::new("appbar-font-family");
-    let value = get(&app.project, "appbar.font_family", default);
+    let value = setting::appbar::FONT_FAMILY.or(&app.project, default);
     let resp = ui.interact(r, id, Sense::click());
     let open = ui.data(|d| d.get_temp::<bool>(id.with("open")).unwrap_or(false));
     frame(ui, r, false, resp.hovered() || open);
     text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if value.is_empty() { "Unset" } else { &value }, regular(BODY), if value.is_empty() { MUTED } else { BRIGHT });
     glyph(ui, pos2(r.right() - 16.0, r.center().y), CHEVRON_DOWN, 13.0, MUTED);
     let custom = custom_fonts(&app.project);
-    if let Some(f) = font_popup_with(ui, id, r, resp.clicked(), &value, &app.project.theme, &custom, false) { app.project.scope().settings.insert("appbar.font_family".into(), f); }
+    if let Some(f) = font_popup_with(ui, id, r, resp.clicked(), &value, &app.project.theme, &custom, false) { setting::appbar::FONT_FAMILY.set(app.project.scope(), f); }
     let dialog_id = Id::new("add-custom-font");
     if ui.data(|d| d.get_temp::<bool>(dialog_id).unwrap_or(false)) && !custom_font_dialog(app, ui) { ui.data_mut(|d| d.remove::<bool>(dialog_id)); }
 }
@@ -1129,12 +1127,12 @@ fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
     });
     if add {
         // The theme's custom fonts (the canvas writes with « theme.text_fonts »: regular, then bold).
-        let mut map: std::collections::BTreeMap<String, Vec<String>> = serde_json::from_str(&get(&app.project, "theme.text_fonts", "{}")).unwrap_or_default();
+        let mut map: std::collections::BTreeMap<String, Vec<String>> = setting::theme::TEXT_FONTS.load(&app.project);
         map.insert(name.trim().to_string(), files.clone());
-        app.project.scope().settings.insert("theme.text_fonts".into(), serde_json::to_string(&map).unwrap());
-        let mut rows = crate::settings::rows(&app.project, "theme.custom_fonts");
+        setting::theme::TEXT_FONTS.store(app.project.scope(), &map);
+        let mut rows = setting::theme::CUSTOM_FONTS.rows(&app.project);
         for f in &files { rows.push(vec![name.trim().to_string(), f.clone()]); }
-        crate::settings::set_rows(app.project.scope(), "theme.custom_fonts", &rows);
+        setting::theme::CUSTOM_FONTS.set_rows(app.project.scope(), &rows);
         for f in &files { if !app.project.assets.contains(f) { app.project.scope().assets.push(f.clone()); } }
     }
     if keep && !add { ui.data_mut(|d| { d.insert_temp(id.with("name"), name); d.insert_temp(id.with("files"), files); }); }
@@ -1143,13 +1141,12 @@ fn custom_font_dialog(app: &mut FlowApp, ui: &mut Ui) -> bool {
 }
 
 /// A number setting whose empty value shows its default (« 2.0 »): typing replaces it, emptying keeps it empty.
-fn default_number(app: &mut FlowApp, ui: &mut Ui, key: &str, default: &str, r: Rect) {
-    // The default shows in the field without being written to the project until it is changed.
-    let had = app.project.settings.contains_key(key);
-    if !had && !default.is_empty() { app.project.scope().settings.insert(key.into(), default.into()); }
+fn default_number(app: &mut FlowApp, ui: &mut Ui, key: &setting::Key, default: &str, r: Rect) {
+    let had = key.is_set(&app.project);
+    if !had && !default.is_empty() { key.set(app.project.scope(), default); }
     let out = number_field(ui, app.project.scope(), key, r, Digits { decimal: true, max_digits: 18 }, "", None);
-    if !had && !out.changed && !out.response.has_focus() && ui.data(|d| d.get_temp::<bool>(Id::new(("ff_number", key)).with("was")).is_none()) {
-        app.project.scope().settings.remove(key);
+    if !had && !out.changed && !out.response.has_focus() && ui.data(|d| d.get_temp::<bool>(Id::new(("ff_number", key.name())).with("was")).is_none()) {
+        key.clear(app.project.scope());
     }
 }
 
@@ -1203,15 +1200,17 @@ fn style_field(app: &mut FlowApp, ui: &mut Ui, r: Rect) {
         let p = app.project.scope();
         if name == "Custom" {
             // Custom: the style's family, size and colour are unset.
-            for k in ["appbar.font_family", "appbar.title_size", "appbar.title_color"] { p.settings.insert(k.into(), String::new()); }
+            setting::appbar::FONT_FAMILY.set(p, "");
+            setting::appbar::TITLE_SIZE.set(p, "");
+            setting::appbar::TITLE_COLOR.set(p, "");
         } else {
             let size = p.theme.styles.iter().find(|s| s.name == name).map(|s| s.size).unwrap_or(22.0);
             let family = if p.theme.styles.iter().find(|s| s.name == name).is_some_and(|s| s.heading_font) { "Primary Family" } else { "Secondary Family" };
-            p.settings.insert("appbar.font_family".into(), family.into());
-            p.settings.insert("appbar.title_size".into(), crate::codegen::dart_f32(size));
-            p.settings.insert("appbar.title_color".into(), "Primary Text".into());
+            setting::appbar::FONT_FAMILY.set(p, family);
+            setting::appbar::TITLE_SIZE.set(p, crate::codegen::dart_f32(size));
+            setting::appbar::TITLE_COLOR.set(p, "Primary Text");
         }
-        p.settings.insert("appbar.text_style".into(), name);
+        setting::appbar::TEXT_STYLE.set(p, name);
     }
 }
 
@@ -1222,9 +1221,9 @@ fn type_card(ui: &mut Ui, p: &Project, r: Rect, name: &str, selected: bool) -> b
     painter.rect(r, 8.0, PAGE, Stroke::new(1.0, if selected { Color32::from_rgb(0xAD, 0xA5, 0xFB) } else if resp.hovered() { FIELD_BORDER } else { CARD_BORDER }), StrokeKind::Inside);
     text(ui, pos2(r.left() + 11.0, r.top() + 20.0), Align2::LEFT_CENTER, name, regular(12.5), if selected { BRIGHT } else { MUTED });
     if selected { glyph(ui, pos2(r.right() - 17.0, r.top() + 19.0), CHECK, 14.0, MUTED); }
-    let fill = color_of(p, &get(p, "appbar.background", "Primary")).unwrap_or(ACCENT);
-    let fg = color_of(p, &get(p, "appbar.title_color", "#FFFFFFFF")).unwrap_or(Color32::WHITE);
-    let icon_c = color_of(p, &get(p, "appbar.icon_color", "#FFFFFFFF")).unwrap_or(Color32::WHITE);
+    let fill = color_of(p, &setting::appbar::BACKGROUND.or(p, "Primary")).unwrap_or(ACCENT);
+    let fg = color_of(p, &setting::appbar::TITLE_COLOR.or(p, "#FFFFFFFF")).unwrap_or(Color32::WHITE);
+    let icon_c = color_of(p, &setting::appbar::ICON_COLOR.or(p, "#FFFFFFFF")).unwrap_or(Color32::WHITE);
     let tall = name == APP_BAR_TYPES[1];
     let bar = Rect::from_min_max(pos2(r.left() + 12.0, r.top() + 33.0), pos2(r.right() - 11.0, r.bottom() - 11.0));
     painter.rect_filled(bar, 3.0, fill);
@@ -1271,10 +1270,11 @@ mod tests {
     #[test]
     fn button_sides_read_one_value_or_four() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        assert_eq!(sides(&p, "navbar.button_margin"), None);
-        p.settings.insert("navbar.button_margin".into(), "4".into());
-        assert_eq!(sides(&p, "navbar.button_margin"), Some([4.0; 4]));
-        p.settings.insert("navbar.button_margin".into(), "1,2,3,4".into());
-        assert_eq!(sides(&p, "navbar.button_margin"), Some([1.0, 2.0, 3.0, 4.0]));
+        let key = setting::navbar::BUTTON_MARGIN;
+        assert_eq!(sides(&p, &key), None);
+        key.set(&mut p, "4");
+        assert_eq!(sides(&p, &key), Some([4.0; 4]));
+        key.set(&mut p, "1,2,3,4");
+        assert_eq!(sides(&p, &key), Some([1.0, 2.0, 3.0, 4.0]));
     }
 }

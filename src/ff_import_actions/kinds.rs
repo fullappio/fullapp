@@ -11,7 +11,7 @@ fn path_key(v: Option<&Value>) -> Option<String> {
     text_of(v, "key").filter(|k| !k.is_empty())
 }
 
-/// FlutterFlow's permission types as the catalogue names them (`project_settings::PERMISSION_NAMES`).
+/// FlutterFlow's permission types as the catalogue names them (`crate::permission::PERMISSION_NAMES`).
 fn permission(kind: &str) -> &'static str {
     match kind {
         "CAMERA" => "Camera", "MICROPHONE" => "Microphone", "PHOTO_LIBRARY" | "PHOTOS" => "Photo Library", "LOCATION" => "Location",

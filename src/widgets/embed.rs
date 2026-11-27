@@ -9,7 +9,7 @@
 //! FlutterFlow service but Google's SDK in the app. Its settings: the widget's iOS / Android Ad Unit ID (the original's
 //! panel rows), Settings › AdMob's Show Test Ads (`admob.test_ads`: Google's test banner, the unit IDs may then stay
 //! empty), the app keys (`admob.android_app`, `admob.ios_app`: AndroidManifest.xml's APPLICATION_ID and Info.plist's
-//! GADApplicationIdentifier, project_settings::patch_admob) and the request configuration (`admob.child_directed`,
+//! GADApplicationIdentifier, admob_page::patch_admob) and the request configuration (`admob.child_directed`,
 //! `admob.under_age`, `admob.content_rating`: main.dart's `adMobInitialize`, which also calls
 //! `MobileAds.instance.initialize()`). Nothing loads on the web or a desktop (the box of the banner's size stays
 //! empty). Without an app key, or without a unit ID while test ads are off, the widget has an error (`ad_rules`).
@@ -115,15 +115,15 @@ fn ad_unit<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
 
 /// Whether the project shows Google's test ads (Settings › AdMob › Show Test Ads, on until set).
 fn test_ads(p: &Project) -> bool {
-    crate::settings::get(p, "admob.test_ads", "true") == "true"
+    crate::project_setting::admob::TEST_ADS.on(p)
 }
 
 /// The original's AdBanner errors: no AdMob app key ("AdMob banner requires either an iOS or Android AdMob app key…",
 /// the original's message; AdMob off counts as none), and, while test ads are off, a platform with an app key but no
 /// ad unit ID (the banner couldn't load there).
 fn ad_rules(p: &Project, n: &Node) -> Vec<(u8, String)> {
-    let key = |k: &str| crate::settings::get(p, "admob.enabled", "false") == "true" && !crate::settings::get(p, k, "").trim().is_empty();
-    let (android, ios) = (key("admob.android_app"), key("admob.ios_app"));
+    let key = |k: &crate::project_setting::Key| crate::project_setting::admob::ENABLED.on(p) && !k.is_blank(p);
+    let (android, ios) = (key(&crate::project_setting::admob::ANDROID_APP), key(&crate::project_setting::admob::IOS_APP));
     if !android && !ios {
         return vec![(2, "AdMob Config: AdMob banner requires either an iOS or Android AdMob app key. Please navigate to the AdMob settings in App Settings to configure your app keys, or remove the AdBanner widget from your project.".into())];
     }
@@ -152,20 +152,19 @@ pub fn admob_initialize(project: &Project) -> Option<String> {
     if !uses_ad_banner(project) {
         return None;
     }
-    let on = |k: &str| crate::settings::get(project, k, "false") == "true";
     let mut args = vec![];
-    if on("admob.child_directed") {
+    if crate::project_setting::admob::CHILD_DIRECTED.on(project) {
         args.push("childDirected: true".to_string());
     }
-    if on("admob.under_age") {
+    if crate::project_setting::admob::UNDER_AGE.on(project) {
         args.push("underAgeOfConsent: true".to_string());
     }
-    let rating = crate::settings::get(project, "admob.content_rating", "");
+    let rating = crate::project_setting::admob::CONTENT_RATING.get(project);
     if matches!(rating.as_str(), "G" | "PG" | "T" | "MA") {
         args.push(format!("maxAdContentRating: '{rating}'"));
     }
     // Settings › AdMob › Show GDPR Consent Dialog at App Launch.
-    if on("admob.consent_at_launch") {
+    if crate::project_setting::admob::CONSENT_AT_LAUNCH.on(project) {
         args.push("showConsentAtLaunch: true".to_string());
     }
     Some(format!("{ad_mob_initialize}({})", args.join(", "), ad_mob_initialize = n.ad_mob_initialize))
@@ -287,8 +286,8 @@ mod tests {
     /// banner was a stand-in box, the ad « hors ligne »).
     fn admob_project() -> (Project, u64) {
         let mut p = Project::blank("Ads");
-        for (key, value) in [("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-9~1"), ("admob.ios_app", "ca-app-pub-9~2")] {
-            p.settings.insert(key.into(), value.into());
+        for (key, value) in [(crate::project_setting::admob::ENABLED.key(), "true"), (&crate::project_setting::admob::ANDROID_APP, "ca-app-pub-9~1"), (&crate::project_setting::admob::IOS_APP, "ca-app-pub-9~2")] {
+            key.set(&mut p, value);
         }
         let mut ad = Node::new(Kind::AdBanner);
         crate::widgets::palette_defaults(&mut ad);
@@ -313,8 +312,8 @@ mod tests {
         let main = crate::codegen::main_file(&p).text;
         assert!(main.contains("import 'core/widgets.dart' show adMobInitialize;\n") && main.contains("  WidgetsFlutterBinding.ensureInitialized();\n  adMobInitialize();\n"), "{main}");
         // Test ads off: the widget's own units; the request configuration of the settings.
-        for (key, value) in [("admob.test_ads", "false"), ("admob.child_directed", "true"), ("admob.content_rating", "PG")] {
-            p.settings.insert(key.into(), value.into());
+        for (key, value) in [(crate::project_setting::admob::TEST_ADS.key(), "false"), (crate::project_setting::admob::CHILD_DIRECTED.key(), "true"), (&crate::project_setting::admob::CONTENT_RATING, "PG")] {
+            key.set(&mut p, value);
         }
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("showsTestAd: false, androidAdUnitID: 'ca-app-pub-9/10'),"));
         assert!(crate::codegen::main_file(&p).text.contains("  adMobInitialize(childDirected: true, maxAdContentRating: 'PG');\n"));
@@ -330,11 +329,11 @@ mod tests {
         let (mut p, id) = admob_project();
         let rules = |p: &Project| super::ad_rules(p, p.pages[0].root.find(id).unwrap());
         assert!(rules(&p).is_empty());
-        p.settings.insert("admob.test_ads".into(), "false".into());
+        crate::project_setting::admob::TEST_ADS.set(&mut p, false);
         assert_eq!(rules(&p), vec![(2, "AdBanner needs an iOS Ad Unit ID while Show Test Ads is off (Settings › AdMob).".to_string())]);
-        p.settings.insert("admob.ios_app".into(), String::new());
+        crate::project_setting::admob::IOS_APP.set(&mut p, String::new());
         assert!(rules(&p).is_empty());
-        p.settings.insert("admob.android_app".into(), " ".into());
+        crate::project_setting::admob::ANDROID_APP.set(&mut p, " ");
         let got = rules(&p);
         assert_eq!(got.len(), 1);
         assert!(got[0].1.starts_with("AdMob Config: AdMob banner requires either an iOS or Android AdMob app key."), "{got:?}");
@@ -352,8 +351,8 @@ mod tests {
             std::fs::write(dir.join(path), crate::file_editor::template(&p, path)).unwrap();
         }
         let read = |path: &str| std::fs::read_to_string(dir.join(path)).unwrap();
-        assert_eq!(crate::project_settings::patch_admob(&p, &dir).len(), 2);
-        assert!(crate::project_settings::patch_admob(&p, &dir).is_empty());
+        assert_eq!(crate::admob_page::patch_admob(&p, &dir).len(), 2);
+        assert!(crate::admob_page::patch_admob(&p, &dir).is_empty());
         let manifest = read("android/app/src/main/AndroidManifest.xml");
         assert_eq!(manifest.matches("<meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-9~1\" />").count(), 1, "{manifest}");
         assert!(manifest.find("APPLICATION_ID").unwrap() < manifest.find("</application>").unwrap());
@@ -361,7 +360,7 @@ mod tests {
         let plist = read("ios/Runner/Info.plist");
         assert_eq!(plist.matches("<key>GADApplicationIdentifier</key>\n\t<string>ca-app-pub-9~2</string>").count(), 1, "{plist}");
         p.pages[0].root.children.clear();
-        assert_eq!(crate::project_settings::patch_admob(&p, &dir).len(), 2);
+        assert_eq!(crate::admob_page::patch_admob(&p, &dir).len(), 2);
         assert!(!read("android/app/src/main/AndroidManifest.xml").contains("AdMob") && !read("ios/Runner/Info.plist").contains("GADApplicationIdentifier"));
         let _ = std::fs::remove_dir_all(&dir);
     }

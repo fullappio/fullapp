@@ -461,7 +461,7 @@ fn seed_panel(project: &mut crate::model::Project, panel: Option<&str>) {
     ];
     project.enums.clear();
     project.schema_folders.clear();
-    project.settings.insert("datatype.Appointment.description".into(), "Struct Appointment".into());
+    crate::project_setting::datatype::description("Appointment").set(project, "Struct Appointment");
     let mut appointments = Variable::new("appointments", VarType::DataType, "");
     appointments.is_list = true;
     appointments.persisted = true;
@@ -897,11 +897,11 @@ mod tests {
         let mut player = start(&s, &dir).unwrap();
         for step in &s.steps { player.play(step).unwrap(); }
         player.idle(60).unwrap();
-        assert_eq!(player.app.project.settings.get("routing.override_transition").map(String::as_str), Some("true"));
+        assert_eq!(crate::project_setting::routing::OVERRIDE_TRANSITION.raw(&player.app.project).map(String::as_str), Some("true"));
         player.play(&parse_step(&serde_json::json!({"key": "Cmd+Z"})).unwrap()).unwrap();
-        assert_ne!(player.app.project.settings.get("routing.override_transition").map(String::as_str), Some("true"), "Cmd+Z undoes the switch");
+        assert_ne!(crate::project_setting::routing::OVERRIDE_TRANSITION.raw(&player.app.project).map(String::as_str), Some("true"), "Cmd+Z undoes the switch");
         player.play(&parse_step(&serde_json::json!({"key": "Cmd+Shift+Z"})).unwrap()).unwrap();
-        assert_eq!(player.app.project.settings.get("routing.override_transition").map(String::as_str), Some("true"), "Cmd+Shift+Z redoes it");
+        assert_eq!(crate::project_setting::routing::OVERRIDE_TRANSITION.raw(&player.app.project).map(String::as_str), Some("true"), "Cmd+Shift+Z redoes it");
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -1,10 +1,11 @@
 //! `lib/main.dart`: the app, its routes, theme mode, localisation and navigation bar.
 
 use super::*;
+use crate::project_setting as setting;
 
 /// App Details "Enable Text Selection" (projectHasAppWideTextSelection 0x41d0a4).
 pub fn app_text_selection(project: &Project) -> bool {
-    crate::settings::get(project, "app.text_selection", "false") == "true"
+    setting::app::TEXT_SELECTION.on(project)
 }
 
 pub fn main_file(project: &Project) -> CodeFile {
@@ -16,11 +17,11 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("import '{}';\n", n.page_path(&p.name)));
     }
     // The Custom Nav Bar Component the nav bar shows.
-    if let Some(component) = crate::general_settings::nav_bar_component(project) {
+    if let Some(component) = crate::nav_bar_component::nav_bar_component(project) {
         t.push_str(&format!("import '{}';\n", n.component_path(&component.name)));
     }
     t.push_str(&format!("import 'package:flutter_localizations/flutter_localizations.dart';\nimport '{}';\n", n.support("internationalization.dart")));
-    if crate::settings::get(project,"supabase.enabled","false")=="true" {t.push_str("import 'backend/supabase/supabase.dart';\n");}
+    if setting::supabase::ENABLED.on(project) {t.push_str("import 'backend/supabase/supabase.dart';\n");}
     let initial_name = project.page(project.initial_page).or(project.pages.first()).map(|p| p.name.as_str()).unwrap_or("HomePage");
     let initial = n.page_class(initial_name);
     let initial_name = pascal(initial_name);
@@ -44,7 +45,7 @@ pub fn main_file(project: &Project) -> CodeFile {
         t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
             .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(&users)));
     }
-    if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace(&init_localizations,&format!("  await SupaFlow.initialize();\n{init_localizations}"));}
+    if setting::supabase::ENABLED.on(project) {t=t.replace(&init_localizations,&format!("  await SupaFlow.initialize();\n{init_localizations}"));}
     // INTEGRATIONS: what each needs at launch (SQLiteManager.initialize(), …), after the binding.
     for (import, call) in crate::integrations::main_init(project) {
         t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{import}\n"), 1);
@@ -63,7 +64,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     let clamp = crate::app_details::text_scale_clamp(project);
     if crate::action_exports::uses_text_scale(project) {
         t = t.replace("import 'app_state.dart';\n", &format!("import 'app_state.dart';\nimport '{}';\n", n.support("action_utils.dart")));
-        if crate::settings::get(project, "display.persist_text_scale", "false") == "true" {
+        if setting::display::PERSIST_TEXT_SCALE.on(project) {
             t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", "  WidgetsFlutterBinding.ensureInitialized();\n  await initializeTextScaleFactor();\n", 1);
         }
         match &clamp {
@@ -74,12 +75,12 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: MediaQuery.of(context).textScaler{clamp}), child: child!),\n"));
     }
     // Enable Route Observers: the route observer and the custom navigator observers the custom code declares.
-    let observers = crate::settings::get(project, "routing.observers", "false") == "true";
+    let observers = setting::routing::OBSERVERS.on(project);
     if observers {
         t = t.replace(&n.apply("navigatorObservers: [«route_observer»],"), "navigatorObservers: appNavigatorObservers,");
     }
     // Settings › Google Analytics › On Page Load: a screen_view for each page shown, from the navigator.
-    if crate::analytics_page::exported(project) && crate::settings::get(project, "ga.page_view", "false") == "true" {
+    if crate::analytics_page::exported(project) && setting::ga::PAGE_VIEW.on(project) {
         t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:flutter/material.dart';\nimport 'package:firebase_analytics/firebase_analytics.dart';\n", 1);
         t = t.replace(&n.apply("navigatorObservers: [«route_observer»],"), &n.apply("navigatorObservers: [«route_observer», FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance)],"));
         t = t.replace("navigatorObservers: appNavigatorObservers,", "navigatorObservers: [...appNavigatorObservers, FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance)],");
@@ -92,7 +93,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     // App Details' default transition (Override Default Transition); the app opens on the route asked (a deep link's
     // page, else the entry page), over the entry page when « Pages Are Subroutes of Root Page » is on.
     let transition = crate::app_details::default_transition_dart(project);
-    let root_behind = crate::settings::get(project, "routing.subroutes_root", "false") == "true";
+    let root_behind = setting::routing::SUBROUTES_ROOT.on(project);
     t.push_str(&format!("      initialRoute: {initial}.routeName,\n      onGenerateRoute: (settings) => pageRoute(settings, routes{}),\n      onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: {initial}.routeName{}{}),\n",
         transition.as_ref().map(|t| format!(", {t}")).unwrap_or_default(),
         if root_behind { ", rootBehind: true" } else { "" },
@@ -166,25 +167,25 @@ pub fn main_file(project: &Project) -> CodeFile {
             t.push_str(&format!("      '{}': {}(),\n", pascal(&p.name), n.page_class(&p.name)));
         }
         // A custom nav bar component floats over the page body (extendBody).
-        let extend = if crate::general_settings::nav_bar_component(project).is_some() { "\n      extendBody: true," } else { "" };
+        let extend = if crate::nav_bar_component::nav_bar_component(project).is_some() { "\n      extendBody: true," } else { "" };
         t.push_str(&format!("    }};\n    return Scaffold(\n      resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,{extend}\n      body: tabs[_currentPageName],\n      bottomNavigationBar: "));
-        let bar = match crate::general_settings::nav_bar_component(project) {
+        let bar = match crate::nav_bar_component::nav_bar_component(project) {
             // The original's custom nav bar template: the component in a Container, given the
             // current tab's index and a bounds-checked callback that switches tabs.
             Some(component) => {
                 // CONTAINER STYLING: margin, padding, background and radius around the component.
-                let sides = |key: &str| crate::general_settings::nav_component_sides(project, key);
-                let background = crate::settings::get(project, "navbar.component_background", "");
-                let background = if background.trim().is_empty() { "null".to_string() } else { color(&ColorRef::Custom(crate::settings_visual::color(project, "navbar.component_background", "").to_srgba_unmultiplied())) };
-                let radius = crate::settings::get(project, "navbar.component_radius", "").trim().parse::<f32>().ok().filter(|r| r.is_finite() && *r > 0.0);
+                let sides = |key: &setting::Key| crate::nav_bar_component::nav_component_sides(project, key);
+                let background = setting::navbar::COMPONENT_BACKGROUND.get(project);
+                let background = if background.trim().is_empty() { "null".to_string() } else { color(&ColorRef::Custom(crate::settings_visual::color(project, &setting::navbar::COMPONENT_BACKGROUND, "").to_srgba_unmultiplied())) };
+                let radius = setting::navbar::COMPONENT_RADIUS.str(project).trim().parse::<f32>().ok().filter(|r| r.is_finite() && *r > 0.0);
                 let radius = radius.map(|r| format!(", borderRadius: BorderRadius.circular({r:.1})")).unwrap_or_default();
                 format!("Container(margin: {}, padding: {}, decoration: BoxDecoration(color: {background}{radius}), child: {}(selectedIndex: tabs.keys.toList().indexOf(_currentPageName), onItemTapped: (i) async {{ if (i < 0 || i >= tabs.length) return; safeSetState(() {{ _currentPageName = tabs.keys.toList()[i]; }}); }}))",
-                    edge(&sides("navbar.component_margin")), edge(&sides("navbar.component_padding")), n.component_class(&component.name))
+                    edge(&sides(&setting::navbar::COMPONENT_MARGIN)), edge(&sides(&setting::navbar::COMPONENT_PADDING)), n.component_class(&component.name))
             }
             None => navigation_bar_code(project, &nav),
         };
         // A bar that is always shown is written as is: `true ? bar : null` is dead code for the analyzer.
-        let shown = crate::general_settings::nav_visibility(project).dart();
+        let shown = crate::nav_bar_settings::nav_visibility(project).dart();
         if shown.trim() == "true" { t.push_str(&bar); } else { t.push_str(&format!("{shown} ? {bar} : null")); }
         t.push_str(",\n    );\n  }\n}\n");
     }
@@ -226,23 +227,23 @@ pub(crate) fn route_argument(v: &crate::model::Variable) -> String {
 
 pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {
     use crate::settings_visual::{color as c, number};
-    let dart_color = |key, default| color(&ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
-    let style = crate::settings::get(project, "navbar.style", "Flutter Default Nav Bar");
-    let labels = crate::settings::get(project, "navbar.labels", "false") == "true";
+    let dart_color = |key: &setting::Key, default: &str| color(&ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
+    let style = setting::navbar::STYLE.get(project);
+    let labels = setting::navbar::LABELS.on(project);
     let floating = matches!(style.as_str(), "Floating" | "Floating Nav Bar");
-    let background = dart_color("navbar.background", "Primary Background");
-    let selected = dart_color("navbar.selected", "Primary");
-    let unselected = dart_color("navbar.unselected", "Secondary Text");
-    let indicator = dart_color("navbar.indicator", "#E8E4FF");
-    let border = dart_color("navbar.border", "#EEEEEE");
-    let height = number(project,"navbar.height",60.0,48.0,120.0);
-    let icon_size = number(project,"navbar.icon_size",24.0,10.0,48.0);
-    let font_size = number(project,"navbar.label_size",12.0,8.0,24.0);
-    let elevation = number(project,"navbar.elevation",0.0,0.0,24.0);
+    let background = dart_color(&setting::navbar::BACKGROUND, "Primary Background");
+    let selected = dart_color(&setting::navbar::SELECTED, "Primary");
+    let unselected = dart_color(&setting::navbar::UNSELECTED, "Secondary Text");
+    let indicator = dart_color(&setting::navbar::INDICATOR, "#E8E4FF");
+    let border = dart_color(&setting::navbar::BORDER, "#EEEEEE");
+    let height = number(project, &setting::navbar::HEIGHT, 60.0,48.0,120.0);
+    let icon_size = number(project, &setting::navbar::ICON_SIZE, 24.0,10.0,48.0);
+    let font_size = number(project, &setting::navbar::LABEL_SIZE, 12.0,8.0,24.0);
+    let elevation = number(project, &setting::navbar::ELEVATION, 0.0,0.0,24.0);
     // A custom nav bar whose component is missing or breaks the contract falls back to the default bar.
     if matches!(style.as_str(), "Flutter Default Nav Bar" | "Custom Nav Bar Component") {
-        let selected_labels = crate::settings::get(project, "navbar.labels_selected", if labels { "true" } else { "false" });
-        let unselected_labels = crate::settings::get(project, "navbar.labels_unselected", if labels { "true" } else { "false" });
+        let selected_labels = setting::navbar::LABELS_SELECTED.or(project, if labels { "true" } else { "false" });
+        let unselected_labels = setting::navbar::LABELS_UNSELECTED.or(project, if labels { "true" } else { "false" });
         let names = pages.iter().map(|p| format!("'{}'", esc(&pascal(&p.name)))).collect::<Vec<_>>().join(", ");
         let items = pages.iter().map(|p| {
             let item = p.nav_item.as_ref().unwrap();
@@ -257,37 +258,37 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
         return format!("BottomNavigationBar(type: BottomNavigationBarType.fixed, currentIndex: [{names}].indexOf(_currentPageName).clamp(0, {}), onTap: (index) => safeSetState(() => _currentPageName = [{names}][index]), backgroundColor: {background}, selectedItemColor: {selected}, unselectedItemColor: {unselected}, showSelectedLabels: {selected_labels}, showUnselectedLabels: {unselected_labels}, iconSize: {icon_size:.1}, selectedFontSize: {font_size:.1}, unselectedFontSize: {font_size:.1}, elevation: {elevation:.1}, items: [{items}])", pages.len() - 1);
     }
     let google = style == "Google Nav Bar";
-    let radius = if floating { number(project, "navbar.radius", 22.0, 0.0, 100.0) } else { 0.0 };
-    let button_radius = number(project, "navbar.button_radius", if google { 10.0 } else { 16.0 }, 0.0, 100.0);
+    let radius = if floating { number(project, &setting::navbar::RADIUS, 22.0, 0.0, 100.0) } else { 0.0 };
+    let button_radius = number(project, &setting::navbar::BUTTON_RADIUS, if google { 10.0 } else { 16.0 }, 0.0, 100.0);
     // Nav Button Margin / Padding: one value or « left,top,right,bottom » (crate::nav_bar_settings::sides).
-    let edge_insets = |key: &str, default: f32| match crate::nav_bar_settings::sides(project, key) {
+    let edge_insets = |key: &setting::Key, default: f32| match crate::nav_bar_settings::sides(project, key) {
         Some([l, t, r, b]) if l == t && t == r && r == b => format!("EdgeInsets.all({:.1})", l.clamp(0.0, 200.0)),
         Some([l, t, r, b]) => format!("EdgeInsets.fromLTRB({:.1}, {:.1}, {:.1}, {:.1})", l.clamp(0.0, 200.0), t.clamp(0.0, 200.0), r.clamp(0.0, 200.0), b.clamp(0.0, 200.0)),
         None => format!("EdgeInsets.all({default:.1})"),
     };
-    let padding = edge_insets("navbar.button_padding", if google { 8.0 } else { 0.0 });
-    let margin = edge_insets("navbar.button_margin", 5.0);
-    let gap = number(project, "navbar.gap", 8.0, 0.0, 32.0);
-    let duration = number(project, "navbar.animation_ms", 50.0, 0.0, 5000.0) as u32;
-    let feedback = crate::settings::get(project, "navbar.haptic", "false") == "true";
-    let border_width = number(project, "navbar.border_width", 2.0, 0.0, 8.0);
-    let alignment = match crate::settings::get(project, "navbar.alignment", "Start").as_str() {
+    let padding = edge_insets(&setting::navbar::BUTTON_PADDING, if google { 8.0 } else { 0.0 });
+    let margin = edge_insets(&setting::navbar::BUTTON_MARGIN, 5.0);
+    let gap = number(project, &setting::navbar::GAP, 8.0, 0.0, 32.0);
+    let duration = number(project, &setting::navbar::ANIMATION_MS, 50.0, 0.0, 5000.0) as u32;
+    let feedback = setting::navbar::HAPTIC.on(project);
+    let border_width = number(project, &setting::navbar::BORDER_WIDTH, 2.0, 0.0, 8.0);
+    let alignment = match setting::navbar::ALIGNMENT.str(project) {
         "Start" => "start", "End" => "end", "Center" => "center", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "spaceBetween",
     };
     // Width: points, « inf » (∞) or a share of the screen (%).
-    let width = if crate::settings::get(project, "navbar.width_unit", "PX") == "%" {
-        crate::settings::get(project, "navbar.width_pct", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+    let width = if setting::navbar::WIDTH_UNIT.str(project) == "%" {
+        setting::navbar::WIDTH_PCT.str(project).parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
             .map(|v| format!("width: MediaQuery.sizeOf(context).width * {}, ", crate::codegen::dart_f32(v / 100.0))).unwrap_or_default()
-    } else if crate::settings::get(project, "navbar.width", "").trim() == "inf" { "width: double.infinity, ".to_string() } else {
-        crate::settings::get(project, "navbar.width", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+    } else if setting::navbar::WIDTH.str(project).trim() == "inf" { "width: double.infinity, ".to_string() } else {
+        setting::navbar::WIDTH.str(project).parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
             .map(|v| format!("width: {v:.1}, ")).unwrap_or_default()
     };
     // The floating bar's margin (« navbar.margin », x,y, as the canvas draws it: settings_visual): it was 12 × 5 whatever
     // the setting, and VocoStar's bar across the width (0,0) left its pages 10 dp shorter in the app than on the canvas.
-    let margin_xy: Vec<f32> = crate::settings::get(project, "navbar.margin", "12,5").split(',').filter_map(|v| v.trim().parse().ok()).filter(|v: &f32| v.is_finite()).collect();
+    let margin_xy: Vec<f32> = setting::navbar::MARGIN.str(project).split(',').filter_map(|v| v.trim().parse().ok()).filter(|v: &f32| v.is_finite()).collect();
     let (margin_x, margin_y) = if floating { (margin_xy.first().copied().unwrap_or(12.0).max(0.0), margin_xy.get(1).copied().unwrap_or(5.0).max(0.0)) } else { (0.0, 0.0) };
     // Google Nav Bar › Safe Area off: the bar runs under the system's bottom inset.
-    let safe = !(google && crate::settings::get(project, "navbar.safe_area", "true") == "false");
+    let safe = !(google && setting::navbar::SAFE_AREA.str(project) == "false");
     let mut text = format!("{}Container(\n        {width}height: {height:.1},\n        margin: EdgeInsets.symmetric(horizontal: {}, vertical: {}),\n        decoration: BoxDecoration(color: {background}, borderRadius: BorderRadius.circular({radius:.1}), border: Border.all(color: {border}), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: {:.1}, offset: Offset(0, -{elevation:.1}))]),\n        child: Row(mainAxisAlignment: MainAxisAlignment.{alignment}, children: [\n", if safe { "SafeArea(top: false, child: " } else { "" }, crate::codegen::dart_f32(margin_x).trim_end_matches(".0"), crate::codegen::dart_f32(margin_y).trim_end_matches(".0"), elevation * 3.0);
     for page in pages {
         let item = page.nav_item.as_ref().unwrap();
@@ -297,7 +298,7 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
         let fill = if matches!(style.as_str(), "Cupertino" | "Material 3") { "Colors.transparent".into() }
             else { format!("({active} ? {indicator} : Colors.transparent)") };
         let icon_fill = if style == "Material 3" { format!("({active} ? {indicator} : Colors.transparent)") } else { "Colors.transparent".into() };
-        let border_visible = crate::settings::get(project, "navbar.unselected_border", "true") == "true";
+        let border_visible = setting::navbar::UNSELECTED_BORDER.on(project);
         let border_color = if border_visible { border.clone() } else { format!("({active} ? {border} : Colors.transparent)") };
         let border_decoration = if google { format!(", border: Border.all(color: {border_color}, width: {border_width:.1})") } else { String::new() };
         text.push_str(&format!("Expanded(child: InkWell(enableFeedback: {feedback}, onTap: () => safeSetState(() => _currentPageName = '{}'), child: AnimatedContainer(duration: Duration(milliseconds: {duration}), margin: {margin}, padding: {padding}, decoration: BoxDecoration(color: {fill}, borderRadius: BorderRadius.circular({button_radius:.1}){border_decoration}), child: {}(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: {}, vertical: 2), decoration: BoxDecoration(color: {icon_fill}, borderRadius: BorderRadius.circular(16)), child: Icon({}, size: {icon_size:.1}, color: {tint})),", esc(&name), if google { "Row" } else { "Column" }, if google { 0 } else { 16 },

@@ -16,6 +16,7 @@ use crate::bindings::Input;
 use crate::ff_import::{argb, at, declared_type, flag, num, text_of, words, yaml};
 use crate::inspector::{BackendQuery, QueryCache, QueryFilter, QueryKind, QueryOrder};
 use crate::model::*;
+use crate::project_setting as setting;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -354,7 +355,7 @@ pub fn walkthroughs(files: &BTreeMap<String, String>, project: &mut Project, pag
         }
         tours.push(tour);
     }
-    if !tours.is_empty() { project.settings.insert("walk.tours".into(), serde_json::to_string(&tours).unwrap_or_default()); }
+    if !tours.is_empty() { setting::walk::TOURS.store(project, &tours); }
 }
 
 pub fn storyboard(files: &BTreeMap<String, String>, project: &mut Project, page_ids: &HashMap<String, u64>, component_ids: &HashMap<String, u64>) {
@@ -508,7 +509,7 @@ pub fn environment(files: &BTreeMap<String, String>, project: &mut Project) {
 
 // ---------------------------------------------------------------- settings
 
-fn set(project: &mut Project, key: &str, value: impl ToString) { project.settings.insert(key.into(), value.to_string()); }
+fn set(project: &mut Project, key: &setting::Key, value: impl ToString) { key.set(project, value.to_string()); }
 
 fn hex(c: [u8; 4]) -> String { format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]) }
 
@@ -533,80 +534,80 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     let names = details.pointer(&format!("/allAppNames/appNames/{env}")).or_else(|| details.pointer("/allAppNames/appNames/PROD"));
     // The application id (App Details › Package Name: `app.package_id`); the Dart package stays the project's name in
     // snake_case, as FlutterFlow names its pubspec (« voco_star »).
-    if let Some(package) = names.and_then(|n| text_of(n, "packageName")).filter(|p| !p.is_empty()) { set(project, "app.package_id", package); }
-    if let Some(display) = names.and_then(|n| text_of(n, "displayName")).filter(|p| !p.is_empty()) { set(project, "app.display_name", display); }
+    if let Some(package) = names.and_then(|n| text_of(n, "packageName")).filter(|p| !p.is_empty()) { set(project, &setting::app::PACKAGE_ID, package); }
+    if let Some(display) = names.and_then(|n| text_of(n, "displayName")).filter(|p| !p.is_empty()) { set(project, &setting::app::DISPLAY_NAME, display); }
     // The deep link's URL scheme and host: FlutterFlow's are the project's name (« vocostar :// vocostar.com ») until
     // set otherwise; the archive keeps only those set otherwise.
     let scheme: String = text_of(&details, "name").unwrap_or_default().to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     if !scheme.is_empty() {
         let routing = details.get("routingSettings");
-        set(project, "routing.scheme", routing.and_then(|r| text_of(r, "urlScheme")).unwrap_or_else(|| scheme.clone()));
-        set(project, "routing.host", routing.and_then(|r| text_of(r, "host").or_else(|| text_of(r, "urlHost"))).unwrap_or_else(|| format!("{scheme}.com")));
+        set(project, &setting::routing::SCHEME, routing.and_then(|r| text_of(r, "urlScheme")).unwrap_or_else(|| scheme.clone()));
+        set(project, &setting::routing::HOST, routing.and_then(|r| text_of(r, "host").or_else(|| text_of(r, "urlHost"))).unwrap_or_else(|| format!("{scheme}.com")));
     }
     // Routing (app-details.yaml › routingSettings).
     if let Some(r) = details.get("routingSettings") {
-        if let Some(on) = flag(r, "enableRouting") { set(project, "app.routing", on); }
-        if let Some(on) = flag(r, "overrideDefaultTransition") { set(project, "routing.override_transition", on); }
-        if let Some(ms) = num(r, "transition.durationMillis") { set(project, "routing.transition_ms", ms as u32); }
+        if let Some(on) = flag(r, "enableRouting") { set(project, &setting::app::ROUTING, on); }
+        if let Some(on) = flag(r, "overrideDefaultTransition") { set(project, &setting::routing::OVERRIDE_TRANSITION, on); }
+        if let Some(ms) = num(r, "transition.durationMillis") { set(project, &setting::routing::TRANSITION_MS, ms as u32); }
         if let Some(t) = text_of(r, "transition.transitionType") {
             // As App Details' Transition Type names them (7.2.44).
             let label = match t.as_str() { "FADE" => "Fade", "RIGHT_TO_LEFT" => "Slide Left", "LEFT_TO_RIGHT" => "Slide Right", "TOP_TO_BOTTOM" => "Slide Down", "BOTTOM_TO_TOP" => "Slide Up", "SCALE" => "Scale", "NONE" | "INSTANT" => "Instant", _ => "Default" };
-            set(project, "routing.transition", label);
+            set(project, &setting::routing::TRANSITION, label);
         }
-        if let Some(on) = flag(r, "defaultPageRequiresAuth") { set(project, "routing.auth_default", on); }
-        if let Some(on) = flag(r, "enableRouteObservers") { set(project, "routing.observers", on); }
+        if let Some(on) = flag(r, "defaultPageRequiresAuth") { set(project, &setting::routing::AUTH_DEFAULT, on); }
+        if let Some(on) = flag(r, "enableRouteObservers") { set(project, &setting::routing::OBSERVERS, on); }
     }
     // Authentication (authentication.yaml): on, its kind, the user's data struct; the app opens on the sign-in page
     // when signed out and on the home page when signed in (app-details.yaml › authPageInfo).
     let auth = file("authentication.yaml");
     if flag(&auth, "active") == Some(true) {
-        set(project, "auth.enabled", true);
+        set(project, &setting::auth::ENABLED, true);
         let kind = if auth.get("custom").is_some() { "Custom" } else if auth.get("supabase").is_some() { "Supabase" } else { "Firebase Auth" };
-        set(project, "auth.type", kind);
-        if let Some(persist) = flag(&auth, "custom.persistAuthData") { set(project, "auth.persist", persist); }
+        set(project, &setting::auth::TYPE, kind);
+        if let Some(persist) = flag(&auth, "custom.persistAuthData") { set(project, &setting::auth::PERSIST, persist); }
         if let Some(name) = text_of(&auth, "custom.userDataTypeIdentifier.key").and_then(|k| keys.data_structs.get(&k).cloned()) {
-            set(project, "auth.associate_data", true);
-            set(project, "auth.user_data_type", name);
+            set(project, &setting::auth::ASSOCIATE_DATA, true);
+            set(project, &setting::auth::USER_DATA_TYPE, name);
         }
-        if let Some(c) = text_of(&auth, "firebase.usersCollectionIdentifier.name") { set(project, "auth.users_collection", c); }
+        if let Some(c) = text_of(&auth, "firebase.usersCollectionIdentifier.name") { set(project, &setting::auth::USERS_COLLECTION, c); }
         let page = |path: &str| text_of(&details, path).and_then(|k| page_ids.get(&k).copied());
         if let (Some(home), Some(sign_in)) = (page("authPageInfo.homePageNodeKeyRef.key"), page("authPageInfo.signInPageNodeKeyRef.key")) {
-            set(project, "app.logged_in_page", home);
+            set(project, &setting::app::LOGGED_IN_PAGE, home);
             project.initial_page = sign_in;
         }
     }
     // Firebase: the project of its web config (authentication.yaml › firebaseConfigFileInfos), its services.
     if let Some(web) = at(&auth, "firebaseConfigFileInfos.0.webConfig").and_then(Value::as_str) {
         let field = |name: &str| web.split(&format!("\"{name}\": \"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string);
-        if let Some(id) = field("projectId") { set(project, "firebase.project_id", id); }
-        if let Some(bucket) = field("storageBucket") { set(project, "firebase.storage_bucket", bucket); }
+        if let Some(id) = field("projectId") { set(project, &setting::firebase::PROJECT_ID, id); }
+        if let Some(bucket) = field("storageBucket") { set(project, &setting::firebase::STORAGE_BUCKET, bucket); }
     }
-    for (name, key) in [("firebase-crashlytics.yaml", "firebase.crashlytics"), ("firebase-app-check.yaml", "firebase.app_check"),
-        ("firebase-performance-monitoring.yaml", "firebase.perf"), ("firebase-remote-config.yaml", "firebase.remote_config"),
-        ("ad-mob.yaml", "admob.enabled"), ("revenue-cat.yaml", "revenuecat.enabled"), ("push-notifications.yaml", "push.enabled"), ("sqlite.yaml", "sqlite.enabled")] {
-        if let Some(on) = flag(&file(name), "enabled") { set(project, key, on); }
+    for (name, key) in [("firebase-crashlytics.yaml", setting::firebase::CRASHLYTICS), ("firebase-app-check.yaml", setting::firebase::APP_CHECK),
+        ("firebase-performance-monitoring.yaml", setting::firebase::PERF), ("firebase-remote-config.yaml", setting::firebase::REMOTE_CONFIG),
+        ("ad-mob.yaml", setting::admob::ENABLED), ("revenue-cat.yaml", setting::revenuecat::ENABLED), ("push-notifications.yaml", setting::push::ENABLED), ("sqlite.yaml", setting::sqlite::ENABLED)] {
+        if let Some(on) = flag(&file(name), "enabled") { set(project, &key, on); }
     }
     let ga = file("firebase-analytics.yaml");
-    if let Some(on) = flag(&ga, "enabled") { set(project, "ga.enabled", on); }
-    for (field, key) in [("onPageLoad", "ga.page_view"), ("onActionsStart", "ga.action_start"), ("onIndividualActions", "ga.actions"), ("onAuth", "ga.auth")] {
-        if let Some(on) = flag(&ga, &format!("automaticEventSettings.{field}")) { set(project, key, on); }
+    if let Some(on) = flag(&ga, "enabled") { set(project, &setting::ga::ENABLED, on); }
+    for (field, key) in [("onPageLoad", setting::ga::PAGE_VIEW), ("onActionsStart", setting::ga::ACTION_START), ("onIndividualActions", setting::ga::ACTIONS), ("onAuth", setting::ga::AUTH)] {
+        if let Some(on) = flag(&ga, &format!("automaticEventSettings.{field}")) { set(project, &key, on); }
     }
     let admob = file("ad-mob.yaml");
-    for (field, key) in [("showTestAds", "admob.test_ads"), ("showConsentAtLaunch", "admob.consent_at_launch"), ("tagForChildDirectedTreatment", "admob.child_directed")] {
-        if let Some(on) = flag(&admob, field) { set(project, key, on); }
+    for (field, key) in [("showTestAds", setting::admob::TEST_ADS), ("showConsentAtLaunch", setting::admob::CONSENT_AT_LAUNCH), ("tagForChildDirectedTreatment", setting::admob::CHILD_DIRECTED)] {
+        if let Some(on) = flag(&admob, field) { set(project, &key, on); }
     }
-    for (field, key) in [("androidAppId", "admob.android_app"), ("iosAppId", "admob.ios_app")] {
-        if let Some(v) = text_of(&admob, field) { set(project, key, v); }
+    for (field, key) in [("androidAppId", setting::admob::ANDROID_APP), ("iosAppId", setting::admob::IOS_APP)] {
+        if let Some(v) = text_of(&admob, field) { set(project, &key, v); }
     }
     let rc = file("revenue-cat.yaml");
-    for (field, key) in [("appStoreKey", "revenuecat.apple"), ("playStoreKey", "revenuecat.google"), ("webBillingKey", "revenuecat.web_billing")] {
-        if let Some(v) = text_of(&rc, field) { set(project, key, v); }
+    for (field, key) in [("appStoreKey", setting::revenuecat::APPLE), ("playStoreKey", setting::revenuecat::GOOGLE), ("webBillingKey", setting::revenuecat::WEB_BILLING)] {
+        if let Some(v) = text_of(&rc, field) { set(project, &key, v); }
     }
-    for (field, key) in [("debugLoggingEnabled", "revenuecat.debug"), ("loadDataAfterAppLaunch", "revenuecat.load_on_launch")] {
-        if let Some(on) = flag(&rc, field) { set(project, key, on); }
+    for (field, key) in [("debugLoggingEnabled", setting::revenuecat::DEBUG), ("loadDataAfterAppLaunch", setting::revenuecat::LOAD_ON_LAUNCH)] {
+        if let Some(on) = flag(&rc, field) { set(project, &key, on); }
     }
-    if let Some(on) = flag(&file("push-notifications.yaml"), "autoPromptUsersForNotificationsPermission") { set(project, "push.permission_on_launch", on); }
-    if let Some(on) = flag(&file("gemini.yaml"), "enableGemini") { set(project, "gemini.enabled", on); }
+    if let Some(on) = flag(&file("push-notifications.yaml"), "autoPromptUsersForNotificationsPermission") { set(project, &setting::push::PERMISSION_ON_LAUNCH, on); }
+    if let Some(on) = flag(&file("gemini.yaml"), "enableGemini") { set(project, &setting::gemini::ENABLED, on); }
     // The Supabase Edge Functions (`marketplace_import::files`' supabase-edge-functions.yaml): their code and
     // parameters, which the Edge Function action invokes (`online_actions::edge_function`).
     for e in file("supabase-edge-functions.yaml").get("edgeFunctions").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -648,32 +649,32 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
         project.ai_agents.push(agent);
     }
     let platforms = file("platforms.yaml");
-    for (field, key) in [("enableWeb", "platform.web"), ("enableMacos", "platform.macos"), ("enableWindows", "platform.windows"), ("enableLinux", "platform.linux")] {
-        if let Some(on) = flag(&platforms, field) { set(project, key, on); }
+    for (field, key) in [("enableWeb", setting::platform::WEB), ("enableMacos", setting::platform::MACOS), ("enableWindows", setting::platform::WINDOWS), ("enableLinux", setting::platform::LINUX)] {
+        if let Some(on) = flag(&platforms, field) { set(project, &key, on); }
     }
     let download = file("download-code-settings.yaml");
-    if let Some(on) = flag(&download, "applyFixesToGithub") { set(project, "github.dart_fix", on); }
-    if let Some(on) = flag(&download, "applyFixesToDownload") { set(project, "download.dart_fix", on); }
+    if let Some(on) = flag(&download, "applyFixesToGithub") { set(project, &setting::github::DART_FIX, on); }
+    if let Some(on) = flag(&download, "applyFixesToDownload") { set(project, &setting::download::DART_FIX, on); }
     // Supabase (miscellaneous.yaml › backend, postgres.yaml): its URL and anon key when the archive has them.
     let misc = file("miscellaneous.yaml");
     let supabase = at(&misc, "backend.supabaseConfig").or_else(|| at(&misc, "backend.supabaseSelfHostedConfig")).cloned().unwrap_or(Value::Null);
-    if let Some(url) = text_of(&supabase, "projectConfig.apiUrl").or_else(|| text_of(&supabase, "projectConfig.url")) { set(project, "supabase.url", url); set(project, "supabase.enabled", true); }
-    if let Some(key) = text_of(&supabase, "projectConfig.anonKey") { set(project, "supabase.anon_key", key); }
-    if flag(&supabase, "projectConfig.enabled") == Some(true) { set(project, "supabase.enabled", true); }
+    if let Some(url) = text_of(&supabase, "projectConfig.apiUrl").or_else(|| text_of(&supabase, "projectConfig.url")) { set(project, &setting::supabase::URL, url); set(project, &setting::supabase::ENABLED, true); }
+    if let Some(key) = text_of(&supabase, "projectConfig.anonKey") { set(project, &setting::supabase::ANON_KEY, key); }
+    if flag(&supabase, "projectConfig.enabled") == Some(true) { set(project, &setting::supabase::ENABLED, true); }
     // Web publishing (web-publishing.yaml › webSettings.PROD).
     let web = file("web-publishing.yaml");
-    if let Some(sub) = text_of(&web, "webSettings.PROD.subdomain") { set(project, "web.subdomain", sub); }
+    if let Some(sub) = text_of(&web, "webSettings.PROD.subdomain") { set(project, &setting::web::SUBDOMAIN, sub); }
     if let Some(o) = text_of(&web, "webSettings.PROD.orientation") {
-        set(project, "app.orientation", if o.starts_with("PORTRAIT") { "Portrait" } else if o.starts_with("LANDSCAPE") { "Landscape" } else { "None" });
+        set(project, &setting::app::ORIENTATION, if o.starts_with("PORTRAIT") { "Portrait" } else if o.starts_with("LANDSCAPE") { "Landscape" } else { "None" });
     }
     // Mobile deployment (mobile-deployment.yaml): the App Store and Google Play settings, not the App Store private
     // key (a secret: entered again in Settings › Mobile Deployment).
     let deploy = file("mobile-deployment.yaml");
     if let Some(prod) = at(&deploy, "codemagicSettingsMap.PROD") {
-        for (path, key) in [("appStoreSettings.ascKeyId", "deploy.asc_key_id"), ("appStoreSettings.ascIssuerId", "deploy.asc_issuer"), ("appStoreSettings.ascAppId", "deploy.app_id"), ("buildVersion.buildVersion", "deploy.version")] {
-            if let Some(v) = text_of(prod, path) { set(project, key, v); }
+        for (path, key) in [("appStoreSettings.ascKeyId", setting::deploy::ASC_KEY_ID), ("appStoreSettings.ascIssuerId", setting::deploy::ASC_ISSUER), ("appStoreSettings.ascAppId", setting::deploy::APP_ID), ("buildVersion.buildVersion", setting::deploy::VERSION)] {
+            if let Some(v) = text_of(prod, path) { set(project, &key, v); }
         }
-        if let Some(track) = text_of(prod, "playStoreSettings.playTrack") { set(project, "deploy.track", track.to_lowercase()); }
+        if let Some(track) = text_of(prod, "playStoreSettings.playTrack") { set(project, &setting::deploy::TRACK, track.to_lowercase()); }
         if text_of(prod, "appStoreSettings.ascPrivateKey").is_some_and(|k| !k.is_empty()) {
             notes.push("mobile-deployment.yaml: the App Store Connect private key isn't imported (enter it again in Settings › Mobile Deployment)".into());
         }
@@ -693,27 +694,27 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
                 continue;
             }
         };
-        set(project, &format!("perm.{name}"), true);
-        set(project, &format!("perm.{name}.message"), message);
+        set(project, &setting::perm::on(name), true);
+        set(project, &setting::perm::message(name), message);
     }
-    if !custom.is_empty() { crate::settings::set_rows(project, "perm.custom", &custom); }
+    if !custom.is_empty() { setting::perm::CUSTOM.set_rows(project, &custom); }
     // App assets (app-assets.yaml): icon, splash, error image.
     let assets = file("app-assets.yaml");
-    for (path, key) in [("appIconPath", "assets.launcher_icon"), ("splashImage.path", "assets.splash_image"), ("errorImagePath", "assets.error_image"),
-        ("androidAdaptiveIcon.foregroundImagePath", "assets.adaptive_icon"), ("webFaviconPath", "assets.favicon"), ("faviconPath", "assets.favicon")] {
-        if let Some(p) = text_of(&assets, path).filter(|p| !p.is_empty()) { set(project, key, asset(&p)); }
+    for (path, key) in [("appIconPath", setting::assets::LAUNCHER_ICON), ("splashImage.path", setting::assets::SPLASH_IMAGE), ("errorImagePath", setting::assets::ERROR_IMAGE),
+        ("androidAdaptiveIcon.foregroundImagePath", setting::assets::ADAPTIVE_ICON), ("webFaviconPath", setting::assets::FAVICON), ("faviconPath", setting::assets::FAVICON)] {
+        if let Some(p) = text_of(&assets, path).filter(|p| !p.is_empty()) { set(project, &key, asset(&p)); }
     }
-    if let Some(c) = colour_hex(project, at(&assets, "splashImage.backgroundColor")) { set(project, "assets.splash_color", c); }
-    if let Some(c) = colour_hex(project, at(&assets, "androidAdaptiveIcon.backgroundColor")) { set(project, "assets.adaptive_background", c); }
-    if let Some(ms) = num(&assets, "splashImage.minSplashScreenDuration") { set(project, "assets.splash_duration", ms as u32); }
+    if let Some(c) = colour_hex(project, at(&assets, "splashImage.backgroundColor")) { set(project, &setting::assets::SPLASH_COLOR, c); }
+    if let Some(c) = colour_hex(project, at(&assets, "androidAdaptiveIcon.backgroundColor")) { set(project, &setting::assets::ADAPTIVE_BACKGROUND, c); }
+    if let Some(ms) = num(&assets, "splashImage.minSplashScreenDuration") { set(project, &setting::assets::SPLASH_DURATION, ms as u32); }
     if let Some(fit) = text_of(&assets, "splashImage.fit") {
         let label = match fit.as_str() { "FF_BOX_FIT_COVER" => "Cover", "FF_BOX_FIT_FILL" => "Fill", "FF_BOX_FIT_FIT_WIDTH" => "Fit Width", "FF_BOX_FIT_FIT_HEIGHT" => "Fit Height", _ => "Contain" };
-        set(project, "assets.splash_fit", label);
+        set(project, &setting::assets::SPLASH_FIT, label);
     }
-    for (side, key) in [("width", "assets.splash_width"), ("height", "assets.splash_height")] {
-        if let Some(px) = num(&assets, &format!("splashImage.dimensions.{side}.pixelsValue.inputValue")) { set(project, key, px); }
+    for (side, key) in [("width", setting::assets::SPLASH_WIDTH), ("height", setting::assets::SPLASH_HEIGHT)] {
+        if let Some(px) = num(&assets, &format!("splashImage.dimensions.{side}.pixelsValue.inputValue")) { set(project, &key, px); }
         // A share of the screen: on the 393 dp wide phone the canvas shows.
-        else if let Some(pc) = num(&assets, &format!("splashImage.dimensions.{side}.percentOfScreenSizeValue.inputValue")) { set(project, key, (pc / 100.0 * 393.0).round()); }
+        else if let Some(pc) = num(&assets, &format!("splashImage.dimensions.{side}.percentOfScreenSizeValue.inputValue")) { set(project, &key, (pc / 100.0 * 393.0).round()); }
     }
     // The loading indicator (theme.yaml › loadingIndicatorStyle).
     let theme = file("theme.yaml");
@@ -722,28 +723,28 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             Some("SK_THREE_BOUNCE") => "Three Bounce", Some("SK_FADING_CIRCLE") => "Fading Circle", Some("SK_PULSE") | Some("SK_RIPPLE") | Some("SK_DOUBLE_BOUNCE") => "Pulse",
             Some("SK_WAVE") => "Wave", Some("LINEAR") => "Linear", _ => "Circular",
         };
-        set(project, "assets.loading_indicator", kind);
-        if let Some(c) = colour_hex(project, style.get("color")) { set(project, "assets.loading_color", c); }
-        if let Some(d) = num(style, "diameter") { set(project, "assets.loading_size", d); }
+        set(project, &setting::assets::LOADING_INDICATOR, kind);
+        if let Some(c) = colour_hex(project, style.get("color")) { set(project, &setting::assets::LOADING_COLOR, c); }
+        if let Some(d) = num(style, "diameter") { set(project, &setting::assets::LOADING_SIZE, d); }
     }
     // The default app bar (app-bar.yaml).
     let bar = file("app-bar.yaml");
     if bar.is_object() {
-        if let Some(c) = colour_hex(project, bar.get("backgroundColor")) { set(project, "appbar.background", c); }
-        if let Some(e) = num(&bar, "elevation") { set(project, "appbar.elevation", e); }
-        if let Some(c) = colour_hex(project, at(&bar, "defaultIcon.colorValue")) { set(project, "appbar.icon_color", c); }
-        if let Some(c) = colour_hex(project, at(&bar, "textStyle.colorValue")) { set(project, "appbar.title_color", c); }
-        if let Some(s) = num(&bar, "textStyle.fontSizeValue.inputValue") { set(project, "appbar.title_size", s); }
-        if let Some(on) = flag(&bar, "addOnNewPages") { set(project, "appbar.show", on); }
-        if let Some(on) = flag(&bar, "centerTitle") { set(project, "appbar.center_title", on); }
+        if let Some(c) = colour_hex(project, bar.get("backgroundColor")) { set(project, &setting::appbar::BACKGROUND, c); }
+        if let Some(e) = num(&bar, "elevation") { set(project, &setting::appbar::ELEVATION, e); }
+        if let Some(c) = colour_hex(project, at(&bar, "defaultIcon.colorValue")) { set(project, &setting::appbar::ICON_COLOR, c); }
+        if let Some(c) = colour_hex(project, at(&bar, "textStyle.colorValue")) { set(project, &setting::appbar::TITLE_COLOR, c); }
+        if let Some(s) = num(&bar, "textStyle.fontSizeValue.inputValue") { set(project, &setting::appbar::TITLE_SIZE, s); }
+        if let Some(on) = flag(&bar, "addOnNewPages") { set(project, &setting::appbar::SHOW, on); }
+        if let Some(on) = flag(&bar, "centerTitle") { set(project, &setting::appbar::CENTER_TITLE, on); }
         if let Some(name) = text_of(&bar, "defaultIcon.iconDataValue.inputValue.name") {
-            set(project, "appbar.back", if name.contains("chevron") || name.contains("ios") { "Chevron" } else { "Arrow" });
+            set(project, &setting::appbar::BACK, if name.contains("chevron") || name.contains("ios") { "Chevron" } else { "Arrow" });
         }
     }
     // The FlutterFlow libraries the project uses (dependencies.yaml).
     let libraries: Vec<Vec<String>> = file("dependencies.yaml").get("dependencies").and_then(Value::as_array).cloned().unwrap_or_default().iter()
         .filter_map(|d| Some(vec![text_of(d, "name")?, text_of(d, "projectId").unwrap_or_default(), text_of(d, "version").unwrap_or_default()])).collect();
-    if !libraries.is_empty() { crate::settings::set_rows(project, "deps.libraries", &libraries); }
+    if !libraries.is_empty() { setting::deps::LIBRARIES.set_rows(project, &libraries); }
     // Custom files (custom-file/): main.dart's initial and final actions, Info.plist and entitlements entries.
     let mut config = crate::file_editor::configuration(project);
     for (path, v) in defs(files, "custom-file") {
@@ -914,7 +915,7 @@ pub fn code_export_media(archive: Option<&Path>, project_id: Option<&str>) -> Ve
 /// files copied.
 pub fn own_media(project: &mut Project, dir: &Path, base: Option<&Path>) -> Result<usize, String> {
     let mut sources = crate::media::sources(project);
-    for value in project.settings.iter().filter(|(k, _)| k.starts_with("theme.text_fonts") || k.starts_with("theme.icon_fonts")).map(|(_, v)| v.clone()).collect::<Vec<_>>() {
+    for value in project.settings.iter().filter(|(k, _)| k.starts_with(setting::theme::TEXT_FONTS.name()) || k.starts_with(setting::theme::ICON_FONTS.name())).map(|(_, v)| v.clone()).collect::<Vec<_>>() {
         if let Ok(map) = serde_json::from_str::<BTreeMap<String, Value>>(&value) {
             for v in map.values() {
                 match v { Value::String(s) => { sources.insert(s.clone()); } Value::Array(a) => sources.extend(a.iter().filter_map(|x| x.as_str().map(str::to_string))), _ => {} }
@@ -1116,17 +1117,17 @@ mod tests {
         let mut notes = vec![];
         settings(&files, &mut project, &keys, &pages, &|p| format!("/media/{}", p.rsplit('/').next().unwrap_or(p)), &mut notes);
         environment(&files, &mut project);
-        let get = |k: &str| project.settings.get(k).cloned().unwrap_or_default();
-        assert_eq!((get("auth.type"), get("auth.user_data_type"), get("app.logged_in_page"), project.initial_page), ("Custom".into(), "users".into(), "1".into(), 2));
-        assert_eq!((get("firebase.project_id"), get("firebase.crashlytics"), get("routing.transition_ms")), ("my-app".into(), "true".into(), "250".into()));
-        assert_eq!((get("perm.Camera"), get("perm.Camera.message")), ("true".into(), "To film you.".into()));
-        assert_eq!((get("assets.launcher_icon"), get("assets.splash_fit"), get("assets.splash_color"), get("assets.splash_duration")), ("/media/icon.png".into(), "Cover".into(), "#000000".into(), "4000".into()));
-        assert_eq!(get("deploy.asc_key_id"), "KEY");
+        let get = |k: &setting::Key| k.raw(&project).cloned().unwrap_or_default();
+        assert_eq!((get(&setting::auth::TYPE), get(&setting::auth::USER_DATA_TYPE), get(&setting::app::LOGGED_IN_PAGE), project.initial_page), ("Custom".into(), "users".into(), "1".into(), 2));
+        assert_eq!((get(&setting::firebase::PROJECT_ID), get(&setting::firebase::CRASHLYTICS), get(&setting::routing::TRANSITION_MS)), ("my-app".into(), "true".into(), "250".into()));
+        assert_eq!((get(&setting::perm::on("Camera")), get(&setting::perm::message("Camera"))), ("true".into(), "To film you.".into()));
+        assert_eq!((get(&setting::assets::LAUNCHER_ICON), get(&setting::assets::SPLASH_FIT), get(&setting::assets::SPLASH_COLOR), get(&setting::assets::SPLASH_DURATION)), ("/media/icon.png".into(), "Cover".into(), "#000000".into(), "4000".into()));
+        assert_eq!(get(&setting::deploy::ASC_KEY_ID), "KEY");
         assert!(!project.settings.values().any(|v| v.contains("SECRET")) && notes.len() == 1);
         let c = crate::file_editor::configuration(&project);
         assert_eq!(c.files[crate::file_editor::MAIN].initial_actions, ["initApp"]);
         // A permission named by its Info.plist key: a custom permission (Settings › Permissions › Custom).
-        assert_eq!(crate::settings::rows(&project, "perm.custom"), [vec!["Custom".to_string(), "NSUserTrackingUsageDescription".into(), String::new(), "Ads & you.".into(), String::new()]]);
+        assert_eq!(setting::perm::CUSTOM.rows(&project), [vec!["Custom".to_string(), "NSUserTrackingUsageDescription".into(), String::new(), "Ads & you.".into(), String::new()]]);
         assert_eq!(c.files["ios/Runner/Runner.entitlements"].entries[0].kind, "entitlement");
         assert_eq!(project.env_values[0].values, ["https://api", "https://dev"]);
     }
@@ -1163,10 +1164,10 @@ mod tests {
         let mut project = Project::blank("A");
         let source = file.to_string_lossy().to_string();
         project.assets.push(source.clone());
-        project.settings.insert("assets.error_image".into(), source.clone());
+        setting::assets::ERROR_IMAGE.set(&mut project, source.clone());
         assert_eq!(own_media(&mut project, &dir.join("app.media"), Some(&dir)).unwrap(), 1);
         assert!(project.assets[0].starts_with("app.media/process_") && project.assets[0].ends_with(".json"), "{:?}", project.assets);
-        assert_eq!(project.settings["assets.error_image"], project.assets[0]);
+        assert_eq!(setting::assets::ERROR_IMAGE.str(&project), project.assets[0]);
         assert!(dir.join(&project.assets[0]).is_file());
         let _ = std::fs::remove_dir_all(dir);
     }

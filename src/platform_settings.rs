@@ -1,5 +1,6 @@
 //! Platform export rules from FlutterFlow's Project Setup documentation and AOT strings.
-use crate::{model::Project, settings::get};
+use crate::model::Project;
+use crate::project_setting as setting;
 use std::path::Path;
 
 // Original App data 0x41859f0 gives both bounds explicitly. The Dart
@@ -7,8 +8,10 @@ use std::path::Path;
 pub const ANDROID_LEGACY_PHOTO_MAX_API: u32 = 32;
 
 pub fn enabled(p: &Project) -> Vec<&'static str> {
-    ["android", "ios", "web", "macos", "windows", "linux"].into_iter()
-        .filter(|name| get(p, &format!("platform.{name}"), if matches!(*name, "android" | "ios" | "web") { "true" } else { "false" }) == "true")
+    [("android", setting::platform::ANDROID, true), ("ios", setting::platform::IOS, true), ("web", setting::platform::WEB, true),
+        ("macos", setting::platform::MACOS, false), ("windows", setting::platform::WINDOWS, false), ("linux", setting::platform::LINUX, false)].into_iter()
+        .filter(|(_, key, default)| key.on_or(p, *default))
+        .map(|(name, _, _)| name)
         .collect()
 }
 
@@ -30,7 +33,7 @@ pub const KOTLIN_DEFAULT: &str = "2.2.20";
 pub const KOTLIN_MIN: [u32; 3] = [2, 1, 0];
 
 pub fn kotlin(p: &Project) -> String {
-    let value = get(p, "android.kotlin", "");
+    let value = setting::android::KOTLIN.get(p);
     match version(&value) {
         Some(mut parts) => {
             parts.resize(3, 0);
@@ -45,7 +48,7 @@ pub const IOS_MIN_MAJOR: u32 = 15;
 
 /// The Minimum iOS Version as Xcode and CocoaPods write it: « 16.0.0 » → « 16.0 » (a patch kept when it isn't 0).
 pub fn minimum_ios(p: &Project) -> String {
-    let value = get(p, "ios.deployment_target", "15.0");
+    let value = setting::ios::DEPLOYMENT_TARGET.get(p);
     match version(&value) {
         Some(parts) if parts[0] >= IOS_MIN_MAJOR => match parts.as_slice() {
             [major] => format!("{major}.0"),
@@ -66,29 +69,29 @@ pub fn api_level(value: &str) -> Option<u32> {
     value.trim().parse::<u32>().ok().filter(|n| (1..=100).contains(n))
 }
 /// The level set under `key` when it is one, else None.
-pub fn explicit_sdk(p: &Project, key: &str) -> Option<u32> { api_level(&get(p, key, "")) }
+pub fn explicit_sdk(p: &Project, key: &setting::Key) -> Option<u32> { api_level(&key.or(p, "")) }
 
 pub fn minimum_android(p: &Project) -> u32 {
-    explicit_sdk(p, "android.min_sdk").unwrap_or(ANDROID_MIN_SDK).max(ANDROID_MIN_SDK)
+    explicit_sdk(p, &setting::android::MIN_SDK).unwrap_or(ANDROID_MIN_SDK).max(ANDROID_MIN_SDK)
 }
 /// The Compile SDK the export writes: the one set when it isn't under the minimum, else Flutter's.
 pub fn compile_sdk(p: &Project) -> u32 {
-    explicit_sdk(p, "android.compile_sdk").filter(|n| *n >= minimum_android(p)).unwrap_or(ANDROID_COMPILE_SDK.max(minimum_android(p)))
+    explicit_sdk(p, &setting::android::COMPILE_SDK).filter(|n| *n >= minimum_android(p)).unwrap_or(ANDROID_COMPILE_SDK.max(minimum_android(p)))
 }
 /// The Target SDK the export writes: the one set between the minimum and the Compile SDK, else Flutter's (the
 /// Compile SDK when that one is lower).
 pub fn target_sdk(p: &Project) -> u32 {
     let compile = compile_sdk(p);
-    explicit_sdk(p, "android.target_sdk").filter(|n| *n >= minimum_android(p) && *n <= compile).unwrap_or(ANDROID_TARGET_SDK.min(compile))
+    explicit_sdk(p, &setting::android::TARGET_SDK).filter(|n| *n >= minimum_android(p) && *n <= compile).unwrap_or(ANDROID_TARGET_SDK.min(compile))
 }
 
 /// Use Edge to Edge: the app draws behind Android's system bars (main.dart) rather than opting out of Android 15's
 /// enforcement (styles.xml), as FlutterFlow's export does when it is off.
-pub fn edge_to_edge(p: &Project) -> bool { get(p, "android.edge_to_edge", "false") == "true" }
+pub fn edge_to_edge(p: &Project) -> bool { setting::android::EDGE_TO_EDGE.on(p) }
 
 /// URL Strategy, as its list names it: `web.url_strategy` is « path » (the default), « hash » or « none ».
 pub fn url_strategy_label(p: &Project) -> &'static str {
-    match get(p, "web.url_strategy", "path").as_str() { "hash" => "Hash", "none" => "Don't update URL", _ => "Path (default)" }
+    match setting::web::URL_STRATEGY.str(p) { "hash" => "Hash", "none" => "Don't update URL", _ => "Path (default)" }
 }
 
 /// A CORS proxy's URL: http(s), a host, no spaces.
@@ -101,8 +104,8 @@ pub fn proxy_url_valid(value: &str) -> bool {
 /// The proxy network images go through on the web: Custom Proxy URL when it is one (Deploy with Firebase isn't
 /// deployed by FullApp).
 pub fn cors_proxy_url(p: &Project) -> Option<String> {
-    let url = get(p, "web.cors_proxy_url", "");
-    (get(p, "web.cors_proxy", "None") == "Custom Proxy URL" && proxy_url_valid(&url)).then(|| url.trim().to_string())
+    let url = setting::web::CORS_PROXY_URL.get(p);
+    (setting::web::CORS_PROXY.str(p) == "Custom Proxy URL" && proxy_url_valid(&url)).then(|| url.trim().to_string())
 }
 
 /// CanvasKit's folder when Bundle CanvasKit for Offline Use is on and no base URL is set (FlutterFlow's hint).
@@ -117,21 +120,21 @@ pub fn canvaskit_url_valid(value: &str) -> bool {
 /// Where the web app loads CanvasKit from: its own server when bundled (the base URL set, else /canvaskit/), else
 /// Flutter's CDN (None).
 pub fn canvaskit_base_url(p: &Project) -> Option<String> {
-    if get(p, "web.bundle_canvaskit", "false") != "true" { return None; }
-    let url = get(p, "web.canvaskit_base_url", "");
+    if !setting::web::BUNDLE_CANVASKIT.on(p) { return None; }
+    let url = setting::web::CANVASKIT_BASE_URL.get(p);
     Some(if canvaskit_url_valid(&url) { url.trim().to_string() } else { CANVASKIT_BASE_URL.to_string() })
 }
 
 /// `flutter build web` / `flutter run -d chrome`'s options the settings ask for: Use WASM (beta).
 pub fn web_build_args(p: &Project) -> Vec<&'static str> {
-    if get(p, "web.wasm", "false") == "true" { vec!["--wasm"] } else { vec![] }
+    if setting::web::WASM.on(p) { vec!["--wasm"] } else { vec![] }
 }
 
 /// web/flutter_bootstrap.js as FlutterFlow writes it (its export: the engine's configuration in the loader):
 /// `useColorEmoji` with Import Emoji Library, `canvasKitBaseUrl` with Bundle CanvasKit for Offline Use.
 pub fn web_bootstrap(p: &Project) -> String {
     let mut config = String::new();
-    if get(p, "web.emoji", "true") == "true" { config.push_str("useColorEmoji: true,"); }
+    if setting::web::EMOJI.on(p) { config.push_str("useColorEmoji: true,"); }
     if let Some(url) = canvaskit_base_url(p) { config.push_str(&format!("canvasKitBaseUrl: {},", serde_json::to_string(&url).unwrap_or_default())); }
     format!("{{{{flutter_js}}}}\n{{{{flutter_build_config}}}}\n\n_flutter.loader.load(\n    {{\n        onEntrypointLoaded: async function(engineInitializer) {{\n            // Initialize the Flutter engine\n            let appRunner = await engineInitializer.initializeEngine({{{config}}});\n            // Run the app\n            await appRunner.runApp();\n          }}\n    }}\n);\n")
 }
@@ -143,7 +146,7 @@ pub const WEB_BOOTSTRAP: &str = "web/flutter_bootstrap.js";
 pub fn url_strategy_code(p: &Project) -> Option<(&'static str, &'static str)> {
     if !enabled(p).contains(&"web") { return None; }
     let import = "import 'package:flutter_web_plugins/url_strategy.dart';";
-    match get(p, "web.url_strategy", "path").as_str() {
+    match setting::web::URL_STRATEGY.str(p) {
         "hash" => None,
         "none" => Some((import, "setUrlStrategy(null);")),
         _ => Some((import, "usePathUrlStrategy();")),
@@ -321,8 +324,8 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
         if let Ok(source) = std::fs::read_to_string(dir.join(relative)) {
             let mut updated = assignment(&source, &["minSdkVersion", "minSdk"], &minimum_android(p).to_string());
             // A level set (and coherent: compile ≥ target ≥ minimum), else Flutter's own value.
-            let compile = explicit_sdk(p, "android.compile_sdk").filter(|n| *n >= minimum_android(p));
-            let target = explicit_sdk(p, "android.target_sdk").filter(|n| *n >= minimum_android(p) && *n <= compile_sdk(p))
+            let compile = explicit_sdk(p, &setting::android::COMPILE_SDK).filter(|n| *n >= minimum_android(p));
+            let target = explicit_sdk(p, &setting::android::TARGET_SDK).filter(|n| *n >= minimum_android(p) && *n <= compile_sdk(p))
                 .or_else(|| compile.filter(|c| *c < ANDROID_TARGET_SDK));
             for (value, names, default) in [
                 (compile, vec!["compileSdkVersion", "compileSdk"], "flutter.compileSdkVersion"),
@@ -378,7 +381,7 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
     }
     if let Ok(source) = std::fs::read_to_string(dir.join("ios/Runner.xcodeproj/project.pbxproj")) {
         let updated = assignment(&source, &["IPHONEOS_DEPLOYMENT_TARGET"], &ios);
-        let devices = if get(p, "ios.ipad", "true") == "true" { "\"1,2\"" } else { "1" };
+        let devices = if setting::ios::IPAD.on(p) { "\"1,2\"" } else { "1" };
         let updated = assignment(&updated, &["TARGETED_DEVICE_FAMILY"], devices);
         // Dynamic Links: the entitlements file (its associated domains) in the app's build settings.
         let updated = crate::dynamic_links_page::xcode_entitlements(p, &updated);
@@ -424,18 +427,21 @@ mod tests {
     fn export_uses_selected_platforms_minimums_and_keeps_user_edits() {
         let mut project = Project::blank("Platforms");
         assert_eq!(enabled(&project), vec!["android", "ios", "web"]);
-        for (key, value) in [("platform.windows", "true"), ("platform.web", "false"),
-            ("android.min_sdk", "21"), ("android.kotlin", "1.9.0"),
-            ("android.target_sdk", "36"), ("android.compile_sdk", "36"),
-            ("ios.deployment_target", "12.0"), ("ios.ipad", "false"), ("ios.disable_spm", "true")] {
-            project.settings.insert(key.into(), value.into());
-        }
+        setting::platform::WINDOWS.set(&mut project, true);
+        setting::platform::WEB.set(&mut project, false);
+        setting::android::MIN_SDK.set(&mut project, "21");
+        setting::android::KOTLIN.set(&mut project, "1.9.0");
+        setting::android::TARGET_SDK.set(&mut project, "36");
+        setting::android::COMPILE_SDK.set(&mut project, "36");
+        setting::ios::DEPLOYMENT_TARGET.set(&mut project, "12.0");
+        setting::ios::IPAD.set(&mut project, false);
+        setting::ios::DISABLE_SPM.set(&mut project, true);
         assert_eq!(minimum_android(&project), 24);
         assert_eq!(kotlin(&project), "2.2.20");
         assert_eq!(minimum_ios(&project), "15.0");
         // Each of the three is said under its field on the Platforms page: what the export uses instead, or why it's refused.
-        let said = ["android.kotlin", "android.min_sdk", "ios.deployment_target"].iter()
-            .filter(|k| crate::platforms_page::field_note(&project, k).is_some() || crate::platforms_page::field_error(&project, k, &get(&project, k, "")).is_some()).count();
+        let said = [&setting::android::KOTLIN, setting::android::MIN_SDK.key(), &setting::ios::DEPLOYMENT_TARGET].iter()
+            .filter(|k| crate::platforms_page::field_note(&project, k).is_some() || crate::platforms_page::field_error(&project, k, &k.or(&project, "")).is_some()).count();
         assert_eq!(said, 3);
         assert!(enabled(&project).contains(&"windows"));
         assert!(!enabled(&project).contains(&"web"));
@@ -463,10 +469,10 @@ mod tests {
         assert!(crate::codegen::pubspec(&project).text.contains("enable-swift-package-manager: false"));
         assert!(patch(&project, &dir).unwrap().is_empty());
         std::fs::write(dir.join("android/app/build.gradle.kts"), format!("{android}// User edit\n")).unwrap();
-        project.settings.insert("android.min_sdk".into(), "26".into());
+        setting::android::MIN_SDK.set(&mut project, "26");
         assert_eq!(patch(&project, &dir).unwrap(), vec!["android/app/build.gradle.kts"]);
         assert!(std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap().ends_with("// User edit\n"));
-        project.settings.insert("android.kotlin".into(), "2.3.0".into());
+        setting::android::KOTLIN.set(&mut project, "2.3.0");
         assert_eq!(kotlin(&project), "2.3.0");
     }
 

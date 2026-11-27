@@ -532,11 +532,6 @@ pub mod flow {
     pub fn body(size: f32) -> FontId { FontId::proportional(size) }
     pub fn semibold(size: f32) -> FontId { FontId::new(size, fullapp_kit::ui::semibold_family()) }
 
-    pub fn on(p: &crate::model::Project, key: &str, default: bool) -> bool {
-        crate::settings::get(p, key, if default { "true" } else { "false" }) == "true"
-    }
-    pub fn set(p: &mut crate::model::Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
-
     /// A row the full width of the page, `h` high; its rect.
     pub fn row(ui: &mut Ui, h: f32) -> Rect {
         let w = ui.available_width();
@@ -1176,10 +1171,10 @@ pub mod flow {
     }
 
     /// A setting kept in a field (saved as it is typed; `allow` filters the characters typed).
-    pub fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &str, hint: &str, allow: fn(char) -> bool, opts: FieldOptions) -> FieldEdit {
-        let saved = crate::settings::get(p, key, "");
-        let e = field_with(ui, rect, Id::new(("integration-field", key)), &saved, hint, allow, Border::Normal, opts);
-        if e.changed { set(p, key, e.text.clone()); }
+    pub fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &crate::project_setting::Key, hint: &str, allow: fn(char) -> bool, opts: FieldOptions) -> FieldEdit {
+        let saved = key.or(p, "");
+        let e = field_with(ui, rect, Id::new(("integration-field", key.name())), &saved, hint, allow, Border::Normal, opts);
+        if e.changed { key.set(p, e.text.clone()); }
         e
     }
 
@@ -1261,12 +1256,12 @@ pub mod integration {
     /// A label (13, muted; its tooltip above it, or ⓘ after it with its tooltip under it) centred on `label_cy`, and
     /// the setting's field under it from `field_top`, 31 high, `width` wide.
     #[allow(clippy::too_many_arguments)]
-    pub fn labeled_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, label_cy: f32, field_top: f32, width: f32, key: &str, label: &str, tooltip: Option<&str>, info: bool, opts: FieldOptions) -> kit::FieldEdit {
+    pub fn labeled_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, label_cy: f32, field_top: f32, width: f32, key: &crate::project_setting::Key, label: &str, tooltip: Option<&str>, info: bool, opts: FieldOptions) -> kit::FieldEdit {
         if info {
             kit::label_info(ui, x, label_cy, label, tooltip);
         } else {
             let l = text(ui, pos2(x, label_cy), Align2::LEFT_CENTER, label, body(BODY), MUTED);
-            if let Some(t) = tooltip { kit::tip(ui, Id::new(("integration-label-tip", key)), l, t); }
+            if let Some(t) = tooltip { kit::tip(ui, Id::new(("integration-label-tip", key.name())), l, t); }
         }
         let rect = Rect::from_min_size(pos2(x, field_top), vec2(width, 31.0));
         kit::setting_field(p, ui, rect, key, "", kit::any, opts)

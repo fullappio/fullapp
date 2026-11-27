@@ -15,6 +15,7 @@
 //! project's in `practices.custom` (a JSON list of {name, description, level}), the person's in their preferences (an
 //! agent writes one in `practices.personal_new`; the agent panel moves it there).
 use crate::model::{Action, Project};
+use crate::project_setting::{practices, Key};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
@@ -64,12 +65,12 @@ pub const PRACTICES: [Practice; 3] = [
     },
 ];
 
-pub fn key(id: &str) -> String { format!("practices.{id}") }
+pub fn key(id: &str) -> Key { crate::project_setting::practices::level(id) }
 
 /// The project's level for a practice.
-pub fn level(p: &Project, id: &str) -> Level { Level::parse(&crate::settings::get(p, &key(id), "Off")) }
+pub fn level(p: &Project, id: &str) -> Level { Level::parse(key(id).str(p)) }
 pub fn set_level(p: &mut Project, id: &str, level: Level) {
-    if level == Level::Off { p.settings.remove(&key(id)); } else { p.settings.insert(key(id), level.name().into()); }
+    if level == Level::Off { key(id).clear(p); } else { key(id).set(p, level.name()); }
 }
 
 /// A practice an agent wrote, for the project (`practices.custom`) or for the person (their preferences).
@@ -78,10 +79,10 @@ pub fn set_level(p: &mut Project, id: &str, level: Level) {
 pub struct Custom { pub name: String, pub description: String, pub level: Level }
 
 pub fn project_custom(p: &Project) -> Vec<Custom> {
-    p.settings.get("practices.custom").and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
+    practices::CUSTOM.parse(p).unwrap_or_default()
 }
 pub fn set_project_custom(p: &mut Project, list: &[Custom]) {
-    if list.is_empty() { p.settings.remove("practices.custom"); } else { p.settings.insert("practices.custom".into(), serde_json::to_string(list).unwrap_or_default()); }
+    if list.is_empty() { practices::CUSTOM.clear(p); } else { practices::CUSTOM.store(p, list); }
 }
 
 /// The person's own: « Just for me: Guide » per practice, and the practices written just for them.
@@ -228,9 +229,9 @@ pub fn report_new(before: &Project, after: &Project) -> (Vec<String>, Vec<String
 pub fn take_agent_settings(before: &Project, incoming: &mut Project) {
     for practice in &PRACTICES {
         let k = key(practice.id);
-        match before.settings.get(&k) { Some(v) => { incoming.settings.insert(k, v.clone()); } None => { incoming.settings.remove(&k); } }
+        match k.raw(before) { Some(v) => { k.set(incoming, v.clone()); } None => { k.clear(incoming); } }
     }
-    if let Some(text) = incoming.settings.remove("practices.personal_new") {
+    if let Some(text) = practices::PERSONAL_NEW.clear(incoming) {
         let new: Vec<Custom> = serde_json::from_str(&text).or_else(|_| serde_json::from_str::<Custom>(&text).map(|c| vec![c])).unwrap_or_default();
         if !new.is_empty() {
             let mut mine = personal();
@@ -265,7 +266,7 @@ pub fn agent_context(p: &Project, personal: &Personal) -> String {
         out.push_str(&lines.join("\n"));
         out.push_str("\nReminder: follow these practices in every change of this session; edits the person makes by hand aren't checked.\n");
     }
-    out.push_str("\nWhen the person asks you to write a practice: for this project, add {\"name\", \"description\", \"level\": \"Guide\"} to the JSON list in the setting \"practices.custom\" of fullapp/project.json; just for them, put it in the setting \"practices.personal_new\" (FullApp moves it to their preferences).\n");
+    out.push_str(&format!("\nWhen the person asks you to write a practice: for this project, add {{\"name\", \"description\", \"level\": \"Guide\"}} to the JSON list in the setting \"{}\" of fullapp/project.json; just for them, put it in the setting \"{}\" (FullApp moves it to their preferences).\n", practices::CUSTOM.name(), practices::PERSONAL_NEW.name()));
     out
 }
 
@@ -303,7 +304,7 @@ mod tests {
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
         assert_eq!((level(&back, "typed_data"), level(&back, "environments"), level(&back, "error_states")), (Level::Block, Level::Warn, Level::Off));
         set_level(&mut p, "typed_data", Level::Off);
-        assert!(!p.settings.contains_key("practices.typed_data"));
+        assert!(!practices::TYPED_DATA.is_set(&p));
         // « Just for me: Guide » is the person's: Guide while the project says Off.
         let mut me = Personal::default();
         me.set_guide("error_states", true);

@@ -5,7 +5,7 @@
 //!
 //! The settings are the project's, under the keys the earlier pages and the FlutterFlow import already use:
 //! `perm.<Name>` ("true"/"false"), `perm.<Name>.message`, and `perm.custom` (rows `[name, iOS key, Android name,
-//! message, max SDK]`). Their effect on the export is `project_settings::permissions` (AndroidManifest.xml,
+//! message, max SDK]`). Their effect on the export is `crate::permission::permissions` (AndroidManifest.xml,
 //! Info.plist, the Podfile's permission_handler macros, InfoPlist.strings); the missing messages are listed in the
 //! Issues panel by `issues` (crate::diagnostics).
 //!
@@ -14,7 +14,7 @@
 //! permission opens in the same form when clicked, and the bin's deletion is undone by Undo like any change.
 use crate::app::FlowApp;
 use crate::setup_kit::flow::*;
-use crate::settings::{get, rows, set_rows};
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 /// The table's rows: the key in the project's settings and the name shown (« Biometrics » is Face ID's).
@@ -62,13 +62,10 @@ const LUCIDE_PLUS: char = '\u{e13d}';
 
 // ------------------------------------------------------------------------------------------------ the settings
 
-pub fn on_key(key: &str) -> String { format!("perm.{key}") }
-pub fn message_key(key: &str) -> String { format!("perm.{key}.message") }
-
 /// The custom permissions, each row `[name, iOS key, Android name, message, max SDK]` (shorter rows of older
 /// projects padded).
 pub fn customs(p: &crate::model::Project) -> Vec<Vec<String>> {
-    rows(p, "perm.custom").into_iter().map(|mut r| { r.resize(r.len().max(5), String::new()); r }).collect()
+    setting::perm::CUSTOM.rows(p).into_iter().map(|mut r| { r.resize(r.len().max(5), String::new()); r }).collect()
 }
 
 /// An iOS key: letters and digits (the original drops spaces and punctuation as they are typed).
@@ -137,7 +134,7 @@ pub fn commit(p: &mut crate::model::Project, form: &mut Form) -> bool {
         }
         None => all.push(row),
     }
-    set_rows(p, "perm.custom", &all);
+    setting::perm::CUSTOM.set_rows(p, &all);
     true
 }
 
@@ -146,21 +143,21 @@ pub fn delete(p: &mut crate::model::Project, index: usize) {
     let mut all = customs(p);
     if index < all.len() {
         all.remove(index);
-        set_rows(p, "perm.custom", &all);
+        setting::perm::CUSTOM.set_rows(p, &all);
     }
 }
 
 /// Whether permission `key` is on: turned on, or asked for by a feature of the project (`required_permissions`).
 pub fn is_on(p: &crate::model::Project, key: &str, required: &[&str]) -> bool {
-    required.contains(&key) || get(p, &on_key(key), "false") == "true"
+    required.contains(&key) || setting::perm::on(key).on(p)
 }
 
 /// The table's rows: the nine of the original, then a permission of the earlier pages (`PERMISSION_NAMES`) a project
 /// still has on, by its name.
 pub fn table(p: &crate::model::Project) -> Vec<(&'static str, &'static str)> {
     let mut all: Vec<(&str, &str)> = ROWS.to_vec();
-    for key in crate::project_settings::PERMISSION_NAMES {
-        if !ROWS.iter().any(|(k, _)| k == key) && get(p, &on_key(key), "false") == "true" { all.push((key, key)); }
+    for key in crate::permission::PERMISSION_NAMES {
+        if !ROWS.iter().any(|(k, _)| k == key) && setting::perm::on(key).on(p) { all.push((key, key)); }
     }
     all
 }
@@ -171,7 +168,7 @@ pub fn table(p: &crate::model::Project) -> Vec<(&'static str, &'static str)> {
 pub fn issues(p: &crate::model::Project) -> Vec<String> {
     let mut v = vec![];
     for (key, label) in table(p) {
-        if get(p, &on_key(key), "false") == "true" && get(p, &message_key(key), "").trim().is_empty() {
+        if setting::perm::on(key).on(p) && setting::perm::message(key).is_blank(p) {
             v.push(format!("Permission message is missing for {label}. Tap to add a message."));
         }
     }
@@ -334,7 +331,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let m = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, "Permission Message", body(NOTE), MUTED);
     info_below(ui, pos2(m.right() + 15.0, cy), Id::new("perm-tip-message"), TIP_MESSAGE);
     space(ui, PAD);
-    let required = crate::project_settings::required_permissions(&app.project);
+    let required = crate::permission::required_permissions(&app.project);
     for (key, label) in table(&app.project) {
         permission_row(app, ui, x, key, label, &required);
     }
@@ -380,7 +377,7 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
     let forced = required.contains(&key);
     let value = is_on(p, key, required);
     let id = Id::new(("perm-message", key));
-    let saved = get(p, &message_key(key), "");
+    let saved = setting::perm::message(key).get(p);
     let shown = draft(ui, id, &saved);
     // A message once there and now empty (emptied, or taken back by Undo) is said empty, as the original does.
     let had_id = id.with("had");
@@ -396,10 +393,10 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
     let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), Id::new(("perm-switch", key)), Sense::click());
     if forced { tip_below(ui, Id::new(("perm-required", key)), l, TIP_REQUIRED, 8.0, 6.0); }
     if resp.hovered() && !forced { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if resp.clicked() && !forced { set(p, &on_key(key), (!value).to_string()); }
+    if resp.clicked() && !forced { setting::perm::on(key).set(p, !value); }
     let field = Rect::from_min_size(pos2(x + MESSAGE_X, r.top() + 10.0), vec2(MESSAGE_W, field_h));
     let e = message_field(ui, field, id, &saved, if empty_error { Border::Error } else { Border::Normal });
-    if e.changed { set(p, &message_key(key), e.text.clone()); }
+    if e.changed { setting::perm::message(key).set(p, e.text.clone()); }
     if empty_error {
         text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, EMPTY_MESSAGE, body(NOTE), ERROR_TEXT);
     }
@@ -504,23 +501,23 @@ mod tests {
     #[test]
     fn permissions_page_settings_are_saved_and_read_back() {
         let mut p = Project::blank("mytesta");
-        p.settings.insert(on_key("Face ID"), "true".into());
-        p.settings.insert(message_key("Face ID"), "Unlock with your face".into());
-        p.settings.insert(on_key("Camera"), "true".into());
+        setting::perm::on("Face ID").set(&mut p, true);
+        setting::perm::message("Face ID").set(&mut p, "Unlock with your face");
+        setting::perm::on("Camera").set(&mut p, true);
         let mut form = Form::new();
         form.ios = "NSSpeechRecognitionUsageDescription".into();
         form.android = "android.permission.RECORD_AUDIO".into();
         form.message = "Turn your voice into text".into();
         assert!(commit(&mut p, &mut form));
         let q = reopened(&p);
-        assert_eq!(get(&q, "perm.Face ID", "false"), "true");
-        assert_eq!(get(&q, "perm.Face ID.message", ""), "Unlock with your face");
+        assert_eq!(setting::perm::on("Face ID").get(&q), "true");
+        assert_eq!(setting::perm::message("Face ID").get(&q), "Unlock with your face");
         assert!(is_on(&q, "Camera", &[]));
         assert!(!is_on(&q, "Bluetooth", &[]));
         assert!(is_on(&q, "Bluetooth", &["Bluetooth"]));
         assert_eq!(customs(&q), [vec!["Custom".to_string(), "NSSpeechRecognitionUsageDescription".into(), "android.permission.RECORD_AUDIO".into(), "Turn your voice into text".into(), String::new()]]);
         // Changed in the same form: the row in place, an import's name and max SDK kept.
-        set_rows(&mut p, "perm.custom", &[vec!["Voice".into(), "NSSpeechRecognitionUsageDescription".into(), "".into(), "Old".into(), "32".into()]]);
+        setting::perm::CUSTOM.set_rows(&mut p, &[vec!["Voice".into(), "NSSpeechRecognitionUsageDescription".into(), "".into(), "Old".into(), "32".into()]]);
         let mut edit = Form::of(&customs(&p)[0], 0);
         assert_eq!(edit.android, ANDROID_PREFIX);
         edit.message = "New".into();
@@ -529,19 +526,19 @@ mod tests {
         delete(&mut p, 0);
         assert!(customs(&reopened(&p)).is_empty());
         // An emptied message is kept empty.
-        p.settings.insert(message_key("Face ID"), String::new());
-        assert_eq!(get(&reopened(&p), "perm.Face ID.message", "x"), "");
+        setting::perm::message("Face ID").set(&mut p, String::new());
+        assert_eq!(setting::perm::message("Face ID").or(&reopened(&p), "x"), "");
     }
 
     #[test]
     fn each_permission_on_and_each_custom_one_reach_the_exported_platform_files() {
         let mut p = crate::settings_parity::start_project("mytesta");
-        for (key, _) in ROWS { p.settings.insert(on_key(key), "true".into()); }
-        p.settings.insert(message_key("Bluetooth"), "Find your watch".into());
-        p.settings.insert(message_key("Face ID"), "Unlock with Face ID".into());
-        p.settings.insert(message_key("Calendar"), "Add the <event> & remind you".into());
-        p.settings.insert(message_key("Location"), "Show shops near you".into());
-        p.settings.insert(message_key("Photo Library"), "Pick a photo".into());
+        for (key, _) in ROWS { setting::perm::on(key).set(&mut p, true); }
+        setting::perm::message("Bluetooth").set(&mut p, "Find your watch");
+        setting::perm::message("Face ID").set(&mut p, "Unlock with Face ID");
+        setting::perm::message("Calendar").set(&mut p, "Add the <event> & remind you");
+        setting::perm::message("Location").set(&mut p, "Show shops near you");
+        setting::perm::message("Photo Library").set(&mut p, "Pick a photo");
         // Camera without a message: the default one, and an error in Issues.
         let mut form = Form::new();
         form.ios = "NSSpeechRecognitionUsageDescription".into();
@@ -565,7 +562,7 @@ mod tests {
         for (key, message) in [("NSBluetoothAlwaysUsageDescription", "Find your watch"), ("NSFaceIDUsageDescription", "Unlock with Face ID"),
             ("NSCalendarsFullAccessUsageDescription", "Add the &lt;event&gt; &amp; remind you"), ("NSCalendarsUsageDescription", "Add the &lt;event&gt; &amp; remind you"),
             ("NSLocationWhenInUseUsageDescription", "Show shops near you"), ("NSPhotoLibraryUsageDescription", "Pick a photo"),
-            ("NSCameraUsageDescription", crate::settings::permission_info("Camera").2), ("NSSpeechRecognitionUsageDescription", "Turn your voice into text")] {
+            ("NSCameraUsageDescription", crate::permission::permission_info("Camera").2), ("NSSpeechRecognitionUsageDescription", "Turn your voice into text")] {
             assert_eq!(plist.matches(&format!("<key>{key}</key>\n\t<string>{message}</string>")).count(), 1, "{key}\n{plist}");
         }
         for key in ["NSContactsUsageDescription", "NSMicrophoneUsageDescription"] { assert!(plist.contains(key), "{key}"); }
@@ -573,7 +570,7 @@ mod tests {
             assert!(podfile.contains(m), "{m}\n{podfile}");
         }
         // Turned off, and the custom one deleted: gone from the files.
-        for (key, _) in ROWS { p.settings.insert(on_key(key), "false".into()); }
+        for (key, _) in ROWS { setting::perm::on(key).set(&mut p, false); }
         delete(&mut p, 0);
         crate::codegen::export_report(&p, &dir).unwrap();
         assert!(!written("android/app/src/main/AndroidManifest.xml").contains("uses-permission android:name=\"android.permission.BLUETOOTH"));
@@ -610,16 +607,16 @@ mod tests {
     fn issues_name_each_permission_on_without_its_message() {
         let mut p = Project::blank("mytesta");
         assert!(issues(&p).is_empty());
-        for (key, _) in ROWS { p.settings.insert(on_key(key), "true".into()); }
+        for (key, _) in ROWS { setting::perm::on(key).set(&mut p, true); }
         let all = issues(&p);
         assert_eq!(all.len(), 9);
         assert_eq!(all[0], "Permission message is missing for Bluetooth. Tap to add a message.");
         assert_eq!(all[1], "Permission message is missing for Biometrics. Tap to add a message.");
-        p.settings.insert(message_key("Camera"), "Test camera".into());
+        setting::perm::message("Camera").set(&mut p, "Test camera");
         assert_eq!(issues(&p).len(), 8);
-        p.settings.insert(message_key("Camera"), "  ".into());
+        setting::perm::message("Camera").set(&mut p, "  ");
         assert_eq!(issues(&p).len(), 9);
-        set_rows(&mut p, "perm.custom", &[vec!["Custom".into(), "NSFooUsageDescription".into(), String::new(), String::new(), String::new()]]);
+        setting::perm::CUSTOM.set_rows(&mut p, &[vec!["Custom".into(), "NSFooUsageDescription".into(), String::new(), String::new(), String::new()]]);
         assert!(issues(&p).contains(&"Permission message is missing for NSFooUsageDescription. Tap to add a message.".to_string()));
         // In the status bar's list (crate::diagnostics), as errors that don't stop the export.
         let d = crate::diagnostics::of_project(&p);
@@ -633,7 +630,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, None, false);
         let mut p = crate::settings_parity::start_project("mytesta");
-        set_rows(&mut p, "perm.custom", &[vec!["Custom".into(), "abcdef".into(), "android.permission.myperm1".into(), "Test permission".into(), String::new()]]);
+        setting::perm::CUSTOM.set_rows(&mut p, &[vec!["Custom".into(), "abcdef".into(), "android.permission.myperm1".into(), "Test permission".into(), String::new()]]);
         app.open_project(p, None);
         app.view = crate::app::View::Editor;
         app.left = crate::app::LeftTab::Settings;

@@ -40,7 +40,7 @@ pub fn from_fields(project: &Project, bar: &AppBar) -> Node {
         if let Some(size) = crate::nav_bar_settings::title_size(project) {
             *p.font_size_mut() = size;
         }
-        p.button_mut().font_family = match crate::settings::get(project, "appbar.font_family", "").as_str() {
+        p.button_mut().font_family = match crate::project_setting::appbar::FONT_FAMILY.str(project) {
             "" | "Primary Family" => String::new(),
             "Secondary Family" => project.theme.body_font.clone(),
             family => family.to_string(),

@@ -6,7 +6,7 @@
 //! Everything is kept with the project (`collab.*` settings); FullApp sends nothing: an invited address is listed as
 //! "Pending" with its role, and the copied URL is the project file's.
 use crate::model::Project;
-use crate::settings::{get, rows, set_rows};
+use crate::project_setting as setting;
 use crate::setup_kit::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Ui};
 
@@ -38,7 +38,7 @@ pub fn valid_email(s: &str) -> bool {
 /// The owner (this computer's account: its name, its git e-mail when there is one) and the invited users.
 pub fn members(p: &Project) -> Vec<Member> {
     let mut out = vec![Member { name: owner_name(), email: owner_email(), role: "Owner".into(), status: "Active".into(), row: None }];
-    for (i, r) in rows(p, "collab.people").iter().enumerate() {
+    for (i, r) in setting::collab::PEOPLE.rows(p).iter().enumerate() {
         let email = r.first().cloned().unwrap_or_default();
         let role = match r.get(1).map(String::as_str) { Some("Viewer") | None | Some("") => "Read only".to_string(), Some(other) => other.to_string() };
         let status = r.get(3).filter(|s| STATUSES.contains(&s.as_str())).cloned().unwrap_or_else(|| "Pending".into());
@@ -75,7 +75,7 @@ pub fn visible(all: &[Member], query: &str, roles: &[String], statuses: &[String
 
 /// Invites the chips' addresses (new ones only) as pending users with the role chosen.
 pub fn invite(p: &mut Project, emails: &[String], role: &str) -> usize {
-    let mut people = rows(p, "collab.people");
+    let mut people = setting::collab::PEOPLE.rows(p);
     let mut added = 0;
     for e in emails {
         let e = e.trim().to_lowercase();
@@ -83,7 +83,7 @@ pub fn invite(p: &mut Project, emails: &[String], role: &str) -> usize {
         people.push(vec![e, role.into(), String::new(), "Pending".into()]);
         added += 1;
     }
-    if added > 0 { set_rows(p, "collab.people", &people); }
+    if added > 0 { setting::collab::PEOPLE.set_rows(p, &people); }
     added
 }
 
@@ -141,7 +141,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
         let galley = ui.painter().layout_job(job);
         ui.painter().galley(pos2(left.left() + 17.0, top + 54.0), galley, k::TEXT);
     }
-    let plan = get(p, "collab.plan_sharing", "Team Project");
+    let plan = setting::collab::PLAN_SHARING.get(p);
     let select = Rect::from_min_max(pos2(left.left() + 17.0, top + 106.0), pos2(left.right() - 17.0, top + 138.0));
     let select_response = ui.interact(select, ui.id().with("plan-select"), Sense::click());
     k::outlined(ui, select, false, k::FIELD_EDGE);
@@ -167,10 +167,10 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
         k::show_toast(&ctx, "URL copied to clipboard.");
     }
     k::paragraph(ui, right.left() + 17.0, top + 54.0, card_w - 34.0, "Change the read access settings on the project so that all FlutterFlow users can view it. Make sure you don't have keys or sensitive information before sharing. You can also optionally expose the option to clone it.", 14.0, k::MUTED, 20.0);
-    for (i, (key, label)) in [("collab.public_read", "Give all FlutterFlow users Read-Only access"), ("collab.hide_duplicate", "Hide duplicate project button for Read-Only users")].into_iter().enumerate() {
-        let mut on = get(p, key, "false") == "true";
+    for (i, (key, label)) in [(setting::collab::PUBLIC_READ, "Give all FlutterFlow users Read-Only access"), (setting::collab::HIDE_DUPLICATE, "Hide duplicate project button for Read-Only users")].into_iter().enumerate() {
+        let mut on = key.on(p);
         if k::switch_row(ui, right.left() + 17.0, top + 140.0 + 32.0 * i as f32, &mut on, label, k::CONTROL, k::TEXT) {
-            p.settings.insert(key.into(), on.to_string());
+            key.set(p, on);
         }
     }
 
@@ -212,7 +212,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
                 if response.clicked() { chosen = Some(*name); }
             }
         });
-        if let Some(name) = chosen { p.settings.insert("collab.plan_sharing".into(), name.into()); v.plan_menu = false; }
+        if let Some(name) = chosen { setting::collab::PLAN_SHARING.set(p, name); v.plan_menu = false; }
         else if !still && !select_response.clicked() { v.plan_menu = false; }
     }
     k::set(&ctx, "collab-view", v);
@@ -221,7 +221,7 @@ fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
 /// "Branch-level access": the project's branches (`collab.snapshots`, made from the bottom bar's branch menu), or the
 /// original's empty card.
 fn branches(p: &Project, ui: &mut Ui, x0: f32, top: f32, w: f32) -> f32 {
-    let names: Vec<String> = crate::project_settings::branch_names(p);
+    let names: Vec<String> = crate::branch::branch_names(p);
     if names.is_empty() {
         let rect = Rect::from_min_size(pos2(x0, top), vec2(w, 77.0));
         k::card(ui, rect);
@@ -229,7 +229,7 @@ fn branches(p: &Project, ui: &mut Ui, x0: f32, top: f32, w: f32) -> f32 {
         k::text(ui, x0 + 17.0, top + 51.0, "Create one from the branch menu in the bottom bar.", k::regular(14.0), k::MUTED);
         return rect.bottom();
     }
-    let current = get(p, "collab.current_branch", "main");
+    let current = setting::collab::CURRENT_BRANCH.get(p);
     let h = 37.0 + 53.0 * names.len() as f32;
     let rect = Rect::from_min_size(pos2(x0, top), vec2(w, h));
     k::card(ui, rect);
@@ -384,15 +384,15 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
         k::text(ui, status_x + 16.0, y, &m.status, k::regular(k::CONTROL), k::TEXT);
     }
     if let Some((row, role)) = set_role {
-        let mut people = rows(p, "collab.people");
+        let mut people = setting::collab::PEOPLE.rows(p);
         if let Some(r) = people.get_mut(row) { r.resize(4, String::new()); r[1] = role; }
-        set_rows(p, "collab.people", &people);
+        setting::collab::PEOPLE.set_rows(p, &people);
         v.role_menu = None;
     }
     if let Some(row) = remove {
-        let mut people = rows(p, "collab.people");
+        let mut people = setting::collab::PEOPLE.rows(p);
         if row < people.len() { people.remove(row); }
-        set_rows(p, "collab.people", &people);
+        setting::collab::PEOPLE.set_rows(p, &people);
         v.role_menu = None;
     }
 
@@ -521,11 +521,11 @@ mod tests {
     #[test]
     fn plan_sharing_and_read_only_switches_are_project_settings() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        p.settings.insert("collab.plan_sharing".into(), "Restricted Team Project".into());
-        p.settings.insert("collab.hide_duplicate".into(), "true".into());
+        setting::collab::PLAN_SHARING.set(&mut p, "Restricted Team Project");
+        setting::collab::HIDE_DUPLICATE.set(&mut p, true);
         let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
-        assert_eq!(get(&back, "collab.plan_sharing", ""), "Restricted Team Project");
-        assert_eq!(get(&back, "collab.hide_duplicate", ""), "true");
+        assert_eq!(setting::collab::PLAN_SHARING.or(&back, ""), "Restricted Team Project");
+        assert_eq!(setting::collab::HIDE_DUPLICATE.or(&back, ""), "true");
         assert_eq!(PLANS.iter().map(|p| p.0).collect::<Vec<_>>(), ["Team Project", "Restricted Team Project", "Personal Project"]);
     }
 }

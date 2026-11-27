@@ -89,9 +89,9 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         let expression = match query.kind {
             QueryKind::Collection | QueryKind::Document => names.apply("«firestore_query»(q, values, pageLimit)"),
             QueryKind::Supabase => names.apply("«supabase_query»(q, values, pageLimit)"),
-            QueryKind::Algolia => format!("Stream.fromFuture({algolia_query}(q, values, {}, {}))",state_literal(VarType::String,&crate::settings::get(project,"algolia.app_id","")),state_literal(VarType::String,&crate::settings::get(project,"algolia.search_key","")), algolia_query = names.algolia_query),
+            QueryKind::Algolia => format!("Stream.fromFuture({algolia_query}(q, values, {}, {}))",state_literal(VarType::String,&crate::project_setting::algolia::APP_ID.get(project)),state_literal(VarType::String,&crate::project_setting::algolia::SEARCH_KEY.get(project)), algolia_query = names.algolia_query),
             QueryKind::Sqlite => {
-                let sql: Vec<crate::provider_pages::SqlQuery> = serde_json::from_str(&crate::settings::get(project,"sqlite.read_queries","[]")).unwrap_or_default();
+                let sql: Vec<crate::sqlite_page::SqlQuery> = crate::project_setting::sqlite::READ_QUERIES.load(project);
                 if let Some(sql) = sql.iter().find(|s| s.name == query.source) {
                     let mut statement = String::new(); let mut values = vec![]; let mut rest=sql.sql.as_str();
                     // SQL variables are bound parameters, never interpolated strings.

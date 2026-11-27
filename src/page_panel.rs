@@ -875,15 +875,15 @@ fn color_ref(project: &Project, value: &str) -> ColorRef {
 /// The colour field of a page (Background Color): the theme colour's name, a click on the swatch opens Theme /
 /// Custom, a click on the name types a hex, × unsets it.
 pub fn color_row(app: &mut FlowApp, ui: &mut Ui, rect: Rect, color: &mut ColorRef, key: &str) {
-    let settings_key = format!("__page_color.{key}");
+    let draft = crate::project_setting::draft::page_color(key);
     let mut settings = app.project.settings.clone();
-    settings.insert(settings_key.clone(), color_value(color));
+    settings.insert(draft.name().to_string(), color_value(color));
     app.project.swap_settings(&mut settings);
     ui.data_mut(|d| d.insert_temp(Id::new("color_field_panel"), true));
-    crate::general_controls::color_field_at(app, ui, &settings_key, rect, "", "Unset", true, ui.clip_rect().left() - 3.0);
+    crate::general_controls::color_field_at(app, ui, &draft, rect, "", "Unset", true, ui.clip_rect().left() - 3.0);
     ui.data_mut(|d| d.remove::<bool>(Id::new("color_field_panel")));
     app.project.swap_settings(&mut settings);
-    let value = settings.remove(&settings_key).unwrap_or_default();
+    let value = settings.remove(draft.name()).unwrap_or_default();
     *color = color_ref(&app.project, &value);
 }
 

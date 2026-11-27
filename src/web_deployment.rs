@@ -4,12 +4,13 @@
 //! Deployment History), every label's tooltip, the fields' validation and the parts they reveal.
 //!
 //! The settings are the project's (`project.settings`, per environment as every deployment setting:
-//! `project_settings::connection_key`); their effect on the exported code is in `web_deployment_export.rs`
+//! `dev_environment::connection`); their effect on the exported code is in `web_deployment_export.rs`
 //! (web/index.html, web/manifest.json, web/flutter_bootstrap.js, the URL strategy in main.dart, the pages' titles and
 //! the images' CORS proxy). The colour picker and the asset list are in `web_deployment_picker.rs`.
 use crate::app::FlowApp;
 use crate::setup_kit::app::{self as kit, body, bold, icon, lucide, row, space, text, Border, Edit, ACCENT, BODY, ERROR_TEXT,
     FIELD_BORDER, MUTED, NOTE, PANEL, TEXT, TIP, TIP_BORDER, WIDE};
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 #[path = "web_deployment_export.rs"]
@@ -83,22 +84,25 @@ const LINE: f32 = 16.0;
 
 /// The settings Web Deployment shares with Platforms › Advanced Web Settings: one value for the project, whatever the
 /// environment (crate::platform_settings reads them).
-pub const PLATFORM_SHARED: &[&str] = &["web.url_strategy", "web.cors_proxy", "web.cors_proxy_url", "web.emoji", "web.bundle_canvaskit", "web.canvaskit_base_url", "web.wasm"];
+pub fn platform_shared(field: &setting::Key) -> bool {
+    [setting::web::URL_STRATEGY.name(), setting::web::CORS_PROXY.name(), setting::web::CORS_PROXY_URL.name(), setting::web::EMOJI.name(),
+        setting::web::BUNDLE_CANVASKIT.name(), setting::web::CANVASKIT_BASE_URL.name(), setting::web::WASM.name()].contains(&field.name())
+}
 /// A Web Deployment setting's key in the current environment (Production: the field itself); the ones shared with
 /// Platforms are the project's.
-pub fn key(p: &crate::model::Project, field: &str) -> String {
-    if PLATFORM_SHARED.contains(&field) { field.to_string() } else { crate::project_settings::connection_key(p, field) }
+pub fn key(p: &crate::model::Project, field: &setting::Key) -> setting::Key {
+    if platform_shared(field) { field.clone() } else { crate::dev_environment::connection(p, field) }
 }
-pub fn get(p: &crate::model::Project, field: &str, default: &str) -> String { crate::settings::get(p, &key(p, field), default) }
-pub fn flag(p: &crate::model::Project, field: &str, default: bool) -> bool { get(p, field, if default { "true" } else { "false" }) == "true" }
-pub(crate) fn put(p: &mut crate::model::Project, field: &str, value: impl Into<String>) { let k = key(p, field); p.settings.insert(k, value.into()); }
+pub fn get(p: &crate::model::Project, field: &setting::Key, default: &str) -> String { key(p, field).or(p, default) }
+pub fn flag(p: &crate::model::Project, field: &setting::Key, default: bool) -> bool { get(p, field, if default { "true" } else { "false" }) == "true" }
+pub(crate) fn put(p: &mut crate::model::Project, field: &setting::Key, value: impl Into<String>) { key(p, field).set(p, value); }
 
 /// Web is on in Platforms (`platform.web`, on in a new project; the test project has it off, as mytesta).
-pub fn web_enabled(p: &crate::model::Project) -> bool { crate::settings::get(p, "platform.web", "false") == "true" }
+pub fn web_enabled(p: &crate::model::Project) -> bool { setting::platform::WEB.on(p) }
 
 /// The site's sub-domain: the one set, else the project's name in lower case with dashes (« My Shop » → my-shop).
 pub fn subdomain(p: &crate::model::Project) -> String {
-    let s = get(p, "web.subdomain", "");
+    let s = get(p, &setting::web::SUBDOMAIN, "");
     if s.trim().is_empty() { site_hint(&p.name) } else { s }
 }
 pub fn site_hint(name: &str) -> String {
@@ -138,9 +142,9 @@ pub fn normalize_hex(s: &str) -> String {
     format!("#{h}")
 }
 
-pub fn status_bar_color(p: &crate::model::Project) -> String { get(p, "web.status_bar_color", STATUS_BAR_DEFAULT) }
+pub fn status_bar_color(p: &crate::model::Project) -> String { get(p, &setting::web::STATUS_BAR_COLOR, STATUS_BAR_DEFAULT) }
 pub fn orientation(p: &crate::model::Project) -> &'static str {
-    let v = get(p, "web.orientation", "Portrait Primary");
+    let v = get(p, &setting::web::ORIENTATION, "Portrait Primary");
     ORIENTATIONS.iter().copied().find(|o| *o == v).unwrap_or("Portrait Primary")
 }
 /// URL Strategy as its list names it (`web.url_strategy` keeps Platforms' « path », « hash » or « none »).
@@ -149,16 +153,16 @@ pub fn url_strategy_choice(p: &crate::model::Project) -> &'static str { crate::p
 pub fn url_strategy_value(label: &str) -> &'static str { match label { "Hash" => "hash", "Don't update URL" => "none", _ => "path" } }
 /// CORS Proxy for Images (an older project's « CanvasKit CORS Proxy » reads as None).
 pub fn cors(p: &crate::model::Project) -> &'static str {
-    let v = get(p, "web.cors_proxy", "None");
+    let v = get(p, &setting::web::CORS_PROXY, "None");
     CORS.iter().copied().find(|o| *o == v).unwrap_or("None")
 }
-pub fn canvaskit_url(p: &crate::model::Project) -> String { get(p, "web.canvaskit_base_url", CANVASKIT_DEFAULT) }
+pub fn canvaskit_url(p: &crate::model::Project) -> String { get(p, &setting::web::CANVASKIT_BASE_URL, CANVASKIT_DEFAULT) }
 /// The DNS records the registrar needs for `domain`: (name, its full name, type, value). « Also www » points
 /// www at the hosting; else a TXT record proves the domain is the project's.
 pub fn dns_records(p: &crate::model::Project, domain: &str) -> Vec<(String, String, &'static str, String)> {
     let sub = subdomain(p);
     let mut v = vec![(String::new(), domain.to_string(), "A", DNS_IP.to_string())];
-    if flag(p, "web.include_www", true) {
+    if flag(p, &setting::web::INCLUDE_WWW, true) {
         v.push(("www".into(), format!("www.{domain}"), "CNAME", format!("{sub}{PROXY_SUFFIX}")));
     } else {
         v.push(("_flutterflow".into(), format!("_flutterflow.{domain}"), "TXT", sub));
@@ -328,16 +332,16 @@ pub(crate) fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, al
 }
 
 /// A field whose every keystroke is saved under the setting `field`.
-fn text_setting(ui: &mut Ui, p: &mut crate::model::Project, rect: Rect, name: &str, hint: &str, look: Look) -> Edit {
+fn text_setting(ui: &mut Ui, p: &mut crate::model::Project, rect: Rect, name: &setting::Key, hint: &str, look: Look) -> Edit {
     let saved = get(p, name, "");
-    let e = field(ui, rect, Id::new(("web-field", name)), &saved, hint, kit::any, look);
+    let e = field(ui, rect, Id::new(("web-field", name.name())), &saved, hint, kit::any, look);
     if e.changed { put(p, name, e.text.clone()); }
     e
 }
 
 /// A multi-line field the width of `x0…x1` in a row as tall as its text; the row's rect.
-fn multiline_setting(ui: &mut Ui, p: &mut crate::model::Project, x0: f32, x1: f32, name: &str, hint: &str, mono: bool, limit: usize) {
-    let id = Id::new(("web-field", name));
+fn multiline_setting(ui: &mut Ui, p: &mut crate::model::Project, x0: f32, x1: f32, name: &setting::Key, hint: &str, mono: bool, limit: usize) {
+    let id = Id::new(("web-field", name.name()));
     let saved = get(p, name, "");
     let shown = kit::draft(ui, id, &saved);
     let h = multiline_height(rows_of(ui, &shown, mono, x1 - x0 - 15.0));
@@ -360,8 +364,8 @@ fn switch_cell(ui: &mut Ui, x: f32, cy: f32, name: &str, label_text: &str, value
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp.clicked().then_some(!value)
 }
-fn switch_setting(ui: &mut Ui, p: &mut crate::model::Project, x: f32, cy: f32, name: &str, label_text: &str, default: bool, tooltip: Option<&str>) {
-    if let Some(v) = switch_cell(ui, x, cy, name, label_text, flag(p, name, default), tooltip) { put(p, name, v.to_string()); }
+fn switch_setting(ui: &mut Ui, p: &mut crate::model::Project, x: f32, cy: f32, name: &setting::Key, label_text: &str, default: bool, tooltip: Option<&str>) {
+    if let Some(v) = switch_cell(ui, x, cy, name.name(), label_text, flag(p, name, default), tooltip) { put(p, name, v.to_string()); }
 }
 
 /// A Lucide icon that acts as a button, its short tooltip under it; whether it was clicked.
@@ -428,9 +432,8 @@ fn card(ui: &mut Ui, x: f32, id: Id, title: &str, help: &str, open_default: bool
 }
 
 /// Draws the page.
-pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "web-deployment-scroll", |ui, _card, x| content(app, ui, x));
-    true
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
@@ -500,7 +503,7 @@ fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 22.0);
     let r = labelled(ui, &[(ix, "Site URL", Some(TIP_SITE_URL)), (ix + HALF + 16.0, "SEO Title", Some(TIP_SEO_TITLE))]);
     // Site URL: checked as it is typed (the cursor turns red, no message), kept when left valid.
-    let id = Id::new("web.subdomain");
+    let id = Id::new(setting::web::SUBDOMAIN.name());
     let saved = subdomain(p);
     let shown = kit::draft(ui, id, &saved);
     let valid = subdomain_valid(&shown);
@@ -508,57 +511,57 @@ fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let suffix = ui.painter().layout_no_wrap(HOST_SUFFIX.to_string(), body(BODY), TEXT);
     let look = Look { ring: valid, cursor: (!valid).then_some(ERROR_TEXT), right: 10.0 + 22.0 + suffix.size().x + 4.0, ..Look::default() };
     let e = field(ui, rect, id, &saved, "", subdomain_char, look);
-    if (e.left || e.enter) && subdomain_valid(&e.text) && e.text != saved { put(p, "web.subdomain", e.text.clone()); }
+    if (e.left || e.enter) && subdomain_valid(&e.text) && e.text != saved { put(p, &setting::web::SUBDOMAIN, e.text.clone()); }
     ui.painter().galley(pos2(rect.right() - 29.0 - suffix.size().x, rect.center().y - suffix.size().y / 2.0), suffix, TEXT);
     if icon_button(ui, pos2(rect.right() - 14.5, rect.center().y), icon::COPY, 14.0, Id::new("web-copy-url"), "Copy URL", 26.0) {
         ui.ctx().copy_text(format!("{}{HOST_SUFFIX}", subdomain(p)));
     }
-    text_setting(ui, p, Rect::from_min_size(pos2(ix + HALF + 16.0, r.top()), vec2(HALF, FIELD)), "web.seo_title", "", Look::default());
+    text_setting(ui, p, Rect::from_min_size(pos2(ix + HALF + 16.0, r.top()), vec2(HALF, FIELD)), &setting::web::SEO_TITLE, "", Look::default());
     space(ui, 17.5);
     let r = labelled(ui, &[(ix, "Page Title", Some(TIP_PAGE_TITLE))]);
-    text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(HALF, FIELD)), "web.title", "", Look::default());
+    text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(HALF, FIELD)), &setting::web::TITLE, "", Look::default());
     space(ui, 17.5);
     let r = row(ui, LABEL_ROW);
     label(ui, ix, r.center().y, "Site Description", Some(TIP_DESCRIPTION));
     space(ui, LABEL_GAP);
-    multiline_setting(ui, p, ix, ix + 2.0 * HALF + 16.0, "web.description", "", false, 5000);
+    multiline_setting(ui, p, ix, ix + 2.0 * HALF + 16.0, &setting::web::DESCRIPTION, "", false, 5000);
 }
 
 fn branding(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 23.0);
     let r = labelled(ui, &[(ix, "Favicon", Some(TIP_FAVICON)), (ix + STEP3, "Status Bar Color", Some(TIP_STATUS_BAR)), (ix + 2.0 * STEP3, "Social Share Image", Some(TIP_SOCIAL_IMAGE))]);
-    picker::asset_field(app, ui, Rect::from_min_size(pos2(ix, r.top()), vec2(284.0, FIELD)), "assets.favicon", false, &["png", "ico", "svg"]);
+    picker::asset_field(app, ui, Rect::from_min_size(pos2(ix, r.top()), vec2(284.0, FIELD)), &setting::assets::FAVICON, false, &["png", "ico", "svg"]);
     picker::color_field(app, ui, Rect::from_min_size(pos2(ix + STEP3, r.top()), vec2(THIRD, FIELD)));
-    picker::asset_field(app, ui, Rect::from_min_size(pos2(ix + 2.0 * STEP3, r.top()), vec2(284.0, FIELD)), "web.social_image", true, &["png", "jpg", "jpeg", "webp"]);
+    picker::asset_field(app, ui, Rect::from_min_size(pos2(ix + 2.0 * STEP3, r.top()), vec2(284.0, FIELD)), &setting::web::SOCIAL_IMAGE, true, &["png", "jpg", "jpeg", "webp"]);
 }
 
 fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let p = app.project.scope();
     space(ui, 21.0);
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, "web.individual_titles", "Individual Page Titles", false, Some(TIP_PAGE_TITLES));
-    switch_setting(ui, p, ix + STEP3, r.center().y, "web.watermark", "Show Watermark", true, Some(TIP_WATERMARK));
-    switch_setting(ui, p, ix + 2.0 * STEP3, r.center().y, "web.showcasing", "Allow Showcasing", false, Some(TIP_SHOWCASING));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::INDIVIDUAL_TITLES, "Individual Page Titles", false, Some(TIP_PAGE_TITLES));
+    switch_setting(ui, p, ix + STEP3, r.center().y, &setting::web::WATERMARK, "Show Watermark", true, Some(TIP_WATERMARK));
+    switch_setting(ui, p, ix + 2.0 * STEP3, r.center().y, &setting::web::SHOWCASING, "Allow Showcasing", false, Some(TIP_SHOWCASING));
     space(ui, 18.0);
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, "web.indexing", "Allow Search Engine Indexing", false, Some(TIP_INDEXING));
-    switch_setting(ui, p, ix + STEP3, r.center().y, "web.pwa", "Enable PWA (progressive web app)", false, Some(TIP_PWA));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::INDEXING, "Allow Search Engine Indexing", false, Some(TIP_INDEXING));
+    switch_setting(ui, p, ix + STEP3, r.center().y, &setting::web::PWA, "Enable PWA (progressive web app)", false, Some(TIP_PWA));
     space(ui, 26.0);
-    if flag(p, "web.pwa", false) {
+    if flag(p, &setting::web::PWA, false) {
         let r = row(ui, LABEL_ROW);
         label(ui, ix, r.center().y, "Web Orientation", Some(TIP_ORIENTATION));
         space(ui, LABEL_GAP);
         let r = row(ui, FIELD);
         let current = ORIENTATIONS.iter().position(|o| *o == orientation(p));
-        if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new("web.orientation"), current, ORIENTATIONS, "") {
-            put(p, "web.orientation", ORIENTATIONS[i]);
+        if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::ORIENTATION.name()), current, ORIENTATIONS, "") {
+            put(p, &setting::web::ORIENTATION, ORIENTATIONS[i]);
         }
         space(ui, 26.0);
     }
     let r = labelled(ui, &[(ix, "URL Strategy", Some(TIP_URL_STRATEGY))]);
     let current = URL_STRATEGIES.iter().position(|o| *o == url_strategy_choice(p));
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new("web.url_strategy"), current, URL_STRATEGIES, "") {
-        put(p, "web.url_strategy", url_strategy_value(URL_STRATEGIES[i]));
+    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), current, URL_STRATEGIES, "") {
+        put(p, &setting::web::URL_STRATEGY, url_strategy_value(URL_STRATEGIES[i]));
     }
 }
 
@@ -567,8 +570,8 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 21.0);
     let r = labelled(ui, &[(ix, "CORS Proxy for Images (Optional)", Some(TIP_CORS))]);
     let current = CORS.iter().position(|o| *o == cors(p));
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new("web.cors_proxy"), current, CORS, "") {
-        put(p, "web.cors_proxy", CORS[i]);
+    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, CORS, "") {
+        put(p, &setting::web::CORS_PROXY, CORS[i]);
     }
     match cors(p) {
         "Deploy with Firebase" => {
@@ -588,36 +591,36 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         "Custom Proxy URL" => {
             space(ui, 17.5);
             let r = labelled(ui, &[(ix, "Custom Proxy URL", None)]);
-            text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), "web.cors_proxy_url", "", Look::default());
+            text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), &setting::web::CORS_PROXY_URL, "", Look::default());
             space(ui, 26.5);
         }
         _ => space(ui, 26.5),
     }
     let p = app.project.scope();
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, "web.emoji", "Import Emoji Library", true, Some(TIP_EMOJI));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::EMOJI, "Import Emoji Library", true, Some(TIP_EMOJI));
     space(ui, 10.0);
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, "web.bundle_canvaskit", "Bundle CanvasKit for Offline Use", false, Some(TIP_CANVASKIT));
-    if flag(p, "web.bundle_canvaskit", false) {
+    switch_setting(ui, p, ix, r.center().y, &setting::web::BUNDLE_CANVASKIT, "Bundle CanvasKit for Offline Use", false, Some(TIP_CANVASKIT));
+    if flag(p, &setting::web::BUNDLE_CANVASKIT, false) {
         space(ui, 9.0);
         let r = labelled(ui, &[(ix, "CanvasKit Base URL", None)]);
         let saved = canvaskit_url(p);
-        let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new("web.canvaskit_base_url"), &saved, "", kit::any, Look::default());
-        if e.changed { put(p, "web.canvaskit_base_url", e.text); }
+        let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CANVASKIT_BASE_URL.name()), &saved, "", kit::any, Look::default());
+        if e.changed { put(p, &setting::web::CANVASKIT_BASE_URL, e.text); }
         space(ui, 15.0);
     } else {
         space(ui, 10.0);
     }
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, "web.wasm", "Use WASM (beta)", false, Some(TIP_WASM));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::WASM, "Use WASM (beta)", false, Some(TIP_WASM));
 }
 
 fn headers(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 21.0);
     kit::banner(ui, ix, kit::Banner::Warning, "Malformed header code may cause errors or break other headers when published.", "", Id::new("web-headers-banner"));
     space(ui, 14.0);
-    multiline_setting(ui, app.project.scope(), ix, ix + WIDE - 48.0, "web.custom_headers", "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
+    multiline_setting(ui, app.project.scope(), ix, ix + WIDE - 48.0, &setting::web::CUSTOM_HEADERS, "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
 }
 
 /// The domain field's state this session: edited, and emptied (« Domain name cannot be empty. » stays then).
@@ -646,17 +649,17 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 18.5);
     let p = app.project.scope();
     let r = labelled(ui, &[(ix, "Custom Domain URL", None)]);
-    let id = Id::new("web.domain");
-    let saved = get(p, "web.domain", "");
+    let id = Id::new(setting::web::DOMAIN.name());
+    let saved = get(p, &setting::web::DOMAIN, "");
     let rect = Rect::from_min_size(pos2(ix, r.top()), vec2(467.0, FIELD));
     let e = field(ui, rect, id, &saved, "example.com", kit::any, Look::default());
     if e.changed {
         let v = e.text.trim().to_string();
         if v.is_empty() { ui.ctx().data_mut(|d| d.insert_temp(Id::new("web-domain-touched"), true)); }
-        put(p, "web.domain", v);
+        put(p, &setting::web::DOMAIN, v);
     }
     let connect = filled(ui, Rect::from_min_size(pos2(ix + 476.0, r.top()), vec2(84.0, FIELD)), '\0', "Connect", Id::new("web-domain-connect"));
-    let domain = get(p, "web.domain", "");
+    let domain = get(p, &setting::web::DOMAIN, "");
     if connect {
         if domain.is_empty() { ui.ctx().data_mut(|d| d.insert_temp(Id::new("web-domain-touched"), true)); }
         else if domain_valid(&domain) {
@@ -672,8 +675,8 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     if !domain.is_empty() {
         space(ui, if message.is_some() { 13.5 } else { 14.5 });
         let r = row(ui, 30.0);
-        let www = flag(p, "web.include_www", true);
-        if let Some(v) = switch_cell(ui, ix, r.center().y, "web.include_www", &format!("Also www.{domain}"), www, None) { put(p, "web.include_www", v.to_string()); }
+        let www = flag(p, &setting::web::INCLUDE_WWW, true);
+        if let Some(v) = switch_cell(ui, ix, r.center().y, setting::web::INCLUDE_WWW.name(), &format!("Also www.{domain}"), www, None) { put(p, &setting::web::INCLUDE_WWW, v.to_string()); }
         dns(ui, p, ix, &domain);
         space(ui, 25.0);
     } else {
@@ -766,7 +769,7 @@ mod tests {
     fn web_is_off_by_default() {
         let p = crate::model::Project::blank("Blank");
         assert!(!web_enabled(&p));
-        assert_eq!(crate::settings::get(&p, "platform.web", "false"), "false");
+        assert_eq!(setting::platform::WEB.get(&p), "false");
     }
 
     #[test]
@@ -788,8 +791,8 @@ mod tests {
         let p = crate::model::project_from_template("Blank", "mytesta");
         assert_eq!(subdomain(&p), "mytesta");
         assert_eq!((status_bar_color(&p).as_str(), orientation(&p), url_strategy_choice(&p), cors(&p)), (STATUS_BAR_DEFAULT, "Portrait Primary", "Path (default)", "None"));
-        assert!(flag(&p, "web.watermark", true) && flag(&p, "web.emoji", true) && flag(&p, "web.include_www", true));
-        assert!(!flag(&p, "web.pwa", false) && !flag(&p, "web.indexing", false) && !flag(&p, "web.wasm", false));
+        assert!(flag(&p, &setting::web::WATERMARK, true) && flag(&p, &setting::web::EMOJI, true) && flag(&p, &setting::web::INCLUDE_WWW, true));
+        assert!(!flag(&p, &setting::web::PWA, false) && !flag(&p, &setting::web::INDEXING, false) && !flag(&p, &setting::web::WASM, false));
         assert_eq!(canvaskit_url(&p), "/canvaskit/");
         assert!(issues(&p).is_empty());
     }
@@ -797,24 +800,24 @@ mod tests {
     #[test]
     fn dns_records_follow_also_www() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        p.settings.insert("web.subdomain".into(), "mytesta-nucgzd".into());
+        setting::web::SUBDOMAIN.set(&mut p, "mytesta-nucgzd");
         let r = dns_records(&p, "abc");
         assert_eq!(r[0], (String::new(), "abc".to_string(), "A", DNS_IP.to_string()));
         assert_eq!(r[1], ("www".to_string(), "www.abc".to_string(), "CNAME", "mytesta-nucgzd.custom-domain-proxy.flutterflow.app".to_string()));
-        p.settings.insert("web.include_www".into(), "false".into());
+        setting::web::INCLUDE_WWW.set(&mut p, false);
         assert_eq!(dns_records(&p, "abc")[1], ("_flutterflow".to_string(), "_flutterflow.abc".to_string(), "TXT", "mytesta-nucgzd".to_string()));
     }
 
     #[test]
     fn settings_are_kept_per_environment() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        put(&mut p, "web.domain", "prod.example.com");
-        crate::deployment_pages::add_environment(&mut p, "Staging");
+        put(&mut p, &setting::web::DOMAIN, "prod.example.com");
+        crate::dev_environment::add_environment(&mut p, "Staging");
         p.current_env = "Staging".into();
-        assert_eq!(get(&p, "web.domain", ""), "");
-        put(&mut p, "web.domain", "staging.example.com");
+        assert_eq!(get(&p, &setting::web::DOMAIN, ""), "");
+        put(&mut p, &setting::web::DOMAIN, "staging.example.com");
         p.current_env = "Production".into();
-        assert_eq!(get(&p, "web.domain", ""), "prod.example.com");
+        assert_eq!(get(&p, &setting::web::DOMAIN, ""), "prod.example.com");
     }
 }
 

@@ -328,7 +328,7 @@ pub fn properties(app: &mut FlowApp, ui: &mut Ui) {
     let theme = app.project.theme.clone();
     let q = app.prop_query.clone();
     let choices = crate::inspector::scoped_choices(app);
-    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, "theme.spacing").into_iter()
+    let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, &crate::project_setting::theme::SPACING).into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();
     // Sections read the kind for their ⓘ descriptions (crate::right::section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), "AppBar".to_string()));

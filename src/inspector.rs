@@ -3,6 +3,7 @@
 //! that an authenticated backend request has succeeded.
 use crate::{app::*, bindings::{Binding, Choice, Input, Source}, model::*};
 use egui::{RichText, Ui};
+use crate::project_setting as setting;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -564,11 +565,11 @@ pub fn scoped_choices(app: &FlowApp) -> Vec<Choice> {
 fn query_sources(project: &Project, kind: QueryKind) -> Vec<String> {
     match kind {
         QueryKind::Collection | QueryKind::Document => project.collections.iter().map(|c| c.name.clone()).collect(),
-        QueryKind::Algolia => crate::settings::rows(project,"algolia.indexes").iter().filter_map(|row|row.first().cloned()).collect(),
+        QueryKind::Algolia => setting::algolia::INDEXES.rows(project).iter().filter_map(|row|row.first().cloned()).collect(),
         QueryKind::Supabase => project.data_types.iter().filter(|table| table.folder == "Supabase").map(|c| c.name.clone()).collect(),
         QueryKind::Api => project.api_calls.iter().map(|call| call.name.clone()).collect(),
-        QueryKind::Sqlite => serde_json::from_str::<Vec<crate::provider_pages::SqlQuery>>(&crate::settings::get(project, "sqlite.read_queries", "[]"))
-            .unwrap_or_default().into_iter().map(|query| query.name).collect(),
+        QueryKind::Sqlite => setting::sqlite::READ_QUERIES.load::<Vec<crate::sqlite_page::SqlQuery>>(project)
+            .into_iter().map(|query| query.name).collect(),
     }
 }
 fn query_fields<'a>(project: &'a Project, query: &BackendQuery) -> Vec<&'a Variable> {
@@ -904,7 +905,7 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     if query.kind == QueryKind::Sqlite {
-        let queries: Vec<crate::provider_pages::SqlQuery> = serde_json::from_str(&crate::settings::get(&project, "sqlite.read_queries", "[]")).unwrap_or_default();
+        let queries: Vec<crate::sqlite_page::SqlQuery> = setting::sqlite::READ_QUERIES.load(&project);
         if let Some(sql) = queries.iter().find(|sql| sql.name == query.source) {
             fold(ui, "Variables", true, |ui| {
                 for variable in &sql.variables {
@@ -982,8 +983,8 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     for filter in &query.filters { if !fields.iter().any(|v| v.name == filter.field) { issues.push(format!("Select a field for filter {}.", issues.len() + 1)); } }
     if query.kind == QueryKind::Supabase && query.listen_for_changes && query.filters.len() > 1 { issues.push("Supabase real-time streaming supports only one filter.".into()); }
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
-    if query.kind == QueryKind::Supabase && crate::settings::get(project,"supabase.enabled","false") != "true" { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
-    if query.kind == QueryKind::Sqlite && crate::settings::get(project,"sqlite.database","").is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
+    if query.kind == QueryKind::Supabase && !setting::supabase::ENABLED.on(project) { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
+    if query.kind == QueryKind::Sqlite && setting::sqlite::DATABASE.str(project).is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
     // A call processing a streaming response is only run by an API Call action (crate::online_actions).
     if query.kind == QueryKind::Api { if let Some(error) = crate::online_actions::streaming_query_error(project, &query.source) { issues.push(error.into()); } }
     issues
@@ -1548,12 +1549,9 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
 
 pub(crate) fn target_node(app: &mut FlowApp) -> Option<crate::edit::Part<'_, Node>> { target_mut(app) }
 
-/// Project setting behind "Add Warnings for Semantic Widgets".
-pub const SEMANTIC_WARNINGS: &str = "a11y.semantic_warnings";
-
 /// _missingSemanticLabelWarning (0x13fa3c8) when _nodeMissingSemanticLabel (0x13fa4ac) holds.
 pub fn missing_semantic_label_warning(project: &crate::model::Project, n: &Node) -> Option<String> {
-    let on = project.settings.get(SEMANTIC_WARNINGS).is_some_and(|v| v == "true");
+    let on = setting::a11y::SEMANTIC_WARNINGS.on(project);
     let acts = n.flows.iter().any(|f| matches!(f.trigger, Trigger::OnTap | Trigger::OnLongPress) && !f.actions.is_empty());
     (on && acts && !matches!(n.kind, Kind::Button | Kind::IconButton) && n.inspector.semantic_label.trim().is_empty())
         .then(|| format!("{} has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget.", n.display_name()))
@@ -2270,7 +2268,7 @@ mod tests {
     #[test]
     fn export_fixture_exercises_dynamic_data_components_queries_effects_and_callbacks() {
         use crate::bindings::{Binding,Source};
-        let mut project=crate::audit::object_project();project.settings.insert("supabase.enabled".into(),"false".into());
+        let mut project=crate::audit::object_project();setting::supabase::ENABLED.set(&mut project, false);
         let title=&mut project.pages[0].root.children[0];
         title.inspector.documentation="Category chooser".into();title.inspector.semantic_label="Explore categories".into();title.inspector.testing_key="categoryTitle".into();title.inspector.additional_properties="softWrap: false,".into();
         title.animations.push(Animation{trigger:AnimTrigger::OnPageLoad,effect:Effect::Fade,delay_ms:0,duration_ms:600,settings:Default::default()});
@@ -2299,7 +2297,7 @@ mod tests {
         crate::codegen::export(&project,&directory).unwrap();
         // A second fixture type-checks all six query branches and eleven effects.
         let mut complete=project;
-        complete.settings.insert("supabase.enabled".into(),"true".into());
+        setting::supabase::ENABLED.set(&mut complete, true);
         for kind in QueryKind::ALL {
             let mut page=Page::new(&format!("Query{:?}",kind));
             page.root.inspector.backend=Some(BackendQuery{kind,source:if matches!(kind,QueryKind::Api|QueryKind::Sqlite){"GetProducts".into()}else{"products".into()},..Default::default()});

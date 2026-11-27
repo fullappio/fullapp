@@ -8,11 +8,11 @@
 //! The project keeps it all: `lang.list` (code, name), `lang.default` (primary), `lang.preview` (display),
 //! `lang.persist`, `lang.translations`, `lang.locked` (a language's padlock), `lang.fixed` (a text's padlock, for
 //! each target language) and `lang.section_locked` (scope, language). Translating calls what FullApp already has
-//! (`project_settings::translate_dialog`), leaving out what is locked; `localization::export_files` writes the .arb
+//! (`translation_editor::translate_dialog`), leaving out what is locked; `localization::export_files` writes the .arb
 //! files and the language code of the exported app.
 use crate::localization::{self as l10n, SourceText};
 use crate::model::Project;
-use crate::settings::{get, rows, set_rows};
+use crate::project_setting as setting;
 use crate::setup_kit::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -31,7 +31,7 @@ pub fn language_name(code: &str) -> String {
 
 /// The languages the "Add a language" list offers: the catalogue by name, less those added, holding `query`.
 pub fn addable(p: &Project, query: &str) -> Vec<(String, String)> {
-    let added: Vec<String> = crate::settings::selected_languages(p).into_iter().filter_map(|r| r.first().cloned()).collect();
+    let added: Vec<String> = crate::localization::selected_languages(p).into_iter().filter_map(|r| r.first().cloned()).collect();
     let q = query.trim().to_lowercase();
     let mut v: Vec<(String, String)> = crate::languages::CATALOG.iter()
         .filter(|(c, n)| !NOT_LISTED.contains(c) && !added.iter().any(|a| a == c) && (q.is_empty() || n.to_lowercase().contains(&q)))
@@ -40,56 +40,56 @@ pub fn addable(p: &Project, query: &str) -> Vec<(String, String)> {
     v
 }
 
-pub fn languages(p: &Project) -> Vec<String> { crate::settings::selected_languages(p).into_iter().filter_map(|r| r.first().cloned()).collect() }
+pub fn languages(p: &Project) -> Vec<String> { crate::localization::selected_languages(p).into_iter().filter_map(|r| r.first().cloned()).collect() }
 
 /// The primary language, once chosen among the languages added.
 pub fn primary(p: &Project) -> Option<String> {
-    let code = p.settings.get("lang.default")?.clone();
+    let code = setting::lang::DEFAULT.raw(p)?.clone();
     languages(p).contains(&code).then_some(code)
 }
 
 pub fn add_language(p: &mut Project, code: &str) {
-    let mut list = crate::settings::selected_languages(p);
+    let mut list = crate::localization::selected_languages(p);
     if list.iter().any(|r| r.first().is_some_and(|c| c == code)) { return; }
     list.push(vec![code.into(), language_name(code)]);
-    set_rows(p, "lang.list", &list);
+    setting::lang::LIST.set_rows(p, &list);
 }
 
 /// The primary language; the display language follows it until one is chosen.
 pub fn set_primary(p: &mut Project, code: &str) {
-    p.settings.insert("lang.default".into(), code.into());
-    if !p.settings.get("lang.preview").is_some_and(|d| languages(p).contains(d)) { p.settings.insert("lang.preview".into(), code.into()); }
+    setting::lang::DEFAULT.set(p, code);
+    if !setting::lang::PREVIEW.raw(p).is_some_and(|d| languages(p).contains(d)) { setting::lang::PREVIEW.set(p, code); }
 }
 
 /// Removes a language and everything kept for it (translations, padlocks). The primary language can't be removed.
 pub fn remove_language(p: &mut Project, code: &str) -> Result<(), &'static str> {
     if primary(p).as_deref() == Some(code) { return Err("Cannot remove primary language."); }
-    let mut list = crate::settings::selected_languages(p);
+    let mut list = crate::localization::selected_languages(p);
     list.retain(|r| r.first().map(String::as_str) != Some(code));
-    set_rows(p, "lang.list", &list);
+    setting::lang::LIST.set_rows(p, &list);
     let same = |a: &str| a.replace('-', "_") == code.replace('-', "_");
-    for (key, column) in [("lang.translations", 1), ("lang.fixed", 1), ("lang.section_locked", 1), ("lang.locked", 0)] {
-        let mut r = rows(p, key);
+    for (key, column) in [(setting::lang::TRANSLATIONS, 1), (setting::lang::FIXED, 1), (setting::lang::SECTION_LOCKED, 1), (setting::lang::LOCKED, 0)] {
+        let mut r = key.rows(p);
         r.retain(|row| !row.get(column).is_some_and(|c| same(c)));
-        set_rows(p, key, &r);
+        key.set_rows(p, &r);
     }
-    if p.settings.get("lang.preview").is_some_and(|d| same(d)) {
-        match primary(p) { Some(pr) => { p.settings.insert("lang.preview".into(), pr); } None => { p.settings.remove("lang.preview"); } }
+    if setting::lang::PREVIEW.raw(p).is_some_and(|d| same(d)) {
+        match primary(p) { Some(pr) => { setting::lang::PREVIEW.set(p, pr); } None => { setting::lang::PREVIEW.clear(p); } }
     }
     Ok(())
 }
 
-pub fn language_locked(p: &Project, code: &str) -> bool { rows(p, "lang.locked").iter().any(|r| r.first().is_some_and(|c| c == code)) }
+pub fn language_locked(p: &Project, code: &str) -> bool { setting::lang::LOCKED.rows(p).iter().any(|r| r.first().is_some_and(|c| c == code)) }
 pub fn toggle_language_lock(p: &mut Project, code: &str) {
-    let mut r = rows(p, "lang.locked");
+    let mut r = setting::lang::LOCKED.rows(p);
     if language_locked(p, code) { r.retain(|x| x.first().map(String::as_str) != Some(code)); } else { r.push(vec![code.into()]); }
-    set_rows(p, "lang.locked", &r);
+    setting::lang::LOCKED.set_rows(p, &r);
 }
-pub fn section_locked(p: &Project, scope: &str, code: &str) -> bool { rows(p, "lang.section_locked").iter().any(|r| r.len() >= 2 && r[0] == scope && r[1] == code) }
+pub fn section_locked(p: &Project, scope: &str, code: &str) -> bool { setting::lang::SECTION_LOCKED.rows(p).iter().any(|r| r.len() >= 2 && r[0] == scope && r[1] == code) }
 pub fn toggle_section_lock(p: &mut Project, scope: &str, code: &str) {
-    let mut r = rows(p, "lang.section_locked");
+    let mut r = setting::lang::SECTION_LOCKED.rows(p);
     if section_locked(p, scope, code) { r.retain(|x| !(x.len() >= 2 && x[0] == scope && x[1] == code)); } else { r.push(vec![scope.into(), code.into()]); }
-    set_rows(p, "lang.section_locked", &r);
+    setting::lang::SECTION_LOCKED.set_rows(p, &r);
 }
 /// A text's padlock: locked when it is fixed for every language but the primary one.
 pub fn row_locked(p: &Project, key: &str) -> bool {
@@ -136,7 +136,7 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
         egui::Modal::new(Id::new("google-translate")).show(&ctx, |ui| {
             ui.set_width(480.0);
             ui.heading(if scope == "All pages" { "Translate All" } else { "Translate" });
-            crate::project_settings::translate_dialog(app.project.scope(), ui, &scope);
+            crate::translation_editor::translate_dialog(app.project.scope(), ui, &scope);
             if let Some(status) = ctx.data_mut(|d| d.get_temp::<String>(Id::new("project-setup-message"))) { ui.label(status); }
             if ui.button("Close").clicked() { close = true; }
         });
@@ -234,7 +234,7 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         y = field.bottom();
         if !langs.is_empty() {
             let ly = field.bottom() + 34.0;
-            let display = p.settings.get("lang.preview").filter(|d| langs.contains(d)).cloned();
+            let display = setting::lang::PREVIEW.raw(p).filter(|d| langs.contains(d)).cloned();
             for (i, (label, tip, wrap, current, mode)) in [("Primary Language", PRIMARY_TIP, 365.0, primary_code.clone(), "primary"), ("Display Language", DISPLAY_TIP, 285.0, display, "display")].into_iter().enumerate() {
                 let lx = x + 324.0 * i as f32;
                 let l = k::text(ui, lx, ly, label, k::regular(k::CONTROL), k::MUTED);
@@ -250,7 +250,7 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
                     let cur = current.as_ref().and_then(|c| langs.iter().position(|l| l == c));
                     match k::list_popup_plain(&ctx, Id::new(("languages-list", mode)), select, &names, cur, "") {
                         k::ListResult::Picked(j) => {
-                            if mode == "primary" { set_primary(p, &langs[j]); } else { p.settings.insert("lang.preview".into(), langs[j].clone()); }
+                            if mode == "primary" { set_primary(p, &langs[j]); } else { setting::lang::PREVIEW.set(p, langs[j].clone()); }
                             v.list = None;
                         }
                         k::ListResult::Closed => v.list = None,
@@ -285,8 +285,8 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         let mut cy = tc + 26.0;
         if several {
             let py = tc + 44.0;
-            let mut persist = get(p, "lang.persist", "false") == "true";
-            if k::switch_row_gap(ui, x, py, &mut persist, "Persist Selection", k::CONTROL, k::MUTED, 38.0) { p.settings.insert("lang.persist".into(), persist.to_string()); }
+            let mut persist = setting::lang::PERSIST.on(p);
+            if k::switch_row_gap(ui, x, py, &mut persist, "Persist Selection", k::CONTROL, k::MUTED, 38.0) { setting::lang::PERSIST.set(p, persist); }
             let w = k::width(ui, "Persist Selection", k::regular(k::CONTROL));
             let info = Rect::from_center_size(pos2(x + 38.0 + w + 11.0, py), vec2(16.0, 16.0));
             let r = ui.interact(info, ui.id().with("persist-info"), Sense::hover());
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(primary(&p), None);
         assert!(!addable(&p, "fr").iter().any(|l| l.0 == "fr"));
         set_primary(&mut p, "fr");
-        assert_eq!(get(&p, "lang.preview", ""), "fr");
+        assert_eq!(setting::lang::PREVIEW.or(&p, ""), "fr");
         add_language(&mut p, "es");
         toggle_language_lock(&mut p, "es");
         toggle_section_lock(&mut p, "HomePage", "es");
@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(remove_language(&mut p, "fr"), Err("Cannot remove primary language."));
         remove_language(&mut p, "es").unwrap();
         assert_eq!(languages(&p), ["fr"]);
-        for k in ["lang.translations", "lang.fixed", "lang.section_locked", "lang.locked"] { assert!(rows(&p, k).is_empty(), "{k}"); }
+        for k in [setting::lang::TRANSLATIONS, setting::lang::FIXED, setting::lang::SECTION_LOCKED, setting::lang::LOCKED] { assert!(k.rows(&p).is_empty(), "{}", k.name()); }
     }
 
     #[test]
@@ -499,7 +499,7 @@ mod tests {
         add_language(&mut p, "fr");
         add_language(&mut p, "es");
         set_primary(&mut p, "fr");
-        p.settings.insert("lang.persist".into(), "true".into());
+        setting::lang::PERSIST.set(&mut p, true);
         let source = l10n::sources(&p).into_iter().next().expect("the blank page has a text");
         l10n::set_translation(&mut p, &source.key, "es", "Título".into());
         let files = l10n::export_files(&p);

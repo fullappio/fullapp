@@ -8,6 +8,7 @@
 //! search action and backend query, action_exports / inspector_export).
 use crate::app::{FlowApp, LeftTab};
 use crate::model::Project;
+use crate::project_setting::algolia;
 use crate::setup_kit::flow::{self as kit, body, glyph, semibold, space, text, FieldOptions, BODY, MUTED, NOTE, TEXT};
 use crate::setup_kit::integration::labeled_field;
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
@@ -16,15 +17,15 @@ pub const DOCS: &str = "https://docs.flutterflow.io/integrations/search/algolia-
 pub const TUTORIAL: &str = "https://www.youtube.com/watch?v=4IW6R6ON4kQ";
 
 pub fn indexed(p: &Project) -> Vec<String> {
-    crate::settings::rows(p, "algolia.indexes").into_iter().filter_map(|r| r.first().cloned()).filter(|n| p.collections.iter().any(|c| c.name == *n)).collect()
+    algolia::INDEXES.rows(p).into_iter().filter_map(|r| r.first().cloned()).filter(|n| p.collections.iter().any(|c| c.name == *n)).collect()
 }
 
 /// The Issues panel's « Algolia Config » errors: a collection checked needs both keys.
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
-    if !kit::on(p, "algolia.enabled", false) || indexed(p).is_empty() { return v; }
-    if crate::settings::get(p, "algolia.app_id", "").trim().is_empty() { v.push((2, "Algolia Config: Algolia has indexed collections configured but no Application ID.".into())); }
-    if crate::settings::get(p, "algolia.search_key", "").trim().is_empty() { v.push((2, "Algolia Config: Algolia has indexed collections configured but no Search API Key.".into())); }
+    if !algolia::ENABLED.on(p) || indexed(p).is_empty() { return v; }
+    if algolia::APP_ID.is_blank(p) { v.push((2, "Algolia Config: Algolia has indexed collections configured but no Application ID.".into())); }
+    if algolia::SEARCH_KEY.is_blank(p) { v.push((2, "Algolia Config: Algolia has indexed collections configured but no Search API Key.".into())); }
     v
 }
 
@@ -50,20 +51,20 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             return;
         }
         // The original's clearNonExistentCollections: a collection deleted leaves the indexed ones.
-        let mut rows = crate::settings::rows(p, "algolia.indexes");
+        let mut rows = algolia::INDEXES.rows(p);
         let n = rows.len();
         rows.retain(|r| r.first().is_some_and(|name| p.collections.iter().any(|c| c.name == *name)));
-        if rows.len() != n { crate::settings::set_rows(p, "algolia.indexes", &rows); }
-        let enabled = kit::on(p, "algolia.enabled", false);
-        if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("algolia-enable"), "Enable Algolia", enabled, 42.0) { kit::set(p, "algolia.enabled", nv.to_string()); }
+        if rows.len() != n { algolia::INDEXES.set_rows(p, &rows); }
+        let enabled = algolia::ENABLED.on(p);
+        if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("algolia-enable"), "Enable Algolia", enabled, 42.0) { algolia::ENABLED.set(p, nv); }
         if !enabled { kit::goto(ui, o + 175.0); return; }
         let half = (right - 64.0 - x - 16.0) / 2.0;
-        labeled_field(p, ui, x, o + 193.0, o + 206.5, half, "algolia.app_id", "Application ID", None, false, FieldOptions { clear: true, ..Default::default() });
-        labeled_field(p, ui, x + half + 16.0, o + 193.0, o + 206.5, half, "algolia.search_key", "Search API Key", None, false, FieldOptions { clear: true, ..Default::default() });
+        labeled_field(p, ui, x, o + 193.0, o + 206.5, half, &algolia::APP_ID, "Application ID", None, false, FieldOptions { clear: true, ..Default::default() });
+        labeled_field(p, ui, x + half + 16.0, o + 193.0, o + 206.5, half, &algolia::SEARCH_KEY, "Search API Key", None, false, FieldOptions { clear: true, ..Default::default() });
         kit::goto(ui, o + 262.5);
         kit::fold_card(ui, Id::new("algolia-indexed"), x, right, "Indexed Collections", Some("The Firestore collections your app can search."), |ui, top| {
             let names: Vec<String> = p.collections.iter().map(|c| c.name.clone()).collect();
-            let mut rows = crate::settings::rows(p, "algolia.indexes");
+            let mut rows = algolia::INDEXES.rows(p);
             let before = rows.clone();
             for (i, name) in names.iter().enumerate() {
                 let cy = top + 98.5 + i as f32 * 30.0;
@@ -76,7 +77,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                     if nv { rows.push(vec![name.clone(), name.clone()]); } else { rows.retain(|r| r.first() != Some(name)); }
                 }
             }
-            if rows != before { crate::settings::set_rows(p, "algolia.indexes", &rows); }
+            if rows != before { algolia::INDEXES.set_rows(p, &rows); }
             kit::goto(ui, top + 133.0 + names.len().saturating_sub(1) as f32 * 30.0);
         });
         space(ui, 30.0);

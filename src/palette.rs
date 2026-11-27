@@ -611,8 +611,7 @@ fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
     }
     let runtime = crate::canvas::editor_runtime(&app.project);
     if !components.is_empty() && section_title(ui, place, "Project Components", true) {
-        // App Details › Show Component Preview in Palette: off, each component is its name only.
-        let previews = crate::settings::get(&app.project, "app.component_preview", "true") == "true";
+        let previews = crate::project_setting::app::COMPONENT_PREVIEW.on(&app.project);
         for component in &components {
             let (rect, response) = ui.allocate_exact_size(vec2(width, if previews { 316.0 } else { 42.0 }), Sense::click_and_drag());
             ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("component_palette_widget", &component.name)), rect));

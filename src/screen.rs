@@ -1,6 +1,7 @@
 //! Device frames and a whole app screen: status bar, app bar, body, nav bar and floating button.
 
 use crate::model::*;
+use crate::project_setting as setting;
 use crate::render::{bold_family, icon_glyph, Placed, Renderer, Runtime};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Painter, Rect, Stroke, Vec2};
 
@@ -324,7 +325,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     // PreviewQuickToggles.build (0x28090cc) only offers "system UI" while the device frame is on,
     // and the original's frameless captures show no status bar (its inset follows the safe area).
     let show_status = a.chrome.map(|chrome| chrome.status_bar && chrome.frame)
-        .unwrap_or_else(|| crate::settings::get(a.project, "display.status_bar", "true") == "true");
+        .unwrap_or_else(|| setting::display::STATUS_BAR.on(a.project));
     // The top system region: the preset's safe area in portrait (safe_insets), else the older
     // estimates. Its safe-area toggle keeps it without the frame: rubriques capture
     // calendar-0.png (frame off, safe area on) shows a 110 dp app bar = 54 + 56.
@@ -343,7 +344,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             // The bar's own Toolbar Height (or AppBar Height) when set — 0 leaves only the status
             // bar in its colour — else the App Bar settings' height.
             // Its bottom section and a collapsible bar's expanded height too (crate::app_bar::canvas_heights).
-            let (h, bottom_h) = crate::app_bar::canvas_heights(ab, crate::settings_visual::number(a.project, "appbar.height", 56.0, 40.0, 120.0), a.viewport.y);
+            let (h, bottom_h) = crate::app_bar::canvas_heights(ab, crate::settings_visual::number(a.project, &setting::appbar::HEIGHT, 56.0, 40.0, 120.0), a.viewport.y);
             let (h, bottom_h) = (h * s, bottom_h * s);
             let bar = Rect::from_min_max(screen.min, pos2(screen.right(), screen.top() + status_h + h + bottom_h));
             let fill = resolve(&ab.fill);
@@ -363,7 +364,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             // Edit in UI Builder: the background alone.
             let toolbar = !ab.options.edit_background || ab.options.background.is_none();
             let mut x = row.left() + 16.0 * s;
-            let back_style = crate::settings::get(a.project, "appbar.back", "Arrow");
+            let back_style = setting::appbar::BACK.get(a.project);
             // A Leading widget takes the default button's place (Flutter's AppBar: `leading` before
             // `automaticallyImplyLeading`).
             let own_leading = ab.leading.is_some() && toolbar;
@@ -405,7 +406,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 let b = Rect::from_center_size(pos2(x + 12.0 * s, row.center().y), Vec2::splat(40.0 * s));
                 // Default Button Color first (AppointmentDetailPage: Primary Text).
                 let icon_color = if ab.button_color != ColorRef::None { resolve(&ab.button_color) }
-                    else if a.project.settings.contains_key("appbar.icon_color") { crate::settings_visual::color(a.project, "appbar.icon_color", "#FFFFFF") } else { tc };
+                    else if setting::appbar::ICON_COLOR.is_set(a.project) { crate::settings_visual::color(a.project, &setting::appbar::ICON_COLOR, "#FFFFFF") } else { tc };
                 // The default back button as the original's builder draws it on this Mac: the
                 // 24 dp "arrow_back_ios_new" chevron, centred 28 dp in (AppointmentDetailPage and
                 // BookingPage captures, 2026-11-15).
@@ -481,13 +482,13 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     // Bottom nav bar
     let mut bottom = screen.bottom();
     let nav_pages: Vec<&Page> = if a.project.show_nav_bar
-        && crate::general_settings::nav_visibility(a.project).allows(a.project.theme.breakpoints, a.viewport.x)
+        && crate::nav_bar_settings::nav_visibility(a.project).allows(a.project.theme.breakpoints, a.viewport.x)
         && a.page.map(|p| p.nav_item.is_some()).unwrap_or(false) {
         crate::settings_visual::nav_pages(a.project)
     } else {
         vec![]
     };
-    let nav_component = if nav_pages.len() >= 2 { crate::general_settings::nav_bar_component(a.project) } else { None };
+    let nav_component = if nav_pages.len() >= 2 { crate::nav_bar_component::nav_bar_component(a.project) } else { None };
     if let Some(component) = nav_component {
         // Custom Nav Bar Component: the component in the nav bar colour, selectedIndex = this page.
         let inset = if phone { 20.0 } else { 4.0 };
@@ -516,8 +517,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         let mut corners = CornerRadius::ZERO;
         corners.sw = rad.min(255.0) as u8;
         corners.se = rad.min(255.0) as u8;
-        if !crate::settings::get(a.project, "navbar.component_background", "").trim().is_empty() {
-            clip.rect_filled(bar, corners, crate::settings_visual::color(a.project, "navbar.component_background", ""));
+        if !setting::navbar::COMPONENT_BACKGROUND.is_blank(a.project) {
+            clip.rect_filled(bar, corners, crate::settings_visual::color(a.project, &setting::navbar::COMPONENT_BACKGROUND, ""));
         }
         let content = Rect::from_min_size(bar.min, vec2(screen.width(), size.y));
         crate::layout::canvas::draw_root(&mut r, &component.root, &root_args(Constraints::tight(Size::new(dp(content.width()), measured.h)), content.min, true));

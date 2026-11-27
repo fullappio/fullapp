@@ -14,7 +14,7 @@
 use crate::app::FlowApp;
 use crate::setup_kit::app::*;
 use crate::model::Project;
-use crate::settings::get;
+use crate::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/concepts/notifications/push-notifications/";
@@ -32,12 +32,12 @@ pub const DEPLOY_MESSAGE: &str = "Deploying the push notification functions need
 
 // ------------------------------------------------------------------------------------------------ the settings
 
-pub fn enabled(p: &Project) -> bool { get(p, "push.enabled", "false") == "true" }
-pub fn scheduling(p: &Project) -> bool { enabled(p) && get(p, "push.scheduling", "false") == "true" }
-pub fn auto_prompt(p: &Project) -> bool { get(p, "push.permission_on_launch", "true") == "true" }
+pub fn enabled(p: &Project) -> bool { setting::push::ENABLED.on(p) }
+pub fn scheduling(p: &Project) -> bool { enabled(p) && setting::push::SCHEDULING.on(p) }
+pub fn auto_prompt(p: &Project) -> bool { setting::push::PERMISSION_ON_LAUNCH.on(p) }
 /// Scheduler Granularity as the list names it (« 1 Hour » by default).
 pub fn granularity(p: &Project) -> &'static str {
-    let g = get(p, "push.granularity", "1 Hour");
+    let g = setting::push::GRANULARITY.get(p);
     GRANULARITIES.iter().copied().find(|x| *x == g).unwrap_or("1 Hour")
 }
 /// The scheduler's period in minutes.
@@ -48,7 +48,7 @@ pub fn granularity_minutes(p: &Project) -> u32 {
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     if !enabled(p) { return vec![]; }
     let mut v = vec![];
-    if !crate::online_actions::firebase_auth(p) || get(p, "auth.users_collection", "users").trim().is_empty() {
+    if !crate::online_actions::firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
         v.push((2, ERROR_CONFIG.into()));
     }
     // Deploy (the Firebase functions) needs the person's Firebase account: the functions are never deployed from here.
@@ -127,9 +127,8 @@ exports.sendScheduledPushNotifications = functions.pubsub
 
 // ------------------------------------------------------------------------------------------------ the page
 
-pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     crate::setup_kit::app::page(ui, "push-notifications-scroll", |ui, card, x| content(app, ui, card, x));
-    true
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
@@ -138,11 +137,11 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     space(ui, 12.5);
     let p = app.project.scope();
     let on = enabled(p);
-    if let Some(v) = crate::auth_page::top_switch(ui, x, Id::new("push.enabled"), "Enable Push Notifications", on, None) { set(p, "push.enabled", v.to_string()); }
+    if let Some(v) = crate::auth_page::top_switch(ui, x, Id::new(setting::push::ENABLED.name()), "Enable Push Notifications", on, None) { setting::push::ENABLED.set(p, v); }
     if !on { space(ui, 20.0); return; }
     space(ui, 1.0);
-    let scheduled = get(p, "push.scheduling", "false") == "true";
-    if let Some(v) = crate::auth_page::switch_line(ui, x, Id::new("push.scheduling"), "Allow Scheduling", scheduled, true, Some(TIP_SCHEDULING), 42.0, 340.0) { set(p, "push.scheduling", v.to_string()); }
+    let scheduled = setting::push::SCHEDULING.on(p);
+    if let Some(v) = crate::auth_page::switch_line(ui, x, Id::new(setting::push::SCHEDULING.name()), "Allow Scheduling", scheduled, true, Some(TIP_SCHEDULING), 42.0, 340.0) { setting::push::SCHEDULING.set(p, v); }
     if scheduled {
         space(ui, 11.5);
         let r = row(ui, 16.0);
@@ -150,16 +149,16 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
         space(ui, 5.5);
         let r = row(ui, 32.0);
         let current = GRANULARITIES.iter().position(|g| *g == granularity(p));
-        if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(360.0, 32.0)), Id::new("push.granularity"), current, &GRANULARITIES, "1 Hour") {
-            set(p, "push.granularity", GRANULARITIES[i]);
+        if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(360.0, 32.0)), Id::new(setting::push::GRANULARITY.name()), current, &GRANULARITIES, "1 Hour") {
+            setting::push::GRANULARITY.set(p, GRANULARITIES[i]);
         }
         space(ui, 6.5);
     } else {
         space(ui, 1.0);
     }
     let prompt = auto_prompt(p);
-    if let Some(v) = crate::auth_page::switch_line(ui, x, Id::new("push.permission_on_launch"), "Automatically Prompt Users for Permission", prompt, true, Some(TIP_AUTO_PROMPT), 42.0, 340.0) {
-        set(p, "push.permission_on_launch", v.to_string());
+    if let Some(v) = crate::auth_page::switch_line(ui, x, Id::new(setting::push::PERMISSION_ON_LAUNCH.name()), "Automatically Prompt Users for Permission", prompt, true, Some(TIP_AUTO_PROMPT), 42.0, 340.0) {
+        setting::push::PERMISSION_ON_LAUNCH.set(p, v);
     }
     if !prompt {
         space(ui, 7.0);
@@ -238,12 +237,14 @@ mod tests {
     use super::*;
     use crate::model::*;
 
-    fn s(p: &mut Project, k: &str, v: &str) { p.settings.insert(k.into(), v.into()); }
 
     /// Firebase Auth with push on and the Trigger Push Notification action on the home page.
     fn sample() -> Project {
         let mut p = project_from_template("Blank", "t");
-        for (k, v) in [("auth.enabled", "true"), ("auth.type", "Firebase Auth"), ("firebase.project_id", "demo"), ("push.enabled", "true")] { s(&mut p, k, v); }
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Firebase Auth");
+        setting::firebase::PROJECT_ID.set(&mut p, "demo");
+        setting::push::ENABLED.set(&mut p, true);
         let mut c = crate::actions::new_call(crate::actions::def("trigger_push_notification").unwrap());
         c.params.insert("title".into(), "Hello".into());
         c.params.insert("message".into(), "World".into());
@@ -257,11 +258,15 @@ mod tests {
     #[test]
     fn every_push_setting_survives_saving() {
         let mut p = sample();
-        for (k, v) in [("push.scheduling", "true"), ("push.granularity", "15 minutes"), ("push.permission_on_launch", "false")] { s(&mut p, k, v); }
+        setting::push::SCHEDULING.set(&mut p, true);
+        setting::push::GRANULARITY.set(&mut p, "15 minutes");
+        setting::push::PERMISSION_ON_LAUNCH.set(&mut p, false);
         let back = project_from_json(&project_to_json(&p)).unwrap();
-        for k in ["push.enabled", "push.scheduling", "push.granularity", "push.permission_on_launch"] { assert_eq!(back.settings.get(k), p.settings.get(k), "{k}"); }
+        for k in [setting::push::ENABLED.name(), setting::push::SCHEDULING.name(), setting::push::GRANULARITY.name(), setting::push::PERMISSION_ON_LAUNCH.name()] {
+            assert_eq!(back.settings.get(k), p.settings.get(k), "{k}");
+        }
         assert_eq!((granularity(&back), granularity_minutes(&back)), ("15 minutes", 15));
-        s(&mut p, "push.granularity", "nonsense");
+        setting::push::GRANULARITY.set(&mut p, "nonsense");
         assert_eq!((granularity(&p), granularity_minutes(&p)), ("1 Hour", 60));
     }
 
@@ -269,22 +274,23 @@ mod tests {
     fn the_problems_of_push() {
         let mut p = project_from_template("Blank", "t");
         assert!(issues(&p).is_empty());
-        s(&mut p, "push.enabled", "true");
+        setting::push::ENABLED.set(&mut p, true);
         assert_eq!(issues(&p), vec![(2, ERROR_CONFIG.to_string()), (2, ERROR_NOT_DEPLOYED.to_string())]);
-        for (k, v) in [("auth.enabled", "true"), ("auth.type", "Firebase Auth")] { s(&mut p, k, v); }
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Firebase Auth");
         assert_eq!(issues(&p), vec![(2, ERROR_NOT_DEPLOYED.to_string())]);
-        s(&mut p, "auth.users_collection", " ");
+        setting::auth::USERS_COLLECTION.set(&mut p, " ");
         assert_eq!(issues(&p).len(), 2);
         // Automatically Prompt off changes no permission (the original's hidden change is not reproduced).
-        s(&mut p, "push.permission_on_launch", "false");
-        assert!(!p.settings.keys().any(|k| k.starts_with("perm.")));
+        setting::push::PERMISSION_ON_LAUNCH.set(&mut p, false);
+        assert!(!p.settings.keys().any(|k| k.starts_with(setting::perm::PREFIX)));
     }
 
     #[test]
     fn automatically_prompt_decides_who_asks_the_permission() {
         let mut p = sample();
         assert!(file(&p, "lib/backend/push_notifications/push_notifications_util.dart").contains("await FirebaseMessaging.instance.requestPermission();"));
-        s(&mut p, "push.permission_on_launch", "false");
+        setting::push::PERMISSION_ON_LAUNCH.set(&mut p, false);
         let util = file(&p, "lib/backend/push_notifications/push_notifications_util.dart");
         assert!(!util.contains("requestPermission") && util.contains("FirebaseMessaging.instance.getToken()"), "{util}");
     }
@@ -294,11 +300,11 @@ mod tests {
         let mut p = sample();
         let js = file(&p, "functions/push_notifications.js");
         assert!(!js.contains("sendScheduledPushNotifications") && !file(&p, "lib/backend/push_notifications/push_notifications_util.dart").contains("scheduledTime"));
-        s(&mut p, "push.scheduling", "true");
+        setting::push::SCHEDULING.set(&mut p, true);
         let js = file(&p, "functions/push_notifications.js");
         assert!(js.contains(".schedule(\"every 60 minutes\")") && js.contains("if (scheduledLater(snapshot.data())) return;") && js.contains("async function sendPushNotification(snapshot) {"), "{js}");
         assert_eq!(js.matches('{').count(), js.matches('}').count(), "{js}");
-        s(&mut p, "push.granularity", "1 minute");
+        setting::push::GRANULARITY.set(&mut p, "1 minute");
         assert!(file(&p, "functions/push_notifications.js").contains(".schedule(\"every 1 minutes\")"));
         let util = file(&p, "lib/backend/push_notifications/push_notifications_util.dart");
         assert!(util.contains("  DateTime? scheduledTime,\n") && util.contains("if (scheduledTime != null) 'scheduled_time': Timestamp.fromDate(scheduledTime),"), "{util}");
@@ -312,11 +318,11 @@ mod tests {
         assert!(page.contains("scheduledTime: "), "{page}");
         // Off, the granularity kept has no effect, the parameter is hidden and not sent.
         let mut off = p.clone();
-        s(&mut off, "push.scheduling", "false");
+        setting::push::SCHEDULING.set(&mut off, false);
         assert!(!param_shown(&off, "trigger_push_notification", "scheduled_time"));
         let Action::Do(c) = &off.pages[0].on_load[0] else { panic!() };
         assert!(!crate::action_exports::dart_lines(c, &crate::codegen::Gen::new(&off), "out").unwrap().join("\n").contains("scheduledTime"));
-        s(&mut p, "push.scheduling", "false");
+        setting::push::SCHEDULING.set(&mut p, false);
         assert!(!file(&p, "functions/push_notifications.js").contains("sendScheduledPushNotifications"));
     }
 
@@ -332,35 +338,35 @@ mod tests {
         app.left = crate::app::LeftTab::Settings;
         let section = |name: &str| crate::settings::SECTIONS.iter().position(|s| s.name == name).unwrap();
         app.schema.settings_sel = section("Authentication");
-        app.project.setup().settings.insert("auth.google".into(), "true".into());
+        setting::auth::GOOGLE.set(app.project.setup(), true);
         let size = [1600.0, 1000.0];
         click(&ctx, &mut app, size, "Enable Authentication");
-        assert_eq!((get(&app.project, "auth.enabled", ""), get(&app.project, "auth.type", "")), ("true".into(), "Unset".into()));
+        assert_eq!((setting::auth::ENABLED.or(&app.project, ""), setting::auth::TYPE.or(&app.project, "")), ("true".into(), "Unset".into()));
         click(&ctx, &mut app, size, "Unset");
         click(&ctx, &mut app, size, "Custom");
-        assert_eq!(get(&app.project, "auth.type", ""), "Custom");
+        assert_eq!(setting::auth::TYPE.or(&app.project, ""), "Custom");
         click(&ctx, &mut app, size, "Persist Auth Sessions");
-        assert_eq!(get(&app.project, "auth.persist", ""), "false");
+        assert_eq!(setting::auth::PERSIST.or(&app.project, ""), "false");
         click(&ctx, &mut app, size, "Store Auth Session Securely");
-        assert!(app.project.settings.get("auth.secure_storage").is_none(), "inert while sessions are not persisted");
+        assert!(setting::auth::SECURE_STORAGE.raw(&app.project).is_none(), "inert while sessions are not persisted");
         click(&ctx, &mut app, size, "Persist Auth Sessions");
         click(&ctx, &mut app, size, "Store Auth Session Securely");
-        assert_eq!(get(&app.project, "auth.secure_storage", ""), "false");
+        assert_eq!(setting::auth::SECURE_STORAGE.or(&app.project, ""), "false");
         click(&ctx, &mut app, size, "Associate User Data Type");
-        assert_eq!(get(&app.project, "auth.associate_data", ""), "true");
+        assert_eq!(setting::auth::ASSOCIATE_DATA.or(&app.project, ""), "true");
         click(&ctx, &mut app, size, "Enable Authentication");
-        assert_eq!(get(&app.project, "auth.google", ""), "true");
-        assert_eq!(get(&app.project, "auth.type", ""), "Custom");
+        assert_eq!(setting::auth::GOOGLE.or(&app.project, ""), "true");
+        assert_eq!(setting::auth::TYPE.or(&app.project, ""), "Custom");
         app.schema.settings_sel = section("Push Notifications");
         click(&ctx, &mut app, size, "Enable Push Notifications");
         click(&ctx, &mut app, size, "Allow Scheduling");
         click(&ctx, &mut app, size, "1 Hour");
         click(&ctx, &mut app, size, "5 minutes");
         click(&ctx, &mut app, size, "Automatically Prompt Users for Permission");
-        assert_eq!(get(&app.project, "push.scheduling", ""), "true");
-        assert_eq!(get(&app.project, "push.granularity", ""), "5 minutes");
-        assert_eq!(get(&app.project, "push.permission_on_launch", ""), "false");
-        assert!(!app.project.settings.keys().any(|k| k.contains("deployed") || k.starts_with("perm.")));
+        assert_eq!(setting::push::SCHEDULING.or(&app.project, ""), "true");
+        assert_eq!(setting::push::GRANULARITY.or(&app.project, ""), "5 minutes");
+        assert_eq!(setting::push::PERMISSION_ON_LAUNCH.or(&app.project, ""), "false");
+        assert!(!app.project.settings.keys().any(|k| k.contains("deployed") || k.starts_with(setting::perm::PREFIX)));
         click(&ctx, &mut app, size, "Open Permissions");
         assert_eq!(app.schema.settings_sel, section("Permissions"));
     }

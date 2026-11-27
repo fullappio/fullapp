@@ -14,6 +14,7 @@ use crate::codegen::{camel, dart_str, pascal, CodeFile};
 use crate::custom::Parameter;
 use crate::model::*;
 use crate::sources::SourceFile;
+use crate::project_setting as setting;
 use serde_json::Value;
 
 /// The action kinds of this module (crate::actions::CATALOG).
@@ -34,25 +35,21 @@ pub const API_CALL_EXTRA: &[&str] = &["call", "on_message", "on_error", "on_clos
 /// Generate Current Page Link's campaign (FFDynamicLinkCampaign): param and label.
 pub const CAMPAIGN: &[(&str, &str)] = &[("campaign_source", "Source"), ("campaign_medium", "Medium"), ("campaign_name", "Name"), ("campaign_term", "Term"), ("campaign_content", "Content")];
 
-fn get(p: &Project, key: &str, default: &str) -> String {
-    crate::settings::get(p, key, default)
-}
-
 // ---------------------------------------------------------------- the services
 
 /// Whether the project has a Firebase project (Settings › Firebase).
 pub fn firebase(p: &Project) -> bool {
-    !get(p, "firebase.project_id", "").trim().is_empty()
+    !setting::firebase::PROJECT_ID.is_blank(p)
 }
 
 /// Whether the project signs in with Firebase Auth.
 pub fn firebase_auth(p: &Project) -> bool {
-    get(p, "auth.enabled", "false") == "true" && get(p, "auth.type", "Firebase Auth") == "Firebase Auth"
+    setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Firebase Auth"
 }
 
 /// Whether Supabase is enabled (Settings › Supabase).
 pub fn supabase(p: &Project) -> bool {
-    get(p, "supabase.enabled", "false") == "true"
+    setting::supabase::ENABLED.on(p)
 }
 
 // ---------------------------------------------------------------- what the actions call
@@ -79,7 +76,7 @@ pub struct RpcFunction {
 /// path `/rpc/<name>`, its arguments as the POST body's properties (Swagger 2: the `body` parameter's schema; OpenAPI 3:
 /// the JSON request body), the required ones being those without a default.
 pub fn rpc_functions(p: &Project) -> Vec<RpcFunction> {
-    let Ok(schema) = serde_json::from_str::<Value>(&get(p, "supabase.schema_json", "")) else { return vec![] };
+    let Ok(schema) = serde_json::from_str::<Value>(setting::supabase::SCHEMA_JSON.str(p)) else { return vec![] };
     let Some(paths) = schema.get("paths").and_then(Value::as_object) else { return vec![] };
     paths
         .iter()
@@ -161,12 +158,12 @@ pub fn handles(c: &ActionCall) -> bool {
 
 fn chat_problems(p: &Project) -> Vec<String> {
     let mut v = vec![];
-    let users = get(p, "auth.users_collection", "users");
+    let users = setting::auth::USERS_COLLECTION.get(p);
     if !firebase(p) || !firebase_auth(p) || users.trim().is_empty() {
         v.push("Cannot have a chat action if the project does not have chat (or chat is not properly configured).".into());
         return v;
     }
-    let sub = |name: &str| get(p, &format!("collection.{name}.subcollection"), "false") == "true";
+    let sub = |name: &str| setting::collection::subcollection(name).on(p);
     for (name, fields) in [("chats", &[("users", VarType::DocumentReference, true), ("user_a", VarType::DocumentReference, false), ("user_b", VarType::DocumentReference, false)][..]), ("chat_messages", &[][..])] {
         let Some(collection) = p.collections.iter().find(|c| c.name == name) else {
             v.push(format!("\"{name}\" collection does not exist in the project."));
@@ -298,7 +295,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "generate_current_page_link" => {
             if c.get("short") == "true" {
-                if get(p, "dl.enabled", "false") != "true" || get(p, "dl.domain", "").trim().is_empty() {
+                if !setting::dl::ENABLED.on(p) || setting::dl::DOMAIN.is_blank(p) {
                     v.push("Generate Current Page Link requires FlutterFlow Dynamic Links to be configured in App Settings > Dynamic Links. Firebase Dynamic Links has been retired. For an ordinary deep link, use the Link to Current Page global property.".into());
                 }
             } else if link_base(p).is_none() {
@@ -350,7 +347,7 @@ pub fn response_class(f: &SourceFile) -> String {
 /// `FirebaseFunctions.instance`, or `instanceFor(region: …)` for a function (or project) in another region than the
 /// default us-central1.
 fn functions_instance(f: &SourceFile, p: &Project) -> String {
-    let region = if f.cloud.region.trim().is_empty() { get(p, "firebase.region", "") } else { f.cloud.region.trim().to_string() };
+    let region = if f.cloud.region.trim().is_empty() { setting::firebase::REGION.get(p) } else { f.cloud.region.trim().to_string() };
     if region.is_empty() || region == "us-central1" { "instance".into() } else { format!("instanceFor(region: '{region}')") }
 }
 
@@ -360,11 +357,11 @@ pub fn link_base(p: &Project) -> Option<String> {
     // App Details (7.2.44) always has a URL scheme and host (the project's name and `<name>.com` until set); only a
     // project whose routing was turned off (an older FlutterFlow project's « Enable Routing ») has none.
     let host = crate::app_details::url_host(p).trim().trim_end_matches('/').to_string();
-    if get(p, "app.routing", "true") == "false" || host.is_empty() {
+    if setting::app::ROUTING.str(p) == "false" || host.is_empty() {
         return None;
     }
-    let custom = get(p, "routing.custom_scheme_value", "");
-    let scheme = if get(p, "routing.custom_scheme", "false") == "true" && !custom.trim().is_empty() { custom.trim().to_string() } else { crate::app_details::url_scheme(p).trim().to_string() };
+    let custom = setting::routing::CUSTOM_SCHEME_VALUE.get(p);
+    let scheme = if setting::routing::CUSTOM_SCHEME.on(p) && !custom.trim().is_empty() { custom.trim().to_string() } else { crate::app_details::url_scheme(p).trim().to_string() };
     let host = host.split("://").last().unwrap_or(&host).to_string();
     Some(if scheme.is_empty() { format!("https://{host}") } else { format!("{}://{host}", scheme.trim_end_matches("://")) })
 }
@@ -777,7 +774,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         v.push(CodeFile { path: "lib/backend/supabase/storage/storage.dart".into(), text: SUPABASE_STORAGE.into() });
     }
     if n.chat {
-        let users = get(p, "auth.users_collection", "users");
+        let users = setting::auth::USERS_COLLECTION.get(p);
         v.push(CodeFile { path: names.apply("lib/«support_dir»/chat/index.dart"), text: names.apply("export '«chat_manager_file»';\n") });
         let _ = users;
         v.push(CodeFile { path: names.apply("lib/«support_dir»/chat/«chat_manager_file»"), text: names.apply(CHAT_MANAGER) });
@@ -1383,19 +1380,19 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
 pub fn sample_project() -> Project {
     let mut p = Project::blank("Online Actions");
     for (key, value) in [
-        ("firebase.project_id", "online-actions-demo"),
-        ("auth.enabled", "true"),
-        ("auth.type", "Firebase Auth"),
-        ("auth.users_collection", "users"),
-        ("supabase.enabled", "true"),
-        ("supabase.url", "https://example.supabase.co"),
-        ("supabase.anon_key", "public-anon-key"),
-        ("app.routing", "true"),
-        ("routing.scheme", "onlineactions"),
-        ("routing.host", "onlineactions.app"),
-        ("supabase.schema_json", r#"{"swagger":"2.0","paths":{"/rpc/add_numbers":{"post":{"parameters":[{"name":"args","in":"body","required":true,"schema":{"type":"object","required":["a"],"properties":{"a":{"type":"integer","format":"integer"},"b":{"type":"integer","format":"integer"}}}}]}}},"definitions":{}}"#),
+        (&setting::firebase::PROJECT_ID, "online-actions-demo"),
+        (setting::auth::ENABLED.key(), "true"),
+        (&setting::auth::TYPE, "Firebase Auth"),
+        (&setting::auth::USERS_COLLECTION, "users"),
+        (setting::supabase::ENABLED.key(), "true"),
+        (&setting::supabase::URL, "https://example.supabase.co"),
+        (&setting::supabase::ANON_KEY, "public-anon-key"),
+        (setting::app::ROUTING.key(), "true"),
+        (&setting::routing::SCHEME, "onlineactions"),
+        (&setting::routing::HOST, "onlineactions.app"),
+        (setting::supabase::SCHEMA_JSON.key(), r#"{"swagger":"2.0","paths":{"/rpc/add_numbers":{"post":{"parameters":[{"name":"args","in":"body","required":true,"schema":{"type":"object","required":["a"],"properties":{"a":{"type":"integer","format":"integer"},"b":{"type":"integer","format":"integer"}}}}]}}},"definitions":{}}"#),
     ] {
-        p.settings.insert(key.into(), value.into());
+        key.set(&mut p, value);
     }
     let reference = |name: &str, list: bool| Variable { is_list: list, ..Variable::new(name, VarType::DocumentReference, "") };
     p.collections.push(DataType { name: "users".into(), fields: vec![Variable::new("display_name", VarType::String, "")], folder: String::new() });
@@ -1495,17 +1492,17 @@ pub fn sample_project() -> Project {
 #[cfg(test)]
 fn add_all_actions(p: &mut Project) {
     for (key, value) in [
-        ("algolia.enabled", "true"), ("algolia.app_id", "APPID"), ("algolia.search_key", "search-key"),
-        ("push.enabled", "true"), ("onesignal.enabled", "true"), ("onesignal.app_id", "onesignal-app"), ("onesignal.api_key", "onesignal-key"),
-        ("stripe.enabled", "true"), ("stripe.publishable", "pk_test_123"), ("stripe.secret", "sk_test_123"), ("stripe.merchant", "Online Actions"), ("stripe.country", "US"),
-        ("braintree.enabled", "true"), ("braintree.tokenization_key", "sandbox_key"), ("braintree.merchant_id", "merchant"), ("braintree.public_key", "public"), ("braintree.private_key", "private"),
-        ("razorpay.enabled", "true"), ("razorpay.key_id", "rzp_test_123"), ("razorpay.test.secret", "rzp_secret_123"), ("razorpay.business_name", "Online Actions"),
-        ("revenuecat.enabled", "true"), ("revenuecat.apple", "appl_key"), ("revenuecat.google", "goog_key"),
-        ("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("admob.test_ads", "true"),
-        ("gemini.enabled", "true"), ("gemini.api_key", "gemini-key"), ("gemini.web_key_restricted", "true"),
-        ("sqlite.enabled", "true"), ("sqlite.database", "golden/sqlite/online_actions.db"),
+        (setting::algolia::ENABLED.key(), "true"), (&setting::algolia::APP_ID, "APPID"), (&setting::algolia::SEARCH_KEY, "search-key"),
+        (setting::push::ENABLED.key(), "true"), (setting::onesignal::ENABLED.key(), "true"), (&setting::onesignal::APP_ID, "onesignal-app"), (&setting::onesignal::API_KEY, "onesignal-key"),
+        (setting::stripe::ENABLED.key(), "true"), (&setting::stripe::PUBLISHABLE, "pk_test_123"), (&setting::stripe::SECRET, "sk_test_123"), (&setting::stripe::MERCHANT, "Online Actions"), (&setting::stripe::COUNTRY, "US"),
+        (setting::braintree::ENABLED.key(), "true"), (&setting::braintree::TOKENIZATION_KEY, "sandbox_key"), (&setting::braintree::MERCHANT_ID, "merchant"), (&setting::braintree::PUBLIC_KEY, "public"), (&setting::braintree::PRIVATE_KEY, "private"),
+        (setting::razorpay::ENABLED.key(), "true"), (&setting::razorpay::KEY_ID, "rzp_test_123"), (&setting::razorpay::TEST_SECRET, "rzp_secret_123"), (&setting::razorpay::BUSINESS_NAME, "Online Actions"),
+        (setting::revenuecat::ENABLED.key(), "true"), (&setting::revenuecat::APPLE, "appl_key"), (&setting::revenuecat::GOOGLE, "goog_key"),
+        (setting::admob::ENABLED.key(), "true"), (&setting::admob::ANDROID_APP, "ca-app-pub-1~1"), (&setting::admob::IOS_APP, "ca-app-pub-1~2"), (setting::admob::TEST_ADS.key(), "true"),
+        (setting::gemini::ENABLED.key(), "true"), (&setting::gemini::API_KEY, "gemini-key"), (setting::gemini::WEB_KEY_RESTRICTED.key(), "true"),
+        (setting::sqlite::ENABLED.key(), "true"), (&setting::sqlite::DATABASE, "golden/sqlite/online_actions.db"),
     ] {
-        p.settings.insert(key.into(), value.into());
+        key.set(p, value);
     }
     p.app_state.push(Variable { is_list: true, ..Variable::new("tags", VarType::String, "[\"red\",\"green\"]") });
     p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("name", VarType::String, ""), Variable::new("count", VarType::Integer, "0"), Variable::new("owner", VarType::DocumentReference, "")], folder: String::new() });
@@ -1615,7 +1612,7 @@ fn add_all_actions(p: &mut Project) {
     page.state.push(Variable::new("currentOwner", VarType::DocumentReference, ""));
     p.pages.push(page);
     let tours = vec![crate::settings_visual::Tour { id: 1, name: "Intro".into(), page: page_id, steps: vec![crate::settings_visual::TourStep { id: 2, target: 9501, title: "Firestore".into(), description: "Writes items.".into(), placement: "Bottom".into(), ..Default::default() }], ..Default::default() }];
-    p.settings.insert("walk.tours".into(), serde_json::to_string(&tours).unwrap());
+    setting::walk::TOURS.store(p, &tours);
 }
 
 #[cfg(test)]
@@ -1670,10 +1667,10 @@ mod tests {
         assert!(manager.text.contains("class AddNumbersCloudFunctionCallResponse {") && manager.text.contains("  int? data;\n"));
         let widgets = files.iter().find(|f| f.path == "lib/core/widgets.dart").unwrap();
         assert!(widgets.text.contains("export 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions, FirebaseFunctionsException;"));
-        assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "cloud_functions"));
+        assert!(crate::dependencies_model::detected_dependencies(&p).iter().any(|d| d.name == "cloud_functions"));
         // Another region than us-central1: instanceFor.
         let mut q = p.clone();
-        q.settings.insert("firebase.region".into(), "europe-west1".into());
+        setting::firebase::REGION.set(&mut q, "europe-west1");
         assert!(lines(&actions_of(&q, 9301)[0], &q).contains("FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('addNumbers')"));
     }
 
@@ -1803,7 +1800,7 @@ mod tests {
         let api = files.iter().find(|f| f.path == "lib/backend/api_requests/api_calls.dart").unwrap();
         assert!(api.text.contains("isStreamingApi: true,") && api.text.contains("_activeStreamingResponseSubscriptions"));
         assert!(files.iter().any(|f| f.path == "lib/backend/api_requests/api_streaming.dart"));
-        assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "fetch_client"));
+        assert!(crate::dependencies_model::detected_dependencies(&p).iter().any(|d| d.name == "fetch_client"));
         // Without streaming, api_calls.dart is as before.
         let mut plain = p.clone();
         plain.api_calls[0].streaming = false;
@@ -1823,7 +1820,7 @@ mod tests {
         c.params.insert("short".into(), "true".into());
         assert!(problems(&c, &p)[0].starts_with("Generate Current Page Link requires FlutterFlow Dynamic Links"));
         let mut q = p.clone();
-        q.settings.insert("app.routing".into(), "false".into());
+        setting::app::ROUTING.set(&mut q, false);
         let Action::Do(c) = share[0].clone() else { panic!() };
         assert!(problems(&c, &q)[0].starts_with("Generate Current Page Link needs the app's deep link"));
     }
@@ -1846,7 +1843,7 @@ mod tests {
         q.collections.retain(|c| c.name != "chats");
         let Action::Do(c) = chat[0].clone() else { panic!() };
         assert_eq!(problems(&c, &q), vec!["\"chats\" collection does not exist in the project.".to_string()]);
-        q.settings.insert("auth.enabled".into(), "false".into());
+        setting::auth::ENABLED.set(&mut q, false);
         assert_eq!(problems(&c, &q), vec!["Cannot have a chat action if the project does not have chat (or chat is not properly configured).".to_string()]);
         let Action::Do(mut add) = chat[1].clone() else { panic!() };
         add.params.remove("chat");
@@ -1857,8 +1854,8 @@ mod tests {
     #[test]
     fn a_project_without_the_service_gets_a_clear_error() {
         let mut p = sample_project();
-        for key in ["firebase.project_id", "auth.enabled", "supabase.enabled"] {
-            p.settings.remove(key);
+        for key in [&setting::firebase::PROJECT_ID, setting::auth::ENABLED.key(), setting::supabase::ENABLED.key()] {
+            key.clear(&mut p);
         }
         let all: Vec<Action> = [9301, 9302, 9303, 9304, 9305, 9306].iter().flat_map(|b| actions_of(&p, *b)).collect();
         let messages: Vec<String> = all.iter().flat_map(|a| crate::actions::problems(a, &p)).collect();

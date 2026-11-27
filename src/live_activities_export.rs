@@ -799,13 +799,14 @@ pub fn binary_files(p: &Project) -> Vec<(String, Vec<u8>)> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{store, LiveActivity, Template, ENABLED};
+    use super::super::{store, LiveActivity, Template};
+    use crate::project_setting as setting;
     use crate::model::Project;
 
     /// A blank « mytesta » with two live activities, every field set on the first.
     pub fn sample() -> Project {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        p.settings.insert(ENABLED.into(), "true".into());
+        setting::live_activities::ENABLED.set(&mut p, true);
         let icon = std::env::temp_dir().join("fullapp-live-activity-icon.png");
         let png: &[u8] = &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89,
             0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D,
@@ -847,7 +848,7 @@ mod tests {
         let activity = files.iter().find(|f| f.path.ends_with("/MainActivity.kt")).unwrap();
         assert!(activity.text.contains("MethodChannel(flutterEngine.dartExecutor.binaryMessenger, \"live_activities\")") && activity.text.contains("NotificationChannel(channelId, channelName"), "{}", activity.text);
         assert!(activity.text.starts_with("package "), "{}", activity.text);
-        assert!(crate::project_settings::required_permissions(&p).contains(&"Notifications"), "POST_NOTIFICATIONS stays in the manifest");
+        assert!(crate::permission::required_permissions(&p).contains(&"Notifications"), "POST_NOTIFICATIONS stays in the manifest");
         let bytes = super::binary_files(&p);
         assert!(bytes.iter().any(|(path, _)| path == "ios/LiveActivitiesWidget/Assets.xcassets/live_activity_icon_0.imageset/icon.png"));
         assert!(bytes.iter().any(|(path, _)| path == "android/app/src/main/res/drawable-nodpi/live_activity_icon_0.png"));
@@ -856,7 +857,7 @@ mod tests {
     #[test]
     fn without_activities_nothing_is_added() {
         let mut p = sample();
-        p.settings.insert(ENABLED.into(), "false".into());
+        setting::live_activities::ENABLED.set(&mut p, false);
         let files = crate::codegen::all_files(&p);
         assert!(!files.iter().any(|f| f.path == super::SERVICE || f.path.starts_with(super::WIDGET_DIR)));
         assert!(!file(&files, "ios/Runner/Info.plist").contains("NSSupportsLiveActivities"));

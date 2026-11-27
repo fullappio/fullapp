@@ -11,7 +11,7 @@ pub use crate::app_details::{
     tip, BODY, ERROR, ERROR_TEXT, FIELD_BORDER, FOCUS, INSET, MENU_HIGHLIGHT, MUTED, NOTE,
     PANEL, RULE, SECTION, SUBTITLE, SWITCH_OFF, SWITCH_ON, TEXT, TIP, TIP_BORDER, TITLE, WIDE,
 };
-pub use super::flow::{any, chip, draft, field_frame, on, paragraph, row, semibold, set, space, text, Border, Edit};
+pub use super::flow::{any, chip, draft, field_frame, paragraph, row, semibold, space, text, Border, Edit};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
 // Colours sampled on the APP SETTINGS captures (01-authentication/05-type-firebase, 02-push-notifications/09-scheduling-on).
@@ -33,8 +33,6 @@ pub mod icon {
     pub const BOOK_OPEN: char = crate::app_details::LUCIDE_BOOK_OPEN;
     pub const PLAY: char = crate::app_details::LUCIDE_PLAY;
     pub const CHECK: char = crate::app_details::LUCIDE_CHECK;
-    pub const LINK: char = crate::app_details::LUCIDE_LINK;
-    pub const REFRESH_CW: char = crate::app_details::LUCIDE_REFRESH_CW;
     pub const CHEVRON_DOWN: char = crate::app::LUCIDE_CHEVRON_DOWN;
     pub const CHEVRON_RIGHT: char = crate::app::LUCIDE_CHEVRON_RIGHT;
     pub const TRIANGLE_ALERT: char = '\u{e193}';
@@ -102,12 +100,6 @@ pub fn label(ui: &Ui, x: f32, cy: f32, s: &str, required: bool) -> Rect {
     }
     r
 }
-/// The ⓘ after a label (Lucide info, 13, muted), its tooltip when hovered; its rect.
-pub fn info(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str) -> Rect {
-    let r = text(ui, pos2(x, cy), Align2::LEFT_CENTER, &icon::INFO.to_string(), lucide(13.0), MUTED);
-    tip(ui, id, r.expand(2.0), tooltip);
-    r
-}
 
 // ------------------------------------------------------------------------------------------------ fields
 
@@ -147,19 +139,14 @@ pub fn edit_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow
     Edit { text, changed, left, enter, focused }
 }
 /// A field whose every keystroke is saved under `key` (no validation): the common case.
-pub fn text_setting(ui: &mut Ui, p: &mut crate::model::Project, rect: Rect, key: &str, hint: &str) -> Edit {
-    let saved = crate::settings::get(p, key, "");
-    let e = edit(ui, rect, Id::new(("app-settings-field", key)), &saved, hint, any, Border::Normal);
-    if e.changed { set(p, key, e.text.clone()); }
+pub fn text_setting(ui: &mut Ui, p: &mut crate::model::Project, rect: Rect, key: &crate::project_setting::Key, hint: &str) -> Edit {
+    let saved = key.or(p, "");
+    let e = edit(ui, rect, Id::new(("app-settings-field", key.name())), &saved, hint, any, Border::Normal);
+    if e.changed { key.set(p, e.text.clone()); }
     e
-}
-/// A red message under a field, 10 from its left edge, its centre 16 under the field's bottom (App Details').
-pub fn field_error(ui: &Ui, field: Rect, message: &str) {
-    text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, message, body(NOTE), ERROR_TEXT);
 }
 
 pub fn digits(c: char) -> bool { c.is_ascii_digit() }
-pub fn decimal(c: char) -> bool { c.is_ascii_digit() || c == '.' }
 
 // ------------------------------------------------------------------------------------------------ switches
 
@@ -171,26 +158,6 @@ pub fn switch(ui: &Ui, rect: Rect, on: bool, enabled: bool) {
     p.rect_filled(rect, 8.5, fill.gamma_multiply(alpha));
     let x = if on { rect.right() - 8.5 } else { rect.left() + 8.5 };
     p.circle_filled(pos2(x, rect.center().y), 7.0, Color32::WHITE.gamma_multiply(alpha));
-}
-
-/// A switch left of its label in a 30-high row, an ⓘ with its tooltip after the label when `info_tip` is given; the
-/// new value when clicked (never when `enabled` is false).
-pub fn switch_row(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, enabled: bool, info_tip: Option<&str>) -> Option<bool> {
-    let r = row(ui, 30.0);
-    switch_at(ui, x, r.center().y, id, label_text, value, enabled, info_tip)
-}
-/// [`switch_row`] at a given centre line (a switch inside a card painted by hand).
-#[allow(clippy::too_many_arguments)]
-pub fn switch_at(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, value: bool, enabled: bool, info_tip: Option<&str>) -> Option<bool> {
-    let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
-    switch(ui, track, value, enabled);
-    let color = if enabled { MUTED } else { MUTED.gamma_multiply(0.5) };
-    let l = text(ui, pos2(x + 38.0, cy), Align2::LEFT_CENTER, label_text, body(BODY), color);
-    if let Some(t) = info_tip { info(ui, l.right() + 8.0, cy, id.with("info"), t); }
-    let hit = track.union(l).expand2(vec2(2.0, 4.0));
-    let resp = ui.interact(hit, id, if enabled { Sense::click() } else { Sense::hover() });
-    if enabled && resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (enabled && resp.clicked()).then_some(!value)
 }
 
 // ------------------------------------------------------------------------------------------------ buttons
@@ -279,44 +246,6 @@ pub fn select(ui: &mut Ui, rect: Rect, id: Id, current: Option<usize>, options: 
 }
 
 // ------------------------------------------------------------------------------------------------ cards and banners
-
-/// A bordered card from `x` to `x + width` (radius 10, the card edge) whose content starts 24 inside: « Title ⌄ »
-/// (bold 14.9; a click folds it when `foldable`), `help` under it (13, muted) and, open, `content`. `right` paints
-/// in the title's row (a badge, a trash can) and gets that row. The card's height follows its content; `pad` is the
-/// space under the content. The card's rect.
-#[allow(clippy::too_many_arguments)]
-pub fn card(ui: &mut Ui, x: f32, width: f32, id: Id, title: &str, help: &str, foldable: bool, open_default: bool,
-    right: impl FnOnce(&mut Ui, Rect), pad: f32, content: impl FnOnce(&mut Ui, f32)) -> Rect {
-    let top = ui.cursor().top();
-    let fold_id = id.with("open");
-    let mut open = !foldable || ui.ctx().data(|d| d.get_temp::<bool>(fold_id).unwrap_or(open_default));
-    // The edge is painted under the content once its height is known.
-    let edge = ui.painter().add(egui::Shape::Noop);
-    space(ui, 16.0);
-    let r = row(ui, 20.0);
-    let ix = x + 24.0;
-    let t = text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, title, bold(SECTION), TEXT);
-    if foldable {
-        let c = text(ui, pos2(t.right() + 13.0, r.center().y + 0.5), Align2::CENTER_CENTER,
-            &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
-        let resp = ui.interact(t.union(c).expand(3.0), id.with("fold"), Sense::click());
-        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(fold_id, open)); }
-    }
-    right(ui, Rect::from_min_max(pos2(ix, r.top()), pos2(x + width - 24.0, r.bottom())));
-    if !help.is_empty() {
-        space(ui, 6.0);
-        let r = row(ui, 17.0);
-        text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, body(BODY), MUTED);
-    }
-    if open {
-        content(ui, ix);
-    }
-    space(ui, if open { pad } else { 16.0 });
-    let rect = Rect::from_min_max(pos2(x, top), pos2(x + width, ui.cursor().top()));
-    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside));
-    rect
-}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Banner { Warning, Info }

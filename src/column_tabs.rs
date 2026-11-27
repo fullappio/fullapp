@@ -327,11 +327,11 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
         let ink = end + 23.0;
         title(ui, x, ink, None, "Project Settings");
         let r = label_at(ui, x, ink + 41.0, "Add Warnings for Semantic Widgets", MUTED);
-        let mut on = app.project.settings.get(crate::inspector::SEMANTIC_WARNINGS).map(|v| v == "true").unwrap_or(false);
+        let mut on = crate::project_setting::a11y::SEMANTIC_WARNINGS.on(&app.project);
         let switch = crate::column_props::switch(ui, Id::new("semantic-warnings"), x + width, ink + 45.5, &mut on);
         crate::column_props::tip(ui, switch.id.with("tip"), switch.rect, switch.rect, WARNINGS_TIP, 279.0, true);
         let _ = r;
-        if switch.changed() { app.project.scope().settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), on.to_string()); }
+        if switch.changed() { crate::project_setting::a11y::SEMANTIC_WARNINGS.set(app.project.scope(), on); }
         end = ink + 70.0;
     }
     ui.allocate_exact_size(vec2(width, end + 20.0 - top), Sense::hover());

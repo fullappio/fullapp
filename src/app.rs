@@ -742,8 +742,8 @@ impl FlowApp {
                 if app.project.pages.len() < 2 { app.project.scope().pages.push(Page::new("SecondTab")); }
                 app.project.scope().pages[1].nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
                 app.project.scope().show_nav_bar = true;
-                app.project.scope().settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
-                let _ = crate::general_settings::create_nav_bar_component(app.project.scope());
+                crate::project_setting::navbar::STYLE.set(app.project.scope(), "Custom Nav Bar Component");
+                let _ = crate::nav_bar_component::create_nav_bar_component(app.project.scope());
                 app.editing = Editing::Page(first);
             }
             if args.iter().any(|a| a == "--flow" || a == "--flow-pick") {
@@ -904,7 +904,7 @@ impl FlowApp {
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
         self.project.open(p);
         self.sync_status = crate::status_rules::SyncStatus::Synced;
-        self.canvas_status_bar = crate::settings::get(&self.project, "display.status_bar", "true") == "true";
+        self.canvas_status_bar = crate::project_setting::display::STATUS_BAR.on(&self.project);
         self.canvas_capture = None;
         self.path = path.filter(|path| !path.as_os_str().is_empty());
         self.palette_list = self.palette_preferences.cached(self.path.as_deref());
@@ -2237,7 +2237,7 @@ impl FlowApp {
         }
         ui.spacing_mut().item_spacing.x = 8.0;
         let versions = self.dart_preview.versions().to_vec();
-        let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+        let web = crate::project_setting::platform::WEB.on_or(&self.project, true);
         if !self.local.detected {
             self.local.refresh_detection();
         }
@@ -2774,7 +2774,7 @@ impl FlowApp {
             let dir = dir.join(&self.project.package_name);
             match crate::codegen::export(&self.project, &dir) {
                 // App Details › Run "dart fix": the downloaded code gets `dart fix --apply` (Flutter's SDK found).
-                Ok(n) if crate::settings::get(&self.project, "download.dart_fix", "false") == "true" => {
+                Ok(n) if crate::project_setting::download::DART_FIX.on(&self.project) => {
                     let sdk = crate::code_check::sdk(self.local.chosen_sdk().as_ref().map(|s| s.path.as_path()));
                     match crate::app_details::dart_fix(sdk.as_deref(), &dir) {
                         Ok(()) => self.toast(format!("Saved {n} files to {} (dart fix applied)", dir.display())),
@@ -3047,7 +3047,7 @@ impl Module for Build<'_> {
         app.landscape = false;
         app.zoom = None;
         app.project.step(|p| {
-            p.settings.insert(format!("design.reference_size.{}", page.id), format!("{},{}", source.w, source.h));
+            crate::project_setting::design::reference_size(page.id).set(p, format!("{},{}", source.w, source.h));
             p.pages.push(page);
             p.theme = theme;
         });
