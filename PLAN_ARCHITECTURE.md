@@ -23,6 +23,9 @@ Ce fichier va dans `docs/plans/` à la vague 3 (avec les autres plans).
 4. Commits en français, **sans aucune attribution à une IA**. Un commit par étape, qui compile et passe les portes.
 5. Ne pas toucher `evidence/`, `shots/`, `marketplace-local/` (liens ou données hors git).
 6. Supprimer le cache incrémental et lancer `scripts/menage.sh` après chaque série de compilations.
+7. **Pas de commentaires dans le code.** Le moins possible, idéalement aucun : ni `//`, ni `///`, ni `//!` dans le
+   code écrit ou déplacé ; les noms suffisent. Exception : une ligne pour un invariant invisible qui tromperait le
+   lecteur. Les explications vont dans le message de commit.
 
 ## 2. Structure cible (validée)
 
