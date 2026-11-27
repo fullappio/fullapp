@@ -60,6 +60,22 @@ pub fn cloud_package_error(project: &Project) -> Option<String> {
 }
 
 /// Whether the source runs on a server (a Firebase Cloud Function or a Supabase Edge Function), not in the app.
+/// The category of the custom code's own Dart files (FlutterFlow's « Add Code File »): classes, services and helpers
+/// its widgets and actions import (`/custom_code/intl_phone_field.dart`). Its name is its path under lib/custom_code
+/// (`providers/chat_provider.dart`).
+pub const CODE_FILES: &str = "Files";
+
+/// Whether a name is a code file's: path segments of letters, digits and `_`, the last one a `.dart` file.
+pub fn code_file_name_ok(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".dart") else { return false };
+    !stem.is_empty() && stem.split('/').all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !part.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Whether `name` may be this source's name: a code file's path, else a Dart identifier.
+pub fn valid_name(file: &SourceFile, name: &str) -> bool {
+    if file.category == CODE_FILES { code_file_name_ok(name) } else { valid_identifier(name) }
+}
+
 pub fn is_server(file: &SourceFile) -> bool {
     file.category == "Cloud Functions" || file.category == crate::online_actions::EDGE
 }
@@ -69,6 +85,7 @@ pub fn source_path(file: &SourceFile) -> String {
     match file.category.as_str() {
         "Cloud Functions" => format!("functions/{name}.js"),
         crate::online_actions::EDGE => crate::online_actions::edge_path(file),
+        CODE_FILES => format!("lib/custom_code/{}", file.name.trim_start_matches('/')),
         "Functions" => format!("lib/custom_code/functions/{name}.dart"),
         "Widgets" => format!("lib/custom_code/widgets/{name}.dart"),
         _ => format!("lib/custom_code/actions/{name}.dart"),
@@ -76,6 +93,11 @@ pub fn source_path(file: &SourceFile) -> String {
 }
 
 pub fn source_error(file: &SourceFile, all: &[SourceFile]) -> Option<&'static str> {
+    if file.category == CODE_FILES {
+        if !code_file_name_ok(&file.name) { return Some("Use a file name ending in .dart, of letters, numbers and underscores (folders with /)."); }
+        if all.iter().filter(|f| source_path(f) == source_path(file)).count() > 1 { return Some("Another source has the same file name."); }
+        return None;
+    }
     if !valid_identifier(&file.name) {
         return Some("Use a valid Dart identifier for this source.");
     }
@@ -138,7 +160,7 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
     if cloud {
         cloud_list(app, ui, &query);
     } else {
-        for category in ["Actions", "Functions", "Widgets"] {
+        for category in ["Actions", "Functions", "Widgets", CODE_FILES] {
             egui::CollapsingHeader::new(format!("{}  {}", crate::custom::label(category), app.project.custom_code.iter().filter(|f| f.category == category).count()))
                 .default_open(true)
                 .show(ui, |ui| {
@@ -355,7 +377,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         if button.on_hover_text("Remove existing uses, including unsaved main.dart startup actions, before deleting this source.").clicked() { remove = true; }
     });
     ui.ctx().data_mut(|d| d.insert_temp(name_id, draft.clone()));
-    if commit_name && draft != old_name && valid_identifier(&draft) {
+    if commit_name && draft != old_name && valid_name(file, &draft) {
         let mut candidate = file.clone();
         candidate.name = draft.clone();
         if !others
@@ -365,7 +387,8 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         {
             renamed = Some((file.category.clone(), old_name.clone(), draft.clone()));
             file.name = draft.clone();
-            file.source = rename_identifier(&file.source, &old_name, &file.name);
+            // A code file's name is its path, not a name its code says.
+            if file.category != CODE_FILES { file.source = rename_identifier(&file.source, &old_name, &file.name); }
             if file.category == "Widgets" {
                 file.source = rename_identifier(
                     &file.source,
@@ -393,7 +416,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(error) = error {
         ui.label(RichText::new(error).color(RED));
     }
-    if !valid_identifier(&draft) {
+    if !valid_name(file, &draft) {
         ui.label(RichText::new("Enter a valid source name.").color(RED));
     }
     if edge {
@@ -457,7 +480,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         });
         crate::custom::definition_ui(ui, file);
     }
-    if !cloud {
+    if !cloud && file.category != CODE_FILES {
         ui.horizontal_wrapped(|ui| {
             dart_preview = ui.button("▶ Dart Preview").clicked();
             if file.category == "Widgets" {
@@ -725,6 +748,8 @@ pub(crate) fn rename_identifier(source: &str, old: &str, new: &str) -> String {
 /// definition (a new action or widget is only comments until its boilerplate is copied in).
 pub fn exportable(file: &SourceFile, all: &[SourceFile]) -> bool {
     if file.exclude || source_error(file, all).is_some() { return false; }
+    // A code file holds what it holds (classes, helpers): no definition to look for.
+    if file.category == CODE_FILES { return true; }
     let name = if file.category == "Widgets" { crate::codegen::pascal(&file.name) } else { file.name.clone() };
     file.category == "Cloud Functions" || file.source.contains(&format!("{name}("))
 }
@@ -740,11 +765,34 @@ pub fn exported_source(names: &crate::codegen::Names, source: &str) -> String {
     if !source.lines().any(|line| unresolved_import(names, line)) { return source; }
     source.split_inclusive('\n').filter(|line| !unresolved_import(names, line)).collect()
 }
+/// The relative imports of a Dart file at `path` (lib/…) said from lib's root (`'../../custom_code/x.dart'` →
+/// `'/custom_code/x.dart'`), as FlutterFlow's own files say them: an import climbing above lib (a widget FlutterFlow
+/// kept in a folder of its own, `'../../../custom_code/intl_phone_field.dart'`) stops at lib, and a code file's
+/// imports of its neighbours (`'../models/message.dart'`) are kept wherever the file is.
+pub fn rooted_imports(path: &str, source: &str) -> String {
+    let dir: Vec<&str> = path.strip_prefix("lib/").unwrap_or(path).rsplit_once('/').map(|(d, _)| d.split('/').collect()).unwrap_or_default();
+    let mut changed = false;
+    let out: String = source.split_inclusive('\n').map(|line| {
+        let l = line.trim_start();
+        let Some(rest) = l.strip_prefix("import '").or_else(|| l.strip_prefix("export '")) else { return line.to_string() };
+        let Some((target, tail)) = rest.split_once('\'') else { return line.to_string() };
+        if target.starts_with('/') || target.contains(':') || !target.ends_with(".dart") { return line.to_string() }
+        let mut parts: Vec<&str> = dir.clone();
+        for segment in target.split('/') {
+            match segment { "." | "" => {} ".." => { parts.pop(); } s => parts.push(s) }
+        }
+        changed = true;
+        let keyword = if l.starts_with("import") { "import" } else { "export" };
+        format!("{}{keyword} '/{}'{tail}", &line[..line.len() - l.len()], parts.join("/"))
+    }).collect();
+    if changed { out } else { source.to_string() }
+}
+
 /// An import line `exported_source` leaves out.
 fn unresolved_import(names: &crate::codegen::Names, line: &str) -> bool {
     // These the export does generate (codegen): a widget brought from the original keeps them.
     let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart"].map(|f| format!("import '{}'", names.support_import(f)));
-    let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/", "import '/backend/schema/enums/enums.dart'", "import '/custom_code/ff_uploaded_file.dart'"]).collect();
+    let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/", "import '/backend/schema/enums/enums.dart'", "import '/custom_code/ff_uploaded_file.dart'", "import '/library_values.dart'"]).collect();
     let l = line.trim_start();
     // Another custom code file (`import '../widgets/circulat_indicator.dart' as custom_widgets;`): the export writes it.
     if ["import '/custom_code/", "import '../widgets/", "import '../actions/", "import '../functions/"].iter().any(|p| l.starts_with(p)) { return false; }
@@ -807,6 +855,12 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
     if any(&["Timer", "Completer", "StreamSubscription", "StreamController"]) { wanted.push("import 'dart:async';".into()); }
     if function { wanted.push("import 'package:flutter/material.dart';".into()); }
     if any(&["DateFormat", "NumberFormat"]) { wanted.push("import 'package:intl/intl.dart';".into()); }
+    // What FlutterFlow's util file gives through Flutter's services and material.dart doesn't (a phone field's
+    // TextInputFormatter, the clipboard).
+    if any(&["TextInputFormatter", "FilteringTextInputFormatter", "LengthLimitingTextInputFormatter", "Clipboard", "ClipboardData", "HapticFeedback",
+        "SystemChrome", "SystemUiOverlayStyle", "DeviceOrientation", "MethodChannel", "EventChannel", "PlatformException", "rootBundle", "LogicalKeyboardKey", "SystemNavigator", "SystemSound"]) {
+        wanted.push("import 'package:flutter/services.dart';".into());
+    }
     let firestore = crate::project_settings::detected_dependencies(project).iter().any(|d| d.name == "cloud_firestore");
     if firestore && any(&["DocumentReference", "FirebaseFirestore", "Timestamp", "DocumentSnapshot", "QuerySnapshot", "FieldValue", "GeoPoint", "SetOptions"]) {
         wanted.push("import 'package:cloud_firestore/cloud_firestore.dart';".into());
@@ -828,6 +882,52 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
     if lines.is_empty() { lines } else { lines + "\n" }
 }
 
+/// The top-level types a code file declares (`class GroqModelRegistry`, `enum MessageRole`, `mixin`, `typedef`,
+/// `extension type`).
+fn declared_types(source: &str) -> Vec<String> {
+    let mut out = vec![];
+    for line in source.lines().filter(|l| !l.starts_with(char::is_whitespace)) {
+        let mut words = line.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty());
+        let mut kind = false;
+        for w in words.by_ref() {
+            match w {
+                "abstract" | "sealed" | "final" | "base" | "interface" if !kind => continue,
+                "class" | "enum" | "mixin" | "typedef" | "type" => { kind = true; continue }
+                "extension" => { kind = true; continue }
+                name if kind => { if name.starts_with(|c: char| c.is_ascii_uppercase()) { out.push(name.to_string()) } break }
+                _ => break,
+            }
+        }
+    }
+    out
+}
+
+/// The code files (« Add Code File ») imported by the generated files that name their classes (a page calling
+/// `GroqModelRegistry.getMultiModalModels()`, a component's parameter of custom class `Message`), as FlutterFlow imports
+/// them into its generated code. A class named like a page or a component is that page's or component's there.
+pub fn import_code_files(project: &Project, files: &mut [crate::codegen::CodeFile]) {
+    let names = &crate::codegen::Names::STANDARD;
+    let taken: std::collections::HashSet<String> = project.pages.iter().map(|p| names.page_class(&p.name))
+        .chain(project.components.iter().map(|c| names.component_class(&c.name))).collect();
+    let code: Vec<(String, Vec<String>)> = project.custom_code.iter().filter(|f| f.category == CODE_FILES && exportable(f, &project.custom_code))
+        .map(|f| (source_path(f), declared_types(&f.source).into_iter().filter(|n| !taken.contains(n)).collect::<Vec<_>>()))
+        .filter(|(_, types)| !types.is_empty()).collect();
+    if code.is_empty() { return }
+    for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && f.path.starts_with("lib/") && !f.path.starts_with("lib/custom_code/")) {
+        let text = &file.text;
+        let word = |w: &str| text.match_indices(w).any(|(i, _)| {
+            let before = text[..i].chars().next_back();
+            let after = text[i + w.len()..].chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+        });
+        let imports: String = code.iter().filter(|(path, types)| types.iter().any(|t| word(t)) && !text.contains(&format!("'/{}'", path.trim_start_matches("lib/"))))
+            .map(|(path, _)| format!("import '/{}';\n", path.trim_start_matches("lib/"))).collect();
+        if imports.is_empty() { continue }
+        let at = file.text.find("import ").unwrap_or(0);
+        file.text.insert_str(at, &imports);
+    }
+}
+
 /// FlutterFlow's `FFUploadedFile` for the custom code naming it (its automatic imports give it): a file's name and
 /// bytes, as FlutterFlow's uploaded_file.dart declares it (dkCS « Legacy »'s convertAudioPathToUploadedFile).
 const UPLOADED_FILE_IMPORT: &str = "/custom_code/ff_uploaded_file.dart";
@@ -840,6 +940,7 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
         if exportable(file, &project.custom_code) {
             // A Cloud Function is JavaScript: as it is.
             let text = if crate::codegen::custom_rewrite::is_dart(file) { exported_custom_code(project, &file.source) } else { file.source.clone() };
+            let text = if crate::codegen::custom_rewrite::is_dart(file) { rooted_imports(&source_path(file), &text) } else { text };
             let text = if crate::codegen::custom_rewrite::is_dart(file) { custom_imports(project, file, &text) + &text } else { text };
             files.push(CodeFile { path: source_path(file), text: exported_source(&crate::codegen::Names::STANDARD, &text) });
         }
@@ -910,6 +1011,17 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn relative_imports_are_said_from_lib() {
+        let widget = "import '../../../custom_code/intl_phone_field.dart';\nimport 'package:flutter/material.dart';\n  import '../actions/x.dart' as a;\n";
+        assert_eq!(super::rooted_imports("lib/custom_code/widgets/w.dart", widget),
+            "import '/custom_code/intl_phone_field.dart';\nimport 'package:flutter/material.dart';\n  import '/custom_code/actions/x.dart' as a;\n");
+        assert_eq!(super::rooted_imports("lib/custom_code/services/s.dart", "export './m.dart';\n"), "export '/custom_code/services/m.dart';\n");
+        assert!(super::code_file_name_ok("providers/chat_provider.dart") && super::code_file_name_ok("ElevenLabsAudioSource.dart"));
+        assert!(!super::code_file_name_ok("a.txt") && !super::code_file_name_ok("../x.dart") && !super::code_file_name_ok(".dart"));
+        assert_eq!(super::declared_types("abstract class A {}\nenum MessageRole { user }\n  class Inner {}\nfinal class B {}\nvoid f() {}\n"), ["A", "MessageRole", "B"]);
+    }
+
     /// Custom functions imported without imports (FlutterFlow writes them all in one file under the same imports): the
     /// imports their code uses, the other functions they call; a struct's enum field typed with its enum. And an action
     /// naming FlutterFlow's FFUploadedFile and Uint8List.

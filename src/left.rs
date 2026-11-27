@@ -739,7 +739,7 @@ pub fn add_menu(app: &mut FlowApp, button: &egui::Response, anchor: egui::Rect) 
             let items: Vec<(&str, char, bool, bool)> = match i {
                 0 => vec![("Create Blank Page", '\u{e0c9}', true, false), ("Use Template", '\u{e207}', true, false), ("Generate with Designer", '\u{e357}', false, false), ("Import from Figma", '\0', false, true)],
                 1 => vec![("Create Blank Component", '\u{e915}', true, false), ("Use Template", '\u{e207}', true, false), ("Generate with Designer", '\u{e357}', false, false), ("Import from Figma", '\0', false, true)],
-                _ => vec![("Add Function", '\u{e92f}', true, false), ("Add Action", '\u{e425}', true, false), ("Add Widget", '\u{e29c}', true, false), ("Add Code File", '\u{e0cc}', false, false)],
+                _ => vec![("Add Function", '\u{e92f}', true, false), ("Add Action", '\u{e425}', true, false), ("Add Widget", '\u{e29c}', true, false), ("Add Code File", '\u{e0cc}', true, false)],
             };
             for (j, (label, glyph, enabled, crown)) in items.into_iter().enumerate() {
                 let row = egui::Rect::from_min_size(egui::pos2(rect.left() + 1.0, rect.top() + 32.0 * j as f32 + 0.5), vec2(rect.width() - 2.0, 32.0));
@@ -759,7 +759,7 @@ pub fn add_menu(app: &mut FlowApp, button: &egui::Response, anchor: egui::Rect) 
                         app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: i == 1, description: String::new(), templates: true, item: None });
                     }
                     (_, j) => {
-                        let category = ["Functions", "Actions", "Widgets"][j.min(2)];
+                        let category = ["Functions", "Actions", "Widgets", crate::sources::CODE_FILES][j.min(3)];
                         let file = crate::custom::new_original(&app.project, category);
                         let path = crate::sources::source_path(&file);
                         app.project.custom_code.push(file);
@@ -827,7 +827,14 @@ pub fn add_menu_body(app: &mut FlowApp, ui: &mut Ui) {
                 ui.close();
             }
         }
-        submenu_row(ui, '\u{e0c3}', "Add Code File", false, false).on_disabled_hover_text("Plain code files aren't part of this version.");
+        if submenu_row(ui, '\u{e0c3}', "Add Code File", true, false).clicked() {
+            let file = crate::custom::new_code_file(&app.project);
+            let path = crate::sources::source_path(&file);
+            app.project.custom_code.push(file);
+            app.tree_query.clear();
+            crate::file_editor::open(app, &path);
+            ui.close();
+        }
     });
     // "Add Flow" opens the template gallery on Flows; "Add Folder" the "Folder Name" dialog
     // (panels/01-palette steps 35-37).
@@ -1130,6 +1137,7 @@ fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
                     "source" => match app.project.custom_code.iter().find(|f| crate::sources::source_path(f) == path).map(|f| f.category.as_str()) {
                         Some("Widgets") => crate::widget_icons::CUSTOM,
                         Some("Functions") => crate::widget_icons::WidgetIcon::new("lucide-light", '\u{e22d}'),
+                        Some(crate::sources::CODE_FILES) => crate::widget_icons::WidgetIcon::new("lucide-light", '\u{e0c3}'),
                         _ => crate::widget_icons::WidgetIcon::new("lucide-light", '\u{e425}'),
                     },
                     _ => panel_icon(glyph),

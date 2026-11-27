@@ -614,8 +614,11 @@ fn picture(g: &Gen, p: &WidgetProps) -> Call {
     // Uploaded file: the bytes of its variable (Image.memory), an empty list until it is set (the project then has an
     // error: image_rules).
     if p.spec.get("image_type").is_some_and(|t| t == "Uploaded file") {
-        let bytes = crate::bindings::dart_value(g.project, p, "uploaded_file").map(|v| format!("{v}?.bytes ?? Uint8List.fromList([])")).unwrap_or_else(|| "Uint8List.fromList([])".into());
-        return Call::new("Image.memory").inline(bytes);
+        // An upload's output may be kept as its address (the export's uploads keep their URLs): shown from it then.
+        if let Some(v) = crate::bindings::dart_value(g.project, p, "uploaded_file") {
+            return Call::new("Image").inline(format!("image: (() {{ final Object? file = {v}; return file is String ? (file.isEmpty ? MemoryImage(Uint8List.fromList([])) as ImageProvider : NetworkImage(file)) : MemoryImage((file as dynamic)?.bytes as Uint8List? ?? Uint8List.fromList([])) as ImageProvider; }})()"));
+        }
+        return Call::new("Image.memory").inline("Uint8List.fromList([])");
     }
     if let Some(source) = crate::bindings::dart_value(g.project, p, "image_path") {
         // Through the CORS proxy on the web when Platforms sets one (crate::platform_settings::web_image_url).

@@ -630,7 +630,8 @@ mod tests {
         n.props.spec.insert("icon_padding".into(), "4,0,4,0".into());
         p.pages[0].root.children.push(n);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),"), "{code}");
+        // ExpandableThemeData.iconPadding is an EdgeInsets (expandable 5.0.1): not a directional one.
+        assert!(code.contains("iconPadding: EdgeInsets.fromLTRB(4.0, 0.0, 4.0, 0.0),"), "{code}");
     }
 
     #[test]

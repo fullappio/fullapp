@@ -120,6 +120,18 @@ impl std::hash::Hash for J {
 
 impl Eq for J {}
 
+/// Whether a project calls a custom function or action of one of its libraries (`customFunction: {name, key,
+/// projectId}` with the library's project).
+fn library_code_refs(value: &J) -> bool {
+    match value {
+        J::Obj(o) => o.iter().any(|(k, v)| {
+            (matches!(k.as_str(), "customFunction" | "customActionIdentifier") && v.get("projectId").is_some_and(J::truthy)) || library_code_refs(v)
+        }),
+        J::Arr(a) => a.iter().any(library_code_refs),
+        _ => false,
+    }
+}
+
 /// A reference to a component the clone now has is to its own.
 fn localise(value: &mut J, added: &IndexMap<String, J>) {
     match value {
@@ -177,14 +189,20 @@ pub fn library_classes(data: &mut J, libraries: &dyn Fn(Option<&J>) -> Option<J>
             }
         }
     }
-    if !added.is_empty() {
-        if let Some(J::Obj(c)) = d.get_mut("widgetClasses") {
-            for (k, w) in &added {
-                c.insert(k.clone(), w.clone());
+    // A custom function or action of a library called without any of its components (« Chat UI Kit »'s
+    // getPreviousIndex, from « Utility Functions Library »): its code comes over all the same, as FlutterFlow resolves
+    // the library's code for the project.
+    let uses_code = d.values().any(library_code_refs);
+    if !added.is_empty() || uses_code {
+        if !added.is_empty() {
+            if let Some(J::Obj(c)) = d.get_mut("widgetClasses") {
+                for (k, w) in &added {
+                    c.insert(k.clone(), w.clone());
+                }
             }
-        }
-        if let Some(J::Arr(keys)) = Some(d.entry("componentKeys".to_string()).or_insert_with(|| J::Arr(vec![]))) {
-            keys.extend(added.keys().map(|k| J::Str(k.clone())));
+            if let Some(J::Arr(keys)) = Some(d.entry("componentKeys".to_string()).or_insert_with(|| J::Arr(vec![]))) {
+                keys.extend(added.keys().map(|k| J::Str(k.clone())));
+            }
         }
         // With the library's custom code they draw with (ToggleButton's CustomRippleWidget) and its packages.
         let code = d.entry("customCode".to_string()).or_insert_with(|| J::Obj(Obj::new()));
@@ -317,6 +335,13 @@ pub fn files_of(mut data: J, item: &Item, libraries: &dyn Fn(Option<&J>) -> Opti
         files.insert(format!("custom-code-files/id-{}.yaml", identifier(entry, i)), entry.clone());
     }
     files.insert("library-values.yaml".into(), opt(&settings, "librarySettings"));
+    // The explorer's folders (« Download Project YAMLs »' folders.yaml): the pages' and components' (« pages ›
+    // LoginFlow »), the custom code's (« CustomCode › Utility »), and which page or component each one holds.
+    let generation = data.sub("codeGenerationSettings");
+    if generation.get("rootFolders").is_some_and(J::truthy) {
+        files.insert("folders.yaml".into(), obj([("rootFolders", generation["rootFolders"].clone()),
+            ("widgetClassKeyToFolderKey", generation.get("widgetClassKeyToFolderKey").cloned().unwrap_or(J::Obj(Obj::new())))]));
+    }
     let schema_config = get(&backend, "dataSchemaConfig");
     let api = get(&backend, "apiConfig");
     for (folder, entries) in [("api-group", opt(&api, "apiGroups")), ("api-endpoint", opt(&api, "endpoints")),

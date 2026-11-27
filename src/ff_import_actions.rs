@@ -220,8 +220,13 @@ struct Reader<'a> {
     parameter_names: BTreeMap<String, BTreeMap<String, String>>,
     /// The arguments of each Action parameter (its `nestedParams`) by the parameter's key, by the definition's key.
     callback_inputs: BTreeMap<String, BTreeMap<String, Vec<String>>>,
-    /// The action inputs of the chain being read (a callback's arguments, an action block's parameters).
+    /// The keys of those arguments, in the same order (an argument renamed since keeps its key: « durationText » was
+    /// « durationTexts »; a key left empty is matched by an empty one, as FlutterFlow matches it).
+    callback_keys: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// The action inputs of the chain being read (a callback's arguments, an action block's parameters), and their
+    /// keys when the chain is a callback's (`callback_keys`; empty otherwise).
     inputs: Vec<String>,
+    input_keys: Vec<String>,
     /// The custom widgets' keys by their name (an instance may keep the key of a widget made again since).
     widget_scopes: BTreeMap<String, String>,
     /// The project's languages, in the order FlutterFlow lists a text's translations (`languageDependentText`).
@@ -432,6 +437,7 @@ impl<'a> Reader<'a> {
     fn new(files: &'a BTreeMap<String, String>, keys: &'a Keys<'a>, project: &'a Project) -> Self {
         let mut parameter_names: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         let mut callback_inputs: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
+        let mut callback_keys: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
         let mut widget_scopes = BTreeMap::new();
         for (path, text) in files {
             // Only the definitions: pages and components, action blocks, custom code, API calls.
@@ -442,7 +448,8 @@ impl<'a> Reader<'a> {
             if path.starts_with("custom-widgets/") { if let Some(name) = text_of(&v, "identifier.name") { widget_scopes.insert(name, scope.clone()); } }
             let mut nested_names: Vec<(String, String)> = vec![];
             let names = parameter_names.entry(scope.clone()).or_default();
-            let inputs = callback_inputs.entry(scope).or_default();
+            let inputs = callback_inputs.entry(scope.clone()).or_default();
+            let input_keys = callback_keys.entry(scope).or_default();
             let mut add = |p: &Value, fallback: &str| {
                 if let Some(name) = text_of(p, "identifier.name") {
                     let key = text_of(p, "identifier.key").unwrap_or_else(|| fallback.to_string());
@@ -450,6 +457,8 @@ impl<'a> Reader<'a> {
                     // `actionParamsValue` (Huber Eats' TipItem: buttonName).
                     if let Some(Value::Array(nested)) = p.pointer("/dataType/nestedParams").or_else(|| p.pointer("/actionParamsValue/inputValue")) {
                         inputs.insert(key.clone(), nested.iter().filter_map(|n| text_of(n, "identifier.name")).collect());
+                        input_keys.insert(key.clone(), nested.iter().filter(|n| text_of(n, "identifier.name").is_some())
+                            .map(|n| text_of(n, "identifier.key").unwrap_or_default()).collect());
                         // An Execute Callback passes its arguments by their keys.
                         for n in nested {
                             if let (Some(k), Some(name)) = (text_of(n, "identifier.key"), text_of(n, "identifier.name")) { nested_names.push((k, name)); }
@@ -470,7 +479,7 @@ impl<'a> Reader<'a> {
         }
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
-        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
+        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, callback_keys, inputs: vec![], input_keys: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
             widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), block_params: HashMap::new(), state_names: HashMap::new(), output_names: HashMap::new() };
         reader.names();
         reader.generators = reader.generated_lists();
@@ -722,6 +731,7 @@ impl<'a> Reader<'a> {
             };
             // A callback names its Action parameter by key: the parameter's name now.
             let mut inputs = vec![];
+            let mut input_keys = vec![];
             let slot = match slot {
                 Slot::Callback(key) => {
                     // The widget's definition (its component, or its custom widget) names the parameter and its arguments.
@@ -735,6 +745,8 @@ impl<'a> Reader<'a> {
                     let key = if key.is_empty() { scope.as_ref().and_then(|s| self.action_parameters(s).into_iter().next()).unwrap_or_default() } else { key };
                     inputs = scope.as_ref().and_then(|s| self.callback_inputs.get(s)).and_then(|m| m.get(&key)).cloned()
                         .or_else(|| self.callback_inputs.values().find_map(|m| m.get(&key).cloned())).unwrap_or_default();
+                    input_keys = scope.as_ref().and_then(|s| self.callback_keys.get(s)).and_then(|m| m.get(&key)).cloned()
+                        .or_else(|| self.callback_keys.values().find_map(|m| m.get(&key).cloned())).filter(|k| k.len() == inputs.len()).unwrap_or_default();
                     Slot::Callback(self.parameter_by_key(scope.as_deref(), &key).or_else(|| text_of(&chain, "trigger.parameterIdentifier.name")).unwrap_or(key))
                 }
                 other => other,
@@ -769,10 +781,12 @@ impl<'a> Reader<'a> {
                 _ => { self.left_out_chain(&chain, &folder, "a page trigger on a widget"); continue }
             };
             self.inputs = inputs;
+            self.input_keys = input_keys;
             self.widget = self.keys.widgets.get(&widget).copied();
             self.widget_file = Some(format!("{before}.yaml"));
             let actions = self.chain(chain.get("rootAction"), Some(&folder), owner);
             self.inputs.clear();
+            self.input_keys.clear();
             self.widget = None;
             if !actions.is_empty() { out.push((target, actions)); }
         }
@@ -909,6 +923,13 @@ impl<'a> Reader<'a> {
         // The answer of the confirm dialog just before (its output, `confirm_dialog`).
         if v.get("confirmationDialogResponse").is_some() {
             return Condition { left: "confirmDialogResponse".into(), op: CondOp::IsTrue, ..Default::default() };
+        }
+        // Whether the RevenueCat paywall just shown left the user entitled: RevenueCat's « Has Active Subscription »
+        // once it closes.
+        if v.get("revenueCatEntitlementResponse").is_some() {
+            let mut b = Binding::new(Source::RevenueCat, "Has Active Subscription");
+            b.ty = Some(VarType::Boolean);
+            return Condition { left: bound_value(&b), op: CondOp::IsTrue, ..Default::default() };
         }
         // A check (a value against a typed one), or checks combined: as the editor writes them (« creditcheck == true »,
         // « 2 Conditions (OR) »).
@@ -1414,6 +1435,40 @@ impl<'a> Reader<'a> {
         None
     }
 
+    /// A JSON Path of the project's API calls by its name.
+    fn json_path_named(&self, name: &str) -> Option<String> {
+        for (path, text) in self.files.iter().filter(|(p, _)| p.contains("api-") && p.ends_with(".yaml")) {
+            if !text.contains(name) { continue }
+            let Some(v) = yaml(self.files, path) else { continue };
+            for d in v.get("jsonPathDefinitions").and_then(Value::as_array).cloned().unwrap_or_default() {
+                if text_of(&d, "identifier.name").as_deref() == Some(name) { return text_of(&d, "jsonPath.jsonPath").or_else(|| text_of(&d, "jsonPath")); }
+            }
+        }
+        None
+    }
+
+    /// One of the project's enums by its key (`enums/id-<key>.yaml`).
+    fn enum_def(&self, key: &str) -> Option<Value> {
+        if key.is_empty() { return None; }
+        yaml(self.files, &format!("enums/id-{key}.yaml"))
+    }
+
+    /// A design token's value (the theme's `spacingTokens`, `radiusTokens`…, by the token's key or name) as Dart.
+    fn design_token(&self, var: &Value) -> Option<String> {
+        let t = var.pointer("/baseVariable/designToken")?;
+        let kind = text_of(t, "tokenType")?.to_lowercase();
+        let (key, name) = (text_of(t, "token.key"), text_of(t, "token.name"));
+        let theme = yaml(self.files, "theme.yaml")?;
+        let list = theme.get(&format!("{}Tokens", crate::codegen::camel(&kind)))?.as_array()?.clone();
+        let token = list.iter().find(|x| key.is_some() && text_of(x, "identifier.key") == key)
+            .or_else(|| list.iter().find(|x| name.is_some() && text_of(x, "identifier.name") == name))?;
+        match token.get("value")? {
+            Value::Number(n) => Some(n.to_string()),
+            Value::String(s) if s.trim().parse::<f64>().is_ok() => Some(s.trim().to_string()),
+            _ => None,
+        }
+    }
+
     /// An API endpoint's name by its key.
     fn endpoint_name(&self, key: &str) -> Option<String> {
         let suffix = format!("/id-{key}.yaml");
@@ -1431,8 +1486,10 @@ impl<'a> Reader<'a> {
         let mut i = 2;
         while self.blocks.iter().any(|b| b.name == name) || self.project.action_blocks.iter().any(|b| b.name == name) { name = format!("{base}{i}"); i += 1; }
         let saved = std::mem::replace(&mut self.inputs, inputs.clone());
+        let saved_keys = std::mem::take(&mut self.input_keys);
         let actions = self.chain(chain.get("rootAction"), None, owner);
         self.inputs = saved;
+        self.input_keys = saved_keys;
         let params = inputs.iter().map(|i| Variable::new(i, VarType::Json, "")).collect();
         let page = match owner { Owner::Page(id) | Owner::Component(id) => Some(id), Owner::Block => None };
         let description = if action == "periodic" { format!("The actions of the periodic action {param}.") } else { format!("The callback {param} given to the custom action {action}.") };
@@ -1463,6 +1520,7 @@ impl<'a> Reader<'a> {
                 Some(var)
             }).collect();
             self.inputs = params_names(&params);
+            self.input_keys.clear();
             self.trigger = "Action block".into();
             let actions = self.chain(v.pointer("/actions/rootAction"), None, owner);
             self.inputs.clear();
@@ -1578,6 +1636,21 @@ impl<'a> Reader<'a> {
             }
             "INTERNATIONALIZATION" if text_of(var, "baseVariable.internationalization.variableType").as_deref() == Some("CURRENT_LANGUAGE") =>
                 Binding::new(Source::Internationalization, "Current Language Code"),
+            // RevenueCat's values (variable_sources' « Revenue Cat » choices).
+            "REVENUE_CAT" => {
+                let (name, ty) = match text_of(var, "baseVariable.revenueCat.variableType")?.as_str() {
+                    "CURRENT_OFFERING" => ("Current Offering", VarType::Json),
+                    "ALL_OFFERINGS" => ("All Offerings", VarType::Json),
+                    "ENTITLEMENT_IDS" | "ACTIVE_ENTITLEMENT_IDS" => ("Active Entitlement IDs", VarType::Json),
+                    "CUSTOMER_INFO" => ("Customer Info", VarType::Json),
+                    "ORIGINAL_APP_USER_ID" | "APP_USER_ID" => ("Original App User ID", VarType::String),
+                    "HAS_ACTIVE_SUBSCRIPTION" | "IS_SUBSCRIBED" => ("Has Active Subscription", VarType::Boolean),
+                    _ => return None,
+                };
+                let mut b = Binding::new(Source::RevenueCat, name);
+                b.ty = Some(ty);
+                b
+            }
             // « Fraction of Screen Width » with no fraction set is the whole width (FlutterFlow's default, 1).
             "GLOBAL_PROPERTIES" if var.pointer("/baseVariable/globalProperties/fractionOfScreen").is_some() && text_of(var, "baseVariable.globalProperties.property").is_some_and(|p| p.starts_with("FRACTION_SCREEN_")) => return None,
             "GLOBAL_PROPERTIES" => Binding::new(Source::Global, global_property(&text_of(var, "baseVariable.globalProperties.property")?)?),
@@ -1620,6 +1693,9 @@ impl<'a> Reader<'a> {
     /// lists being filtered or sorted around it (FlutterFlow's LIST_MAP).
     fn dart(&mut self, v: &Value, owner: Owner, args: &mut BTreeMap<String, Input>, lambdas: &mut Vec<String>) -> Option<String> {
         if let Some(input) = v.get("inputValue") { return Some(literal_dart(input)); }
+        // A value left empty (`{}`, `{variable: {}}`: the second value of a « is set » check, a conditional value's
+        // branch given nothing) is null, as FlutterFlow's code gives it.
+        if is_empty_value(v) { return Some("null".into()); }
         let var = v.get("variable").unwrap_or(v);
         let mut ops = var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
         let source = text_of(var, "source")?;
@@ -1643,7 +1719,7 @@ impl<'a> Reader<'a> {
             }
             // One of FlutterFlow's own constants with operations on it (`!true`: a Conditional Builder's branch).
             "CONSTANTS" if builtin_constant(var).is_some() => builtin_constant(var).map(|(dart, _)| dart.to_string())?,
-            "LOCAL_STATE" | "WIDGET_CLASS_PARAMETER" | "CONSTANTS" | "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" | "INTERNATIONALIZATION" | "GLOBAL_PROPERTIES" => {
+            "LOCAL_STATE" | "WIDGET_CLASS_PARAMETER" | "CONSTANTS" | "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" | "INTERNATIONALIZATION" | "GLOBAL_PROPERTIES" | "REVENUE_CAT" => {
                 let b = self.source(var, owner)?;
                 let name = if b.source == Source::Global && b.name.starts_with("Auth ") { "auth".to_string() } else { b.name.clone() };
                 self.argument(b, &name, args)
@@ -1661,7 +1737,11 @@ impl<'a> Reader<'a> {
                 // only one when it has one.
                 let name = text_of(var, "baseVariable.actionInput.parameterIdentifier.name")
                     .or_else(|| text_of(var, "baseVariable.actionInput.actionInput").map(|s| crate::codegen::camel(&s.to_lowercase())))?;
-                let name = if self.inputs.is_empty() || self.inputs.contains(&name) { name } else if self.inputs.len() == 1 {
+                // An argument renamed since: the callback's argument of that key (no key matches the one without).
+                let key = text_of(var, "baseVariable.actionInput.parameterIdentifier.key").unwrap_or_default();
+                let keyed: Vec<usize> = self.input_keys.iter().enumerate().filter(|(_, k)| **k == key).map(|(i, _)| i).collect();
+                let by_key = (keyed.len() == 1).then(|| self.inputs.get(keyed[0]).cloned()).flatten();
+                let name = if self.inputs.is_empty() || self.inputs.contains(&name) { name } else if let Some(renamed) = by_key { renamed } else if self.inputs.len() == 1 {
                     let only = self.inputs[0].clone();
                     self.note(format!("the action input {name} isn't one of this callback's: its only one, {only}, is read"));
                     only
@@ -1682,6 +1762,25 @@ impl<'a> Reader<'a> {
                     format!("{}Index", ident(&item))
                 } else {
                     ident(&item)
+                }
+            }
+            // What an action of a flow gave, kept as its output (a date picked, a file uploaded, a colour picked…): its
+            // output's name now (by the action's key), else the one the action gives by default.
+            "WIDGET_STATE" if text_of(var, "baseVariable.widgetState.actionType").is_some() => {
+                let named = |this: &Self, default: &str| text_of(var, "baseVariable.widgetState.actionKeyRef.key").and_then(|k| this.output_names.get(&k).cloned())
+                    .filter(|n| !n.is_empty()).unwrap_or_else(|| default.to_string());
+                match text_of(var, "baseVariable.widgetState.actionType")?.as_str() {
+                    "DATE_PICKER" => ident(&named(self, "datePicked")),
+                    "COLOR_PICKER" => ident(&named(self, "colorPicked")),
+                    "STOP_RECORD_AUDIO" => ident(&named(self, "recordedAudio")),
+                    "GENERATE_CURRENT_PAGE_LINK" => ident(&named(self, "currentPageLink")),
+                    "UPLOAD_SIGNATURE" => ident(&named(self, "uploadedSignatureUrl")),
+                    // The uploads are kept by their output (`action_exports_code`'s upload_save_media).
+                    "UPLOAD_DATA" | "UPLOAD_DATA_URL" => format!("(uploadedFileUrls[{}] ?? '')", quote(&named(self, "uploadedFileUrl"))),
+                    // Whether an upload is running: the export's upload shows its own progress and keeps no such flag,
+                    // so it is never running between two actions.
+                    "UPLOADING_DATA_STATE" => "false".into(),
+                    _ => return None,
                 }
             }
             "WIDGET_STATE" => {
@@ -1710,6 +1809,8 @@ impl<'a> Reader<'a> {
                     Some("PHOTO_URL") => "currentUserPhoto".into(),
                     Some("PHONE_NUMBER") => "currentUserPhoneNumber".into(),
                     Some("EMAIL_VERIFIED") => "currentUserEmailVerified".into(),
+                    // The signed-in user's ID token (auth_util's currentJwtToken, read when the action runs).
+                    Some("JWT_TOKEN") => "(await currentJwtToken)".into(),
                     // A field of the users collection's document: the signed-in user's own (FlutterFlow keeps its email,
                     // name, photo and phone as the user's), else its document's.
                     Some("USERS_DATA_FIELD") | Some("USER_DATA_FIELD") => match text_of(var, "baseVariable.auth.usersDataField.name").as_deref() {
@@ -1725,7 +1826,20 @@ impl<'a> Reader<'a> {
                 }
             }
             // An element of one of the project's enums.
-            "ENUMS" => format!("{}.{}", crate::codegen::pascal(&text_of(var, "baseVariable.enumVariable.enumIdentifier.name")?), text_of(var, "baseVariable.enumVariable.enumElementIdentifier.name")?),
+            "ENUMS" => {
+                let e = var.pointer("/baseVariable/enumVariable")?;
+                let enum_key = text_of(e, "enumIdentifier.key").unwrap_or_default();
+                let enum_name = text_of(e, "enumIdentifier.name").or_else(|| self.enum_def(&enum_key).and_then(|d| text_of(&d, "identifier.name")))?;
+                let class = crate::codegen::pascal(&enum_name);
+                // All its elements (« enumElementsList »: a list generated from them, a dropdown's options).
+                if flag(e, "enumElementsList") == Some(true) { format!("{class}.values.toList()") } else {
+                    let element = text_of(e, "enumElementIdentifier.name").or_else(|| {
+                        let key = text_of(e, "enumElementIdentifier.key")?;
+                        self.enum_def(&enum_key)?.get("elements")?.as_array()?.iter().find(|x| text_of(x, "identifier.key").as_deref() == Some(key.as_str())).and_then(|x| text_of(x, "identifier.name"))
+                    })?;
+                    format!("{class}.{element}")
+                }
+            }
             // What a widget's backend query gave (its document or documents, its API response, its rows).
             "FIRESTORE_REQUEST" | "API_CALL" | "POSTGRES_QUERY" | "SQLITE_QUERY" => {
                 let key = text_of(var, "nodeKeyRef.key")?;
@@ -1854,6 +1968,34 @@ impl<'a> Reader<'a> {
                 }
                 format!("<String, dynamic>{{{}}}", parts.join(", "))
             }
+            // A design token of the theme (Theme Settings › Design Tokens: a spacing, a radius): its value.
+            "DESIGN_TOKENS" => self.design_token(var)?,
+            // A value the project using this library sets (Library Values): the library's LibraryValues
+            // (`library_page::values_file`).
+            "LIBRARY_VALUE" => format!("LibraryValues().{}", crate::codegen::camel(&text_of(var, "baseVariable.libraryValue.identifier.name")?)),
+            // Whether a permission is granted (permission_handler, as the Request Permissions action uses it).
+            "PERMISSIONS" => {
+                let permission = match text_of(var, "baseVariable.permissionState.permissionType")?.as_str() {
+                    "CAMERA" => "camera", "MICROPHONE" => "microphone", "PHOTO_LIBRARY" => "photos", "LOCATION" => "locationWhenInUse",
+                    "NOTIFICATIONS" => "notification", "CONTACTS" => "contacts", "BLUETOOTH" => "bluetoothConnect", "CALENDAR" => "calendarFullAccess",
+                    "SPEECH_RECOGNITION" => "speech", "STORAGE" => "storage", "APP_TRACKING" => "appTrackingTransparency", _ => return None,
+                };
+                format!("(kIsWeb || (await Permission.{permission}.status).name == 'granted')")
+            }
+            // A static getter or method of a class of the project's custom code (`AIModel.allModels`).
+            "CUSTOM_INTERFACE_STATIC" => {
+                let s = var.pointer("/baseVariable/customInterfaceStatic")?;
+                let class = text_of(s, "customInterfaceIdentifier.name")?;
+                if let Some(getter) = text_of(s, "getterIdentifier.name") { format!("{class}.{getter}") } else {
+                    let method = text_of(s, "methodIdentifier.name")?;
+                    let mut parts = vec![];
+                    for (name, arg) in s.pointer("/parameterValues/arguments").and_then(Value::as_object).cloned().unwrap_or_default() {
+                        let x = self.dart(arg.get("value").unwrap_or(&arg), owner, args, lambdas)?;
+                        parts.push(format!("{name}: {x}"));
+                    }
+                    format!("{class}.{method}({})", parts.join(", "))
+                }
+            }
             _ => return None,
         };
         // The operations on it, in order.
@@ -1869,6 +2011,8 @@ impl<'a> Reader<'a> {
                 // A document's field, or its reference.
                 match text_of(d, "documentProperty").as_deref() {
                     Some("REFERENCE") => format!("({code} as dynamic).reference"),
+                    // Whether the document exists (« Document Exists »: it was read).
+                    Some("DOCUMENT_EXISTS") => format!("(({code}) != null)"),
                     _ => field(&code, &text_of(d, "fieldIdentifier.name")?),
                 }
             } else if let Some(name) = text_of(&op, "accessPostgresRowField.fieldIdentifier.name").or_else(|| text_of(&op, "accessCustomInterfaceField.fieldIdentifier.name")) {
@@ -1913,6 +2057,45 @@ impl<'a> Reader<'a> {
                 format!("{}({code}, {})", crate::codegen::Names::STANDARD.json_field, quote(&path))
             } else if let Some(path) = text_of(&op, "jsonPathOperation.jsonPath") {
                 format!("{}({code}, {})", crate::codegen::Names::STANDARD.json_field, quote(&path))
+            } else if let Some(p) = op.pointer("/jsonPathOperation/definedPathIdentifierValue/inputValue") {
+                // A path of the API call's JSON Paths chosen by name (a chart's data: BI Dashboard's « meses »).
+                let path = text_of(p, "key").and_then(|k| self.json_path(&k)).or_else(|| text_of(p, "name").and_then(|n| self.json_path_named(&n)))
+                    .or_else(|| text_of(p, "name").map(|n| format!("$.{n}")))?;
+                format!("{}({code}, {})", crate::codegen::Names::STANDARD.json_field, quote(&path))
+            } else if let Some(f) = text_of(&op, "accessGooglePlaceField.placeField") {
+                // A field of a place a Place Picker chose (its `Place`: latLng, name, address, city, state, country, zipCode).
+                let member = match f.as_str() { "LAT_LNG" => "latLng".to_string(), "ZIP_CODE" => "zipCode".to_string(), other => crate::codegen::camel(&other.to_lowercase()) };
+                format!("(({code}) as dynamic)?.{member}")
+            } else if op.get("uploadedOriginalFileName").is_some() {
+                // The uploaded file's name: the last part of its address.
+                format!("Uri.decodeComponent(({code}).toString().split('?').first).split('/').last")
+            } else if let Some(method) = text_of(&op, "accessCustomInterfaceMethod.methodIdentifier.name") {
+                format!("({code} as dynamic).{method}()")
+            } else if let Some(r) = op.get("revenueCat") {
+                // RevenueCat's offering (`variable_services.revenue`): one of its packages, a package's attribute.
+                if let Some(kind) = text_of(r, "getOfferingAttribute.attribute") {
+                    let id = match kind.as_str() {
+                        "ANNUAL" => "$rc_annual", "MONTHLY" => "$rc_monthly", "WEEKLY" => "$rc_weekly", "SIX_MONTH" => "$rc_six_month",
+                        "THREE_MONTH" => "$rc_three_month", "TWO_MONTH" => "$rc_two_month", "LIFETIME" => "$rc_lifetime", _ => return None,
+                    };
+                    revenue_package(&code, &quote(id))
+                } else if let Some(id) = text_of(r, "getPackageById.id") {
+                    revenue_package(&code, &quote(&id))
+                } else if let Some(attribute) = text_of(r, "getPackageAttribute.attribute") {
+                    match attribute.as_str() {
+                        "PACKAGE_IDENTIFIER" | "IDENTIFIER" => field(&code, "identifier"),
+                        "TITLE" => field(&field(&code, "storeProduct"), "title"),
+                        "DESCRIPTION" => field(&field(&code, "storeProduct"), "description"),
+                        "PRICE_STRING" => field(&field(&code, "storeProduct"), "priceString"),
+                        "PRICE" => field(&field(&code, "storeProduct"), "price"),
+                        "CURRENCY_CODE" => field(&field(&code, "storeProduct"), "currencyCode"),
+                        _ => return None,
+                    }
+                } else {
+                    let what = r.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default();
+                    self.note(format!("RevenueCat operation {what} isn't one this build reads"));
+                    return None;
+                }
             } else if let Some(f) = op.get("apiResponseField") {
                 match text_of(f, "responseField").as_deref() {
                     Some("STATUS_CODE") => format!("({code} as dynamic).statusCode"),
@@ -2046,6 +2229,21 @@ impl<'a> Reader<'a> {
             let declarations: String = names.iter().zip(&parts).map(|(n, v)| format!("final dynamic {n} = {v}; ")).collect();
             return Some(format!("(() {{ {declarations}return ({expression}); }})()"));
         }
+        // A number of milliseconds (seconds, microseconds) since the epoch as a date (« DateTime from Timestamp »).
+        if let Some(t) = call.get("dateTimeFromTimestamp") {
+            let parts = each(self, &values)?;
+            let x = format!("(num.tryParse(({}).toString()) ?? 0).toInt()", parts.first()?);
+            return Some(match text_of(t, "timeUnitType").as_deref() {
+                Some("SECOND") | Some("SECONDS") => format!("DateTime.fromMillisecondsSinceEpoch({x} * 1000)"),
+                Some("MICROSECOND") | Some("MICROSECONDS") => format!("DateTime.fromMicrosecondsSinceEpoch({x})"),
+                _ => format!("DateTime.fromMillisecondsSinceEpoch({x})"),
+            });
+        }
+        // A colour written as text (« #RRGGBB », « AARRGGBB »: FlutterFlow's colorFromCssString), black when it isn't one.
+        if call.get("colorFromString").is_some() {
+            let parts = each(self, &values)?;
+            return Some(format!("((String s) {{ var h = s.trim().replaceAll('#', ''); if (h.length == 6) h = 'FF' + h; return Color(int.tryParse(h, radix: 16) ?? 0xFF000000); }})(({}).toString())", parts.first()?));
+        }
         if let Some(name) = call.get("customFunction").and_then(|f| self.named("custom-functions", f)) {
             let parts = each(self, &values)?;
             let Some(function) = crate::custom::find(self.project, "Functions", &name) else { self.note(format!("custom function {name} isn't in the project")); return None; };
@@ -2071,6 +2269,25 @@ impl<'a> Reader<'a> {
 }
 
 fn params_names(params: &[Variable]) -> Vec<String> { params.iter().map(|p| p.name.clone()).collect() }
+
+/// A value given nothing: `{}`, or a variable left empty (`{variable: {}}`).
+fn is_empty_value(v: &Value) -> bool {
+    let empty = |x: &Value| x.as_object().is_some_and(|o| o.is_empty());
+    empty(v) || (v.get("inputValue").is_none() && v.get("variable").is_some_and(empty) && v.as_object().is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "variable" | "mostRecentInputValue" | "defaultValue"))))
+}
+
+/// A variable that names nothing: a widget state of no widget (a Create Document's « parent reference » left unset).
+fn names_nothing(v: &Value) -> bool {
+    let var = v.get("variable").unwrap_or(v);
+    text_of(var, "source").as_deref() == Some("WIDGET_STATE") && var.get("nodeKeyRef").is_none()
+        && var.pointer("/baseVariable/widgetState").is_none_or(|w| w.as_object().is_some_and(|o| o.is_empty()))
+}
+
+/// The package of a RevenueCat offering (`variable_services.revenue`'s map) whose identifier is `id` (Dart), null when
+/// it has none.
+fn revenue_package(offering: &str, id: &str) -> String {
+    format!("(((({offering}) as dynamic)?['availablePackages'] as List? ?? const []).cast<dynamic>().firstWhere((p) => p['identifier'] == {id}, orElse: () => null))")
+}
 
 /// A Boolean value in Dart from any value (`true`, a text « true »): a condition holds when it reads « true ».
 fn truthy(code: &str) -> String {

@@ -226,7 +226,7 @@ pub fn widget_exports(p: &Project) -> String {
     let mut s = String::new();
     let mut add = |cond: bool, line: &str| if cond { s.push_str(line); s.push('\n'); };
     add(uses_records(p), "export 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore, DocumentReference, FieldValue;\nexport '/backend/backend.dart';");
-    add(uses_auth(p), "export '/auth/auth_util.dart' show authManager, currentUserUid, currentUserEmail, currentUserReference, currentUserDocument, currentUserDisplayName, currentUserPhoto, currentUserPhoneNumber, currentUserEmailVerified;");
+    add(uses_auth(p), "export '/auth/auth_util.dart' show authManager, currentUserUid, currentUserEmail, currentUserReference, currentUserDocument, currentUserDisplayName, currentUserPhoto, currentUserPhoneNumber, currentUserEmailVerified, currentJwtToken;");
     add(!uses_auth(p), "export '/auth/auth_stub.dart';");
     add(uses_cloud_calls(p), "export '/backend/cloud_functions/cloud_functions.dart' show makeCloudCall;");
     add(uses_sqlite(p) && !get(p, "sqlite.database", "").trim().is_empty(), &names.apply("export '/«support_dir»/sqlite_stub.dart' if (dart.library.io) '/«support_dir»/sqlite_native.dart' show «sqlite_read»;"));

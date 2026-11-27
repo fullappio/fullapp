@@ -11,6 +11,8 @@
 
 #[path = "ff_import_widgets.rs"]
 mod widgets;
+#[path = "ff_import_props.rs"]
+mod props;
 
 use crate::bindings::{Binding, Input, Source};
 use crate::model::*;
@@ -333,7 +335,9 @@ fn cross_axis(s: &str) -> CrossAxis {
 
 pub(crate) fn var_type(scalar: &str) -> VarType {
     match scalar { "Integer" => VarType::Integer, "Double" => VarType::Double, "Boolean" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime, "ImagePath" => VarType::ImagePath, "VideoPath" => VarType::VideoPath, "AudioPath" => VarType::AudioPath, "LatLng" => VarType::LatLng, "JSON" => VarType::Json, "Action" => VarType::Action, "Widget" | "WidgetBuilder" => VarType::ChildWidget,
-        "DocumentReference" => VarType::DocumentReference, "Document" => VarType::Document, "Enum" => VarType::Enum, _ => VarType::String }
+        "DocumentReference" => VarType::DocumentReference, "Document" => VarType::Document, "Enum" => VarType::Enum,
+        // A class of the custom code (a code file's `Message`), an uploaded file's bytes: not texts.
+        "CustomClass" => VarType::CustomClass, "UploadedFile" => VarType::UploadedFile, _ => VarType::String }
 }
 
 /// A declared type (`dataType`): its scalar type, the data struct it names, and whether it's a list.
@@ -349,6 +353,11 @@ pub(crate) fn declared_type(t: &Value) -> (VarType, String, bool) {
     // A widget property passed to a component (« WidgetProperty » of a colour: the « Responsive Dashboard »'s nav
     // colours, written `Color?`); an icon stays its name.
     if scalar == "WidgetProperty" && text_of(t, "subType.widgetPropertyType").is_some_and(|w| w.ends_with("COLOR")) { return (VarType::Color, String::new(), list); }
+    // A custom class: its class's name with it (`Message`, a code file's).
+    if scalar == "CustomClass" {
+        let class = text_of(t, "subType.customInterfaceIdentifier.name").or_else(|| text_of(t, "listType.subType.customInterfaceIdentifier.name")).unwrap_or_default();
+        return (VarType::CustomClass, class, list);
+    }
     (var_type(&scalar), String::new(), list)
 }
 
@@ -1113,6 +1122,36 @@ impl Reader<'_> {
             return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
         }
         let bare = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
+        // An element of one of the project's enums (a component's enum parameter: « ButtonType.outline »): by its name,
+        // as a typed one is kept.
+        if source == "ENUMS" && bare {
+            if let Some(element) = text_of(var, "baseVariable.enumVariable.enumElementIdentifier.name") { return Some(Input::literal(ty, element)); }
+        }
+        // FlutterFlow's own constants (True, False, Empty String…) as their value, an app constant (by its name, else its
+        // key) bound to it.
+        if source == "CONSTANTS" && bare {
+            if let Some(builtin) = text_of(var, "baseVariable.constants.value") {
+                let typed = match builtin.as_str() { "TRUE" => "true", "FALSE" => "false", "EMPTY_STRING" | "NULL" => "", "INFINITY" => "Infinity", _ => return None };
+                return Some(Input::literal(ty, typed));
+            }
+            let name = text_of(var, "baseVariable.constants.identifier.name").or_else(|| {
+                let key = text_of(var, "baseVariable.constants.identifier.key")?;
+                yaml(self.files, "app-constants.yaml")?.get("fields")?.as_array()?.iter()
+                    .find(|f| text_of(f, "parameter.identifier.key").as_deref() == Some(key.as_str())).and_then(|f| text_of(f, "parameter.identifier.name"))
+            })?;
+            let mut b = Binding::new(Source::Constant, &name);
+            b.ty = Some(ty);
+            return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
+        }
+        // A design token of the theme (a spacing, a radius): its value.
+        if source == "DESIGN_TOKENS" && bare {
+            let kind = text_of(var, "baseVariable.designToken.tokenType")?.to_lowercase();
+            let (key, token) = (text_of(var, "baseVariable.designToken.token.key"), text_of(var, "baseVariable.designToken.token.name"));
+            let theme = yaml(self.files, "theme.yaml")?;
+            let list = theme.get(format!("{}Tokens", crate::codegen::camel(&kind)))?.as_array()?.clone();
+            let found = list.iter().find(|x| key.is_some() && text_of(x, "identifier.key") == key).or_else(|| list.iter().find(|x| token.is_some() && text_of(x, "identifier.name") == token))?;
+            return Some(Input::literal(ty, text_of(found, "value")?));
+        }
         // The signed-in user (Firebase, Supabase authentication): the export's getters (auth_util), as a code
         // expression (a calendar's userRef: Daily Streak's CalendarWithLoggedDays was given '').
         if matches!(source.as_str(), "FIREBASE_AUTH_USER" | "SUPABASE_AUTH_USER") && bare {
@@ -1420,6 +1459,7 @@ impl Reader<'_> {
         if matches!(n.kind, Kind::MediaDisplay | Kind::VideoPlayer) { n.props.label_mut().clear(); }
         self.apply(&mut n, &props, owner);
         self.apply_more(&mut n, &props, owner);
+        self.apply_props(&mut n, &props, owner);
         if n.kind == Kind::Expandable {
             // Its three slots as FlutterFlow has them (`widgets::expandable::slots`): the Header, the Collapsed View and
             // the Expanded View, each a PlaceholderWidget holding its widget with its settings and actions (VocoStar's
@@ -1726,7 +1766,9 @@ impl Reader<'_> {
                 if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
                 if let Some(w) = text_of(&t, "fontWeightValue.inputValue") {
                     let weight = w.trim_start_matches('w').parse::<u32>().unwrap_or(400);
-                    *p.bold_mut() = weight >= 600;
+                    // The weight as written (the panel's Font Weight, FontWeight.w700 in the code), Bold for w600.
+                    *p.bold_mut() = weight == 600;
+                    p.button_mut().font_weight = weight as u16;
                     // Written lighter than a bold theme style: drawn regular (VocoStar FAQ, w400).
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
                 }
@@ -1810,7 +1852,13 @@ impl Reader<'_> {
                 p.width_mode = SizeMode::Auto;
                 p.height_mode = SizeMode::Auto;
                 dimensions(p, &c, "dimensions");
-                if let (Some(x), Some(y)) = (num(&c, "childAlignment.xValue.inputValue"), num(&c, "childAlignment.yValue.inputValue")) { *p.align_mut() = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 }; }
+                // One axis written: the other is 0 (FlutterFlow leaves a 0 out); the panel shows it set (spec "child_align").
+                let (cx, cy) = (num(&c, "childAlignment.xValue.inputValue"), num(&c, "childAlignment.yValue.inputValue"));
+                if cx.is_some() || cy.is_some() || at(&c, "childAlignment").is_some_and(|a| a.as_object().is_some_and(|o| !o.is_empty())) {
+                    let (x, y) = (cx.unwrap_or(0.0), cy.unwrap_or(0.0));
+                    *p.align_mut() = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 };
+                    p.spec.insert("child_align".into(), "set".into());
+                }
                 else {
                     // No child alignment: Flutter's Container hands its own size to the child (top
                     // left, stretched where the box is sized), as the original shows it (VocoStar
@@ -1838,7 +1886,11 @@ impl Reader<'_> {
             Kind::Stack => {
                 let s = v.get("stack").cloned().unwrap_or(Value::Null);
                 dimensions(p, &s, "dimensions");
-                if let (Some(x), Some(y)) = (num(&s, "childAlignment.xValue.inputValue"), num(&s, "childAlignment.yValue.inputValue")) { *p.align_mut() = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 }; }
+                let (sx, sy) = (num(&s, "childAlignment.xValue.inputValue"), num(&s, "childAlignment.yValue.inputValue"));
+                if sx.is_some() || sy.is_some() {
+                    let (x, y) = (sx.unwrap_or(0.0), sy.unwrap_or(0.0));
+                    *p.align_mut() = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 };
+                }
             }
             Kind::Icon => {
                 let i = v.get("icon").cloned().unwrap_or(Value::Null);
@@ -1886,13 +1938,16 @@ impl Reader<'_> {
                 }
                 dimensions(p, &i, "dimensions");
                 if let Some(r) = radius(&i, "borderRadius") { *p.radius_mut() = r; }
-                *p.image_fit_mut() = match text_of(&i, "fit").as_deref() { Some("FF_BOX_FIT_CONTAIN") => ImageFit::Contain, Some("FF_BOX_FIT_FILL") => ImageFit::Fill, _ => ImageFit::Cover };
+                *p.image_fit_mut() = match text_of(&i, "fit").as_deref() {
+                    Some("FF_BOX_FIT_CONTAIN") => ImageFit::Contain, Some("FF_BOX_FIT_FILL") => ImageFit::Fill, Some("FF_BOX_FIT_FIT_WIDTH") => ImageFit::FitWidth,
+                    Some("FF_BOX_FIT_FIT_HEIGHT") => ImageFit::FitHeight, Some("FF_BOX_FIT_NONE") => ImageFit::None, Some("FF_BOX_FIT_SCALE_DOWN") => ImageFit::ScaleDown,
+                    _ => ImageFit::Cover,
+                };
             }
             Kind::TextField => {
                 let t = v.get("textField").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "label", at(&t, "inputDecoration.labelText"), owner) { *p.label_mut() = s; }
                 if let Some(s) = self.text(p, "hint", at(&t, "inputDecoration.hintText"), owner) { *p.hint_mut() = s; }
-                if let Some(lines) = num(&t, "maxLinesValue.inputValue") { *p.max_lines_mut() = lines as u32; }
                 if flag(&t, "passwordField").unwrap_or(false) { *p.obscure_mut() = true; }
             }
             Kind::ListView => {
@@ -2093,7 +2148,8 @@ impl Reader<'_> {
                 if text_of(&l, "source").as_deref() == Some("FF_SOURCE_TYPE_ASSET") { p.spec.insert("source".into(), "Asset".into()); }
                 // Auto Animate is the initial animation status; Animation Type Loop or Once.
                 if let Some(auto) = l.get("initialAnimationStatusValue").and_then(|v| v.get("inputValue")).and_then(Value::as_bool) { p.spec.insert("auto".into(), auto.to_string()); }
-                if let Some(t) = text_of(&l, "animationType") { p.spec.insert("type".into(), if t.ends_with("ONCE") { "Once" } else { "Continuous" }.into()); }
+                // Lottie's choices are Once, Loop and Boomerang (« Continuous » is Rive's).
+                if let Some(t) = text_of(&l, "animationType") { p.spec.insert("type".into(), if t.ends_with("ONCE") { "Once" } else if t.ends_with("BOOMERANG") { "Boomerang" } else { "Loop" }.into()); }
                 if let Some(fit) = text_of(&l, "fit").and_then(|f| f.strip_prefix("FF_BOX_FIT_").map(str::to_string)) {
                     let name: Vec<String> = fit.split('_').map(|w| { let w = w.to_lowercase(); let mut c = w.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }).collect();
                     p.spec.insert("fit".into(), name.join(" "));
@@ -2185,6 +2241,8 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         project.code_rewrites.extend(rewritten);
         return Ok((project, report));
     }
+    // The widgets' numbers given by a constant or a design token, at their values (crate::ff_import_values).
+    crate::ff_import_values::resolve(&mut files);
     PALETTE_SEEN.with(|m| m.borrow_mut().clear());
     let details = yaml(&files, "app-details.yaml").unwrap_or(Value::Null);
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
@@ -2519,12 +2577,15 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         if let Some(size) = nav_icon_size.filter(|_| project.show_nav_bar) { project.settings.insert("navbar.icon_size".into(), size.to_string()); }
     }
     project.components = components;
+    // The custom code's own Dart files, before the folders that list them.
+    custom_code_files(&mut project, &files);
     // The rest of the archive (ff_import_data): enums, environment values, settings of the root files, action blocks,
     // app events, folders, storyboard.
     {
         let keys = reader.data_keys.clone();
         let component_ids = reader.components.clone();
         crate::ff_import_data::enums(&files, &mut project);
+        crate::ff_import_data::library_values(&files, &mut project);
         crate::ff_import_data::collections(&files, &mut project);
         crate::ff_import_data::environment(&files, &mut project);
         let asset = |p: &str| reader.asset(p);
@@ -2668,6 +2729,34 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
     let needed = crate::project_settings::detected_dependencies(&other);
     while needed.iter().any(|d| d.name == project.package_name) { project.package_name.push_str("_app"); }
     Ok((project, reader.report))
+}
+
+/// A code file's name (custom-code-files/id-<key>.yaml's `identifier.name`): its path under lib/custom_code, a
+/// `.dart` file (`intl_phone_field.dart`, `providers/chat_provider.dart`).
+pub(crate) fn code_file_name(def: &Value) -> Option<String> {
+    let name = text_of(def, "identifier.name")?.trim().trim_start_matches('/').to_string();
+    if name.is_empty() { return None; }
+    Some(if name.ends_with(".dart") { name } else { format!("{name}.dart") })
+}
+
+/// custom-code-files/id-<key>.yaml (FlutterFlow's `customCode.customCodeFiles`, « Add Code File »): the custom code's
+/// own Dart files, which its widgets and actions import (`import '/custom_code/intl_phone_field.dart';`), each with its
+/// code as FlutterFlow keeps it; the export writes them at lib/custom_code/<name> (`sources::source_path`).
+fn custom_code_files(project: &mut Project, files: &BTreeMap<String, String>) {
+    let defs: Vec<&String> = files.keys().filter(|k| k.starts_with("custom-code-files/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).collect();
+    for path in defs {
+        let Some(def) = yaml(files, path) else { continue };
+        let Some(name) = code_file_name(&def) else { continue };
+        if project.custom_code.iter().any(|f| f.category == crate::sources::CODE_FILES && f.name == name) { continue; }
+        project.custom_code.push(crate::sources::SourceFile {
+            name,
+            category: crate::sources::CODE_FILES.into(),
+            source: text_of(&def, "code").unwrap_or_default(),
+            return_type: "void".into(),
+            include_context: false,
+            ..Default::default()
+        });
+    }
 }
 
 /// custom-widgets/id-<key>.yaml (name, parameters) with its widget-code.dart: the project's
@@ -2893,6 +2982,45 @@ fn first_text_node(n: &Node) -> Option<&Node> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A template's code files (« Add Code File », custom-code-files/) come over in their folder and are exported at
+    /// lib/custom_code/<name>, their relative imports said from lib; a library's Library Values come over typed, an
+    /// enum's default by its value's name.
+    #[test]
+    fn code_files_and_library_values_come_over() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", r#"{"name": "Lib"}"#);
+        put("fullapp-marketplace.json", r#"{"item": "x", "schema": "FFProject"}"#);
+        put("custom-code-files/id-pgk3ty.yaml", r#"{"identifier": {"name": "intl_phone_field.dart", "key": "pgk3ty"}, "folderKey": "fs18usns",
+            "code": "import '../library_values.dart';\nclass IntlPhoneField {\n  final String code = FFLibraryValues().appName;\n}\n"}"#);
+        put("custom-code-files/id-x2.yaml", r#"{"identifier": {"name": "providers/chat_provider.dart", "key": "x2"}, "code": "import '../models/message.dart';\nclass ChatProvider {}\n"}"#);
+        put("folders.yaml", r#"{"rootFolders": [{"key": "__ff_custom_code__", "name": "CustomCode", "children": [{"key": "__ff_custom_code_actions__", "name": "Actions"}, {"key": "fs18usns", "name": "Utility"}]}]}"#);
+        put("enums/id-vcqwi.yaml", r#"{"identifier": {"name": "authOption", "key": "vcqwi"}, "elements": [{"identifier": {"name": "Firebase", "key": "995lb"}}, {"identifier": {"name": "None", "key": "mmgsp"}}]}"#);
+        put("library-values.yaml", r#"{"libraryParameters": [{"identifier": {"name": "appName", "key": "v1"}, "defaultValue": {}, "dataType": {"scalarType": "String", "nonNullable": true}},
+            {"identifier": {"name": "bufferSize", "key": "v2"}, "defaultValue": {"serializedValue": "12"}, "dataType": {"scalarType": "Integer"}},
+            {"identifier": {"name": "Authentication", "key": "v3"}, "defaultValue": {"serializedValue": "mmgsp"}, "dataType": {"scalarType": "Enum", "nonNullable": true, "subType": {"enumIdentifier": {"name": "authOption", "key": "vcqwi"}}}}]}"#);
+        let (project, _) = marketplace_project(&files).unwrap();
+        let code: Vec<&crate::sources::SourceFile> = project.custom_code.iter().filter(|f| f.category == crate::sources::CODE_FILES).collect();
+        assert_eq!(code.len(), 2);
+        let phone = code.iter().find(|f| f.name == "intl_phone_field.dart").unwrap();
+        assert_eq!(crate::sources::source_path(phone), "lib/custom_code/intl_phone_field.dart");
+        assert!(crate::sources::source_error(phone, &project.custom_code).is_none());
+        // In the « Utility » folder of CustomCode, as FlutterFlow's explorer shows it.
+        let config = crate::file_editor::configuration(&project);
+        let folder = config.source_folder(phone).map(|i| config.folders[i].name.clone());
+        assert_eq!(folder.as_deref(), Some("Utility"));
+        let exported = crate::sources::export_files(&project);
+        let file = exported.iter().find(|f| f.path == "lib/custom_code/intl_phone_field.dart").expect("the code file is exported");
+        assert!(file.text.contains("import '/library_values.dart';"), "{}", file.text);
+        let chat = exported.iter().find(|f| f.path == "lib/custom_code/providers/chat_provider.dart").expect("a code file in a folder is exported");
+        assert!(chat.text.contains("import '/custom_code/models/message.dart';"), "{}", chat.text);
+        let values = crate::library_page::values(&project);
+        let by = |n: &str| values.iter().find(|v| v.name == n).cloned().unwrap();
+        assert_eq!((by("appName").ty.as_str(), by("appName").nullable), ("String", false));
+        assert_eq!((by("bufferSize").ty.as_str(), by("bufferSize").default.as_str()), ("Integer", "12"));
+        assert_eq!((by("Authentication").ty.as_str(), by("Authentication").data_type.as_str(), by("Authentication").default.as_str()), ("Enum", "authOption", "None"));
+    }
 
     /// The palette's own colours (`customPaletteColors`) are theme colours, which a widget's colour names
     /// (`paletteColorName`) and custom code reads by name (b0vs's primaryBtnText, ShopApp's lineColor).

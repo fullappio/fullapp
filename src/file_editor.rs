@@ -80,6 +80,8 @@ impl Configuration {
         let path = crate::sources::source_path(file);
         self.folders.iter().position(|f| f.sources.contains(&path))
             .or_else(|| self.folders.iter().position(|f| !f.code.is_empty() && f.code == file.category))
+            // A code file no folder lists sits in FlutterFlow's CustomCode folder itself.
+            .or_else(|| self.folders.iter().position(|f| f.code == "*" && file.category == crate::sources::CODE_FILES))
     }
 
     /// The folders inside `name`, at any depth.
@@ -1272,7 +1274,9 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
         app.schema.code_sel=index;
         // Cloud functions keep the source editor; functions, actions and widgets the original's
         // workspace (orig/08-custom-items).
-        if crate::sources::is_server(&app.project.custom_code[index]) {crate::sources::editor(app,ui);} else {crate::custom_editor::workspace(app,ui,index);}
+        // A code file (classes, helpers) has no definition: the source editor.
+        let plain=crate::sources::is_server(&app.project.custom_code[index]) || app.project.custom_code[index].category==crate::sources::CODE_FILES;
+        if plain {crate::sources::editor(app,ui);} else {crate::custom_editor::workspace(app,ui,index);}
         return;
     }
     let Some(mut draft)=app.file_editor.drafts.remove(&path) else {close(app);return};

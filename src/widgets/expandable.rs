@@ -236,7 +236,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg_if(collapse_icon.is_some(), "collapseIcon", || collapse_icon.clone().unwrap_or_default())
         .arg_if(ws::opt(p, k, "icon_size").is_some() || p.bindings.contains_key("icon_size"), "iconSize", || format!("{:.1}", g.number(p, "icon_size", ws::opt(p, k, "icon_size").unwrap_or(0.0))))
         .arg_if(g.spec_color(p, k, "icon_color").is_some(), "iconColor", || g.spec_color(p, k, "icon_color").unwrap_or_default())
-        .arg_if(ws::pad(p, k, "icon_padding") != [0.0; 4], "iconPadding", || crate::codegen::edge(&ws::pad(p, k, "icon_padding")));
+        .arg_if(ws::pad(p, k, "icon_padding") != [0.0; 4], "iconPadding", || {
+            // ExpandableThemeData.iconPadding is an EdgeInsets (not directional).
+            let e = ws::pad(p, k, "icon_padding");
+            if e.iter().all(|v| *v == e[0]) { format!("EdgeInsets.all({:.1})", e[0]) } else { format!("EdgeInsets.fromLTRB({:.1}, {:.1}, {:.1}, {:.1})", e[0], e[1], e[2], e[3]) }
+        });
     let (w, h, color) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height), g.spec_color(p, k, "background"));
     let boxed = w.is_some() || h.is_some() || color.is_some();
     // The Container at `ind` (when it has a size or a colour), the notifier under it, the panel under the notifier, its

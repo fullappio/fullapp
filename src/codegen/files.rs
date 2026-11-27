@@ -165,6 +165,8 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     // Also what FlutterFlow's util file gives the custom code written against it (`Uint8List`, `jsonDecode`, `min`).
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\nexport 'dart:typed_data' show Uint8List;\nexport 'dart:convert' show jsonEncode, jsonDecode;\nexport 'dart:math' show min, max;\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
+    // The custom code's own files, imported where the generated code names their classes (crate::sources).
+    crate::sources::import_code_files(project, &mut v);
     // The local backend's simulated services (purchases, notifications) for the pages' actions (crate::local_backend).
     if crate::local_backend::any(project) { for file in &mut v { if file.path == util { file.text.insert_str(0, "export '/backend/local_backend.dart' show LocalBackend;\n"); } } }
     // Settings › Google Analytics: logFirebaseEvent for the pages' and components' code.

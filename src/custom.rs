@@ -191,8 +191,17 @@ pub fn label(category: &str) -> &str {
         "Actions" => "Custom Actions",
         "Functions" => "Custom Functions",
         "Widgets" => "Custom Widgets",
+        crate::sources::CODE_FILES => "Code Files",
         other => other,
     }
+}
+
+/// A new code file (« Add Code File »): `code_file.dart`, else the first `code_file<n>.dart` no source has.
+pub fn new_code_file(project: &Project) -> SourceFile {
+    let taken = |name: &str| project.custom_code.iter().any(|f| f.category == crate::sources::CODE_FILES && f.name.eq_ignore_ascii_case(name));
+    let name = std::iter::once("code_file.dart".to_string()).chain((2..).map(|i| format!("code_file{i}.dart"))).find(|n| !taken(n)).unwrap();
+    SourceFile { name, category: crate::sources::CODE_FILES.into(), source: "// Classes, helpers and constants the custom code imports\n// (import '/custom_code/code_file.dart';).\n".into(),
+        return_type: "void".into(), include_context: false, ..Default::default() }
 }
 pub fn new_file(project: &Project, category: &str) -> SourceFile {
     let base = match category {
@@ -274,6 +283,7 @@ pub fn boilerplate(names: &crate::codegen::Names, file: &SourceFile) -> String {
 /// newCustomFunction (String, nullable), newCustomAction (no return value, no BuildContext),
 /// NewCustomWidget, then numbered.
 pub fn new_original(project: &Project, category: &str) -> SourceFile {
+    if category == crate::sources::CODE_FILES { return new_code_file(project); }
     let base = match category { "Widgets" => "NewCustomWidget", "Functions" => "newCustomFunction", _ => "newCustomAction" };
     let taken = |name: &str| project.custom_code.iter().any(|f| f.name.eq_ignore_ascii_case(name) || (f.category == category && crate::codegen::snake(&f.name) == crate::codegen::snake(name)));
     let name = std::iter::once(base.to_string()).chain((2..).map(|i| format!("{base}{i}"))).find(|n| !taken(n)).unwrap();

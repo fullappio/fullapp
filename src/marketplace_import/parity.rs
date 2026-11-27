@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Files the Rust import writes that the former chain didn't (`files::files_of`): left out of the comparison.
-pub const ADDED: &[&str] = &["custom-code-files/", "library-values.yaml"];
+pub const ADDED: &[&str] = &["custom-code-files/", "library-values.yaml", "folders.yaml"];
 
 fn added(path: &str) -> bool {
     ADDED.iter().any(|a| path.starts_with(a))

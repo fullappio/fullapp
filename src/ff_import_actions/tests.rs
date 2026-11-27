@@ -367,3 +367,69 @@ fn renamed_outputs_old_local_state_and_gesture_details_are_read() {
     assert_eq!(bound(tap[2].get("value")).map(|b| (b.source, b.name)), Some((Source::AppState, "credits".to_string())));
     assert_eq!(expression(&flow(Trigger::OnHorizontalDragUpdate)[0]).as_deref(), Some("details.delta.dx"));
 }
+
+/// The values the marketplace's templates read that this reader left empty (the 107 of the bench): a design token, all
+/// of an enum's elements, a library value, a date from a timestamp, a date picked by an earlier action (by its key), a
+/// RevenueCat package of the current offering, a permission's state, a check whose second value is left empty
+/// (`{variable: {}}`, null) and a document's « exists ».
+#[test]
+fn tokens_enums_library_values_pickers_revenue_cat_permissions_and_empty_values_are_read() {
+    let update = |key: &str, field: &str, value: &str| format!(r#"{{"key":"{key}","localStateUpdate":{{"updates":[{{"fieldIdentifier":{{"key":"{field}"}},"setValue":{value}}}],"stateVariableType":"APP_STATE"}}}}"#);
+    let actions = [
+        update("a1", "st1", r#"{"variable":{"source":"DESIGN_TOKENS","baseVariable":{"designToken":{"tokenType":"SPACING","token":{"name":"md","key":"md"}}}}}"#),
+        update("a2", "st2", r#"{"variable":{"source":"ENUMS","baseVariable":{"enumVariable":{"enumIdentifier":{"key":"e1"},"enumElementsList":true}}}}"#),
+        update("a3", "st1", r#"{"variable":{"source":"LIBRARY_VALUE","baseVariable":{"libraryValue":{"identifier":{"name":"apiKey","key":"lv1"}}}}}"#),
+        update("a4", "st1", r#"{"variable":{"source":"FUNCTION_CALL","functionCall":{"values":[{"inputValue":{"serializedValue":"1700000000"}}],"dateTimeFromTimestamp":{"timeUnitType":"SECOND"}}}}"#),
+        r#"{"key":"dp1","outputVariableName":"picked","datePicker":{"pickerType":"DATE"}}"#.to_string(),
+        update("a6", "st1", r#"{"variable":{"source":"WIDGET_STATE","baseVariable":{"widgetState":{"actionType":"DATE_PICKER","actionKeyRef":{"key":"dp1"}}},"nodeKeyRef":{"key":"Button_b1"}}}"#),
+        update("a7", "st1", r#"{"variable":{"source":"ENUMS","baseVariable":{"enumVariable":{"enumIdentifier":{"name":"Size","key":"e1"},"enumElementIdentifier":{"key":"e1b"}}}}}"#),
+        r#"{"key":"a8","revenueCat":{"purchase":{"packageId":{"variable":{"source":"REVENUE_CAT","baseVariable":{"revenueCat":{"variableType":"CURRENT_OFFERING"}},"operations":[{"revenueCat":{"getOfferingAttribute":{"attribute":"ANNUAL"}}},{"revenueCat":{"getPackageAttribute":{"attribute":"PACKAGE_IDENTIFIER"}}}]}}}}}"#.to_string(),
+    ];
+    let mut chain = r#"{"key":"c1","conditionActions":{"trueActions":[
+        {"condition":{"variable":{"source":"PERMISSIONS","baseVariable":{"permissionState":{"permissionType":"MICROPHONE"}}}},"trueAction":{"key":"t1","action":{"key":"n1","navigate":{"isNavigateBack":true}}}},
+        {"condition":{"variable":{"source":"FUNCTION_CALL","functionCall":{"values":[{"variable":{"source":"LOCAL_STATE","baseVariable":{"localState":{"fieldIdentifier":{"key":"st2"},"stateVariableType":"APP_STATE"}},"operations":[{"listNumItems":{}}]}},{"variable":{}}],"condition":{"relation":"EXISTS_AND_NON_EMPTY"}}}},"trueAction":{"key":"t2","action":{"key":"n2","navigate":{"isNavigateBack":true}}}},
+        {"condition":{"variable":{"source":"ACTION_OUTPUTS","baseVariable":{"actionOutput":{"outputVariableIdentifier":{"name":"picked"},"actionKeyRef":{"key":"dp1"}}},"operations":[{"accessDocumentField":{"documentProperty":"DOCUMENT_EXISTS"}}]}},"trueAction":{"key":"t3","action":{"key":"n3","navigate":{"isNavigateBack":true}}}}]}}"#.replace('\n', "");
+    for (i, a) in actions.iter().enumerate().rev() { chain = format!(r#"{{"key":"s{i}","action":{a},"followUpAction":{chain}}}"#); }
+    let chain = format!(r#"{{"rootAction":{chain},"trigger":{{"triggerType":"ON_TAP"}}}}"#);
+    let mut extra = trigger("Button_b1", "ON_TAP", &chain, &[]);
+    extra.push(("theme.yaml".into(), "spacingTokens:\n  - identifier:\n      name: md\n      key: md\n    value: 16\n".into()));
+    extra.push(("enums/id-e1.yaml".into(), "identifier:\n  name: Size\n  key: e1\nelements:\n  - identifier:\n      name: small\n      key: e1a\n  - identifier:\n      name: large\n      key: e1b\n".into()));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0].actions;
+    let c = calls(flow);
+    let expression = |v: &str| bound(v).and_then(|b| b.args.get("expression").map(|e| e.value.clone())).unwrap_or_default();
+    assert_eq!(expression(c[0].get("value")), "16");
+    assert_eq!(expression(c[1].get("value")), "Size.values.toList()");
+    assert_eq!(expression(c[2].get("value")), "LibraryValues().apiKey");
+    assert!(expression(c[3].get("value")).starts_with("DateTime.fromMillisecondsSinceEpoch(") && expression(c[3].get("value")).ends_with("* 1000)"), "{}", expression(c[3].get("value")));
+    assert_eq!((c[4].kind.as_str(), c[4].output.as_str()), ("date_time_picker", "picked"));
+    assert_eq!(expression(c[5].get("value")), "picked");
+    assert_eq!(expression(c[6].get("value")), "Size.large");
+    let package = expression(c[7].get("package"));
+    assert!(package.contains("rc_annual") && package.contains("['identifier']") && package.contains("availablePackages"), "{package}");
+    let Some(Action::Conditional { condition, else_ifs, .. }) = flow.last() else { panic!("{flow:#?}") };
+    assert!(expression(&condition.left).contains("Permission.microphone.status"), "{}", expression(&condition.left));
+    assert!(expression(&else_ifs[0].condition.left).contains("null"), "{}", expression(&else_ifs[0].condition.left));
+    assert!(expression(&else_ifs[1].condition.left).contains("!= null"), "{}", expression(&else_ifs[1].condition.left));
+}
+
+/// A callback's argument renamed since (FlutterFlow keeps its key: GoogleMapsRoute's « durationTexts », now
+/// « durationText ») and a create whose parent reference is left unset (a widget state of no widget): both read, none
+/// counted.
+#[test]
+fn renamed_callback_arguments_and_unset_parents_are_read() {
+    let player = "identifier:\n  name: Player\n  key: cw1\nparameters:\n  - identifier:\n      name: onPosition\n      key: cb1\n    dataType:\n      scalarType: Action\n      nestedParams:\n        - identifier:\n            name: position\n            key: k1\n          dataType:\n            scalarType: String\n        - identifier:\n            name: total\n            key: k2\n          dataType:\n            scalarType: Integer\n";
+    let chain = r#"{"rootAction":{"key":"s1","action":{"key":"a1","localStateUpdate":{"updates":[{"fieldIdentifier":{"key":"st1"},"setValue":{"variable":{"source":"ACTION_INPUTS","baseVariable":{"actionInput":{"actionInput":"ACTION_PARAMETER","parameterIdentifier":{"name":"positions","key":"k1"}}}}}}],"stateVariableType":"APP_STATE"}},
+        "followUpAction":{"key":"s2","action":{"key":"a2","database":{"createDocument":{"collectionIdentifier":{"name":"notes"},"write":{"updates":{}},"parentReference":{"source":"WIDGET_STATE","defaultValue":{},"baseVariable":{"widgetState":{}}}}}}}},
+        "trigger":{"triggerType":"CALLBACK","parameterIdentifier":{"name":"onPosition","key":"cb1"}}}"#.replace('\n', "");
+    let mut extra = trigger("Container_w1", "CALLBACK-cb1", &chain, &[]);
+    extra.push(("custom-widgets/id-cw1.yaml".into(), player.into()));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    assert!(!report.action_notes.iter().any(|n| n.contains("isn't one of this callback's")), "{:?}", report.action_notes);
+    let widget = &page(&project, "Home").root.children[1];
+    let c = calls(&widget.flows[0].actions);
+    assert_eq!(bound(c[0].get("value")).and_then(|b| b.args.get("expression").map(|e| e.value.clone())).as_deref(), Some("position"));
+    assert_eq!((c[1].kind.as_str(), c[1].get("parent")), ("create_document", ""));
+}

@@ -450,6 +450,7 @@ String get currentUserDisplayName => FirebaseAuth.instance.currentUser?.displayN
 String get currentUserPhoto => FirebaseAuth.instance.currentUser?.photoURL ?? '';
 String get currentUserPhoneNumber => FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
 bool get currentUserEmailVerified => FirebaseAuth.instance.currentUser?.emailVerified ?? false;
+Future<String> get currentJwtToken async => await FirebaseAuth.instance.currentUser?.getIdToken() ?? '';
 
 /// The signed-in user's document of the users collection (the original's currentUserDocument), kept up to date once
 /// it is first read.
@@ -611,6 +612,7 @@ String get currentUserDisplayName => '';
 String get currentUserPhoto => '';
 String get currentUserPhoneNumber => '';
 bool get currentUserEmailVerified => false;
+Future<String> get currentJwtToken async => '';
 "#;
 
 const SUPABASE_AUTH: &str = r#"import 'package:flutter/material.dart';
@@ -628,6 +630,7 @@ String get currentUserDisplayName => (Supabase.instance.client.auth.currentUser?
 String get currentUserPhoto => (Supabase.instance.client.auth.currentUser?.userMetadata?['avatar_url'] ?? '').toString();
 String get currentUserPhoneNumber => Supabase.instance.client.auth.currentUser?.phone ?? '';
 bool get currentUserEmailVerified => Supabase.instance.client.auth.currentUser?.emailConfirmedAt != null;
+Future<String> get currentJwtToken async => Supabase.instance.client.auth.currentSession?.accessToken ?? '';
 
 class SupabaseAuthManager {
   GoTrueClient get _auth => Supabase.instance.client.auth;

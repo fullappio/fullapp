@@ -467,6 +467,7 @@ impl Reader<'_> {
                     Kind::StaticMap => {
                         if let Some(k) = text_of(&g, "apiKeyValue.inputValue") { rows.push(("key", k)); }
                         num_row(&mut rows, "lat", "locationValue.inputValue.lat"); num_row(&mut rows, "lng", "locationValue.inputValue.lng");
+                        num_row(&mut rows, "zoom", "zoomValue.inputValue"); num_row(&mut rows, "tilt", "tiltValue.inputValue"); num_row(&mut rows, "rotation", "rotationValue.inputValue");
                         if let Some(st) = text_of(&g, "style") { rows.push(("style", st)); }
                         colour_row(&mut rows, "marker_color", "markerColorValue");
                     }

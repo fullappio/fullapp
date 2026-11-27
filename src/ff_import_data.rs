@@ -260,8 +260,72 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
             if let Some(id) = component_ids.get(class) { if !f.components.contains(id) { f.components.push(*id); } }
         }
     }
+    // The custom code a folder of the person holds (`folderKey`: FlutterFlow's « CustomCode › Utility »): its code
+    // files, actions, widgets and functions, listed by the folder as the explorer shows them.
+    for (dir, category) in [("custom-code-files", crate::sources::CODE_FILES), ("custom-actions", "Actions"), ("custom-widgets", "Widgets"), ("custom-functions", "Functions")] {
+        for (_, def) in defs(files, dir) {
+            let Some(folder) = text_of(&def, "folderKey").and_then(|k| by_key.get(&k)) else { continue };
+            let name = if category == crate::sources::CODE_FILES { crate::ff_import::code_file_name(&def) } else { text_of(&def, "identifier.name") };
+            let Some(name) = name else { continue };
+            let path = crate::sources::source_path(&crate::sources::SourceFile { name, category: category.into(), ..Default::default() });
+            let Some(f) = config.folders.iter_mut().find(|f| &f.name == folder) else { continue };
+            // A folder holding its category's code already (FlutterFlow's own Actions, Widgets) needn't list it.
+            if f.code == category || f.code == "*" && category == crate::sources::CODE_FILES { continue; }
+            if !f.sources.contains(&path) { f.sources.push(path); }
+        }
+    }
     let added = config.folders.len() - before;
     crate::file_editor::store(project, &config);
+    added
+}
+
+/// library-values.yaml (a library's « Publish as Library › Library Values », FlutterFlow's
+/// `appSettings.librarySettings.libraryParameters`): each value's name, type, default and nullability, as the
+/// Library Values settings keep them (`library_page::values`); an enum's default is said by its value's name.
+pub fn library_values(files: &BTreeMap<String, String>, project: &mut Project) -> usize {
+    let Some(v) = yaml(files, "library-values.yaml") else { return 0 };
+    let Some(Value::Array(params)) = v.get("libraryParameters") else { return 0 };
+    let mut list = crate::library_page::values(project);
+    let before = list.len();
+    for p in params {
+        let Some(name) = text_of(p, "identifier.name").filter(|n| !n.is_empty()) else { continue };
+        if list.iter().any(|v| v.name == name) { continue; }
+        let t = at(p, "dataType").cloned().unwrap_or(Value::Null);
+        let scalar = text_of(&t, "scalarType").or_else(|| text_of(&t, "listType.scalarType")).unwrap_or_else(|| "String".into());
+        let mut value = crate::library_page::LibValue { name, nullable: flag(&t, "nonNullable") != Some(true), ..Default::default() };
+        let default = text_of(p, "defaultValue.serializedValue").unwrap_or_default();
+        match scalar.as_str() {
+            "Enum" => {
+                value.ty = "Enum".into();
+                value.data_type = text_of(&t, "subType.enumIdentifier.name").unwrap_or_default();
+                // FlutterFlow keeps the value by its key: its name, as the settings show it.
+                let key = text_of(&t, "subType.enumIdentifier.key");
+                value.default = defs(files, "enums").into_iter().map(|(_, e)| e)
+                    .find(|e| text_of(e, "identifier.key") == key || text_of(e, "identifier.name").as_deref() == Some(value.data_type.as_str()))
+                    .and_then(|e| e.get("elements").and_then(Value::as_array).cloned())
+                    .and_then(|els| els.iter().find(|x| text_of(x, "identifier.key").as_deref() == Some(default.as_str()) || text_of(x, "identifier.name").as_deref() == Some(default.as_str()))
+                        .and_then(|x| text_of(x, "identifier.name")))
+                    .unwrap_or(default);
+            }
+            "DataStruct" => {
+                value.ty = "Data Type".into();
+                value.data_type = text_of(&t, "subType.dataStructIdentifier.name").unwrap_or_default();
+                value.default = default;
+            }
+            other => {
+                let ty = match other { "ImagePath" | "VideoPath" | "AudioPath" | "Integer" | "Double" | "String" | "Color" | "Boolean" | "DateTime" | "JSON" | "Action" => other, _ => "String" };
+                value.ty = ty.into();
+                // A colour as the settings type it (#RRGGBB), not FlutterFlow's ARGB number.
+                value.default = match (ty, default.parse::<u64>()) {
+                    ("Color", Ok(n)) => format!("#{:06X}", n & 0xFF_FFFF),
+                    _ => default,
+                };
+            }
+        }
+        list.push(value);
+    }
+    let added = list.len() - before;
+    if added > 0 { crate::library_page::store(project, &list); }
     added
 }
 

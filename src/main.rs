@@ -28,6 +28,7 @@ mod collab_page;
 mod firebase_export;
 mod local_backend;
 mod ff_import_query_lists;
+mod ff_import_values;
 mod firebase_page;
 mod languages_page;
 mod platforms_page;

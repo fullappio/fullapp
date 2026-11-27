@@ -93,7 +93,8 @@ impl Reader<'_> {
             c.params.insert("collection".into(), text_of(d, "collectionIdentifier.name").unwrap_or_default());
             let fields = self.document_fields(d.get("write"), owner);
             c.params.insert("fields".into(), fields);
-            if d.get("parentReference").is_some_and(|p| p.as_object().is_some_and(|o| !o.is_empty())) { let parent = reference(self, d.get("parentReference")); c.params.insert("parent".into(), parent); }
+            // A parent left unset (a widget state of no widget: FlutterFlow writes none) isn't one.
+            if d.get("parentReference").is_some_and(|p| p.as_object().is_some_and(|o| !o.is_empty()) && !names_nothing(p)) { let parent = reference(self, d.get("parentReference")); c.params.insert("parent".into(), parent); }
             if d.get("documentId").is_some() { let id = self.value(d.get("documentId"), owner, Some(VarType::String)); c.params.insert("document_id".into(), id); }
             c.output = output.to_string();
             c
