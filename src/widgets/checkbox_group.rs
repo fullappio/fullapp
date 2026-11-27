@@ -59,7 +59,7 @@ static PROPS: [PropSpec; 26] = [
     options::OPTIONS,
     PropSpec { name: "initiallySelected", label: "Initially Selected", ty: PropType::Object, optional: true, help: "the options ticked at the start, a list of texts (empty ones are left out); null: none",
         binding: None, fields: &["spec.initial"],
-        get: |p| spec_lines(p, "initial"), set: |p, v| set_spec_lines(p, "initial", "initiallySelected", v) },
+        get: |p| spec_lines(p, "initial"), set: |p, v| set_spec_lines(p, "initial", "initiallySelected", v), ff: None, dart: None },
     spec_prop!("disabled", "Disable", PropType::Bool, SpecValue::Bool, "disabled", Some("disabled"), "null: off"),
     spec_prop!("itemPadding", "Item Padding", PropType::Object, SpecValue::Padding, "item_pad", None, "[start, top, end, bottom] around each option; null: none"),
     spec_prop!("activeColor", "Checked Color", PropType::Color, SpecValue::Color, "checked", Some("checked"), "the box's fill when checked; null: Primary; \"\": Flutter's own"),

@@ -71,7 +71,7 @@ fn new_children() -> Vec<crate::model::Node> {
 macro_rules! carousel_value {
     ($name:literal, $label:literal, $ty:expr, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[concat!("carousel.", stringify!($field))],
-            get: |p| json!(p.carousel().$field), set: |p, v| { p.carousel_mut().$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.carousel().$field), set: |p, v| { p.carousel_mut().$field = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -79,14 +79,14 @@ macro_rules! carousel_value {
 macro_rules! carousel_not {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Bool, optional: false, help: $help, binding: $binding, fields: &[concat!("carousel.", stringify!($field))],
-            get: |p| json!(!p.carousel().$field), set: |p, v| { p.carousel_mut().$field = !from::<bool>($name, v)?; Ok(()) } }
+            get: |p| json!(!p.carousel().$field), set: |p, v| { p.carousel_mut().$field = !from::<bool>($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
 static PROPS: [PropSpec; 11] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the items' axis", binding: None,
         fields: &["carousel.vertical"], get: |p| super::page_view::axis_value(p.carousel().vertical),
-        set: |p, v| { p.carousel_mut().vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) } },
+        set: |p, v| { p.carousel_mut().vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) }, ff: None, dart: None },
     carousel_value!("initialPage", "Initial index", PropType::Integer, initial_index, Some("initial_index"), "the item shown first, at most the last page (its variable too)"),
     carousel_value!("enableInfiniteScroll", "Loop carousel contents", PropType::Bool, loop_items, None, "the items loop continuously"),
     carousel_not!("disableCenter", "Wrap items in Center widget", center_items, Some("center_items"),

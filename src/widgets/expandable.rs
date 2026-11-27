@@ -92,7 +92,7 @@ const ALIGNS: &[(&str, &str)] = &[("Center", "center"), ("Start", "start"), ("En
 // `title` is ExpansionTile's: the header's text, kept in the stored `text`.
 static PROPS: [PropSpec; 13] = [
     PropSpec { name: "title", label: "Header", ty: PropType::Text, optional: false, help: "the header's text (ExpandablePanel's header: Text(…) in Title Medium)", binding: Some("text"),
-        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) } },
+        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("activeView", "Active View", PropType::Choice(&["collapsed", "expanded"]), SpecValue::Choice(VIEWS), "view", None,
         "the view the editor's canvas shows; null: collapsed; not exported"),
     spec_prop!("initiallyExpanded", "Initially Expanded", PropType::Bool, SpecValue::Bool, "initial", Some("initial"),

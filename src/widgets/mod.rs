@@ -126,6 +126,8 @@ mod stored_tests;
 mod media_tests;
 #[cfg(test)]
 mod prop_roundtrip_tests;
+#[cfg(test)]
+mod declared_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, WidgetProps};
 use serde_json::{json, Map, Value};
@@ -159,6 +161,22 @@ pub struct PropSpec {
     pub fields: &'static [&'static str],
     pub get: fn(&WidgetProps) -> Value,
     pub set: fn(&mut WidgetProps, Value) -> Result<(), String>,
+    pub ff: Option<&'static str>,
+    pub dart: Option<&'static str>,
+}
+
+impl PropSpec {
+    pub const fn with_ff(self, path: &'static str) -> Self {
+        PropSpec { ff: Some(path), ..self }
+    }
+
+    pub const fn with_dart(self, argument: &'static str) -> Self {
+        PropSpec { dart: Some(argument), ..self }
+    }
+}
+
+pub fn prop_at_dart(kind: Kind, argument: &str) -> Option<&'static PropSpec> {
+    spec(kind)?.props.iter().find(|p| p.dart == Some(argument))
 }
 
 /// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).
@@ -775,7 +793,7 @@ pub fn set_spec_value(p: &mut WidgetProps, key: &str, ty: SpecValue, name: &str,
 macro_rules! spec_prop {
     ($name:literal, $label:literal, $ty:expr, $value:expr, $key:literal, $binding:expr, $help:literal) => {
         $crate::widgets::PropSpec { name: $name, label: $label, ty: $ty, optional: true, help: $help, binding: $binding, fields: &[concat!("spec.", $key)],
-            get: |p| $crate::widgets::spec_value(p, $key, $value), set: |p, v| $crate::widgets::set_spec_value(p, $key, $value, $name, v) }
+            get: |p| $crate::widgets::spec_value(p, $key, $value), set: |p, v| $crate::widgets::set_spec_value(p, $key, $value, $name, v), ff: None, dart: None }
     };
 }
 pub(crate) use spec_prop;
@@ -814,7 +832,7 @@ macro_rules! spec_size_prop {
     ($name:literal, $label:literal, $key:literal, $help:literal) => {
         $crate::widgets::PropSpec { name: $name, label: $label, ty: $crate::widgets::PropType::Number, optional: true, help: $help, binding: Some($key),
             fields: &[concat!("spec.", $key), concat!("spec.", $key, "_unit")], get: |p| $crate::widgets::spec_size_value(p, $key),
-            set: |p, v| $crate::widgets::set_spec_size_value(p, $key, $name, v) }
+            set: |p, v| $crate::widgets::set_spec_size_value(p, $key, $name, v), ff: None, dart: None }
     };
 }
 pub(crate) use spec_size_prop;

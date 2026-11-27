@@ -48,36 +48,36 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 macro_rules! button_color {
     ($name:literal, $label:literal, $help:literal, $field:ident) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("button.", stringify!($field))],
-            get: |p| color_value(&p.button().$field), set: |p, v| { p.button_mut().$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.button().$field), set: |p, v| { p.button_mut().$field = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
 static PROPS: [PropSpec; 16] = [
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the button has no colour of its own; this is its icon's (stored in `color`).
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "buttonSize", label: "Button Size", ty: PropType::Number, optional: false, help: "its width and height, a number or \"<n>%\" of the screen's width",
-        binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "buttonSize", v) },
+        binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "buttonSize", v), ff: None, dart: None },
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for no border", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "", binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["form.loading"],
-        get: |p| json!(p.form().loading), set: |p, v| { p.form_mut().loading = from("showLoadingIndicator", v)?; Ok(()) } },
+        get: |p| json!(p.form().loading), set: |p, v| { p.form_mut().loading = from("showLoadingIndicator", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "disabled", label: "Disable", ty: PropType::Bool, optional: false, help: "the button doesn't react, in its disabled colours", binding: None, fields: &["button.disable_options"],
-        get: |p| json!(p.button().disable_options), set: |p, v| { p.button_mut().disable_options = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.button().disable_options), set: |p, v| { p.button_mut().disable_options = from("disabled", v)?; Ok(()) }, ff: None, dart: None },
     button_color!("disabledColor", "Disabled Color", "with disabled", disabled_color),
     button_color!("disabledIconColor", "Disabled Icon Color", "with disabled", disabled_text_color),
     PropSpec { name: "hoverStyle", label: "Button Hover Style", ty: PropType::Bool, optional: false, help: "use hoverColor and hoverIconColor under the pointer", binding: None, fields: &["button.hover_style"],
-        get: |p| json!(p.button().hover_style), set: |p, v| { p.button_mut().hover_style = from("hoverStyle", v)?; Ok(()) } },
+        get: |p| json!(p.button().hover_style), set: |p, v| { p.button_mut().hover_style = from("hoverStyle", v)?; Ok(()) }, ff: None, dart: None },
     button_color!("hoverColor", "Hover Color", "with hoverStyle", hover_color),
     button_color!("hoverBorderColor", "Hover Border Color", "with hoverStyle: the border's colour under the pointer", hover_border_color),
     button_color!("hoverIconColor", "Hover Icon Color", "with hoverStyle", hover_text_color),

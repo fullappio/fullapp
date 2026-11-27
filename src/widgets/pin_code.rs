@@ -101,7 +101,7 @@ const fn not_exported(p: PropSpec) -> PropSpec {
 static PROPS: [PropSpec; 48] = [
     // Not `columns`: Flutter's name (the stored `columns` is where Pin Length is kept).
     PropSpec { name: "length", label: "Pin Length", ty: PropType::Integer, optional: false, help: "the number of boxes", binding: Some("columns"), fields: &["columns"],
-        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("length", v)?; Ok(()) } },
+        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("length", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("keyboardType", "Keyboard Type", PropType::Choice(&["number", "visiblePassword", "text", "phone", "emailAddress"]), SpecValue::Choice(KEYBOARDS), "keyboard", None, "TextInputType; null: number"),
     spec_prop!("animationType", "Animation", PropType::Choice(&["slide", "fade", "scale", "none"]), SpecValue::Choice(ANIMATIONS), "animation", None, "AnimationType; null: slide"),
     spec_prop!("animationCurve", "Animation Curve", PropType::Choice(&["unset", "linear", "ease", "easeIn", "easeOut", "easeInOut", "fastOutSlowIn", "bounceIn", "bounceOut", "elasticIn", "elasticOut"]),

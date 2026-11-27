@@ -49,7 +49,7 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 static PROPS: [PropSpec; 1] = [
     // Not `label` / `name`: the stored `label` holds it, the node's name is the tree's.
     PropSpec { name: "parameterName", label: "Parameter", ty: PropType::Text, optional: false, help: "the component's Child Widget parameter it shows", binding: None,
-        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("parameterName", v)?; Ok(()) } },
+        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("parameterName", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// FFChildSlotClass.internalPropertyEditors (0xce0940): "Preview Dimensions".

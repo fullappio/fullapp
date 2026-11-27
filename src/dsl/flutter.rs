@@ -2560,9 +2560,6 @@ impl<'a> Lower<'a> {
                     Some(i) => set_arg(out, "prefixIcon", s(at, &i)),
                     None => self.error(at, "prefixIcon is Icon(Icons.<name>)"),
                 },
-                "suffixIcon" => {
-                    self.error(a.pos, "suffixIcon isn't kept by a TextField here (showPasswordToggle: true gives a password's eye icon)");
-                }
                 "border" | "enabledBorder" => self.input_border(&a.value, out, false),
                 "focusedBorder" => self.input_border(&a.value, out, true),
                 "filled" => set_arg(out, "filled", a.value.clone()),
@@ -2593,7 +2590,13 @@ impl<'a> Lower<'a> {
                 }
                 "counterText" => {}
                 "alignLabelWithHint" => set_arg(out, "alignLabelWithHint", a.value.clone()),
-                other => self.error(a.pos, format!("InputDecoration: {other} isn't kept (labelText, hintText, prefixIcon, border, filled, fillColor, contentPadding, isDense, labelStyle, hintStyle)")),
+                other => match crate::widgets::prop_at_dart(Kind::TextField, &format!("decoration.{other}")) {
+                    Some(prop) => {
+                        let v = self.prop_value(Kind::TextField, prop.name, a.value.clone());
+                        set_arg(out, prop.name, v);
+                    }
+                    None => self.error(a.pos, format!("InputDecoration: {other} isn't kept (labelText, hintText, prefixIcon, suffixIcon, border, filled, fillColor, hoverColor, contentPadding, isDense, labelStyle, hintStyle)")),
+                },
             }
         }
     }

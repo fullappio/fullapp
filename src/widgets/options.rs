@@ -16,7 +16,7 @@ use serde_json::json;
 pub(super) const OPTIONS: PropSpec = PropSpec { name: "options", label: "Define Options", ty: PropType::Object, optional: false,
     help: "the written options, a list of texts; a list variable can give them instead (binding \"options\"); each option's ⚙ is binding \"option_0\", \"option_1\"…",
     binding: Some("options"), fields: &["options"],
-    get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("options", v)?; Ok(()) } };
+    get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("options", v)?; Ok(()) }, ff: None, dart: None };
 
 /// "Define Options" from a list variable (its ⚙), else the written options, as Dart: `[…]` of `written`.
 pub(super) fn options_code(g: &Gen, p: &WidgetProps, written: &[String]) -> String {

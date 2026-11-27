@@ -55,7 +55,7 @@ pub(super) const ALIGNMENT: PropSpec =
                 None => from("alignment", v)?,
             };
             Ok(())
-        } };
+        }, ff: None, dart: None };
 
 /// The Stack Properties section (05-stack): Width | Height ⚙, Default Child Alignment; drawn at the original's pixels
 /// by crate::layout_props::stack.

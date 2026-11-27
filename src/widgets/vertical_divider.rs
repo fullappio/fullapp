@@ -45,7 +45,7 @@ static PROPS: [PropSpec; 7] = [
     LINE_STYLE_PROP,
     PropSpec { help: "Flutter's width: the space the divider takes across; null for Flutter's 16", ..WIDTH },
     PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the SizedBox's height", binding: Some("height"), fields: &["height"],
-        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) } },
+        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) }, ff: None, dart: None },
     INDENT,
     END_INDENT,
 ];

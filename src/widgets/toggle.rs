@@ -26,7 +26,7 @@ fn set_checked(p: &mut WidgetProps, v: Value) -> Result<(), String> {
 pub(super) const fn initial_value(label: &'static str) -> PropSpec {
     PropSpec { name: "initialValue", label, ty: PropType::Bool, optional: false,
         help: "Flutter's value: on or off at the start (and in the editor) when it has no variable; the page then keeps the person's choice",
-        binding: Some("checked"), fields: &["checked"], get: get_checked, set: set_checked }
+        binding: Some("checked"), fields: &["checked"], get: get_checked, set: set_checked, ff: None, dart: None }
 }
 
 /// "… Disable Options": the switch only turns the options on; the widget is disabled while their condition holds.
@@ -34,18 +34,18 @@ pub(super) const fn disable_options(label: &'static str) -> PropSpec {
     PropSpec { name: "disableOptions", label, ty: PropType::Bool, optional: false,
         help: "the widget is disabled (onChanged null, its disabled colours) while the condition bound to \"disabled\" holds",
         binding: Some("disabled"), fields: &["form.disable_options"],
-        get: |p| json!(p.form().disable_options), set: |p, v| { p.form_mut().disable_options = from("disableOptions", v)?; Ok(()) } }
+        get: |p| json!(p.form().disable_options), set: |p, v| { p.form_mut().disable_options = from("disableOptions", v)?; Ok(()) }, ff: None, dart: None }
 }
 
 pub(super) const DISABLE_PREVIEW: PropSpec = PropSpec { name: "disablePreview", label: "Preview in UI Builder", ty: PropType::Bool, optional: false,
     help: "the canvas shows the widget disabled (not exported)", binding: None, fields: &["form.disable_preview"],
-    get: |p| json!(p.form().disable_preview), set: |p, v| { p.form_mut().disable_preview = from("disablePreview", v)?; Ok(()) } };
+    get: |p| json!(p.form().disable_preview), set: |p, v| { p.form_mut().disable_preview = from("disablePreview", v)?; Ok(()) }, ff: None, dart: None };
 
 /// A disabled colour: slot `$slot` of `form.disabled_colors`, with Disable Options (no ⚙).
 macro_rules! disabled_color {
     ($name:literal, $label:literal, $help:literal, $slot:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &["form.disabled_colors"],
-            get: |p| color_value(&p.form().disabled_colors[$slot]), set: |p, v| { p.form_mut().disabled_colors[$slot] = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.form().disabled_colors[$slot]), set: |p, v| { p.form_mut().disabled_colors[$slot] = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 pub(super) use disabled_color;
@@ -66,7 +66,7 @@ pub(super) const PLATFORM_TYPE: PropSpec = PropSpec { name: "platformType", labe
         let s: String = from("platformType", v)?;
         p.form_mut().platform_android = match s.as_str() { "android" | "Android" => true, "adaptive" | "Adaptive" => false, _ => return Err("\"platformType\" is one of adaptive, android".into()) };
         Ok(())
-    } };
+    }, ff: None, dart: None };
 
 /// "… Initial Value ⚙" with the original's square check (right/strips/checkbox, switch, switchlisttile).
 pub(super) fn initial_value_row(ui: &mut Ui, ctx: &mut PanelCtx, label: &str) {

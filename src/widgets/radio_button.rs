@@ -70,7 +70,7 @@ static PROPS: [PropSpec; 31] = [
     options::OPTIONS,
     // Not `value`: the stored `value` is another field (a number).
     PropSpec { name: "initialValue", label: "Initial Option", ty: PropType::Text, optional: false, help: "the option chosen at the start; empty for none", binding: None, fields: &["form.initial_option"],
-        get: |p| json!(p.form().initial_option), set: |p, v| { p.form_mut().initial_option = from("initialValue", v)?; Ok(()) } },
+        get: |p| json!(p.form().initial_option), set: |p, v| { p.form_mut().initial_option = from("initialValue", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,

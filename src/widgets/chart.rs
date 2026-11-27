@@ -223,7 +223,7 @@ static PROPS: [PropSpec; 65] = [
         binding: None,
         fields: &["spec.values@*", "spec.legend@*", "spec.color@*", "spec.thickness@*", "spec.curved@*", "spec.overshoot@*", "spec.dashed@*", "spec.dots@*", "spec.dot_size@*",
             "spec.fill_below@*", "spec.fill@*"],
-        get: more_series, set: set_more_series },
+        get: more_series, set: set_more_series, ff: None, dart: None },
     // Chart Properties.
     spec_size_prop!("chartWidth", "Width", "w", "the chart's width: a number, \"<n>%\" of the screen or \"inf\" (double.infinity); null or \"\": 370"),
     spec_size_prop!("chartHeight", "Height", "h", "the chart's height, as chartWidth; null or \"\": 230"),

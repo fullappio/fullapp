@@ -44,7 +44,7 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 
 static PROPS: [PropSpec; 1] = [
     PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "the colour of the empty box on the canvas; not exported; null: none", binding: Some("color"),
-        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } },
+        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Placeholder Properties section: Color ⚙.

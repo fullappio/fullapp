@@ -75,18 +75,18 @@ fn new_checkbox_list_tile_props(p: &mut crate::model::WidgetProps) {
 const DENSITIES: &[(&str, &str)] = &[("Standard", "standard"), ("Dense", "compact")];
 
 const ACTIVE_COLOR: PropSpec = PropSpec { name: "activeColor", label: "Checked Color", ty: PropType::Color, optional: true, help: "the box's fill when checked", binding: Some("color"), fields: &["color"],
-    get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) } };
+    get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) }, ff: None, dart: None };
 // Not `color`: the stored `color` is this widget's checked colour (activeColor).
 const BORDER_COLOR: PropSpec = PropSpec { name: "borderColor", label: "Check Border Color", ty: PropType::Color, optional: true, help: "the box's outline (Flutter's side); Unchecked Color on the list tile",
     binding: Some("check_border"), fields: &["form.check_border_color"],
-    get: |p| color_value(&p.form().check_border_color), set: |p, v| { p.form_mut().check_border_color = color_from("borderColor", v)?; Ok(()) } };
+    get: |p| color_value(&p.form().check_border_color), set: |p, v| { p.form_mut().check_border_color = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None };
 const CHECK_COLOR: PropSpec = PropSpec { name: "checkColor", label: "Check Color", ty: PropType::Color, optional: true, help: "the tick's colour", binding: Some("check_color"), fields: &["form.check_color"],
-    get: |p| color_value(&p.form().check_color), set: |p, v| { p.form_mut().check_color = color_from("checkColor", v)?; Ok(()) } };
+    get: |p| color_value(&p.form().check_color), set: |p, v| { p.form_mut().check_color = color_from("checkColor", v)?; Ok(()) }, ff: None, dart: None };
 // Not `circular`: the stored `circular` is a ProgressBar's.
 const CIRCULAR_CHECK: PropSpec = PropSpec { name: "circularCheck", label: "Circular Check", ty: PropType::Bool, optional: false, help: "a round box (CircleBorder) instead of the radius", binding: None, fields: &["form.circular_check"],
-    get: |p| json!(p.form().circular_check), set: |p, v| { p.form_mut().circular_check = from("circularCheck", v)?; Ok(()) } };
+    get: |p| json!(p.form().circular_check), set: |p, v| { p.form_mut().circular_check = from("circularCheck", v)?; Ok(()) }, ff: None, dart: None };
 const VISUAL_DENSITY: PropSpec = PropSpec { name: "visualDensity", label: "Density", ty: PropType::Choice(&["standard", "compact"]), optional: false, help: "", binding: None, fields: &["form.density"],
-    get: |p| choice_value(DENSITIES, &p.form().density), set: |p, v| { p.form_mut().density = choice_from("visualDensity", DENSITIES, v)?; Ok(()) } };
+    get: |p| choice_value(DENSITIES, &p.form().density), set: |p, v| { p.form_mut().density = choice_from("visualDensity", DENSITIES, v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 10] = [
     toggle::initial_value("Checkbox Initial Value"),
@@ -97,7 +97,7 @@ static PROPS: [PropSpec; 10] = [
         help: "the box's corners (Flutter's shape), unless circularCheck: every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one; a corner can come from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\")",
         binding: Some("radius"), fields: &["form.check_radius", "spec.check_radii"],
         get: |p| list_tile::corners_value(&Some(check_corners(p))),
-        set: |p, v| { set_check_corners(p, list_tile::set_corners("borderRadius", v)?.ok_or("\"borderRadius\" is a number or an object of corners")?); Ok(()) } },
+        set: |p, v| { set_check_corners(p, list_tile::set_corners("borderRadius", v)?.ok_or("\"borderRadius\" is a number or an object of corners")?); Ok(()) }, ff: None, dart: None },
     CIRCULAR_CHECK,
     VISUAL_DENSITY,
     toggle::disable_options("Checkbox Disable Options"),

@@ -41,9 +41,9 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 static PROPS: [PropSpec; 3] = [
     // Not Flutter's `color`: the stored `color` (a text's colour) is another field, as for Container.
     PropSpec { name: "fillColor", label: "Color", ty: PropType::Color, optional: true, help: "the Card's color (Flutter's `color`)", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the Card's Material elevation (its shadow)", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: None, dart: None },
     super::container::BORDER_RADIUS,
 ];
 

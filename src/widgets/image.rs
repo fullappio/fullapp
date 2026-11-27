@@ -135,7 +135,7 @@ pub fn uses_cached_images(project: &Project) -> bool {
 
 const PATH: PropSpec = PropSpec { name: "path", label: "Path", ty: PropType::Text, optional: false,
     help: "the picture: an http(s) URL, or an image asset of the project (\"Asset Image\"); empty for a sample photo", binding: Some("image_path"), fields: &["image_path"],
-    get: |p| json!(p.image_path()), set: |p, v| { *p.image_path_mut() = from("path", v)?; Ok(()) } };
+    get: |p| json!(p.image_path()), set: |p, v| { *p.image_path_mut() = from("path", v)?; Ok(()) }, ff: None, dart: None };
 
 const FIT: PropSpec = PropSpec { name: "fit", label: "Box Fit", ty: PropType::Choice(FITS), optional: false, help: "how the picture fills its box (BoxFit)", binding: None, fields: &["image_fit"],
     get: |p| json!(p.image_fit().dart()),
@@ -143,28 +143,28 @@ const FIT: PropSpec = PropSpec { name: "fit", label: "Box Fit", ty: PropType::Ch
         let s: String = from("fit", v)?;
         *p.image_fit_mut() = FIT_VALUES.into_iter().find(|f| f.dart() == s).ok_or_else(|| format!("\"fit\" is one of {}", FITS.join(", ")))?;
         Ok(())
-    } };
+    }, ff: None, dart: None };
 
 // Flutter's cacheWidth / cacheHeight (memCacheWidth / memCacheHeight under Blur Hash).
 const CACHE_WIDTH: PropSpec = PropSpec { name: "cacheWidth", label: "Mem Width", ty: PropType::Integer, optional: true,
     help: "the width the picture is decoded at (Image's cacheWidth, rounded); null for its own", binding: Some("mem_width"), fields: &["spec.mem_w"],
-    get: |p| mem_value(p, "mem_w"), set: |p, v| set_mem(p, "cacheWidth", "mem_w", v) };
+    get: |p| mem_value(p, "mem_w"), set: |p, v| set_mem(p, "cacheWidth", "mem_w", v), ff: None, dart: None };
 
 const CACHE_HEIGHT: PropSpec = PropSpec { name: "cacheHeight", label: "Mem Height", ty: PropType::Integer, optional: true,
     help: "the height the picture is decoded at (Image's cacheHeight, rounded); null for its own", binding: Some("mem_height"), fields: &["spec.mem_h"],
-    get: |p| mem_value(p, "mem_h"), set: |p, v| set_mem(p, "cacheHeight", "mem_h", v) };
+    get: |p| mem_value(p, "mem_h"), set: |p, v| set_mem(p, "cacheHeight", "mem_h", v), ff: None, dart: None };
 
 const CACHED: PropSpec = PropSpec { name: "cached", label: "Cached", ty: PropType::Bool, optional: false, help: "a network picture kept in the device cache (CachedNetworkImage)", binding: None, fields: &["form.cached"],
-    get: |p| json!(p.form().cached), set: |p, v| { p.form_mut().cached = from("cached", v)?; Ok(()) } };
+    get: |p| json!(p.form().cached), set: |p, v| { p.form_mut().cached = from("cached", v)?; Ok(()) }, ff: None, dart: None };
 
 // Not `errorBuilder`: a switch, the builder being the broken-image icon.
 const SHOW_ERROR_IMAGE: PropSpec = PropSpec { name: "showErrorImage", label: "Show Error Image on Failure", ty: PropType::Bool, optional: false,
     help: "a broken-image icon when the picture can't load (errorBuilder)", binding: Some("error_image"), fields: &["form.error_image"],
-    get: |p| json!(p.form().error_image), set: |p, v| { p.form_mut().error_image = from("showErrorImage", v)?; Ok(()) } };
+    get: |p| json!(p.form().error_image), set: |p, v| { p.form_mut().error_image = from("showErrorImage", v)?; Ok(()) }, ff: None, dart: None };
 
 const EXPANDABLE: PropSpec = PropSpec { name: "expandable", label: "Make Expandable", ty: PropType::Bool, optional: false,
     help: "a tap opens the picture full screen, zoomable (InteractiveViewer)", binding: None, fields: &["form.expandable"],
-    get: |p| json!(p.form().expandable), set: |p, v| { p.form_mut().expandable = from("expandable", v)?; Ok(()) } };
+    get: |p| json!(p.form().expandable), set: |p, v| { p.form_mut().expandable = from("expandable", v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 12] = [
     PATH,
@@ -184,7 +184,7 @@ static PROPS: [PropSpec; 12] = [
                 None => { p.spec.remove("blur_hash"); }
             }
             Ok(())
-        } },
+        }, ff: None, dart: None },
     PropSpec { name: "blurHash", label: "Blur Hash String", ty: PropType::Text, optional: true, help: "the BlurHash of the picture (at least 6 characters)", binding: Some("blur_hash_string"),
         fields: &["spec.blur_hash_string"],
         get: |p| p.spec.get("blur_hash_string").map_or(Value::Null, |s| json!(s)),
@@ -194,7 +194,7 @@ static PROPS: [PropSpec; 12] = [
                 None => { p.spec.remove("blur_hash_string"); }
             }
             Ok(())
-        } },
+        }, ff: None, dart: None },
     PropSpec { name: "alignment", label: "Image Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
         help: "where the picture sits in its box (Alignment); {\"x\": …, \"y\": …} for another", binding: None, fields: &["form.image_align"],
         get: |p| {
@@ -210,10 +210,10 @@ static PROPS: [PropSpec; 12] = [
                 None => from("alignment", v)?,
             };
             Ok(())
-        } },
+        }, ff: None, dart: None },
     EXPANDABLE,
     PropSpec { name: "hero", label: "Use Hero Animation", ty: PropType::Bool, optional: false, help: "a Hero (tag 'image<id>') flying the picture to the next page", binding: None, fields: &["form.hero"],
-        get: |p| json!(p.form().hero), set: |p, v| { p.form_mut().hero = from("hero", v)?; Ok(()) } },
+        get: |p| json!(p.form().hero), set: |p, v| { p.form_mut().hero = from("hero", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 static CIRCLE_PROPS: [PropSpec; 8] = [
@@ -221,7 +221,7 @@ static CIRCLE_PROPS: [PropSpec; 8] = [
     // Not `width`: the circle's width and height, from the stored width (the panel keeps height equal to it).
     PropSpec { name: "diameter", label: "Diameter", ty: PropType::Number, optional: false,
         help: "the circle's width and height, a number or \"<n>%\" of the screen's width",
-        binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "diameter", v) },
+        binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "diameter", v), ff: None, dart: None },
     PropSpec { help: "how the picture fills the circle (BoxFit; not in the panel)", ..FIT },
     PropSpec { help: "not in the panel", ..CACHE_WIDTH },
     PropSpec { help: "not in the panel", ..CACHE_HEIGHT },

@@ -152,7 +152,7 @@ fn set_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Resul
 macro_rules! table_color {
     ($name:literal, $label:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("data_table.", stringify!($field))],
-            get: |p| color_value(&p.data_table().$field), set: |p, v| { p.data_table_mut().$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.data_table().$field), set: |p, v| { p.data_table_mut().$field = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -160,7 +160,7 @@ macro_rules! table_color {
 macro_rules! table_value {
     ($name:literal, $label:literal, $ty:expr, $optional:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: $optional, help: $help, binding: None, fields: &[concat!("data_table.", stringify!($field))],
-            get: |p| json!(p.data_table().$field), set: |p, v| { p.data_table_mut().$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.data_table().$field), set: |p, v| { p.data_table_mut().$field = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -170,7 +170,7 @@ macro_rules! table_size {
         PropSpec { name: $name, label: $label, ty: PropType::Text, optional: true, help: $help, binding: None,
             fields: &[concat!("data_table.", stringify!($field)), concat!("spec.", stringify!($field), "_unit")],
             get: |p| size_value(p, p.data_table().$field, stringify!($field)),
-            set: |p, v| { p.data_table_mut().$field = set_size_value(p, stringify!($field), $name, v)?; Ok(()) } }
+            set: |p, v| { p.data_table_mut().$field = set_size_value(p, stringify!($field), $name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -223,23 +223,23 @@ static HEADER_PROPS: [PropSpec; 3] = [
             let name: String = from("widthMode", v)?;
             p.width_mode = WIDTH_MODES.iter().find(|(_, n)| *n == name).map(|(m, _)| *m).ok_or("\"widthMode\" is one of auto, fixed, fill")?;
             Ok(())
-        } },
+        }, ff: None, dart: None },
     // Not `width`: written as DataColumn2's fixedWidth only while widthMode is fixed.
     PropSpec { name: "fixedWidth", label: "Width", ty: PropType::Number, optional: false,
         help: "the column's width (DataColumn2's fixedWidth), written while widthMode is fixed; the panel sets 100 when Width is ticked on a header without one", binding: None,
-        fields: &["width"], get: |p| json!(p.width), set: |p, v| { p.width = from("fixedWidth", v)?; Ok(()) } },
+        fields: &["width"], get: |p| json!(p.width), set: |p, v| { p.width = from("fixedWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "sortable", label: "Sortable", ty: PropType::Bool, optional: false,
         help: "a sort button on the column (onSort: onSortChanged); the sorting itself is left to the app", binding: None, fields: &["sortable"],
-        get: |p| json!(p.sortable()), set: |p, v| { *p.sortable_mut() = from("sortable", v)?; Ok(()) } },
+        get: |p| json!(p.sortable()), set: |p, v| { *p.sortable_mut() = from("sortable", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 // Not `columns` / `rows`: the stored `columns` is the row count here.
 static DATA_TABLE_PROPS: [PropSpec; 2] = [
     PropSpec { name: "columnLabels", label: "Columns", ty: PropType::Object, optional: false, help: "the columns' labels, a list of texts", binding: None, fields: &["options"],
-        get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("columnLabels", v)?; Ok(()) } },
+        get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("columnLabels", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "rowCount", label: "Rows", ty: PropType::Integer, optional: false,
         help: "the number of sample rows (at least 1 written); from a variable with the binding \"columns\"", binding: Some("columns"), fields: &["columns"],
-        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("rowCount", v)?; Ok(()) } },
+        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("rowCount", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The sections after Value Key (right/strips/datatable): Paginated Data Table Properties, Layout Properties, Style

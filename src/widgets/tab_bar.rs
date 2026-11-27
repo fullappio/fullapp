@@ -127,7 +127,7 @@ fn overflow_from(name: &str, v: Value) -> Result<Option<TextOverflowMode>, Strin
 macro_rules! bar_color {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: $binding, fields: &[concat!("tab_bar.", stringify!($field))],
-            get: |p| color_value(&p.tab_bar().$field), set: |p, v| { p.tab_bar_mut().$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.tab_bar().$field), set: |p, v| { p.tab_bar_mut().$field = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -135,7 +135,7 @@ macro_rules! bar_color {
 macro_rules! bar_value {
     ($name:literal, $label:literal, $ty:expr, $optional:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: $optional, help: $help, binding: $binding, fields: &[concat!("tab_bar.", stringify!($field))],
-            get: |p| json!(p.tab_bar().$field), set: |p, v| { p.tab_bar_mut().$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.tab_bar().$field), set: |p, v| { p.tab_bar_mut().$field = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -143,11 +143,11 @@ macro_rules! bar_value {
 macro_rules! label_value {
     ($name:literal, $label:literal, $ty:expr, $field:literal, $binding:expr, $help:literal, $top:ident / $top_mut:ident) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[$field],
-            get: |p| json!(p.$top()), set: |p, v| { *p.$top_mut() = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.$top()), set: |p, v| { *p.$top_mut() = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
     ($name:literal, $label:literal, $ty:expr, $field:literal, $binding:expr, $help:literal, $top:ident / $top_mut:ident . $sub:ident) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[$field],
-            get: |p| json!(p.$top().$sub), set: |p, v| { p.$top_mut().$sub = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.$top().$sub), set: |p, v| { p.$top_mut().$sub = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -164,10 +164,10 @@ static PROPS: [PropSpec; 44] = [
             let name: String = from("tabBarStyle", v)?;
             p.tab_bar_mut().style = STYLES.iter().find(|(_, n)| *n == name).map(|(s, _)| *s).ok_or("\"tabBarStyle\" is one of indicator, button, toggleButton")?;
             Ok(())
-        } },
+        }, ff: None, dart: None },
     // The selected label's colour and style are the widget's text fields (`color`, `style`…), as on a Text.
     PropSpec { name: "labelColor", label: "Selected Color", ty: PropType::Color, optional: true, help: "the selected tab's label colour", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("labelColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("labelColor", v)?; Ok(()) }, ff: None, dart: None },
     bar_color!("unselectedLabelColor", "Unselected Color", unselected_label_color, Some("unselected_color"), "the other tabs' label colour"),
     bar_value!("labelPadding", "Label Padding", PropType::Object, true, label_padding, None, "[start, top, end, bottom] around each label; null leaves Flutter's default"),
     label_value!("labelThemeStyle", "Theme Text Style", PropType::Text, "style", None, "the selected label's theme text style: Title Medium, Body Large, Label Small…", style/style_mut),
@@ -178,10 +178,10 @@ static PROPS: [PropSpec; 44] = [
     label_value!("labelLineHeight", "Line Height", PropType::Number, "button.line_height", Some("line_height"), "a multiple of the font size; 0 keeps the theme's", button/button_mut.line_height),
     label_value!("labelLetterSpacing", "Letter Spacing", PropType::Number, "button.letter_spacing", Some("letter_spacing"), "", button/button_mut.letter_spacing),
     PropSpec { name: "labelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: NOT_EXPORTED_AS_ORIGINAL, binding: None, fields: &["text_align"],
-        get: |p| align_value(p.text_align()), set: |p, v| { *p.text_align_mut() = align_from("labelTextAlign", v)?; Ok(()) } },
+        get: |p| align_value(p.text_align()), set: |p, v| { *p.text_align_mut() = align_from("labelTextAlign", v)?; Ok(()) }, ff: None, dart: None },
     label_value!("labelShadows", "Shadows", PropType::Object, "button.text_shadows", None, "a list of [x, y, blur]", button/button_mut.text_shadows),
     PropSpec { name: "labelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
-        fields: &["text_overflow"], get: |p| overflow_value(p.text_overflow()), set: |p, v| { *p.text_overflow_mut() = overflow_from("labelOverflow", v)?; Ok(()) } },
+        fields: &["text_overflow"], get: |p| overflow_value(p.text_overflow()), set: |p, v| { *p.text_overflow_mut() = overflow_from("labelOverflow", v)?; Ok(()) }, ff: None, dart: None },
     label_value!("labelItalic", "Italic", PropType::Bool, "italic", None, "no row in the panel; exported in labelStyle", italic/italic_mut),
     label_value!("labelUnderline", "Underline", PropType::Bool, "underline", None, "no row in the panel; exported in labelStyle", underline/underline_mut),
     label_value!("labelLineThrough", "Strikethrough", PropType::Bool, "button.strikethrough", None, "no row in the panel; exported in labelStyle", button/button_mut.strikethrough),
@@ -194,11 +194,11 @@ static PROPS: [PropSpec; 44] = [
     bar_value!("unselectedLabelLetterSpacing", "Letter Spacing", PropType::Number, false, unselected_letter_spacing, Some("unselected_letter_spacing"), ""),
     PropSpec { name: "unselectedLabelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
         fields: &["tab_bar.unselected_align"], get: |p| align_value(p.tab_bar().unselected_align),
-        set: |p, v| { p.tab_bar_mut().unselected_align = align_from("unselectedLabelTextAlign", v)?; Ok(()) } },
+        set: |p, v| { p.tab_bar_mut().unselected_align = align_from("unselectedLabelTextAlign", v)?; Ok(()) }, ff: None, dart: None },
     bar_value!("unselectedLabelShadows", "Shadows", PropType::Object, false, unselected_shadows, None, "a list of [x, y, blur]"),
     PropSpec { name: "unselectedLabelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
         fields: &["tab_bar.unselected_overflow"], get: |p| overflow_value(p.tab_bar().unselected_overflow),
-        set: |p, v| { p.tab_bar_mut().unselected_overflow = overflow_from("unselectedLabelOverflow", v)?; Ok(()) } },
+        set: |p, v| { p.tab_bar_mut().unselected_overflow = overflow_from("unselectedLabelOverflow", v)?; Ok(()) }, ff: None, dart: None },
     bar_color!("indicatorColor", "Color", indicator_color, Some("indicator_color"), "the indicator's colour (indicator style)"),
     bar_value!("indicatorWeight", "Weight", PropType::Number, false, indicator_weight, Some("indicator_weight"), "the indicator's thickness (indicator style); 0 leaves Flutter's 2.0"),
     bar_color!("backgroundColor", "Fill Color", fill_color, None, "the selected tab's fill (button styles)"),
@@ -217,7 +217,7 @@ static PROPS: [PropSpec; 44] = [
             let s: String = from("tabBarPosition", v)?;
             p.tab_bar_mut().at_bottom = match s.as_str() { "top" => false, "bottom" => true, _ => return Err("\"tabBarPosition\" is one of top, bottom".into()) };
             Ok(())
-        } },
+        }, ff: None, dart: None },
     bar_value!("isScrollable", "Tab Bar Scrollable", PropType::Bool, false, scrollable, None, "the tabs scroll horizontally instead of sharing the width"),
     bar_value!("tabBarAlignment", "Tab Bar Horizontal Alignment", PropType::Number, false, alignment, None, "-1 (start), 0 (centre) or 1 (end): the bar's Alignment(x, 0), and TabAlignment.start (-1) or center of a scrollable indicator bar; the panel shows it while isScrollable"),
     bar_value!("preventSwipe", "Prevent Swiping To Switch Tabs", PropType::Bool, false, prevent_swipe, Some("prevent_swipe"), "the pages don't swipe (NeverScrollableScrollPhysics)"),
@@ -226,19 +226,19 @@ static PROPS: [PropSpec; 44] = [
 
 static TAB_PROPS: [PropSpec; 6] = [
     PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "the tab's label; from a variable with the binding \"text\"", binding: Some("text"),
-        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("text", v)?; Ok(()) } },
+        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("text", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon's name (\"home\"); empty for none", binding: None, fields: &["icon"],
-        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the icon's size", binding: None, fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the stored field `color` is a text's colour (here the icon's).
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour; null takes the label's", binding: None, fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "alignHorizontally", label: "Align Horizontally", ty: PropType::Bool, optional: false, help: "the icon left of the label (a centred Row) instead of above it",
-        binding: None, fields: &["icon_inline"], get: |p| json!(p.icon_inline()), set: |p, v| { *p.icon_inline_mut() = from("alignHorizontally", v)?; Ok(()) } },
+        binding: None, fields: &["icon_inline"], get: |p| json!(p.icon_inline()), set: |p, v| { *p.icon_inline_mut() = from("alignHorizontally", v)?; Ok(()) }, ff: None, dart: None },
     // Not `padding`: the stored `padding` is the margin around the icon here (Tab's iconMargin).
     PropSpec { name: "iconMargin", label: "Icon Margin", ty: PropType::Object, optional: false, help: "[start, top, end, bottom] around the icon; written when not all 0", binding: None,
-        fields: &["padding"], get: |p| json!(p.padding), set: |p, v| { p.padding = from("iconMargin", v)?; Ok(()) } },
+        fields: &["padding"], get: |p| json!(p.padding), set: |p, v| { p.padding = from("iconMargin", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The sections after Value Key (round13/tabbar, right/strips/tabbar): Label, Tab and General Properties.

@@ -71,16 +71,16 @@ fn new_html_view_props(p: &mut crate::model::WidgetProps) {
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "data", label: "Data", ty: PropType::Text, optional: false, help: "the Markdown text", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("data", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("data", v)?; Ok(()) }, ff: None, dart: None },
     // Not `selectable`: the stored `selectable` is a Text's (SelectionArea).
     PropSpec { name: "selectableText", label: "Selectable", ty: PropType::Bool, optional: false, help: "MarkdownBody's selectable: the text can be selected",
-        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form().selectable), set: |p, v| { p.form_mut().selectable = from("selectableText", v)?; Ok(()) } },
+        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form().selectable), set: |p, v| { p.form_mut().selectable = from("selectableText", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 static HTML_PROPS: [PropSpec; 1] = [
     // The panel has no ⚙ for it; the export reads the variable.
     PropSpec { name: "html", label: "HTML", ty: PropType::Text, optional: false, help: "the HTML shown (HtmlWidget's html)", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("html", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("html", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// Its rows after Value Key, without a title (right/strips/markdown): Data ⚙ and Selectable ⚙.

@@ -59,7 +59,7 @@ const ICON_ALIGNMENTS: &[&str] = &["start", "end"];
 macro_rules! state_color {
     ($name:literal, $label:literal, $help:literal, $field:ident) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("button.", stringify!($field))],
-            get: |p| color_value(&p.button().$field), set: |p, v| { p.button_mut().$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.button().$field), set: |p, v| { p.button_mut().$field = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -80,50 +80,50 @@ static PROPS: [PropSpec; 35] = [
     SHADOWS,
     PropSpec { help: "the button's text (its Text's overflow)", ..OVERFLOW },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon name, \"fa:<name>\" for Font Awesome, or empty for no icon", binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "null keeps the text's colour", binding: Some("icon_color"), fields: &["button.icon_color"],
-        get: |p| color_value(&p.button().icon_color), set: |p, v| { p.button_mut().icon_color = color_from("iconColor", v)?; Ok(()) } },
+        get: |p| color_value(&p.button().icon_color), set: |p, v| { p.button_mut().icon_color = color_from("iconColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "iconAlignment", label: "Icon Position", ty: PropType::Choice(ICON_ALIGNMENTS), optional: false, help: "the icon before the text (start, Leading) or after it (end, Trailing)", binding: None, fields: &["button.icon_trailing"],
         get: |p| json!(ICON_ALIGNMENTS[usize::from(p.button().icon_trailing)]),
         set: |p, v| {
             let s: String = from("iconAlignment", v)?;
             p.button_mut().icon_trailing = match s.as_str() { "start" => false, "end" => true, _ => return Err(format!("\"iconAlignment\" is one of {}", ICON_ALIGNMENTS.join(", "))) };
             Ok(())
-        } },
+        }, ff: None, dart: None },
     PropSpec { name: "iconPadding", label: "Icon Padding", ty: PropType::Object, optional: false, help: "around the icon: [start, top, end, bottom]", binding: None, fields: &["button.icon_padding"],
-        get: |p| json!(p.button().icon_padding), set: |p, v| { p.button_mut().icon_padding = from("iconPadding", v)?; Ok(()) } },
+        get: |p| json!(p.button().icon_padding), set: |p, v| { p.button_mut().icon_padding = from("iconPadding", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the stored `color` is the text's.
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour (styleFrom's backgroundColor)", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "the borderSide's colour", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "the borderSide's width; 0 for no border", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) }, ff: None, dart: None },
     BORDER_RADIUS,
     // Not `padding`: on other widgets the stored `padding` is the space around them. A Button's stored `padding` is
     // this one, inside the button; the padding around it is spec "outer_padding".
     PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "the padding around the text inside the button (styleFrom's padding): [start, top, end, bottom]", binding: None, fields: &["padding"],
-        get: |p| json!(p.padding), set: |p, v| { p.padding = from("buttonPadding", v)?; Ok(()) } },
+        get: |p| json!(p.padding), set: |p, v| { p.padding = from("buttonPadding", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["button.show_loading"],
-        get: |p| json!(p.button().show_loading), set: |p, v| { p.button_mut().show_loading = from("showLoadingIndicator", v)?; Ok(()) } },
+        get: |p| json!(p.button().show_loading), set: |p, v| { p.button_mut().show_loading = from("showLoadingIndicator", v)?; Ok(()) }, ff: None, dart: None },
     // Not `disabled`: the switch only turns the options on; the button is disabled while their condition holds.
     PropSpec { name: "disableOptions", label: "Button Disable Options", ty: PropType::Bool, optional: false, help: "the button is disabled (no onPressed, its disabled colours) while the condition bound to \"disabled\" holds", binding: Some("disabled"), fields: &["button.disable_options"],
-        get: |p| json!(p.button().disable_options), set: |p, v| { p.button_mut().disable_options = from("disableOptions", v)?; Ok(()) } },
+        get: |p| json!(p.button().disable_options), set: |p, v| { p.button_mut().disable_options = from("disableOptions", v)?; Ok(()) }, ff: None, dart: None },
     state_color!("disabledColor", "Disabled Color", "with disableOptions", disabled_color),
     state_color!("disabledTextColor", "Text/Icon Color", "with disableOptions: the text's and icon's", disabled_text_color),
     PropSpec { name: "disablePreview", label: "Preview in UI Builder", ty: PropType::Bool, optional: false, help: "the canvas shows the button disabled (not exported)", binding: None, fields: &["button.disable_preview"],
-        get: |p| json!(p.button().disable_preview), set: |p, v| { p.button_mut().disable_preview = from("disablePreview", v)?; Ok(()) } },
+        get: |p| json!(p.button().disable_preview), set: |p, v| { p.button_mut().disable_preview = from("disablePreview", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "hoverStyle", label: "Button Hover Style", ty: PropType::Bool, optional: false, help: "use the hover colours and elevation under the pointer", binding: None, fields: &["button.hover_style"],
-        get: |p| json!(p.button().hover_style), set: |p, v| { p.button_mut().hover_style = from("hoverStyle", v)?; Ok(()) } },
+        get: |p| json!(p.button().hover_style), set: |p, v| { p.button_mut().hover_style = from("hoverStyle", v)?; Ok(()) }, ff: None, dart: None },
     state_color!("hoverColor", "Fill Color", "with hoverStyle", hover_color),
     state_color!("hoverBorderColor", "Border Color", "with hoverStyle: the hoverBorderSide's colour (1 wide)", hover_border_color),
     state_color!("hoverTextColor", "Text/Icon Color", "with hoverStyle: the text's and icon's", hover_text_color),
     PropSpec { name: "hoverElevation", label: "Elevation", ty: PropType::Number, optional: true, help: "with hoverStyle", binding: None, fields: &["button.hover_elevation"],
-        get: |p| json!(p.button().hover_elevation), set: |p, v| { p.button_mut().hover_elevation = from("hoverElevation", v)?; Ok(()) } },
+        get: |p| json!(p.button().hover_elevation), set: |p, v| { p.button_mut().hover_elevation = from("hoverElevation", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The "Button Text" section (28-button/03-panneau-defile): « Text ⚙ » and its field, then the text rows (Theme Text

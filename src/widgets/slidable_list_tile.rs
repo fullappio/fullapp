@@ -99,11 +99,11 @@ fn new_slidable_action_widget_props(p: &mut crate::model::WidgetProps) {
 // Not `label` (Flutter's name): the stored `label` is another field (a subtitle, a URL…).
 static ACTION_PROPS: [PropSpec; 3] = [
     PropSpec { name: "actionLabel", label: "Text", ty: PropType::Text, optional: false, help: "the action's label (Flutter's label)", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("actionLabel", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("actionLabel", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "backgroundColor", label: "Color", ty: PropType::Color, optional: true, help: "the action's background", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("backgroundColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "the icon's name; empty for none", binding: None, fields: &["icon"],
-        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// FFSlidableActionWidgetClass.internalPropertyEditors (0xe18a8c): Text, Color and Icon, without ⚙ (the variables

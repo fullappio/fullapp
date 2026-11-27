@@ -78,14 +78,14 @@ static PROPS: [PropSpec; 40] = [
     PropSpec { name: "optionLabels", label: "Option N Label", ty: PropType::Object, optional: true,
         help: "Flutter's optionLabels: the text shown for each option, in order (exported while showOptionLabels is on); null: never written",
         binding: None, fields: &["spec.option_label_list"],
-        get: |p| spec_lines(p, "option_label_list"), set: |p, v| set_spec_lines(p, "option_label_list", "optionLabels", v) },
+        get: |p| spec_lines(p, "option_label_list"), set: |p, v| set_spec_lines(p, "option_label_list", "optionLabels", v), ff: None, dart: None },
     PropSpec { name: "initialOption", label: "Initial Option Value", ty: PropType::Text, optional: false, help: "the option chosen at the start; empty for none",
         binding: Some("initial_option"), fields: &["form.initial_option"],
-        get: |p| json!(p.form().initial_option), set: |p, v| { p.form_mut().initial_option = from("initialOption", v)?; Ok(()) } },
+        get: |p| json!(p.form().initial_option), set: |p, v| { p.form_mut().initial_option = from("initialOption", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "hintText", label: "Hint Text", ty: PropType::Text, optional: false, help: "shown while nothing is chosen", binding: Some("hint"), fields: &["hint"],
-        get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) } },
+        get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "disabled", label: "Disable Dropdown", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["form.disabled"],
-        get: |p| json!(p.form().disabled), set: |p, v| { p.form_mut().disabled = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.form().disabled), set: |p, v| { p.form_mut().disabled = from("disabled", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("multiSelect", "Allow Multi Select", PropType::Bool, SpecValue::Bool, "multi", None, "several options can be chosen (onMultiChanged); null: off"),
     spec_prop!("searchable", "Is Searchable", PropType::Bool, SpecValue::Bool, "search", None, "a search field in the menu; null: off"),
     spec_prop!("searchHintText", "Search Hint Text", PropType::Text, SpecValue::Text, "search_hint", Some("search_hint"), "with searchable; null: \"Search...\""),
@@ -107,10 +107,10 @@ static PROPS: [PropSpec; 40] = [
     // Not `elevation`: the stored `elevation` is another field (a widget's shadow).
     spec_prop!("menuElevation", "Menu Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "Flutter's elevation: the open menu's shadow; null: 2"),
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| super::color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = super::color_from("borderColor", v)?; Ok(()) } },
+        get: |p| super::color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = super::color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 0"),
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "", binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("focusBorderColor", "Focus Border Color", PropType::Color, SpecValue::Color, "focus_border", Some("focus_border"), "the border while focused; null or \"\": none"),
     spec_prop!("margin", "Margin", PropType::Object, SpecValue::Padding, "margin", None, "[start, top, end, bottom] inside the field; null: [12, 0, 12, 0]"),
     spec_prop!("hidesUnderline", "Hides Underline", PropType::Bool, SpecValue::Bool, "hides_underline", Some("hides_underline"), "null: off"),
@@ -134,7 +134,7 @@ static PROPS: [PropSpec; 40] = [
                 None => { p.spec.remove("max_h_unit"); }
             }
             Ok(())
-        } },
+        }, ff: None, dart: None },
 ];
 
 const THEME_STYLE_PROP: PropSpec = PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE };

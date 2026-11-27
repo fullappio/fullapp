@@ -43,7 +43,7 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 
 static PROPS: [PropSpec; 3] = [
     PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "between several children (a Column holds them, a SizedBox between them); 0: none",
-        binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } },
+        binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("autovalidate", "Automatically Validate", PropType::Bool, SpecValue::Bool, "auto_validate", None,
         "the fields are validated as they change (autovalidateMode: AutovalidateMode.always); null: false (disabled)"),
     PropSpec { name: "width", label: "Width", ty: PropType::Number, optional: true, help: "the form's width (a Container around it); null: none; Infinity: the available width",
@@ -55,7 +55,7 @@ static PROPS: [PropSpec; 3] = [
                 v => { p.width = from("width", v)?; p.width_mode = SizeMode::Fixed; }
             }
             Ok(())
-        } },
+        }, ff: None, dart: None },
 ];
 
 /// The Form's block has no head (17-form-validation/02): Width (PX | %, ∞) across the row, then « Validation » and its

@@ -181,7 +181,7 @@ const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video Player", "video")];
 /// A source row (Video Type, Audio Type, PDF Source: spec "source", "Network" or "Asset") as the helper class's
 /// `isAsset`; its label and help are the widget's.
 pub(super) const IS_ASSET: PropSpec = PropSpec { name: "isAsset", label: "Video Type", ty: PropType::Bool, optional: true, help: "", binding: None, fields: &["spec.source"],
-    get: is_asset_value, set: set_is_asset };
+    get: is_asset_value, set: set_is_asset, ff: None, dart: None };
 
 const ASPECT_RATIO: PropSpec = spec_prop!("aspectRatio", "Aspect Ratio", PropType::Number, SpecValue::Number, "aspect", None,
     "width / height of the video («video_player»'s aspectRatio); null or \"\": the video's own");

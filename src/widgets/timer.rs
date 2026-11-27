@@ -45,13 +45,13 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 static PROPS: [PropSpec; 18] = [
     // The stored `value` is in seconds; the panel and Flutter count in ms.
     PropSpec { name: "initialTime", label: "Countdown Time (ms)", ty: PropType::Number, optional: false, help: "the time it starts from, in ms (Start Time while counting up)", binding: None, fields: &["value"],
-        get: |p| initial_time(p.value()), set: |p, v| { *p.value_mut() = seconds(from("initialTime", v)?); Ok(()) } },
+        get: |p| initial_time(p.value()), set: |p, v| { *p.value_mut() = seconds(from("initialTime", v)?); Ok(()) }, ff: None, dart: None },
     PropSpec { name: "countUp", label: "Type", ty: PropType::Bool, optional: false, help: "count up (Count Up) instead of down (Count Down)", binding: None, fields: &["form.count_up"],
-        get: |p| json!(p.form().count_up), set: |p, v| { p.form_mut().count_up = from("countUp", v)?; Ok(()) } },
+        get: |p| json!(p.form().count_up), set: |p, v| { p.form_mut().count_up = from("countUp", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "format", label: "Format", ty: PropType::Text, optional: false, help: "how the time is shown: mm:ss, HH:mm:ss or ss, with .SS for hundredths (HH:mm:ss.SS, mm:ss.SS, ss.SS)", binding: None, fields: &["form.timer_format"],
-        get: |p| json!(p.form().timer_format), set: |p, v| { p.form_mut().timer_format = from("format", v)?; Ok(()) } },
+        get: |p| json!(p.form().timer_format), set: |p, v| { p.form_mut().timer_format = from("format", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "updateInterval", label: "Update Page Interval (ms)", ty: PropType::Number, optional: false, help: "how often the text changes, in ms (16 at least)", binding: None, fields: &["form.update_interval_ms"],
-        get: |p| json!(p.form().update_interval_ms), set: |p, v| { p.form_mut().update_interval_ms = from("updateInterval", v)?; Ok(()) } },
+        get: |p| json!(p.form().update_interval_ms), set: |p, v| { p.form_mut().update_interval_ms = from("updateInterval", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "a theme text style; empty for Headline Small", ..THEME_STYLE },
     COLOR,
     FONT_SIZE,

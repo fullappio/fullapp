@@ -127,7 +127,7 @@ static LOTTIE_PROPS: [PropSpec; 8] = [
         "the .json file's address or asset path; null: the stored label of an old project when there is one, else a sample animation"),
     spec_prop!("animate", "Auto Animate", PropType::Bool, SpecValue::Bool, "auto", Some("auto"), "plays on start; null: true"),
     PropSpec { name: "repeat", label: "Animation Type", ty: PropType::Bool, optional: true, help: "loops (Animation Type Loop); false: once; null: true", binding: None,
-        fields: &["spec.type"], get: repeat_value, set: set_repeat },
+        fields: &["spec.type"], get: repeat_value, set: set_repeat, ff: None, dart: None },
     spec_prop!("frameRate", "Frame Rate", PropType::Number, SpecValue::Number, "frame_rate", None, "FrameRate's frames per second; null or \"\": the file's"),
     // Not `width` / `height`: the stored ones are the widget's own (not exported).
     spec_size_prop!("animationWidth", "Width", "w", "Lottie's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200"),
@@ -141,7 +141,7 @@ static RIVE_PROPS: [PropSpec; 10] = [
         "the .riv file's address or asset path; null: the stored label of an old project when there is one, else a sample animation"),
     spec_prop!("artboard", "Artboard", PropType::Text, SpecValue::Text, "artboard", None, "the artboard's name (trimmed; empty: the file's first); null: New Artboard"),
     PropSpec { name: "animations", label: "Animations", ty: PropType::Object, optional: true, help: "the names of the animations played, a list of texts; null: [\"Main Loop\"]",
-        binding: None, fields: &["spec.animations"], get: animations_value, set: set_animations },
+        binding: None, fields: &["spec.animations"], get: animations_value, set: set_animations, ff: None, dart: None },
     spec_prop!("animationType", "Animation Type", PropType::Choice(&["once", "loop"]), SpecValue::Choice(RIVE_TYPES), "type", None,
         "once (OneShotAnimation) or loop (SimpleAnimation); null: once"),
     spec_prop!("animate", "Auto Animate", PropType::Bool, SpecValue::Bool, "auto", Some("auto"), "plays on start (the controllers' autoplay); null: true"),

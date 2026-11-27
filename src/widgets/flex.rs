@@ -119,19 +119,19 @@ fn named<T: Copy>(prop: &str, table: &[(T, &str)], v: Value) -> Result<T, String
 
 const MAIN_AXIS_ALIGNMENT: PropSpec = PropSpec { name: "mainAxisAlignment", label: "Main Axis Alignment", ty: PropType::Choice(MAIN_AXIS_NAMES), optional: false,
     help: "the children along the main axis", binding: Some("main_axis"), fields: &["main_axis"],
-    get: |p| json!(main_axis_name(p.main_axis())), set: |p, v| { *p.main_axis_mut() = named("mainAxisAlignment", &MAIN_AXES, v)?; Ok(()) } };
+    get: |p| json!(main_axis_name(p.main_axis())), set: |p, v| { *p.main_axis_mut() = named("mainAxisAlignment", &MAIN_AXES, v)?; Ok(()) }, ff: None, dart: None };
 
 const CROSS_AXIS_ALIGNMENT: PropSpec = PropSpec { name: "crossAxisAlignment", label: "Cross Axis Alignment", ty: PropType::Choice(CROSS_AXIS_NAMES), optional: false,
     help: "the children across the main axis", binding: Some("cross_axis"), fields: &["cross_axis"],
-    get: |p| json!(cross_axis_name(p.cross_axis())), set: |p, v| { *p.cross_axis_mut() = named("crossAxisAlignment", &CROSS_AXES, v)?; Ok(()) } };
+    get: |p| json!(cross_axis_name(p.cross_axis())), set: |p, v| { *p.cross_axis_mut() = named("crossAxisAlignment", &CROSS_AXES, v)?; Ok(()) }, ff: None, dart: None };
 
 const SCROLLABLE: PropSpec = PropSpec { name: "scrollable", label: "Scrollable", ty: PropType::Bool, optional: false,
     help: "in a SingleChildScrollView along the main axis; the panel refuses it while a child is Expanded / Flexible or a Spacer", binding: None,
-    fields: &["scroll.scrollable"], get: |p| json!(p.scroll().scrollable), set: |p, v| { p.scroll_mut().scrollable = from("scrollable", v)?; Ok(()) } };
+    fields: &["scroll.scrollable"], get: |p| json!(p.scroll().scrollable), set: |p, v| { p.scroll_mut().scrollable = from("scrollable", v)?; Ok(()) }, ff: None, dart: None };
 
 const PRIMARY: PropSpec = PropSpec { name: "primary", label: "Primary", ty: PropType::Bool, optional: false,
     help: "while scrollable, the scroll view is the primary one (false writes primary: false)", binding: None,
-    fields: &["scroll.primary"], get: |p| json!(p.scroll().primary), set: |p, v| { p.scroll_mut().primary = from("primary", v)?; Ok(()) } };
+    fields: &["scroll.primary"], get: |p| json!(p.scroll().primary), set: |p, v| { p.scroll_mut().primary = from("primary", v)?; Ok(()) }, ff: None, dart: None };
 
 const PHYSICS: PropSpec = PropSpec { name: "physics", label: "Scroll Physics", ty: PropType::Choice(PHYSICS_NAMES), optional: true,
     help: "while scrollable, the scroll view's physics; null for Flutter's", binding: None, fields: &["scroll.physics"],
@@ -145,31 +145,31 @@ const PHYSICS: PropSpec = PropSpec { name: "physics", label: "Scroll Physics", t
             }
         };
         Ok(())
-    } };
+    }, ff: None, dart: None };
 
 pub(super) const SPACING: PropSpec = PropSpec { name: "spacing", label: "Items Spacing", ty: PropType::Number, optional: false,
     help: "the space between two children", binding: Some("spacing"), fields: &["spacing"],
-    get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } };
+    get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) }, ff: None, dart: None };
 
 pub(super) const APPLY_TO_START_END: PropSpec = PropSpec { name: "applyToStartEnd", label: "Apply to Start & End", ty: PropType::Bool, optional: false,
     help: "the spacing before the first child and after the last too", binding: None, fields: &["list_view.apply_to_start_end"],
-    get: |p| json!(p.list_view().apply_to_start_end), set: |p, v| { p.list_view_mut().apply_to_start_end = from("applyToStartEnd", v)?; Ok(()) } };
+    get: |p| json!(p.list_view().apply_to_start_end), set: |p, v| { p.list_view_mut().apply_to_start_end = from("applyToStartEnd", v)?; Ok(()) }, ff: None, dart: None };
 
 pub(super) const START_SPACING: PropSpec = PropSpec { name: "startSpacing", label: "Start Spacing", ty: PropType::Number, optional: true,
     help: "the space before the first child, while applyToStartEnd is off; null for none", binding: Some("start_spacing"), fields: &["list_view.start_spacing"],
-    get: |p| json!(p.list_view().start_spacing), set: |p, v| { p.list_view_mut().start_spacing = from("startSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.list_view().start_spacing), set: |p, v| { p.list_view_mut().start_spacing = from("startSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
 pub(super) const END_SPACING: PropSpec = PropSpec { name: "endSpacing", label: "End Spacing", ty: PropType::Number, optional: true,
     help: "the space after the last child, while applyToStartEnd is off; null for none", binding: Some("end_spacing"), fields: &["list_view.end_spacing"],
-    get: |p| json!(p.list_view().end_spacing), set: |p, v| { p.list_view_mut().end_spacing = from("endSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.list_view().end_spacing), set: |p, v| { p.list_view_mut().end_spacing = from("endSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
 const INTRINSIC_HEIGHT: PropSpec = PropSpec { name: "intrinsicHeight", label: "Use Intrinsic Height", ty: PropType::Bool, optional: false,
     help: "in an IntrinsicHeight: every child as tall as the tallest (expensive)", binding: None, fields: &["scroll.intrinsic"],
-    get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicHeight", v)?; Ok(()) } };
+    get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicHeight", v)?; Ok(()) }, ff: None, dart: None };
 
 const INTRINSIC_WIDTH: PropSpec = PropSpec { name: "intrinsicWidth", label: "Use Intrinsic Width", ty: PropType::Bool, optional: false,
     help: "in an IntrinsicWidth: every child as wide as the widest (expensive)", binding: None, fields: &["scroll.intrinsic"],
-    get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicWidth", v)?; Ok(()) } };
+    get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicWidth", v)?; Ok(()) }, ff: None, dart: None };
 
 static ROW_PROPS: [PropSpec; 9] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE, PHYSICS, SPACING, APPLY_TO_START_END, START_SPACING, END_SPACING, INTRINSIC_HEIGHT];
 
@@ -181,7 +181,7 @@ static FLEX_PROPS: [PropSpec; 9] = [
     PropSpec { name: "direction", label: "Is Horizontal", ty: PropType::Choice(DIRECTION_NAMES), optional: false, help: "the main axis; a variable (⚙) sets it from a condition",
         binding: Some("flex_horizontal"), fields: &["flex_horizontal"],
         get: |p| json!(DIRECTION_NAMES[usize::from(!p.flex_horizontal())]),
-        set: |p, v| { *p.flex_horizontal_mut() = named("direction", &[(true, "horizontal"), (false, "vertical")], v)?; Ok(()) } },
+        set: |p, v| { *p.flex_horizontal_mut() = named("direction", &[(true, "horizontal"), (false, "vertical")], v)?; Ok(()) }, ff: None, dart: None },
     MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE, PHYSICS, SPACING,
     PropSpec { help: "the spacing before the first child and after the last too; a Flex doesn't export it", ..APPLY_TO_START_END },
     PropSpec { help: "the space before the first child, while applyToStartEnd is off; null for none; a Flex doesn't export it", ..START_SPACING },

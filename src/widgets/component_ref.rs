@@ -67,10 +67,10 @@ pub fn set_parameters(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), S
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "component", label: "Component", ty: PropType::Integer, optional: false, help: "the id of the component placed (0 or a deleted one: an empty placeholder)", binding: None,
-        fields: &["component"], get: |p| json!(p.component()), set: |p, v| { *p.component_mut() = from("component", v)?; Ok(()) } },
+        fields: &["component"], get: |p| json!(p.component()), set: |p, v| { *p.component_mut() = from("component", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
         help: "values of the component's parameters as an import leaves them, by parameter name, each the text of its value (\"12\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"); the panel's inputs (inspector.component_arguments) win over them; an object changes the values it names (null takes one out), null takes them all out",
-        binding: None, fields: &["custom_args"], get: parameters_value, set: |p, v| set_parameters(p, "parameters", v) },
+        binding: None, fields: &["custom_args"], get: parameters_value, set: |p, v| set_parameters(p, "parameters", v), ff: None, dart: None },
 ];
 
 /// The Component Properties section (04-…-rightpanel.png): Update Page on Changes, Use Hero Animation, Unique Key

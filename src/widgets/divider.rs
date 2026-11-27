@@ -36,17 +36,17 @@ fn new_props(p: &mut crate::model::WidgetProps) {
 }
 
 pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
-    get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } };
+    get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const THICKNESS: PropSpec = PropSpec { name: "thickness", label: "Thickness", ty: PropType::Number, optional: false, help: "the line's thickness", binding: Some("border_width"), fields: &["border_width"],
-    get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("thickness", v)?; Ok(()) } };
+    get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("thickness", v)?; Ok(()) }, ff: None, dart: None };
 // Not Flutter's `width`: the agent's project.json may hold the stored props, whose `width` (unused by the dividers) is
 // another field. The stored format 2 (end of phase 4) can give it Flutter's name.
 pub(super) const WIDTH: PropSpec = PropSpec { name: "lineWidth", label: "Width", ty: PropType::Number, optional: true, help: "null for none", binding: None, fields: &["form.line_width"],
-    get: |p| json!(p.form().line_width), set: |p, v| { p.form_mut().line_width = from("lineWidth", v)?; Ok(()) } };
+    get: |p| json!(p.form().line_width), set: |p, v| { p.form_mut().line_width = from("lineWidth", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const INDENT: PropSpec = PropSpec { name: "indent", label: "Indent", ty: PropType::Number, optional: true, help: "space before the line; null for none", binding: None, fields: &["form.indent"],
-    get: |p| json!(p.form().indent), set: |p, v| { p.form_mut().indent = from("indent", v)?; Ok(()) } };
+    get: |p| json!(p.form().indent), set: |p, v| { p.form_mut().indent = from("indent", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const END_INDENT: PropSpec = PropSpec { name: "endIndent", label: "End-Indent", ty: PropType::Number, optional: true, help: "space after the line; null for none", binding: None, fields: &["form.end_indent"],
-    get: |p| json!(p.form().end_indent), set: |p, v| { p.form_mut().end_indent = from("endIndent", v)?; Ok(()) } };
+    get: |p| json!(p.form().end_indent), set: |p, v| { p.form_mut().end_indent = from("endIndent", v)?; Ok(()) }, ff: None, dart: None };
 
 /// The original's Line Style (FFDividerLineStyle: SOLID, DASHED, DOTTED, DASHDOTTED): the panel's label, the
 /// styled_divider package's DividerLineStyle (what DividerCodeGen writes for a line that isn't solid).
@@ -140,7 +140,7 @@ static PROPS: [PropSpec; 7] = [
     COLOR,
     LINE_STYLE_PROP,
     PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the space the divider takes; written only when it differs from thickness", binding: Some("height"), fields: &["height"],
-        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) } },
+        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "the SizedBox around the divider; null for the parent's width", ..WIDTH },
     INDENT,
     END_INDENT,

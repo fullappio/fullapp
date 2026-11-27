@@ -85,7 +85,7 @@ static PROPS: [PropSpec; 10] = [
     PropSpec { help: "the theme text style under every span; empty for Body Medium", ..THEME_STYLE },
     PropSpec { name: "fontFamily", label: "Font Family", ty: PropType::Text, optional: false,
         help: "empty keeps the theme style's (shown as the theme's Secondary Family), \"Primary Family\" or \"Secondary Family\" for the theme's, or a font's name", binding: None, fields: &["button.font_family"],
-        get: |p| json!(p.button().font_family), set: |p, v| { p.button_mut().font_family = from("fontFamily", v)?; Ok(()) } },
+        get: |p| json!(p.button().font_family), set: |p, v| { p.button_mut().font_family = from("fontFamily", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "100 to 900, 0 (shown as 400) keeps the theme style's", ..FONT_WEIGHT },
     PropSpec { help: "Font Weight 600", ..BOLD },
     PropSpec { help: "0 keeps the theme style's size", ..FONT_SIZE },
@@ -95,7 +95,7 @@ static PROPS: [PropSpec; 10] = [
     LETTER_SPACING,
     TEXT_ALIGN,
     PropSpec { name: "maxLines", label: "Max Lines", ty: PropType::Integer, optional: false, help: "0 for no limit", binding: Some("max_lines"), fields: &["max_lines"],
-        get: |p| json!(p.max_lines()), set: |p, v| { *p.max_lines_mut() = from("maxLines", v)?; Ok(()) } },
+        get: |p| json!(p.max_lines()), set: |p, v| { *p.max_lines_mut() = from("maxLines", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 static SPAN_PROPS: [PropSpec; 7] = [
