@@ -46,6 +46,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9ab}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_paginated_data_table_props(p: &mut crate::model::WidgetProps) {
@@ -82,6 +90,14 @@ pub static HEADER: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &HEADER_SECTIONS,
     build: Some(build_header),
+    icon: super::WidgetIcon::new("material", '\u{e047}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
@@ -101,6 +117,14 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     panel: &DATA_TABLE_PANEL,
     sections: &[],
     build: Some(build_table),
+    icon: super::WidgetIcon::new("material", '\u{e047}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_data_table_props(p: &mut crate::model::WidgetProps) {

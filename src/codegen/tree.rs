@@ -18,7 +18,7 @@ pub fn focus_border_props_named(n: &Names, f: &crate::inspector::FocusBorder, bo
     if let Some(w) = f.width { side.push(format!("width: {}", crate::shaders::dart_double(w as f64))); }
     let mut out = Vec::new();
     if f.style.styled() {
-        let mut parts = vec![format!("side: BorderSide({})", side.join(", ")), format!("style: {}", f.style.dart(n))];
+        let mut parts = vec![format!("side: BorderSide({})", side.join(", ")), format!("style: {}.{}", n.dash_style, f.style.dash_name())];
         if let Some(l) = f.dash_length.filter(|_| f.style != crate::inspector::FocusBorderStyle::Dotted) { parts.push(format!("dashLength: {}", crate::shaders::dart_double(l as f64))); }
         if let Some(g) = f.dash_gap { parts.push(format!("dashGap: {}", crate::shaders::dart_double(g as f64))); }
         out.push(format!("{border}: {}({}),", n.styled_border, parts.join(", ")));

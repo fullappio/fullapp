@@ -34,6 +34,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e98e}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Flip on Tap"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

@@ -41,6 +41,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{e638}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_tab_bar_props(p: &mut crate::model::WidgetProps) {
@@ -77,6 +85,14 @@ pub static TAB: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &TAB_SECTIONS,
     build: None,
+    icon: super::WidgetIcon::new("material", '\u{e047}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_tab_props(p: &mut crate::model::WidgetProps) {

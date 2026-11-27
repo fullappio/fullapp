@@ -46,6 +46,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e917}'),
+    value: None,
+    triggers: &[crate::model::Trigger::OnPageSwipe],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::page_view::unwritten,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -472,6 +480,11 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let width = cx.dimension(p, "width", p.width_mode, p.width);
     let height = cx.dimension(p, "height", p.height_mode, p.height);
     compose::container(&mut cx.tree, ContainerSpec { width, height, child: Some(stack), ..Default::default() })
+}
+
+pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
+    (!n.props.page_view().show_indicator && setting.starts_with("pageView.indicatorOptions.") && setting != "pageView.indicatorOptions.hasIndicator")
+        .then_some("the page view has no indicator (hasIndicator off): its dots' settings aren't written")
 }
 
 #[cfg(test)]

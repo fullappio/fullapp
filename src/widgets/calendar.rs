@@ -36,6 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f5fe}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::DateTime, initial: None, focus: false }),
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Fixed Weeks", "Show Navigation", "Show Outside Days", "Show Week Numbers", "Start week on Monday", "Week View"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

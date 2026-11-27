@@ -36,6 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f2ca}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Bypass Domain Restrictions", "Force Allow Horizontal Scrolling", "Force Allow Vertical Scrolling"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

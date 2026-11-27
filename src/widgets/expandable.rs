@@ -38,6 +38,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("widget-tree-icons", '\u{e800}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Tap Body to Expand", "Initially Expanded", "Has Icon"],
+    plain_half: &[],
+    plain_icon_titles: true,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

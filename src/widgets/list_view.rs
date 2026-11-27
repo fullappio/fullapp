@@ -40,6 +40,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(lower),
+    icon: super::WidgetIcon::new("material", '\u{f8b6}'),
+    value: None,
+    triggers: &[crate::model::Trigger::OnTap, crate::model::Trigger::OnDoubleTap, crate::model::Trigger::OnLongPress, crate::model::Trigger::OnReorder, crate::model::Trigger::OnScrolledToEnd, crate::model::Trigger::OnScrolledToStart, crate::model::Trigger::OnScrollDirectionChanged],
+    advanced: &super::list_view::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -134,7 +142,7 @@ static PROPS: [PropSpec; 20] = [
 
 /// The Additional Properties fields of a ListView and a GridView (key, label, type, default, options, how a value is
 /// written), drawn in their own sections.
-pub const ADVANCED: [crate::inspector::AdvancedField; 5] = [
+pub const ADVANCED: [super::AdvancedField; 5] = [
     ("scrollDirection", "Axis", VarType::String, "vertical", &["vertical", "horizontal"], "Axis"),
     ("reverse", "Reverse", VarType::Boolean, "false", &[], ""),
     ("shrinkWrap", "Shrink Wrap", VarType::Boolean, "true", &[], ""),

@@ -47,6 +47,9 @@ impl FocusBorderStyle {
     }
     /// isStyledBorderStyle (0x1fc764): dotted, dashed and dash-dotted.
     pub fn styled(self) -> bool { matches!(self, Self::Dotted | Self::Dashed | Self::DashDotted) }
+    pub fn dash_name(self) -> &'static str {
+        match self { Self::Dotted => "dotted", Self::Dashed => "dashed", Self::DashDotted => "dashDotted", _ => "solid" }
+    }
 }
 
 /// FFFocusBorder: everything starts unset, like the proto (the panel's switches only set fields).

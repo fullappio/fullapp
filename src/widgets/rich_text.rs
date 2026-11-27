@@ -35,6 +35,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9ae}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_rich_text_props(p: &mut crate::model::WidgetProps) {
@@ -69,6 +77,14 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     panel: &SPAN_PANEL,
     sections: &SPAN_SECTIONS,
     build: None,
+    icon: super::WidgetIcon::new("material", '\u{e59d}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_rich_text_span_props(p: &mut crate::model::WidgetProps) {

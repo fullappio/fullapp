@@ -2,6 +2,7 @@
 //! with arrows for the navigation between them. Follows the original's Storyboard V2 (StoryboardPageV2,
 //! StoryboardPageCard, StoryboardEdge, StoryboardMiniMap, StoryboardLegendV2; see MECHANICS.md).
 
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2};

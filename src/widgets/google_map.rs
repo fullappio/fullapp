@@ -17,6 +17,7 @@
 //! Decided 17/11: Marker Icon's Asset has a Marker Image row right after it (the project's image assets, drawn here by
 //! `rows`), exported as FullGoogleMap's markerImage (BitmapDescriptor.asset) with the project's assets (`media::sources`).
 
+use crate::bindings::BindingDart;
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{camel, dart_str, Gen};
@@ -43,6 +44,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f1ae}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Center Map on Marker Tap", "Map Takes Gesture Preference", "Show Compass", "Show Map Toolbar", "Show Traffic on Map", "Show User Location"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

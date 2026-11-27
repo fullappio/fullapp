@@ -40,6 +40,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &list_tile::PANEL,
     sections: &list_tile::LIST_TILE_SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e932}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_slidable_list_tile_props(p: &mut crate::model::WidgetProps) {
@@ -85,6 +93,14 @@ pub static ACTION: WidgetSpec = WidgetSpec {
     panel: &[],
     sections: &ACTION_SECTIONS,
     build: None,
+    icon: super::WidgetIcon::new("material", '\u{e385}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_slidable_action_widget_props(p: &mut crate::model::WidgetProps) {

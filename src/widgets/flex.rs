@@ -34,6 +34,14 @@ pub static ROW: WidgetSpec = WidgetSpec {
     panel: &ROW_PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e90e}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::flex::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::flex::unwritten,
 };
 
 fn new_row_props(p: &mut crate::model::WidgetProps) {
@@ -59,6 +67,14 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
     panel: &COLUMN_PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e90d}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::flex::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::flex::unwritten,
 };
 
 fn new_column_props(p: &mut crate::model::WidgetProps) {
@@ -84,6 +100,14 @@ pub static FLEX: WidgetSpec = WidgetSpec {
     panel: &FLEX_PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9f2}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::flex::FLEX_ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_flex_props(p: &mut crate::model::WidgetProps) {
@@ -427,6 +451,19 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     scroll
         .arg_if(crate::actions::scroll_targets(g.project).contains(&n.id.to_string()), "controller", || crate::codegen::scroll_controller(n.id))
         .child_line(c)
+}
+
+pub const FLEX_ADVANCED: &[super::AdvancedField] = &[("mainAxisSize", "Main Axis Size", crate::model::VarType::String, "max", &["min", "max"], "MainAxisSize")];
+
+pub const ADVANCED: &[super::AdvancedField] = &[
+    ("mainAxisSize", "Main Axis Size", crate::model::VarType::String, "max", &["min", "max"], "MainAxisSize"),
+    ("textDirection", "Text Direction", crate::model::VarType::String, "ltr", &["ltr", "rtl"], "TextDirection"),
+    ("verticalDirection", "Vertical Direction", crate::model::VarType::String, "down", &["down", "up"], "VerticalDirection"),
+];
+
+pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
+    (setting.ends_with(".primary") && !n.props.scroll().scrollable)
+        .then_some("the measured Column or Row doesn't scroll: primary is a scroll view's, FlutterFlow writes none")
 }
 
 #[cfg(test)]

@@ -36,6 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e968}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::image::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::image::unwritten,
 };
 
 fn new_image_props(p: &mut crate::model::WidgetProps) {
@@ -69,6 +77,14 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     panel: &CIRCLE_PANEL,
     sections: &[],
     build: Some(build_circle),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e965}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::image::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::image::unwritten,
 };
 
 fn new_circle_image_props(p: &mut crate::model::WidgetProps) {
@@ -1048,6 +1064,22 @@ pub fn build_circle(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout:
         b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "InkWell");
     }
     b
+}
+
+pub const ADVANCED: &[super::AdvancedField] = &[
+    ("filterQuality", "Filter Quality", crate::model::VarType::String, "medium", &["none", "low", "medium", "high"], "FilterQuality"),
+    ("gaplessPlayback", "Gapless Playback", crate::model::VarType::Boolean, "false", &[], ""),
+];
+
+pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
+    let p = &n.props;
+    if setting == "image.cacheFadeDuration" && (!p.form().cached || (p.spec.get("image_type").is_some_and(|t| t == "Asset") && !p.bindings.contains_key("image_path"))) {
+        return Some("the picture isn't a cached network picture (an asset, or cached off): FlutterFlow writes no fade");
+    }
+    if setting == "image.type" && !p.bindings.contains_key("image_path") && !crate::media::is_remote(p.image_path().trim()) {
+        return Some("the measured picture's path is one of the project's assets, not an address: as Network it has nothing to load");
+    }
+    None
 }
 
 #[cfg(test)]

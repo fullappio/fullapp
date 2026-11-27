@@ -488,6 +488,7 @@ impl ser::SerializeStructVariant for &mut Fp {
 
 #[cfg(test)]
 mod tests {
+    use crate::inspector::Fresh;
     use crate::model::{Action, ActionCall, ActionFlow, ColorRef, Kind, Node, Project, Trigger};
 
     thread_local! {

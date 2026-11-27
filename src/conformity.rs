@@ -567,41 +567,10 @@ fn after_first_generated(p: &Project, id: u64) -> bool {
 /// Why the setting `row` of the widget `n` can't show in FlutterFlow's code, by what the widget is: a setting read
 /// under a switch that is off there, or that another of its settings takes the place of.
 fn not_written_here(n: &Node, row: &str) -> Option<&'static str> {
-    let p = &n.props;
     let tail = row.split_once('.').map(|(_, t)| t).unwrap_or(row);
-    match n.kind {
-        // No border (inputBorderType none): every border is InputBorder.none, with no colour, width or corners.
-        Kind::TextField if p.text_field().border_type == "None" && ["textField.inputDecoration.border", "textField.inputDecoration.focusBorder",
-            "textField.inputDecoration.errorBorder", "textField.inputDecoration.focusedErrorBorder"].iter().any(|k| tail.starts_with(k)) =>
-            Some("the field has no border (inputBorderType none): FlutterFlow writes InputBorder.none, without colour, width or corners"),
-        // A password field's suffix is its eye icon: the clear icon and the trailing icon aren't written.
-        Kind::TextField if p.obscure() && p.password_toggle() && (tail.starts_with("textField.trailingIcon") || tail.starts_with("textField.showClearButton")) =>
-            Some("a password field: its suffix is the eye icon, FlutterFlow writes no clear or trailing icon"),
-        // The dots' settings of a page view without its indicator (hasIndicator off).
-        Kind::PageView if !p.page_view().show_indicator && tail.starts_with("pageView.indicatorOptions.") && tail != "pageView.indicatorOptions.hasIndicator" =>
-            Some("the page view has no indicator (hasIndicator off): its dots' settings aren't written"),
-        // A chart's settings of another chart type (a bar chart's line options).
-        Kind::Chart => {
-            let kind = p.spec.get("type").map(String::as_str).unwrap_or("Line");
-            let other = [("chart.lineChart.", "Line"), ("chart.barChart.", "Bar"), ("chart.pieChart.", "Pie")].iter()
-                .any(|(prefix, k)| tail.starts_with(prefix) && *k != kind);
-            other.then_some("the chart is of another type (chartType): this type's options aren't written")
-        }
-        // The fade of a cached network picture, for a picture that isn't one (an asset, cached off).
-        Kind::Image | Kind::CircleImage if tail == "image.cacheFadeDuration"
-            && (!p.form().cached || (p.spec.get("image_type").is_some_and(|t| t == "Asset") && !p.bindings.contains_key("image_path"))) =>
-            Some("the picture isn't a cached network picture (an asset, or cached off): FlutterFlow writes no fade"),
-        // A picture typed Network whose path is one of the project's assets: no address to load.
-        Kind::Image | Kind::CircleImage if tail == "image.type" && !p.bindings.contains_key("image_path") && !crate::media::is_remote(p.image_path().trim()) =>
-            Some("the measured picture's path is one of the project's assets, not an address: as Network it has nothing to load"),
-        // Primary is a scroll view's: a Column or a Row that doesn't scroll writes none.
-        Kind::Column | Kind::Row if tail.ends_with(".primary") && !p.scroll().scrollable =>
-            Some("the measured Column or Row doesn't scroll: primary is a scroll view's, FlutterFlow writes none"),
-        // A text bound to a variable: the typed text isn't written.
-        _ if (tail.ends_with(".title.textValue") || tail.ends_with(".text.textValue")) && p.bindings.contains_key("text") =>
-            Some("the text is bound to a variable: the typed one isn't written"),
-        _ => None,
-    }
+    if let Some(why) = crate::widgets::spec(n.kind).and_then(|s| (s.unwritten)(n, tail)) { return Some(why) }
+    ((tail.ends_with(".title.textValue") || tail.ends_with(".text.textValue")) && n.props.bindings.contains_key("text"))
+        .then_some("the text is bound to a variable: the typed one isn't written")
 }
 
 /// How one occurrence is changed.

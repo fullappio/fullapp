@@ -361,11 +361,6 @@ pub fn palette_summary(query: &str) -> String {
 }
 
 impl Kind {
-    /// Original FlutterFlow glyph together with its required font family.
-    pub fn icon(self) -> icon::WidgetIcon {
-        icon::for_kind(self)
-    }
-
     pub fn is_multi_child(self) -> bool {
         matches!(
             self,

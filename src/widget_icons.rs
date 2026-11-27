@@ -8,17 +8,22 @@ use crate::model::Kind;
 pub use crate::model::icon::*;
 use egui::{Align, Align2, Color32, FontFamily, FontId, Painter, Pos2, TextFormat};
 
-impl WidgetIcon {
-    pub fn font(self, size: f32) -> FontId {
+pub trait IconPaint {
+    fn font(self, size: f32) -> FontId;
+    fn paint(self, painter: &Painter, center: Pos2, size: f32, color: Color32);
+    fn text(self, label: &str, size: f32, color: Color32) -> egui::text::LayoutJob;
+}
+
+impl IconPaint for WidgetIcon {
+    fn font(self, size: f32) -> FontId {
         FontId::new(size, FontFamily::Name(self.family.into()))
     }
 
-    pub fn paint(self, painter: &Painter, center: Pos2, size: f32, color: Color32) {
+    fn paint(self, painter: &Painter, center: Pos2, size: f32, color: Color32) {
         painter.text(center, Align2::CENTER_CENTER, self.glyph, self.font(size), color);
     }
 
-    /// Keep the icon's font separate from the readable Inter label.
-    pub fn text(self, label: &str, size: f32, color: Color32) -> egui::text::LayoutJob {
+    fn text(self, label: &str, size: f32, color: Color32) -> egui::text::LayoutJob {
         let mut job = egui::text::LayoutJob::default();
         job.append(&self.glyph.to_string(), 0.0, TextFormat {
             font_id: self.font(size), color, valign: Align::Center, ..Default::default()
@@ -64,7 +69,7 @@ mod tests {
                     // original draws ▤ in its tree and panel head (right/00-explorer.png).
                     if name == "ListTile" { continue; }
                     let kind: Kind = serde_json::from_value(serde_json::Value::String(name.clone())).unwrap();
-                    let icon = for_kind(kind);
+                    let icon = kind.icon();
                     assert_eq!(icon.glyph as u64, expected["codepoint"].as_u64().unwrap(), "{name}");
                     assert_eq!(icon.family, expected["family"].as_str().unwrap(), "{name}");
                     assert!(fonts.has_glyph(&icon.font(24.0), icon.glyph), "Missing original glyph: {name}");

@@ -1,5 +1,7 @@
 //! Left side: the icon rail and the panel it opens (palette, pages and tree, theme, data...).
 
+use crate::inspector::Fresh;
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::model::*;
 use crate::render::{icon_glyph, ICON_NAMES};

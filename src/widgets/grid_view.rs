@@ -13,6 +13,7 @@
 //! The code writes scrollDirection, shrinkWrap, primary and physics itself (`scroll_arguments`), and
 //! `inspector::apply_advanced` doesn't add again a field the GridView wrote (`writes_field`): each is written once.
 
+use crate::bindings::BindingDart;
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{scroll_controller, Gen};
@@ -39,6 +40,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e90b}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &super::list_view::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

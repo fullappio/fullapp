@@ -3099,15 +3099,16 @@ fn flow(pos: Pos, trigger: &str, actions: Vec<Expr>) -> Expr {
 /// The trigger a callback argument stands for on a widget of `kind` (`Toggle`: a toggle's onChanged, its two
 /// triggers).
 fn callback_trigger(kind: Kind, name: &str) -> Option<&'static str> {
-    let toggles = matches!(kind, Kind::Switch | Kind::Checkbox | Kind::SwitchListTile | Kind::CheckboxListTile);
-    let selects = matches!(kind, Kind::DropDown | Kind::Slider | Kind::ChoiceChips | Kind::RadioButton | Kind::RatingBar);
+    let declared = crate::widgets::spec(kind).map_or(crate::widgets::TAPS, |s| s.triggers);
+    let toggles = declared.contains(&crate::model::Trigger::OnToggledOn);
+    let selects = declared.contains(&crate::model::Trigger::OnSelected);
     Some(match name {
         "onTap" | "onPressed" if !toggles && !selects => "OnTap",
         "onLongPress" if !toggles => "OnLongPress",
         "onDoubleTap" if !toggles => "OnDoubleTap",
         "onChanged" if toggles => "Toggle",
         "onChanged" | "onSelected" if selects => "OnSelected",
-        "onChanged" if matches!(kind, Kind::TextField | Kind::PinCode) => "OnChanged",
+        "onChanged" if declared.contains(&crate::model::Trigger::OnChanged) => "OnChanged",
         // The day chosen: the Calendar's On Date Changed (crate::widgets::calendar).
         "onChanged" | "onDaySelected" if kind == Kind::Calendar => "OnChanged",
         "onSubmitted" | "onFieldSubmitted" if kind == Kind::TextField => "OnSubmit",

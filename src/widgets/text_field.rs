@@ -39,6 +39,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("textfield-icons", '\u{e819}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::String, initial: Some(super::empty_value), focus: true }),
+    triggers: &[crate::model::Trigger::OnChanged, crate::model::Trigger::OnSubmit, crate::model::Trigger::OnFocusChange],
+    advanced: super::text_field::ADVANCED,
+    bound_switches: &["Filled", "Hint Text", "Read Only"],
+    plain_half: &[],
+    plain_icon_titles: true,
+    unwritten: super::text_field::unwritten,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -997,7 +1005,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
 /// The Additional Properties of a TextField (key, label, type, default, options "value|Label", prefix: a Dart type,
 /// "" for the value as it is, "list" for a list, "special" for `special_argument`), in the panel's order
 /// (crate::inspector::advanced_fields).
-pub(crate) const ADVANCED: &[crate::inspector::AdvancedField] = {
+pub(crate) const ADVANCED: &[super::AdvancedField] = {
     use VarType::*;
     &[
         ("enabled","Enabled",Boolean,"true", &[],""),
@@ -1082,6 +1090,18 @@ pub(crate) fn insert_advanced(code: &str, id: u64, arguments: &str) -> String {
         Some(open) => crate::inspector::insert_at_close(code, open, arguments),
         None => code.into(),
     }
+}
+
+pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
+    let p = &n.props;
+    let borders = ["textField.inputDecoration.border", "textField.inputDecoration.focusBorder", "textField.inputDecoration.errorBorder", "textField.inputDecoration.focusedErrorBorder"];
+    if p.text_field().border_type == "None" && borders.iter().any(|k| setting.starts_with(k)) {
+        return Some("the field has no border (inputBorderType none): FlutterFlow writes InputBorder.none, without colour, width or corners");
+    }
+    if p.obscure() && p.password_toggle() && (setting.starts_with("textField.trailingIcon") || setting.starts_with("textField.showClearButton")) {
+        return Some("a password field: its suffix is the eye icon, FlutterFlow writes no clear or trailing icon");
+    }
+    None
 }
 
 #[cfg(test)]

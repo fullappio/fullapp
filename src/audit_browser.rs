@@ -2,6 +2,7 @@
 //! Browser controls dispatch pointer/keyboard events into FlowApp::draw_ui.
 //! PNGs come from the production meshes; no HTML imitation of the editor runs.
 
+use crate::inspector::Fresh;
 use crate::{app::{Editing, FlowApp, LeftTab}, audit::rasterize};
 use egui::{ColorImage, Context, Event, Key, Modifiers, Pos2, TextureId};
 use serde_json::{json, Value};

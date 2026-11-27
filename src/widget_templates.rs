@@ -2,6 +2,7 @@
 //! Template", "Save this widget block as a template that you can reuse across projects."). The
 //! blocks are kept beside the projects folder, so every project's Templates tab lists them.
 
+use crate::inspector::Fresh;
 use crate::model::Node;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

@@ -33,6 +33,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e9e6}'),
+    value: None,
+    triggers: &[crate::model::Trigger::OnTap, crate::model::Trigger::OnDoubleTap, crate::model::Trigger::OnLongPress, crate::model::Trigger::OnAccept, crate::model::Trigger::OnDragEnter, crate::model::Trigger::OnDragExit],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

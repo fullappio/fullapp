@@ -48,6 +48,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
         super::panel::Section::Titled("Y Axis Properties", "folded y axis title labels", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Y Axis Properties")))]),
     ],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e97a}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Prevent overshooting", "Show Grid"],
+    plain_half: &["x_interval", "x_reserved", "y_interval", "y_reserved"],
+    plain_icon_titles: false,
+    unwritten: super::chart::unwritten,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -1420,6 +1428,13 @@ fn axis_values(min: f64, max: f64, interval: f64, included: bool) -> Vec<f64> {
         out.push(max);
     }
     out
+}
+
+pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
+    let kind = n.props.spec.get("type").map(String::as_str).unwrap_or("Line");
+    let other = [("chart.lineChart.", "Line"), ("chart.barChart.", "Bar"), ("chart.pieChart.", "Pie")].iter()
+        .any(|(prefix, k)| setting.starts_with(prefix) && *k != kind);
+    other.then_some("the chart is of another type (chartType): this type's options aren't written")
 }
 
 #[cfg(test)]

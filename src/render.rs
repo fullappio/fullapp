@@ -603,6 +603,7 @@ impl<'a> Renderer<'a> {
 
 #[cfg(test)]
 mod component_parameter_tests {
+    use crate::bindings::BindingDart;
     use super::*;
     use crate::bindings::{Binding, Source};
 

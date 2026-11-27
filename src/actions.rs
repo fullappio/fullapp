@@ -3,13 +3,18 @@
 //! Action names and categories follow the original's action types (FF*Action messages and their
 //! labels found in the program, see MECHANICS.md).
 
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::model::*;
 use crate::render::Runtime;
 use egui::{pos2, vec2, Color32, RichText, Sense, Stroke, Ui};
 
-impl crate::model::Action {
-    pub fn title(&self) -> &'static str {
+pub trait ActionTitle {
+    fn title(&self) -> &'static str;
+}
+
+impl ActionTitle for crate::model::Action {
+    fn title(&self) -> &'static str {
         match self {
             crate::model::Action::NavigateTo { .. } => "Navigate To",
             crate::model::Action::NavigateBack => "Navigate Back",

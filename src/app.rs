@@ -1,5 +1,7 @@
 //! The editor application: dashboard, builder, preview and their shared state.
 
+use crate::inspector::Fresh;
+use crate::actions::ActionTitle;
 use crate::model::*;
 use crate::render::Runtime;
 use crate::screen::DEVICES;

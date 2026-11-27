@@ -28,6 +28,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{f44f}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::Boolean, initial: Some(super::checked_value), focus: false }),
+    triggers: &[crate::model::Trigger::OnToggledOn, crate::model::Trigger::OnToggledOff],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_switch_props(p: &mut crate::model::WidgetProps) {
@@ -54,6 +62,14 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     panel: &TILE_PANEL,
     sections: &list_tile::SECTIONS,
     build: Some(tile_build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e99a}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::Boolean, initial: Some(super::checked_value), focus: false }),
+    triggers: &[crate::model::Trigger::OnToggledOn, crate::model::Trigger::OnToggledOff],
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_switch_list_tile_props(p: &mut crate::model::WidgetProps) {

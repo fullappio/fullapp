@@ -33,6 +33,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &SECTIONS,
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e98a}'),
+    value: Some(super::WidgetValue { ty: crate::model::VarType::String, initial: Some(super::empty_value), focus: true }),
+    triggers: &[crate::model::Trigger::OnChanged, crate::model::Trigger::OnCompleted],
+    advanced: &[],
+    bound_switches: &["Obscure Text", "Haptic Feedback", "Blink When Obscuring", "Enable Active Fill", "Read Only"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

@@ -10,6 +10,7 @@
 //! variable lives (`condition_dart`; every one was written `<name>`, a page state variable or an
 //! environment value included, and the Dart didn't compile then).
 
+use crate::bindings::BindingDart;
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, set_spec_lines, spec_lines, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::{MUTED, TEXT};
@@ -44,6 +45,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e98c}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

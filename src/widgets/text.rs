@@ -44,6 +44,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
     build: Some(build),
+    icon: super::WidgetIcon::new("flutterflow-icons", '\u{e935}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: super::text::ADVANCED,
+    bound_switches: &[],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -347,6 +355,8 @@ pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
     }
     if extra.is_empty() { style(p.style()) } else { format!("{}.override({})", style(p.style()), extra.join(", ")) }
 }
+
+pub const ADVANCED: &[super::AdvancedField] = &[("overflow", "Text Overflow", crate::model::VarType::String, "clip", &["clip", "ellipsis", "fade", "visible"], "TextOverflow")];
 
 #[cfg(test)]
 mod tests {

@@ -38,6 +38,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[super::panel::Section::Titled("Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])],
     build: Some(build),
+    icon: super::WidgetIcon::new("material", '\u{ebe7}'),
+    value: None,
+    triggers: super::TAPS,
+    advanced: &[],
+    bound_switches: &["Hide Flags"],
+    plain_half: &[],
+    plain_icon_titles: false,
+    unwritten: super::always_written,
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

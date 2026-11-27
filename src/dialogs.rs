@@ -1,5 +1,6 @@
 //! Dashboard, dialogs, the code viewer and the command palette.
 
+use crate::widget_icons::IconPaint;
 use crate::app::*;
 use crate::model::*;
 use crate::render::Runtime;

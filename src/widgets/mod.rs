@@ -224,6 +224,48 @@ pub struct WidgetSpec {
     /// to `code()`: `None` for a kind only its parent builds (a RichText's spans, a TabBar's tabs, a SlidableListTile's
     /// actions), a `SizedBox.shrink` on its own.
     pub build: Option<crate::layout::BuildFn>,
+    pub icon: WidgetIcon,
+    pub value: Option<WidgetValue>,
+    pub triggers: &'static [Trigger],
+    pub advanced: &'static [AdvancedField],
+    pub bound_switches: &'static [&'static str],
+    pub plain_half: &'static [&'static str],
+    pub plain_icon_titles: bool,
+    pub unwritten: fn(&Node, &str) -> Option<&'static str>,
+}
+
+pub use crate::model::icon::WidgetIcon;
+use crate::model::{Trigger, VarType};
+
+pub type AdvancedField = (&'static str, &'static str, VarType, &'static str, &'static [&'static str], &'static str);
+
+#[derive(Clone, Copy)]
+pub struct WidgetValue {
+    pub ty: VarType,
+    pub initial: Option<fn(&Node) -> String>,
+    pub focus: bool,
+}
+
+pub const TAPS: &[Trigger] = &[Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress];
+
+pub fn empty_value(_: &Node) -> String {
+    "''".into()
+}
+
+pub fn checked_value(n: &Node) -> String {
+    n.props.checked().to_string()
+}
+
+pub fn number_value(n: &Node) -> String {
+    n.props.value().to_string()
+}
+
+pub fn always_written(_: &Node, _: &str) -> Option<&'static str> {
+    None
+}
+
+pub fn value(kind: Kind) -> Option<WidgetValue> {
+    spec(kind).and_then(|s| s.value)
 }
 
 /// Every widget in the registry.
@@ -297,6 +339,10 @@ impl Node {
 impl Kind {
     pub fn label(self) -> &'static str {
         spec(self).map_or("Widget", |s| s.label)
+    }
+
+    pub fn icon(self) -> WidgetIcon {
+        spec(self).map_or(crate::model::icon::PLACEHOLDER, |s| s.icon)
     }
 }
 
