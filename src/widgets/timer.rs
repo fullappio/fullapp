@@ -124,7 +124,10 @@ fn text_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
-    let mut c = Call::new(g.names.timer).one_line()
+    // On Timer End (FlutterFlow's ON_TIMER_END): its flow when the countdown reaches zero, written after the values.
+    let ends = n.flows.iter().any(|f| f.trigger == crate::model::Trigger::OnCompleted);
+    let c = Call::new(g.names.timer);
+    let mut c = (if ends { c } else { c.one_line() })
         .arg("initialTime", crate::bindings::dart_value(g.project, p, "initial_time").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| ((p.value() * 1000.0).round() as i64).to_string()))
         .arg("style", g.text_style_code(p, if p.style().is_empty() { "Headline Small" } else { p.style() }))
         .arg("countUp", f.count_up.to_string())
@@ -133,6 +136,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         // The Timer actions' controller (actions::controller_fields).
         .arg("controller", format!("_timerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
+    if ends {
+        let body = g.callback_body(n, &[crate::model::Trigger::OnCompleted], "");
+        c = c.arg_callback("onEnded", "() async {".into(), body.lines().map(String::from).collect());
+    }
     c
 }
 

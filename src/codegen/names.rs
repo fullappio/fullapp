@@ -668,6 +668,9 @@ const TAKEN_CLASS_NAMES: &[&str] = &[
     "ThemeData", "ThemeMode", "Velocity", "Provider", "Consumer", "Selector",
     // Named in PLAN_CODE_PROPRE.md's decision: too close to Flutter's own (DrawerHeader…) to be a clear class name.
     "Header", "Footer",
+    // The packages' classes the exported code calls (Share Action's `Share.share`: DreamBrush's « share » component
+    // hid it, and its own `Share.share` didn't compile).
+    "Share", "SharePlus", "TextSearch", "TextSearchItem", "GoogleFonts", "Lottie", "Timestamp", "DateFormat", "NumberFormat",
 ];
 
 pub fn snake(name: &str) -> String {

@@ -270,7 +270,7 @@ mod kinds;
 /// app events, the custom functions and the authentication are read before, by `ff_import_data`; a block it didn't
 /// make is made here).
 pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Keys) -> Outcome {
-    let (targets, blocks, conditions, generated, outcome) = {
+    let (targets, blocks, conditions, generated, builders, outcome) = {
         let mut reader = Reader::new(files, keys, project);
         let generated = reader.generators_kept();
         let mut blocks = reader.action_blocks();
@@ -278,8 +278,13 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
         // The blocks made for custom actions' callbacks while the triggers were read.
         blocks.append(&mut reader.blocks);
         let conditions = reader.conditions();
-        (targets, blocks, conditions, generated, std::mem::take(&mut reader.outcome))
+        let builders = reader.builder_values();
+        (targets, blocks, conditions, generated, builders, std::mem::take(&mut reader.outcome))
     };
+    // The Widget Builders' values the tree's reader kept as the archive had them, now bound.
+    for (id, param, value) in builders {
+        if let Some(n) = node_mut(project, id) { n.props.custom_args_mut().insert(param, value); }
+    }
     // The lists generated from what the tree's reader couldn't say: their value, else their items unbound.
     for (id, list) in generated {
         let Some(n) = node_mut(project, id) else { continue };
@@ -321,6 +326,9 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
             None => project.action_blocks.push(block),
         }
     }
+    // The Action parameters of each component (a Widget Builder's component may take a callback of its custom widget).
+    let action_params: HashMap<u64, Vec<String>> = project.components.iter()
+        .map(|c| (c.id, c.root.inspector.component_parameters.iter().filter(|v| v.ty == VarType::Action).map(|v| v.name.clone()).collect())).collect();
     for (target, actions) in targets {
         match target {
             Target::PageLoad(id) => if let Some(p) = project.pages.iter_mut().find(|p| p.id == id) { p.on_load.extend(actions) },
@@ -338,6 +346,16 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
                         if n.kind == Kind::ComponentRef {
                             n.inspector.component_arguments.insert(name, Input::literal(VarType::Action, trigger.label()));
                         } else {
+                            // An Action parameter of the component a Widget Builder of this custom widget builds (GemLuxe's
+                            // DetailComponent's updateAction): the builder runs this callback (`custom_widget::code`).
+                            let builders: Vec<(String, String)> = n.props.custom_args().iter().filter(|(_, v)| v.starts_with("{{builder:")).map(|(k, v)| (k.clone(), v.clone())).collect();
+                            for (param, value) in builders {
+                                let Some(mut spec) = value.strip_prefix("{{builder:").and_then(|v| v.strip_suffix("}}")).and_then(|j| serde_json::from_str::<Value>(j).ok()) else { continue };
+                                let takes = spec.get("component").and_then(Value::as_u64).and_then(|c| action_params.get(&c)).is_some_and(|names| names.contains(&name));
+                                let Some(args) = spec.get_mut("args").and_then(Value::as_object_mut).filter(|a| takes && !a.contains_key(&name)) else { continue };
+                                args.insert(name.clone(), Value::String(format!("{{{{callback:{}}}}}", trigger.label())));
+                                n.props.custom_args_mut().insert(param, format!("{{{{builder:{spec}}}}}"));
+                            }
                             n.props.custom_args_mut().insert(name, trigger.label().to_string());
                         }
                         trigger
@@ -359,6 +377,11 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
     }
     let mut outcome = outcome;
     declare_updated_state(project, &mut outcome);
+    // The components whose state a page or another component reads (`Reader::child_state`): registered by their State.
+    let read = crate::variable_sources::components_read_ids(project);
+    for c in project.components.iter_mut().filter(|c| read.contains(&c.id)) {
+        c.root.props.spec.insert(crate::variable_sources::STATE_READ_OUTSIDE.into(), "1".into());
+    }
     outcome
 }
 
@@ -428,6 +451,14 @@ fn declare_updated_state(project: &mut Project, outcome: &mut Outcome) {
 }
 
 /// A widget anywhere in the project, to change it.
+/// The component (its key) whose state declares the field `key` (`component/id-<key>.yaml`'s classModel.stateFields).
+pub(crate) fn declaring_component(files: &BTreeMap<String, String>, key: &str) -> Option<String> {
+    files.iter().filter(|(path, text)| path.starts_with("component/id-") && path.ends_with(".yaml") && path.matches('/').count() == 1 && text.contains(key))
+        .find(|(_, text)| crate::yaml_edit::to_json(text).ok().and_then(|v| at(&v, "classModel.stateFields").and_then(Value::as_array).cloned())
+            .is_some_and(|fields| fields.iter().any(|f| text_of(f, "parameter.identifier.key").as_deref() == Some(key))))
+        .map(|(path, _)| path.trim_start_matches("component/id-").trim_end_matches(".yaml").to_string())
+}
+
 fn node_mut(project: &mut Project, id: u64) -> Option<&mut Node> {
     if let Some(page) = project.pages.iter().position(|p| p.find_any(id).is_some()) { return project.pages[page].find_any_mut(id); }
     project.components.iter_mut().find_map(|c| c.root.find_mut(id))
@@ -638,6 +669,40 @@ impl<'a> Reader<'a> {
                     if key.starts_with(RAW_CONDITION) { out.insert((id, key), shown_condition(&v)); }
                 }
             }
+        }
+        out
+    }
+
+    /// The values given to the components a Widget Builder builds that the tree's reader kept as the archive had them
+    /// (`ff_import::Reader::widget_builder`'s `raw`: an API response of a widget around the custom widget, a value with
+    /// operations): bound, each builder written again (GemLuxe's SliverAppBarCustom gave its ImageComponent and
+    /// DetailComponent none of the page's API response). One this reader can't bind is left to its default.
+    fn builder_values(&mut self) -> Vec<(u64, String, String)> {
+        let mut found = vec![];
+        let roots = self.project.pages.iter().flat_map(|p| std::iter::once(&p.root).chain(p.slots()).map(|r| (Owner::Page(p.id), r)).collect::<Vec<_>>())
+            .chain(self.project.components.iter().map(|c| (Owner::Component(c.id), &c.root)));
+        for (owner, root) in roots {
+            root.walk(&mut |n| for (param, value) in n.props.custom_args() {
+                if value.starts_with("{{builder:") && value.contains("\"raw\":") { found.push((owner, n.id, param.clone(), value.clone())); }
+            });
+        }
+        let mut out = vec![];
+        for (owner, id, param, value) in found {
+            let Some(mut spec) = value.strip_prefix("{{builder:").and_then(|v| v.strip_suffix("}}")).and_then(|j| serde_json::from_str::<Value>(j).ok()) else { continue };
+            let raw = spec.as_object_mut().and_then(|o| o.remove("raw")).and_then(|r| r.as_object().cloned()).unwrap_or_default();
+            self.at = format!("a value given to the component a Widget Builder of widget {id} builds");
+            for (name, r) in raw {
+                let ty = r.get("ty").and_then(|t| serde_json::from_value::<VarType>(t.clone()).ok());
+                let Some(var) = r.get("var").cloned() else { continue };
+                match self.bound(&serde_json::json!({ "variable": var }), owner, ty) {
+                    Some(b) => { if let Some(args) = spec.get_mut("args").and_then(Value::as_object_mut) { args.insert(name, Value::String(crate::bindings::bound_value(&b))); } }
+                    None => {
+                        self.outcome.values_unread += 1;
+                        self.note(format!("a value from {} given to a Widget Builder's component couldn't be read", text_of(&var, "source").unwrap_or_default()));
+                    }
+                }
+            }
+            out.push((id, param, format!("{{{{builder:{spec}}}}}")));
         }
         out
     }
@@ -1586,9 +1651,39 @@ impl<'a> Reader<'a> {
         Some(b)
     }
 
+    /// A field of the state of a component this page or component holds (`componentNodePath`'s last component, a
+    /// component's own key, else the component declaring that field): read from that component's State, as
+    /// FlutterFlow reads its child's model (SmartPickers' phonePicker, Legacy's toggle, Stylla's selectedAddress).
+    fn child_state(&self, var: &Value, owner: Owner) -> Option<Binding> {
+        if text_of(var, "baseVariable.localState.stateVariableType").as_deref() != Some("WIDGET_CLASS_STATE") { return None; }
+        let field_key = text_of(var, "baseVariable.localState.fieldIdentifier.key").unwrap_or_default();
+        let named = text_of(var, "baseVariable.localState.fieldIdentifier.name");
+        let path = var.pointer("/componentNodePath/keyPath").and_then(Value::as_array).and_then(|a| a.last()).and_then(|k| text_of(k, "key"));
+        let own = named.as_deref().is_some_and(|n| self.declared_state(owner, n));
+        let component_key = path.clone()
+            .or_else(|| text_of(var, "nodeKeyRef.key").filter(|k| self.keys.components.contains_key(k)))
+            .or_else(|| if own || field_key.is_empty() { None } else { declaring_component(self.files, &field_key) })?;
+        // A component of a library the template doesn't have (Legacy's toggle-button): its state isn't there, null.
+        let code = match self.keys.components.get(&component_key).copied() {
+            Some(component) => {
+                if owner == Owner::Component(component) || (own && path.is_none()) { return None; }
+                let name = self.keys.state.get(&field_key).cloned().filter(|n| self.project.component(component).is_some_and(|c| c.root.inspector.component_state.iter().any(|v| v.name == *n)))
+                    .or(named)?;
+                crate::variable_sources::component_state_dart(component, &name)
+            }
+            None if path.is_some() => "null".to_string(),
+            None => return None,
+        };
+        let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+        b.args.insert("expression".into(), Input::literal(VarType::String, code));
+        b.ty = Some(VarType::Json);
+        Some(b)
+    }
+
     /// A variable the project's sources have as it is (no operation on it).
     fn source(&self, var: &Value, owner: Owner) -> Option<Binding> {
         let mut b = match text_of(var, "source")?.as_str() {
+            "LOCAL_STATE" if self.child_state(var, owner).is_some() => self.child_state(var, owner)?,
             "LOCAL_STATE" => {
                 let key = text_of(var, "baseVariable.localState.fieldIdentifier.key").unwrap_or_default();
                 // The name the reference keeps when its page or component (or the app) has that field: a key is the

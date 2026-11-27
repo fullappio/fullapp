@@ -314,6 +314,9 @@ fn span_style(g: &Gen, sp: &WidgetProps) -> String {
         extra.push("fontWeight: FontWeight.w700".into());
     } else if b.font_weight != 0 && b.font_weight != 400 {
         extra.push(format!("fontWeight: FontWeight.w{}", b.font_weight));
+    } else if sp.spec.contains_key("weight_regular") {
+        // A regular weight written on the span (an import's w400).
+        extra.push("fontWeight: FontWeight.w400".into());
     }
     if b.letter_spacing != 0.0 || sp.bindings.contains_key("letter_spacing") {
         extra.push(format!("letterSpacing: {:.1}", g.number(sp, "letter_spacing", b.letter_spacing)));
@@ -457,7 +460,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let text = crate::render::resolve_text(cx.project, cx.rt, sp.text());
         let mut span = span_in(cx, sp, sp.style(), text, NOTHING);
         // `fontWeight: FontWeight.w700` for a bold span, else its theme style's.
-        span.font_weight = if sp.bold() { 700 } else if cx.project.theme.style(sp.style()).bold { 600 } else { 400 };
+        span.font_weight = if sp.bold() { 700 } else if sp.button().font_weight != 0 && sp.button().font_weight != 400 { sp.button().font_weight }
+            else if sp.spec.contains_key("weight_regular") { 400 } else if cx.project.theme.style(sp.style()).bold { 600 } else { 400 };
         span.gradient = None;
         span.letter_spacing = span.letter_spacing.or(parent_letter_spacing);
         span.height = span.height.or(parent_height);

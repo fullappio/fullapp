@@ -824,6 +824,11 @@ impl Reader<'_> {
             key
         };
         let mut code = match text_of(v, "source")?.as_str() {
+            // A field of a component's state read from outside it (`child_state`).
+            "LOCAL_STATE" if self.child_state(v, owner).is_some() => {
+                let name = self.local_name(v).unwrap_or_else(|| "state".into());
+                arg(args, &format!("{name}_state"), self.child_state(v, owner)?)
+            }
             "LOCAL_STATE" => {
                 let name = self.local_name(v)?;
                 let b = match self.state_kind(v).as_deref() {
@@ -1000,7 +1005,43 @@ impl Reader<'_> {
         let declared = owner.and_then(|o| self.parameter_keys.get(&o));
         Some(declared.and_then(|d| d.get(&key).cloned())
             .or_else(|| declared.and_then(|d| d.values().find(|(n, _)| *n == name).cloned()))
+            .or_else(|| self.page_parameter_name(var, &key).map(|n| (n, VarType::String)))
             .unwrap_or((name, VarType::String)))
+    }
+
+    /// A field of the state of a component held by the page or component reading it (`componentNodePath`, or a
+    /// component's own key): read from that component's State
+    /// (crate::variable_sources::component_state_dart), as FlutterFlow reads its child's model (SmartPickers'
+    /// phonePicker, Stylla's selectepayment given to ConfirmComponent).
+    fn child_state(&self, var: &Value, owner: Option<u64>) -> Option<Binding> {
+        if self.state_kind(var).as_deref() != Some("WIDGET_CLASS_STATE") { return None; }
+        let key = text_of(var, "baseVariable.localState.fieldIdentifier.key").unwrap_or_default();
+        let path = var.pointer("/componentNodePath/keyPath").and_then(Value::as_array).and_then(|a| a.last()).and_then(|k| text_of(k, "key"));
+        let _ = key;
+        let from_path = path.is_some();
+        let component_key = path.or_else(|| text_of(var, "nodeKeyRef.key").filter(|k| self.components.contains_key(k)))?;
+        // A component of a library the template doesn't have: its state isn't there, null.
+        let code = match self.components.get(&component_key).copied() {
+            Some(component) if owner == Some(component) => return None,
+            Some(component) => crate::variable_sources::component_state_dart(component, &self.local_name(var)?),
+            None if from_path => "null".to_string(),
+            None => return None,
+        };
+        let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+        b.args.insert("expression".into(), Input::literal(VarType::String, code));
+        b.ty = Some(VarType::Json);
+        Some(b)
+    }
+
+    /// A page's parameter by its key (`page/id-<nodeKeyRef>.yaml`'s params): a reference keeps the name the parameter
+    /// had when it was made (GemLuxe's AddReviewPage reads « orderDetail », renamed « productDetail » since;
+    /// ElectroStock's Sales « selectedProduct », now « firestoreId »), FlutterFlow follows the key.
+    fn page_parameter_name(&self, var: &Value, key: &str) -> Option<String> {
+        if key.is_empty() { return None; }
+        let scope = text_of(var, "nodeKeyRef.key")?;
+        let meta = yaml(self.files, &format!("page/id-{scope}.yaml"))?;
+        let params = meta.get("params")?.as_object()?;
+        params.iter().find(|(k, p)| text_of(p, "identifier.key").unwrap_or_else(|| (*k).clone()) == key).and_then(|(_, p)| text_of(p, "identifier.name"))
     }
 
     /// An asset path of the original ("projects/<id>/assets/<key>/logo.png") as a file on this
@@ -1072,6 +1113,9 @@ impl Reader<'_> {
             .and_then(|p| p.pointer("/dataType/nestedParams").and_then(Value::as_array).cloned()).unwrap_or_default().iter()
             .filter_map(|p| text_of(p, "identifier.name")).collect();
         let mut args = serde_json::Map::new();
+        // The values this reader can't bind (an API response of a widget around it, a value with operations): kept as
+        // the archive has them for the actions' reader (`ff_import_actions::Reader::builder_values`).
+        let mut raw = serde_json::Map::new();
         for pass in b.pointer("/passedParameters/parameterPasses").and_then(Value::as_object).cloned().unwrap_or_default().values() {
             let key = text_of(pass, "paramIdentifier.key").unwrap_or_default();
             let Some((name, ty)) = self.parameter_keys.get(&component).and_then(|d| d.get(&key)).cloned()
@@ -1079,12 +1123,17 @@ impl Reader<'_> {
             let value = match pass.get("variable") {
                 Some(v) if text_of(v, "source").as_deref() == Some("WIDGET_BUILDER_PARAMETER") && v.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty())) =>
                     text_of(v, "baseVariable.widgetBuilderParameter.paramIdentifier.name").map(|p| format!("{{{{builderparam:{p}}}}}")),
-                Some(v) => self.passed_variable(v, owner, ty).map(|i| i.variable.map(|b| crate::bindings::bound_value(&b)).unwrap_or(i.value)),
+                Some(v) => match self.passed_variable(v, owner, ty).and_then(|i| i.variable) {
+                    Some(b) => Some(crate::bindings::bound_value(&b)),
+                    None => { raw.insert(name.clone(), serde_json::json!({ "ty": ty, "var": v })); None }
+                },
                 None => text_of(pass, "inputValue.serializedValue"),
             };
             if let Some(value) = value { args.insert(name, Value::String(value)); }
         }
-        Some(format!("{{{{builder:{}}}}}", serde_json::json!({"component": component, "params": nested, "args": args})))
+        let mut spec = serde_json::json!({"component": component, "params": nested, "args": args});
+        if !raw.is_empty() { spec["raw"] = Value::Object(raw); }
+        Some(format!("{{{{builder:{spec}}}}}"))
     }
 
     fn passed_variable(&mut self, var: &Value, owner: Option<u64>, ty: VarType) -> Option<Input> {
@@ -1178,9 +1227,12 @@ impl Reader<'_> {
         let binding = match source.as_str() {
             "WIDGET_CLASS_PARAMETER" => match (owner, self.parameter_of(var, owner)) {
                 (Some(component), Some((param, _))) => { let mut b = Binding::new(Source::ComponentParameter, &param); b.page = Some(component); Some(b) }
+                // A page's parameter by its key (`page_parameter_name`), else the name the reference kept.
+                (None, Some((param, _))) => Some(Binding::new(Source::PageParameter, &param)),
                 (None, _) => Some(Binding::new(Source::PageParameter, &name)),
                 _ => None,
             },
+            "LOCAL_STATE" if self.child_state(var, owner).is_some() => self.child_state(var, owner),
             "LOCAL_STATE" if self.state_kind(var).as_deref() == Some("APP_STATE") => Some(Binding::new(Source::AppState, &name)),
             // The page's or the component's own state (VocoStar UserRecordVideo's isRecordingVideo, given to CameraRecord).
             "LOCAL_STATE" if self.state_kind(var).as_deref() == Some("WIDGET_CLASS_STATE") => Some(match owner {
@@ -1771,6 +1823,9 @@ impl Reader<'_> {
                     p.button_mut().font_weight = weight as u16;
                     // Written lighter than a bold theme style: drawn regular (VocoStar FAQ, w400).
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
+                    // Any other weight as it is (a w500, a w700: written as such, as FlutterFlow does; they were
+                    // regular or semi-bold).
+                    if weight != 600 && weight != 400 { p.button_mut().font_weight = weight as u16; }
                 }
                 if let Some(italic) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = italic; }
                 // A style written on the widget: its own family too.
@@ -1948,6 +2003,13 @@ impl Reader<'_> {
                 let t = v.get("textField").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "label", at(&t, "inputDecoration.labelText"), owner) { *p.label_mut() = s; }
                 if let Some(s) = self.text(p, "hint", at(&t, "inputDecoration.hintText"), owner) { *p.hint_mut() = s; }
+                if let Some(lines) = num(&t, "maxLinesValue.inputValue") {
+                    *p.max_lines_mut() = lines as u32;
+                    // Its Max Lines field, which the panel shows and the code writes (`maxLines:`): a multi-line field
+                    // was exported on one line.
+                    n.inspector.widget_fields.insert("maxLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string()));
+                }
+                if let Some(lines) = num(&t, "minLinesValue.inputValue") { n.inspector.widget_fields.insert("minLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string())); }
                 if flag(&t, "passwordField").unwrap_or(false) { *p.obscure_mut() = true; }
             }
             Kind::ListView => {
@@ -1998,10 +2060,11 @@ impl Reader<'_> {
                 if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; }
                 if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
                 if let Some(w) = text_of(&t, "fontWeightValue.inputValue") {
+                    // A span's weight as it is (its « bold » is FlutterFlow's default span's w700).
                     let weight = w.trim_start_matches('w').parse::<u32>().unwrap_or(400);
-                    *p.bold_mut() = weight >= 600;
-                    // Written lighter than a bold theme style: drawn regular (VocoStar FAQ, w400).
+                    *p.bold_mut() = weight == 700;
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
+                    if weight != 700 && weight != 400 { p.button_mut().font_weight = weight as u16; }
                 }
                 if let Some(i) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = i; }
                 if let Some(u) = flag(&t, "underline") { *p.underline_mut() = u; }
@@ -2051,12 +2114,14 @@ impl Reader<'_> {
                 }
                 *p.circular_mut() = text_of(&b, "shape").as_deref() != Some("Linear");
                 // Size: a ring's diameter and thickness, or a bar's length and thickness.
+                // (A bar's length is also its Diameter field's, which its code writes: `width:`.)
                 if let Some(width) = num(&b, "size.width.pixelsValue.inputValue").filter(|v| v.is_finite()) {
-                    if p.circular() { p.form_mut().diameter = width; } else { p.width_mode = SizeMode::Fixed; p.width = width; }
+                    if p.circular() { p.form_mut().diameter = width; } else { p.width_mode = SizeMode::Fixed; p.width = width; p.form_mut().diameter = width; }
                 }
                 // A bar's length as a share of the screen (VocoStar: 90 %).
                 if let Some(share) = num(&b, "size.width.percentOfScreenSizeValue.inputValue").filter(|_| !p.circular()) {
                     p.width_mode = SizeMode::Fixed; p.width = share; p.spec.insert("width_unit".into(), "%".into());
+                    p.form_mut().diameter = share; p.spec.insert("diameter_unit".into(), "%".into());
                 }
                 if let Some(thick) = num(&b, "size.height.pixelsValue.inputValue") { p.height = thick; }
                 if let Some(style) = text_of(&b, "text.themeStyle") { *p.style_mut() = theme_style(&style); }
@@ -2322,7 +2387,17 @@ fn read_project_cached(files: &BTreeMap<String, String>, archive: Option<&Path>,
         let fields = v.get("fields").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|f| {
             let name = text_of(f, "identifier.name")?;
             let (ty, structure, list) = declared_type(f.get("dataType").unwrap_or(&Value::Null));
-            let mut field = Variable::new(&name, ty, "");
+            // An enum field's default value (FlutterFlow keeps its element's key: Adapty's gender « wu9o0 », none):
+            // the element's name, which makes its getter non-null as FlutterFlow's (`params.gender.toAdaptyGender()`).
+            let default = if ty == VarType::Enum && !list {
+                text_of(f, "defaultValue.serializedValue").and_then(|element| {
+                    let enum_key = text_of(f, "dataType.subType.enumIdentifier.key")?;
+                    yaml(&files, &format!("enums/id-{enum_key}.yaml"))?.get("elements")?.as_array()?.iter()
+                        .find(|e| text_of(e, "identifier.key").as_deref() == Some(element.as_str()) || text_of(e, "identifier.name").as_deref() == Some(element.as_str()))
+                        .and_then(|e| text_of(e, "identifier.name"))
+                }).unwrap_or_default()
+            } else { String::new() };
+            let mut field = Variable::new(&name, ty, &default);
             field.is_list = list;
             field.data_type = structure;
             Some(field)

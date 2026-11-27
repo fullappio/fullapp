@@ -304,8 +304,8 @@ pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
     } else if b.font_weight != 400 && b.font_weight != 0 {
         // 0 is the style's weight, as 400.
         extra.push(format!("fontWeight: FontWeight.w{}", b.font_weight));
-    } else if p.spec.contains_key("weight_regular") && g.project.theme.style(p.style()).bold {
-        // Written lighter than its bold theme style (an import's w400).
+    } else if p.spec.contains_key("weight_regular") {
+        // A regular weight written on the text (an import's w400), as FlutterFlow writes it.
         extra.push("fontWeight: FontWeight.w400".into());
     }
     if !b.font_family.is_empty() {

@@ -864,8 +864,12 @@ fn prune_imports(files: &mut [CodeFile]) {
                 let p = library.provides(&target, &mut HashSet::new());
                 if p.unknown || !p.packages.is_empty() { continue; }
                 let used: Vec<&String> = p.names.iter().filter(|n| usage.free.contains(*n)).chain(p.members.iter().filter(|n| usage.all.contains(*n))).collect();
+                // An extension's member another file declares too is not the same one (Adapty's `toFFStruct` on
+                // AdaptyError and on AdaptyPaywall): members used are covered by a file that gives this one's names
+                // (exports it), not by one that has members of the same name.
+                let members_used = p.members.iter().any(|n| usage.all.contains(n));
                 let covered = (0..imports.len()).any(|o| o != k && keep[o] && imports[o].prefix.is_none() && imports[o].show.is_none() && match resolve(&file.path, &imports[o].uri, &library.package) {
-                    Some(t) => { let q = library.provides(&t, &mut HashSet::new()); used.iter().all(|n| q.names.contains(*n) || q.members.contains(*n)) }
+                    Some(t) => { let q = library.provides(&t, &mut HashSet::new()); used.iter().all(|n| q.names.contains(*n) || q.members.contains(*n)) && (!members_used || p.names.iter().all(|n| q.names.contains(n))) }
                     None => sdk_names(&imports[o].uri).is_some_and(|q| used.iter().all(|n| q.contains(&n.as_str()))),
                 });
                 if covered { keep[k] = false; }

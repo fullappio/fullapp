@@ -319,12 +319,13 @@ pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "
 /// hands its size to its child ("fill_child"), an Expandable header's padding, a DropDown's builder label, a widget
 /// shown on a condition (« conditional_visibility », the Widget Tree's eye), a list generated from a backend query or a
 /// document's field (« generator_query »: its copies on the canvas); and the keys of the widget's « On Shortcut Press »
-/// triggers (« shortcut@<n> », crate::shortcuts). Format 5
+/// triggers (« shortcut@<n> », crate::shortcuts); a component's root whose state is read from outside it
+/// (crate::variable_sources::STATE_READ_OUTSIDE). Format 5
 /// kept only a kind's own keys: saving an imported project dropped them all, and the reopened project lost its
 /// generated lists' copies and its builder values (VocoStar, compared with FlutterFlow).
 pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit",
     "generator", "image_unset", "weight_regular", "fill_child", "header_padding", "initial_label", "conditional_visibility",
-    "generator_query", "shortcut"];
+    "generator_query", "shortcut", crate::variable_sources::STATE_READ_OUTSIDE];
 
 /// The stored fields of a kind (project format 5, docs/phase4/props_par_type.md): the common ones, those of its
 /// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only

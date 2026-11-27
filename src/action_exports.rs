@@ -59,7 +59,11 @@ fn field_ty(ty: VarType) -> &'static str {
 fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
     let v = value.trim();
     if v.starts_with("{{") && v.ends_with("}}") || crate::custom::decode(v).is_some() {
-        return crate::custom::value_dart(v, &param("v", "dynamic", false), p);
+        let dart = crate::custom::value_dart(v, &param("v", "dynamic", false), p);
+        // A list from a variable the app keeps as `List<dynamic>` (a page state of references: Treads' friendsList)
+        // given to the record's typed list (`List<DocumentReference>? users`).
+        if list { return format!("(({dart}) as List?)?.cast<{}>()", files::record_type(ty)); }
+        return dart;
     }
     if ty == VarType::DocumentReference && !list {
         return format!("FirebaseFirestore.instance.doc({})", dart_str(v));

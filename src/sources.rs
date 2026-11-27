@@ -871,6 +871,29 @@ fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
         wanted.push(format!("import '/backend/schema/structs/{}_struct.dart';", crate::codegen::snake(&d.name)));
     }
     if project.enums.iter().any(|e| word(&crate::codegen::pascal(&e.name))) { wanted.push("import '/backend/schema/enums/enums.dart';".into()); }
+    // The records of the project's collections (`List<ProductsRecord>`) and the rows of its Supabase tables
+    // (`ProductsRow`), as FlutterFlow's automatic imports give them (ElectroStock's exportProductsToCSV).
+    if crate::action_exports::uses_records(project) && project.collections.iter().any(|c| word(&crate::action_exports::record_class(&c.name))) {
+        wanted.push("import '/backend/backend.dart';".into());
+    }
+    if project.data_types.iter().any(|t| t.folder == "Supabase" && (word(&format!("{}Row", crate::codegen::pascal(&t.name))) || word(&format!("{}Table", crate::codegen::pascal(&t.name))))) {
+        wanted.push("import '/backend/supabase/supabase.dart';".into());
+    }
+    // The util file's helpers FlutterFlow's custom code calls (`dateTimeFormat`, `launchURL`: Voyago's date pickers).
+    if any(&["dateTimeFormat", "launchURL", "showSnackbar", "isMobileWidth", "responsiveVisibility", "getCurrentTimestamp", "safeSetState"]) {
+        wanted.push(format!("import '{}';", names.support_import(names.util_file)));
+    }
+    // A component or page the code builds (`Sonner(…)`, Aumadi's customSonner): its file.
+    if !function {
+        for c in &project.components {
+            let class = names.component_class(&c.name);
+            if text.contains(&format!("{class}(")) && word(&class) && !text.contains(&format!("class {class} ")) { wanted.push(format!("import '/{}';", names.component_path(&c.name))); }
+        }
+        for page in &project.pages {
+            let class = names.page_class(&page.name);
+            if (text.contains(&format!("{class}(")) || text.contains(&format!("{class}.route"))) && word(&class) && !text.contains(&format!("class {class} ")) { wanted.push(format!("import '/{}';", names.page_path(&page.name))); }
+        }
+    }
     if function {
         let mut others = project.custom_code.iter().filter(|f| f.category == "Functions" && f.name != file.name && exportable(f, &project.custom_code));
         if others.any(|f| text.contains(&format!("{}(", f.name)) && word(&f.name)) { wanted.push("import 'index.dart';".into()); }
@@ -941,8 +964,10 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
             // A Cloud Function is JavaScript: as it is.
             let text = if crate::codegen::custom_rewrite::is_dart(file) { exported_custom_code(project, &file.source) } else { file.source.clone() };
             let text = if crate::codegen::custom_rewrite::is_dart(file) { rooted_imports(&source_path(file), &text) } else { text };
-            let text = if crate::codegen::custom_rewrite::is_dart(file) { custom_imports(project, file, &text) + &text } else { text };
-            files.push(CodeFile { path: source_path(file), text: exported_source(&crate::codegen::Names::STANDARD, &text) });
+            // The imports it needs, after the original's that don't resolve are left out (`exported_source`): those
+            // name the export's own files (its records, components, pages), which that filter takes for the original's.
+            let text = if crate::codegen::custom_rewrite::is_dart(file) { custom_imports(project, file, &text) + &exported_source(&crate::codegen::Names::STANDARD, &text) } else { exported_source(&crate::codegen::Names::STANDARD, &text) };
+            files.push(CodeFile { path: source_path(file), text });
         }
     }
     // FFUploadedFile, for the custom code naming it without declaring it (`custom_imports`).

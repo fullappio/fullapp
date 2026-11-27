@@ -195,9 +195,21 @@ impl<'a> Gen<'a> {
             // `job`, which isn't defined in the component's state (VocoStar CardCloneList didn't compile).
             let parameter = self.project.components.iter().find(|c| c.root.find(n.id).is_some())
                 .and_then(|c| c.root.inspector.component_parameters.iter().find(|v| v.name == n.props.visible_if && v.ty == VarType::Boolean && !v.is_list));
-            conditions.push(match parameter {
-                Some(v) => format!("(widget.{} ?? false)", crate::codegen::camel(&v.name)),
-                None => crate::custom::value_dart(&format!("{{{{{}}}}}", n.props.visible_if), &Default::default(), self.project),
+            // A parameter of the page the widget is on (SoftHouse's Agendamento reads « agendaEmpresa », a condition the
+            // import couldn't say): set; a name nothing declares (Treads' « condition »): as the builder last showed it,
+            // hidden (the import keeps the name only for a most recent value of false). Either was a bare name that
+            // didn't compile.
+            let name = &n.props.visible_if;
+            let page = self.page.and_then(|id| self.project.page(id));
+            let page_param = page.and_then(|p| p.params.iter().find(|v| v.name == *name));
+            let declared = self.project.app_state.iter().chain(&self.project.constants).any(|v| v.name == *name)
+                || page.is_some_and(|p| p.state.iter().any(|v| v.name == *name))
+                || self.project.components.iter().find(|c| c.root.find(n.id).is_some()).is_some_and(|c| c.root.inspector.component_state.iter().any(|v| v.name == *name));
+            conditions.push(match (parameter, page_param) {
+                (Some(v), _) => format!("(widget.{} ?? false)", crate::codegen::camel(&v.name)),
+                (None, Some(v)) => format!("(widget.{} != null)", crate::codegen::camel(&v.name)),
+                (None, None) if declared => crate::custom::value_dart(&format!("{{{{{name}}}}}"), &Default::default(), self.project),
+                (None, None) => "false".into(),
             });
         }
         if !n.props.responsive_visibility.all() {
