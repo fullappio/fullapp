@@ -475,7 +475,7 @@ fn a_drop_on_a_full_container_goes_to_the_first_ancestor_that_takes_it() {
 #[test]
 fn every_page_on_every_device_orientation_zoom_and_theme() {
     use crate::editor::canvas::ZOOM_LEVELS;
-    let projects = [project_from_template("Travel App", "My App"), crate::core::model::project_from_json(include_str!("../../../../golden/projects/medica.json")).unwrap()];
+    let projects = [project_from_template("Travel App", "My App"), crate::core::model::project_from_json(include_str!("../../../../golden/project/medica.json")).unwrap()];
     let mut cases = vec![];
     for (p, project) in projects.iter().enumerate() {
         for page in &project.pages { cases.push((p, Editing::Page(page.id), page.name.clone())); }
@@ -573,7 +573,7 @@ fn a_huge_months_shown_draws_a_bounded_calendar() {
 
 /// Ce que l'import FlutterFlow marque pour la vue du builder (liste générée, valeur « UI Builder » d'un champ lié,
 /// image sans chemin, texte plus léger que son style, padding autour d'un bouton…) survit à l'enregistrement : le
-/// format 5 ne gardait que les clés connues du type, et un projet importé puis rouvert (golden/projects/vocostar.json)
+/// format 5 ne gardait que les clés connues du type, et un projet importé puis rouvert (golden/project/vocostar.json)
 /// perdait les copies de ses listes, ses « textRight » devenus « [userCredits] », l'image vide redevenue une photo.
 #[test]
 fn import_marks_survive_saving_the_project() {
@@ -636,7 +636,7 @@ fn an_expandable_draws_its_chevron() {
 /// paramètre Booléen du composant écrite `if (job)`, et `google_sign_in: any` (la 7, sans `GoogleSignIn(...)`).
 #[test]
 fn the_real_vocostar_exports_dart_that_compiles() {
-    let project = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/vocostar.json")).unwrap()).unwrap();
+    let project = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/vocostar.json")).unwrap()).unwrap();
     let files = crate::export::codegen::all_files(&project);
     let file = |end: &str| files.iter().find(|f| f.path.ends_with(end)).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{end}"));
     assert!(file("settings_user.dart").contains("textRight: (userCredits).toString()"));
@@ -746,7 +746,7 @@ fn the_exact_canvas_shows_what_the_app_shows() {
 /// 12 × 5 quoi qu'il arrive (les pages de VocoStar, barre sur toute la largeur, 10 dp plus courtes dans l'app).
 #[test]
 fn a_floating_nav_bar_exports_its_margin() {
-    let project = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/vocostar.json")).unwrap()).unwrap();
+    let project = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/vocostar.json")).unwrap()).unwrap();
     let main = crate::export::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/main.dart").unwrap().text;
     assert!(main.contains("margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),"), "{main}");
 }

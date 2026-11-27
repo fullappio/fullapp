@@ -1,7 +1,7 @@
 ---
 date: 2026-11-27
 type: fonctionnalite
-cible: téléchargement des médias des modèles (port Rust de scripts/marketplace/assets.py)
+cible: téléchargement des médias des modèles (port Rust de script/marketplace/assets.py)
 statut: integre
 ---
 

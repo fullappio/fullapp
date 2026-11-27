@@ -139,7 +139,7 @@ mod tests {
     /// The scaffold list is the folder (nothing added there without its line in platform_scaffold_files.rs).
     #[test]
     fn the_scaffold_list_is_the_assets_folder() {
-        let root = crate::repo::root().join("assets/platform_scaffold");
+        let root = crate::repo::root().join("asset/platform_scaffold");
         fn walk(dir: &std::path::Path, root: &std::path::Path, out: &mut Vec<String>) {
             for e in std::fs::read_dir(dir).unwrap().flatten() {
                 if e.path().is_dir() { walk(&e.path(), root, out) } else { out.push(e.path().strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/")) }

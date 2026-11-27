@@ -979,7 +979,7 @@ mod tests {
         assert!(up_to_date(&p));
     }
 
-    /// The library projects the settings states list (golden/settings_parity/projects): the original's three, the
+    /// The library projects the settings states list (golden/settings_parity/project): the original's three, the
     /// Audio Waveform Display one with its versions. `cargo test write_parity_projects -- --ignored` writes them again.
     fn parity_projects() -> Vec<(&'static str, Project)> {
         let mut waveform = library();

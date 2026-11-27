@@ -170,7 +170,7 @@ impl Studio {
                                 static POPULAR: OnceLock<Vec<String>> = OnceLock::new();
                                 POPULAR
                                     .get_or_init(|| {
-                                        serde_json::from_str(include_str!("../../assets/popular-fonts.json"))
+                                        serde_json::from_str(include_str!("../../asset/popular-fonts.json"))
                                         .expect("bundled popular fonts")
                                     })
                                     .clone()
@@ -294,7 +294,7 @@ impl Studio {
         if let Some((name, loaded)) = selected {
             static SYSTEM: OnceLock<Vec<serde_json::Value>> = OnceLock::new();
             let values = SYSTEM.get_or_init(|| {
-                serde_json::from_str(include_str!("../../assets/system-fonts.json"))
+                serde_json::from_str(include_str!("../../asset/system-fonts.json"))
                     .expect("bundled system fonts")
             });
             let family = if self.font_category == "system" {

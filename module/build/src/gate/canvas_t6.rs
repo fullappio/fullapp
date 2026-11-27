@@ -2,8 +2,8 @@
 //!
 //! The cases ([`cases`]) are pages of one project. `cargo test canvas_t6_export -- --ignored` writes that project's
 //! generated code into golden/canvas/ (lib/, pubspec.yaml, the list lib/t6_cases.dart); `flutter test
-//! --update-goldens` there renders each page with Flutter into golden/canvas/refs/<widget>/<case>.png, and each
-//! node's box into refs/<widget>/<case>.boxes.json; `cargo test canvas_t6 -- --ignored --nocapture` draws the same
+//! --update-goldens` there renders each page with Flutter into golden/canvas/ref/<widget>/<case>.png, and each
+//! node's box into ref/<widget>/<case>.boxes.json; `cargo test canvas_t6 -- --ignored --nocapture` draws the same
 //! pages with the canvas (no frame, no status bar, no safe area: only the page) at the same logical size and pixel
 //! ratio, and scores each pair: the images, and the canvas's boxes against Flutter's (conception § 3.10, the dump
 //! format `[{ id, kind, role, rect }]` in dp, from the exact engine's dump). golden/canvas/run.sh does the three;
@@ -137,10 +137,10 @@ pub(crate) mod tests {
     }
 
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
-    /// The local pictures of the image cases (golden/canvas/images, relative to the crate: the canvas reads them from
+    /// The local pictures of the image cases (golden/canvas/image, relative to the crate: the canvas reads them from
     /// there, the export copies them into the Flutter project's assets/images/).
-    const WIDE: &str = "golden/canvas/images/t6_wide.png";
-    const TALL: &str = "golden/canvas/images/t6_tall.png";
+    const WIDE: &str = "golden/canvas/image/t6_wide.png";
+    const TALL: &str = "golden/canvas/image/t6_tall.png";
 
     /// The text-free cases of family 1 (conception § 3.11: Container, Row, Column, Flex, Stack, Wrap, Spacer,
     /// Divider, VerticalDivider): coloured boxes only, so their boxes isolate the layout from the text engine. They
@@ -845,7 +845,7 @@ pub(crate) mod tests {
             c("chart", "labels", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "150"), ("x_labels", "true"), ("x_interval", "1"), ("y_labels", "true"),
                 ("y_interval", "2"), ("y_reserved", "28"), ("x_reserved", "22")]))])),
             // The bench's network (golden/canvas/test/canvas_test.dart `_T6HttpOverrides`, media::set_test_network):
-            // a picture and a Lottie file served from golden/canvas/images/.
+            // a picture and a Lottie file served from golden/canvas/image/.
             c("media", "network_image", s, col(vec![w(Kind::MediaDisplay, &|p| { p.width_mode = SizeMode::Fixed; p.width = 150.0; p.height_mode = SizeMode::Fixed; p.height = 100.0;
                 spec(p, &[("path", "https://t6.fullapp.test/t6_wide.png"), ("radius", "12"), ("fit", "Contain")]); })])),
             c("lottie", "network_file", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("path", "https://t6.fullapp.test/t6_lottie.json"), ("w", "120"), ("h", "120"), ("auto", "false")]))])),
@@ -1231,9 +1231,9 @@ pub(crate) mod tests {
             std::fs::write(dir.join(&path), bytes).unwrap();
         }
         if pubspec.contains("\n  assets:\n") {
-            pubspec = pubspec.replace("\n  assets:\n", "\n  assets:\n    - test_fonts/\n");
+            pubspec = pubspec.replace("\n  assets:\n", "\n  assets:\n    - test_font/\n");
         } else {
-            pubspec.push_str("  assets:\n    - test_fonts/\n");
+            pubspec.push_str("  assets:\n    - test_font/\n");
         }
         write(&dir.join("pubspec.yaml"), &pubspec);
         let mut imports = String::new();
@@ -1292,7 +1292,7 @@ pub(crate) mod tests {
     }
 
     /// A page drawn by the canvas on `device` (a screen of `size` dp) as the preview draws it, without the frame and
-    /// the status bar, with the safe area when `safe_area`, rasterized at `dpr` (the page bench, golden/pages/, draws
+    /// the status bar, with the safe area when `safe_area`, rasterized at `dpr` (the page bench, golden/page/, draws
     /// its pages on phones with their safe area).
     pub(crate) fn render_on(project: &Project, page: &crate::core::model::Page, device: &crate::editor::canvas::screen::Device, size: [f32; 2], safe_area: bool, dpr: f32) -> RgbaImage {
         crate::editor::canvas::page_capture::render(project, page, &crate::editor::canvas::page_capture::Capture {
@@ -1434,7 +1434,7 @@ pub(crate) mod tests {
     const BOX_TOLERANCE: f64 = 0.5;
 
     /// One box of a layout dump (conception § 3.10, the format of `layout/dump.rs`): `{ id, kind, role, rect }`, the
-    /// rectangle in dp from the page's top-left corner. The Flutter references (`refs/<widget>/<case>.boxes.json`)
+    /// rectangle in dp from the page's top-left corner. The Flutter references (`ref/<widget>/<case>.boxes.json`)
     /// have no role: theirs is always the node's outer box.
     #[derive(Clone, Debug, PartialEq)]
     pub struct DumpBox {
@@ -1687,16 +1687,16 @@ pub(crate) mod tests {
         boxes: BoxScore,
     }
 
-    /// Each case drawn by the canvas and compared to its Flutter reference (golden/canvas/refs/): the image scores and
+    /// Each case drawn by the canvas and compared to its Flutter reference (golden/canvas/ref/): the image scores and
     /// the boxes score per case, per widget and per family, the canvas images, the heatmaps, the canvas's boxes
     /// (`boxes/<widget>/<case>.json`, the dump format) and the tables (`t6.md`) in $T6_OUT (target/t6 by default).
     #[test]
     #[ignore]
     fn canvas_t6() {
         crate::render::layout::text::app::set_test_fonts(true);
-        crate::render::media::set_test_network(Some(golden_dir().join("images")));
+        crate::render::media::set_test_network(Some(golden_dir().join("image")));
         let (project, cases) = project();
-        let refs = golden_dir().join("refs");
+        let refs = golden_dir().join("ref");
         let out = out_dir();
         let background = project.theme.color("Primary Background", false);
         let background = [background[0], background[1], background[2]];

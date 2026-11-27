@@ -518,9 +518,9 @@ impl Renderer {
         let is_laurel = e.frame.starts_with("laurel-");
         let detailed = e.frame.contains("detailed");
         let bytes: &[u8] = if detailed {
-            include_bytes!("../../assets/decorations/laurel-detailed-left.svg")
+            include_bytes!("../../asset/decoration/laurel-detailed-left.svg")
         } else {
-            include_bytes!("../../assets/decorations/laurel-simple-left.svg")
+            include_bytes!("../../asset/decoration/laurel-simple-left.svg")
         };
         let branch = if is_laurel {
             Some(svg(

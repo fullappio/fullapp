@@ -12,7 +12,7 @@ pub fn paint(source: Source, painter: &egui::Painter, center: egui::Pos2, color:
         let id=egui::Id::new(("remote_config_source_icon",color));
         let texture=painter.ctx().data_mut(|data|data.get_temp::<egui::TextureHandle>(id));
         let texture=texture.unwrap_or_else(|| {
-            let tree=resvg::usvg::Tree::from_data(include_bytes!("../../../../../assets/firebase_remote_config_mono.svg"),&resvg::usvg::Options::default()).unwrap();
+            let tree=resvg::usvg::Tree::from_data(include_bytes!("../../../../../asset/firebase_remote_config_mono.svg"),&resvg::usvg::Options::default()).unwrap();
             let mut pixmap=resvg::tiny_skia::Pixmap::new(32,32).unwrap();
             resvg::render(&tree,resvg::tiny_skia::Transform::from_scale(32.0/tree.size().width(),32.0/tree.size().height()),&mut pixmap.as_mut());
             let pixels=pixmap.data().chunks_exact(4).map(|pixel|

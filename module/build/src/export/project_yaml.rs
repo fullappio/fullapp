@@ -1032,12 +1032,12 @@ mod tests {
 
     /// The archive holds every setting of every widget that differs from a new widget of its kind (the props, in
     /// the original's `<argument>Value: {inputValue: …}`), and reads back to the very same project: kitchen_sink, the
-    /// test projects of golden/projects and the samples, ids, pages, components, theme, state, actions and settings
+    /// test projects of golden/project and the samples, ids, pages, components, theme, state, actions and settings
     /// included.
     #[test]
     fn every_setting_goes_in_the_archive_and_reads_back() {
         let mut projects = vec![crate::export::codegen::kitchen_sink(), crate::core::model::project_from_template("Travel App", "My App")];
-        for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+        for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             let mut project = crate::core::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap();
             // What the opening of an older file rewrote in the custom code is the editor's to show, not an archive's.
             project.code_rewrites.clear();

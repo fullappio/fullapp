@@ -1,5 +1,5 @@
 // Gate T6 (PLAN_MIGRATION.md, phase 5): each case's page as Flutter draws it, the reference for the canvas.
-// `flutter test --update-goldens` writes refs/<widget>/<case>.png and refs/<widget>/<case>.boxes.json (each node's
+// `flutter test --update-goldens` writes ref/<widget>/<case>.png and ref/<widget>/<case>.boxes.json (each node's
 // box); see README.md (run.sh does every step).
 import 'dart:async';
 import 'dart:io';
@@ -17,9 +17,9 @@ import 'package:t6_canvas/t6_cases.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Network pictures and files (Image.network, Lottie.network…) of the host `t6.fullapp.test` are the files of
-  // images/ (the canvas reads the same ones: media::set_test_network); any other host answers 404.
+  // image/ (the canvas reads the same ones: media::set_test_network); any other host answers 404.
   HttpOverrides.global = _T6HttpOverrides();
-  // The theme's GoogleFonts.inter / interTight come from test_fonts/ (the files google_fonts would download),
+  // The theme's GoogleFonts.inter / interTight come from test_font/ (the files google_fonts would download),
   // never from the network and never as the test font.
   GoogleFonts.config.allowRuntimeFetching = false;
   // Icons are drawn with the SDK's Material Icons font (bundled by `uses-material-design`), which flutter_test
@@ -28,12 +28,12 @@ void main() {
     final loader = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await loader.load();
     // Emoji: flutter_test has no system fallback, where the app finds its colour emoji font. The bench's emoji font
-    // (test_fonts/TwemojiMozilla.ttf from run.sh: COLRv0, drawn in colour by CoreText and FreeType alike) is loaded
+    // (test_font/TwemojiMozilla.ttf from run.sh: COLRv0, drawn in colour by CoreText and FreeType alike) is loaded
     // under the fallback names of GoogleFonts.inter() / interTight() (`fontFamilyFallback: ['Inter']`), so a theme
     // text's emoji are drawn with it; the canvas names the same file after those families
     // (layout::text::app::set_test_fonts).
     for (final family in ['Inter', 'InterTight']) {
-      await (FontLoader(family)..addFont(rootBundle.load('test_fonts/TwemojiMozilla.ttf'))).load();
+      await (FontLoader(family)..addFont(rootBundle.load('test_font/TwemojiMozilla.ttf'))).load();
     }
   });
 
@@ -60,7 +60,7 @@ void main() {
 
 /// Each node's outer box: the first render box under its `KeyedSubtree(key: ValueKey('<id>'))`, so with the Align,
 /// Padding and SizedBox the export writes around the widget (Expanded is only parent data), in dp from the page's
-/// top-left corner. Written to refs/<widget>/<case>.boxes.json with --update-goldens, else compared to it.
+/// top-left corner. Written to ref/<widget>/<case>.boxes.json with --update-goldens, else compared to it.
 Future<void> boxes(WidgetTester tester, T6Case c) async {
   final lines = <String>[];
   for (final MapEntry(key: id, value: kind) in c.nodes.entries) {
@@ -71,7 +71,7 @@ Future<void> boxes(WidgetTester tester, T6Case c) async {
     lines.add('  {"id": $id, "kind": "$kind", "rect": [${r.left}, ${r.top}, ${r.width}, ${r.height}]}');
   }
   final json = '[\n${lines.join(',\n')}\n]\n';
-  final file = File('refs/${c.widget}/${c.name}.boxes.json');
+  final file = File('ref/${c.widget}/${c.name}.boxes.json');
   if (autoUpdateGoldenFiles) {
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(json);
@@ -138,11 +138,11 @@ Future<void> _render(WidgetTester tester, T6Case c) async {
   // At the device pixel ratio (a Finder would be captured at 1.0, in logical pixels).
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
   final image = await tester.runAsync(() => boundary.toImage(pixelRatio: t6Dpr));
-  await expectLater(image!, matchesGoldenFile('../refs/${c.widget}/${c.name}.png'));
+  await expectLater(image!, matchesGoldenFile('../ref/${c.widget}/${c.name}.png'));
   image.dispose();
 }
 
-/// The bench's network: `https://t6.fullapp.test/<file>` is `images/<file>`.
+/// The bench's network: `https://t6.fullapp.test/<file>` is `image/<file>`.
 class _T6HttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) => _T6Client();
@@ -205,7 +205,7 @@ class _T6Request implements HttpClientRequest {
 
   @override
   Future<HttpClientResponse> close() async {
-    final file = File('images/${uri.pathSegments.join('/')}');
+    final file = File('image/${uri.pathSegments.join('/')}');
     final found = uri.host == 't6.fullapp.test' && file.existsSync();
     return _T6Response(found ? file.readAsBytesSync() : <int>[], found ? 200 : 404);
   }

@@ -1264,7 +1264,7 @@ mod tests {
         assert_eq!(syntax_error("var s = 'open;\n").as_deref(), Some("line 1: a string isn't closed on its line"));
         let mut found = vec![];
         let mut projects = vec![crate::export::codegen::kitchen_sink()];
-        for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+        for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             projects.push(crate::core::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
         }
         for p in &projects {

@@ -277,7 +277,7 @@ fn saved_fields(v: &Value, out: &mut Vec<(u64, String, String, bool)>) {
 fn golden_projects_keep_their_fields_through_format_9() {
     let mut problems = vec![];
     let mut checked = 0;
-    for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+    for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
         let text = std::fs::read_to_string(f.path()).unwrap();
         let name = f.path().display().to_string();
         let mut entries = vec![];

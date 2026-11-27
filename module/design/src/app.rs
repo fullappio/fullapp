@@ -2120,27 +2120,27 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     // Design's own tests need them)
     fullapp_ui::register_fonts(fonts);
     let behind = fonts.families.get(&fullapp_ui::body_family()).cloned().unwrap_or_default();
-    // Geist (SIL OFL 1.1, assets/fonts) stays for designs that pick it as their font
+    // Geist (SIL OFL 1.1, asset/font) stays for designs that pick it as their font
     for (name, bytes) in [
-        ("design:geist-400", &include_bytes!("../assets/fonts/Geist-400.ttf")[..]),
-        ("design:geist-500", &include_bytes!("../assets/fonts/Geist-500.ttf")[..]),
-        ("design:geist-600", &include_bytes!("../assets/fonts/Geist-600.ttf")[..]),
+        ("design:geist-400", &include_bytes!("../asset/font/Geist-400.ttf")[..]),
+        ("design:geist-500", &include_bytes!("../asset/font/Geist-500.ttf")[..]),
+        ("design:geist-600", &include_bytes!("../asset/font/Geist-600.ttf")[..]),
     ] {
         fonts.font_data.insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
         let mut fam = vec![name.to_string()];
         fam.extend(behind.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
     }
-    // the original's icon font: Lucide (ISC licence, assets/fonts)
-    fonts.font_data.insert("design:lucide".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/lucide.ttf"))));
+    // the original's icon font: Lucide (ISC licence, asset/font)
+    fonts.font_data.insert("design:lucide".into(), Arc::new(egui::FontData::from_static(include_bytes!("../asset/font/lucide.ttf"))));
     fonts.families.insert(egui::FontFamily::Name("design:lucide".into()), vec!["design:lucide".into()]);
-    // the designs' own font: Inter (SIL OFL 1.1, assets/fonts), one family per weight, each
+    // the designs' own font: Inter (SIL OFL 1.1, asset/font), one family per weight, each
     // falling back to the interface's fonts for symbols Inter lacks
     for (name, bytes) in [
-        ("design:design-400", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]),
-        ("design:design-500", &include_bytes!("../assets/fonts/Inter-Medium.ttf")[..]),
-        ("design:design-600", &include_bytes!("../assets/fonts/Inter-SemiBold.ttf")[..]),
-        ("design:design-700", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..]),
+        ("design:design-400", &include_bytes!("../asset/font/Inter-Regular.ttf")[..]),
+        ("design:design-500", &include_bytes!("../asset/font/Inter-Medium.ttf")[..]),
+        ("design:design-600", &include_bytes!("../asset/font/Inter-SemiBold.ttf")[..]),
+        ("design:design-700", &include_bytes!("../asset/font/Inter-Bold.ttf")[..]),
     ] {
         fonts.font_data.insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
         let mut fam = vec![name.to_string()];

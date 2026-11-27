@@ -28,7 +28,7 @@ fn the_agent_project_file_loads_back_the_same() {
     let dir = agent_dir("format2");
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
     for name in ["tasks", "travel_app"] {
-        projects.push(crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/projects/{name}.json"))).unwrap()).unwrap());
+        projects.push(crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/project/{name}.json"))).unwrap()).unwrap());
     }
     for p in projects {
         // The project as format 5 keeps it: the kitchen sink is built in memory, with fields of other kinds.
@@ -50,7 +50,7 @@ fn the_agent_project_file_loads_back_the_same() {
 #[test]
 fn a_project_that_cannot_be_exported_still_gets_its_turn() {
     let dir = agent_dir("no-export");
-    let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/ai_small.json")).unwrap()).unwrap();
+    let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/ai_small.json")).unwrap()).unwrap();
     let prepared = prepare_turn(&dir, &p, None).unwrap();
     // The turn's message says that lib/ is missing or stale, and why (T7 bench: the agent searched lib/).
     let note = export_note(&prepared.export).expect("a note");
@@ -75,7 +75,7 @@ fn a_project_that_cannot_be_exported_still_gets_its_turn() {
     let dir = agent_dir("export");
     // (online_actions: tasks no longer exports, its customAction1 isn't Dart; nor tiny, whose Conditional has an
     // unset check and whose Navigate To goes nowhere, which FlutterFlow can't generate.)
-    let tasks = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/online_actions.json")).unwrap()).unwrap();
+    let tasks = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/online_actions.json")).unwrap()).unwrap();
     let export = prepare_turn(&dir, &tasks, None).unwrap().export;
     assert!(export_note(&export).is_none());
     let export = export.unwrap();

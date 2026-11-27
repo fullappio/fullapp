@@ -50,15 +50,15 @@ pub const LUCIDE_CHEVRON_DOWN: char = '\u{e06d}';
 pub const LUCIDE_CHEVRON_RIGHT: char = '\u{e06f}';
 const MATERIAL_SEARCH: &str = "\u{f34b}";
 
-pub static INTER_REGULAR: &[u8] = include_bytes!("../../../assets/Inter-Regular.ttf");
-pub static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../assets/Inter-SemiBold.ttf");
-pub static INTER_BOLD: &[u8] = include_bytes!("../../../assets/Inter-Bold.ttf");
-pub static LUCIDE_LIGHT: &[u8] = include_bytes!("../../../assets/Lucide300.ttf");
-pub static MATERIAL_ICONS: &[u8] = include_bytes!("../../../assets/MaterialIcons-Regular.otf");
+pub static INTER_REGULAR: &[u8] = include_bytes!("../../../asset/Inter-Regular.ttf");
+pub static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../asset/Inter-SemiBold.ttf");
+pub static INTER_BOLD: &[u8] = include_bytes!("../../../asset/Inter-Bold.ttf");
+pub static LUCIDE_LIGHT: &[u8] = include_bytes!("../../../asset/Lucide300.ttf");
+pub static MATERIAL_ICONS: &[u8] = include_bytes!("../../../asset/MaterialIcons-Regular.otf");
 /// Product Sans Medium: the original's headings (the run menu's "Test, Run & Publish", its dialogs).
 /// Copied byte for byte from its bundle (`flutter_assets/assets/fonts/Product-Sans-Medium.ttf`,
 /// SHA-256 54021008b8cb8f6e8c7da9dc22408ddff27dbb0c2d71b5d7d34ce08d064022b0), as Inter and Lucide are.
-pub static PRODUCT_SANS_MEDIUM: &[u8] = include_bytes!("../../../assets/Product-Sans-Medium.ttf");
+pub static PRODUCT_SANS_MEDIUM: &[u8] = include_bytes!("../../../asset/Product-Sans-Medium.ttf");
 
 /// Inter, regular: the text of the whole interface.
 pub fn body_family() -> FontFamily {

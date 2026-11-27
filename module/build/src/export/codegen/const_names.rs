@@ -4,7 +4,7 @@
 //! expandable 5.0.1, google_maps_flutter 2.12.2 and its platform interface 2.17.0, flutter_markdown 0.7.3+1, badges,
 //! percent_indicator, smooth_page_indicator, carousel_slider, flutter_rating_bar, barcode_widget, pin_code_fields,
 //! lottie, signature, flutter_animate, aligned_tooltip, material_palette 1.6.0). Made from their sources by
-//! `scripts/const_names.py`: in each public class's body, the constructors declared `const` (`Class` or
+//! `script/const_names.py`: in each public class's body, the constructors declared `const` (`Class` or
 //! `Class.name`), the `static const` fields, the enums; a class declared both by Flutter and by `dart:ui`
 //! (`TextStyle`) is Flutter's. The project's own classes (components, custom widgets, the files of lib/core/) are read
 //! from the export itself.

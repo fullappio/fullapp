@@ -1,5 +1,5 @@
 //! The icons font_awesome_flutter 11.0.0 renamed: (old name, new name), sorted by the old one. The old name is a
-//! deprecated alias of the new one (the same glyph). Written by scripts/fa_renamed.py; don't edit.
+//! deprecated alias of the new one (the same glyph). Written by script/fa_renamed.py; don't edit.
 
 pub const RENAMED: &[(&str, &str)] = &[
     ("ad", "rectangleAd"),

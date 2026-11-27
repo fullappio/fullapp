@@ -22,7 +22,7 @@ lot 3). La personne a choisi l'option A.
   pour le même résultat.
 - Le modèle (`widgets::template`) de la SlidableListTile ne change pas : pas d'icône de fin, Border Radius 0, couleur
   d'icône non posée (le defaultProto de l'original ne donne pas d'icône de fin) ; `style` et `subtitle_style` ne sont
-  plus lus mais gardent leur valeur pour que les fichiers de format 2 restent exacts. `golden/templates/` est
+  plus lus mais gardent leur valeur pour que les fichiers de format 2 restent exacts. `golden/template/` est
   identique.
 
 ## Étape de format (2 → 3)
@@ -59,9 +59,9 @@ Les deux tests de conversion échouent sans l'étape (vérifié).
 
 ## Export, panneau, agent
 
-- Export : `golden/widgets/list_tiles.dart` (six SlidableListTile seulement) et T5 (kitchen_sink, une tuile : 2 lignes
+- Export : `golden/widget/list_tiles.dart` (six SlidableListTile seulement) et T5 (kitchen_sink, une tuile : 2 lignes
   changées, 2 ajoutées) ; explications ligne à ligne dans le message de `2fcc64a`.
-- Panneau : 7 références `golden/panels/slidable_list_tile/*` ré-enregistrées (le panneau de la ListTile plus Slidable
+- Panneau : 7 références `golden/panel/slidable_list_tile/*` ré-enregistrées (le panneau de la ListTile plus Slidable
   Properties) ; `list_tile/*` identiques. Configuration « styled » réglée dans les looks.
 - Agent : les props d'une SlidableListTile sont celles de la ListTile (`titleStyle`, `subtitleStyle`, `contentPadding`,
   `cornerRadii`, `dense`, `leadingIcon`, `trailingIconSize`, `trailingIconColor`…) ; `titleThemeStyle` /

@@ -108,7 +108,7 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: false, file: None });
     }
     // Flutter's constraint errors the app would meet laying a page out (an Expanded in a scrollable Column, a Fill
-    // width in a Row…), found before the export (docs/phase5/conception_mise_en_page.md § 3.8).
+    // width in a Row…), found before the export (doc/phase5/conception_mise_en_page.md § 3.8).
     for (page, node, message) in crate::render::layout::diagnose_keyed(p, key) {
         v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false, file: None });
     }
@@ -936,7 +936,7 @@ mod tests {
 
     #[test]
     fn a_message_from_both_lists_is_given_once() {
-        for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+        for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             let p = crate::core::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap();
             let d = of_project(&p);
             for (i, a) in d.iter().enumerate() {

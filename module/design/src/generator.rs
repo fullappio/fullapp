@@ -963,7 +963,7 @@ pub fn demo_design(theme: Theme) -> Design {
 // ------------------------------------------------------------------ the person's project
 // The original opened on the person's own project "MediConnect". Its seven screens, its
 // eighteen components and its theme were read out of the original itself (frame.implementation
-// and component.node_query through its own script API, see tools/convert_original.py) and are
+// and component.node_query through its own script API, see tool/convert_original.py) and are
 // shipped as data, so the rebuild shows exactly what the original holds instead of a redraw.
 
 const MEDICONNECT_JSON: &str = include_str!("../data/mediconnect_design.json");

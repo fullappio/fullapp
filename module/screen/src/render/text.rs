@@ -25,19 +25,19 @@ impl Default for Typography {
         let mut fonts = FontSystem::new();
         fonts
             .db_mut()
-            .load_font_data(include_bytes!("../../assets/fonts/DejaVuSans.ttf").to_vec());
+            .load_font_data(include_bytes!("../../asset/font/DejaVuSans.ttf").to_vec());
         fonts
             .db_mut()
-            .load_font_data(include_bytes!("../../assets/fonts/NotoColorEmoji.ttf").to_vec());
+            .load_font_data(include_bytes!("../../asset/font/NotoColorEmoji.ttf").to_vec());
         for bytes in [
-            include_bytes!("../../assets/fonts/LiberationSans-Regular.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSans-Bold.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSans-Italic.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSans-BoldItalic.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSerif-Regular.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSerif-Bold.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSerif-Italic.ttf").as_slice(),
-            include_bytes!("../../assets/fonts/LiberationSerif-BoldItalic.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSans-Regular.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSans-Bold.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSans-Italic.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSans-BoldItalic.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSerif-Regular.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSerif-Bold.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSerif-Italic.ttf").as_slice(),
+            include_bytes!("../../asset/font/LiberationSerif-BoldItalic.ttf").as_slice(),
         ] {
             fonts.db_mut().load_font_data(bytes.to_vec());
         }

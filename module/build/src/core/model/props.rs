@@ -1,4 +1,4 @@
-//! A widget's props (`Node::props`, docs/phase4/props_par_type.md, « Props par type en mémoire »).
+//! A widget's props (`Node::props`, doc/phase4/props_par_type.md, « Props par type en mémoire »).
 //!
 //! Two parts:
 //! - the props every widget has (`widgets::COMMON_FIELDS`: size, padding, flex, visibility, bindings… and the `spec`
@@ -363,7 +363,7 @@ mod tests {
             n.children.iter().for_each(|c| walk(c, out));
         }
         let mut out: Vec<Node> = crate::widget::ALL.iter().map(|s| Node::new(s.kind)).collect();
-        for dir in ["golden/projects", "golden/format2", "golden/format3", "golden/format4", "golden/format5"] {
+        for dir in ["golden/project", "golden/format2", "golden/format3", "golden/format4", "golden/format5"] {
             let Ok(entries) = std::fs::read_dir(crate::repo::root().join(dir)) else { continue };
             for f in entries.flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|x| x == "json")) {
                 let Ok(p) = crate::core::model::project_from_json(&std::fs::read_to_string(&f).unwrap()) else { continue };

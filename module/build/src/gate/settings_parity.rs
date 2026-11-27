@@ -70,7 +70,7 @@ pub struct State {
     pub device: Option<String>,
     /// The canvas zoom (`0.8` = 80 %), as the original's toolbar showed it.
     pub zoom: Option<f32>,
-    /// Other local projects (files under the states folder, `"projects": ["projects/x.json"]`), listed as the
+    /// Other local projects (files under the states folder, `"projects": ["project/x.json"]`), listed as the
     /// dashboard lists this computer's projects (the library projects of Project Dependencies).
     pub projects: Vec<String>,
     /// The dashboard/account state: `"page"`, `"profile_name"`, `"profile_email"`, `"sign_in"`, `"appearance"`,
@@ -816,7 +816,7 @@ pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
 }
 
 /// `fullapp --vignettes <width>`: each stdin line "source.png<TAB>vignette.jpg" made a JPEG that wide (for
-/// scripts/parite_settings.py where Pillow is missing).
+/// script/parite_settings.py where Pillow is missing).
 pub fn vignettes(width: u32) -> Result<(), String> {
     use std::io::BufRead;
     for line in std::io::stdin().lock().lines() {

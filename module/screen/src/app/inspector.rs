@@ -94,7 +94,7 @@ pub(super) fn background(
                 theme::dropdown(ui, "Gradient Presets", |ui| {
                     static PRESETS: OnceLock<Vec<Gradient>> = OnceLock::new();
                     let presets = PRESETS.get_or_init(|| {
-                        serde_json::from_str(include_str!("../../assets/gradient-presets.json"))
+                        serde_json::from_str(include_str!("../../asset/gradient-presets.json"))
                             .expect("bundled gradient presets")
                     });
                     // As wide as the dropdown (its menu's minimum width).

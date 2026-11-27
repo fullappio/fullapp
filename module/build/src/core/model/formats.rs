@@ -19,7 +19,7 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     }
     // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
     // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
-    // write the old default into the compact widgets of older files first (golden/templates/).
+    // write the old default into the compact widgets of older files first (golden/template/).
     // Format 2 → 3: a SlidableListTile takes the ListTile's props (its template is unchanged).
     if format < 3 {
         crate::core::storage::each_widget(v, &mut slidable_list_tile_to_format_3);

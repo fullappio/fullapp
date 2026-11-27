@@ -829,7 +829,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     for key in [setting::app::PLATFORM_NAMES,setting::app::PIN_VERSION,setting::app::ROUTING,setting::routing::CUSTOM_SCHEME,setting::routing::OVERRIDE_TRANSITION,setting::display::LIMIT_TEXT_SCALE,setting::auth::ENABLED] {key.set(app.project.setup(),true);}
                 }
                 if name.contains("-loaded") || name.contains("-dark") {
-                    let source=crate::repo::root().join("assets/dock/DockIconLight.png").to_string_lossy().into_owned();
+                    let source=crate::repo::root().join("asset/dock/DockIconLight.png").to_string_lossy().into_owned();
                     app.project.setup().assets.push(source.clone());
                     for key in [setting::assets::LAUNCHER_ICON,setting::assets::ADAPTIVE_ICON,setting::assets::SPLASH_IMAGE,setting::assets::SPLASH_DARK_IMAGE,setting::assets::FAVICON] {key.set(app.project.setup(),source.clone());}
                     setting::assets::SPLASH_DARK.set(app.project.setup(), true);

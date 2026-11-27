@@ -12,7 +12,7 @@
 # Pour chaque projet, la référence golden/code/<projet>/ contient :
 #   - le code produit par le générateur (--generate : codegen::all_files, même si le projet a des erreurs) ;
 #   - EXPORT_RESULT.txt : ce que dit l'export complet (« ok » ou ses erreurs), pour suivre la validation.
-# Projets : golden/projects/*.json, plus les trois projets intégrés (sample, custom_sample, kitchen_sink).
+# Projets : golden/project/*.json, plus les trois projets intégrés (sample, custom_sample, kitchen_sink).
 #
 # La référence est celle de macOS. Le résultat de l'export peut dépendre du disque (medica nomme une image par un
 # chemin absolu de /Users/… qui n'existe que sur le Mac) : sur un autre système, EXPORT_RESULT.<os>.txt (os = linux…),
@@ -62,7 +62,7 @@ gate() {
     rm -rf "$scratch" "$scratch.err"
   }
 
-  for f in golden/projects/*.json; do
+  for f in golden/project/*.json; do
     record "$(basename "$f" .json)" --project "$f"
   done
   record sample

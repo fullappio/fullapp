@@ -49,10 +49,10 @@ fn measurement_fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     let fallbacks = fonts.families[&egui::FontFamily::Proportional].clone();
     for (name, bytes) in [
-        ("design:design-400", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]),
-        ("design:design-500", &include_bytes!("../assets/fonts/Inter-Medium.ttf")[..]),
-        ("design:design-600", &include_bytes!("../assets/fonts/Inter-SemiBold.ttf")[..]),
-        ("design:design-700", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..]),
+        ("design:design-400", &include_bytes!("../asset/font/Inter-Regular.ttf")[..]),
+        ("design:design-500", &include_bytes!("../asset/font/Inter-Medium.ttf")[..]),
+        ("design:design-600", &include_bytes!("../asset/font/Inter-SemiBold.ttf")[..]),
+        ("design:design-700", &include_bytes!("../asset/font/Inter-Bold.ttf")[..]),
     ] {
         fonts
             .font_data

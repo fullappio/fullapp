@@ -2861,7 +2861,7 @@ impl Theme {
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
 /// SlidableListTile has the ListTile's props (formats::slidable_list_tile_to_format_3). Format 4: a new
 /// PaginatedDataTable is Expanded (formats::data_table_to_format_4). Format 5: a widget keeps only the stored
-/// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md). Format 6: the
+/// fields of its kind (widgets::own_fields, storage::strip_foreign_props; doc/phase4/props_par_type.md). Format 6: the
 /// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
 /// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
 /// older one keeps https://flutterflow.io/; PLAN_CODE_PROPRE.md phase 6). Format 8: the « Widgets » parity defaults.

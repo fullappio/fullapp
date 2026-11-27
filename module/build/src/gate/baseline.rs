@@ -1,5 +1,5 @@
 //! Starting measurements of PLAN_MIGRATION.md (phase 0): how long the generator takes and how much an agent has to
-//! read, on the test projects of golden/projects and the kitchen sink.
+//! read, on the test projects of golden/project and the kitchen sink.
 //!
 //!     cargo test --release baseline -- --ignored --nocapture
 
@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 fn projects() -> Vec<(String, Project)> {
     let mut v = vec![("kitchen_sink".to_string(), crate::export::codegen::kitchen_sink())];
-    let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
+    let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
     files.sort();
     for f in files {
         let p = crate::core::model::project_from_json(&std::fs::read_to_string(&f).unwrap()).unwrap();

@@ -193,7 +193,7 @@ open on "MediConnect", read-only calls gave:
   440×1281), Consultation (1410), Ordonnances (1880), Calendrier (2350), Paramètres (2820), all
   y 0, 440×956 except Dossier Patient.
 * `frame.implementation(id)` → each frame's full layout tree (DslDocument with editor ids),
-  saved as data/screens/frame*.json. Paddings keep their per-side spacing tokens there
+  saved as data/screen/frame*.json. Paddings keep their per-side spacing tokens there
   (`topToken`/`leftToken`…), which `node.properties` loses.
 * `component.node_query` / `component.get` → the 18 components (11 project ones, 7 standard
   std.*) with props, prop bindings (direct, visibility_when_present) and variant axes; saved
@@ -209,7 +209,7 @@ headline_medium 26/700/1.1, title_large 20/600/1.2, title_medium 16/600/1.2, tit
 (primary #111827, accent #3B82F6, surface #F9FAFB, outline #94A3B8, error #EF4444…).
 Explicit radii are drawn as given (a 4 px corner measures 4 px on the captures).
 
-tools/convert_original.py turns these into data/mediconnect_design.json, which the rebuild
+tool/convert_original.py turns these into data/mediconnect_design.json, which the rebuild
 ships. Layout rules it applies (checked against the frame captures):
 * `expanded` makes its child take the remaining main-axis space; `spacer` likewise.
 * Rows take the full width unless `main_size: min`, and centre their children across unless
@@ -236,7 +236,7 @@ ships. Layout rules it applies (checked against the frame captures):
   accent to error; date pill "active" is primary with on_primary texts; the date pill's box
   has 8 px padding (its read-back padding had lost its tokens).
 * Avatars are drawn round whatever radius they carry (Dossier Patient capture).
-* Design text uses Inter (SIL OFL 1.1, bundled in assets/fonts) at the nearest of its 400 /
+* Design text uses Inter (SIL OFL 1.1, bundled in asset/font) at the nearest of its 400 /
   500 / 600 / 700 cuts, as the project's theme asks for google:Inter.
 * Icons: Material icon names are drawn with the nearest symbol of the bundled fonts
   (an approximation: the shapes differ from Material's).

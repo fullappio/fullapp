@@ -655,12 +655,12 @@ fn draw_keyboard(ui: &Ui, screen: Rect, device: &Device, landscape: bool, dark: 
     // Selection and fitting are egui adapters; no OS keyboard input is claimed.
     let (name, bytes): (&str, &[u8]) = if device.kind == DeviceKind::Desktop { return; }
     else if device.name.starts_with("iPad") {
-        if landscape { ("ipad-landscape", include_bytes!("../../../../../assets/keyboards/ipad_landscape_keyboard.png")) }
-        else { ("ipad-portrait", include_bytes!("../../../../../assets/keyboards/ipad_portrait_keyboard.png")) }
+        if landscape { ("ipad-landscape", include_bytes!("../../../../../asset/keyboard/ipad_landscape_keyboard.png")) }
+        else { ("ipad-portrait", include_bytes!("../../../../../asset/keyboard/ipad_portrait_keyboard.png")) }
     } else if device.name.starts_with("iPhone") {
-        if dark { ("ios-dark", include_bytes!("../../../../../assets/keyboards/ios_keyboard_dark.png")) }
-        else { ("ios", include_bytes!("../../../../../assets/keyboards/ios_keyboard.png")) }
-    } else { ("android", include_bytes!("../../../../../assets/keyboards/android_keyboard.png")) };
+        if dark { ("ios-dark", include_bytes!("../../../../../asset/keyboard/ios_keyboard_dark.png")) }
+        else { ("ios", include_bytes!("../../../../../asset/keyboard/ios_keyboard.png")) }
+    } else { ("android", include_bytes!("../../../../../asset/keyboard/android_keyboard.png")) };
     let key = egui::Id::new(("original-preview-keyboard", name));
     let texture = ui.ctx().data_mut(|data| data.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(|| {
         let source = image::load_from_memory(bytes).expect("original keyboard PNG");
@@ -2765,7 +2765,7 @@ mod zoom_levels {
     }
 }
 
-/// The canvas laid out by the exact engine (docs/phase5/conception_mise_en_page.md, steps 3 to 8), drawn off screen.
+/// The canvas laid out by the exact engine (doc/phase5/conception_mise_en_page.md, steps 3 to 8), drawn off screen.
 /// Where it differs from the canvas before step 8 (which imitated the builder's captures) it shows what the app shows;
 /// each test says why.
 #[cfg(test)]

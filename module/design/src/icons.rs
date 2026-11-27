@@ -388,7 +388,7 @@ pub fn paint_kind(p: &Painter, r: Rect, kind: Kind, color: Color32) {
 
 // ---------------------------------------------------------------- Lucide
 
-/// Lucide icons the interface uses (name → codepoint in assets/fonts/lucide.ttf), the icon
+/// Lucide icons the interface uses (name → codepoint in asset/font/lucide.ttf), the icon
 /// set the original ships (packages/lucide_icons_flutter).
 pub const LUCIDE: &[(&str, u32)] = &[
     ("panel-left", 0xe12a),

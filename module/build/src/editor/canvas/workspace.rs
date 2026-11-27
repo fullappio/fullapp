@@ -52,7 +52,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 if app.project.api_calls.is_empty() && app.project.api_groups.is_empty() {
                     ui.add_space(32.0);
                     ui.vertical_centered(|ui| {
-                        let path = &*crate::repo::root().join("assets/empty-api-calls.png").to_string_lossy().into_owned();
+                        let path = &*crate::repo::root().join("asset/empty-api-calls.png").to_string_lossy().into_owned();
                         let (rect, _) = ui.allocate_exact_size(vec2(360.0, 190.0), egui::Sense::hover());
                         crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
                         ui.add_space(2.0);
@@ -249,7 +249,7 @@ pub(crate) fn segmented(ui: &mut Ui, selected: &mut usize, names: &[&str]) {
 pub(crate) fn code_empty_image(ui: &mut Ui) {
     let id = egui::Id::new("original_code_empty_image");
     let texture = ui.ctx().data_mut(|data| data.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
-        let image = image::load_from_memory(include_bytes!("../../../../../assets/emptyCustomCode.png")).unwrap().into_rgba8();
+        let image = image::load_from_memory(include_bytes!("../../../../../asset/emptyCustomCode.png")).unwrap().into_rgba8();
         let size = [image.width() as usize, image.height() as usize];
         let texture = ui.ctx().load_texture("original_code_empty", egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw()), egui::TextureOptions::LINEAR);
         ui.ctx().data_mut(|data| data.insert_temp(id, texture.clone()));

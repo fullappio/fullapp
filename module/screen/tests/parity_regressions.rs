@@ -135,7 +135,7 @@ fn background_gradient_matches_canvas_samples() {
 fn native_exports_match_the_upstream_browser_compositions() {
     use image::imageops::{self, FilterType};
     let scenes: std::collections::BTreeMap<String, Project> =
-        serde_json::from_str(include_str!("fixtures/parity-scenes.json")).unwrap();
+        serde_json::from_str(include_str!("fixture/parity-scenes.json")).unwrap();
     let mut renderer = render::Renderer::default();
     for (name, mut project) in scenes {
         project
@@ -145,13 +145,13 @@ fn native_exports_match_the_upstream_browser_compositions() {
             .get_mut("en")
             .unwrap()
             .src = fullapp_screen::storage::data_url(
-            include_bytes!("fixtures/parity-image.png"),
+            include_bytes!("fixture/parity-image.png"),
             "image/png",
         );
         let image = renderer.render(&project, 0, "en", Some(900)).unwrap();
         let reference = image::open(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join(format!("tests/fixtures/web-{name}.png")),
+                .join(format!("tests/fixture/web-{name}.png")),
         )
         .unwrap()
         .into_rgba8();

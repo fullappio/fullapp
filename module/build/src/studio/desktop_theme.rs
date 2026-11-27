@@ -25,10 +25,10 @@ fn dock_icon_name(bundle_icon: Option<&str>, dark: bool) -> &'static str {
 #[cfg(any(target_os = "macos", test))]
 fn icon_bytes(name: &str) -> Option<&'static [u8]> {
     Some(match name {
-        "DockIconLight" => include_bytes!("../../../../assets/dock/DockIconLight.png"),
-        "DockIconDark" => include_bytes!("../../../../assets/dock/DockIconDark.png"),
-        "BetaDockIconLight" => include_bytes!("../../../../assets/dock/BetaDockIconLight.png"),
-        "BetaDockIconDark" => include_bytes!("../../../../assets/dock/BetaDockIconDark.png"),
+        "DockIconLight" => include_bytes!("../../../../asset/dock/DockIconLight.png"),
+        "DockIconDark" => include_bytes!("../../../../asset/dock/DockIconDark.png"),
+        "BetaDockIconLight" => include_bytes!("../../../../asset/dock/BetaDockIconLight.png"),
+        "BetaDockIconDark" => include_bytes!("../../../../asset/dock/BetaDockIconDark.png"),
         _ => return None,
     })
 }

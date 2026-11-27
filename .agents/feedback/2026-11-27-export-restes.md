@@ -8,7 +8,7 @@ statut: integre
 ## Observation
 
 Branche `export-remaining` : la colonne « d export » passe de 174 lignes ✗ à 4
-(`docs/mesures/export-conformite-20261127.md`). Restent :
+(`doc/mesure/export-conformite-20261127.md`). Restent :
 
 - `DropDown.fixPosition` (257 occurrences) : le `DropdownButtonFormField` de l'export standard ouvre toujours son menu
   sur le bouton ; Fix Position (menu sous le bouton, `isOverButton: false`) demande `dropdown_button2` comme
@@ -42,5 +42,5 @@ d'enum ; pour le Test Live, envisager une option qui garde le cache embarqué.
 
 Intégré : DropDown exporté comme FlutterFlow sur `dropdown_button2` (Fix Position ✓ dans les cinq colonnes), chemin
 d'image lié à l'import (`cached` ✓), listes d'enum filtrées écrites et typées, `emptyListWidget.center` remesuré sur un
-StaggeredView (✓). Voir `docs/mesures/export-dropdown-formulaires-20261127.md`. `ON_FOCUS_CHANGE` (colonne a) n'est pas
+StaggeredView (✓). Voir `doc/mesure/export-dropdown-formulaires-20261127.md`. `ON_FOCUS_CHANGE` (colonne a) n'est pas
 traité ici.

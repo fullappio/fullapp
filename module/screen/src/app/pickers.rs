@@ -27,7 +27,7 @@ struct Catalog {
 fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        serde_json::from_str(include_str!("../../assets/picker-catalog.json"))
+        serde_json::from_str(include_str!("../../asset/picker-catalog.json"))
             .expect("original picker catalog")
     })
 }

@@ -498,7 +498,7 @@ mod tests {
 
     /// The 10 projects of gate T5 (golden/export.sh).
     fn projects() -> Vec<(String, Project)> {
-        let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
+        let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
         files.sort();
         let mut v: Vec<(String, Project)> = files.iter().map(|f| {
             (f.file_stem().unwrap().to_string_lossy().into_owned(), crate::core::model::project_from_json(&std::fs::read_to_string(f).unwrap()).unwrap())
@@ -724,7 +724,7 @@ mod tests {
     /// Changing a colour on one page of a big project regenerates that page only.
     #[test]
     fn an_appearance_edit_regenerates_one_file() {
-        let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/vocostar.json")).unwrap()).unwrap();
+        let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/vocostar.json")).unwrap()).unwrap();
         crate::export::codegen::all_files(&p);
         *p.pages[3].root.props.fill_mut() = ColorRef::theme("Error");
         let cached = crate::export::codegen::all_files(&p);
@@ -741,7 +741,7 @@ mod tests {
         println!("| projet | pages et composants, un par un (avant) | all_files sans cache (en parallèle) | après un changement d'apparence | sans changement | empreintes |");
         println!("|---|---|---|---|---|---|");
         for name in ["medica", "vocostar", "rendez_vous", "travel_app"] {
-            let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/projects/{name}.json"))).unwrap()).unwrap();
+            let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/project/{name}.json"))).unwrap()).unwrap();
             let t = Instant::now();
             for _ in 0..3 { for pg in &p.pages { std::hint::black_box(crate::export::codegen::page_file(&p, pg)); } for c in &p.components { std::hint::black_box(crate::export::codegen::component_file(&p, c)); } }
             let serial = t.elapsed() / 3;

@@ -80,7 +80,7 @@ static PROPS: [PropSpec; 22] = [
 
 fn languages_table() -> &'static serde_json::Value {
     static TABLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../../../assets/language-flags.json")).expect("valid bundled language table"))
+    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../../../asset/language-flags.json")).expect("valid bundled language table"))
 }
 
 pub fn language_name(code: &str) -> String {

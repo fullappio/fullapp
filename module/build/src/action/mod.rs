@@ -4106,7 +4106,7 @@ mod tests {
     }
 
     /// A Conditional whose check has no value yet (a warning in the diagnostics, the export goes on) was written
-    /// `null > 3`, which doesn't compile, or `null == true`, an analyzer warning (golden/projects/tiny.json). It is now
+    /// `null > 3`, which doesn't compile, or `null == true`, an analyzer warning (golden/project/tiny.json). It is now
     /// what the preview gives for it, as a constant the analyzer takes.
     #[test]
     fn a_check_with_no_value_exports_the_previews_result_as_dart_that_compiles() {

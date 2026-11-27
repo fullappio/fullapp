@@ -50,7 +50,7 @@ pub fn code_root() -> PathBuf {
     home().join(CODE_DIR)
 }
 
-/// The mark, the icon's three blocks (`assets/icon/fullapp.svg`), painted in the middle of `r` as wide as it is: the
+/// The mark, the icon's three blocks (`asset/icon/fullapp.svg`), painted in the middle of `r` as wide as it is: the
 /// top block and the left tile in `color`, the right tile in `accent`.
 pub fn paint_mark(painter: &egui::Painter, r: egui::Rect, color: egui::Color32, accent: egui::Color32) {
     // the blocks in the SVG's units: the mark is 462 × 428, its corners 48
@@ -62,10 +62,10 @@ pub fn paint_mark(painter: &egui::Painter, r: egui::Rect, color: egui::Color32, 
     }
 }
 
-/// The icon at `size`, drawn from `assets/icon/<svg>` (the mark: a screen of blocks, the top one the full width).
+/// The icon at `size`, drawn from `asset/icon/<svg>` (the mark: a screen of blocks, the top one the full width).
 #[cfg(test)]
 fn render_icon(svg: &str, size: u32) -> Vec<u8> {
-    let data = std::fs::read(crate::repo::root().join("assets/icon").join(svg)).unwrap();
+    let data = std::fs::read(crate::repo::root().join("asset/icon").join(svg)).unwrap();
     let tree = resvg::usvg::Tree::from_data(&data, &resvg::usvg::Options::default()).unwrap();
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).unwrap();
     let scale = size as f32 / tree.size().width();
@@ -74,24 +74,24 @@ fn render_icon(svg: &str, size: u32) -> Vec<u8> {
 }
 
 /// The icon's PNG at 256 px, for the window (taskbar) on Linux and Windows.
-pub const WINDOW_ICON: &[u8] = include_bytes!("../../../assets/icon/fullapp_256.png");
+pub const WINDOW_ICON: &[u8] = include_bytes!("../../../asset/icon/fullapp_256.png");
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The icon files, drawn again from their SVG: `cargo test write_the_icons -- --ignored`. The Dock's four
-    /// (`assets/dock/`, light and dark, beta), the PNGs of every size, the macOS `.icns` and the Windows `.ico`.
+    /// (`asset/dock/`, light and dark, beta), the PNGs of every size, the macOS `.icns` and the Windows `.ico`.
     #[test]
-    #[ignore = "writes the icon files from assets/icon/*.svg"]
+    #[ignore = "writes the icon files from asset/icon/*.svg"]
     fn write_the_icons() {
         let root = crate::repo::root();
         for (svg, png) in [("dock_light.svg", "DockIconLight"), ("dock_dark.svg", "DockIconDark"), ("dock_beta_light.svg", "BetaDockIconLight"), ("dock_beta_dark.svg", "BetaDockIconDark")] {
-            std::fs::write(root.join(format!("assets/dock/{png}.png")), render_icon(svg, 1024)).unwrap();
+            std::fs::write(root.join(format!("asset/dock/{png}.png")), render_icon(svg, 1024)).unwrap();
         }
         let png = |size: u32| render_icon("fullapp.svg", size);
         for size in [16, 32, 48, 64, 128, 256, 512, 1024] {
-            std::fs::write(root.join(format!("assets/icon/fullapp_{size}.png")), png(size)).unwrap();
+            std::fs::write(root.join(format!("asset/icon/fullapp_{size}.png")), png(size)).unwrap();
         }
         // .icns: "icns", its length, then each image as its type, its length (with the 8 bytes of both) and a PNG
         let mut body = vec![];
@@ -104,7 +104,7 @@ mod tests {
         let mut icns = b"icns".to_vec();
         icns.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
         icns.extend_from_slice(&body);
-        std::fs::write(root.join("assets/icon/fullapp.icns"), icns).unwrap();
+        std::fs::write(root.join("asset/icon/fullapp.icns"), icns).unwrap();
         // .ico: its header, one entry per size (PNG images, as Windows Vista and later read them), then the images
         let sizes = [16u32, 32, 48, 256];
         let images: Vec<Vec<u8>> = sizes.iter().map(|s| png(*s)).collect();
@@ -118,7 +118,7 @@ mod tests {
             offset += data.len() as u32;
         }
         for data in images { ico.extend_from_slice(&data); }
-        std::fs::write(root.join("assets/icon/fullapp.ico"), ico).unwrap();
+        std::fs::write(root.join("asset/icon/fullapp.ico"), ico).unwrap();
     }
 
     /// The icon files are the ones their SVG draws (`write_the_icons` was run after the SVG changed), at their sizes.
@@ -126,16 +126,16 @@ mod tests {
     fn the_icon_files_follow_their_svg() {
         let root = crate::repo::root();
         for size in [16, 32, 48, 64, 128, 256, 512, 1024] {
-            let file = image::load_from_memory(&std::fs::read(root.join(format!("assets/icon/fullapp_{size}.png"))).unwrap()).unwrap();
+            let file = image::load_from_memory(&std::fs::read(root.join(format!("asset/icon/fullapp_{size}.png"))).unwrap()).unwrap();
             assert_eq!((file.width(), file.height()), (size, size));
         }
         let drawn = image::load_from_memory(&render_icon("dock_light.svg", 1024)).unwrap().to_rgba8();
-        let file = image::load_from_memory(include_bytes!("../../../assets/dock/DockIconLight.png")).unwrap().to_rgba8();
+        let file = image::load_from_memory(include_bytes!("../../../asset/dock/DockIconLight.png")).unwrap().to_rgba8();
         let differ = drawn.pixels().zip(file.pixels()).filter(|(a, b)| a.0.iter().zip(b.0).any(|(x, y)| x.abs_diff(y) > 2)).count();
         assert!(differ < 100, "{differ} pixels differ: run write_the_icons");
-        let icns = std::fs::read(root.join("assets/icon/fullapp.icns")).unwrap();
+        let icns = std::fs::read(root.join("asset/icon/fullapp.icns")).unwrap();
         assert!(icns.starts_with(b"icns") && u32::from_be_bytes(icns[4..8].try_into().unwrap()) as usize == icns.len());
-        let ico = std::fs::read(root.join("assets/icon/fullapp.ico")).unwrap();
+        let ico = std::fs::read(root.join("asset/icon/fullapp.ico")).unwrap();
         assert_eq!(&ico[..6], &[0, 0, 1, 0, 4, 0]);
         let window = image::load_from_memory(WINDOW_ICON).unwrap();
         assert_eq!((window.width(), window.height()), (256, 256));

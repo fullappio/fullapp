@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pages du corpus écrites « de zéro » par un agent réel (PLAN_CODE_PROPRE.md, phase 0) : combien passent du premier coup.
 
-    FULLAPP_CORPUS_PROJECT=<scratch>/corpus.json cargo test write_the_corpus_project -- --ignored
+    FULLAPP_CORPUS_PROJECT=<scratch>/corpus.json cargo test -p fullapp-build write_the_corpus_project -- --ignored
     golden/dsl_flutter/agent_pages.py --bin <fullapp> --project <scratch>/corpus.json --out <scratch>/pages [--jobs 5]
 
 Pour chaque demande (dossier <out>/<n>/, qui ne doit pas exister) :
@@ -10,7 +10,7 @@ Pour chaque demande (dossier <out>/<n>/, qui ne doit pas exister) :
   2. `claude -p` avec la demande : l'agent lit ce qu'il veut (Read, Glob, Grep) et écrit la page une seule fois
      (Write) ; ni commande, ni outil MCP, ni contrôle : c'est le premier jet qu'on mesure ;
   3. `fullapp --check-dart` sur ce fichier -> check.txt, et le fichier copié en <out>/<fichier>.dart.
-Les fichiers sont ensuite ajoutés au corpus tels quels (33_… à 42_…) ; `cargo test flutter_corpus` les relit.
+Les fichiers sont ensuite ajoutés au corpus tels quels (33_… à 42_…) ; `cargo test -p fullapp-build flutter_corpus` les relit.
 """
 import argparse
 import concurrent.futures

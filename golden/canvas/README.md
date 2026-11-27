@@ -9,13 +9,13 @@ page est comparée à celle du canevas (score **boîtes**, conception § 3.10). 
 
 | Chemin | Rôle | Gardé dans git |
 |---|---|---|
-| `test/canvas_test.dart` | dessine chaque cas avec Flutter et l'écrit dans `refs/` | oui |
-| `refs/<widget>/<cas>.png` | les références (480 × 320 px pour la plupart : 240 × 160 dp à ×2) | oui |
-| `refs/<widget>/<cas>.boxes.json` | la boîte de chaque nœud dans Flutter (format plus bas) | oui |
-| `pubspec.yaml` | celui du code généré, plus `flutter_test` et `test_fonts/` | oui (réécrit à l'export, identique) |
+| `test/canvas_test.dart` | dessine chaque cas avec Flutter et l'écrit dans `ref/` | oui |
+| `ref/<widget>/<cas>.png` | les références (480 × 320 px pour la plupart : 240 × 160 dp à ×2) | oui |
+| `ref/<widget>/<cas>.boxes.json` | la boîte de chaque nœud dans Flutter (format plus bas) | oui |
+| `pubspec.yaml` | celui du code généré, plus `flutter_test` et `test_font/` | oui (réécrit à l'export, identique) |
 | `run.sh` | toutes les étapes | oui |
 | `lib/` | le code généré par l'application pour le projet des cas (+ `lib/t6_cases.dart`, la liste) | non, réécrit |
-| `test_fonts/` | les polices de google_fonts, voir plus bas | non, réécrit |
+| `test_font/` | les polices de google_fonts, voir plus bas | non, réécrit |
 
 Les cas sont écrits en Rust : `cases()` dans `src/canvas_t6.rs`. Chaque cas est une page d'un même projet (pas
 d'app bar, pas de zone sûre), sa racine est le widget du cas. La référence est donc **ce que l'application exportée
@@ -60,8 +60,8 @@ Variables : `FLUTTER` (défaut `~/development/flutter/bin/flutter`, testé avec 
 de sortie, défaut `target/t6`) et `T6_DUMP` (boîtes écrites d'avance par `--layout-dump`, voir « Boîtes »). Les
 étapes, une par une :
 
-1. `cargo test canvas_t6_export -- --ignored` : écrit `lib/` et `pubspec.yaml`.
-2. Polices dans `test_fonts/` (run.sh) : le code généré écrit `GoogleFonts.inter(…)` (styles Body / Label) et
+1. `cargo test -p fullapp-build canvas_t6_export -- --ignored` : écrit `lib/` et `pubspec.yaml`.
+2. Polices dans `test_font/` (run.sh) : le code généré écrit `GoogleFonts.inter(…)` (styles Body / Label) et
    `GoogleFonts.interTight(…, w600)` (Display / Headline / Title). google_fonts les prend dans les assets quand
    `allowRuntimeFetching = false`, par nom de fichier. `Inter-{Regular,SemiBold,Bold}.ttf` viennent de `assets/` :
    ce sont les polices du canevas, et leurs SHA-256 sont exactement ceux que google_fonts 6.3.3 télécharge.
@@ -74,13 +74,13 @@ de sortie, défaut `target/t6`) et `T6_DUMP` (boîtes écrites d'avance par `--l
    Noto : celle de google_fonts est COLRv1 seulement, que le Skia de skia-safe ne peint pas (glyphes vides), et la
    CBDT n'est pas peinte par CoreText ; la COLRv0 l'est partout, donc les références sont les mêmes sur le Mac et
    sous Linux.
-3. `cd golden/canvas && flutter pub get && flutter test --update-goldens` : écrit `refs/`, les images et les
+3. `cd golden/canvas && flutter pub get && flutter test --update-goldens` : écrit `ref/`, les images et les
    boîtes (`tester.getRect(find.byKey(ValueKey('<id>')))` pour chaque nœud). Le rendu est déterministe (un
    `flutter test` sans `--update-goldens` repasse au vert : il compare les images et le texte des `.boxes.json`). Deux réglages du banc de test : l'image est
    prise au rapport de pixels de la vue (`RenderRepaintBoundary.toImage(pixelRatio: 2)`, un `Finder` donnerait du ×1)
    et `debugDisableShadows = false` (flutter_test dessine sinon les ombres pleines, sans flou).
-4. `T6_OUT=… cargo test canvas_t6::tests::canvas_t6 -- --ignored --exact --nocapture` : dessine chaque page avec le
-   canevas, compare, imprime les tableaux. (`cargo test canvas_t6 -- --ignored --nocapture` fait l'export et la
+4. `T6_OUT=… cargo test -p fullapp-build gate::canvas_t6::tests::canvas_t6 -- --ignored --exact --nocapture` : dessine chaque page avec le
+   canevas, compare, imprime les tableaux. (`cargo test -p fullapp-build canvas_t6 -- --ignored --nocapture` fait l'export et la
    comparaison ensemble.)
 
 Le canevas est dessiné comme l'éditeur le dessine : `screen::draw_screen` avec cadre, barre d'état et zone sûre
@@ -301,7 +301,7 @@ boîtes `Text` sont fausses, et avec elles les boîtes qui les entourent.
 
 ## Étape 3, restes : dessin et texte du moteur commun (`paint_cases`, bloc 600)
 
-Quinze cas dans `refs/paint/` : clips arrondi et ovale d'un Container (Clip Content), opacité de groupe (un Container
+Quinze cas dans `ref/paint/` : clips arrondi et ovale d'un Container (Clip Content), opacité de groupe (un Container
 et son enfant à 50 %, un texte à 40 %), transformations (animations de chargement de page **au repos**, l'état de
 l'app après `pumpAndSettle` : Rotate 1/8 de tour d'un Container et de son enfant, Scale 1,5 × 0,8, Move 30, 20, un
 texte tourné), AutoSizeText (qui rétrécit, qui tient, sur deux lignes, bloqué au minimum) et GradientText (linéaire
@@ -352,7 +352,7 @@ AspectRatio, Blur, Transform, Tooltip, MouseRegion, Draggable, DragTarget, Form 
 | `transform` | scale (1,5), rotate (30°) : la boîte de l'enfant est celle que mesure `getRect` après la transformation |
 | `tooltip`, `mouse_region`, `draggable`, `drag_target`, `form` | child (et `drag_target/empty` : le Container de repli) |
 
-Images : `golden/canvas/images/t6_wide.png` (120 × 80) et `t6_tall.png` (60 × 90), chemins relatifs à la caisse ;
+Images : `golden/canvas/image/t6_wide.png` (120 × 80) et `t6_tall.png` (60 × 90), chemins relatifs à la caisse ;
 l'export du banc les copie dans `assets/images/` (ignoré) et le test Flutter attend leur décodage (`precacheImage`).
 Le test charge aussi `MaterialIcons-Regular.otf` du SDK (sans elle, flutter_test dessine un carré par glyphe ; aucune
 référence existante ne change). Les spans d'un RichText ne sont pas des widgets : pas de clé ni de boîte.
@@ -507,9 +507,9 @@ plus rien n'est dessiné par l'ancien canevas. Le banc change sur trois points, 
   extraite de `runtime/test_font_data.cc`), comme `flutter test` la dessine (`layout::text::app::set_test_fonts`) ; les
   textes Material se comparent donc à la même mise en page des deux côtés.
 - **Réseau factice** : `canvas_test.dart` installe des `HttpOverrides` ; `https://t6.fullapp.test/<fichier>` sert
-  `images/<fichier>`, toute autre adresse répond 404 ; le canevas fait de même pendant le banc (`media::set_test_network`),
-  sans rien télécharger. `images/t6_lottie.json` est un petit fichier Lottie (rectangle arrondi plein, cercle tracé).
-- `T6_ONLY=<widget>,…` ne compare que ces widgets ; `scripts/t6_nouveaux_cas.sh '<widget>/<cas>' …` fait les références
+  `image/<fichier>`, toute autre adresse répond 404 ; le canevas fait de même pendant le banc (`media::set_test_network`),
+  sans rien télécharger. `image/t6_lottie.json` est un petit fichier Lottie (rectangle arrondi plein, cercle tracé).
+- `T6_ONLY=<widget>,…` ne compare que ces widgets ; `script/t6_nouveaux_cas.sh '<widget>/<cas>' …` fait les références
   des seuls nouveaux cas (une expression `--name`).
 
 Nouveaux cas (42, PNG faits sous Linux, à refaire sur le Mac ; leurs boîtes valent pour les deux) :

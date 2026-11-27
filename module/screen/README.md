@@ -74,9 +74,9 @@ The default tests are offline and exercise real model loading, native egui panel
 APPSCREEN_DATA_DIR="$(mktemp -d)" cargo test -p fullapp-screens --test network_services -- --ignored
 ```
 
-The upstream AppScreen implementation and its standalone tooling are archived at commit `eb383b5`. See [the migration map](docs/MIGRATION.md) for the original implementation layout and verification scope.
+The upstream AppScreen implementation and its standalone tooling are archived at commit `eb383b5`. See [the migration map](doc/MIGRATION.md) for the original implementation layout and verification scope.
 
-The module, export tools and tests are Rust. Required non-code resources live in `assets/`: fonts, icons, decorations, model files and JSON catalogs. See [maintenance notes](docs/MAINTENANCE.md) for module responsibilities and cleanup validation.
+The module, export tools and tests are Rust. Required non-code resources live in `assets/`: fonts, icons, decorations, model files and JSON catalogs. See [maintenance notes](doc/MAINTENANCE.md) for module responsibilities and cleanup validation.
 
 ## Credits and licenses
 
@@ -91,4 +91,4 @@ Based on [YUZU-Hub/appscreen](https://github.com/YUZU-Hub/appscreen), by Stefan 
 
 ## Visual comparison
 
-The historical parity pass used real framebuffer captures of standalone AppScreen and browser captures of upstream `27c7667` at 1440 × 900. The comparison inputs, pixel regressions and reproduction commands are documented in [docs/PARITE_VISUELLE.md](docs/PARITE_VISUELLE.md).
+The historical parity pass used real framebuffer captures of standalone AppScreen and browser captures of upstream `27c7667` at 1440 × 900. The comparison inputs, pixel regressions and reproduction commands are documented in [doc/PARITE_VISUELLE.md](doc/PARITE_VISUELLE.md).

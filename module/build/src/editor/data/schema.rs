@@ -335,7 +335,7 @@ pub fn enum_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     if project.enums.is_empty() {
         ui.add_space((ui.available_height() / 2.0 - 150.0).max(20.0));
         ui.vertical_centered(|ui| {
-            let path = &*crate::repo::root().join("assets/empty-enums-reference.png").to_string_lossy().into_owned();
+            let path = &*crate::repo::root().join("asset/empty-enums-reference.png").to_string_lossy().into_owned();
             let (rect, _) = ui.allocate_exact_size(vec2(238.0, 200.0), egui::Sense::hover());
             crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
             ui.label(RichText::new("No Enums Created").family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));

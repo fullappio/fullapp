@@ -4,7 +4,7 @@
     golden/agent_bench/run.py --bin <fullapp> --out <dossier des passages> [--only 1,2] [--jobs 3]
 
 Pour chaque demande n (dossier <out>/<n>/, qui ne doit pas exister) :
-  1. `fullapp --prepare-agent <out>/<n>/ws --project golden/projects/<projet>.json --request <demande>` :
+  1. `fullapp --prepare-agent <out>/<n>/ws --project golden/project/<projet>.json --request <demande>` :
      le dossier exactement comme un tour d'AI Builder le prépare (ai_builder::prepare_turn) et le message que le
      tour envoie (ai_builder::turn_prompt, mode « Accept edits ») -> prepare.json ;
   2. `claude -p <message> --output-format stream-json --verbose` dans ce dossier (voir claude_args) -> stream.jsonl,
@@ -144,14 +144,14 @@ def run(n, project, request, bin_, out, timeout):
     d = out / str(n)
     d.mkdir(parents=True)
     ws = d / "ws"
-    base = ROOT / "golden/projects" / f"{project}.json"
+    base = ROOT / "golden/project" / f"{project}.json"
     prep_out = subprocess.run([bin_, "--prepare-agent", str(ws), "--project", str(base), "--request", request], capture_output=True, text=True)
     if prep_out.returncode != 0:
         (d / "error.txt").write_text(prep_out.stderr)
         return n, {"error": "prepare: " + prep_out.stderr.strip()}
     (d / "prepare.json").write_text(prep_out.stdout)
     prep = json.loads(prep_out.stdout)
-    # Les médias des projets de golden/projects/ sont écrits `medica.media/x.jpg`, à côté du projet. Les contrôles de
+    # Les médias des projets de golden/project/ sont écrits `medica.media/x.jpg`, à côté du projet. Les contrôles de
     # l'agent tournent dans son dossier : sans ce lien, un binaire d'avant `.project-file` (ai_builder) les y
     # cherchait et disait chaque image du projet introuvable (refus « Image unavailable » sous Linux, pas l'agent).
     media = base.with_suffix(".media")

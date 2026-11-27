@@ -1,7 +1,7 @@
 //! What the canvas paints with: the preview's runtime values (`Runtime`), the boxes the editor hit-tests (`Placed`)
 //! and the `Renderer`, the painter, zoom and theme a widget's own drawing uses (`widgets::<w>::paint`, the builder's
 //! hints, the overflow band, `widgets::platform_paint`). The layout itself is the exact
-//! engine's (`crate::layout`, docs/phase5/conception_mise_en_page.md): `Renderer::size` and `Renderer::draw` lay a
+//! engine's (`crate::layout`, doc/phase5/conception_mise_en_page.md): `Renderer::size` and `Renderer::draw` lay a
 //! node out and draw it with it, outside a page (thumbnails, previews of a component or of a dragged item).
 
 use crate::core::model::*;

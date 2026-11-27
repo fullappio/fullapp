@@ -45,7 +45,7 @@ const ICON: Color32 = Color32::from_rgb(0x9A, 0xA5, 0xAE);
 
 fn material_map() -> &'static std::collections::HashMap<String, u32> {
     static MAP: OnceLock<std::collections::HashMap<String, u32>> = OnceLock::new();
-    MAP.get_or_init(|| serde_json::from_str(include_str!("../../../../../assets/material-icons.json")).expect("valid bundled Material icon map"))
+    MAP.get_or_init(|| serde_json::from_str(include_str!("../../../../../asset/material-icons.json")).expect("valid bundled Material icon map"))
 }
 
 /// A Dart icon name's Material name: number words back to digits ("ten_k" → "10k").
@@ -82,11 +82,11 @@ pub fn material_names() -> &'static [String] {
     })
 }
 
-/// Font Awesome rows: Dart name, solid?, code point (assets/fa-icons.json).
+/// Font Awesome rows: Dart name, solid?, code point (asset/fa-icons.json).
 pub fn fa_icons() -> &'static [(String, bool, u32)] {
     static ROWS: OnceLock<Vec<(String, bool, u32)>> = OnceLock::new();
     ROWS.get_or_init(|| {
-        let rows: Vec<(String, String, u32)> = serde_json::from_str(include_str!("../../../../../assets/fa-icons.json")).expect("valid bundled Font Awesome list");
+        let rows: Vec<(String, String, u32)> = serde_json::from_str(include_str!("../../../../../asset/fa-icons.json")).expect("valid bundled Font Awesome list");
         // vectorSquare is the one name font_awesome_flutter 11 (the export's) no longer has.
         rows.into_iter().filter(|(name, _, _)| name != "vectorSquare").map(|(name, style, code)| (name, style == "s", code)).collect()
     })
@@ -104,10 +104,10 @@ fn fa_sorted() -> &'static [String] {
 }
 
 /// Font Awesome's brand icons (Google, Apple…) of the exported package, font_awesome_flutter 11.0.0: Dart name and code
-/// point (assets/fa-brands.json), drawn with its brands font.
+/// point (asset/fa-brands.json), drawn with its brands font.
 pub fn fa_brands() -> &'static [(String, u32)] {
     static ROWS: OnceLock<Vec<(String, u32)>> = OnceLock::new();
-    ROWS.get_or_init(|| serde_json::from_str(include_str!("../../../../../assets/fa-brands.json")).expect("valid bundled Font Awesome brands"))
+    ROWS.get_or_init(|| serde_json::from_str(include_str!("../../../../../asset/fa-brands.json")).expect("valid bundled Font Awesome brands"))
 }
 
 fn fa_lookup(name: &str) -> Option<&'static (String, bool, u32)> {
@@ -115,13 +115,13 @@ fn fa_lookup(name: &str) -> Option<&'static (String, bool, u32)> {
 }
 
 /// Font Awesome 5 names font_awesome_flutter still accepts (`redoAlt` = `rotateRight`) and the brands' code points,
-/// from font_awesome_flutter 10.8.0 (assets/fa5-names.json; the names Material doesn't have).
+/// from font_awesome_flutter 10.8.0 (asset/fa5-names.json; the names Material doesn't have).
 fn fa5_names() -> &'static (std::collections::HashMap<String, String>, std::collections::HashMap<String, String>) {
     static NAMES: OnceLock<(std::collections::HashMap<String, String>, std::collections::HashMap<String, String>)> = OnceLock::new();
     NAMES.get_or_init(|| {
         #[derive(serde::Deserialize)]
         struct Names { aliases: std::collections::HashMap<String, String>, brands: std::collections::HashMap<String, String> }
-        let n: Names = serde_json::from_str(include_str!("../../../../../assets/fa5-names.json")).expect("valid bundled Font Awesome 5 names");
+        let n: Names = serde_json::from_str(include_str!("../../../../../asset/fa5-names.json")).expect("valid bundled Font Awesome 5 names");
         (n.aliases, n.brands)
     })
 }
@@ -155,8 +155,8 @@ pub fn known(value: &str) -> bool {
         || brand_parts(&value).is_some() || custom_parts(&value).is_some()
 }
 
-const FA_SOLID: &[u8] = include_bytes!("../../../../../assets/fa-solid-900.ttf");
-const FA_REGULAR: &[u8] = include_bytes!("../../../../../assets/fa-regular-400.ttf");
+const FA_SOLID: &[u8] = include_bytes!("../../../../../asset/fa-solid-900.ttf");
+const FA_REGULAR: &[u8] = include_bytes!("../../../../../asset/fa-regular-400.ttf");
 
 /// The Solid and Regular Font Awesome fonts of the exported package (SIL OFL 1.1).
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {

@@ -69,7 +69,7 @@ fn num(v: &Value) -> Option<f64> {
 fn engine() -> SkiaTextEngine {
     let e = SkiaTextEngine::new(EngineConfig { fallback: false, default_families: vec![default_family().into()], emoji: None });
     for f in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
-        let bytes = std::fs::read(format!("{}/assets/{f}", crate::repo::root().display())).unwrap();
+        let bytes = std::fs::read(format!("{}/asset/{f}", crate::repo::root().display())).unwrap();
         e.register_font("Inter", &bytes).unwrap();
     }
     e
@@ -321,7 +321,7 @@ fn tabs_replaced_like_flutter() {
         assert_eq!(ids(&bad), ["tab_14_w300", "tab_14_inf"]);
     }
     let mgr = skia_safe::FontMgr::new();
-    let bytes = std::fs::read(format!("{}/assets/Inter-Regular.ttf", crate::repo::root().display())).unwrap();
+    let bytes = std::fs::read(format!("{}/asset/Inter-Regular.ttf", crate::repo::root().display())).unwrap();
     let font = skia_safe::Font::from_typeface(mgr.new_from_data(&bytes, None).unwrap(), 14.0);
     if cfg!(target_os = "macos") {
         assert_eq!(font.unichar_to_glyph('\t' as i32), font.unichar_to_glyph(' ' as i32));
@@ -453,7 +453,7 @@ fn google_fonts_like_the_package() {
         assert!(fam.files.iter().any(|x| x.weight == 400 && !x.italic), "{f}");
     }
     for (asset, w) in [("Inter-Regular.ttf", 400), ("Inter-SemiBold.ttf", 600), ("Inter-Bold.ttf", 700)] {
-        let bytes = std::fs::read(format!("{}/assets/{asset}", crate::repo::root().display())).unwrap();
+        let bytes = std::fs::read(format!("{}/asset/{asset}", crate::repo::root().display())).unwrap();
         let (families, file) = fonts::google_fonts_families("Inter", w, false).unwrap();
         assert!(fonts::verify(file, &bytes), "{asset} is google_fonts' Inter w{w}");
         assert_eq!(families[1], "Inter");
@@ -515,7 +515,7 @@ fn emoji_are_drawn_in_colour() {
     let app = || {
         let e = SkiaTextEngine::new(EngineConfig::default());
         for f in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
-            e.register_font("Inter", &std::fs::read(format!("{}/assets/{f}", crate::repo::root().display())).unwrap()).unwrap();
+            e.register_font("Inter", &std::fs::read(format!("{}/asset/{f}", crate::repo::root().display())).unwrap()).unwrap();
         }
         // As layout::text::app settles it: the system's font, else the pinned Noto Color Emoji.
         if !e.has_family(default_emoji_family()) {

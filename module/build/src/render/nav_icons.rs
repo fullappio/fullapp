@@ -4,7 +4,7 @@
 //! Provenance and full hashes: evidence/parity-20261111/material-icons.json.
 pub fn glyph(name: &str) -> char {
     static NAMES: std::sync::OnceLock<std::collections::HashMap<String, u32>> = std::sync::OnceLock::new();
-    let names = NAMES.get_or_init(|| serde_json::from_str(include_str!("../../../../assets/material-icons.json"))
+    let names = NAMES.get_or_init(|| serde_json::from_str(include_str!("../../../../asset/material-icons.json"))
         .expect("valid bundled Material icon map"));
     let name = match name { "calendar" => "calendar_today", "play" => "play_arrow", "camera" => "camera_alt", _ => name };
     // Unknown names retain the previous generic-dot representation instead of
@@ -13,7 +13,7 @@ pub fn glyph(name: &str) -> char {
 }
 
 /// The Material Icons font (the "navigation-material" family).
-pub const FONT_BYTES: &[u8] = include_bytes!("../../../../assets/NavigationMaterialIcons.otf");
+pub const FONT_BYTES: &[u8] = include_bytes!("../../../../asset/NavigationMaterialIcons.otf");
 
 pub fn font(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("navigation-material".into()))

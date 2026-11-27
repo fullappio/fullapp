@@ -395,7 +395,7 @@ pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit",
     "generator", "image_unset", "weight_regular", "fill_child", "header_padding", "initial_label", "conditional_visibility",
     "generator_query", "shortcut", crate::editor::data::variable_sources::STATE_READ_OUTSIDE];
 
-/// The stored fields of a kind (project format 5, docs/phase4/props_par_type.md): the common ones, those of its
+/// The stored fields of a kind (project format 5, doc/phase4/props_par_type.md): the common ones, those of its
 /// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only
 /// these; the others are a new widget's, never read (`strip_foreign`).
 pub struct OwnFields {
@@ -1031,15 +1031,15 @@ pub fn schema(names: &crate::export::codegen::Names, kind: Kind) -> Option<Value
 
 #[cfg(test)]
 mod tests {
-    /// A reference of golden/widgets: compared, or rewritten with UPDATE_WIDGET_GOLDEN=1 (only for a wanted change,
+    /// A reference of golden/widget: compared, or rewritten with UPDATE_WIDGET_GOLDEN=1 (only for a wanted change,
     /// with its reason).
     macro_rules! golden_eq {
         ($got:expr, $file:literal) => {{
             let got: &str = &$got;
             if std::env::var_os("UPDATE_WIDGET_GOLDEN").is_some() {
-                std::fs::write(crate::repo::root().join("golden/widgets").join($file), got).unwrap();
+                std::fs::write(crate::repo::root().join("golden/widget").join($file), got).unwrap();
             } else {
-                assert_eq!(got, include_str!(concat!("../../golden/widgets/", $file)), "\n{got}");
+                assert_eq!(got, include_str!(concat!("../../golden/widget/", $file)), "\n{got}");
             }
         }};
     }

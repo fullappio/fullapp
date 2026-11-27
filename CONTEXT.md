@@ -1,0 +1,68 @@
+# FullApp : où est quoi
+
+Un espace de travail Cargo (`Cargo.toml` à la racine) ; le binaire est `target/debug/fullapp`.
+
+## Les parties et leurs dossiers
+
+| Partie | Dossier |
+|---|---|
+| Le binaire : `main`, ligne de commande lue une fois, serveur MCP qui assemble les outils des studios, coquille (barre des studios, registre, ⌘1/2/3, préférences des agents) | `app/fullapp/` (`src/cli/`, `src/mcp.rs`, `src/shell/`) |
+| Studio Build : l'éditeur d'apps Flutter, le tableau de bord, l'export, les imports, la marketplace, les bancs | `module/build/` |
+| Studio Design | `module/design/` |
+| Studio Screen (captures App Store) | `module/screen/` |
+| Le contrat d'un studio (`Module`, `ModuleInfo`, `ModuleMessage`, `ProjectDirs`, `Args`, `Command`, `McpTools`) et le document Design que Build importe | `lib/module/` |
+| Composants d'interface : couleurs de la barre, polices, contrôles des pages de réglages (`control/`), fonds de fenêtre, rastériseur | `lib/ui/` |
+| Liens avec l'ordinateur : fenêtre native, son, presse-papiers, pipette, ouvrir avec, HTTP, outils lancés depuis le Dock | `lib/platform/` |
+| Agents de code (Claude, Codex, Gemini) et protocole MCP | `lib/agent/` |
+| Écriture sûre, historique annuler/rétablir, fichier des préférences | `lib/store/` |
+| Documents : plans, revues, inventaires, mesures, méthode des agents | `doc/` (`plan/`, `revue/`, `inventaire/`, `mesure/`, `agent/`, `phase4/`, `phase5/`, `module/`, `chasse_bug/`) |
+| Références des portes (T5, T6, pages, parité des réglages) | `golden/` |
+| Scripts d'analyse et de ménage | `script/` |
+| Polices, icônes, raccourcis de plateforme | `asset/` |
+| Code tiers compilé (Yoga) | `third_party/` |
+
+### Dans `module/build/src/`
+
+| Dossier | Contenu |
+|---|---|
+| `core/` | le modèle du projet, l'édition (une seule entrée pour modifier), le stockage, les liaisons, les diagnostics, les clés typées des réglages |
+| `studio/` | `FlowApp` (l'état de Build), `Build` (son `Module`), la fenêtre que l'app installe (`window.rs`), les dialogues, le thème du bureau |
+| `dashboard/` | le tableau de bord (liste des projets) |
+| `editor/` | l'état d'édition ; `canvas/`, `left/` (palette, arbre), `data/` (schéma, valeurs, sources), `theme/`, `property/` (panneau de droite), `code/` (code personnalisé), l'aperçu |
+| `widget/` | la déclaration de chaque widget (réglages, défauts, chemin FlutterFlow, argument Dart) ; `widget/ui/` son dessin |
+| `action/` | les actions, leurs expressions, raccourcis, actions en ligne ; `export/` leur code |
+| `render/` | le rendu du canevas : mise en page (`layout/`), texte (`text_engine/`), médias, Rive, Lottie, vidéo, PDF, shaders |
+| `setting/` | les pages de réglages : `general/`, `project_setup/`, `integration/`, `app_setting/` ; une fonctionnalité = sa page, sa logique et son export dans son dossier |
+| `localization/` | les langues de l'app créée |
+| `export/` | le code Flutter exporté (`codegen/`), la plateforme, le YAML |
+| `import/` | FlutterFlow (`flutterflow/`), le YAML relu, un cadre Design |
+| `marketplace/` | la marketplace locale, son import (`import/`), sa page (`template_page/`), Test Live |
+| `ai/` | AI Builder (`builder/`), l'IA de l'accueil, le DSL Dart, les outils MCP de Build |
+| `run/` | Local Run, l'aperçu Dart, le backend local |
+| `gate/` | les audits et les bancs (parité des réglages, T6, pages, conformité, marketplace) |
+| `cli.rs`, `repo.rs`, `brand.rs` | les commandes de Build, la racine du dépôt, le nom et l'icône |
+
+## Règles de dépendance (Cargo les fait respecter)
+
+- Une lib (`lib/*`) ne dépend jamais d'un module.
+- Un module (`module/*`) ne dépend que des libs, jamais d'un autre module : les studios échangent par `ModuleMessage`
+  et les formats de `lib/module` (Design envoie un cadre par `design::DesignFrame`, Build l'importe).
+- Seul `app/fullapp` connaît les studios.
+
+## Où ajouter
+
+- **Un studio** : une crate `module/<nom>/` qui implémente `fullapp_module::Module` (et donne `module()`, ses
+  `CLI_COMMANDS`, ses `MCP_TOOLS`, ses polices) ; un `ModuleId` dans `lib/module` ; son `ModuleInfo` dans le registre de
+  `app/fullapp/src/shell/mod.rs` ; la crate dans les membres du `Cargo.toml` racine.
+- **Une lib** : `lib/<nom>/`, seulement quand deux modules en ont besoin ; membre et `[workspace.dependencies]` du
+  `Cargo.toml` racine.
+- **Une page de réglages** : `module/build/src/setting/<section>/<page>.rs` (sa logique et son export à côté), ses clés
+  dans `core/project_setting/<section>.rs`, la page dans le registre section → page de `setting/mod.rs`.
+- **Un widget** : sa déclaration `module/build/src/widget/<widget>.rs`, son dessin `widget/ui/<widget>.rs`, sa place dans
+  la liste de `widget/mod.rs`.
+- **Une commande** : celles de Build dans `module/build/src/cli.rs` (`COMMANDS`), celles d'un autre studio dans ses
+  `CLI_COMMANDS`, celles de l'app dans `app/fullapp/src/cli/mod.rs`.
+- **Un outil MCP** : ceux de Build dans `module/build/src/ai/mcp_tools.rs`, ceux d'un autre studio dans ses
+  `MCP_TOOLS` (préfixe du studio) ; le serveur `app/fullapp/src/mcp.rs` les assemble.
+- **Un fichier du dépôt lu par un test ou un banc** : par `crate::repo::root()` (jamais un chemin relatif au dossier
+  courant).

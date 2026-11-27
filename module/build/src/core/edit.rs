@@ -612,7 +612,7 @@ mod app_tests {
     fn idle_frames_change_nothing_on_a_large_project() {
         let ctx = Context::default();
         let mut app = FlowApp::for_test_sample(&ctx);
-        let text = std::fs::read_to_string(&*crate::repo::root().join("golden/projects/travel_app.json").to_string_lossy().into_owned()).unwrap();
+        let text = std::fs::read_to_string(&*crate::repo::root().join("golden/project/travel_app.json").to_string_lossy().into_owned()).unwrap();
         app.open_project(crate::core::model::project_from_json(&text).unwrap(), None);
         let first = app.project.pages[0].root.children.first().map(|n| n.id);
         for (left, selected) in [(LeftTab::Pages, None), (LeftTab::Pages, first), (LeftTab::Theme, None), (LeftTab::Settings, None), (LeftTab::AppState, None)] {

@@ -1,14 +1,14 @@
-//! The page bench (golden/pages/): every page of the real projects (golden/projects/*.json and the built-in
+//! The page bench (golden/page/): every page of the real projects (golden/project/*.json and the built-in
 //! sample, kitchen sink and custom sample) drawn by the canvas and by the exported Flutter app, on an iPhone and an
 //! Android phone, box by box and pixel by pixel. T6 (src/canvas_t6.rs) checks widgets one by one; this bench checks
 //! them together, as projects use them.
 //!
 //! `cargo test pages_export -- --ignored` writes each project's app into `$PAGES_OUT/<project>/` (target/pages by
 //! default): the generated code (`codegen::all_files`) of the project with every node's id as its Testing Key, its
-//! pictures, `lib/pages_bench.dart` (the pages, the devices) and the test `golden/pages/test/pages_test.dart`;
-//! `flutter test` there draws each page into golden/pages/refs/<project>/<device>/<page>.png and writes each node's
+//! pictures, `lib/pages_bench.dart` (the pages, the devices) and the test `golden/page/test/pages_test.dart`;
+//! `flutter test` there draws each page into golden/page/ref/<project>/<device>/<page>.png and writes each node's
 //! box with the app's errors into <page>.json; `cargo test pages_bench -- --ignored --nocapture` draws the same pages
-//! with the canvas and scores them. golden/pages/run.sh does all of it, golden/pages/README.md tells how to read it.
+//! with the canvas and scores them. golden/page/run.sh does all of it, golden/page/README.md tells how to read it.
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -26,7 +26,7 @@ pub(crate) mod tests {
     const PACKAGE: &str = "pages_bench";
 
     pub fn golden_dir() -> PathBuf {
-        crate::repo::root().join("golden/pages")
+        crate::repo::root().join("golden/page")
     }
 
     fn out_dir() -> PathBuf {
@@ -51,16 +51,16 @@ pub(crate) mod tests {
         *crate::editor::canvas::screen::DEVICES.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("no device {name}"))
     }
 
-    /// The projects of the bench, by name: golden/projects/*.json (sorted), then the sample (« My App », the Travel
+    /// The projects of the bench, by name: golden/project/*.json (sorted), then the sample (« My App », the Travel
     /// App template), the kitchen sink (`--all`) and the custom code sample, as golden/export.sh (T5) lists them.
-    /// The file a bench project was read from (golden/projects/<name>.json; none for a built-in one): its media
-    /// (golden/projects/<name>.media/) are found from it (media::local_path).
+    /// The file a bench project was read from (golden/project/<name>.json; none for a built-in one): its media
+    /// (golden/project/<name>.media/) are found from it (media::local_path).
     pub fn project_file(name: &str) -> Option<PathBuf> {
-        Some(crate::repo::root().join("golden/projects").join(format!("{name}.json"))).filter(|f| f.is_file())
+        Some(crate::repo::root().join("golden/project").join(format!("{name}.json"))).filter(|f| f.is_file())
     }
 
     pub fn projects() -> Vec<(String, Project)> {
-        let dir = crate::repo::root().join("golden/projects");
+        let dir = crate::repo::root().join("golden/project");
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
         files.sort();
         // The built-in projects first: their widgets take new ids, from a counter that reading a project file moves
@@ -235,7 +235,7 @@ pub(crate) mod tests {
     /// Actions without what FlutterFlow can't generate (`diagnostics::generation_failures`, which blocks the export): a
     /// Conditional whose check is unset, a Navigate To a page that doesn't exist; taken out of the bench's copy, at any
     /// depth, each noted in `done` (tiny.json, « My App »: HomePage's empty check, Page2's navigation to page 0).
-    /// The Google families the bench's app gets in test_fonts/: Inter and Inter Tight, then each one its exported code
+    /// The Google families the bench's app gets in test_font/: Inter and Inter Tight, then each one its exported code
     /// asks google_fonts for (`GoogleFonts.rubik(…)`, `GoogleFonts.getFont('Rubik', …)`). The canvas draws the same ones
     /// with their files (`layout::text::app::set_test_families`).
     pub fn bench_families(code: &str) -> Vec<&'static crate::render::text_engine::fonts::GoogleFamily> {
@@ -412,7 +412,7 @@ pub(crate) mod tests {
         }
         // The app state is one instance for the whole run (AppState() is a singleton): not disposed with each page's app.
         let app = app.unwrap_or_else(|| panic!("no runApp in main()")).replace("ChangeNotifierProvider(create: (context) => appState,", "ChangeNotifierProvider.value(value: appState,");
-        format!("\n/// The page bench (golden/pages/): what main() does before runApp, then the app it runs.\nFuture<Widget> pagesBenchApp() async {{\n{}\n  return {app};\n}}\n", lines.join("\n"))
+        format!("\n/// The page bench (golden/page/): what main() does before runApp, then the app it runs.\nFuture<Widget> pagesBenchApp() async {{\n{}\n  return {app};\n}}\n", lines.join("\n"))
     }
 
     /// `GoogleFontsVariant.toApiFilenamePrefix`'s variant: `Regular`, `SemiBold`, `BoldItalic`, `Italic`.
@@ -459,9 +459,9 @@ pub(crate) mod tests {
             for path in &missing {
                 pubspec = pubspec.replace(&format!("    - {path}\n"), "");
             }
-            pubspec = pubspec.replace("\n  assets:\n\nflutter:", "\nflutter:").replace("\n  assets:\n", "\n  assets:\n    - test_fonts/\n");
-            if !pubspec.contains("    - test_fonts/\n") {
-                pubspec.push_str("  assets:\n    - test_fonts/\n");
+            pubspec = pubspec.replace("\n  assets:\n\nflutter:", "\nflutter:").replace("\n  assets:\n", "\n  assets:\n    - test_font/\n");
+            if !pubspec.contains("    - test_font/\n") {
+                pubspec.push_str("  assets:\n    - test_font/\n");
             }
             if pubspec.contains("\ndev_dependencies:\n") {
                 if !pubspec.contains("\n  flutter_test:\n") {
@@ -472,9 +472,9 @@ pub(crate) mod tests {
             }
             write(&dir.join("pubspec.yaml"), &pubspec);
             // The fonts: the emoji font of T6 (golden/canvas/run.sh), then every variant of the theme's families.
-            let _ = std::fs::remove_dir_all(dir.join("test_fonts"));
+            let _ = std::fs::remove_dir_all(dir.join("test_font"));
             let store = crate::render::text_engine::fonts::FontStore::default();
-            write(&dir.join("test_fonts/TwemojiMozilla.ttf"), store.bytes(&crate::render::text_engine::fonts::TWEMOJI_COLR).expect("Twemoji Mozilla"));
+            write(&dir.join("test_font/TwemojiMozilla.ttf"), store.bytes(&crate::render::text_engine::fonts::TWEMOJI_COLR).expect("Twemoji Mozilla"));
             // Every variant of the theme's families (a style's own weight is `GoogleFonts.getFont(…, fontWeight:)`):
             // google_fonts finds them among the assets by file name (`Inter-Medium.ttf`), the files the canvas uses.
             // Inter and Inter Tight (the default theme's), then every family the exported code asks google_fonts for
@@ -485,7 +485,7 @@ pub(crate) mod tests {
                 let family = fam.family;
                 for file in fam.files {
                     let bytes = store.bytes(file).unwrap_or_else(|e| panic!("{family} {}: {e}", file.weight));
-                    write(&dir.join("test_fonts").join(format!("{}-{}.ttf", fam.api_family, asset_variant(file.weight, file.italic))), bytes);
+                    write(&dir.join("test_font").join(format!("{}-{}.ttf", fam.api_family, asset_variant(file.weight, file.italic))), bytes);
                 }
             }
             write(&dir.join("test/pages_test.dart"), std::fs::read(golden.join("test/pages_test.dart")).unwrap());
@@ -513,9 +513,9 @@ pub(crate) mod tests {
                 let platform = if crate::render::layout::Platform::of_device(name) == crate::render::layout::Platform::Ios { "TargetPlatform.iOS" } else { "TargetPlatform.android" };
                 devices.push_str(&format!("  BenchDevice('{}', {}, {:.1}, {:.1}, {top:.1}, {bottom:.1}, {platform}),\n", slug(name), dart_string(name), d.w, d.h));
             }
-            // `PAGES_REFS=<dir>`: the references elsewhere than golden/pages/refs (an app compared with another run's).
-            let refs = std::env::var_os("PAGES_REFS").map(PathBuf::from).unwrap_or_else(|| golden.join("refs")).join(&name);
-            let images = golden.join("images");
+            // `PAGES_REFS=<dir>`: the references elsewhere than golden/page/ref (an app compared with another run's).
+            let refs = std::env::var_os("PAGES_REFS").map(PathBuf::from).unwrap_or_else(|| golden.join("ref")).join(&name);
+            let images = golden.join("image");
             let missing_list = missing.iter().map(|m| dart_string(m)).collect::<Vec<_>>().join(", ");
             // The app's saved values (AppState's persisted fields) start empty.
             let (mocks_import, mocks) = if pubspec.contains("\n  shared_preferences:") {
@@ -529,9 +529,9 @@ pub(crate) mod tests {
                  {mocks_import}{imports}\n\
                  void benchMocks() {{ {mocks} }}\n\n\
                  const String benchProject = {};\n\
-                 /// Where the references go: refs/<device>/<page>.png and .json.\n\
+                 /// Where the references go: ref/<device>/<page>.png and .json.\n\
                  const String benchRefs = {};\n\
-                 /// The bench's network: every address serves images/standin.png (golden/pages/README.md).\n\
+                 /// The bench's network: every address serves image/standin.png (golden/page/README.md).\n\
                  const String benchImages = {};\n\
                  const double benchDpr = {DPR:.1};\n\
                  /// The project's pictures that aren't on this disk (left out of the app, as in an app built without them).\n\
@@ -552,7 +552,7 @@ pub(crate) mod tests {
 
     // ------------------------------------------------------------------ comparison
 
-    /// What the Flutter test wrote for a page on a device (`refs/<project>/<device>/<page>.json`).
+    /// What the Flutter test wrote for a page on a device (`ref/<project>/<device>/<page>.json`).
     struct Reference {
         boxes: Vec<DumpBox>,
         /// Nodes with no box: not built (hidden, a tab not shown…).
@@ -612,7 +612,7 @@ pub(crate) mod tests {
         mismatch: Vec<String>,
     }
 
-    /// The baseline (golden/pages/baseline.tsv): per page and device, the boxes the canvas matched, or `app_error`.
+    /// The baseline (golden/page/baseline.tsv): per page and device, the boxes the canvas matched, or `app_error`.
     fn baseline() -> BTreeMap<(String, String, String), (String, String)> {
         let text = std::fs::read_to_string(golden_dir().join("baseline.tsv")).unwrap_or_default();
         text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).filter_map(|l| {
@@ -630,18 +630,18 @@ pub(crate) mod tests {
     }
 
     /// Every page of every project on each device: the canvas's image, boxes, errors and overflows against the app's
-    /// (golden/pages/refs/), the tables in `$PAGES_OUT/out/pages.md`, the canvas images, the heatmaps and the canvas's
-    /// boxes beside them. Fails when a page matches fewer boxes than golden/pages/baseline.tsv says, when the canvas
+    /// (golden/page/ref/), the tables in `$PAGES_OUT/out/pages.md`, the canvas images, the heatmaps and the canvas's
+    /// boxes beside them. Fails when a page matches fewer boxes than golden/page/baseline.tsv says, when the canvas
     /// and the app don't report the same overflows and layout errors, or when a page has no reference;
     /// `PAGES_BASELINE=update` writes the baseline from this run.
     #[test]
     #[ignore]
     fn pages_bench() {
         crate::render::layout::text::app::set_test_fonts(true);
-        crate::render::media::set_test_network(Some(golden_dir().join("images")));
-        crate::render::media::set_test_network_fallback(Some(golden_dir().join("images/standin.png")));
+        crate::render::media::set_test_network(Some(golden_dir().join("image")));
+        crate::render::media::set_test_network_fallback(Some(golden_dir().join("image/standin.png")));
         crate::render::text_engine::fonts::set_blocking(true);
-        let refs = golden_dir().join("refs");
+        let refs = golden_dir().join("ref");
         let out = out_dir().join("out");
         let mut rows: Vec<Row> = vec![];
         let mut missing = vec![];
@@ -757,7 +757,7 @@ pub(crate) mod tests {
         println!("canvas images: {}\nheatmaps (app | canvas | differences): {}\ncanvas boxes: {}", out.join("canvas").display(), out.join("diff").display(), out.join("boxes").display());
         // The baseline.
         let value = |r: &Row| if r.app_failed { ("app_error".to_string(), "-".to_string()) } else { (r.boxes.matched.to_string(), r.boxes.total.to_string()) };
-        let mut current = String::from("# project\tdevice\tpage\tmatched\ttotal (golden/pages/README.md; PAGES_BASELINE=update rewrites it)\n");
+        let mut current = String::from("# project\tdevice\tpage\tmatched\ttotal (golden/page/README.md; PAGES_BASELINE=update rewrites it)\n");
         for r in &rows {
             let (m, t) = value(r);
             current.push_str(&format!("{}\t{}\t{}\t{m}\t{t}\n", r.project, r.device, r.page));
@@ -777,13 +777,13 @@ pub(crate) mod tests {
             match base.get(&(r.project.clone(), r.device.clone(), r.page.clone())) {
                 Some((bm, _)) if bm == "app_error" || m == "app_error" => if *bm != m { worse.push(format!("{at}: {m}, baseline {bm}")) },
                 Some((bm, bt)) if m.parse::<usize>().unwrap_or(0) < bm.parse::<usize>().unwrap_or(0) || t != *bt => worse.push(format!("{at}: {m}/{t} boxes, baseline {bm}/{bt}")),
-                None => worse.push(format!("{at}: not in golden/pages/baseline.tsv")),
+                None => worse.push(format!("{at}: not in golden/page/baseline.tsv")),
                 _ => {}
             }
             for m in &r.mismatch { worse.push(format!("{at}: {m}")); }
             if !r.extra.is_empty() { worse.push(format!("{at}: not built in the app, drawn by the canvas: {}", r.extra.join(", "))); }
         }
-        assert!(missing.is_empty(), "no reference for {missing:?}: run golden/pages/run.sh");
+        assert!(missing.is_empty(), "no reference for {missing:?}: run golden/page/run.sh");
         assert!(worse.is_empty(), "{} disagreements:\n{}", worse.len(), worse.join("\n"));
     }
 

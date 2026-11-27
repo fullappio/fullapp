@@ -1,4 +1,4 @@
-//! Phase 5 · the exact layout engine (docs/phase5/conception_mise_en_page.md). Step 1, the core: geometry and
+//! Phase 5 · the exact layout engine (doc/phase5/conception_mise_en_page.md). Step 1, the core: geometry and
 //! `BoxConstraints` (`geom`), the box tree (`tree`), the primitive render boxes ported from Flutter's framework
 //! (`prim`), the text engine interface and its test double (`text`), and the compositions of Flutter's own widgets
 //! (`compose`). Step 3, the canvas: the lowering of the registry's widgets (`build`, the common wrappers `wrap`, the

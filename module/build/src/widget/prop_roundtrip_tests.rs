@@ -38,7 +38,7 @@ fn same(a: &Value, b: &Value) -> bool {
 }
 
 /// The projects a kind's widgets are taken from: a new one in a blank project, then those of kitchen_sink and of
-/// golden/projects/ (their own settings set), at most `per_kind` of each kind.
+/// golden/project/ (their own settings set), at most `per_kind` of each kind.
 fn instances(kind: Kind, seeds: &[Project], per_kind: usize) -> Vec<(Project, u64)> {
     let mut out = vec![];
     let mut blank = Project::blank("Props");
@@ -72,7 +72,7 @@ fn owner_code(p: &Project, id: u64) -> String {
 /// What goes wrong, one line each: refused, read back otherwise, lost when saved, or never in the code.
 pub(super) fn report() -> Vec<String> {
     let seeds: Vec<Project> = {
-        let dir = crate::repo::root().join("golden/projects");
+        let dir = crate::repo::root().join("golden/project");
         let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).collect();
         files.sort();
         std::iter::once(crate::export::codegen::kitchen_sink())

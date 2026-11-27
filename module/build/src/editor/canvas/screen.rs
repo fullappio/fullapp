@@ -144,7 +144,7 @@ pub fn safe_insets(d: &Device) -> Option<(f32, f32)> {
 
 /// The system's top and bottom insets on a device as the canvas shows them (dp): the preset's safe area in portrait
 /// ([`safe_insets`]), else the older estimates (54 under a Dynamic Island, 32 on another phone, 24 on a tablet; 20 at
-/// the bottom of a phone). The page bench gives Flutter the same (`MediaQuery.padding`, golden/pages/).
+/// the bottom of a phone). The page bench gives Flutter the same (`MediaQuery.padding`, golden/page/).
 pub fn system_insets(d: &Device, portrait: bool) -> (f32, f32) {
     let phone = d.kind == DeviceKind::Phone;
     let preset = safe_insets(d).filter(|_| portrait);
@@ -562,7 +562,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     r.backdrop = Some(bg);
     r.anim_t0 = a.anim_t0;
     {
-        // The exact engine (docs/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose
+        // The exact engine (doc/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose
         // constraints and never scrolls (what doesn't fit overflows, as in the app); a component on its own gets the
         // device's width and an unbounded height, its frame scrolling when taller than the window.
         use crate::render::layout::{Constraints, Edges, Size};

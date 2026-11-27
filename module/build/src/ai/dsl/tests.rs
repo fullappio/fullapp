@@ -1,9 +1,9 @@
 use super::*;
 
-/// Every test project: kitchen_sink and golden/projects/*.json.
+/// Every test project: kitchen_sink and golden/project/*.json.
 fn test_projects() -> Vec<(String, Project)> {
     let mut out = vec![("kitchen_sink".to_string(), crate::export::codegen::kitchen_sink())];
-    let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
+    let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
     files.sort();
     for f in files {
         let p = crate::core::model::project_from_json(&std::fs::read_to_string(&f).unwrap()).unwrap();
@@ -473,7 +473,7 @@ fn a_new_component_and_its_instance_are_put_in_together() {
 /// said so). A value there, or an argument the custom code has no parameter for, is refused.
 #[test]
 fn custom_action_arguments_are_its_parameters() {
-    let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/tasks.json")).unwrap()).unwrap();
+    let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
     let file = p.custom_code.iter_mut().find(|f| f.name == "customAction1").expect("tasks has customAction1");
     file.parameters = vec![crate::editor::code::custom::Parameter { name: "oldIndex".into(), ty: "Integer".into(), ..Default::default() }];
     let page = |params: &str| {
@@ -601,7 +601,7 @@ fn animations_go_back_and_forth_in_short() {
 /// is; the ids of the page and of the project kept; generated children's items above it known.
 #[test]
 fn one_widget_goes_back_and_forth_alone() {
-    let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/medica.json")).unwrap()).unwrap();
+    let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/medica.json")).unwrap()).unwrap();
     let mut done = 0;
     for page in &p.pages {
         let mut ids = vec![];
@@ -717,7 +717,7 @@ fn flutter_forms_read_as_the_format() {
 /// 16: the agent wrote the exported name, the image was missing).
 #[test]
 fn an_asset_image_is_the_projects() {
-    let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/vocostar.json")).unwrap()).unwrap();
+    let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/vocostar.json")).unwrap()).unwrap();
     let read = |path: &str| {
         let text = format!("Page(name: 'Try', root: Column(children: [Image.asset('{path}', id: 9)]))");
         page_from_dart(&text, &p, None).map(|(page, _)| page.root.children[0].props.image_path().clone()).map_err(|e| errors_text(&e))
@@ -798,7 +798,7 @@ fn api_calls_are_calls() {
 /// `ListView(primary: false, inspector: …)`, `colorScheme.secondaryBackground`).
 #[test]
 fn flutter_names_on_the_builders_widgets() {
-    let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/tasks.json")).unwrap()).unwrap();
+    let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
     p.app_state.push(crate::core::model::Variable { is_list: true, ..crate::core::model::Variable::new("tasks", crate::core::model::VarType::String, "") });
     let read = |widgets: &str| {
         let text = format!("Page(name: 'Try', root: Column(children: [{widgets}]))");

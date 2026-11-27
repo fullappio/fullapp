@@ -290,7 +290,7 @@ pub fn with_plugin_fixes(source: &str, kotlin_dsl: bool) -> String {
     }
 }
 
-/// Gradle's memory as `flutter create` writes it (assets/platform_scaffold/android/gradle.properties): up to 8 GB,
+/// Gradle's memory as `flutter create` writes it (asset/platform_scaffold/android/gradle.properties): up to 8 GB,
 /// and the Kotlin daemon, a second JVM, takes the same by default.
 const FLUTTER_CREATE_JVMARGS: &str = "-Xmx8G -XX:MaxMetaspaceSize=4G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError";
 

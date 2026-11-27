@@ -1,7 +1,7 @@
 ---
 date: 2026-11-27
 type: fonctionnalite
-cible: scripts/marketplace/native.py (et son portage Rust), src/library_page.rs
+cible: script/marketplace/native.py (et son portage Rust), src/library_page.rs
 statut: integre
 ---
 

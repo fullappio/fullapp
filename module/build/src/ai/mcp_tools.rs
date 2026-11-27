@@ -542,7 +542,7 @@ mod tests {
     fn pages_go_back_and_forth_as_dart() {
         let dir = std::env::temp_dir().join(format!("fullapp-mcp-dart-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/tasks.json")).unwrap()).unwrap();
+        let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
         crate::ai::builder::write_project_file(&dir, &p).unwrap();
         let before = load(&dir).unwrap();
         let saved = std::fs::read(file(&dir)).unwrap();
@@ -662,7 +662,7 @@ mod tests {
     fn one_widget_of_a_page_goes_back_and_forth() {
         let dir = std::env::temp_dir().join(format!("fullapp-mcp-widget-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/medica.json")).unwrap()).unwrap();
+        let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/medica.json")).unwrap()).unwrap();
         p.app_state.push(Variable::new("lastSearch", VarType::String, ""));
         crate::ai::builder::write_project_file(&dir, &p).unwrap();
         let before = load(&dir).unwrap();

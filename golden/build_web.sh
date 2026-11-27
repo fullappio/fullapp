@@ -25,13 +25,13 @@ args_of() { # <projet> : les arguments de fullapp qui le désignent, comme dans 
     sample) ;;
     custom_sample) echo --custom-sample ;;
     kitchen_sink) echo --all ;;
-    *) echo --project "$PWD/golden/projects/$1.json" ;;
+    *) echo --project "$PWD/golden/project/$1.json" ;;
   esac
 }
 
 PROJECTS=("$@")
 if (( ${#PROJECTS[@]} == 0 )); then
-  for f in golden/projects/*.json; do PROJECTS+=("$(basename "$f" .json)"); done
+  for f in golden/project/*.json; do PROJECTS+=("$(basename "$f" .json)"); done
   PROJECTS+=(sample custom_sample kitchen_sink)
 fi
 

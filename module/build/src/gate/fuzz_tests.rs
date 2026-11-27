@@ -1,4 +1,4 @@
-//! A small fuzz of project files (robustness): the test projects of golden/projects/ and the built-in ones, mutated at
+//! A small fuzz of project files (robustness): the test projects of golden/project/ and the built-in ones, mutated at
 //! random with a fixed seed (numbers made extreme, strings odd, fields removed, set to null or to another type, lists
 //! cut or repeated), go through what the editor and the agent do with a project outside the canvas: reading it,
 //! the diagnostics, the generated code, saving it, the agent's Dart pages read back. A damaged file may be refused
@@ -148,7 +148,7 @@ fn exercise(p: &Project) {
 
 fn seeds() -> Vec<(String, Value)> {
     let mut out = vec![];
-    let dir = crate::repo::root().join("golden/projects");
+    let dir = crate::repo::root().join("golden/project");
     let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
     files.sort();
     for f in files {

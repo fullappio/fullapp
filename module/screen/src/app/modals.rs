@@ -29,7 +29,7 @@ struct Model {
 fn providers() -> &'static BTreeMap<String, Provider> {
     static PROVIDERS: OnceLock<BTreeMap<String, Provider>> = OnceLock::new();
     PROVIDERS.get_or_init(|| {
-        serde_json::from_str(include_str!("../../assets/ai-providers.json"))
+        serde_json::from_str(include_str!("../../asset/ai-providers.json"))
             .expect("bundled providers")
     })
 }

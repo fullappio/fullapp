@@ -50,7 +50,7 @@ fn a_tap_goes_to_the_deepest_widget_that_takes_it() {
     }
 }
 
-/// Une page dont On Page Load navigue vers elle-même (golden/projects/tiny.json, Page2) : l'aperçu exécutait la file
+/// Une page dont On Page Load navigue vers elle-même (golden/project/tiny.json, Page2) : l'aperçu exécutait la file
 /// d'actions dans une seule image, sans fin, jusqu'à ce que le système tue l'éditeur. Comme dans l'app, les actions
 /// de la page chargée attendent l'image suivante : chaque image avance d'une navigation et rend la main.
 #[test]

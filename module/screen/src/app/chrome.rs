@@ -893,7 +893,7 @@ pub(super) fn draw_flag(ui: &Ui, rect: Rect, language: &str) {
     static LANGUAGES: std::sync::OnceLock<std::collections::BTreeMap<String, serde_json::Value>> =
         std::sync::OnceLock::new();
     let languages = LANGUAGES.get_or_init(|| {
-        serde_json::from_str(include_str!("../../assets/languages.json"))
+        serde_json::from_str(include_str!("../../asset/languages.json"))
             .expect("upstream languages")
     });
     let flag = languages

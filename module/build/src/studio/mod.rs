@@ -1059,7 +1059,7 @@ impl FlowApp {
             ui.set_min_width(200.0);
             // FlutterFlow's project menu (captures 22/11, barre-haut/01-menu-projet): its entries first, then FullApp's
             // own (rename, history, download…) under a separator. Where FlutterFlow writes its name, FullApp writes
-            // « FullApp » (docs/parite_methode.md).
+            // « FullApp » (doc/parite_methode.md).
             let project_id = format!("{}-{:06x}", self.editor.project.name.to_lowercase().replace(' ', "-"),
                 self.editor.project.pages.iter().map(|p| p.id).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)) & 0xffffff);
             if ui.button("⧉  Copy Project ID").clicked() {

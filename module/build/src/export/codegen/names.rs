@@ -624,11 +624,11 @@ impl Names {
 
 /// A public class, mixin, enum or typedef of the Flutter libraries the pages and components import (material,
 /// widgets, painting, animation, foundation, gestures, rendering, services, scheduler, semantics: 2 301 names listed
-/// from Flutter 3.38's sources in assets/flutter-class-names.txt). A page named after one (« Notification »,
+/// from Flutter 3.38's sources in asset/flutter-class-names.txt). A page named after one (« Notification »,
 /// « Feedback », « Category », « BackButton » in the marketplace's templates) made `main.dart` ambiguous.
 fn flutter_class(class: &str) -> bool {
     static NAMES: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
-    NAMES.get_or_init(|| include_str!("../../../../../assets/flutter-class-names.txt").lines().map(str::trim).filter(|l| !l.is_empty()).collect()).contains(class)
+    NAMES.get_or_init(|| include_str!("../../../../../asset/flutter-class-names.txt").lines().map(str::trim).filter(|l| !l.is_empty()).collect()).contains(class)
 }
 
 /// Classes a page or component of the exported code can't be named after (`Names::suffix`): Flutter's widgets and

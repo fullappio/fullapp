@@ -475,7 +475,7 @@ pub(super) fn combo(ui: &mut Ui, id: &str, value: &mut String, choices: &[(&str,
 pub(super) fn icon(ui: &Ui, name: &str, rect: Rect, color: Color32) {
     static ICONS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     let icons = ICONS.get_or_init(|| {
-        serde_json::from_str(include_str!("../../assets/ui-icons.json"))
+        serde_json::from_str(include_str!("../../asset/ui-icons.json"))
             .expect("upstream SVG catalog")
     });
     let Some(svg) = icons.get(name) else { return };

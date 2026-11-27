@@ -12,7 +12,7 @@
 //! [`families`]. The files (gigabytes) are downloaded on first use into
 //! `~/Library/Caches/fullapp/google_fonts/<sha256>.ttf`, checked like google_fonts checks them. The cache is
 //! content-addressed, so it is pinned by construction: another google_fonts version names other files. Inter
-//! 400/600/700 are the editor's own `assets/Inter-*.ttf` (byte-identical to google_fonts 6.3.3's), so they are always
+//! 400/600/700 are the editor's own `asset/Inter-*.ttf` (byte-identical to google_fonts 6.3.3's), so they are always
 //! available offline, and the golden tests need nothing else.
 //!
 //! A file not on disk yet is fetched in the background ([`fetch_in_background`]) unless [`set_blocking`] asks for the
@@ -207,9 +207,9 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// The google_fonts files the editor carries anyway (its UI font): Inter 400, 600 and 700.
 fn bundled(sha256: &str) -> Option<&'static [u8]> {
     const INTER: [(&str, &[u8]); 3] = [
-        ("ecdb53099b1a68cd24c6900ea5beeafec81bd3c8cb9d0f3c51b9986583ba3982", include_bytes!("../../../../../assets/Inter-Regular.ttf")),
-        ("d7ba633bab7f40576e539a7e934a1301d7618dceea59c743de477c2c493462fc", include_bytes!("../../../../../assets/Inter-SemiBold.ttf")),
-        ("b7e339223d56e8c4210c86f1ba87b3d43d6c47e03956ea56f0a7a938ae61b2a3", include_bytes!("../../../../../assets/Inter-Bold.ttf")),
+        ("ecdb53099b1a68cd24c6900ea5beeafec81bd3c8cb9d0f3c51b9986583ba3982", include_bytes!("../../../../../asset/Inter-Regular.ttf")),
+        ("d7ba633bab7f40576e539a7e934a1301d7618dceea59c743de477c2c493462fc", include_bytes!("../../../../../asset/Inter-SemiBold.ttf")),
+        ("b7e339223d56e8c4210c86f1ba87b3d43d6c47e03956ea56f0a7a938ae61b2a3", include_bytes!("../../../../../asset/Inter-Bold.ttf")),
     ];
     INTER.iter().find(|(h, _)| *h == sha256).map(|(_, b)| *b)
 }

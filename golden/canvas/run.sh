@@ -2,7 +2,7 @@
 # Porte T6 (PLAN_MIGRATION.md, phase 5) : les références Flutter, puis le canevas comparé à elles.
 #
 #   golden/canvas/run.sh            exporte les cas, refait les références (flutter test --update-goldens : les images
-#                                   refs/<widget>/<cas>.png et les boîtes refs/<widget>/<cas>.boxes.json), compare
+#                                   ref/<widget>/<cas>.png et les boîtes ref/<widget>/<cas>.boxes.json), compare
 #   golden/canvas/run.sh --check    exporte les cas et vérifie que Flutter redonne les mêmes références, puis compare
 #   golden/canvas/run.sh --compare  compare seulement (références déjà là)
 #
@@ -16,13 +16,13 @@ FLUTTER=${FLUTTER:-$HOME/development/flutter/bin/flutter}
 export CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-0}
 
 if [[ "${1:-}" != "--compare" ]]; then
-  cargo test --quiet canvas_t6_export -- --ignored > /dev/null
+  cargo test -p fullapp-build --quiet canvas_t6_export -- --ignored > /dev/null
   # Les polices que le code généré demande à google_fonts (GoogleFonts.inter, GoogleFonts.interTight), sous les noms
   # de fichiers qu'il cherche : Inter vient de assets/ (les fichiers du canevas, identiques à ceux de google_fonts
   # 6.3.3), Inter Tight de fonts.gstatic.com (l'adresse et l'empreinte que google_fonts 6.3.3 utilise).
-  FONTS=golden/canvas/test_fonts
+  FONTS=golden/canvas/test_font
   mkdir -p "$FONTS"
-  cp assets/Inter-Regular.ttf assets/Inter-SemiBold.ttf assets/Inter-Bold.ttf "$FONTS/"
+  cp asset/Inter-Regular.ttf asset/Inter-SemiBold.ttf asset/Inter-Bold.ttf "$FONTS/"
   fetch() { # <fichier> <sha256>
     if [[ ! -f "$FONTS/$1" ]] || ! shasum -a 256 "$FONTS/$1" | grep -q "^$2 "; then
       curl -sSfL -o "$FONTS/$1" "https://fonts.gstatic.com/s/a/$2.ttf"
@@ -44,4 +44,4 @@ if [[ "${1:-}" != "--compare" ]]; then
   [[ "${1:-}" == "--check" ]] && UPDATE=
   (cd golden/canvas && "$FLUTTER" pub get > /dev/null && "$FLUTTER" test $UPDATE)
 fi
-cargo test canvas_t6::tests::canvas_t6 -- --ignored --exact --nocapture
+cargo test -p fullapp-build gate::canvas_t6::tests::canvas_t6 -- --ignored --exact --nocapture

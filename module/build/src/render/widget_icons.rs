@@ -38,14 +38,14 @@ impl IconPaint for WidgetIcon {
 }
 
 /// Font Awesome's brands (the "font-awesome-brands" family).
-pub const BRANDS_FONT: &[u8] = include_bytes!("../../../../assets/FontAwesomeBrands.otf");
+pub const BRANDS_FONT: &[u8] = include_bytes!("../../../../asset/FontAwesomeBrands.otf");
 
 /// These three original families were previously absent from the reconstruction.
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
-        ("textfield-icons", include_bytes!("../../../../assets/TextFieldIcon.ttf").as_slice()),
+        ("textfield-icons", include_bytes!("../../../../asset/TextFieldIcon.ttf").as_slice()),
         ("font-awesome-brands", BRANDS_FONT),
-        ("widget-lucide", include_bytes!("../../../../assets/WidgetLucide.ttf").as_slice()),
+        ("widget-lucide", include_bytes!("../../../../asset/WidgetLucide.ttf").as_slice()),
     ] {
         fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
         fonts.families.insert(FontFamily::Name(name.into()), vec![name.into()]);

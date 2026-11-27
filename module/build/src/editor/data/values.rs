@@ -113,7 +113,7 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         // panels/08-appvalues/02-constants.
         ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
         ui.vertical_centered(|ui| {
-            let path = &*crate::repo::root().join("assets/empty-app-constants.png").to_string_lossy().into_owned();
+            let path = &*crate::repo::root().join("asset/empty-app-constants.png").to_string_lossy().into_owned();
             let (rect, _) = ui.allocate_exact_size(vec2(240.0, 195.0), egui::Sense::hover());
             crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
             ui.add_space(15.0);

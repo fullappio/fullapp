@@ -1,7 +1,7 @@
 ---
 date: 2026-11-26
 type: fonctionnalite
-cible: src/ff_import.rs (icon_value), scripts/marketplace/assets.py (HOSTS), src/codegen (état de page non déclaré)
+cible: src/ff_import.rs (icon_value), script/marketplace/assets.py (HOSTS), src/codegen (état de page non déclaré)
 statut: integre
 ---
 

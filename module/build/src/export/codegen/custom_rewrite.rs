@@ -792,7 +792,7 @@ mod tests {
     #[test]
     fn the_test_projects_say_the_standard_names() {
         let mut checked = 0;
-        for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap() {
+        for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap() {
             let path = f.unwrap().path();
             if path.extension().is_none_or(|e| e != "json") { continue; }
             let text = std::fs::read_to_string(&path).unwrap();
@@ -807,7 +807,7 @@ mod tests {
     /// the editor has shown it, which then saves it without; read again, nothing changes.
     #[test]
     fn an_older_project_opens_with_the_standard_names_once() {
-        let text = std::fs::read_to_string(crate::repo::root().join("golden/projects/vocostar.json")).unwrap();
+        let text = std::fs::read_to_string(crate::repo::root().join("golden/project/vocostar.json")).unwrap();
         let mut opened = crate::core::model::project_from_json(&text).unwrap();
         assert!(opened.code_rewrites.len() >= 30, "{}", opened.code_rewrites.len());
         // The measure of PLAN_CODE_PROPRE.md (`cargo test an_older_project_opens -- --nocapture`).
@@ -837,7 +837,7 @@ mod tests {
     /// Opening it in the editor says so once, and Undo puts the old code back (whose names the diagnostics then list).
     #[test]
     fn the_editor_says_it_once_and_undo_puts_the_old_code_back() {
-        let project = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/medica.json")).unwrap()).unwrap();
+        let project = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/medica.json")).unwrap()).unwrap();
         assert_eq!(project.code_rewrites.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["DemoField"]);
         let ctx = egui::Context::default();
         let mut app = crate::studio::FlowApp::for_test(&ctx, project);

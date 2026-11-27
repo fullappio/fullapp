@@ -684,7 +684,7 @@ pub(crate) mod tests {
 
     #[test]
     fn library_pages_are_offered_kept_and_exported() {
-        let lib = project_from_json(&std::fs::read_to_string(&*crate::repo::root().join("golden/settings_parity/projects/audio_waveform_display.json").to_string_lossy().into_owned()).unwrap()).unwrap();
+        let lib = project_from_json(&std::fs::read_to_string(&*crate::repo::root().join("golden/settings_parity/project/audio_waveform_display.json").to_string_lossy().into_owned()).unwrap()).unwrap();
         let mut p = sample("Firebase Auth");
         crate::setting::project_setup::dependency::model::add_library(&mut p, &lib).unwrap();
         let id = "waveform-display-qz4b4f";
@@ -763,7 +763,7 @@ fn write_authentication_sample() {
     c.params.insert("scheduled_time".into(), "2026-12-01T09:30:00".into());
     p.pages[0].on_load.push(crate::core::model::Action::Do(c));
     // A library page (Audio Waveform Display) as the Logged In Page.
-    let lib = crate::core::model::project_from_json(&std::fs::read_to_string(&*crate::repo::root().join("golden/settings_parity/projects/audio_waveform_display.json").to_string_lossy().into_owned()).unwrap()).unwrap();
+    let lib = crate::core::model::project_from_json(&std::fs::read_to_string(&*crate::repo::root().join("golden/settings_parity/project/audio_waveform_display.json").to_string_lossy().into_owned()).unwrap()).unwrap();
     crate::setting::project_setup::dependency::model::add_library(&mut p, &lib).unwrap();
     set_logged_in_page(&mut p, PageRef::Library("waveform-display-qz4b4f".into(), "WaveformDemo".into()));
     std::fs::write(out, crate::core::model::project_to_json(&p)).unwrap();

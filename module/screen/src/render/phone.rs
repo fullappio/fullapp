@@ -29,9 +29,9 @@ pub struct Phone {
 impl Phone {
     pub fn load(samsung: bool) -> Result<Self> {
         let bytes: &[u8] = if samsung {
-            include_bytes!("../../assets/models/samsung-galaxy-s25-ultra.glb")
+            include_bytes!("../../asset/model/samsung-galaxy-s25-ultra.glb")
         } else {
-            include_bytes!("../../assets/models/iphone-15-pro-max.glb")
+            include_bytes!("../../asset/model/iphone-15-pro-max.glb")
         };
         let (doc, buffers, images) = gltf::import_slice(bytes)?;
         let mut parts = vec![];
@@ -312,7 +312,7 @@ pub fn frame_presets(device: &str) -> &'static [FramePreset] {
         std::sync::OnceLock::new();
     PRESETS
         .get_or_init(|| {
-            serde_json::from_str(include_str!("../../assets/frame-presets.json"))
+            serde_json::from_str(include_str!("../../asset/frame-presets.json"))
                 .expect("original device finishes")
         })
         .get(device)

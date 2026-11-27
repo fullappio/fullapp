@@ -1374,7 +1374,7 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
     Some(changed)
 }
 
-/// A project using every action of this module, with the services they need (golden/projects/online_actions.json is
+/// A project using every action of this module, with the services they need (golden/project/online_actions.json is
 /// this project, exported by the T5 gate and checked with `flutter analyze`).
 #[cfg(test)]
 pub fn sample_project() -> Project {
@@ -1635,7 +1635,7 @@ mod tests {
     /// The golden project is the sample (written by `write_sample`): the T5 gate exports it.
     #[test]
     fn the_golden_project_is_the_sample_and_has_no_problem() {
-        let path = crate::repo::root().join("golden/projects/online_actions.json");
+        let path = crate::repo::root().join("golden/project/online_actions.json");
         let golden: Project = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let sample = sample_project();
         assert_eq!(golden.custom_code, sample.custom_code);
@@ -1649,11 +1649,11 @@ mod tests {
         assert!(problems.is_empty(), "{problems:?}");
     }
 
-    /// Writes golden/projects/online_actions.json from the sample: `cargo test write_sample -- --ignored`.
+    /// Writes golden/project/online_actions.json from the sample: `cargo test write_sample -- --ignored`.
     #[test]
-    #[ignore = "writes golden/projects/online_actions.json"]
+    #[ignore = "writes golden/project/online_actions.json"]
     fn write_sample() {
-        let path = crate::repo::root().join("golden/projects/online_actions.json");
+        let path = crate::repo::root().join("golden/project/online_actions.json");
         std::fs::write(path, serde_json::to_string_pretty(&sample_project()).unwrap()).unwrap();
     }
 

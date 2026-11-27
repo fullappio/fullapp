@@ -1,6 +1,6 @@
 # FullApp
 
-Plan et portes de test : `PLAN_MIGRATION.md`. Messages de commit en français, sans aucune attribution à une IA.
+Plan et portes de test : `doc/plan/PLAN_MIGRATION.md` ; architecture : `doc/plan/PLAN_ARCHITECTURE.md` ; la carte « où est quoi » : `CONTEXT.md`. Messages de commit en français, sans aucune attribution à une IA.
 
 ## Règles de travail
 
@@ -16,15 +16,15 @@ Plan et portes de test : `PLAN_MIGRATION.md`. Messages de commit en français, s
 
 ### Suivi des tickets
 
-Les tickets sont des fichiers Markdown sous `.scratch/<feature>/` — une spec et un fichier par ticket. Voir `docs/agents/issue-tracker.md`.
+Les tickets sont des fichiers Markdown sous `.scratch/<feature>/` — une spec et un fichier par ticket. Voir `doc/agent/issue-tracker.md`.
 
 ### Étiquettes de triage
 
-Les cinq rôles canoniques gardent leurs noms par défaut (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Voir `docs/agents/triage-labels.md`.
+Les cinq rôles canoniques gardent leurs noms par défaut (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Voir `doc/agent/triage-labels.md`.
 
 ### Documentation du domaine
 
-Contexte unique : `CONTEXT.md` et `docs/adr/` à la racine du dépôt. Voir `docs/agents/domain.md`.
+Contexte unique : `CONTEXT.md` et `doc/adr/` à la racine du dépôt. Voir `doc/agent/domain.md`.
 
 ### Journal d’amélioration
 
@@ -41,7 +41,7 @@ Budgets (au-delà, faire le ménage avant de continuer) :
 | `evidence/`, `shots/` | jamais copiés | hors git ; dans un worktree, un lien symbolique vers ceux du dépôt principal |
 | `golden/` | pas de gros fichiers | seulement les références des portes (images PNG du banc T6, code exporté) |
 
-- `scripts/menage.sh` fait ce ménage : caches incrémentaux, sorties des bancs (`target/t6*`), worktrees déjà fusionnés et
+- `script/menage.sh` fait ce ménage : caches incrémentaux, sorties des bancs (`target/t6*`), worktrees déjà fusionnés et
   sans changement, `cargo clean --profile dev` si `target/` dépasse 15 Go. Lancez-le après chaque fusion d’agent et avant une série
   de compilations.
 - Dans un worktree d’agent : `CARGO_INCREMENTAL=0`. Sur macOS, le dossier de compilation peut être cloné depuis le dépôt
@@ -55,7 +55,7 @@ Les services externes branchables de FullApp (GitHub, Google, Apple, Stripe, AWS
 Google Play) sont émulés localement : **aucun compte réel, aucune clé réelle, aucune publication réelle** pendant le
 développement. Les émulateurs tournent sur **mabzawork** ; le Mac les joint par le réseau, sauf Supabase (loopback,
 voir plus bas). Le détail de la dernière campagne et les résultats sont dans
-[`docs/mesures/emulate-e2e-20261125.md`](docs/mesures/emulate-e2e-20261125.md).
+[`doc/mesure/emulate-e2e-20261125.md`](doc/mesure/emulate-e2e-20261125.md).
 
 ### Ports, services et comptes
 
@@ -80,9 +80,9 @@ Comptes par défaut également présents : GitHub `octocat/hello-world` (`test_t
 octocat), Google `testuser@example.com`, Stripe `test@example.com`, Supabase `todos` (ligne 1), Firebase
 `fullapp@example.com`. Les seeds sont versionnés :
 
-- [`scripts/emulate.fullapp.yaml`](scripts/emulate.fullapp.yaml) — comptes emulate.dev ;
-- [`scripts/supabase.emulate.yaml`](scripts/supabase.emulate.yaml) — Supabase ;
-- [`scripts/wiremock/`](scripts/wiremock/) — mappings Android Publisher.
+- [`script/emulate.fullapp.yaml`](script/emulate.fullapp.yaml) — comptes emulate.dev ;
+- [`script/supabase.emulate.yaml`](script/supabase.emulate.yaml) — Supabase ;
+- [`script/wiremock/`](script/wiremock/) — mappings Android Publisher.
 
 ### Installation (mabzawork, une fois)
 
@@ -165,20 +165,20 @@ java -jar wiremock-standalone-3.13.2.jar --port 4600 --bind-address 0.0.0.0 --ro
 ```
 
 App Store Connect n’a pas besoin d’un serveur permanent : le test démarre le serveur sur 4300 (loopback, donc à lancer
-sur mabzawork), vérifie le JWT ES256, crée un beta tester et s’arrête (`scripts/appstore_connect_e2e.mjs`).
+sur mabzawork), vérifie le JWT ES256, crée un beta tester et s’arrête (`script/appstore_connect_e2e.mjs`).
 
 ### Tests E2E
 
 ```sh
 # sur mabzawork : Supabase écoute en loopback
 cd /home/mabza/.t3/projects/uncode/app
-FULLAPP_EMULATE=http://127.0.0.1:4000 python3 scripts/emulate_e2e.py
+FULLAPP_EMULATE=http://127.0.0.1:4000 python3 script/emulate_e2e.py
 
 # App Store Connect (JWT ES256 + beta tester)
-APPSTORE_DIR=/home/mabza/tools/appstore node scripts/appstore_connect_e2e.mjs
+APPSTORE_DIR=/home/mabza/tools/appstore node script/appstore_connect_e2e.mjs
 
 # le bouton Settings › GitHub Connect de l’app (Mac)
-FULLAPP_EMULATE=http://mabzawork:4000 cargo test github_page::tests::the_emulated_repository_is_reachable
+FULLAPP_EMULATE=http://mabzawork:4000 cargo test -p fullapp-build setting::integration::github::tests::the_emulated_repository_is_reachable
 ```
 
 Résultat attendu de `emulate_e2e.py` : `PASS GitHub`, `PASS Stripe`, `PASS Google OIDC`, `PASS Apple Sign In OIDC`,
@@ -201,15 +201,15 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 
 ### Code et documentation
 
-- `src/github_page.rs` : `emulated_repository()` vérifie le dépôt sur GitHub émulé quand `FULLAPP_EMULATE` est posé ;
+- `module/build/src/setting/integration/github.rs` : `emulated_repository()` vérifie le dépôt sur GitHub émulé quand `FULLAPP_EMULATE` est posé ;
   le bouton Settings › GitHub `Connect` l’utilise.
-- `src/app.rs` : Developer Menu › `Connect GitHub Repo` ouvre la page GitHub.
-- `scripts/emulate_e2e.py` : GitHub, Stripe, Google, Apple, Firebase, Supabase, Play, S3.
-- `scripts/appstore_connect_e2e.mjs` : App Store Connect, JWT ES256, beta tester.
-- [`docs/mesures/emulate-e2e-20261125.md`](docs/mesures/emulate-e2e-20261125.md) : installation, résultats, limites.
-- [`docs/mesures/live-activities-xcode-20261124.md`](docs/mesures/live-activities-xcode-20261124.md) :
+- `module/build/src/studio/mod.rs` : Developer Menu › `Connect GitHub Repo` ouvre la page GitHub.
+- `script/emulate_e2e.py` : GitHub, Stripe, Google, Apple, Firebase, Supabase, Play, S3.
+- `script/appstore_connect_e2e.mjs` : App Store Connect, JWT ES256, beta tester.
+- [`doc/mesure/emulate-e2e-20261125.md`](doc/mesure/emulate-e2e-20261125.md) : installation, résultats, limites.
+- [`doc/mesure/live-activities-xcode-20261124.md`](doc/mesure/live-activities-xcode-20261124.md) :
   compilation de l’extension Live Activities.
-- [`docs/mesures/web-deployment-20261124.md`](docs/mesures/web-deployment-20261124.md) : remesure pixel.
+- [`doc/mesure/web-deployment-20261124.md`](doc/mesure/web-deployment-20261124.md) : remesure pixel.
 
 ### Limites à connaître
 
@@ -230,14 +230,14 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 ## Marketplace locale : import des modèles (Rust)
 
 FullApp lit elle-même le dossier `marketplace-local` : le catalogue brut `catalog.json` (instantané des fiches publiées)
-et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `src/marketplace_import/` :
+et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `module/build/src/marketplace/import/` :
 
 1. `proto` décode la source (proto FlutterFlow sérialisé) en JSON proto3, comme l’écrivaient les classes Dart de
    FlutterFlow, avec le schéma appris `schema.json` (numéro de champ → nom, type, valeurs d’enum, par contexte) ;
 2. `migrate` (champs `legacy*` des widgets, du thème, des composants, de l’état ; `legacy_tags.json` pour les
    liaisons par numéro de champ) et `logic` (actions, déclencheurs, conditions, requêtes, routage, collections) ;
 3. `files` écrit les fichiers de « Download Project YAMLs » (composants pris aux bibliothèques du catalogue compris) ;
-4. `ff_import::marketplace_project_at` les importe (« Clone for Free », Test Live, les deux bancs) ; `assets` télécharge
+4. `import::flutterflow::marketplace_project_at` les importe (« Clone for Free », Test Live, les deux bancs) ; `assets` télécharge
    d’abord les médias qui manquent au cache (en parallèle, reprenable, sans réseau si tout est en cache) ;
 5. `catalog` donne à la page Templates ses fiches ; les vignettes sont faites une fois dans le cache de FullApp
    (`marketplace-thumbnails/`, une par couverture) ;
@@ -250,10 +250,10 @@ et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `src/mar
    `catalog.json` et `free-sources.json` sont écrits en dernier.
 
 Les fichiers de code personnalisé (« Add Code File », `custom-code-files/`) sont des sources de la catégorie
-`sources::CODE_FILES`, exportées en `lib/custom_code/<nom>` avec leurs imports relatifs dits depuis `lib`
-(`sources::rooted_imports`) ; les Library Values d'une bibliothèque (`library-values.yaml`) sont celles de
+`editor::data::sources::CODE_FILES`, exportées en `lib/custom_code/<nom>` avec leurs imports relatifs dits depuis `lib`
+(`editor::data::sources::rooted_imports`) ; les Library Values d'une bibliothèque (`library-values.yaml`) sont celles de
 Réglages › Library Values ; les dossiers de l'explorateur viennent de `folders.yaml` ; les nombres d'un widget pris à
-une constante ou à un design token ont leur valeur (`ff_import_values`).
+une constante ou à un design token ont leur valeur (`import::flutterflow::values`).
 
 Aucune archive intermédiaire : `fullapp/` n’est plus lu. Plus aucun script : la collecte (`download.py`,
 `catalog.mjs`, `build.py`, `metadata.py`) est en Rust, et la galerie HTML (`index.html`, `data.js`…) est retirée — la
@@ -272,7 +272,7 @@ ni lu.
 ./target/debug/fullapp --marketplace-schema check marketplace-local   # décodeur contre decoded/*.json : 629 / 629
 ./target/debug/fullapp --marketplace-schema learn marketplace-local   # réapprend schema.json et legacy_tags.json
 ./target/debug/fullapp --marketplace-parity marketplace-local <dossier d’archives>   # import Rust contre des archives
-cargo test marketplace_import                                        # fixtures : 7 modèles représentatifs
+cargo test -p fullapp-build marketplace::import                      # fixtures : 7 modèles représentatifs
 ```
 
 Les bancs lisent les médias du cache seulement (mêmes chiffres à chaque passage) ; ils acceptent aussi un dossier
@@ -306,13 +306,13 @@ dossier d'archives `<id>.zip` avec le cache des médias en `<zips>/../template-a
 ```sh
 source ~/.cargo/env
 export CARGO_INCREMENTAL=0
-cargo build                  # binaire target/debug/fullapp
-cargo test                   # suite complète (1 718 tests au 25/11)
-cargo test settings_parity   # porte des états de parité
+cargo build --workspace                                # binaire target/debug/fullapp
+cargo test --workspace --no-fail-fast                  # suite complète de l’espace de travail
+cargo test -p fullapp-build settings_parity            # porte des états de parité
 
 # Mac : porte T5 (code Flutter exporté) et page de suivi
 golden/export.sh
-python3 scripts/suivi_parite.py   # → evidence/suivi-parite.html
+python3 script/suivi_parite.py   # → evidence/suivi-parite.html
 ```
 
 Les états de parité sont dans `golden/settings_parity/` ; les preuves (captures FlutterFlow, rendus FullApp, écarts)
@@ -322,7 +322,7 @@ attribution à une IA.
 ## Test Live (marketplace locale)
 
 Sur la fiche d’un modèle importable, « ▶ Test Live » lance une seconde instance :
-`fullapp --test-live <id> --marketplace-root <marketplace-local> [--flutter-sdk <dossier>]` (`src/test_live.rs`).
+`fullapp --test-live <id> --marketplace-root <marketplace-local> [--flutter-sdk <dossier>]` (`module/build/src/marketplace/test_live.rs`).
 Elle importe le modèle dans un projet temporaire (`$TMPDIR/fullapp-test-live-<pid>`, jamais dans la liste des
 projets, supprimé à la fermeture), l’affiche dans l’aperçu intégré, compile le build web avec Flutter et l’ouvre dans
 le navigateur. Les builds sont gardés par modèle dans `~/Library/Caches/fullapp/test-live/<id>` (5 modèles au plus ;
@@ -345,9 +345,9 @@ Drawers) sont dans `Page::slots` : chercher, parcourir ou exporter les widgets d
 
 Sous Xvfb sur mabzawork, la fenêtre a besoin de `libxkbcommon-x11` (voir `.agents/feedback/2026-11-26-xkbcommon-x11.md`).
 
-## Backend local des projets (`src/local_backend*`)
+## Backend local des projets (`module/build/src/run/local_backend/`)
 
-Un modèle cloné (ou un Test Live) n'a pas le Firebase ni le Supabase de son auteur : `ff_import::marketplace_project_at`
+Un modèle cloné (ou un Test Live) n'a pas le Firebase ni le Supabase de son auteur : `import::flutterflow::marketplace_project_at`
 le branche sur le backend local (`local.firebase`, `local.supabase`, `local.services` dans les réglages du projet).
 
 - **Firebase** : la suite d'émulateurs (Auth, Firestore, Storage) que FullApp lance et arrête lui-même
@@ -357,7 +357,7 @@ le branche sur le backend local (`local.firebase`, `local.supabase`, `local.serv
   (`fullapp --local-backend install`, ou le bouton « Install the local backend tools »).
 - **Supabase** : un serveur intégré à FullApp (GoTrue, PostgREST, stockage, temps réel), rien à installer ; tables
   déduites des requêtes et actions du modèle.
-- **Données d'exemple** : `local_backend::seed` remplit chaque collection d'après ses champs, crée le compte
+- **Données d'exemple** : `run::local_backend::seed` remplit chaque collection d'après ses champs, crée le compte
   `demo@fullapp.dev / fullapp123` et les comptes que le modèle utilise lui-même ; un compte créé dans l'app reçoit ses
   propres enregistrements.
 - L'app lit les ports dans `fullapp_backend.json` à côté de l'app web ; Google Maps sans clé (carte de démonstration),

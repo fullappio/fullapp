@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn golden_projects_keep_their_settings_through_open_and_save() {
-        let dir = crate::repo::root().join("golden/projects");
+        let dir = crate::repo::root().join("golden/project");
         let mut seen = 0;
         for entry in std::fs::read_dir(dir).unwrap().flatten() {
             let path = entry.path();

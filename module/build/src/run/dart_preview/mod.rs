@@ -933,7 +933,7 @@ fn build_error_page(local: &mut LocalRun, ai: &mut AiBuilder, dart_preview: &mut
         ui.vertical(|ui| {
             ui.set_width(width);
             let (rect, _) = ui.allocate_exact_size(egui::vec2(100.0, 100.0), egui::Sense::hover());
-            crate::render::media::paint(ui.painter(), &*crate::repo::root().join("assets/buildFailed.svg").to_string_lossy().into_owned(), rect, crate::core::model::ImageFit::Contain, 0.0);
+            crate::render::media::paint(ui.painter(), &*crate::repo::root().join("asset/buildFailed.svg").to_string_lossy().into_owned(), rect, crate::core::model::ImageFit::Contain, 0.0);
             ui.add_space(8.0);
             let packages = error.to_lowercase().contains("pub get") || error.to_lowercase().contains("package");
             ui.label(RichText::new(if packages { "Error Getting Packages" } else { "Build Failed" }).size(26.0).strong());

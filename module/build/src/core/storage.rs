@@ -1,7 +1,7 @@
 //! How widget trees are saved (project format 2, PLAN_MIGRATION.md phase 4): each widget keeps only what differs
 //! from a new widget of its kind (`widgets::template`), plus its `id`, `kind` and `children` (always written, even
 //! empty). Reading fills the rest back from the same template, so the project in memory is exactly the one saved.
-//! The templates are therefore part of the format: `golden/templates/` pins them, and changing a default needs a
+//! The templates are therefore part of the format: `golden/template/` pins them, and changing a default needs a
 //! format step in `model::upgrade` that writes the old default into older files.
 //!
 //! The agent's view (`ai_builder::compact_node`) is built on the same comparison, then shows the props of the
@@ -146,7 +146,7 @@ pub fn strip_foreign_props(v: &mut Value) {
 }
 
 /// What format 7 gave a widget that left a value out, where the « Widgets » parity changed it to the original's
-/// (evidence/parite/widgets): the template's fields (golden/templates as format 7 pinned them) and, under "spec", the
+/// (evidence/parite/widgets): the template's fields (golden/template as format 7 pinned them) and, under "spec", the
 /// rows' defaults.
 fn format_7_defaults(kind: &str) -> Option<Value> {
     use serde_json::json;
@@ -365,7 +365,7 @@ mod tests {
         assert_eq!((prop.get)(&opened.pages[0].root.children[0].props), serde_json::json!("#123456"));
     }
 
-    /// A template as golden/templates/ keeps it: node ids (its own, its children's) at 0, since they are never compared.
+    /// A template as golden/template/ keeps it: node ids (its own, its children's) at 0, since they are never compared.
     fn pinned(kind: Kind) -> Value {
         fn zero_ids(v: &mut Value) {
             if let Some(o) = v.as_object_mut() {
@@ -379,13 +379,13 @@ mod tests {
     }
 
     fn template_file(kind: Kind) -> std::path::PathBuf {
-        crate::repo::root().join(format!("golden/templates/{kind:?}.json"))
+        crate::repo::root().join(format!("golden/template/{kind:?}.json"))
     }
 
-    /// Writes golden/templates/ (`cargo test record_templates -- --ignored`): only with a format step in
+    /// Writes golden/template/ (`cargo test record_templates -- --ignored`): only with a format step in
     /// `model::upgrade` for each default that changed (see `templates_are_the_ones_saved_files_rely_on`).
     #[test]
-    #[ignore = "writes golden/templates/: only with a format step for each changed default"]
+    #[ignore = "writes golden/template/: only with a format step for each changed default"]
     fn record_templates() {
         std::fs::create_dir_all(template_file(Kind::Text).parent().unwrap()).unwrap();
         for spec in crate::widget::ALL {
@@ -408,7 +408,7 @@ mod tests {
         }
         assert!(
             changed.is_empty(),
-            "The template of {} (widgets::template) is not the one in golden/templates/. Format-2 project files rely on \
+            "The template of {} (widgets::template) is not the one in golden/template/. Format-2 project files rely on \
              these defaults: a widget saves only what differs from them. Changing a default needs a format step in \
              model::upgrade (PROJECT_FORMAT + 1) that writes the old default into the widgets of older files where they \
              left it out; then record the templates again (cargo test record_templates -- --ignored). A new kind only \
@@ -465,7 +465,7 @@ mod tests {
 
     fn test_projects() -> Vec<(String, Project)> {
         let mut out = vec![("kitchen_sink".to_string(), crate::export::codegen::kitchen_sink())];
-        let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
+        let mut files: Vec<_> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
         files.sort();
         for f in files {
             // The fixtures are format-1 files: reading them is the upgrade.
@@ -491,11 +491,11 @@ mod tests {
         }
     }
 
-    /// golden/format2/tasks.json was saved in format 2 from golden/projects/tasks.json (format 1): both open as the
+    /// golden/format2/tasks.json was saved in format 2 from golden/project/tasks.json (format 1): both open as the
     /// same project, in this build and every later one.
     #[test]
     fn a_format_2_file_opens_as_the_format_1_file_it_was_saved_from() {
-        let old = project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/tasks.json")).unwrap()).unwrap();
+        let old = project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
         let text = std::fs::read_to_string(crate::repo::root().join("golden/format2/tasks.json")).unwrap();
         assert!(text.contains("\"format_version\": 2"));
         assert!(project_from_json(&text).unwrap() == old);
@@ -536,7 +536,7 @@ mod tests {
     fn format_2_sizes() {
         println!("| projet | fichier de test | format 1 | format 2 | écriture format 1 → 2 |");
         for (name, p) in test_projects() {
-            let on_disk = std::fs::metadata(crate::repo::root().join(format!("golden/projects/{name}.json"))).map(|m| m.len() as usize).unwrap_or(0);
+            let on_disk = std::fs::metadata(crate::repo::root().join(format!("golden/project/{name}.json"))).map(|m| m.len() as usize).unwrap_or(0);
             let t = std::time::Instant::now();
             let full = serde_json::to_string_pretty(&p).unwrap().len();
             let (t_full, t) = (t.elapsed(), std::time::Instant::now());

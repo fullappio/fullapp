@@ -1,4 +1,4 @@
-//! Project format 5 (docs/phase4/props_par_type.md): a widget keeps only its kind's stored fields (`own_fields`). These
+//! Project format 5 (doc/phase4/props_par_type.md): a widget keeps only its kind's stored fields (`own_fields`). These
 //! tests check that no code of a kind reads another field, that older files read the same project, and that a
 //! widget in memory holds only its kind's groups.
 
@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn golden_files() -> Vec<std::path::PathBuf> {
-    let mut files: Vec<_> = ["golden/projects", "golden/format2", "golden/format3", "golden/format4"].iter()
+    let mut files: Vec<_> = ["golden/project", "golden/format2", "golden/format3", "golden/format4"].iter()
         .flat_map(|d| std::fs::read_dir(crate::repo::root().join(d)).unwrap().flatten().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
     files.sort();
     files
@@ -75,7 +75,7 @@ fn a_kind_reads_only_its_own_fields() {
     }
     // Widgets of each kind: a new one, then up to three of the test projects (small enough to build quickly).
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
-    projects.extend(golden_files().iter().filter(|f| f.starts_with(crate::repo::root().join("golden/projects"))).map(|f| project_from_json(&std::fs::read_to_string(f).unwrap()).unwrap()));
+    projects.extend(golden_files().iter().filter(|f| f.starts_with(crate::repo::root().join("golden/project"))).map(|f| project_from_json(&std::fs::read_to_string(f).unwrap()).unwrap()));
     let blank = Project::blank("Fields");
     let ctx = egui::Context::default();
     crate::render::media::set_offline(&ctx);
@@ -175,7 +175,7 @@ fn painted_parts_read_their_kinds_fields() {
 /// fields of every kind the module describes: to read by hand (a read under a condition on another field escapes
 /// `a_kind_reads_only_its_own_fields`; a module's helper may serve another kind). `cargo test module_reads -- --ignored --nocapture`
 #[test]
-#[ignore = "audit for docs/phase4/props_par_type.md (--nocapture)"]
+#[ignore = "audit for doc/phase4/props_par_type.md (--nocapture)"]
 fn module_reads() {
     let fields: Vec<String> = serde_json::to_value(WidgetProps::default()).unwrap().as_object().unwrap().keys().cloned().collect();
     for entry in std::fs::read_dir(crate::repo::root().join("module/build/src/widget")).unwrap().flatten() {
@@ -261,7 +261,7 @@ fn widgets_read_hold_only_their_kinds_fields() {
     }
 }
 
-/// The format step changes nothing the app shows (docs/phase4/props_par_type.md): every test file read with it and
+/// The format step changes nothing the app shows (doc/phase4/props_par_type.md): every test file read with it and
 /// without it gives the same export (every file), and each widget the same code, problems, registry props, common fields
 /// and layout. Saved again, the project reads back the same, and saving it twice gives the same bytes.
 #[test]
@@ -313,7 +313,7 @@ fn the_props_step_changes_nothing_the_app_shows() {
 #[test]
 fn format_3_and_4_files_open_as_the_files_they_were_saved_from() {
     for (format, name) in [(3, "travel_app"), (3, "rendez_vous"), (4, "travel_app")] {
-        let old = project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/projects/{name}.json"))).unwrap()).unwrap();
+        let old = project_from_json(&std::fs::read_to_string(crate::repo::root().join(format!("golden/project/{name}.json"))).unwrap()).unwrap();
         let text = std::fs::read_to_string(crate::repo::root().join(format!("golden/format{format}/{name}.json"))).unwrap();
         assert!(text.contains(&format!("\"format_version\": {format}")), "{name}");
         assert!(project_from_json(&text).unwrap() == old, "{name}: the format-{format} file opens as another project");

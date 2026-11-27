@@ -399,8 +399,8 @@ fn every_widget_exports_balanced_dart() {
     }
 }
 
-/// The projects whose export is compiled with Flutter (pub get, analyze, build web) besides golden/projects/: each
-/// project template, every page template, and every widget as a new one (`widgets::template`, golden/templates/), one
+/// The projects whose export is compiled with Flutter (pub get, analyze, build web) besides golden/project/: each
+/// project template, every page template, and every widget as a new one (`widgets::template`, golden/template/), one
 /// page each. `FULLAPP_FLUTTER_OUT=<folder> cargo test flutter_check_projects -- --ignored` writes them as JSON.
 #[test]
 #[ignore = "writes projects for flutter analyze and build (FULLAPP_FLUTTER_OUT)"]
@@ -432,7 +432,7 @@ fn flutter_check_projects() {
     write("widget_templates", &widgets);
 }
 
-/// An action's output that nothing reads was an unused_local_variable warning in the app (golden/projects/
+/// An action's output that nothing reads was an unused_local_variable warning in the app (golden/project/
 /// online_actions.json: 28 of them): it is declared with an ignore comment; an output read later, or a variable only
 /// assigned, is told apart from a read one.
 #[test]
@@ -453,7 +453,7 @@ fn unread_action_outputs_are_not_analyzer_warnings() {
 }
 
 /// A component parameter of a data type (Dart `dynamic`) was declared `final dynamic? output;`, an
-/// unnecessary_question_mark warning (golden/projects/vocostar.json, CardMediaList).
+/// unnecessary_question_mark warning (golden/project/vocostar.json, CardMediaList).
 #[test]
 fn a_dynamic_parameter_is_not_declared_nullable_twice() {
     assert_eq!(page::nullable("dynamic"), "dynamic");
@@ -479,7 +479,7 @@ fn a_navigate_to_a_deleted_page_compiles() {
 }
 
 /// An app that keeps push tokens started blank when Firebase had no configuration yet (the Dart Preview of
-/// golden/projects/online_actions.json: FirebaseAuth.instance threw before runApp). Without a Firebase app the
+/// golden/project/online_actions.json: FirebaseAuth.instance threw before runApp). Without a Firebase app the
 /// token isn't kept, and the app starts.
 #[test]
 fn push_tokens_wait_for_a_firebase_app() {
@@ -505,7 +505,7 @@ fn exported_code_uses_the_official_lints() {
     assert!(spec.contains("\ndev_dependencies:\n  flutter_lints: ^5.0.0\n\n") && !spec.contains("^6.0.0"), "{spec}");
 }
 
-/// The final search of PLAN_CODE_PROPRE.md phase 6: the code exported for the 11 test projects (golden/projects and
+/// The final search of PLAN_CODE_PROPRE.md phase 6: the code exported for the 11 test projects (golden/project and
 /// the three built-in ones: every file of `all_files`, paths included) names no `FF…`, `ff…`, `FlutterFlow…`,
 /// `flutter_flow…` nor the product's earlier name (crate::brand), but in the justified exceptions below (written in the plan, « Ce qui
 /// garde le nom FlutterFlow, volontairement »).
@@ -527,7 +527,7 @@ fn the_exported_code_has_no_earlier_name() {
         (r"data: 'https://flutterflow\.io/'", "the value of an older project's Barcode (the person's data, format 7)"),
     ];
     let exceptions: Vec<regex::Regex> = EXCEPTIONS.iter().map(|(re, _)| regex::Regex::new(re).unwrap()).collect();
-    let mut projects: Vec<(String, Project)> = std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().map(|e| e.path())
+    let mut projects: Vec<(String, Project)> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .map(|p| (p.file_stem().unwrap().to_string_lossy().to_string(), crate::core::model::project_from_json(&std::fs::read_to_string(&p).unwrap()).unwrap()))
         .collect();
@@ -580,7 +580,7 @@ fn generation_timing() {
 
 /// The 11 projects of T5 and kitchen_sink.
 fn t5_projects() -> Vec<(String, Project)> {
-    let mut projects: Vec<(String, Project)> = std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().map(|e| e.path())
+    let mut projects: Vec<(String, Project)> = std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .map(|p| (p.file_stem().unwrap().to_string_lossy().to_string(), crate::core::model::project_from_json(&std::fs::read_to_string(&p).unwrap()).unwrap()))
         .collect();

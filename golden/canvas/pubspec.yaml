@@ -59,6 +59,6 @@ flutter:
   config:
     enable-swift-package-manager: true
   assets:
-    - test_fonts/
+    - test_font/
     - assets/images/t6_tall_87f384bd2f36cd8e.png
     - assets/images/t6_wide_6fea28a68ebb3f56.png

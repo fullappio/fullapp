@@ -126,7 +126,7 @@ pub fn set_test_families(families: Vec<String>) {
     TEST_EXTRA.with(|t| *t.borrow_mut() = families);
 }
 
-/// The families the T6 bench's Flutter test loads (google_fonts from `golden/canvas/test_fonts/`).
+/// The families the T6 bench's Flutter test loads (google_fonts from `golden/canvas/test_font/`).
 const TEST_FAMILIES: [&str; 2] = ["Inter", "Inter Tight"];
 
 /// The T6 bench draws text as `flutter test` does: a family the test doesn't load (Roboto, the Material default; a

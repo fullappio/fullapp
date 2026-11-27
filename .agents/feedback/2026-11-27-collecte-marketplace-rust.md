@@ -1,7 +1,7 @@
 ---
 date: 2026-11-27
 type: fonctionnalite
-cible: scripts/marketplace (download.py, catalog.mjs, build.py, metadata.py), src/marketplace_import
+cible: script/marketplace (download.py, catalog.mjs, build.py, metadata.py), src/marketplace_import
 statut: integre
 ---
 

@@ -1,6 +1,6 @@
 //! Gate T4 for panels moved to the registry (PLAN_MIGRATION.md, phase 3): the properties panel of a widget is drawn
 //! headless in several configurations, and every shape it draws (text, position, size, colour) is compared with
-//! the reference in golden/panels/. A panel built from the registry must draw exactly what the hand-written one did.
+//! the reference in golden/panel/. A panel built from the registry must draw exactly what the hand-written one did.
 //!
 //!     cargo test panel_fingerprint                         compare
 //!     UPDATE_PANELS=1 cargo test panel_fingerprint         rewrite the reference (only for a wanted change)
@@ -4056,7 +4056,7 @@ mod tests {
 
     /// `compare_selected` with labels clicked before the panel is taken (a folded section opened).
     fn compare_clicked(widget: &str, configurations: Vec<(&'static str, Node, u64, &'static [&'static str])>) {
-        let dir = crate::repo::root().join("golden/panels").join(widget);
+        let dir = crate::repo::root().join("golden/panel").join(widget);
         let update = std::env::var("UPDATE_PANELS").is_ok();
         let mut differ = vec![];
         for (name, node, id, clicks) in configurations {

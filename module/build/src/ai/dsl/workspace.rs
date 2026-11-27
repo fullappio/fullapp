@@ -527,7 +527,7 @@ mod tests {
     #[test]
     fn the_workspace_is_written_the_same_and_follows_deleted_pages() {
         let dir = scratch("workspace");
-        let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/tasks.json")).unwrap()).unwrap();
+        let mut p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
         crate::ai::builder::write_project_file(&dir, &p).unwrap();
         let first = tree(&dir);
         let names: Vec<String> = first.keys().map(|k| k.display().to_string()).collect();
@@ -586,7 +586,7 @@ mod tests {
     #[test]
     fn an_edited_dart_page_is_checked_applied_and_merged() {
         let dir = scratch("e2e");
-        let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/projects/tasks.json")).unwrap()).unwrap();
+        let p = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join("golden/project/tasks.json")).unwrap()).unwrap();
         crate::ai::builder::write_project_file(&dir, &p).unwrap();
         let project_file = dir.join(crate::ai::builder::PROJECT_FILE);
         let saved = std::fs::read(&project_file).unwrap();

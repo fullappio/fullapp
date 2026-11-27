@@ -111,7 +111,7 @@ pub fn project_file() -> Option<PathBuf> {
 ///
 /// 1. an absolute path as it is, when that file exists;
 /// 2. a relative path from the project file's folder (`medica.media/doctor_lea_….jpg`: the test projects of
-///    golden/projects/, a project moved with its `.media` folder), else from the working folder (as before);
+///    golden/project/, a project moved with its `.media` folder), else from the working folder (as before);
 /// 3. by its file name in the project's `.media` folder (an absolute path written on another computer, or into the
 ///    `.media` folder of the project's old name: `/Users/…/my_ai_app-…-5.media/x.png`).
 ///
@@ -574,7 +574,7 @@ pub fn set_test_network(dir: Option<std::path::PathBuf>) {
     *TEST_NETWORK.lock().unwrap() = dir;
 }
 
-/// The picture the bench's network serves for every other address, when set (the page bench, golden/pages/: the
+/// The picture the bench's network serves for every other address, when set (the page bench, golden/page/: the
 /// projects' photos, picsum.photos…, are one stand-in picture in the canvas as in the Flutter test).
 static TEST_NETWORK_FALLBACK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
@@ -640,7 +640,7 @@ pub const MUX_CAMERA: &str = "fullapp:mux-camera.jpg";
 
 fn embedded(source: &str) -> Option<&'static [u8]> {
     match source {
-        MUX_CAMERA => Some(include_bytes!("../../../../assets/mux_camera.jpg")),
+        MUX_CAMERA => Some(include_bytes!("../../../../asset/mux_camera.jpg")),
         _ => None,
     }
 }

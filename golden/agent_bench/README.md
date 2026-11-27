@@ -4,7 +4,7 @@ Mesure ce que vaut l'agent sur le builder, avant et après chaque phase : réuss
 
 ## Méthode
 
-1. Copier le projet indiqué (`golden/projects/<projet>.json`) dans un dossier neuf et l'ouvrir dans FullApp.
+1. Copier le projet indiqué (`golden/project/<projet>.json`) dans un dossier neuf et l'ouvrir dans FullApp.
 2. Envoyer la demande telle quelle dans AI Builder (même agent et même modèle pour tous les passages).
 3. Relever dans `results/<date>-<phase>.md` :
    - **réussite** : 2 = fait et juste, 1 = fait en partie, 0 = échec ;
@@ -22,7 +22,7 @@ cargo build && cp target/debug/fullapp <scratch>/bin/   # binaire figé du commi
 golden/agent_bench/run.py --bin <scratch>/bin/fullapp --out <scratch>/bench [--only 1,2] [--jobs 3]
 ```
 
-- **Dossier** : `fullapp --prepare-agent <dossier neuf> --project golden/projects/<projet>.json --request
+- **Dossier** : `fullapp --prepare-agent <dossier neuf> --project golden/project/<projet>.json --request
   <demande>` le prépare exactement comme un tour d'AI Builder (`ai_builder::prepare_turn` : code exporté,
   `fullapp/project.json`, `known-issues.txt`, `fullapp/dsl/**`, AGENTS.md / CLAUDE.md / GEMINI.md,
   `.claude/settings.json`) et donne en JSON le message du tour (`ai_builder::turn_prompt`, mode « Accept edits »)
@@ -42,7 +42,7 @@ golden/agent_bench/run.py --bin <scratch>/bin/fullapp --out <scratch>/bench [--o
   le projet de départ), avec ses diagnostics (`check_report`, problèmes connus à part) et ce qui a changé
   (`project_diff`). `run.py` tire du flux stream-json le modèle, la durée, les tokens (entrée = non mis en cache +
   écrits + lus dans le cache), le coût, les appels d'outil en erreur et les refus de permission (`metrics.json`).
-- **Environnement** (depuis le 19/11, phase 0 bis) : les médias d'un projet de golden/projects/ (`medica.media/…`) sont
+- **Environnement** (depuis le 19/11, phase 0 bis) : les médias d'un projet de golden/project/ (`medica.media/…`) sont
   trouvés depuis le projet du builder (`fullapp/.project-file`, et un lien `<projet>.media` dans le dossier pour les
   anciens binaires) ; les commandes de lecture (ls, cat, grep, find, head, tail, wc) sont permises comme dans l'AI
   Builder ; `refused_checks` ne compte que les refus de FullApp, `denied_checks` les refus de permission,

@@ -29,7 +29,7 @@ fn seeded_photos_and_emptied_children_read_back_the_same() {
 #[test]
 fn page_roots_read_back_the_same_against_a_new_pages_root() {
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
-    for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+    for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
         projects.push(crate::core::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
     }
     let (mut pages, mut quieter) = (0, 0);
@@ -73,7 +73,7 @@ fn a_new_page_root_is_completed_from_its_own_kind() {
 #[test]
 fn compact_widgets_read_back_the_same() {
     let mut projects = vec![crate::export::codegen::kitchen_sink()];
-    for f in std::fs::read_dir(crate::repo::root().join("golden/projects")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+    for f in std::fs::read_dir(crate::repo::root().join("golden/project")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
         projects.push(crate::core::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
     }
     let (mut full, mut short) = (0, 0);
