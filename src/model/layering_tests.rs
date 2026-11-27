@@ -120,7 +120,7 @@ fn only_the_model_and_the_registry_give_model_types_methods() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-const EXPORT_AND_DRAWING: &[&str] = &["actions", "bindings", "custom", "form_validation", "icon_picker", "inspector", "integrations", "local_backend", "media", "settings", "variable_sources"];
+const EXPORT_AND_DRAWING: &[&str] = &["actions", "bindings", "custom", "form_validation", "icon_picker", "inspector", "local_backend", "media", "settings", "variable_sources"];
 
 fn declaration_files(src: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(src.join("widgets")).unwrap().flatten().map(|e| e.path())
