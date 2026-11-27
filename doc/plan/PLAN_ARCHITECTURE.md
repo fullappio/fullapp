@@ -17,6 +17,7 @@ Ce fichier va dans `doc/plan/` à la vague 3 (avec les autres plans).
    - T5 : `golden/export.sh` (code exporté identique, octet pour octet ; `--no-analyze` si Flutter manque) ;
    - T6 sous Linux : `golden/canvas/run.sh --compare` (boîtes à 100 %) ;
    - banc des pages : `golden/page/` (README) quand le lot touche le canevas ou le rendu.
+   **Depuis le 27/11 au soir (accélération demandée)** : pendant les lots, seulement `cargo build`, `cargo test --workspace` et T5 ; parité des réglages, T6, banc des pages et banc des 629 modèles une seule fois, à la vague 5.
    Une référence n'est mise à jour (`--update`) que pour un changement voulu, écrit dans le commit avec sa raison.
 3. **Méthode d'AGENTS.md** : tout le code d'un lot s'écrit d'un seul bloc, sans compilation, `cargo check`, test ciblé
    ni micro-vérification pendant le codage. À la fin seulement : une compilation, toutes les portes, une correction en
