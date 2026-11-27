@@ -25,6 +25,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListView,
+    label: "ListView",
+    new: new_props,
+    children: Vec::new,
+    dropped: super::list_view::palette_defaults,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -37,6 +41,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(lower),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.spacing_mut() = 8.0;
+}
 
 const SEPARATORS: [(SeparatorType, &str); 2] = [(SeparatorType::Spacing, "spacing"), (SeparatorType::Component, "component")];
 const SEPARATOR_NAMES: &[&str] = &["spacing", "component"];
@@ -1012,3 +1022,7 @@ mod tests {
         assert!(code.contains("primary: true,"), "{code}");
     }
 }
+
+/// Width of the pick-up zone for a custom drag handle, at the item's end (estimated: the preview
+/// doesn't draw the handle component).
+pub const CUSTOM_HANDLE_ZONE: f32 = 48.0;

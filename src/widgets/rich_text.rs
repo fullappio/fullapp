@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::RichText,
+    label: "RichText",
+    new: new_rich_text_props,
+    children: new_rich_text_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -33,8 +37,25 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_rich_text_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFRichTextClass default proto (0xee9eb4): Body Medium; its spans come from default_children.
+    *p.style_mut() = "Body Medium".into();
+}
+
+fn new_rich_text_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    super::rich_text::DEFAULT_SPANS.iter().map(|(t, b, i, u)| super::rich_text::span(t, *b, *i, *u)).collect()
+}
+
 pub static SPAN: WidgetSpec = WidgetSpec {
     kind: Kind::RichTextSpan,
+    label: "RichTextSpan",
+    new: new_rich_text_span_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
     rows: &[],
     title: None,
@@ -49,6 +70,14 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     sections: &SPAN_SECTIONS,
     build: None,
 };
+
+fn new_rich_text_span_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFRichTextSpanClass default proto (0xeea608).
+    *p.text_mut() = "Hello World ".into();
+    *p.style_mut() = "Body Medium".into();
+}
 
 /// The RichText's own style rows: the style under every span (its TextSpan's `style:`, the theme text style with
 /// these over it).
@@ -591,5 +620,60 @@ mod tests {
         let style = format!("style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: (size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
         assert!(code.contains(&style), "{code}");
         assert!(code.contains("maxLines: (lines).toInt(),"), "{code}");
+    }
+}
+
+/// Sample content a container comes with when dropped, so it shows something at once.
+/// The seven spans of a new RichText (0xee9eb4, each made by _createFFText 0xeea46c):
+/// text, then whether it is bold (FontWeight.w700), italic and underlined.
+pub const DEFAULT_SPANS: [(&str, bool, bool, bool); 7] = [
+    ("RichText allows for various styles and features to be customized within one set of text, such as ", false, false, false),
+    ("bold", true, false, false),
+    (", ", false, false, false),
+    ("italics", false, true, false),
+    (", and ", false, false, false),
+    ("underline", false, false, true),
+    (", unlike plain text.", false, false, false),
+];
+
+pub fn span(text: &str, bold: bool, italic: bool, underline: bool) -> Node {
+    Node::new(Kind::RichTextSpan).with(|p| {
+        *p.text_mut() = text.into();
+        *p.bold_mut() = bold;
+        *p.italic_mut() = italic;
+        *p.underline_mut() = underline;
+    })
+}
+
+/// Projects saved before spans were widgets kept them as a list of texts, every second
+/// one highlighted; they become RichTextSpan children with the same look.
+pub fn upgrade_spans(project: &mut crate::model::Project) {
+    fn visit(n: &mut Node) {
+        if n.kind == Kind::RichText && n.children.is_empty() && !n.props.options().is_empty() {
+            let accent = n.props.color().clone();
+            let style = n.props.style().clone();
+            n.children = std::mem::take(n.props.options_mut())
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    let mut span = span(t, i % 2 == 1, false, false);
+                    *span.props.style_mut() = style.clone();
+                    if i % 2 == 1 {
+                        *span.props.color_mut() = accent.clone();
+                    }
+                    span
+                })
+                .collect();
+            *n.props.color_mut() = ColorRef::None;
+        }
+        for c in &mut n.children {
+            visit(c);
+        }
+    }
+    for page in &mut project.pages {
+        visit(&mut page.root);
+    }
+    for comp in &mut project.components {
+        visit(&mut comp.root);
     }
 }

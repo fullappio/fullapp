@@ -61,7 +61,7 @@ fn code(p: &Project) -> String { crate::codegen::widgets_page_file(p, &p.pages[0
 /// A new widget as the palette adds it (its kind's defaults, crate::extra).
 fn new(kind: Kind) -> Node {
     let mut n = Node::new(kind);
-    crate::extra::defaults(kind, &mut n.props);
+    (crate::widgets::spec(kind).unwrap().new)(&mut n.props);
     n
 }
 

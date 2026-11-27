@@ -5,7 +5,7 @@
 //! lib/core/widgets/full_data_table.dart that codegen::all_files adds with the data_table_2 package):
 //! PaginatedDataTableCodeGen.internalGenerateCode (0x464bc0). Its children are its columns: one DataTableHeader
 //! (holding the header's widget, "Edit Header 1" in Label Large when new) per column, then one cell widget per column
-//! ("Edit Column 1" in Body Medium), repeated on every row (extra::default_table_header / default_table_cell; their
+//! ("Edit Column 1" in Body Medium), repeated on every row (default_table_header / default_table_cell; their
 //! number is "Number of Columns"). The rows come from a list (Generate Dynamic Children, `data:`), else from the
 //! row count. "Number of Columns" may come from a variable (binding "num_columns"): the first header and cell are then
 //! repeated with List.generate, each reading the Dynamic Column Index. The table's Widget State values (selected rows,
@@ -31,6 +31,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PaginatedDataTable,
+    label: "PaginatedDataTable",
+    new: new_paginated_data_table_props,
+    children: new_paginated_data_table_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -44,8 +48,29 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_paginated_data_table_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFPaginatedDataTableClass.defaultProto (0xee8874): the settings' defaults; the
+    // headers and cells come from default_children.
+    p.width_mode = SizeMode::Fill;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
+fn new_paginated_data_table_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // createDefaultChildren (0xee8d70): three headers, then three cells.
+    (0..3).map(super::data_table::default_table_header).chain((0..3).map(super::data_table::default_table_cell)).collect()
+}
+
 pub static HEADER: WidgetSpec = WidgetSpec {
     kind: Kind::DataTableHeader,
+    label: "DataTableHeader",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
     rows: &[],
     title: None,
@@ -61,6 +86,10 @@ pub static HEADER: WidgetSpec = WidgetSpec {
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     kind: Kind::DataTable,
+    label: "DataTable",
+    new: new_data_table_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(data_table_code(g, n)),
     rows: &[],
     title: None,
@@ -73,6 +102,16 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build_table),
 };
+
+fn new_data_table_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.options_mut() = vec!["Name".into(), "Role".into(), "Status".into()];
+    *p.columns_mut() = 3;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.radius_mut() = 8.0;
+}
 
 /// A size of the table (`data_table.<key>` with its unit in spec "<key>_unit") as the agent reads it: null while
 /// unset, a number in px, "<n>%" of the screen, "infinity"; the panel's PX | % switch is kept with no size ("%") and
@@ -1615,5 +1654,67 @@ mod layout_tests {
         assert!((l[0] - 24.0).abs() < 1e-9 && (c[0] - 24.0).abs() < 1e-9, "{l:?} {c:?}");
         assert!(l[1] > 152.0 && l[1] + l[3] < 152.0 + 56.0, "{l:?}");
         assert!(c[1] >= 152.0 + 56.0 && c[1] + c[3] <= 152.0 + 56.0 + 48.0, "{c:?}");
+    }
+}
+
+/// FFPaginatedDataTableClass._createDefaultHeader (0xd06f70): a DataTableHeader holding
+/// the Text "Edit Header <index + 1>" in Label Large.
+pub fn default_table_header(index: usize) -> Node {
+    let label = Node::new(Kind::Text).with(|p| {
+        *p.text_mut() = format!("Edit Header {}", index + 1);
+        *p.style_mut() = "Label Large".into();
+        // Its style's own colour (Secondary Text), grey on the header row (21-datatable/01-ajout).
+        *p.color_mut() = ColorRef::theme(crate::model::Theme::style_default_color("Label Large"));
+    });
+    Node::new(Kind::DataTableHeader).kids(vec![label])
+}
+
+/// FFPaginatedDataTableClass._createDefaultDataRowCell (0xd06dbc): the Text
+/// "Edit Column <index + 1>" in Body Medium.
+pub fn default_table_cell(index: usize) -> Node {
+    Node::new(Kind::Text).with(|p| {
+        *p.text_mut() = format!("Edit Column {}", index + 1);
+        *p.style_mut() = "Body Medium".into();
+        *p.color_mut() = ColorRef::None;
+    })
+}
+
+/// Sets a Paginated Data Table to `count` columns: a header and a cell each.
+pub fn resize_table_columns(n: &mut Node, count: usize) {
+    let (mut headers, mut cells): (Vec<Node>, Vec<Node>) = std::mem::take(&mut n.children).into_iter().partition(|c| c.kind == Kind::DataTableHeader);
+    headers.truncate(count);
+    cells.truncate(count);
+    while headers.len() < count {
+        headers.push(default_table_header(headers.len()));
+    }
+    while cells.len() < count {
+        cells.push(default_table_cell(cells.len()));
+    }
+    n.children = headers;
+    n.children.extend(cells);
+}
+
+/// Projects saved before headers and cells were widgets kept the column names in
+/// `options`; they become headers labelled with those names and default cells.
+pub fn upgrade_data_tables(project: &mut crate::model::Project) {
+    fn visit(n: &mut Node) {
+        if n.kind == Kind::PaginatedDataTable && !n.children.iter().any(|c| c.kind == Kind::DataTableHeader) {
+            let names = std::mem::take(n.props.options_mut());
+            resize_table_columns(n, names.len().max(1));
+            for (header, name) in n.children.iter_mut().filter(|c| c.kind == Kind::DataTableHeader).zip(&names) {
+                if let Some(label) = header.children.first_mut() {
+                    *label.props.text_mut() = name.clone();
+                }
+            }
+        }
+        for c in &mut n.children {
+            visit(c);
+        }
+    }
+    for page in &mut project.pages {
+        visit(&mut page.root);
+    }
+    for comp in &mut project.components {
+        visit(&mut comp.root);
     }
 }

@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Button,
+    label: "Button",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -32,6 +36,22 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.text_mut() = "Button".into();
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
+    *p.radius_mut() = 8.0;
+    p.width_mode = SizeMode::Auto;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 40.0;
+    p.padding = [16.0, 0.0, 16.0, 0.0];
+    *p.style_mut() = "Title Small".into();
+    *p.elevation_mut() = 0.0;
+    *p.icon_mut() = String::new();
+}
 
 const ICON_ALIGNMENTS: &[&str] = &["start", "end"];
 

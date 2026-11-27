@@ -12,6 +12,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Wrap,
+    label: "Wrap",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -24,6 +28,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 16-wrap/03: Spacing 0.0.
+    *p.spacing_mut() = 0.0;
+}
 
 /// The panel's choices (label, Flutter name); the first is what the code writes for a value not listed.
 const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical", "vertical")];

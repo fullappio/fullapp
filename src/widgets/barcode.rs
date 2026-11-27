@@ -19,6 +19,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Barcode,
+    label: "Barcode",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Barcode"),
@@ -31,6 +35,18 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: a 200 x 200 QR code.
+    *p.text_mut() = "123456789012".into();
+    p.width_mode = SizeMode::Fixed;
+    p.width = 200.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 200.0;
+    *p.color_mut() = ColorRef::theme("Primary Text");
+}
 
 /// A new Barcode's value (PLAN_CODE_PROPRE.md phase 6): FullApp's site. A Barcode of a project saved before format 7
 /// keeps the original's (crate::model::formats::barcode_to_format_7).

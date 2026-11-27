@@ -10,6 +10,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Stack,
+    label: "Stack",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -22,6 +26,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.align_mut() = Align9::TOP_LEFT;
+}
 
 /// AlignmentDirectional's constants (a PageView's indicatorAlignment too), row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).
 pub(super) const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];

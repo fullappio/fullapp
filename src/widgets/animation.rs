@@ -22,6 +22,10 @@ use serde_json::{json, Value};
 
 pub static LOTTIE: WidgetSpec = WidgetSpec {
     kind: Kind::LottieAnimation,
+    label: "LottieAnimation",
+    new: new_lottie_animation_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(lottie_code(g, n)),
     rows: LOTTIE_ROWS,
     title: Some("Lottie Animation"),
@@ -35,8 +39,23 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
     build: Some(build_lottie),
 };
 
+fn new_lottie_animation_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest captures: a Lottie 200 x 200, a Rive 150 x 130.
+    p.width_mode = SizeMode::Fixed;
+    p.width = 200.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 200.0;
+    *p.color_mut() = ColorRef::theme("Primary");
+}
+
 pub static RIVE: WidgetSpec = WidgetSpec {
     kind: Kind::RiveAnimation,
+    label: "RiveAnimation",
+    new: new_rive_animation_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(rive_code(g, n)),
     rows: RIVE_ROWS,
     title: Some("Rive Animation"),
@@ -49,6 +68,17 @@ pub static RIVE: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build_rive),
 };
+
+fn new_rive_animation_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest captures: a Lottie 200 x 200, a Rive 150 x 130.
+    p.width_mode = SizeMode::Fixed;
+    p.width = 150.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 130.0;
+    *p.color_mut() = ColorRef::theme("Tertiary");
+}
 
 /// Animation Source (label, the agent's name: Lottie.network / Lottie.asset).
 const SOURCES: &[(&str, &str)] = &[("Network", "network"), ("Asset", "asset"), ("Uploaded file", "uploadedFile")];

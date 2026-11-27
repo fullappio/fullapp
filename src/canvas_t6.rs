@@ -557,7 +557,7 @@ pub(crate) mod tests {
     }
 
     fn tab_bar(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
-        let children = pages.into_iter().enumerate().flat_map(|(i, page)| [crate::extra::default_tab(i), slot(page)]).collect();
+        let children = pages.into_iter().enumerate().flat_map(|(i, page)| [crate::widgets::tab_bar::default_tab(i), slot(page)]).collect();
         layout(Kind::TabBar, children, f)
     }
 

@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListTile,
+    label: "ListTile",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(list_tile_code(g, n)),
     rows: &[],
     title: None,
@@ -32,6 +36,20 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &LIST_TILE_SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round19/code/ListTile.dart.
+    *p.text_mut() = "Title".into();
+    *p.label_mut() = "Subtitle".into();
+    *p.icon_mut() = "arrow_forward_ios_rounded".into();
+    *p.icon_size_mut() = 24.0;
+    *p.radius_mut() = 8.0;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.color_mut() = ColorRef::theme("Secondary Text");
+    p.width_mode = SizeMode::Fill;
+}
 
 /// A ListTile's Content Padding while it isn't set.
 const DEFAULT_PADDING: [f32; 4] = [12.0, 0.0, 12.0, 0.0];

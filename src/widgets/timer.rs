@@ -17,6 +17,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Timer,
+    label: "Timer",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -29,6 +33,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[super::panel::Section::Titled("Timer Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.value_mut() = 60.0;
+    *p.style_mut() = "Headline Small".into();
+    *p.color_mut() = ColorRef::theme("Primary Text");
+}
 
 static PROPS: [PropSpec; 18] = [
     // The stored `value` is in seconds; the panel and Flutter count in ms.

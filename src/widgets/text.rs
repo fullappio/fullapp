@@ -29,6 +29,10 @@ pub(super) const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: crate::model::Kind::Text,
+    label: "Text",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -41,6 +45,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.text_mut() = "Hello World".into();
+    *p.color_mut() = ColorRef::theme("Primary Text");
+}
 
 
 /// The rows of the text block Text shares with TextField (crate::widgets::text_field): Theme Text Style, Font Family,

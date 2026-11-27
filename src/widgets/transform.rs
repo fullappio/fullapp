@@ -19,6 +19,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Transform,
+    label: "Transform",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Transform Properties"),
@@ -31,6 +35,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.value_mut() = 1.0;
+    *p.max_mut() = 0.0;
+}
 
 const ORIGINS: &[&str] = &["Center", "Top Left", "Top Center", "Top Right", "Center Left", "Center Right", "Bottom Left", "Bottom Center", "Bottom Right"];
 

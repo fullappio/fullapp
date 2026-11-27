@@ -13,6 +13,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::RatingBar,
+    label: "RatingBar",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -25,6 +29,17 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round19/code/RatingBar.dart: star_rounded in Primary, 5 of them, 24.0.
+    *p.value_mut() = 3.0;
+    *p.max_mut() = 5.0;
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.icon_mut() = "star_rounded".into();
+    *p.icon_size_mut() = 24.0;
+}
 
 const DIRECTIONS: &[&str] = &["horizontal", "vertical"];
 

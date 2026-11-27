@@ -2,7 +2,7 @@
 //! Widget parameters (FFChildSlotClass), written `widget.<parameter> ?? const SizedBox.shrink()` in the component's file
 //! (ChildSlotCodeGen.internalGenerateCode 0x430ae4). Its Preview Dimensions are the size the editor draws it while
 //! nothing fills it (the widget's width / height); the component's Child Widget parameters are
-//! crate::extra::child_slot_names (the data model, shared with the instances and the tree).
+//! child_slot_names (the data model, shared with the instances and the tree).
 //!
 //! A ChildSlot whose parameter is gone (the project lists the error) writes only `const SizedBox.shrink()`, what it
 //! shows without a value (it was written `widget.<name> ?? …`, a field the component's class no longer has).
@@ -18,6 +18,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ChildSlot,
+    label: "ChildSlot",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Line(format!("{},", code(g.project, n))),
     rows: &[],
     title: None,
@@ -30,6 +34,17 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFChildSlotClass.defaultProto (0xee2a90): "Preview Dimensions" width and height
+    // (defaultChildSlotPlaceholderDimensions 0x5560dc, boxed Doubles: estimated).
+    p.width_mode = SizeMode::Fixed;
+    p.width = 100.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+}
 
 static PROPS: [PropSpec; 1] = [
     // Not `label` / `name`: the stored `label` holds it, the node's name is the tree's.
@@ -70,7 +85,7 @@ pub fn code(project: &crate::model::Project, n: &Node) -> String {
     // Outside a component (on a page: the agent's tools or a file can put one there) there is no `widget.<parameter>`:
     // it was written `widget. ?? …`, which didn't compile.
     let owner = project.components.iter().find(|c| c.root.find(n.id).is_some());
-    if owner.is_none_or(|c| !crate::extra::child_slot_names(c).contains(n.props.label())) {
+    if owner.is_none_or(|c| !child_slot_names(c).contains(n.props.label())) {
         return fallback.into();
     }
     format!("widget.{} ?? {fallback}", camel(n.props.label()))
@@ -80,7 +95,7 @@ pub fn code(project: &crate::model::Project, n: &Node) -> String {
 /// them at their place (after the inspector's project errors), so they stay there rather than in the kind's rules.
 pub fn orphaned(component: &Component) -> Vec<(u8, String)> {
     let mut v = vec![];
-    let names = crate::extra::child_slot_names(component);
+    let names = child_slot_names(component);
     component.root.walk(&mut |n| {
         if n.kind == Kind::ChildSlot && !names.contains(n.props.label()) {
             v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label())));
@@ -143,5 +158,35 @@ mod tests {
         assert_eq!(&view["props"]["parameterName"], &json!("footer area"));
         assert!(!view["props"].as_object().unwrap().contains_key("label"), "{view}");
         assert!(set(&mut p, json!({ "parameterName": 3 })).is_err());
+    }
+}
+
+/// The Child Widget parameters of a component, in order.
+pub fn child_slot_names(component: &crate::model::Component) -> Vec<String> {
+    component.root.inspector.component_parameters.iter().filter(|v| v.ty == crate::model::VarType::ChildWidget).map(|v| v.name.clone()).collect()
+}
+
+/// Every instance of a component holds one PlaceholderWidget per Child Widget parameter,
+/// named after it (addChildSlotPlaceholders 0x54fb74); missing ones are added, existing
+/// ones and their contents are kept.
+pub fn sync_child_slots(project: &mut crate::model::Project) {
+    let slots: std::collections::HashMap<u64, Vec<String>> = project.components.iter().map(|c| (c.id, child_slot_names(c))).collect();
+    let mut visit = |n: &mut Node| {
+        if n.kind != Kind::ComponentRef {
+            return;
+        }
+        for name in slots.get(&n.props.component()).into_iter().flatten() {
+            if !n.children.iter().any(|c| c.kind == Kind::PlaceholderWidget && c.name == *name) {
+                let mut slot = Node::new(Kind::PlaceholderWidget);
+                slot.name = name.clone();
+                n.children.push(slot);
+            }
+        }
+    };
+    for page in &mut project.pages {
+        page.root.walk_mut(&mut visit);
+    }
+    for comp in &mut project.components {
+        comp.root.walk_mut(&mut visit);
     }
 }

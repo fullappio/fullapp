@@ -16,6 +16,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Slider,
+    label: "Slider",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -28,6 +32,18 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 77-slider/02: Width empty (the slider takes its parent's width).
+    *p.min_mut() = 0.0;
+    *p.max_mut() = 10.0;
+    *p.value_mut() = 5.0;
+    *p.color_mut() = ColorRef::theme("Primary");
+    // round19/code/Slider.dart: a new Slider exports the plain Slider (Platform Type Android).
+    p.form_mut().platform_android = true;
+}
 
 static PROPS: [PropSpec; 11] = [
     // Not `value`: the family's name for the starting value (Checkbox, Switch, TextField).

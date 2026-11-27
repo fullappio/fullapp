@@ -19,6 +19,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::VideoPlayer,
+    label: "VideoPlayer",
+    new: new_video_player_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(video_code(g, n)),
     rows: ROWS,
     title: Some("Video Player"),
@@ -33,8 +37,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build_video),
 };
 
+fn new_video_player_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/strips/videoplayer: Width and Height left unset (the player takes the parent's width at 16:9).
+    *p.radius_mut() = 8.0;
+    // The original's sample video for a new player (its App binary; WidgetsTest capture).
+    *p.label_mut() = "https://assets.mixkit.co/videos/529/529-720.mp4".into();
+}
+
 pub static MEDIA: WidgetSpec = WidgetSpec {
     kind: Kind::MediaDisplay,
+    label: "MediaDisplay",
+    new: new_media_display_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(media_code(g, n)),
     rows: MEDIA_ROWS,
     title: Some("Media Display"),
@@ -48,6 +65,19 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     sections: &MEDIA_SECTIONS,
     build: Some(build_media),
 };
+
+fn new_media_display_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: a 300 x 300 photo.
+    p.width_mode = SizeMode::Fixed;
+    p.width = 300.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 300.0;
+    *p.radius_mut() = 8.0;
+    *p.image_seed_mut() = 7;
+    *p.label_mut() = crate::model::default_photo();
+}
 
 /// The Video Player rows (right/strips/videoplayer), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[

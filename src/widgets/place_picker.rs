@@ -24,6 +24,10 @@ use crate::widget_specs::{h, head, head_var, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PlacePicker,
+    label: "PlacePicker",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Button Default Style"),
@@ -38,6 +42,22 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: 200 x 40.
+    // Its size is its rows' (Width « w », Height « h »: 200 × 40), not the stored one: no handles on the canvas
+    // (82-placepicker/01).
+    *p.text_mut() = super::place_picker::NEW_TEXT.into();
+    *p.fill_mut() = ColorRef::theme("Primary");
+    // right/strips/placepicker, round19/code/PlacePicker.dart: Title Small in Info; size and
+    // weight follow the style.
+    *p.style_mut() = "Title Small".into();
+    *p.color_mut() = ColorRef::theme("Info");
+    p.button_mut().font_weight = 0;
+    *p.radius_mut() = 8.0;
+}
 
 // right/strips/placepicker: "Button Default Style" is the panel's own section (widget_specs::title).
 pub(crate) static ROWS: &[R] = &[
@@ -474,3 +494,7 @@ mod tests {
         assert!(kept.italic() && kept.underline() && kept.button().strikethrough);
     }
 }
+
+/// Place picker label when nothing is picked (template 0x45128e5: `defaultText ?? 'Search places'`).
+/// right/strips/placepicker: "Select Location".
+pub const NEW_TEXT: &str = "Select Location";

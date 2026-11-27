@@ -13,6 +13,10 @@ use crate::model::{ColorRef, FormExtras, Kind, Node, VarType};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Switch,
+    label: "Switch",
+    new: new_switch_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -26,8 +30,19 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_switch_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.checked_mut() = true;
+}
+
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
     kind: Kind::SwitchListTile,
+    label: "SwitchListTile",
+    new: new_switch_list_tile_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(tile_code(g, n)),
     rows: &[],
     title: None,
@@ -40,6 +55,23 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     sections: &list_tile::SECTIONS,
     build: Some(tile_build),
 };
+
+fn new_switch_list_tile_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.text_mut() = "Title".into();
+    *p.label_mut() = "Subtitle".into();
+    p.width_mode = SizeMode::Fill;
+    // Initial value ticked on both captures.
+    *p.checked_mut() = true;
+    // Tile Color: Secondary Background on both captures.
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    // round13/swlt: Active Thumb Color Alternate, Track Color Primary, the inactive colours Unset, Content Padding and
+    // Border Radius empty.
+    *p.color_mut() = ColorRef::theme("Alternate");
+    p.form_mut().inactive_thumb_color = ColorRef::None;
+    p.form_mut().inactive_track_color = ColorRef::None;
+}
 
 const ACTIVE_TRACK_COLOR: PropSpec = PropSpec { name: "activeTrackColor", label: "Active Track Color", ty: PropType::Color, optional: true, help: "the track while on", binding: Some("active_track"),
     fields: &["form.active_track_color"], get: |p| color_value(&p.form().active_track_color), set: |p, v| { p.form_mut().active_track_color = color_from("activeTrackColor", v)?; Ok(()) } };

@@ -17,6 +17,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::RadioButton,
+    label: "RadioButton",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: None,
@@ -29,6 +33,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+    // WidgetsTest capture: a new one shows Option 1 chosen.
+    p.form_mut().initial_option = "Option 1".into();
+    // 75-radiobutton/01-ajout: the options not chosen in Secondary Text.
+    *p.color_mut() = ColorRef::theme("Secondary Text");
+}
 
 /// The selected text style and the layout (right/strips/radiobutton), drawn after the text block.
 pub(crate) static ROWS: &[R] = &[

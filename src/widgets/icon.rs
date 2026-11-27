@@ -10,6 +10,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Icon,
+    label: "Icon",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -22,6 +26,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: a black arrow pointing back, 24.
+    *p.icon_mut() = "arrow_back".into();
+    *p.color_mut() = ColorRef::theme("Primary Text");
+}
 
 /// What an icon prop takes.
 pub(super) const ICON_HELP: &str = "a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it";

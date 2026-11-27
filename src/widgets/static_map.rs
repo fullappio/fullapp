@@ -18,6 +18,10 @@ use crate::widget_specs::{h, head, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StaticMap,
+    label: "StaticMap",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Static Map"),
@@ -31,6 +35,20 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest captures: a static map 300 x 300.
+    p.width_mode = SizeMode::Fixed;
+    p.width = 300.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 300.0;
+    // FlutterFlowStaticMap template: borderRadius = BorderRadius.zero, zoom = 12 (0x3d3d744)
+    *p.radius_mut() = 0.0;
+    *p.value_mut() = 12.0;
+    *p.color_mut() = ColorRef::theme("Error");
+}
 
 /// A cell of a row of three (Map Zoom | Map Tilt | Map Rotation: 60-wide fields after their labels).
 const fn t(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 3, when: "" } }

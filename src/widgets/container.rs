@@ -12,6 +12,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Container,
+    label: "Container",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -28,6 +32,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fixed;
+    p.width = 100.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+}
 
 /// The panel's choices (label, Flutter name).
 /// Border Style: the original's four (Solid, Dotted, Dashed, Dashdotted; shots/chasse-bugs/ff2, D2-1).

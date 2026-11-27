@@ -19,6 +19,10 @@ use crate::widget_specs::{head, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PdfViewer,
+    label: "PdfViewer",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("PDF Viewer"),
@@ -32,6 +36,15 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/strips/pdfviewer: Width unset; Height 300.
+    p.height_mode = SizeMode::Fixed;
+    p.height = 300.0;
+    *p.label_mut() = "https://example.com/file.pdf".into();
+}
 
 /// The PDF Viewer rows (49-pdfviewer), drawn by crate::widgets::ff_rows; Proxy Settings in their own section, Use Custom
 /// Proxy URL greyed while Use Proxy is off, Proxy Prefix URL under it once on.

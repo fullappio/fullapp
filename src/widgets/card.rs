@@ -11,6 +11,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Card,
+    label: "Card",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -23,6 +27,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round19/code/Card.dart: elevation 0.0, radius 8.0, no padding.
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.elevation_mut() = 0.0;
+    *p.radius_mut() = 8.0;
+    p.padding = [0.0; 4];
+}
 
 static PROPS: [PropSpec; 3] = [
     // Not Flutter's `color`: the stored `color` (a text's colour) is another field, as for Container.

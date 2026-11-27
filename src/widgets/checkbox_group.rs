@@ -15,6 +15,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CheckboxGroup,
+    label: "CheckboxGroup",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: None,
@@ -27,6 +31,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 83-checkboxgroup/05: the Checked Label Text Style's colour unset (Primary Text).
+    *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+}
 
 /// The rows after the options (right/strips/checkboxgroup).
 pub(crate) static ROWS: &[R] = &[

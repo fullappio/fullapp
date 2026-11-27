@@ -16,6 +16,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::DropDown,
+    label: "DropDown",
+    new: new_props,
+    children: Vec::new,
+    dropped: super::drop_down::palette_defaults,
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: None,
@@ -28,6 +32,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+    // right/strips/dropdown: "Select...".
+    *p.hint_mut() = "Select...".into();
+    p.width = 200.0;
+    p.width_mode = SizeMode::Fixed;
+    *p.radius_mut() = 8.0;
+    *p.border_color_mut() = ColorRef::theme("Alternate");
+    *p.border_width_mut() = 2.0;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.color_mut() = ColorRef::theme("Primary Text");
+}
 
 /// The menu's rows (right/strips/dropdown), drawn by right::spec_ui in ranges: 0..5 after Disable Dropdown, then
 /// Fill Color | Menu Elevation (6..8), Border Width and Focus Border Color beside Border Color and Border Radius

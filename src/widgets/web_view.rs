@@ -20,6 +20,10 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::WebView,
+    label: "WebView",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("WebView"),
@@ -33,6 +37,15 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/strips/webview: Width unset; Height 500.
+    p.height_mode = SizeMode::Fixed;
+    p.height = 500.0;
+    *p.label_mut() = "https://example.com".into();
+}
 
 /// The WebView rows (right/strips/webview), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[

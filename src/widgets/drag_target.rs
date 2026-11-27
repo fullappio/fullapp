@@ -17,6 +17,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::DragTarget,
+    label: "DragTarget",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Drag Target Properties"),
@@ -30,6 +34,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+    *p.border_color_mut() = ColorRef::theme("Primary");
+    *p.radius_mut() = 12.0;
+}
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "the outline of the box shown without a child; null: transparent",

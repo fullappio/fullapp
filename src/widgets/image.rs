@@ -18,6 +18,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Image,
+    label: "Image",
+    new: new_image_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -34,8 +38,25 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_image_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // The original drops a 200 x 200 photo from picsum.photos (its new-image template
+    // "https://picsum.photos/seed/${_random.nextInt(1000)}/600"; WidgetsTest captures).
+    p.width_mode = SizeMode::Fixed;
+    p.width = 200.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 200.0;
+    *p.radius_mut() = 8.0;
+    *p.image_path_mut() = default_photo();
+}
+
 pub static CIRCLE: WidgetSpec = WidgetSpec {
     kind: Kind::CircleImage,
+    label: "CircleImage",
+    new: new_circle_image_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(circle_code(g, n)),
     rows: &[],
     title: None,
@@ -49,6 +70,16 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build_circle),
 };
+
+fn new_circle_image_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width = 200.0;
+    p.height = 200.0;
+    p.width_mode = SizeMode::Fixed;
+    p.height_mode = SizeMode::Fixed;
+    *p.image_path_mut() = default_photo();
+}
 
 /// BoxFit's values, in the panel's order.
 const FITS: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];

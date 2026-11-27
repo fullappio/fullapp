@@ -23,6 +23,10 @@ use egui::Ui;
 
 pub static MUX: WidgetSpec = WidgetSpec {
     kind: Kind::MuxBroadcast,
+    label: "MuxBroadcast",
+    new: |_| {},
+    children: Vec::new,
+    dropped: super::mux_panel::palette_defaults,
     code: |g, n, _| super::Code::Call(super::mux_panel::code(g, n)),
     rows: &super::mux_panel::ROWS,
     title: Some("Mux Broadcast"),
@@ -38,6 +42,10 @@ pub static MUX: WidgetSpec = WidgetSpec {
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
     kind: Kind::AdBanner,
+    label: "AdBanner",
+    new: new_ad_banner_props,
+    children: Vec::new,
+    dropped: super::embed::ad_banner_dropped,
     code: |g, n, _| super::Code::Call(ad_code(g, n)),
     rows: &[],
     title: Some("Ad Properties"),
@@ -50,6 +58,16 @@ pub static AD_BANNER: WidgetSpec = WidgetSpec {
     sections: &AD_SECTIONS,
     build: Some(build_ad),
 };
+
+fn new_ad_banner_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // Across the page, 50 high; dropped from the palette, Width 100.0 % (crate::widgets::palette_defaults: a template
+    // keeps no spec entry, else a widget in pixels couldn't be saved apart from it).
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 50.0;
+}
 
 /// The original's AdBanner panel rows (FFAdBanner iOSAdUnitID / androidAdUnitID).
 static AD_PROPS: [PropSpec; 2] = [
@@ -365,4 +383,11 @@ mod tests {
         assert!(!read("android/app/src/main/AndroidManifest.xml").contains("AdMob") && !read("ios/Runner/Info.plist").contains("GADApplicationIdentifier"));
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+pub(super) fn ad_banner_dropped(node: &mut Node) {
+    // 40-adbanner/01: Width 100.0 % of the screen.
+    node.props.width_mode = crate::model::SizeMode::Fixed;
+    node.props.width = 100.0;
+    node.props.spec.insert("width_unit".into(), "%".into());
 }

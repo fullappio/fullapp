@@ -16,6 +16,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ChoiceChips,
+    label: "ChoiceChips",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -28,6 +32,26 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 81-choicechips/03…07: Initial Option empty (the canvas shows the first chip chosen), Icon Color Info and
+    // Secondary Text, Icon Size 16, no border on the unselected chips, Label Padding empty.
+    *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.color_mut() = ColorRef::theme("Primary Text");
+    *p.spacing_mut() = 8.0;
+    let c = p.chips_mut();
+    c.selected.icon_color = ColorRef::theme("Info");
+    c.selected.icon_size = Some(16.0);
+    c.selected.padding = [0.0; 4];
+    c.unselected.icon_color = ColorRef::theme("Secondary Text");
+    c.unselected.icon_size = Some(16.0);
+    c.unselected.border_color = ColorRef::None;
+    c.unselected.border_width = None;
+    c.unselected.padding = [0.0; 4];
+}
 
 /// Wrap alignment: the panel's labels and Flutter's WrapAlignment.
 const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];

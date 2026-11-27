@@ -588,7 +588,7 @@ fn components(app: &mut FlowApp, ui: &mut Ui, place: Place) {
     let widgets: Vec<_> = crate::palette_search::named_items(app.project.custom_code.iter().filter(|f| f.category == "Widgets"), |f| &f.name, &query)
         .into_iter().cloned().collect();
     let slots: Vec<String> = match app.editing {
-        Editing::Component(id) => app.project.component(id).map(crate::extra::child_slot_names).unwrap_or_default(),
+        Editing::Component(id) => app.project.component(id).map(crate::widgets::child_slot::child_slot_names).unwrap_or_default(),
         _ => vec![],
     }.into_iter().filter(|name| query.is_empty() || name.to_lowercase().contains(&query.to_lowercase())).collect();
     if components.is_empty() && widgets.is_empty() && slots.is_empty() { return; }

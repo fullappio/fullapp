@@ -11,6 +11,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::VerticalDivider,
+    label: "VerticalDivider",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -23,6 +27,17 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/verticaldivider: thickness 2, height 100.
+    p.width = 2.0;
+    *p.border_width_mut() = 2.0;
+    *p.color_mut() = ColorRef::theme("Alternate");
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+}
 
 static PROPS: [PropSpec; 7] = [
     THICKNESS,

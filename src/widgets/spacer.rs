@@ -9,6 +9,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Spacer,
+    label: "Spacer",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -21,6 +25,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.flex = 1;
+}
 
 static PROPS: [PropSpec; 1] = [
     PropSpec { name: "flex", label: "Flex", ty: PropType::Integer, optional: false, help: "its share of the free space, at most 99 (as the panel takes it); 0 (older projects) counts as 1", binding: Some("flex"), fields: &["flex"],

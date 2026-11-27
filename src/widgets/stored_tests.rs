@@ -197,7 +197,7 @@ fn module_reads() {
 
 /// Projects saved before tabs, spans, table headers and slidable actions were widgets kept them in fields of the
 /// parent (`options`, a tile's `icon` / `color`): read from a file of format 1, they still become those widgets when the
-/// project opens (`extra::upgrade_*`, after the format steps): the format step keeps the fields these readers need.
+/// project opens (`widgets::upgrade_project`, after the format steps): the format step keeps the fields these readers need.
 #[test]
 fn old_fields_read_when_opening_survive_the_format_step() {
     let mut p = Project::blank("Old");
@@ -220,10 +220,10 @@ fn old_fields_read_when_opening_survive_the_format_step() {
     let mut v = serde_json::to_value(&p).unwrap();
     v.as_object_mut().unwrap().remove("format_version");
     let mut read = project_from_json(&v.to_string()).unwrap();
-    crate::extra::upgrade_rich_text_spans(&mut read);
-    crate::extra::upgrade_tab_bars(&mut read);
-    crate::extra::upgrade_data_tables(&mut read);
-    crate::extra::upgrade_slidable_tiles(&mut read);
+    crate::widgets::rich_text::upgrade_spans(&mut read);
+    crate::widgets::tab_bar::upgrade_tab_bars(&mut read);
+    crate::widgets::data_table::upgrade_data_tables(&mut read);
+    crate::widgets::slidable_list_tile::upgrade_slidable_tiles(&mut read);
     let kids = &read.pages[0].root.children;
     let tabs: Vec<&str> = kids[0].children.iter().filter(|c| c.kind == Kind::Tab).map(|c| c.props.text().as_str()).collect();
     assert_eq!(tabs, ["News", "Sport"]);

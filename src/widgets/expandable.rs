@@ -23,6 +23,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Expandable,
+    label: "Expandable",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Expandable Properties"),
@@ -35,6 +39,33 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 15-expandable/03: Width inf, Height 200 (its header and views are its slots, WidgetSpec::children;
+    // `text` is an older Expandable's header).
+    *p.text_mut() = "Expandable header".into();
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 200.0;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 15-expandable/01-ajout: « Header » (a Text « Header »), « Collapsed View » and « Expanded View » (each a
+    // Column holding a Text « Collapsed body text » / « Expanded body text »).
+    let slot = |name: &str, child: Node| { let mut s = Node::new(Kind::PlaceholderWidget).kids(vec![child]); s.name = name.into(); s };
+    let body = |t: &str| Node::new(Kind::Column).kids(vec![super::sample_text(t, "Label Medium")]);
+    vec![
+        slot(super::expandable::HEADER, super::sample_text("Header", "Title Large")),
+        slot(super::expandable::COLLAPSED, body("Collapsed body text")),
+        slot(super::expandable::EXPANDED, body("Expanded body text")),
+    ]
+}
 
 /// Its rows (15-expandable): their defaults and their keys (the panel draws them, `properties`, `style`, `icons`).
 pub(crate) static ROWS: &[R] = &[

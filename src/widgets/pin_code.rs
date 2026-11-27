@@ -18,6 +18,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PinCode,
+    label: "PinCode",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Pin Code Properties"),
@@ -30,6 +34,18 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/pincode: Pin Length 6; 76-pincode/06: the Pin Code Text Style in Body Large.
+    *p.columns_mut() = 6;
+    *p.style_mut() = "Body Large".into();
+    *p.border_color_mut() = ColorRef::theme("Alternate");
+    *p.color_mut() = ColorRef::theme("Primary Text");
+    *p.border_width_mut() = 2.0;
+    *p.radius_mut() = 12.0;
+}
 
 /// The Pin Code Properties rows after Pin Length (right/strips/pincode), the Pin Code Text Style last.
 pub(crate) static ROWS: &[R] = &[

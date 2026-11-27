@@ -7,8 +7,8 @@ use crate::widget_specs as ws;
 /// A widget as the palette adds it (its defaults and default children).
 fn added(kind: Kind) -> Node {
     let mut n = Node::new(kind);
-    crate::extra::defaults(kind, &mut n.props);
-    n.children = crate::extra::default_children(kind);
+    (crate::widgets::spec(kind).unwrap().new)(&mut n.props);
+    n.children = (crate::widgets::spec(kind).unwrap().children)();
     n
 }
 

@@ -46,7 +46,7 @@ pub struct PanelCtx<'a> {
     /// The widget's name as the panel shows it.
     pub name: &'a str,
     /// The number of columns the panel asked for (a PaginatedDataTable's Number of Columns), which the caller gives
-    /// the widget's children once the panel is drawn (extra::resize_table_columns).
+    /// the widget's children once the panel is drawn (data_table::resize_table_columns).
     pub columns: Option<usize>,
     /// Set when the panel asks to select the widget's parent (a Tab's "Edit Label Style"), which the caller does once
     /// the panel is drawn.

@@ -18,6 +18,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CreditCardForm,
+    label: "CreditCardForm",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Credit Card Form"),
@@ -30,6 +34,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.gradient_to_mut() = ColorRef::theme("Tertiary");
+}
 
 /// The Credit Card Form rows (right/strips/creditcardform), the Text Style among them.
 pub(crate) static ROWS: &[R] = &[

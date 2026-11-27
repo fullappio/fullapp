@@ -2,7 +2,7 @@
 //! components, `<Name>Widget(…)` with an argument per parameter of the component. A parameter's value is the panel's
 //! input (`inspector.component_arguments`, a literal or a variable), else the value an import left in `custom_args`,
 //! else the parameter's default; a Child Widget parameter gets the widget filling the instance's slot of that name (a
-//! PlaceholderWidget child, crate::extra::sync_child_slots), or `const SizedBox.shrink()`. Every page file imports
+//! PlaceholderWidget child, crate::widgets::child_slot::sync_child_slots), or `const SizedBox.shrink()`. Every page file imports
 //! every component (`import`), a component file those its tree places (codegen::component_file).
 //!
 //! The component being generated (`codegen::Gen::component`, which Execute Callback reads) belongs to the
@@ -23,6 +23,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ComponentRef,
+    label: "Component",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| code(g, n, ind).map_or_else(|| super::Code::Line(missing(n)), super::Code::Call),
     rows: &[],
     title: None,
@@ -285,7 +289,7 @@ pub fn orphaned_slots(p: &Project, n: &Node, page: &str) -> Vec<(u8, String, u64
     let mut v = vec![];
     if n.kind == Kind::ComponentRef {
         if let Some(component) = p.component(n.props.component()) {
-            let names = crate::extra::child_slot_names(component);
+            let names = crate::widgets::child_slot::child_slot_names(component);
             for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget && !names.contains(&c.name)) {
                 v.push((2, format!("Component \"{}\" on {} references child widget slot \"{}\" that no longer exists.", component.name, page, slot.name), slot.id));
             }

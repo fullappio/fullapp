@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CustomWidget,
+    label: "Custom Widget",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| code(g, n, ind).map_or_else(|| super::Code::Line(MISSING.into()), super::Code::Call),
     rows: &[],
     title: None,

@@ -24,6 +24,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::GridView,
+    label: "GridView",
+    new: new_props,
+    children: Vec::new,
+    dropped: super::grid_view::palette_defaults,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -36,6 +40,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.columns_mut() = 2;
+    *p.spacing_mut() = 10.0;
+    *p.aspect_mut() = 1.0;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
 
 /// The number of columns (or rows on a horizontal grid): `columns`, shared with StaggeredView. Not `columns`: a
 /// PinCode's length is that stored field too, the Flutter name says what it is here.

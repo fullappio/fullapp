@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ProgressBar,
+    label: "ProgressBar",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -33,6 +37,22 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/progressbar: circular, 120 across, 12 thick, "50%" in Headline Small.
+    *p.circular_mut() = true;
+    *p.text_mut() = "50%".into();
+    *p.style_mut() = "Headline Small".into();
+    // The weight follows the style ("600 - Semi Bold": right/strips/progressbar).
+    p.button_mut().font_weight = 0;
+    *p.value_mut() = 0.5;
+    *p.fill_mut() = ColorRef::theme("Accent 4");
+    *p.color_mut() = ColorRef::theme("Primary");
+    p.width_mode = SizeMode::Fill;
+    p.height = 12.0;
+}
 
 static PROPS: [PropSpec; 23] = [
     // Not `value`: the stored `value` holds it, and is a number of another meaning on other widgets.

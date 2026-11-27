@@ -15,6 +15,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::AspectRatio,
+    label: "AspectRatio",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -27,6 +31,15 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // The original's panel for a new one: Ratio Custom, Value 1.0 (right/strips/aspectratio),
+    // square on its canvas (WidgetsTest capture: 412 x 410).
+    p.width_mode = SizeMode::Fill;
+    *p.aspect_mut() = 1.0;
+}
 
 /// The panel's presets in the original's order (43-aspectratio/04), "Custom" being none of them.
 const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("4:3", 4.0 / 3.0), ("3:2", 1.5), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("3:4", 0.75), ("2:3", 2.0 / 3.0)];

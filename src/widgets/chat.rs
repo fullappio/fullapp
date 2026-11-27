@@ -29,6 +29,10 @@ use serde_json::json;
 
 pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPage,
+    label: "ChatPage",
+    new: new_chat_page_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(chat_page_code(g, n)),
     rows: &[],
     title: None,
@@ -42,8 +46,22 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     build: Some(build_chat),
 };
 
+fn new_chat_page_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 420.0;
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.hint_mut() = "Type message here".into();
+}
+
 pub static PREVIEW: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPreview,
+    label: "ChatPreview",
+    new: new_chat_preview_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(preview_code(g, n)),
     rows: &[],
     title: None,
@@ -56,6 +74,15 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build_preview),
 };
+
+fn new_chat_preview_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.text_mut() = "Sam".into();
+    *p.label_mut() = "See you tomorrow!".into();
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+}
 
 // ChatPage and GenUIChat: not `hint` / `fill`, the stored fields (a TextField's hint, a fill), named after what they are.
 static CHAT_PROPS: [PropSpec; 2] = [

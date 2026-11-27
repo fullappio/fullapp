@@ -8,7 +8,7 @@
 //! page (tabChildren 0x47c144 keeps even positions, tabViewChildren 0x47c040 odd ones: model::tab_bar_parts); each
 //! page is a PlaceholderWidget ("TabBar Page") holding the page's content, written in a KeepAliveWidgetWrapper with
 //! Keep Tab State Alive (util.dart). New tabs and their pages come from the "Active Tab" selector
-//! (`active_tab`, extra::default_tab / default_tab_page); a tab deleted takes its page with it (FlowApp).
+//! (`active_tab`, default_tab / default_tab_page); a tab deleted takes its page with it (FlowApp).
 //!
 //! The panel's sections (FFTabBarClass.internalPropertyEditors 0xe24c48) follow Value Key; the bar has no section of
 //! the common title. A Tab is a child kind: its panel replaces the whole panel (`tab_panel`).
@@ -26,6 +26,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::TabBar,
+    label: "TabBar",
+    new: new_tab_bar_props,
+    children: new_tab_bar_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -39,8 +43,29 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_tab_bar_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFTabBarClass.defaultProto (0xeee874).
+    *p.color_mut() = ColorRef::theme("Primary Text");
+    *p.style_mut() = "Title Medium".into();
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
+fn new_tab_bar_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFTabBarClass.defaultProto (0xeee874): three tab / page pairs.
+    (0..3).flat_map(|i| [super::tab_bar::default_tab(i), super::tab_bar::default_tab_page()]).collect()
+}
+
 pub static TAB: WidgetSpec = WidgetSpec {
     kind: Kind::Tab,
+    label: "Tab",
+    new: new_tab_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
     rows: &[],
     title: None,
@@ -53,6 +78,14 @@ pub static TAB: WidgetSpec = WidgetSpec {
     sections: &TAB_SECTIONS,
     build: None,
 };
+
+fn new_tab_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFTabClass.defaultProto (0xeee7bc).
+    *p.text_mut() = "Example Tab".into();
+    *p.icon_mut() = String::new();
+}
 
 /// The style as the agent writes it (stored `tab_bar.style`).
 const STYLES: [(TabBarStyle, &str); 3] = [(TabBarStyle::Indicator, "indicator"), (TabBarStyle::Button, "button"), (TabBarStyle::ToggleButton, "toggleButton")];
@@ -236,8 +269,8 @@ pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(n) = app.selected_node_mut() {
         if add {
             let count = crate::model::tab_bar_parts(n).0.len();
-            n.children.push(crate::extra::default_tab(count));
-            n.children.push(crate::extra::default_tab_page());
+            n.children.push(default_tab(count));
+            n.children.push(default_tab_page());
             active = count;
         }
         n.props.tab_bar_mut().active = active;
@@ -1072,5 +1105,47 @@ mod tests {
         app.right = RightTab::Properties;
         for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 9000.0], vec![]); }
         assert!(ctx.read_response(crate::bindings::button_id(tab, "text")).is_some());
+    }
+}
+
+/// FFTabBarClass.createDefaultTab (0xeeed80): a Tab labelled "Tab <index + 1>".
+pub fn default_tab(index: usize) -> Node {
+    Node::new(Kind::Tab).with(|p| *p.text_mut() = format!("Tab {}", index + 1))
+}
+
+/// FFTabBarClass.createDefaultTabView (0xeeec98): a PlaceholderWidget page holding a Column.
+pub fn default_tab_page() -> Node {
+    Node::new(Kind::PlaceholderWidget).kids(vec![Node::new(Kind::Column)])
+}
+
+/// Projects saved before tabs were widgets kept the labels in `options` and one child per
+/// page; they become Tab / page pairs, each old child moved into its page.
+pub fn upgrade_tab_bars(project: &mut crate::model::Project) {
+    fn visit(n: &mut Node) {
+        if n.kind == Kind::TabBar && !n.children.iter().any(|c| c.kind == Kind::Tab) {
+            let labels = std::mem::take(n.props.options_mut());
+            let mut pages: Vec<Node> = std::mem::take(&mut n.children);
+            let count = labels.len().max(pages.len()).max(1);
+            pages.resize_with(count, || Node::new(Kind::Column));
+            for (i, content) in pages.into_iter().enumerate() {
+                let mut tab = default_tab(i);
+                if let Some(label) = labels.get(i) {
+                    *tab.props.text_mut() = label.clone();
+                }
+                n.children.push(tab);
+                n.children.push(Node::new(Kind::PlaceholderWidget).kids(vec![content]));
+            }
+            *n.props.color_mut() = ColorRef::theme("Primary Text");
+            *n.props.style_mut() = "Title Medium".into();
+        }
+        for c in &mut n.children {
+            visit(c);
+        }
+    }
+    for page in &mut project.pages {
+        visit(&mut page.root);
+    }
+    for comp in &mut project.components {
+        visit(&mut comp.root);
     }
 }

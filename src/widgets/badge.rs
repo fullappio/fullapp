@@ -15,6 +15,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Badge,
+    label: "Badge",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -27,6 +31,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.style_mut() = "Title Small".into();
+    *p.elevation_mut() = 4.0;
+    *p.text_mut() = "1".into();
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
+}
 
 const ALIGNMENTS: &[&str] = &["topStart", "topEnd"];
 

@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Calendar,
+    label: "Calendar",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Calendar"),
@@ -33,6 +37,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: no card of its own, seven 40 dp columns (280 across).
+    p.width_mode = SizeMode::Auto;
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.fill_mut() = ColorRef::None;
+    *p.radius_mut() = 12.0;
+}
 
 /// The Calendar rows (right/strips/calendar), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[

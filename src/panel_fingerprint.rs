@@ -1071,7 +1071,7 @@ mod tests {
     /// number from a variable; generated children.
     fn staggered_view_configurations() -> Vec<(&'static str, Node)> {
         vec![
-            ("plain", grid(Kind::StaggeredView, |n| crate::extra::defaults(Kind::StaggeredView, &mut n.props))),
+            ("plain", grid(Kind::StaggeredView, |n| (crate::widgets::spec(Kind::StaggeredView).unwrap().new)(&mut n.props))),
             ("bare", grid(Kind::StaggeredView, |_| {})),
             ("styled", grid(Kind::StaggeredView, |n| {
                 *n.props.columns_mut() = 3;
@@ -1219,7 +1219,7 @@ mod tests {
             ("generated", table(generated)),
             ("columns_bound", table(|n| bind(&mut n.props, "num_columns", "Integer"))),
             ("columns_bound_builder", table(|n| { bind(&mut n.props, "num_columns", "Integer"); n.props.data_table_mut().builder_columns = Some(3); })),
-            ("five_columns", table(|n| crate::extra::resize_table_columns(n, 5))),
+            ("five_columns", table(|n| crate::widgets::data_table::resize_table_columns(n, 5))),
             ("no_columns", table(|n| n.children.clear())),
         ]
     }
@@ -1997,8 +1997,8 @@ mod tests {
             ("active_tab_2", tab_bar(|n| n.props.tab_bar_mut().active = 1)),
             ("five_tabs", tab_bar(|n| {
                 for i in 3..5 {
-                    n.children.push(crate::extra::default_tab(i));
-                    n.children.push(crate::extra::default_tab_page());
+                    n.children.push(crate::widgets::tab_bar::default_tab(i));
+                    n.children.push(crate::widgets::tab_bar::default_tab_page());
                 }
                 n.props.tab_bar_mut().active = 4;
             })),
@@ -2129,8 +2129,8 @@ mod tests {
             }), &[]),
             ("active_page_2", paged(Kind::PageView, |n| { n.props.spec.insert("active_page".into(), "1".into()); }), &[]),
             ("five_pages", paged(Kind::PageView, |n| {
-                n.children.push(crate::extra::default_tab_page());
-                n.children.push(crate::extra::default_tab_page());
+                n.children.push(crate::widgets::tab_bar::default_tab_page());
+                n.children.push(crate::widgets::tab_bar::default_tab_page());
                 n.props.spec.insert("active_page".into(), "4".into());
             }), &[]),
             ("one_page", paged(Kind::PageView, |n| n.children.truncate(1)), &[]),

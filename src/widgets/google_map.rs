@@ -27,6 +27,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::GoogleMap,
+    label: "GoogleMap",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Google Map"),
@@ -40,6 +44,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest captures: a static map 300 x 300.
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 250.0;
+    // FlutterFlowStaticMap template: borderRadius = BorderRadius.zero, zoom = 12 (0x3d3d744)
+    *p.radius_mut() = 0.0;
+    *p.value_mut() = 12.0;
+    *p.color_mut() = ColorRef::theme("Error");
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
 
 /// The Google Map rows (39-googlemap), drawn by crate::widgets::ff_rows: the lists in the original's order, Allow Zooming
 /// under Allow Interacting, Show Zoom Buttons and Map Takes Gesture Preference under Allow Zooming.

@@ -23,6 +23,10 @@ use serde_json::{json, Value};
 
 pub static WRAPPER: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderWrapper,
+    label: "ShaderWrapper",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: Some("Shader Wrapper"),
@@ -42,6 +46,10 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
 
 pub static FILL: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderFill,
+    label: "ShaderFill",
+    new: new_shader_fill_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: Some("Shader Fill"),
@@ -58,6 +66,17 @@ pub static FILL: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_shader_fill_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFShaderFillClass.defaultProto (0xedfbdc): 200 x 200, Gritty Gradient, cache on.
+    p.width_mode = SizeMode::Fixed;
+    p.width = 200.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 200.0;
+    *p.shader_mut() = crate::shaders::fill_defaults();
+}
 
 /// The import of both (ShaderWrapperCodeGen.requiredImportsInternal 0x40a0dc).
 pub const IMPORT: &str = "package:material_palette/material_palette.dart";

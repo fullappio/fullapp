@@ -450,11 +450,7 @@ pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
 /// What opening a project does to it before it is shown (`FlowApp::open_project`): older shapes brought up to date.
 /// The marketplace bench (crate::marketplace_bench) checks a cloned template after the same steps.
 pub fn prepare_opened(p: &mut Project) {
-    crate::extra::upgrade_rich_text_spans(p);
-    crate::extra::upgrade_tab_bars(p);
-    crate::extra::upgrade_data_tables(p);
-    crate::extra::upgrade_slidable_tiles(p);
-    crate::extra::sync_child_slots(p);
+    crate::widgets::upgrade_project(p);
     // Settings › Gemini isn't a page of the original 7.2.44: its keys become Dev Environments values.
     crate::integrations::upgrade(p);
 }
@@ -1129,7 +1125,7 @@ impl FlowApp {
         }
         let mut n = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = comp);
         if let Some(component) = self.project.component(comp) {
-            for name in crate::extra::child_slot_names(component) {
+            for name in crate::widgets::child_slot::child_slot_names(component) {
                 let mut slot = Node::new(Kind::PlaceholderWidget);
                 slot.name = name;
                 n.children.push(slot);

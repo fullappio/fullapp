@@ -71,7 +71,7 @@ const SLIDABLE_UNREAD_BEFORE_FORMAT_3: [&str; 16] = ["color", "dense", "leading_
 /// theme styles in the looks of its title and subtitle, which are otherwise a new tile's (Primary Text, Secondary
 /// Text), and what it neither showed nor exported back to a new tile's: Dense off, Content Padding and the corners
 /// unset, no leading icon, the trailing icon's size 24 and colour unset, none of their variables. A tile without
-/// actions (saved when the action was built in) keeps its icon and colour for extra::upgrade_slidable_tiles, which
+/// actions (saved when the action was built in) keeps its icon and colour for slidable_list_tile::upgrade_slidable_tiles, which
 /// moves them into an action. Other widgets are left as they are.
 pub fn slidable_list_tile_to_format_3(node: &mut Value) {
     if node.get("kind").and_then(Value::as_str) != Some("SlidableListTile") {
@@ -115,7 +115,7 @@ pub fn data_table_to_format_4(node: &mut serde_json::Value) {
     }
 }
 
-/// The stored text of a new Barcode (extra::defaults), not shown by the panel nor the canvas.
+/// The stored text of a new Barcode (Node::new), not shown by the panel nor the canvas.
 pub const BARCODE_NEW_TEXT: &str = "123456789012";
 /// A Barcode's value until format 7, the original's: written into the older Barcodes that had no value of their own.
 const BARCODE_OLD_VALUE: &str = "https://flutterflow.io/";

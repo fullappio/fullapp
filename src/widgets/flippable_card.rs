@@ -1,5 +1,5 @@
 //! FlippableCard in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): flip_card's FlipCard, its first child
-//! the front and its second the back (two Containers reading "Front" and "Back" on a new one, extra::default_children).
+//! the front and its second the back (two Containers reading "Front" and "Back" on a new one, WidgetSpec::children).
 //! The package (flip_card, exported by widgets.dart) is named in its registry entry (`WidgetSpec::packages`); the Flippable Card action
 //! is in actions.rs. Its rows are spec rows (`ROWS`).
 //!
@@ -19,6 +19,10 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::FlippableCard,
+    label: "FlippableCard",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Flippable Card Properties"),
@@ -31,6 +35,45 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: a 100 x 100 card reading "Front".
+    p.width_mode = SizeMode::Fixed;
+    p.width = 100.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 19-flippablecard/01-ajout: « Card Front » and « Card Back » slots, each a Container filling the card
+    // (Primary, then Secondary; corners 8; its Text in the middle) reading « Front » and « Back » in white.
+    ["Front", "Back"]
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let face = Node::new(Kind::Container)
+                .with(|p| {
+                    p.width_mode = SizeMode::Fill;
+                    p.height_mode = SizeMode::Fill;
+                    *p.radius_mut() = 8.0;
+                    *p.fill_mut() = ColorRef::theme(if i == 0 { "Primary" } else { "Secondary" });
+                    *p.align_mut() = Align9 { x: 0, y: 0 };
+                })
+                .kids(vec![Node::new(Kind::Text).with(|p| {
+                    *p.text_mut() = (*t).into();
+                    *p.style_mut() = "Body Medium".into();
+                    *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
+                })]);
+            let mut slot = Node::new(Kind::PlaceholderWidget).kids(vec![face]);
+            slot.name = if i == 0 { "Card Front" } else { "Card Back" }.into();
+            slot
+        })
+        .collect()
+}
 
 /// Flip Direction (label, FlipDirection's name in lower case).
 const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical", "vertical")];

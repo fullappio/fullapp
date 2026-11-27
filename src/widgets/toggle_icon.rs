@@ -14,6 +14,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ToggleIcon,
+    label: "ToggleIcon",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -26,6 +30,19 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/strips/toggleicon: Check Box in Primary, Check Box Outline Blank in
+    // Secondary Text, 24.0.
+    *p.icon_mut() = "check_box".into();
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.icon_size_mut() = 24.0;
+    p.form_mut().off_icon = "check_box_outline_blank".into();
+    p.form_mut().off_icon_color = ColorRef::theme("Secondary Text");
+    *p.checked_mut() = false;
+}
 
 static PROPS: [PropSpec; 7] = [
     // Not Flutter's `value`: the stored `value` is another field (a number).

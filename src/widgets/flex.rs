@@ -19,6 +19,10 @@ use serde_json::{json, Value};
 
 pub static ROW: WidgetSpec = WidgetSpec {
     kind: Kind::Row,
+    label: "Row",
+    new: new_row_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -32,8 +36,18 @@ pub static ROW: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_row_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.cross_axis_mut() = CrossAxis::Center;
+}
+
 pub static COLUMN: WidgetSpec = WidgetSpec {
     kind: Kind::Column,
+    label: "Column",
+    new: new_column_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -47,8 +61,18 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_column_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.cross_axis_mut() = CrossAxis::Start;
+}
+
 pub static FLEX: WidgetSpec = WidgetSpec {
     kind: Kind::Flex,
+    label: "Flex",
+    new: new_flex_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -61,6 +85,13 @@ pub static FLEX: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_flex_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 22-flex/03: Cross Axis Alignment Center.
+    *p.cross_axis_mut() = CrossAxis::Center;
+}
 
 /// MainAxisAlignment and CrossAxisAlignment as stored and as Flutter names them, in Flutter's order.
 const MAIN_AXES: [(MainAxis, &str); 6] = [(MainAxis::Start, "start"), (MainAxis::End, "end"), (MainAxis::Center, "center"),

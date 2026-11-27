@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Tooltip,
+    label: "Tooltip",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: None,
@@ -32,6 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round19/code/Tooltip.dart: "Message..." in Body Large.
+    *p.text_mut() = "Message...".into();
+    *p.style_mut() = "Body Large".into();
+}
 
 /// Its bubble's rows (right/tooltip), drawn by right::spec_ui after the message and the trigger.
 /// The bubble's rows (58-tooltip/04…06): Tail Width | Tail Length, Background Color | Offset, Border Radius | Elevation

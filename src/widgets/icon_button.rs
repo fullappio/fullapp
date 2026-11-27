@@ -15,6 +15,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::IconButton,
+    label: "IconButton",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -27,6 +31,18 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/iconbutton: Arrow Back, Primary fill, Info icon, radius 8, size 40.
+    *p.icon_mut() = "arrow_back".into();
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.color_mut() = ColorRef::theme("Info");
+    *p.radius_mut() = 8.0;
+    p.width = 40.0;
+    *p.icon_size_mut() = 24.0;
+}
 
 /// A colour prop of the button's own (`disabledColor`…): no ⚙.
 macro_rules! button_color {

@@ -18,6 +18,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Blur,
+    label: "Blur",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -31,6 +35,15 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 42-blur: Sigma X | Sigma Y 2.0, no tint, the backdrop's Border Radius unset.
+    *p.value_mut() = 2.0;
+    *p.fill_mut() = ColorRef::None;
+    *p.radius_mut() = 0.0;
+}
 
 static PROPS: [PropSpec; 6] = [
     PropSpec { name: "sigmaX", label: "Sigma X", ty: PropType::Number, optional: false, help: "ImageFilter.blur's horizontal sigma", binding: Some("value"), fields: &["value"],

@@ -215,11 +215,11 @@ fn data_table_is_made_of_headers_and_cells_like_the_original() {
     // shouldAddChildInternal 0xb9e4d4.
     assert_eq!(table.refusal(Kind::Text).as_deref(), Some("Cannot add a widget directly to the Paginated Data Table widget."));
     assert!(!Node::new(Kind::Column).can_take(Kind::DataTableHeader));
-    crate::extra::resize_table_columns(&mut table, 4);
+    crate::widgets::data_table::resize_table_columns(&mut table, 4);
     let (headers, cells) = crate::model::data_table_parts(&table);
     assert_eq!((headers.len(), cells.len()), (4, 4));
     assert_eq!(headers[3].children[0].props.text(), "Edit Header 4");
-    crate::extra::resize_table_columns(&mut table, 2);
+    crate::widgets::data_table::resize_table_columns(&mut table, 2);
     assert_eq!(table.children.len(), 4);
 }
 
@@ -560,7 +560,7 @@ fn saved_data_tables_become_headers_and_cells() {
     table.children.clear();
     *table.props.options_mut() = vec!["Name".into(), "Role".into()];
     project.pages[0].root.children.push(table);
-    crate::extra::upgrade_data_tables(&mut project);
+    crate::widgets::data_table::upgrade_data_tables(&mut project);
     let table = &project.pages[0].root.children[0];
     let (headers, cells) = crate::model::data_table_parts(table);
     assert_eq!(headers.iter().map(|h| h.children[0].props.text().as_str()).collect::<Vec<_>>(), ["Name", "Role"]);
@@ -629,7 +629,7 @@ fn slidable_list_tile_rules_follow_the_original() {
     *legacy.props.icon_mut() = "archive".into();
     *legacy.props.color_mut() = ColorRef::theme("Primary");
     old.pages[0].root.children.push(legacy);
-    crate::extra::upgrade_slidable_tiles(&mut old);
+    crate::widgets::slidable_list_tile::upgrade_slidable_tiles(&mut old);
     let upgraded = &old.pages[0].root.children[0];
     assert_eq!(upgraded.children.len(), 1);
     assert_eq!((upgraded.children[0].props.icon().as_str(), upgraded.children[0].props.color().clone()), ("archive", ColorRef::theme("Primary")));
@@ -1330,7 +1330,7 @@ fn page_view_and_carousel_pages_follow_the_original() {
 }
 
 fn default_page() -> Node {
-    crate::extra::default_tab_page()
+    crate::widgets::tab_bar::default_tab_page()
 }
 
 #[test]
@@ -1340,7 +1340,7 @@ fn saved_tab_bars_become_tabs_and_pages() {
     bar.children = vec![Node::new(Kind::Text), Node::new(Kind::Image)];
     *bar.props.options_mut() = vec!["First".into(), "Second".into(), "Third".into()];
     project.pages[0].root.children.push(bar);
-    crate::extra::upgrade_tab_bars(&mut project);
+    crate::widgets::tab_bar::upgrade_tab_bars(&mut project);
     let bar = &project.pages[0].root.children[0];
     let (tabs, pages) = crate::model::tab_bar_parts(bar);
     assert_eq!(tabs.iter().map(|t| t.props.text().as_str()).collect::<Vec<_>>(), ["First", "Second", "Third"]);
@@ -1356,7 +1356,7 @@ fn saved_rich_text_spans_become_span_widgets() {
     *rich.props.options_mut() = vec!["Hello ".into(), "World".into()];
     *rich.props.color_mut() = ColorRef::theme("Primary");
     project.pages[0].root.children.push(rich);
-    crate::extra::upgrade_rich_text_spans(&mut project);
+    crate::widgets::rich_text::upgrade_spans(&mut project);
     let rich = &project.pages[0].root.children[0];
     assert!(rich.props.options().is_empty() && *rich.props.color() == ColorRef::None);
     assert_eq!(rich.children.len(), 2);

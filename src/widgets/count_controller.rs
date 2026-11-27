@@ -17,6 +17,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CountController,
+    label: "CountController",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -32,6 +36,25 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.style_mut() = "Title Large".into();
+    p.button_mut().font_weight = 600;
+    *p.value_mut() = 0.0;
+    *p.step_mut() = 1.0;
+    *p.min_mut() = 0.0;
+    *p.max_mut() = 10.0;
+    // 80-counter-button/04…07: the count in Primary Text, the box 120 × 40, Border Color, Border Width and
+    // Elevation empty.
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.radius_mut() = 8.0;
+    p.width_mode = SizeMode::Fixed;
+    p.width = 120.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 40.0;
+}
 
 /// A limit (Minimum, Maximum): unset or a whole number.
 macro_rules! limit {

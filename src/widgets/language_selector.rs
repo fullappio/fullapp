@@ -21,6 +21,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::LanguageSelector,
+    label: "LanguageSelector",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Language Selector"),
@@ -35,6 +39,20 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[super::panel::Section::Titled("Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: 200 x 40.
+    *p.options_mut() = vec!["English".into(), "Français".into(), "Español".into(), "Deutsch".into()];
+    p.width_mode = SizeMode::Fixed;
+    p.width = 200.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 40.0;
+    *p.radius_mut() = 8.0;
+    *p.border_color_mut() = ColorRef::theme("Alternate");
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+}
 
 /// The Language Selector rows (right/strips/languageselector), drawn by right::spec_ui.
 /// 51-languageselector/03: Background Color alone on its line, Border Color | Border Radius, the dropdown's colours,

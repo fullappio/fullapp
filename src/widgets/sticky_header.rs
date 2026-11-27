@@ -1,6 +1,6 @@
 //! StickyHeader in the widget registry (PLAN_MIGRATION.md, phase 4, family 5): sticky_headers' StickyHeader, its first
 //! child the header that stays on top, the others its content in a Column (a header Container and three ListTiles on
-//! a new one, extra::default_children). The package (sticky_headers, exported by widgets.dart) is named in
+//! a new one, WidgetSpec::children). The package (sticky_headers, exported by widgets.dart) is named in
 //! its registry entry (`WidgetSpec::packages`). Its one row is a spec row (`ROWS`); its ⚙ is exported.
 
 use super::panel::{Editor, Row};
@@ -12,6 +12,10 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StickyHeader,
+    label: "StickyHeader",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Sticky Header Properties"),
@@ -24,6 +28,51 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 60-stickyheader/01: « StickyHeader Header » (a Container 12 / 16 in, « Header » in Title Medium) and
+    // « StickyHeader Content » (a Column of five rows 4 apart: a white Container 12 / 16 in holding a Row of the
+    // « A » circle 44 in Primary, « List Item » and a chevron).
+    let slot = |name: &str, child: Node| { let mut s = Node::new(Kind::PlaceholderWidget).kids(vec![child]); s.name = name.into(); s };
+    let header = Node::new(Kind::Container)
+        .with(|p| {
+            p.width_mode = SizeMode::Fill;
+            p.height_mode = SizeMode::Auto;
+            *p.fill_mut() = ColorRef::theme("Primary Background");
+            p.padding = [16.0, 12.0, 16.0, 12.0];
+            *p.align_mut() = Align9 { x: -1, y: 0 };
+        })
+        .kids(vec![super::sample_text("Header", "Title Medium")]);
+    let item = || {
+        let circle = Node::new(Kind::Container).with(|p| {
+            p.width_mode = SizeMode::Fixed;
+            p.width = 44.0;
+            p.height_mode = SizeMode::Fixed;
+            p.height = 44.0;
+            *p.fill_mut() = ColorRef::theme("Primary");
+            *p.radius_mut() = 22.0;
+            *p.align_mut() = Align9 { x: 0, y: 0 };
+        }).kids(vec![super::sample_text("A", "Title Large").with(|p| *p.color_mut() = ColorRef::theme("Info"))]);
+        let label = super::sample_text("List Item", "Body Large").with(|p| { p.padding = [16.0, 0.0, 0.0, 0.0]; p.flex = 1; *p.color_mut() = ColorRef::theme("Primary Text"); });
+        let chevron = Node::new(Kind::Icon).with(|p| { *p.icon_mut() = "chevron_right_rounded".into(); *p.color_mut() = ColorRef::theme("Secondary Text"); *p.icon_size_mut() = 24.0; });
+        Node::new(Kind::Container).with(|p| {
+            p.width_mode = SizeMode::Fill;
+            p.height_mode = SizeMode::Auto;
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
+            p.padding = [16.0, 12.0, 16.0, 12.0];
+        }).kids(vec![Node::new(Kind::Row).with(|p| *p.cross_axis_mut() = crate::model::CrossAxis::Center).kids(vec![circle, label, chevron])])
+    };
+    let content = Node::new(Kind::Column).with(|p| *p.spacing_mut() = 4.0).kids((0..5).map(|_| item()).collect());
+    vec![slot("StickyHeader Header", header), slot("StickyHeader Content", content)]
+}
 
 /// Its row (right/strips/stickyheader), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
