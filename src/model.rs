@@ -4,6 +4,20 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 mod props;
+pub mod bindings;
+pub mod formats;
+pub mod icon;
+pub mod inspector;
+pub mod opacity;
+pub mod page_options;
+pub mod responsive;
+pub mod schema;
+pub mod sources;
+#[cfg(test)]
+mod layering_tests;
+pub use formats::{upgrade, upgrade_keeping_trees};
+#[cfg(test)]
+pub(crate) use formats::SKIP_PROPS_STEP;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(not(test))]
@@ -397,8 +411,8 @@ impl Kind {
     }
 
     /// Original FlutterFlow glyph together with its required font family.
-    pub fn icon(self) -> crate::widget_icons::WidgetIcon {
-        crate::widget_icons::for_kind(self)
+    pub fn icon(self) -> icon::WidgetIcon {
+        icon::for_kind(self)
     }
 
     pub fn is_multi_child(self) -> bool {
@@ -862,7 +876,7 @@ pub struct ListViewSettings {
     pub empty_component: u64,
     /// The values given to the Empty List Widget component's parameters (by name), as an instance's.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub empty_args: BTreeMap<String, crate::bindings::Input>,
+    pub empty_args: BTreeMap<String, bindings::Input>,
     pub empty_image: String,
     pub empty_view_in_builder: bool,
     pub empty_width: Option<f32>,
@@ -1943,27 +1957,6 @@ pub struct ElseIf {
 }
 
 impl Action {
-    pub fn title(&self) -> &'static str {
-        match self {
-            Action::NavigateTo { .. } => "Navigate To",
-            Action::NavigateBack => "Navigate Back",
-            Action::ShowSnackBar { .. } => "Show Snack Bar",
-            Action::UpdateAppState { .. } => "Update App State",
-            Action::LaunchUrl { .. } => "Launch URL",
-            Action::Wait { .. } => "Wait (Delay)",
-            Action::CopyToClipboard { .. } => "Copy to Clipboard",
-            Action::ShowAlertDialog { .. } => "Alert Dialog",
-            // Older projects' toggle shows under the original's name (the App's strings: "Set Dark Mode").
-            Action::ToggleDarkMode => "Set Dark Mode",
-            Action::Do(c) => crate::actions::def(&c.kind).map(|d| d.label).unwrap_or("Action"),
-            Action::Conditional { .. } => "Conditional",
-            Action::Loop { .. } => "Loop (While)",
-            Action::Parallel { .. } => "Parallel Actions",
-            Action::TryCatch { .. } => "Try/Catch",
-            Action::Terminate => "Terminate",
-            Action::LoopBreak => "Break Loop",
-        }
-    }
 
     /// The nested action lists of a control-flow action (branch number -> list).
     pub fn branches(&self) -> Vec<&Vec<Action>> {
@@ -2087,7 +2080,7 @@ pub struct Animation {
     pub delay_ms: u32,
     pub duration_ms: u32,
     #[serde(default)]
-    pub settings: crate::inspector::AnimationSettings,
+    pub settings: inspector::AnimationSettings,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -2103,7 +2096,7 @@ pub struct Node {
     #[serde(default)]
     pub animations: Vec<Animation>,
     #[serde(default)]
-    pub inspector: crate::inspector::Inspector,
+    pub inspector: inspector::Inspector,
 }
 
 impl Node {
@@ -2490,14 +2483,6 @@ impl Node {
         None
     }
 
-    /// Deep copy with fresh ids.
-    pub fn cloned_fresh(&self) -> Node {
-        let mut n = self.clone();
-        let mut ids = std::collections::HashMap::new();
-        n.walk_mut(&mut |x| {let id=new_id(); ids.insert(x.id,id);x.id=id;});
-        crate::inspector::remap_references(&mut n,&ids);
-        n
-    }
 
     /// Whether `kind` may be put inside this widget. A RichText takes only its spans
     /// (shouldAddChildInternal 0xb9e500) and a span goes only in a RichText (0x121c778).
@@ -2596,8 +2581,8 @@ pub struct AppBar {
     pub bottom: Option<Box<Node>>,
     /// What the AppBar's panel sets besides the above (crate::app_bar: name, visibility, collapsing, heights, bottom
     /// section, flexible space, background, additional properties); left out of the project while unchanged.
-    #[serde(default, skip_serializing_if = "crate::app_bar::Options::is_default")]
-    pub options: crate::app_bar::Options,
+    #[serde(default, skip_serializing_if = "page_options::AppBarOptions::is_default")]
+    pub options: page_options::AppBarOptions,
 }
 
 fn color_none() -> ColorRef {
@@ -2692,7 +2677,7 @@ pub struct Page {
     #[serde(default)]
     pub safe_area_edges: Option<SafeAreaEdges>,
     #[serde(default)]
-    pub opacity: crate::opacity::Opacity,
+    pub opacity: opacity::Opacity,
     pub hide_keyboard_on_tap: bool,
     // Captured Scaffold controls; false preserves existing saved projects.
     #[serde(default)]
@@ -2717,15 +2702,15 @@ pub struct Page {
     #[serde(default)]
     pub end_drawer: bool,
     /// The FloatingActionButton's, the Drawer's and the EndDrawer's settings (crate::page_elements).
-    #[serde(default, skip_serializing_if = "crate::page_elements::FabOptions::is_default")]
-    pub fab_options: crate::page_elements::FabOptions,
-    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
-    pub drawer_options: crate::page_elements::DrawerOptions,
-    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
-    pub end_drawer_options: crate::page_elements::DrawerOptions,
+    #[serde(default, skip_serializing_if = "page_options::FabOptions::is_default")]
+    pub fab_options: page_options::FabOptions,
+    #[serde(default, skip_serializing_if = "page_options::DrawerOptions::is_default")]
+    pub drawer_options: page_options::DrawerOptions,
+    #[serde(default, skip_serializing_if = "page_options::DrawerOptions::is_default")]
+    pub end_drawer_options: page_options::DrawerOptions,
     /// Scaffold settings set from variables (Background Color ⚙: right/strips/page).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub bindings: crate::bindings::Bindings,
+    pub bindings: bindings::Bindings,
     /// The page's own imports (Page Imports › Add Import), written after the others in its file.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imports: Vec<String>,
@@ -3127,7 +3112,7 @@ pub struct Theme {
     #[serde(default)]
     pub widgets: Vec<WidgetTheme>,
     #[serde(default)]
-    pub breakpoints: crate::responsive::Breakpoints,
+    pub breakpoints: responsive::Breakpoints,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -3234,8 +3219,8 @@ impl Theme {
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
-/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3). Format 4: a new
-/// PaginatedDataTable is Expanded (widgets::data_table::upgrade_to_format_4). Format 5: a widget keeps only the stored
+/// SlidableListTile has the ListTile's props (formats::slidable_list_tile_to_format_3). Format 4: a new
+/// PaginatedDataTable is Expanded (formats::data_table_to_format_4). Format 5: a widget keeps only the stored
 /// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md). Format 6: the
 /// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
 /// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
@@ -3296,60 +3281,6 @@ pub fn project_from_full_value_listing_unknown(v: serde_json::Value) -> Result<(
     Ok((p, unknown))
 }
 
-/// Bring a saved project's JSON to this build's layout in memory, in place: a newer format is refused, each format
-/// step runs, then compact widget trees (format 2 and later) are filled back from their templates (crate::storage).
-pub fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
-    if upgrade_keeping_trees(v)? {
-        crate::storage::expand_project(v)?;
-    }
-    Ok(())
-}
-
-/// `upgrade` without filling the widget trees back: says whether they are compact (format 2 and later), for a reader
-/// that completes them itself (the agent's, which also reads the registry's prop names: ai_builder::fix_node).
-pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> {
-    let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
-    if format > PROJECT_FORMAT as u64 {
-        return Err(format!("This project was saved by a newer version of FullApp (format {format}; this one reads up to {PROJECT_FORMAT})."));
-    }
-    // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
-    // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
-    // write the old default into the compact widgets of older files first (golden/templates/).
-    // Format 2 → 3: a SlidableListTile takes the ListTile's props (its template is unchanged).
-    if format < 3 {
-        crate::storage::each_widget(v, &mut crate::widgets::slidable_list_tile::upgrade_to_format_3);
-    }
-    // Format 3 → 4: a new PaginatedDataTable is Expanded (flex 1, as FlutterFlow adds it); an older compact one that
-    // left its flex out had the old default, 0.
-    if (2..4).contains(&format) {
-        crate::storage::each_widget(v, &mut crate::widgets::data_table::upgrade_to_format_4);
-    }
-    // Format 4 → 5: the stored fields of other kinds (an older format wrote every field of `Props` on every widget, a
-    // PageView's dots on a Text) take a new widget's value, so that a widget holds only its kind's groups.
-    if format < 5 && !SKIP_PROPS_STEP.with(|s| s.get()) {
-        crate::storage::each_widget(v, &mut crate::storage::strip_foreign_props);
-    }
-    // Format 6 → 7: one code style (the setting « Style du code » of PLAN_CODE_PROPRE.md phase 4 is read and dropped),
-    // and an older Barcode keeps the value it showed (a new one has FullApp's).
-    if format < 7 {
-        if let Some(settings) = v.get_mut("settings").and_then(|s| s.as_object_mut()) {
-            settings.remove(crate::codegen::OLD_CODE_STYLE_SETTING);
-        }
-        crate::storage::each_widget(v, &mut crate::widgets::barcode::upgrade_to_format_7);
-    }
-    // Format 7 → 8: the defaults and choice labels the « Widgets » parity took from the original; an older widget that
-    // left one out keeps format 7's (crate::storage::upgrade_to_format_8).
-    if format < 8 {
-        crate::storage::each_widget(v, &mut |w| crate::storage::upgrade_to_format_8(w, format >= 2));
-    }
-    if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
-    Ok(format >= 2)
-}
-
-thread_local! {
-    /// Tests: read files without the props-by-kind step, to compare with what it gives.
-    pub(crate) static SKIP_PROPS_STEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
 
 pub fn project_from_json(text: &str) -> Result<Project, String> {
     project_from_value(serde_json::from_str(text).map_err(|e| e.to_string())?)
@@ -3388,7 +3319,7 @@ pub struct Project {
     #[serde(default)]
     pub collections: Vec<DataType>,
     #[serde(default)]
-    pub custom_code: Vec<crate::sources::SourceFile>,
+    pub custom_code: Vec<sources::SourceFile>,
     pub show_nav_bar: bool,
     pub package_name: String,
     #[serde(default)]
@@ -3396,24 +3327,24 @@ pub struct Project {
     #[serde(default)]
     pub updated: u64,
     #[serde(default)]
-    pub enums: Vec<crate::schema::EnumDef>,
+    pub enums: Vec<schema::EnumDef>,
     #[serde(default)]
-    pub api_calls: Vec<crate::schema::ApiCall>,
+    pub api_calls: Vec<schema::ApiCall>,
     #[serde(default)]
-    pub api_groups: Vec<crate::schema::ApiGroup>,
+    pub api_groups: Vec<schema::ApiGroup>,
     #[serde(default)]
-    pub app_events: Vec<crate::schema::AppEvent>,
+    pub app_events: Vec<schema::AppEvent>,
     #[serde(default)]
-    pub ai_agents: Vec<crate::schema::AiAgent>,
+    pub ai_agents: Vec<schema::AiAgent>,
     #[serde(default)]
-    pub env_values: Vec<crate::schema::EnvValue>,
+    pub env_values: Vec<schema::EnvValue>,
     /// The environment the app is built for (Production when empty).
     #[serde(default)]
     pub current_env: String,
     #[serde(default)]
-    pub test_groups: Vec<crate::schema::TestGroup>,
+    pub test_groups: Vec<schema::TestGroup>,
     #[serde(default)]
-    pub test_parameters: Vec<crate::schema::KeyValue>,
+    pub test_parameters: Vec<schema::KeyValue>,
     /// Where each page or component card sits on the storyboard (cards never moved use the automatic layout).
     #[serde(default)]
     pub storyboard: BTreeMap<u64, [f32; 2]>,
@@ -3432,7 +3363,7 @@ pub struct Project {
     /// What the rewrite of the custom code into the standard names changed (the format step 5 → 6, an import from
     /// FlutterFlow), with the code as it was: kept until the editor has shown it once and offered Undo.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub code_rewrites: Vec<crate::codegen::custom_rewrite::Rewritten>,
+    pub code_rewrites: Vec<sources::Rewritten>,
 }
 
 /// An app action block ("Action Block Name", "Action Block Description (Optional)", its
@@ -3533,7 +3464,7 @@ impl Project {
 pub fn bundle_id(project: &Project) -> String {
     let tail: String = project.name.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect();
     let tail = if tail.is_empty() { "myapp".to_string() } else { tail };
-    crate::settings::get(project, "app.package_id", &format!("com.mycompany.{tail}"))
+    project.settings.get("app.package_id").cloned().unwrap_or_else(|| format!("com.mycompany.{tail}"))
 }
 
 pub fn package_for(name: &str) -> String {

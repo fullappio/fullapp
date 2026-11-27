@@ -15,62 +15,10 @@ use crate::right::{color_chip, matches_query, section, toggle};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
 
+pub use crate::model::page_options::AppBarOptions as Options;
+
 // ---------------------------------------------------------------- model
 
-/// What the AppBar's panel sets besides the look `model::AppBar` keeps. Every field is left out of the saved project
-/// while it has its default, so a bar saved before reads the same and an unchanged bar is saved as before.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Options {
-    /// The bar's own name (the panel's name field, the Widget Tree's row); empty: « AppBar ».
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub name: String,
-    /// Visibility › Conditional: the bar is shown only while the page's binding `VISIBLE` is true.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub conditional: bool,
-    /// AppBar Behavior › Collapsible (SliverAppBar), and its Pinned and Floating.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub collapsible: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub pinned: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub floating: bool,
-    /// Floating's Snap: the bar snaps fully into view as soon as the scroll goes up (SliverAppBar.snap).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub snap: bool,
-    /// A collapsible bar's Expanded Height and Collapsed Height (unset: Flutter's).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub expanded_height: Option<f32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub collapsed_height: Option<f32>,
-    /// Layout Properties › Add Bottom Section: its Bottom Height (70.0 when the section is added); None: no section.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub bottom_height: Option<f32>,
-    /// The heights given in % of the screen's height (`HEIGHTS` keys), and those set to ∞ (`double.infinity`).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub percent: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub infinite: Vec<String>,
-    /// Title Properties › Use Flexible Space: the title in a FlexibleSpaceBar, with its Title Padding (unset: Flutter's
-    /// 72 at the start and 16 at the bottom, or 16 at the bottom when centred).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub flexible_space: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title_padding: Option<[f32; 4]>,
-    /// Background Properties › Add Background Widget: « AppBar Background » and its Image, behind the toolbar.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub background: Option<Box<Node>>,
-    /// Background Properties › Edit in UI Builder: the canvas shows the background alone, to edit it.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub edit_background: bool,
-    /// Additional Flutter Properties: arguments written into the AppBar's constructor.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub additional: String,
-}
-
-impl Options {
-    pub fn is_default(&self) -> bool { *self == Self::default() }
-}
 
 /// The page bindings the bar's ⚙ set (`Page::bindings`).
 pub const VISIBLE: &str = "app_bar.visible";

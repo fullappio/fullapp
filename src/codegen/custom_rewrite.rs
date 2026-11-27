@@ -20,6 +20,8 @@
 use super::standard::{parts, Part};
 use super::*;
 use serde::{Deserialize, Serialize};
+
+pub use crate::model::sources::Rewritten;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// How the custom code reads the app's state, theme and texts, for the AI (get_project, fullapp/README.md).
@@ -29,16 +31,6 @@ lowerCamelCase), texts `AppLocalizations.of(context)!.name`, buttons `ElevatedBu
 (`latLngOf`, `formatDate`), imports from '/core/' ('/core/util.dart', '/core/app_theme.dart'); never FFAppState, \
 FlutterFlowTheme, FFLocalizations, FFButtonWidget or '/flutter_flow/'.";
 
-/// What the rewrite changed in one custom code file, kept in the project until the editor has shown it.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Rewritten {
-    pub name: String,
-    pub category: String,
-    /// The code as it was: Undo puts it back.
-    pub before: String,
-    /// Each change and how many times: "`FFAppState()` → `AppState.instance` (12)".
-    pub changes: Vec<String>,
-}
 
 /// The fields of the table whose name has no certain standard counterpart in the custom code: the theme (no
 /// `AppTheme.of`: its members are read from the extensions, else `AppThemeNames`), the translations (by their

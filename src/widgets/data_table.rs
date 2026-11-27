@@ -1295,19 +1295,6 @@ pub fn build_table(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::
     material
 }
 
-/// Format 3 → 4 (`model::upgrade`): a PaginatedDataTable saved compact before its template became Expanded (flex 1)
-/// and that left its flex out had the old default, 0, written back so that it keeps it. Other widgets are left as
-/// they are.
-pub fn upgrade_to_format_4(node: &mut serde_json::Value) {
-    if node.get("kind").and_then(serde_json::Value::as_str) != Some("PaginatedDataTable") {
-        return;
-    }
-    let Some(o) = node.as_object_mut() else { return };
-    let props = o.entry("props").or_insert_with(|| serde_json::json!({}));
-    if let Some(p) = props.as_object_mut() {
-        p.entry("flex").or_insert(serde_json::json!(0));
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -1315,7 +1302,7 @@ mod tests {
     use serde_json::{json, Value};
 
     /// Format 4: a PaginatedDataTable saved compact (its flex left out, being the template's) opens Expanded; the same
-    /// widget in a format-3 file had the old template's flex, 0, and keeps it (`upgrade_to_format_4`).
+    /// widget in a format-3 file had the old template's flex, 0, and keeps it (crate::model::formats::data_table_to_format_4).
     #[test]
     fn a_table_of_an_older_file_keeps_its_flex() {
         let mut p = Project::blank("Tables");

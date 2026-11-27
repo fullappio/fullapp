@@ -11,7 +11,7 @@
 //! properties panel (`action_panel`).
 //!
 //! Until project format 3 the tile had props of its own (theme styles for its title and subtitle, a bare trailing
-//! icon): `upgrade_to_format_3` converts the tiles of older files.
+//! icon): crate::model::formats::slidable_list_tile_to_format_3 converts the tiles of older files.
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{color_from, color_value, from, list_tile, PropSpec, PropType, WidgetSpec};
@@ -246,47 +246,8 @@ fn action_pane(cx: &mut crate::layout::BuildCx, n: &Node, actions: &[&Node]) -> 
     compose::flex(&mut cx.tree, FlexSpec::row(), &cells)
 }
 
-/// The bindings a SlidableListTile of format 1 or 2 kept without showing or exporting them, which the ListTile's
-/// panel and code read: Icon Color's, Dense's, the icons', the corners', the looks' (right::look_keys).
-const UNREAD_BEFORE_FORMAT_3: [&str; 16] = ["color", "dense", "leading_icon", "trailing_icon", "radius_tl", "radius_tr", "radius_bl", "radius_br",
-    "title_font_size", "title_text_color", "title_line_height", "title_letter_spacing", "subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"];
 
 /// The format step 2 → 3 (model::upgrade) for one widget as saved (compact in format 2, whole in format 1), in place.
-/// A SlidableListTile used to export its title and subtitle in the theme styles `style` and `subtitle_style` (Title
-/// Large and Label Medium when left out), its trailing icon without colour or size, Color and Border Radius, and
-/// nothing else it kept (a ListTile made slidable keeps its props). It becomes the ListTile showing the same: those
-/// theme styles in the looks of its title and subtitle, which are otherwise a new tile's (Primary Text, Secondary
-/// Text), and what it neither showed nor exported back to a new tile's: Dense off, Content Padding and the corners
-/// unset, no leading icon, the trailing icon's size 24 and colour unset, none of their variables. A tile without
-/// actions (saved when the action was built in) keeps its icon and colour for extra::upgrade_slidable_tiles, which
-/// moves them into an action. Other widgets are left as they are.
-pub fn upgrade_to_format_3(node: &mut Value) {
-    if node.get("kind").and_then(Value::as_str) != Some("SlidableListTile") {
-        return;
-    }
-    let built_in_action = node.get("children").and_then(Value::as_array).is_some_and(|c| c.is_empty());
-    let Some(o) = node.as_object_mut() else { return };
-    let props = o.entry("props").or_insert_with(|| json!({}));
-    let Some(p) = props.as_object_mut() else { return };
-    let style = |p: &serde_json::Map<String, Value>, key: &str, old_default: &str| p.get(key).and_then(Value::as_str).unwrap_or(old_default).to_string();
-    let (title, subtitle) = (style(p, "style", "Title Large"), style(p, "subtitle_style", "Label Medium"));
-    let list_tile = p.entry("list_tile").or_insert_with(|| json!({}));
-    if !list_tile.is_object() { *list_tile = json!({}); }
-    list_tile["title"] = json!(TextLook::new(&title, "Primary Text"));
-    list_tile["subtitle"] = json!(TextLook::new(&subtitle, "Secondary Text"));
-    list_tile["dense"] = json!(false);
-    list_tile["content_padding"] = Value::Null;
-    list_tile["radius"] = Value::Null;
-    // No longer read: a new tile's, which the saved file leaves out.
-    p.insert("style".into(), json!("Title Large"));
-    p.insert("subtitle_style".into(), json!("Label Medium"));
-    p.insert("icon_size".into(), json!(24.0));
-    if !built_in_action { p.insert("color".into(), json!(ColorRef::None)); }
-    if let Some(spec) = p.get_mut("spec").and_then(Value::as_object_mut) { spec.remove("leading_icon"); }
-    if let Some(bindings) = p.get_mut("bindings").and_then(Value::as_object_mut) {
-        bindings.retain(|k, _| !UNREAD_BEFORE_FORMAT_3.contains(&k.as_str()));
-    }
-}
 
 /// One SlidableAction whose arguments are written at `ind`: its label, colour and icon; onPressed runs its On Tap
 /// actions, or prints its name.

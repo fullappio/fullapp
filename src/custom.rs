@@ -4,30 +4,13 @@ use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub use crate::model::sources::Parameter;
+
 pub const TYPES: &[&str] = &[
     "String", "int", "double", "bool", "DateTime", "Color", "dynamic",
 ];
 const BEGIN: &str = "  // BEGIN CUSTOM CODE\n";
 const END: &str = "  // END CUSTOM CODE";
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Parameter {
-    pub name: String,
-    pub ty: String,
-    pub is_list: bool,
-    pub nullable: bool,
-}
-impl Default for Parameter {
-    fn default() -> Self {
-        Self {
-            name: "value".into(),
-            ty: "String".into(),
-            is_list: false,
-            nullable: false,
-        }
-    }
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FunctionValue {

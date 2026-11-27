@@ -14,6 +14,7 @@ use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
+use crate::model::formats::BARCODE_NEW_TEXT as NEW_TEXT;
 use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -31,29 +32,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
-/// The stored text of a new Barcode (extra::defaults), not shown by the panel nor the canvas.
-const NEW_TEXT: &str = "123456789012";
 /// A new Barcode's value (PLAN_CODE_PROPRE.md phase 6): FullApp's site. A Barcode of a project saved before format 7
-/// keeps the original's (`OLD_VALUE`, `upgrade_to_format_7`).
+/// keeps the original's (crate::model::formats::barcode_to_format_7).
 const NEW_VALUE: &str = "https://fullapp.dev";
-/// A Barcode's value until format 7, the original's: written into the older Barcodes that had no value of their own.
-const OLD_VALUE: &str = "https://flutterflow.io/";
 
-/// Format 6 → 7 (crate::model::upgrade), on a widget as saved: a Barcode that showed the old default value (no
-/// Barcode Value of its own, none from a variable, no older Data read instead) keeps it, written into its own value;
-/// a new Barcode starts with `NEW_VALUE`.
-pub fn upgrade_to_format_7(node: &mut serde_json::Value) {
-    if node.get("kind").and_then(serde_json::Value::as_str) != Some("Barcode") { return; }
-    let Some(o) = node.as_object_mut() else { return };
-    let props = o.entry("props").or_insert_with(|| serde_json::json!({}));
-    let Some(p) = props.as_object_mut() else { return };
-    let bound = |key: &str| p.get("bindings").and_then(|b| b.get(key)).is_some_and(|b| !b.is_null());
-    let text = p.get("text").and_then(serde_json::Value::as_str).unwrap_or(NEW_TEXT);
-    let old_data = bound("text") || (!text.is_empty() && text != NEW_TEXT);
-    if p.get("spec").and_then(|s| s.get("value")).is_some() || bound("value") || old_data { return; }
-    let spec = p.entry("spec").or_insert_with(|| serde_json::json!({}));
-    if let Some(spec) = spec.as_object_mut() { spec.insert("value".into(), OLD_VALUE.into()); }
-}
 
 /// Barcode Dimensions (label, the agent's name).
 const DIMENSIONS: &[(&str, &str)] = &[("1D Barcode", "1D"), ("2D Barcode", "2D")];
