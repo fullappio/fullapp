@@ -92,7 +92,7 @@ fn set_diameter(p: &mut crate::core::model::WidgetProps, v: Value) -> Result<(),
     Ok(())
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let mut text_props = p.clone();

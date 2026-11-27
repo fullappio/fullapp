@@ -205,7 +205,7 @@ pub(crate) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> 
     Call::new("Material").inline("color: Colors.transparent").child_same_joined(tile)
 }
 
-pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn list_tile_code(g: &Gen, n: &Node) -> Call {
     Call::new("Material").inline("color: Colors.transparent").child_open(tile_call(g, n))
 }
 

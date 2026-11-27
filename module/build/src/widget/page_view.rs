@@ -131,7 +131,7 @@ static PROPS: [PropSpec; 18] = [
     ACTIVE_PAGE,
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let v = p.page_view();
     let count = n.children.len().max(1);

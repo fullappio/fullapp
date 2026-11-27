@@ -29,10 +29,6 @@ fn put(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
     p.spec.insert(key.into(), value.into());
 }
 
-fn put_on(p: &mut WidgetProps, key: &str, value: Option<bool>) {
-    if let Some(b) = value { put(p, key, b.to_string()); }
-}
-
 fn put_number(p: &mut WidgetProps, key: &str, value: Option<f32>) {
     if let Some(x) = value.filter(|x| x.is_finite()) { put(p, key, x.to_string()); }
 }

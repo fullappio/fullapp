@@ -63,7 +63,7 @@ static PROPS: [PropSpec; 4] = [
 
 pub(crate) const EXPORT_TIP: &str = "Change the color of the signature PNG that is saved.  Colors in the signature widget are static. This means they will not change once the widget has initialized.";
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let controller = Call::new("SignatureController").one_line().trailing_comma()
         .arg("penStrokeWidth", format!("{:.1}", g.number(p, "pen_stroke_width", crate::core::model::signature_pen_width(p))))

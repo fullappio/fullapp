@@ -242,7 +242,7 @@ pub fn issues(n: &Node) -> Vec<(u8, String)> {
     v
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let t: &DataTableSettings = p.data_table();
     let (headers, cells) = crate::core::model::data_table_parts(n);
@@ -365,7 +365,7 @@ pub(crate) fn column(g: &mut Gen, header: &Node, ind: usize, prefix: &str) -> Ca
         .arg_if(hp.sortable(), "onSort", || "onSortChanged".into())
 }
 
-pub fn data_table_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn data_table_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     if p.options().is_empty() {
         return Call::new("const SizedBox").one_line();

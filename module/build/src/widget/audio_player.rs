@@ -103,7 +103,7 @@ static PROPS: [PropSpec; 24] = [
         "null or \"\": the style's"),
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

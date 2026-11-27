@@ -563,7 +563,7 @@ pub fn numbered_outputs(list: &[Action]) -> std::collections::HashMap<usize, Str
     names
 }
 
-pub fn output_name(c: &ActionCall, g: &crate::export::codegen::Gen) -> String {
+pub(crate) fn output_name(c: &ActionCall, g: &crate::export::codegen::Gen) -> String {
     g.output_names.as_ref().and_then(|m| m.get(&(c as *const ActionCall as usize)).cloned()).unwrap_or_else(|| ident(&output_base(c)))
 }
 
@@ -1261,7 +1261,7 @@ pub fn block_named<'a>(project: &'a Project, name: &str, scope: Option<u64>) -> 
         .or_else(|| project.action_blocks.iter().find(named))
 }
 
-pub fn inline_callback(g: &crate::export::codegen::Gen, name: &str) -> Option<String> {
+pub(crate) fn inline_callback(g: &crate::export::codegen::Gen, name: &str) -> Option<String> {
     let block = block_named(g.project, name, g.page.or(g.component)).filter(|b| b.callback && b.page.is_some())?;
     let params: Vec<String> = block.params.iter().map(|v| ident(&v.name)).collect();
     let mut child = g.child();
@@ -1426,7 +1426,7 @@ fn class_method_call(c: &ActionCall, project: &Project, out: &str) -> Vec<String
     if c.output.trim().is_empty() { vec![format!("{call};")] } else { vec![format!("final {out} = {call};")] }
 }
 
-pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen) -> Vec<String> {
+pub(crate) fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen) -> Vec<String> {
     let project = g.project;
     let label = def(&c.kind).map(|d| d.label).unwrap_or("Action");
     let out = output_name(c, g);

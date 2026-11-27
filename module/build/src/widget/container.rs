@@ -354,7 +354,7 @@ pub(crate) fn constraints(g: &Gen, p: &WidgetProps) -> Option<String> {
     (!parts.is_empty()).then(|| format!("BoxConstraints({})", parts.join(", ")))
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let x = p.container();
     let mut c = Call::new(if x.implicit_animated { "AnimatedContainer" } else { "Container" });

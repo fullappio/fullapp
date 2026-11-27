@@ -121,7 +121,7 @@ pub(crate) fn weight(bold: bool, font_weight: u16) -> Option<u16> {
     }
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     standard_code(g, n, ind)
 }
 

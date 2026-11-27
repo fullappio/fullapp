@@ -80,7 +80,7 @@ static PROPS: [PropSpec; 1] = [
         "the content scrolls under the header instead of below it; null: false"),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let parts = g.block(ind + 1, |g, at| {
         g.line(at, "header:");
         g.one(n.children.first(), at + 1, "const SizedBox()");

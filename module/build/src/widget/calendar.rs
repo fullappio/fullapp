@@ -142,7 +142,7 @@ fn set_choice_bool(p: &mut WidgetProps, key: &str, on: &str, off: &str, name: &s
     Ok(())
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

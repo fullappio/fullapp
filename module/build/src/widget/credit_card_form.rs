@@ -83,7 +83,7 @@ static PROPS: [PropSpec; 25] = [
     spec_prop!("dense", "Dense", PropType::Bool, SpecValue::Bool, "dense", None, "null: off").with_ff("creditCardForm.inputDecoration.denseValue"),
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

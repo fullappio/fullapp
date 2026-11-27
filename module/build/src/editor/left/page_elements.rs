@@ -2,7 +2,6 @@ use crate::studio::*;
 use crate::core::bindings::Choice;
 use crate::core::model::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
-use serde::{Deserialize, Serialize};
 use crate::editor::canvas::CanvasView;
 use crate::editor::Editor;
 

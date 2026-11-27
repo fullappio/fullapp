@@ -1,6 +1,6 @@
 use crate::export::codegen::{Gen, color, edge, icon, style};
 use crate::core::dart::Call;
-use crate::core::model::{Action, ColorRef, Kind, Node, TabBarStyle, TextAlignment, TextOverflowMode, Theme, Trigger, WidgetProps};
+use crate::core::model::{Action, ColorRef, Kind, Node, TabBarStyle, TextAlignment, TextOverflowMode, Trigger, WidgetProps};
 use serde_json::{Value, json};
 use super::text::{ALIGNS, OVERFLOWS};
 use super::{PropSpec, PropType, WidgetSpec, color_from, color_value, from};
@@ -221,10 +221,6 @@ static TAB_PROPS: [PropSpec; 6] = [
         fields: &["padding"], get: |p| json!(p.padding), set: |p, v| { p.padding = from("iconMargin", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub(crate) fn theme_weight(theme: &Theme, style: &str) -> u16 {
-    if theme.styles.iter().any(|s| s.name == style && s.bold) { 600 } else { 400 }
-}
-
 pub fn issues(n: &Node) -> Vec<(u8, String)> {
     let mut v = vec![];
     if n.kind != Kind::TabBar {
@@ -245,7 +241,7 @@ pub fn uses_button_tab_bar(root: &Node) -> bool {
     root.any(&|n| n.kind == Kind::TabBar && n.props.tab_bar().style != TabBarStyle::Indicator)
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let t = p.tab_bar();
     let (tabs, pages) = crate::core::model::tab_bar_parts(n);

@@ -1,6 +1,5 @@
 use super::standard::{parts, Part};
 use super::*;
-use serde::{Deserialize, Serialize};
 
 pub use crate::core::model::sources::Rewritten;
 use std::collections::{BTreeMap, HashMap, HashSet};

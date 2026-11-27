@@ -108,11 +108,6 @@ mod editor_interaction_tests {
         out.shapes.iter().find_map(|s| locate(&s.shape, label)).or_else(|| crate::gate::audit::ui_test::canvas_text_at(ctx, app, label)).unwrap_or_else(|| panic!("no {label}"))
     }
 
-    fn placed_center(ctx: &egui::Context, id: u64, n: usize) -> egui::Pos2 {
-        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
-        placed.iter().filter(|p| p.id == id && p.rect.is_positive()).nth(n).unwrap_or_else(|| panic!("no box {n} of {id}")).rect.center()
-    }
-
     #[test]
     fn preview_slides_tiles_and_reorders_lists() {
         use crate::core::bindings::{Binding, Source};

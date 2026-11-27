@@ -79,7 +79,7 @@ static PROPS: [PropSpec; 21] = [
 
 pub const IMPORT: &str = "import 'package:badges/badges.dart' as badges;";
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = p.form();
     let mut label = Call::new("Text").one_line().inline(g.bound_text(p, "text", p.text()))

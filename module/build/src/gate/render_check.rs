@@ -47,7 +47,7 @@ mod tests {
         rt.constants.insert(format!("error.{}", field.id), "Field is required".into());
         let mut size = egui::Vec2::ZERO;
         let mut plain = egui::Vec2::ZERO;
-        ctx.run(egui::RawInput::default(), |ctx| {
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let mut r = crate::render::Renderer::new(&project, &rt, ui.painter().clone(), false, 1.0, true, 0.0);
                 size = r.size(&field, 380.0, f32::INFINITY);

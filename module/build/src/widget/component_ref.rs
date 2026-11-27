@@ -79,7 +79,7 @@ pub fn callback_triggers(project: &Project, n: &Node) -> Vec<crate::core::model:
     component.root.inspector.component_parameters.iter().filter(|v| v.ty == VarType::Action).filter_map(|v| action_trigger(n, v)).collect()
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     let name = g.project.component(p.component())?.name.clone();
     let mut filled = std::collections::HashMap::new();

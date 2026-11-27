@@ -96,7 +96,7 @@ pub(crate) fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static st
     choices.iter().find(|(l, _)| *l == label).map_or(choices[0].1, |(_, name)| *name)
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = p.form();
     Call::new("Wrap")

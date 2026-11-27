@@ -41,7 +41,7 @@ static PROPS: [PropSpec; 1] = [
         fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) {
     match n.children.first() {
         Some(c) => g.node(c, ind),
         None => g.call(&Call::new("Container").one_line(), ind),

@@ -88,7 +88,7 @@ fn changed_color(g: &Gen, p: &crate::core::model::WidgetProps, key: &str) -> Opt
     Some(g.spec_color(p, K, key).unwrap_or_else(|| "Colors.transparent".into()))
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let mut c = Call::new(g.names.mux_broadcast).one_line();
     if let Some(height) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", height); }

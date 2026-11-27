@@ -146,10 +146,9 @@ mod tests {
     #[test]
     fn undo_during_a_gesture_takes_it_back_and_a_new_change_drops_redo() {
         let mut h = History::new(10);
-        let mut v = 1;
         h.record(0);
         h.begin(|| 1);
-        v = 5;
+        let mut v = 5;
         assert!(h.undo(&mut v));
         assert_eq!(v, 1);
         assert!(h.can_redo());

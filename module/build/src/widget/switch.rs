@@ -136,7 +136,7 @@ pub(crate) fn state_colors(f: &FormExtras, active: &str) -> Option<(String, Stri
     ))
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let (head, body) = toggle::on_changed(g, n);
@@ -153,7 +153,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
 }
 
-pub fn tile_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn tile_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     list_tile::code(g, n, if f.platform_android { "SwitchListTile" } else { "SwitchListTile.adaptive" }, |c| {

@@ -489,6 +489,7 @@ enum Change {
     Remove,
 }
 
+#[cfg(test)]
 fn perturb(v: &mut Value) -> bool {
     perturb_as(v, false)
 }

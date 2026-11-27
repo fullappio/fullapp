@@ -45,7 +45,7 @@ static PROPS: [PropSpec; 2] = [
         "the panel's preset shown (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3); null: Custom; it doesn't change aspectRatio, which the export writes"),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     Call::new("AspectRatio").inline(format!("aspectRatio: {:.3}", g.number(p, "aspect", p.aspect()))).children(g.one_child_block(n, ind))
 }

@@ -243,7 +243,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
                     if crate::editor::property::column_props::switch(ui, Id::new(("semantic-switch", owner, key)), x + width, y + 4.5, &mut on).changed() {
                         if *name == "Exclude Semantics" { node.inspector.exclude_semantics = on; } else { node.props.spec.insert(key.into(), on.to_string()); }
                     }
-                    last = y + 14.0;
                     y += 40.0;
                     after_field = false;
                 } else {
@@ -254,7 +253,6 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
                     let rect = Rect::from_min_size(pos2(x, y + 19.0), vec2(w, 32.0));
                     let mut value = node.props.spec.get(key).cloned().unwrap_or_default();
                     if docs_field(ui, rect, Id::new(("semantic-field", owner, key)), &mut value, "").changed() { node.props.spec.insert(key.into(), value.clone()); }
-                    last = rect.bottom();
                     y = rect.bottom();
                     after_field = true;
                 }

@@ -43,7 +43,7 @@ static PROPS: [PropSpec; 2] = [
         SpecValue::Choice(CURSORS), "cursor", None, "SystemMouseCursors' cursor over the child, defer (MouseCursor.defer: the child's own); null: defer"),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let label = ws::text(p, n.kind, "cursor");

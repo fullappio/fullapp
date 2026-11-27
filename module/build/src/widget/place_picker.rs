@@ -101,7 +101,7 @@ pub(crate) fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
     ws::dim(p, k, key)
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

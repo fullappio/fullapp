@@ -159,7 +159,7 @@ pub fn head(ui: &mut Ui, at: At, y: f32, text: &str, on: Option<&mut bool>, open
     let ink = y + 21.0;
     let t = title(ui, at.x, ink, text);
     let row = Rect::from_min_max(pos2(at.x, y + 1.0), pos2(at.right(), y + 53.0));
-    let mut clicked = false;
+    let clicked;
     match on {
         Some(on) => { clicked = switch_at(ui, at.id(("head-switch", text)), at.right(), y + 26.5, on); }
         None => {

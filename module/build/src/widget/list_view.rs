@@ -297,13 +297,13 @@ pub(super) fn empty_widget(g: &mut Gen, n: &Node) -> Option<String> {
     Some(widget)
 }
 
-enum Body {
+pub(crate) enum Body {
     Plain,
     Reorderable(String, String),
     Positioned(String, String),
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let body = match g.dynamic_items(n) {
         Some((list, item)) if crate::action::uses_positioned_list(g.project, n) => Body::Positioned(list, item),
         Some((list, item)) if n.props.list_view().reorderable => Body::Reorderable(list, item),

@@ -96,7 +96,7 @@ pub fn writes_field(project: &crate::core::model::Project, n: &Node, key: &str) 
     scroll_arguments(project, n).iter().any(|(k, _)| *k == key)
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let (lead_v, trail_v) = (p.list_view().start_spacing.unwrap_or(0.0), p.list_view().end_spacing.unwrap_or(0.0));
     let horizontal = crate::widget::field::of(&n).get("scrollDirection").is_some_and(|i| i.value == "horizontal");

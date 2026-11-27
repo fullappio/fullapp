@@ -1,4 +1,3 @@
-use crate::action::ActionTitle;
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::editor::left::icon_combo;
@@ -627,30 +626,8 @@ pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String,
     });
 }
 
-pub(crate) fn size_mode(ui: &mut Ui, id: &str, mode: &mut SizeMode, v: &mut f32) {
-    ui.horizontal(|ui| {
-        for (m, t) in [(SizeMode::Auto, "Auto"), (SizeMode::Fixed, "px"), (SizeMode::Fill, "∞ Fill")] {
-            if ui.selectable_label(*mode == m, t).clicked() {
-                *mode = m;
-            }
-        }
-        if *mode == SizeMode::Fixed {
-            ui.add(egui::DragValue::new(v).range(0.0..=2000.0).speed(1.0).suffix(" px"));
-        }
-        let _ = id;
-    });
-}
-
 pub(crate) fn size_cell(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, percent: &mut bool, binding: impl FnOnce(&mut Ui)) -> bool {
     size_cell_with(ui, salt, label, value, percent, binding, true)
-}
-
-pub(crate) fn size_cell_plain(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, binding: impl FnOnce(&mut Ui)) -> bool {
-    let mut percent = false;
-    ui.data_mut(|d| d.insert_temp(egui::Id::new("size_cell_no_units"), true));
-    let changed = size_cell_with(ui, salt, label, value, &mut percent, binding, true);
-    ui.data_mut(|d| d.remove::<bool>(egui::Id::new("size_cell_no_units")));
-    changed
 }
 
 fn size_cell_with(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, percent: &mut bool, binding: impl FnOnce(&mut Ui), infinity: bool) -> bool {
@@ -764,7 +741,7 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
     for (a, b) in [(rect.left_center() + vec2(6.0, -6.0), rect.left_center() + vec2(6.0, 6.0)), (rect.right_center() + vec2(-6.0, -6.0), rect.right_center() + vec2(-6.0, 6.0))] {
         ui.painter().line_segment([a, b], Stroke::new(2.0, MUTED));
     }
-    let mut cell = |ui: &mut Ui, center: egui::Pos2, value: &mut f32, hint: &str, salt: &str| -> bool {
+    let cell = |ui: &mut Ui, center: egui::Pos2, value: &mut f32, hint: &str, salt: &str| -> bool {
         let r = egui::Rect::from_center_size(center, vec2(56.0, 24.0));
         let id = ui.make_persistent_id(("padding-cell", salt));
         let mut text: String = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| if *value == 0.0 { String::new() } else { crate::render::shaders::dart_double(*value as f64) });
@@ -785,21 +762,6 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
         let mut all = p[0];
         if cell(ui, rect.center(), &mut all, "All", "all") { *p = [all; 4]; }
     }
-}
-
-pub(crate) fn text_with_translate(ui: &mut Ui, id: u64, key: &'static str, bindings: &mut crate::core::bindings::Bindings, choices: &[crate::core::bindings::Choice], text: &mut String) {
-    let top = ui.cursor().min;
-    let width = ui.available_width();
-    crate::core::bindings::row_keyed(ui, "Text", id, key, crate::core::model::VarType::String, bindings, choices, |ui| {
-        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(text).vertical_align(egui::Align::Center).id_salt(("lt-text", id, key)));
-    });
-    let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 21.0));
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
-    ui.interact(r, ui.make_persistent_id(("translate", id, key)), Sense::hover()).on_hover_text("Translate");
-}
-
-fn animated_placeholder(ui: &mut Ui, label: &str) {
-    fullapp_ui::control::add_animated(ui, label, false).on_hover_text("Only values set from variables can be animated");
 }
 
 pub(crate) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
@@ -1254,26 +1216,6 @@ pub(crate) fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &
     fullapp_ui::segmented_icons(ui, id, &options, selected)
 }
 
-pub(crate) fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut crate::widget::field::FieldsMut<'_>, key: &'static str, label: &str, default: bool, choices: &[crate::core::bindings::Choice]) {
-    let mut held: crate::core::bindings::Bindings = fields.get(key).and_then(|i| i.variable).map(|b| [(key.to_string(), *b)].into_iter().collect()).unwrap_or_default();
-    let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
-    let before = on;
-    crate::core::bindings::row_inline(ui, label, id, key, VarType::Boolean, &mut held, choices, |ui| { toggle(ui, &mut on); });
-    let variable = held.remove(key).map(Box::new);
-    if on != before || fields.get(key).and_then(|i| i.variable.clone()) != variable {
-        let mut input = crate::core::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" });
-        input.variable = variable;
-        fields.insert(key, input);
-    }
-}
-
-pub(crate) fn field_switch(ui: &mut Ui, fields: &mut crate::widget::field::FieldsMut<'_>, key: &str, label: &str, default: bool) {
-    let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
-    if switch_line(ui, label, false, &mut on).changed() {
-        fields.insert(key, crate::core::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" }));
-    }
-}
-
 pub(crate) fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut crate::widget::field::FieldsMut<'_>, key: &str, label: &str, default: &str, options: &[(&str, &str)]) {
     ui.label(RichText::new(label).color(MUTED).size(12.5));
     let current = fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| default.into());
@@ -1355,22 +1297,10 @@ pub(crate) fn outer_padding(p: &WidgetProps) -> [f32; 4] {
     if v.len() == 4 { [v[0], v[1], v[2], v[3]] } else { [0.0; 4] }
 }
 
-pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
-    align_grid_keyed(ui, "align-dot", a);
-}
-
 pub(crate) fn align_grid_keyed(ui: &mut Ui, key: &'static str, a: &mut Align9) {
     let (mut x, mut y) = (a.x as f32, a.y as f32);
     if align_grid_values(ui, key, &mut x, &mut y) {
         *a = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 };
-    }
-}
-
-pub(crate) fn align_self_grid(ui: &mut Ui, p: &mut WidgetProps) {
-    let (mut x, mut y) = p.spec.get("align_self").and_then(|v| v.split_once(','))
-        .and_then(|(x, y)| Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))).unwrap_or((0.0, 0.0));
-    if align_grid_values(ui, "align-dot", &mut x, &mut y) {
-        if x == 0.0 && y == 0.0 { p.spec.remove("align_self"); } else { p.spec.insert("align_self".into(), format!("{x},{y}")); }
     }
 }
 
@@ -1417,109 +1347,6 @@ fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -
 }
 
 pub(crate) use crate::widget::code::look_keys;
-
-pub(crate) fn list_tile_text(ui: &mut Ui, id: u64, text_key: &'static str, p: &mut WidgetProps, theme: &Theme, bindings: &mut crate::core::bindings::Bindings, choices: &[crate::core::bindings::Choice]) {
-    let title = text_key == "text";
-    text_with_translate(ui, id, text_key, bindings, choices, if title { p.text_mut() } else { p.label_mut() });
-    let look = if title { &mut p.list_tile_mut().title } else { &mut p.list_tile_mut().subtitle };
-    text_look_block_bound(ui, ("lt-look", id, text_key), look, theme, Some((bindings, choices)));
-}
-
-pub(crate) fn text_look_block(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate::core::model::TextLook, theme: &Theme) {
-    text_look_block_bound(ui, salt, look, theme, None);
-}
-
-fn text_look_block_bound(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate::core::model::TextLook, theme: &Theme,
-    mut bound: Option<(&mut crate::core::bindings::Bindings, &[crate::core::bindings::Choice])>) {
-    let def = theme.styles.iter().find(|s| s.name == look.style).cloned();
-    ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    style_combo(ui, (salt, "style"), &mut look.style, theme);
-    ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-    let style_family = if def.as_ref().map(|d| d.heading_font).unwrap_or(false) { "Primary Family" } else { "Secondary Family" };
-    let shown = if look.family.is_empty() { style_family.to_string() } else { look.family.clone() };
-    dropdown(ui, &shown, |ui| {
-        for name in ["Primary Family", "Secondary Family"] {
-            if ui.selectable_label(look.family.is_empty() && name == style_family, name).clicked() {
-                look.family = if name == style_family { String::new() } else { name.to_string() };
-                ui.close();
-            }
-        }
-        for name in crate::editor::left::FONTS { if ui.selectable_label(look.family == *name, *name).clicked() { look.family = name.to_string(); ui.close(); } }
-    });
-    ui.columns(2, |cols| {
-        cols[0].label(RichText::new("Font Weight").color(MUTED).size(12.5));
-        let shown = if look.weight == 0 { if def.as_ref().map(|d| d.bold).unwrap_or(false) { 600 } else { 400 } } else { look.weight };
-        let mut weight = shown;
-        dropdown(&mut cols[0], &font_weight_label(shown), |ui| {
-            for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut weight, w, font_weight_label(w)).clicked() { ui.close(); } }
-        });
-        if weight != shown { look.weight = weight; }
-        cols[1].label(RichText::new("Styling").color(MUTED).size(12.5));
-        egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[1], |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            ui.horizontal(|ui| {
-                for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut look.italic), ('\u{e19a}', "Underline", &mut look.underline), ('\u{e177}', "Strikethrough", &mut look.strike)] {
-                    let on = *value;
-                    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
-                    if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                    if resp.on_hover_text(tip).clicked() { *value = !on; }
-                }
-            });
-        });
-    });
-    let keys = look_keys(salt.2);
-    let style_colour = ColorRef::theme(if look.style.starts_with("Label") { "Secondary Text" } else { "Primary Text" });
-    let mut cell = |ui: &mut Ui, label: &str, i: usize, expected: VarType, add: &mut dyn FnMut(&mut Ui)| {
-        match bound.as_mut() {
-            Some((b, c)) => crate::core::bindings::row_keyed(ui, label, salt.1, keys[i], expected, b, c, |ui| add(ui)),
-            None => { ui.label(RichText::new(label).color(MUTED).size(12.5)); add(ui); }
-        }
-    };
-    ui.columns(2, |cols| {
-        let mut size = if look.size > 0.0 { look.size } else { def.as_ref().map(|d| d.size).unwrap_or(14.0) };
-        cell(&mut cols[0], "Font Size", 0, VarType::Double, &mut |ui| { if value_box(ui, (salt, "size"), &mut size) { look.size = size; } });
-        let mut colour = if look.color == ColorRef::None { style_colour.clone() } else { look.color.clone() };
-        cell(&mut cols[1], "Text Color", 1, VarType::Color, &mut |ui| {
-            ui.data_mut(|d| d.insert_temp(egui::Id::new("color_chip_inherit"), true));
-            color_chip(ui, (salt, "color"), &mut colour, theme, style_colour.clone());
-            ui.data_mut(|d| d.remove::<bool>(egui::Id::new("color_chip_inherit")));
-        });
-        if colour != look.color && !(look.color == ColorRef::None && colour == style_colour) { look.color = colour; }
-    });
-    ui.columns(2, |cols| {
-        cell(&mut cols[0], "Line Height", 2, VarType::Double, &mut |ui| { number_box(ui, (salt, "line"), &mut look.line_height); });
-        cell(&mut cols[1], "Letter Spacing", 3, VarType::Double, &mut |ui| { number_box(ui, (salt, "spacing"), &mut look.letter_spacing); });
-    });
-    ui.label(RichText::new("Text Align").color(MUTED).size(12.5));
-    ui.allocate_ui(vec2(132.0, 32.0), |ui| {
-        let aligns = [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")];
-        let options: Vec<(char, &str)> = aligns.iter().map(|(_, g, t)| (*g, *t)).collect();
-        let at = aligns.iter().position(|(a, _, _)| *a == look.align).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, (salt, "align"), &options, at) { look.align = aligns[i].0; }
-    });
-    ui.add_space(8.0);
-    ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let mut remove = None;
-    for (i, shadow) in look.shadows.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            for (j, label) in ["x", "y", "blur"].iter().enumerate() {
-                ui.label(RichText::new(*label).color(MUTED).size(11.0));
-                ui.add(egui::DragValue::new(&mut shadow[j]).range(if j == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
-            }
-            if ui.small_button("×").clicked() { remove = Some(i); }
-        });
-    }
-    if let Some(i) = remove { look.shadows.remove(i); }
-    if fullapp_ui::control::add_animated(ui, "Add Shadow", true).clicked() { look.shadows.push([2.0, 2.0, 4.0]); }
-    ui.add_space(8.0);
-    ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    let shown = look.overflow.map(|m| m.label()).unwrap_or("Unspecified");
-    dropdown(ui, shown, |ui| {
-        if ui.selectable_label(look.overflow.is_none(), "Unspecified").clicked() { look.overflow = None; ui.close(); }
-        for mode in TextOverflowMode::ALL { if ui.selectable_label(look.overflow == Some(mode), mode.label()).clicked() { look.overflow = Some(mode); ui.close(); } }
-    });
-}
 
 pub(crate) fn corner_radius_editor(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>) {
     corner_radius_editor_bound(ui, salt, radius, None);
@@ -1642,16 +1469,6 @@ pub(crate) fn optional_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Op
         *value = text.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.0);
     }
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-}
-
-pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32) {
-    let mut on = value.is_some();
-    if ui.checkbox(&mut on, "").changed() {
-        *value = on.then_some(default);
-    }
-    if let Some(v) = value.as_mut() {
-        ui.add(egui::DragValue::new(v).range(0.0..=4000.0));
-    }
 }
 
 fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
@@ -2328,122 +2145,6 @@ pub fn toggle_with_color(ui: &mut Ui, on: &mut bool, on_color: Color32) -> egui:
     fullapp_ui::toggle_with_color(ui, on, on_color)
 }
 
-fn action_editor(ui: &mut Ui, a: &mut Action, pages: &[(u64, String)], vars: &[(String, VarType)], salt: (u64, usize, usize)) {
-    match a {
-        Action::NavigateTo { page } => {
-            let cur = pages.iter().find(|p| p.0 == *page).map(|p| p.1.clone()).unwrap_or("Choose a page…".into());
-            egui::ComboBox::from_id_salt(("nav", salt)).selected_text(cur).show_ui(ui, |ui| {
-                for (id, name) in pages {
-                    ui.selectable_value(page, *id, name);
-                }
-            });
-        }
-        Action::NavigateBack | Action::ToggleDarkMode => {}
-        Action::ShowSnackBar { message, millis } => {
-            ui.add(egui::TextEdit::singleline(message).hint_text("Message"));
-            ui.add(egui::DragValue::new(millis).range(500..=20000).suffix(" ms"));
-        }
-        Action::UpdateAppState { variable, op, value, index } => {
-            egui::ComboBox::from_id_salt(("var", salt)).selected_text(if variable.is_empty() { "Choose a field…" } else { variable.as_str() }).show_ui(ui, |ui| {
-                for (v, _) in vars {
-                    ui.selectable_value(variable, v.clone(), v);
-                }
-            });
-            egui::ComboBox::from_id_salt(("op", salt)).selected_text(op.label()).show_ui(ui, |ui| {
-                for o in StateOp::ALL {
-                    ui.selectable_value(op, o, o.label());
-                }
-            });
-            if op.needs_value() {
-                ui.add(egui::TextEdit::singleline(value).hint_text("Value"));
-            }
-            if op.needs_index() {
-                ui.add(egui::TextEdit::singleline(index).hint_text("Index"));
-            }
-        }
-        Action::LaunchUrl { url } => {
-            ui.add(egui::TextEdit::singleline(url).hint_text("https://"));
-        }
-        Action::Wait { millis } => {
-            ui.add(egui::DragValue::new(millis).range(0..=60000).suffix(" ms"));
-        }
-        Action::CopyToClipboard { text } => {
-            ui.add(egui::TextEdit::singleline(text).hint_text("Text to copy"));
-        }
-        Action::ShowAlertDialog { title, message } => {
-            ui.add(egui::TextEdit::singleline(title).hint_text("Title"));
-            ui.add(egui::TextEdit::singleline(message).hint_text("Message"));
-        }
-        _ => {}
-    }
-}
-
-fn action_list(ui: &mut Ui, list: &mut Vec<Action>, pages: &[(u64, String)], vars: &[(String, VarType)], salt: (u64, usize)) {
-    let mut del = None;
-    let mut up = None;
-    let n = list.len();
-    for (i, a) in list.iter_mut().enumerate() {
-        egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("{}", i + 1)).color(MUTED));
-                ui.label(RichText::new(a.title()).strong().color(Color32::from_rgb(0x3C, 0xD6, 0xC0)));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕").clicked() {
-                        del = Some(i);
-                    }
-                    if i > 0 && ui.small_button("⏶").clicked() {
-                        up = Some(i);
-                    }
-                });
-            });
-            action_editor(ui, a, pages, vars, (salt.0, salt.1, i));
-        });
-        if i + 1 < n {
-            ui.vertical_centered(|ui| ui.label(RichText::new("↓").color(MUTED)));
-        }
-    }
-    if let Some(i) = del {
-        list.remove(i);
-    }
-    if let Some(i) = up {
-        list.swap(i, i - 1);
-    }
-    ui.menu_button(RichText::new("+ Add Action").color(ACCENT_HI), |ui| {
-        for t in Action::templates() {
-            if ui.button(t.title()).clicked() {
-                list.push(t);
-                ui.close();
-            }
-        }
-    });
-}
-
-fn flow_card(ui: &mut Ui, title: &str, list: &[Action], project: &Project) -> bool {
-    let mut open = false;
-    egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(title).strong());
-            ui.label(RichText::new(format!("{}", list.len())).color(MUTED));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(if list.is_empty() { "+ Add Action" } else { "Open" }).clicked() {
-                    open = true;
-                }
-            });
-        });
-        for (i, a) in list.iter().enumerate().take(6) {
-            let s = crate::action::summary(a, project);
-            ui.label(RichText::new(format!("{}. {}  {}", i + 1, a.title(), s)).size(12.0).color(Color32::from_rgb(0x3C, 0xD6, 0xC0)));
-        }
-        if list.len() > 6 {
-            ui.label(RichText::new(format!("… {} more", list.len() - 6)).size(12.0).color(MUTED));
-        }
-    });
-    ui.add_space(4.0);
-    open
-}
-
 pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
     use crate::action::{FlowEditor, FlowTarget};
     let dialog_id = egui::Id::new("new_action_block_dialog");
@@ -2533,11 +2234,6 @@ pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
     if let Some(id) = open {
         editor.flow_editor = Some(FlowEditor::new(FlowTarget::Block(id), Trigger::OnTap));
     }
-}
-
-pub(crate) fn seg_two(ui: &mut Ui, labels: [(Option<(char, &str)>, &str); 2], selected: usize) -> usize {
-    let labels = labels.map(|(icon, label)| (icon.map(|(glyph, family)| (glyph, egui::FontFamily::Name(family.into()))), label));
-    fullapp_ui::segmented(ui, ("seg-two", labels[0].1, labels[1].1), &labels, selected)
 }
 
 pub(crate) fn accent_wide(ui: &mut Ui, glyph: Option<(char, &str)>, label: &str) -> egui::Response {

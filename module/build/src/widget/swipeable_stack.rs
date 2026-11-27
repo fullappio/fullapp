@@ -94,7 +94,7 @@ static PROPS: [PropSpec; 10] = [
     super::page_view::ACTIVE_PAGE,
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

@@ -53,7 +53,7 @@ pub(super) fn icon_call(g: &Gen, p: &WidgetProps) -> Call {
         .arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size())))
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     icon_call(g, &n.props)
 }
 

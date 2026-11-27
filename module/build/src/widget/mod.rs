@@ -151,7 +151,7 @@ pub enum Code {
     Written,
 }
 
-pub type CodeFn = fn(&mut crate::export::codegen::Gen, &Node, usize) -> Code;
+pub(crate) type CodeFn = fn(&mut crate::export::codegen::Gen, &Node, usize) -> Code;
 
 pub struct WidgetSpec {
     pub kind: Kind,
@@ -159,7 +159,7 @@ pub struct WidgetSpec {
     pub new: fn(&mut WidgetProps),
     pub children: fn() -> Vec<Node>,
     pub dropped: fn(&mut Node),
-    pub code: CodeFn,
+    pub(crate) code: CodeFn,
     pub rows: &'static [crate::editor::property::widget_specs::R],
     pub title: Option<&'static str>,
     pub packages: &'static [&'static str],

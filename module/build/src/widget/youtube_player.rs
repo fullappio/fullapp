@@ -58,7 +58,7 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("strictRelatedVideos", "Strict related videos", PropType::Bool, SpecValue::Bool, "strict", Some("strict"), "related videos from the same channel only; null: on").with_ff("youtubePlayer.strictRelatedVideosValue"),
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());

@@ -86,7 +86,7 @@ pub(crate) fn origin_alignment(p: &crate::core::model::WidgetProps) -> Option<(f
     Some((x, y))
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

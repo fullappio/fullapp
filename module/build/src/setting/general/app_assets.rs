@@ -1,6 +1,6 @@
 use crate::studio::FlowApp;
 use fullapp_ui::control::*;
-use crate::setting::control::{asset_row, color_field, color_field_at, color_name, color_of, number_field};
+use crate::setting::control::{asset_row, color_field, color_field_at, color_of, number_field};
 use crate::core::project_setting as setting;
 pub use crate::widget::image::error_image_path;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -244,6 +244,7 @@ fn adaptive(app: &mut FlowApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::setting::control::color_name;
 
     fn project(settings: &[(&setting::Key, &str)]) -> crate::core::model::Project {
         let mut p = crate::core::model::project_from_template("Blank", "mytesta");

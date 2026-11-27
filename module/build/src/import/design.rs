@@ -86,6 +86,7 @@ pub(crate) fn convert(
     ))
 }
 
+#[cfg(test)]
 pub(crate) fn share_theme_to_build(
     build: &Theme,
     source: &design_theme::Theme,

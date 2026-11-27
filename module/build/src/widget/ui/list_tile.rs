@@ -1,17 +1,11 @@
 pub(crate) use crate::widget::list_tile::*;
-use crate::studio::TEXT;
 use crate::export::codegen::Gen;
 use crate::core::model::{ColorRef, Kind, Node, VarType};
-use egui::{FontId, Ui, vec2};
-use super::panel::{Cell, Editor, PanelCtx, Row, Section};
+use egui::{Ui, vec2};
+use super::panel::{Editor, PanelCtx, Row, Section};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::ListTile, panel: &PANEL, sections: &LIST_TILE_SECTIONS, build: Some(build) };
 
-pub(crate) const TILE_COLOR_ROW: Row = Row::Columns([Cell::bound("Tile Color", "fill", VarType::Color, Editor::Color("tileColor", "ltc", "")), Cell::none()]);
-pub(crate) const PADDING_ROW: Row = Row::Editor(Editor::Custom(content_padding));
-pub(crate) const RADIUS_ROW: Row = Row::Editor(Editor::Custom(radius));
-pub(crate) const DENSE_ROW: Row = Row::Switch("dense", "Dense", "");
-pub(crate) const LEADING_ROW: Row = Row::Editor(Editor::Custom(leading));
 pub(crate) static SECTIONS: [Section; 2] = [TITLE_SECTION, SUBTITLE_SECTION];
 const TITLE_SECTION: Section = Section::Titled("Title", "text style font", &[Row::Editor(Editor::Custom(title))]);
 const SUBTITLE_SECTION: Section = Section::Titled("Subtitle", "text style font", &[Row::Editor(Editor::Custom(subtitle))]);
@@ -88,11 +82,6 @@ fn look_section(ui: &mut Ui, ctx: &mut PanelCtx, title: bool) {
     if next != look { if title { ctx.props.list_tile_mut().title = next; } else { ctx.props.list_tile_mut().subtitle = next; } }
     ui.allocate_exact_size(vec2(w, bottom + 10.0 - top), egui::Sense::hover());
 }
-fn title_button(ui: &Ui, title: &str) -> egui::Rect {
-    let w = ui.painter().layout_no_wrap(title.to_string(), FontId::new(13.5, crate::render::bold_family()), TEXT).size().x;
-    let top = ui.cursor().min + vec2(0.0, 6.0);
-    egui::Rect::from_min_size(egui::pos2(top.x + w + 2.0, top.y + 2.5), vec2(23.0, 21.0))
-}
 fn leading_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     use super::ff_rows::{self as fr, Form, FIELD};
     let id = ctx.id;
@@ -139,19 +128,6 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     f.finish(ui);
     crate::editor::property::section_rule(ui);
-}
-fn content_padding(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let lt = ctx.props.list_tile_mut();
-    let mut pad = lt.content_padding.unwrap_or([0.0; 4]);
-    crate::editor::property::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
-    if pad != lt.content_padding.unwrap_or([0.0; 4]) { lt.content_padding = Some(pad); }
-}
-fn radius(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    crate::editor::property::corner_radius_editor_bound(ui, ("lt-radius", id), &mut ctx.props.list_tile_mut().radius, Some((id, &mut *ctx.bindings, ctx.choices)));
-}
-fn leading(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    crate::editor::property::switch_line(ui, "Leading", false, &mut ctx.props.list_tile_mut().leading);
 }
 fn title(ui: &mut Ui, ctx: &mut PanelCtx) {
     look_section(ui, ctx, true);

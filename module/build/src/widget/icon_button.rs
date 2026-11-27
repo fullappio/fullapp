@@ -78,7 +78,7 @@ static PROPS: [PropSpec; 16] = [
     button_color!("hoverIconColor", "Hover Icon Color", "with hoverStyle", hover_text_color),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let b = p.button();
     let acts: Vec<crate::core::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();

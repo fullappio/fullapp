@@ -173,10 +173,6 @@ pub(crate) fn field_value(p: &WidgetProps, key: &str) -> String {
 
 pub(crate) fn field_on(p: &WidgetProps, key: &str) -> bool { field_value(p, key) == "true" }
 
-pub(crate) fn set_field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
-    super::field::set_value(p, key, value)
-}
-
 pub(crate) const BORDER_LIST: [&str; 3] = ["Underline", "Outline", "None"];
 
 fn trailing_icon(p: &WidgetProps) -> Option<&str> {
@@ -221,7 +217,7 @@ pub(crate) const AUTOFILL: &[(&str, &str)] = &[("AutofillHints.email", "Email"),
 
 pub(crate) struct AdditionalLayout { pub(crate) rows: Vec<(&'static str, f32)>, pub(crate) end: f32 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     code_with(g, n, true)
 }
 

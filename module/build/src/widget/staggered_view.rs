@@ -49,7 +49,7 @@ static PROPS: [PropSpec; 7] = [
         None, "false: not scrollable (NeverScrollableScrollPhysics); null: true, scrolls vertically").with_ff("staggeredView.allowScrollingValue"),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let body = g.block(ind + 1, |g, at| {
         g.line(at, "final children =");
         if !g.dynamic_list(n, at + 1, "", None) { g.list(&n.children, at + 1); }

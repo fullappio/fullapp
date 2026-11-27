@@ -385,7 +385,7 @@ thread_local! {
     static BOUND: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let s = p.shader();
     let bound: Vec<(String, String)> = s.values.iter().map(|(k, _)| k).chain(s.colors.iter().map(|(k, _)| k))

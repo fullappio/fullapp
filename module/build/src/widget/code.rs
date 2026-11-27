@@ -61,7 +61,7 @@ pub fn corners(p: &WidgetProps, kind: Kind, key: &str) -> [Option<f32>; 4] {
     [all; 4]
 }
 
-pub fn radius_dart(g: &crate::export::codegen::Gen, p: &WidgetProps, kind: Kind, key: &str, all: &str) -> String {
+pub(crate) fn radius_dart(g: &crate::export::codegen::Gen, p: &WidgetProps, kind: Kind, key: &str, all: &str) -> String {
     let keys = crate::widget::RADIUS_KEYS;
     if p.spec.contains_key("radii") || keys.iter().any(|k| p.bindings.contains_key(*k)) {
         let c = corners(p, kind, key);

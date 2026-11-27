@@ -201,7 +201,7 @@ fn rich_style(g: &Gen, p: &WidgetProps) -> String {
 
 pub const GESTURES_IMPORT: &str = "package:flutter/gestures.dart";
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let selectable = app_text_selection(g.project);
     let at = if selectable { ind + 1 } else { ind };

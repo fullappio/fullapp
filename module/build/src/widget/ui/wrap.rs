@@ -18,7 +18,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let f = p.form_mut();
     let mut run = f.run_spacing;
     if s.double(ui, right, HALF, Some("run_spacing"), "run-spacing", &mut run) { f.run_spacing = run.max(0.0); }
-    let mut list = |ui: &mut Ui, s: &mut Strip, label: &str, options: &[&str], current: &str| -> Option<usize> {
+    let list = |ui: &mut Ui, s: &mut Strip, label: &str, options: &[&str], current: &str| -> Option<usize> {
         s.ink += 63.0;
         s.label(ui, s.x, label, None, "");
         let at = options.iter().position(|o| *o == current).unwrap_or(0);

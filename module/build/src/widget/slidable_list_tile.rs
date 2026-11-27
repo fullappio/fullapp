@@ -96,7 +96,7 @@ pub fn missing_actions(n: &Node) -> Option<(u8, String)> {
         .then(|| (2, "ListTile is slidable but has no Slidable Actions".to_string()))
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let actions: Vec<&Node> = n.children.iter().filter(|c| c.kind == Kind::SlidableActionWidget).collect();
     let calls: Vec<Call> = actions.iter().map(|a| action_code(g, a, ind + 4)).collect();
     let pane = Call::new("ActionPane")

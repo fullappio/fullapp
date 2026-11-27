@@ -56,7 +56,7 @@ pub(crate) const FIRST: f32 = 8.0;
 
 pub(crate) const LAST: f32 = 25.0;
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let width = g.dimension(p, "width", p.width_mode, p.width);
     let at = ind + usize::from(width.is_some());

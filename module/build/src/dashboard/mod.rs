@@ -630,8 +630,7 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 ui.add_space(28.0);
                 ui.vertical(|ui| {
                     ui.label(RichText::new("Name").size(12.0).color(p.muted));
-                    let name = ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut dashboard.profile_name).vertical_align(egui::Align::Center));
-                    if name.changed() { }
+                    ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut dashboard.profile_name).vertical_align(egui::Align::Center));
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
@@ -921,10 +920,6 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
         if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) { dashboard.account_dialog = AccountDialog::None; }
     });
     if response.should_close() { dashboard.account_dialog = AccountDialog::None; }
-}
-
-fn response_should_close(ui: &Ui) -> bool {
-    ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
 }
 
 fn top_bar(dashboard: &mut Dashboard, ui: &Ui, area: Rect, p: Palette) {

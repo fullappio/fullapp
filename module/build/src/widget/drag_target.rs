@@ -49,7 +49,7 @@ static PROPS: [PropSpec; 2] = [
 
 pub(crate) static ROWS: &[R] = &[r("Type", "type", F::Choice(&["String"], "String"))];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let fallback = format!("Container(height: {:.1}, decoration: BoxDecoration(border: Border.all(color: {}), borderRadius: BorderRadius.circular({:.1})))",
         g.number(p, "height", p.height), g.bound_color(p, "border_color", p.border_color()), g.number(p, "radius", p.radius()));

@@ -1,6 +1,5 @@
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
-use crate::core::model::*;
 use crate::render::Runtime;
 use crate::editor::canvas::screen::{draw_frame, draw_screen, ScreenArgs, DEVICES};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
@@ -111,7 +110,7 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
     let mut chip = ctx.data(|m| m.get_temp::<usize>(chip_id)).unwrap_or(0);
     let desktop_id = egui::Id::new("template_gallery_desktop");
     let mut desktop = ctx.data(|m| m.get_temp::<bool>(desktop_id)).unwrap_or(false);
-    let (mut close, mut blank, mut pick) = (false, false, None::<usize>);
+    let (mut close, mut blank, pick) = (false, false, None::<usize>);
     let mut pick_item: Option<String> = None;
     let insert_id = egui::Id::new("template_gallery_insert");
     let insert_mode = tab == 3 || ctx.data(|m| m.get_temp::<bool>(insert_id).unwrap_or(false));

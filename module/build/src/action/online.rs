@@ -323,7 +323,7 @@ fn block_call(name: &str, data: Option<&str>) -> String {
     }
 }
 
-pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) -> Option<Vec<String>> {
+pub(crate) fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) -> Option<Vec<String>> {
     if !handles(c) && c.kind != "upload_signature" {
         return None;
     }

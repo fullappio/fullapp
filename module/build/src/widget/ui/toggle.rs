@@ -1,32 +1,10 @@
 pub(crate) use crate::widget::toggle::*;
-use crate::studio::{MUTED, TEXT};
 use crate::editor::property::form_kit as kit;
 use crate::core::model::{ColorRef, VarType};
-use crate::editor::property::{color_chip, switch_line};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 use super::panel::PanelCtx;
 
-pub(crate) fn initial_value_row(ui: &mut Ui, ctx: &mut PanelCtx, label: &str) {
-    let checked = ctx.props.checked_mut();
-    crate::core::bindings::row_keyed(ui, label, ctx.id, "checked", VarType::Boolean, ctx.bindings, ctx.choices, |ui| { crate::editor::property::square_check(ui, checked, label, TEXT); });
-}
-pub(crate) fn disable_block(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec) {
-    let (id, theme) = (ctx.id, ctx.theme);
-    let f = ctx.props.form_mut();
-    let (title, tip, colors) = spec;
-    ui.separator();
-    switch_line(ui, title, true, &mut f.disable_options).on_hover_text(tip);
-    if !f.disable_options { return; }
-    crate::core::bindings::condition_box(ui, id, "disabled", ctx.bindings, ctx.choices);
-    ui.checkbox(&mut f.disable_preview, RichText::new("Preview in UI Builder").color(MUTED).size(12.5));
-    for (label, slot) in colors {
-        ui.columns(2, |cols| {
-            cols[0].label(RichText::new(*label).color(MUTED).size(12.5));
-            color_chip(&mut cols[0], ("disabled-color", id, *slot), &mut f.disabled_colors[*slot], theme, ColorRef::None);
-        });
-    }
-}
 pub(crate) fn prop_color(ui: &mut Ui, r: egui::Rect, ctx: &mut PanelCtx, prop: &str, key: &str) {
     if kit::bound(ui, r, ctx.id, key, ctx.bindings) { return; }
     let mut c = crate::widget::color_from(prop, super::panel::get(ctx.kind, ctx.props, prop)).unwrap_or(ColorRef::None);

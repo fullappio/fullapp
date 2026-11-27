@@ -229,7 +229,7 @@ fn bare(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c.children(children)
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let sc = n.props.scroll();
     let intrinsic = sc.intrinsic && n.kind != Kind::Flex;
     let at = if sc.scrollable { ind + 2 } else { ind };
@@ -266,7 +266,7 @@ pub fn unwritten(n: &crate::core::model::Node, setting: &str) -> Option<&'static
 
 #[cfg(test)]
 mod export_bug_tests {
-    use crate::core::model::{Kind, Node, Project, VarType};
+    use crate::core::model::{Kind, Node, Project};
 
     fn bound(kind: Kind, keys: &[&str]) -> Node {
         let mut n = Node::new(kind);

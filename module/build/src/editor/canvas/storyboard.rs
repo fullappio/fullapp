@@ -1084,7 +1084,7 @@ mod tests {
 
     #[test]
     fn storyboard_navigation_view_controls_the_actual_arrows() {
-        use crate::gate::audit::ui_test::{click, frame};
+        use crate::gate::audit::ui_test::frame;
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
             let mut app = FlowApp::for_test_sample(&ctx);
@@ -1112,7 +1112,7 @@ mod tests {
 
     #[test]
     fn storyboard_page_selection_highlights_routes_and_focus_keeps_neighbor_routes() {
-        use crate::gate::audit::ui_test::{click, frame};
+        use crate::gate::audit::ui_test::frame;
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
             let mut app = FlowApp::for_test_sample(&ctx);

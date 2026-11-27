@@ -157,7 +157,7 @@ pub fn palette_defaults(n: &mut Node) {
     p.spec.insert("fix_position".into(), "true".into());
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let call = full_code(g, n);
     match g.dimension(&n.props, "height", n.props.height_mode, n.props.height) {
         Some(h) if n.props.height_mode == SizeMode::Fixed => Call::new("SizedBox").inline(format!("height: {h}")).child_open(call),
@@ -165,7 +165,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
 }
 
-pub fn full_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn full_code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

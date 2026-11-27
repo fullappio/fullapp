@@ -117,7 +117,7 @@ pub(crate) fn increment_size(p: &crate::core::model::WidgetProps) -> f32 {
     p.spec.get("inc_icon_size").and_then(|v| v.parse().ok()).unwrap_or(p.form().control_icon_size)
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let bound = |key: &str| crate::core::bindings::dart_value(g.project, p, key);

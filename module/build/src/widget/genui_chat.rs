@@ -147,7 +147,7 @@ fn changed(p: &crate::core::model::WidgetProps, key: &str) -> bool {
     p.bindings.contains_key(key) || p.spec.get(key).is_some_and(|v| *v != ws::raw(&crate::core::model::WidgetProps::default(), K, key))
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let mut c = Call::new(g.names.genui_chat).one_line();
     if let Some(height) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", height); }

@@ -27,7 +27,6 @@ const PLUS: char = '\u{e13d}';
 const TRASH: char = '\u{e18e}';
 const CHEVRON_DOWN: char = '\u{e06d}';
 const CHEVRON_UP: char = '\u{e070}';
-const COPY: char = '\u{e09e}';
 pub(crate) const COPY_PLUS: char = '\u{e3fd}';
 const X: char = '\u{e1b2}';
 const MAXIMIZE: char = '\u{e113}';

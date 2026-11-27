@@ -203,7 +203,7 @@ fn set_is_asset(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     Ok(())
 }
 
-pub fn video_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn video_code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
@@ -250,7 +250,7 @@ pub(crate) fn media_sample(p: &WidgetProps) -> String {
     if p.label().trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed()) } else { p.label().trim().to_string() }
 }
 
-pub fn media_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn media_code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

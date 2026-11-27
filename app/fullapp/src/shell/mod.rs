@@ -301,7 +301,7 @@ impl App {
 
     pub fn start(cc: &eframe::CreationContext, args: &fullapp_module::cli::Args) -> Self {
         let build = FlowApp::new(cc, args.path("--screenshot"), args.has("--preview"), args);
-        let mut app = Self::new(build);
+        let app = Self::new(build);
         if app.build.screenshot.is_none() {
             if let Some(storage) = cc.storage {
                 app.studios.borrow_mut().load_preferences(storage);

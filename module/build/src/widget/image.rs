@@ -83,8 +83,6 @@ pub(crate) const FIT_VALUES: [ImageFit; 7] = [ImageFit::Fill, ImageFit::Contain,
 
 const ALIGNMENTS: &[&str] = &["topLeft", "topCenter", "topRight", "centerLeft", "center", "centerRight", "bottomLeft", "bottomCenter", "bottomRight"];
 
-const CACHED_HELP: &str = "Keep network images in the device cache (cached_network_image).";
-
 const ERROR_ICON: &str = "(context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))";
 
 fn mem_value(p: &WidgetProps, key: &str) -> Value {
@@ -372,7 +370,7 @@ fn picture(g: &Gen, p: &WidgetProps) -> Call {
     c
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let path = p.image_path().trim();
@@ -455,7 +453,7 @@ pub(crate) fn expandable(g: &Gen, p: &WidgetProps, c: Call) -> Call {
         .continued(vec![(Some(0), format!("{viewer})))))),")), (Some(0), "child:".into())], c)
 }
 
-pub fn circle_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn circle_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let d = g.dimension(p, "width", SizeMode::Fixed, p.width).unwrap_or_default();
     let cached_widget = cached_widget(p);

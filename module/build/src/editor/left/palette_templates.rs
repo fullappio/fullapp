@@ -1,4 +1,3 @@
-use crate::studio::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::Editor;
 use crate::editor::left::palette::PaletteState;

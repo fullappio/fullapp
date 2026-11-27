@@ -45,7 +45,7 @@ static PROPS: [PropSpec; 1] = [
         }, ff: Some("spacer.flexValue"), dart: Some("flex") },
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     Call::new("Spacer").one_line().arg("flex", g.integer(p, "flex", p.flex.max(1)))
 }

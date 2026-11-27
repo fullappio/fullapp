@@ -75,7 +75,7 @@ pub(crate) fn seconds(ms: f64) -> f32 {
 
 pub const FORMATS: [(&str, &str); 6] = [("hh:mm:ss", "HH:mm:ss"), ("mm:ss", "mm:ss"), ("ss", "ss"), ("hh:mm:ss.ms", "HH:mm:ss.SS"), ("mm:ss.ms", "mm:ss.SS"), ("ss.ms", "ss.SS")];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let ends = n.flows.iter().any(|f| f.trigger == crate::core::model::Trigger::OnCompleted);

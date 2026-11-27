@@ -1,5 +1,5 @@
 use crate::core::bindings::{Bindings, Choice};
-use crate::core::model::{ColorRef, Kind, TextOverflowMode, Theme, VarType, WidgetProps};
+use crate::core::model::{ColorRef, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::editor::property::text_panel as tp;
 pub use crate::editor::property::widget_specs::{prefixed, style_color, StyleKeys};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};

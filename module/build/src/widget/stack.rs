@@ -57,7 +57,7 @@ pub(super) const ALIGNMENT: PropSpec =
             Ok(())
         }, ff: None, dart: None };
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let width = (!p.bindings.contains_key("width")).then(|| g.dimension(p, "width", p.width_mode, p.width)).flatten();
     let height = (!p.bindings.contains_key("height")).then(|| g.dimension(p, "height", p.height_mode, p.height)).flatten();

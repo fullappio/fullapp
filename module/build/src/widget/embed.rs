@@ -118,7 +118,7 @@ pub fn admob_initialize(project: &Project) -> Option<String> {
     Some(format!("{ad_mob_initialize}({})", args.join(", "), ad_mob_initialize = n.ad_mob_initialize))
 }
 
-pub fn ad_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn ad_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let size = |key: &str, mode, value| g.dimension(p, key, mode, value).unwrap_or_else(|| "null".into());
     let mut c = Call::new(g.names.ad_banner).one_line()

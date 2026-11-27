@@ -1,6 +1,6 @@
 use crate::studio::{Editing, FlowApp, LeftTab, View};
 use crate::core::project_setting as setting;
-use egui::{ColorImage, Context, TextureId};
+use egui::{ColorImage, Context};
 use std::{collections::HashMap, path::Path};
 
 fn agent_chat_fixture(working: bool, failed: bool) -> Vec<crate::ai::builder::Line> {

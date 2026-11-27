@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub const NAME: &str = "FullApp";
 pub const SITE: &str = "https://fullapp.dev";
@@ -61,6 +61,7 @@ pub const WINDOW_ICON: &[u8] = include_bytes!("../../../asset/icon/fullapp_256.p
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     #[ignore = "writes the icon files from asset/icon/*.svg"]

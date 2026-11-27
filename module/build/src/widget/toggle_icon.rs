@@ -64,7 +64,7 @@ fn toggle_rules(_: &crate::core::model::Project, n: &Node) -> Vec<(u8, String)> 
     if n.props.bindings.contains_key("checked") { vec![] } else { vec![(2, "ToggleIcon: Toggle Value must be set from a variable".into())] }
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = p.form();
     let value = crate::core::bindings::dart_value(g.project, p, "checked").unwrap_or_else(|| format!("(_values['{}'] as bool? ?? {})", n.id, p.checked()));

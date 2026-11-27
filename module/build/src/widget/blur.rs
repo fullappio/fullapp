@@ -56,7 +56,7 @@ static PROPS: [PropSpec; 6] = [
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let enabled = crate::core::bindings::dart_value(g.project, p, "apply_blur");
     if !p.form().apply_blur && enabled.is_none() {

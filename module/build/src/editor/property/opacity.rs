@@ -1,6 +1,5 @@
-use crate::{core::{bindings::{Choice, Input}, model::{Project, VarType}}, render::Runtime};
+use crate::{core::{bindings::{Choice, Input}, model::Project}, render::Runtime};
 use egui::{Context, Id, Ui, Vec2};
-use serde::{Deserialize, Serialize};
 
 pub use crate::core::model::opacity::*;
 
@@ -130,7 +129,7 @@ pub fn native(opacity: &Opacity, ctx: &Context, id: Id, project: &Project, rt: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{studio::FlowApp, gate::audit::ui_test::click, core::{bindings::{Binding, Source}, model::*}};
+    use crate::{studio::FlowApp, core::{bindings::{Binding, Source}, model::*}};
 
     #[test]
     fn opacity_projects_roundtrip_and_previous_files_remain_opaque() {

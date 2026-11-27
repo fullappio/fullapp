@@ -82,7 +82,7 @@ static PROPS: [PropSpec; 11] = [
     super::page_view::ACTIVE_PAGE,
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let c = p.carousel();
     let count = n.children.len().max(1);

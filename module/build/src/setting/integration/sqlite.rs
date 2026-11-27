@@ -48,7 +48,7 @@ pub fn sql_variables(sql: &str) -> Vec<String> {
 
 const STATEMENTS: [&str; 14] = ["SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "DROP", "ALTER", "PRAGMA", "VALUES", "EXPLAIN", "BEGIN", "UPSERT"];
 
-pub fn query_error(q: &SqlQuery, read: bool, others: &[SqlQuery]) -> Option<String> {
+pub(crate) fn query_error(q: &SqlQuery, read: bool, others: &[SqlQuery]) -> Option<String> {
     if q.name.trim().is_empty() { return Some("SQLite query has no name.".into()); }
     let first = q.sql.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_ascii_uppercase();
     if q.sql.trim().is_empty() { return Some("SQLite query is invalid.".into()); }

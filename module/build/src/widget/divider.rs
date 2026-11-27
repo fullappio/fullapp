@@ -97,7 +97,7 @@ static PROPS: [PropSpec; 7] = [
     END_INDENT.with_ff("divider.endIndentValue").with_dart("endIndent"),
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let divider = styled(p, "Divider", "StyledDivider", |c| {

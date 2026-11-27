@@ -178,10 +178,6 @@ pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
     response
 }
 
-pub(crate) fn nav_header_docs(ui: &mut Ui, title: &str, url: &str) -> egui::Response {
-    nav_header_docs_tip(ui, title, url, "Documentation", "")
-}
-
 pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip: &str, plus_tip: &str) -> egui::Response {
     let mut response = None;
     ui.horizontal(|ui| {

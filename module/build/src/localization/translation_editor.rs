@@ -1,4 +1,4 @@
-use crate::{studio::*, localization::{self as l10n, SourceText}, core::{model::*, project_setting as setting}};
+use crate::{localization::{self as l10n, SourceText}, core::{model::*, project_setting as setting}};
 use egui::Ui;
 
 pub fn fixed(p: &Project, key: &str, locale: &str) -> bool {
@@ -30,6 +30,7 @@ pub fn apply_results(p: &mut Project, data: &serde_json::Value) -> usize {
     changed
 }
 
+#[cfg(test)]
 fn language_name(code: &str) -> String {
     crate::localization::languages::CATALOG.iter().find(|(c,_)| *c == code).map(|(_,name)| name.to_string()).unwrap_or_else(||code.into())
 }
@@ -38,6 +39,7 @@ pub fn in_scope(source: &SourceText, scope: &str) -> bool {
     scope == "All pages" || source.locations.iter().any(|loc| loc.starts_with(&format!("{scope} /")))
 }
 
+#[cfg(test)]
 fn select_language(p: &mut Project, mode: &str, code: &str) {
     let mut selected = crate::localization::selected_languages(p);
     match mode {
@@ -82,6 +84,7 @@ pub fn review_project() -> Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::studio::*;
     use crate::gate::audit::ui_test::{click, frame};
 
     #[test]

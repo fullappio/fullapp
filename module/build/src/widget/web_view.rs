@@ -57,7 +57,7 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());

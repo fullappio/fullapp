@@ -386,7 +386,7 @@ mod tests {
                 _ => None,
             }
         }
-        let mut switch = |app: &mut FlowApp, label: &str| {
+        let switch = |app: &mut FlowApp, label: &str| {
             let output = crate::gate::audit::ui_test::frame(&ctx, app, size, vec![]);
             let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
             crate::gate::audit::ui_test::click_at(&ctx, app, size, egui::pos2(1475.0, y));
@@ -872,7 +872,7 @@ mod tests {
                 _ => None,
             }
         }
-        let mut click = |app: &mut FlowApp, label: &str| {
+        let click = |app: &mut FlowApp, label: &str| {
             let output = crate::gate::audit::ui_test::frame(&ctx, app, size, vec![]);
             let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
             crate::gate::audit::ui_test::click_at(&ctx, app, size, egui::pos2(1475.0, y));

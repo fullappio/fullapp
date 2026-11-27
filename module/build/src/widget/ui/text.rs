@@ -1,14 +1,8 @@
-use crate::core::model::{Node, TextAlignment, TextOverflowMode, VarType};
-use super::panel::{Cell, Editor, Row};
+use crate::core::model::{Node, TextAlignment, TextOverflowMode};
+use super::panel::{Editor, Row};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Text, panel: &PANEL, sections: &[], build: Some(build) };
 
-pub(crate) const THEME_STYLE_ROW: Row = Row::Property("Theme Text Style", Editor::ThemeStyle);
-pub(crate) const FONT_FAMILY_ROW: Row = Row::Labeled("Font Family", "", Editor::FontFamily);
-pub(crate) const WEIGHT_STYLING_ROW: Row = Row::Columns([Cell::new("Font Weight", Editor::FontWeight), Cell::new("Styling", Editor::Styling)]);
-pub(crate) const SIZE_COLOR_ROW: Row = Row::Columns([Cell::bound("Font Size", "font_size", VarType::Double, Editor::FontSize), Cell::bound("Text Color", "color", VarType::Color, Editor::Color("color", "tc", "Primary Text"))]);
-pub(crate) const SPACING_ROW: Row = Row::Columns([Cell::bound("Line Height", "line_height", VarType::Double, Editor::Number("lineHeight", "line-height")), Cell::bound("Letter Spacing", "letter_spacing", VarType::Double, Editor::Number("letterSpacing", "letter-spacing"))]);
-pub(crate) const OVERFLOW_ROW: Row = Row::Labeled("Text Overflow Replacement", "How overflowing text should be handled.\n\n- Clip: Clip the overflowing text to fit its container.\n- Ellipsis: Use an ellipsis (…) to indicate that the text has overflowed.\n- Fade: Fade the overflowing text to transparent.\n- Visible: Render overflowing text outside of its container.", Editor::Overflow);
 static PANEL: [Row; 3] = [
     Row::Editor(Editor::Custom(crate::editor::property::text_panel::properties)),
     Row::Editor(Editor::Custom(crate::editor::property::text_panel::gradient)),

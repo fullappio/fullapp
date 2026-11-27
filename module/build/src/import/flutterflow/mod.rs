@@ -2651,10 +2651,6 @@ fn nav_bar(project: &mut Project, files: &BTreeMap<String, String>, page_ids: &H
     }
 }
 
-fn first_text(n: &Node) -> Option<String> {
-    first_text_node(n).map(|t| t.props.text().clone())
-}
-
 fn first_text_node(n: &Node) -> Option<&Node> {
     if n.kind == Kind::Text && !n.props.text().is_empty() { return Some(n); }
     n.children.iter().find_map(first_text_node)

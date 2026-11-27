@@ -1,7 +1,7 @@
 use crate::studio::{ACCENT, MUTED, TEXT};
 use crate::core::bindings::{Choice, Input};
 use crate::core::model::{AnimTrigger, Animation, Effect, VarType};
-use egui::{vec2, Align2, Color32, FontId, Rect, RichText, Sense, Ui};
+use egui::{vec2, Align2, Color32, FontId, Rect, Sense, Ui};
 use crate::editor::canvas::CanvasView;
 use crate::editor::Editor;
 use crate::editor::preview::PreviewState;

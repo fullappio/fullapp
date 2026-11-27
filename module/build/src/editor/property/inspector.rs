@@ -1,7 +1,6 @@
 use crate::{studio::*, core::{bindings::{Binding, Choice, Input, Source}, model::*}};
 use egui::{RichText, Ui};
 use crate::core::project_setting as setting;
-use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use crate::editor::canvas::CanvasView;
 use crate::editor::Editor;
@@ -1129,16 +1128,6 @@ pub(crate) const SEMANTIC_PROPERTIES: &[(&str, u8)] = &[
 ];
 pub(crate) const SEMANTIC_ROLES: &[&str] = &["None", "Main", "Navigation", "Region", "Complementary", "Content Info", "Form", "Dialog", "Alert Dialog", "Alert", "Status", "List", "Tab Panel", "Loading Spinner"];
 
-fn docs_title(ui: &mut Ui, glyph: Option<char>, title: &str) -> egui::Rect {
-    let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::hover());
-    let x = if let Some(g) = glyph {
-        ui.painter().text(row.left_center() + egui::vec2(7.0, 0.0), egui::Align2::CENTER_CENTER, g.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), crate::studio::TEXT);
-        row.left() + 22.0
-    } else { row.left() };
-    ui.painter().text(egui::pos2(x, row.center().y), egui::Align2::LEFT_CENTER, title, egui::FontId::new(13.5, crate::render::bold_family()), crate::studio::TEXT);
-    row
-}
-
 fn docs_label(ui: &mut Ui, row: egui::Rect, text: &str, info: Option<&str>, owner: u64, key: &'static str, ty: VarType, bindings: &mut crate::core::bindings::Bindings, choices: &[Choice]) {
     let t = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
     let mut x = t.right() + 6.0;
@@ -1149,10 +1138,6 @@ fn docs_label(ui: &mut Ui, row: egui::Rect, text: &str, info: Option<&str>, owne
         x += 20.0;
     }
     crate::core::bindings::variable_button_at(ui, egui::Rect::from_min_size(egui::pos2(x - 2.0, row.center().y - 11.0), egui::vec2(20.0, 22.0)), text, owner, key, ty, bindings, choices);
-}
-
-fn docs_field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::Response {
-    ui.add_sized([width, 31.0], egui::TextEdit::singleline(value).hint_text(hint).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(10, 0)))
 }
 
 pub(crate) fn semantic_key(name: &str) -> String { format!("sem_{}", name.trim().to_lowercase().replace(' ', "_")) }

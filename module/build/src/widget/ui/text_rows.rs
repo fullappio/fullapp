@@ -38,7 +38,7 @@ pub fn draw(ui: &mut Ui, x: f32, w: f32, t: f32, node: u64, salt: u64, p: &mut W
     } else {
         tp::font_weight(ui, Rect::from_min_size(pos2(x, fw), vec2(w, FIELD)), id, p, theme);
     }
-    let mut var_label = |ui: &mut Ui, x: f32, top: f32, name: &'static str, key: Option<&'static str>, ty: VarType, bindings: &mut Bindings| {
+    let var_label = |ui: &mut Ui, x: f32, top: f32, name: &'static str, key: Option<&'static str>, ty: VarType, bindings: &mut Bindings| {
         let l = tp::label(ui, x, top, name);
         if let Some(key) = key { tp::variable(ui, l, name, node, key, ty, bindings, choices); }
     };

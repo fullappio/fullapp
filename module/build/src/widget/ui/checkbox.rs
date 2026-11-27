@@ -36,14 +36,6 @@ fn panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     });
 }
 static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, "Checkbox Initial Value", &[(0, 0, "Checked Color", "activeColor", "color"), (0, 1, "Unchecked Color", "borderColor", "check_border"), (1, 0, "Check Color", "checkColor", "check_color")], true, true, toggle::CHECK_DISABLE)))];
-fn check_radius(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let before = check_corners(ctx.props);
-    let mut radius = Some(before);
-    crate::editor::property::corner_radius_editor_bound(ui, ("check-radius", id), &mut radius, Some((id, &mut *ctx.bindings, ctx.choices)));
-    let after = radius.unwrap_or([0.0; 4]);
-    if after != before { set_check_corners(ctx.props, after); }
-}
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::forms as f;
     let d = f::Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();

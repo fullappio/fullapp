@@ -70,7 +70,7 @@ pub const IMPORT: &str = "import '/custom_code/widgets/index.dart' as custom_wid
 
 pub const MISSING: &str = "const SizedBox.shrink(), // Missing custom widget definition";
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     let project = g.project;
     let file = crate::editor::code::custom::find(project, "Widgets", p.custom_name()).filter(|f| !f.exclude)?;
@@ -142,7 +142,7 @@ pub fn callback_arguments(source: &str, name: &str) -> Vec<String> {
         .filter(|a| !a.is_empty()).collect()
 }
 
-pub fn enforced_size(g: &Gen, n: &Node) -> Option<String> {
+pub(crate) fn enforced_size(g: &Gen, n: &Node) -> Option<String> {
     if n.kind != Kind::CustomWidget || !n.props.enforce_custom_widget_dimensions() {
         return None;
     }

@@ -129,7 +129,7 @@ pub(crate) fn header(p: &WidgetProps) -> (WidgetProps, [f32; 4]) {
     (h, if pad.len() == 4 { [pad[0], pad[1], pad[2], pad[3]] } else { [0.0; 4] })
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

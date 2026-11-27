@@ -424,7 +424,7 @@ impl Reader<'_> {
                 };
                 let g = group(name);
                 let mut rows: Vec<(&str, String)> = vec![];
-                let mut colour_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str| if let Some(c) = colour(&g, path) { rows.push((key, crate::editor::property::widget_specs::encode_color(&c))); };
+                let colour_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str| if let Some(c) = colour(&g, path) { rows.push((key, crate::editor::property::widget_specs::encode_color(&c))); };
                 let flag_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str| if let Some(b) = flag(&g, path) { rows.push((key, b.to_string())); };
                 let num_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str| if let Some(x) = num(&g, path) { rows.push((key, x.to_string())); };
                 let word_row = |rows: &mut Vec<(&str, String)>, key: &'static str, path: &str, prefix: &str| if let Some(t) = text_of(&g, path) { rows.push((key, words(t.trim_start_matches(prefix)))); };

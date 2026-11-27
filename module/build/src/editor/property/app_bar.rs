@@ -5,7 +5,6 @@ use crate::core::bindings::{Bindings, Choice};
 use crate::core::model::*;
 use crate::editor::property::{color_chip, matches_query, section, toggle};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
-use serde::{Deserialize, Serialize};
 use crate::editor::Editor;
 
 pub use crate::core::model::page_options::AppBarOptions as Options;

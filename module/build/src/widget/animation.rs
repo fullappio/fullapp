@@ -203,7 +203,7 @@ fn constructor(p: &WidgetProps, kind: Kind) -> &'static str {
     if matches!(crate::editor::property::widget_specs::text(p, kind, "source").as_str(), "Asset" | "Uploaded file") { "asset" } else { "network" }
 }
 
-pub fn lottie_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn lottie_code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
@@ -236,7 +236,7 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
         .arg("builder", format!("(animation, onLoaded) => {}", c.flat()))
 }
 
-pub fn rive_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn rive_code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

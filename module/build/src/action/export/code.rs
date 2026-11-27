@@ -210,7 +210,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
     v
 }
 
-pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) -> Option<Vec<String>> {
+pub(crate) fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) -> Option<Vec<String>> {
     if !KINDS.contains(&c.kind.as_str()) {
         return None;
     }

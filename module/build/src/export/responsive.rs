@@ -1,6 +1,5 @@
 use crate::core::model::*;
 use egui::{RichText, Ui};
-use serde::{Deserialize, Serialize};
 
 pub use crate::core::model::responsive::*;
 

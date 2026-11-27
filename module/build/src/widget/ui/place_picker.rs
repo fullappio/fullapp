@@ -141,7 +141,6 @@ pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render
 }
 #[cfg(test)]
 mod tests {
-    use crate::widget::place_picker::*;
     use crate::core::model::{Kind, Node, Project};
     use serde_json::{json, Value};
 

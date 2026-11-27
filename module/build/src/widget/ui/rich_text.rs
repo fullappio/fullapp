@@ -2,7 +2,7 @@ use crate::studio::{LUCIDE_TRASH, MUTED, TEXT as TEXT_COLOR};
 use crate::export::codegen::app_text_selection;
 use crate::core::model::{Kind, Node, TextAlignment, VarType};
 use crate::editor::property::section;
-use egui::{Color32, RichText, Ui, vec2};
+use egui::{Color32, Ui, vec2};
 use super::panel::{Editor, PanelCtx, Row, Section};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::RichText, panel: &PANEL, sections: &[], build: Some(build) };
@@ -27,10 +27,6 @@ fn rich_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 static SPAN_PANEL: [Row; 0] = [];
 static SPAN_SECTIONS: [Section; 0] = [];
-const SPAN_DELETE_RED: Color32 = Color32::from_rgb(0xFF, 0x59, 0x63);
-fn material_text(glyph: char, size: f32) -> RichText {
-    RichText::new(glyph.to_string()).family(egui::FontFamily::Name("material".into())).size(size)
-}
 const ADD_ORANGE: Color32 = Color32::from_rgb(0xEE, 0x8B, 0x5A);
 const TRASH_RED: Color32 = Color32::from_rgb(0xEE, 0x64, 0x5A);
 pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {

@@ -1,5 +1,3 @@
-use crate::editor::property::inspector::Fresh;
-use crate::action::ActionTitle;
 use crate::core::model::*;
 use crate::editor::preview::PreviewKind;
 use crate::editor::canvas::screen::DEVICES;
@@ -730,7 +728,7 @@ impl FlowApp {
             if let Some(error) = crate::editor::data::sources::source_error(source, &p.custom_code) { v.push((2, format!("{}: {error}", source.name), None)); }
         }
         let vars: HashSet<&str> = p.app_state.iter().map(|v| v.name.as_str()).collect();
-        let mut check_actions = |acts: &[Action], page: u64, node: u64, v: &mut Vec<(u8, String, Option<(u64, u64)>)>| {
+        let check_actions = |acts: &[Action], page: u64, node: u64, v: &mut Vec<(u8, String, Option<(u64, u64)>)>| {
             let mut all = vec![];
             crate::action::walk(acts, &mut |a| all.push(a));
             for a in all {
@@ -1989,7 +1987,7 @@ impl FlowApp {
         self.home_ai.creation.as_ref().is_some_and(|creation| creation.visible)
     }
 
-    pub fn after_input(&mut self, ctx: &egui::Context) {
+    pub fn after_input(&mut self, _ctx: &egui::Context) {
         crate::localization::set_running_language(self.preview.running.as_ref().and_then(|pv| pv.language.clone()));
         let imported = crate::ai::builder::apply_pending(&mut self.local, &mut self.ai, &mut self.code_check, &mut self.editor);
         if let Some(creation) = &mut self.home_ai.creation { creation.imported |= imported; }

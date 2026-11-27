@@ -46,7 +46,7 @@ static PROPS: [PropSpec; 3] = [
     super::container::BORDER_RADIUS,
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let c = Call::new("Card")
         .arg("clipBehavior", "Clip.antiAliasWithSaveLayer")

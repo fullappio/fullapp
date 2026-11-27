@@ -1,7 +1,6 @@
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
-use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use crate::editor::Editor;
 

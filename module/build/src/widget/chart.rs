@@ -432,7 +432,7 @@ fn bound_list(g: &Gen, p: &WidgetProps, key: &str) -> Option<String> {
     Some(if numbers { list } else { format!("(({list}) as List? ?? const []).map((e) => num.tryParse(e.toString()) ?? 0).toList()") })
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

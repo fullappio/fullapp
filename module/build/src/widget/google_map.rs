@@ -267,7 +267,7 @@ fn markers_code(project: &Project, p: &WidgetProps) -> String {
     }
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

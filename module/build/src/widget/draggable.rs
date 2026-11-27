@@ -49,7 +49,7 @@ static PROPS: [PropSpec; 4] = [
         "the third child follows the pointer instead of the first (the first while there is no third); null: false"),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

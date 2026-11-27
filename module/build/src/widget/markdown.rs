@@ -84,13 +84,13 @@ static HTML_PROPS: [PropSpec; 1] = [
 
 const MARKDOWN_SHEET: &str = "MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))";
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", p.text())).arg("selectable", crate::core::bindings::dart_value(g.project, p, "selectable").unwrap_or_else(|| p.form().selectable.to_string()))
         .arg("styleSheet", MARKDOWN_SHEET)
 }
 
-pub fn html_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn html_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     Call::new("HtmlWidget").one_line().inline(g.bound_text(p, "text", p.text()))
 }

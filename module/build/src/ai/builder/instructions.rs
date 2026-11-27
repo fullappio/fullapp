@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use crate::run::localrun::LocalRun;
 
+#[cfg(test)]
 pub fn write_agent_files(dir: &Path, names: &crate::export::codegen::Names, project_name: &str) -> Vec<String> {
     write_agent_files_for(dir, names, project_name, None)
 }

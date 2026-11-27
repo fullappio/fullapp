@@ -65,7 +65,7 @@ static PROPS: [PropSpec; 11] = [
     toggle::PLATFORM_TYPE,
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let value = if p.bindings.contains_key("value") { format!("((_values['{}'] as num?)?.toDouble() ?? {})", n.id, g.number(p, "value", p.value())) } else { value::double(g, n) };

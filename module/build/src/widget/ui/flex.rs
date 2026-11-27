@@ -1,89 +1,13 @@
-use crate::studio::MUTED;
-use crate::core::model::{CrossAxis, Kind, MainAxis, Node, ScrollPhysics, VarType};
-use crate::editor::property::{seg_bar, toggle};
-use egui::{RichText, Ui};
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use crate::core::model::{CrossAxis, Kind, MainAxis, Node};
+use super::panel::{Editor, Row};
 
 pub(crate) static ROW: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Row, panel: &ROW_PANEL, sections: &[], build: Some(build) };
 pub(crate) static COLUMN: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Column, panel: &COLUMN_PANEL, sections: &[], build: Some(build) };
 pub(crate) static FLEX: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Flex, panel: &FLEX_PANEL, sections: &[], build: Some(build) };
 
-const ITEMS_SPACING: Row = Row::Property("Items Spacing", Editor::Number("spacing", "items-spacing"));
-const APPLY_TO_ENDS: Row = Row::Switch("applyToStartEnd", "Apply to Start & End", "");
-pub(crate) const ENDS: Row = Row::When(|p| !p.list_view().apply_to_start_end, &[Row::Columns([
-    Cell::bound("Start Spacing", "start_spacing", VarType::Double, Editor::OptionalBox("startSpacing", "start-spacing")),
-    Cell::bound("End Spacing", "end_spacing", VarType::Double, Editor::OptionalBox("endSpacing", "end-spacing")),
-])]);
 static ROW_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::editor::property::column_props::panel))];
 static COLUMN_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::editor::property::column_props::panel))];
 static FLEX_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::flex_panel::panel))];
-fn horizontal(ctx: &PanelCtx) -> bool {
-    ctx.kind == Kind::Row || (ctx.kind == Kind::Flex && ctx.props.flex_horizontal())
-}
-fn main_axis_size(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let min = ctx.field("mainAxisSize").is_some_and(|i| i.value == "min");
-    let spec = &mut ctx.props.spec;
-    crate::core::bindings::row_keyed(ui, "Main Axis Size", id, "main_axis_size", VarType::String, ctx.bindings, ctx.choices, |ui| {
-        if let Some(i) = seg_bar(ui, ("main-axis-size", id), &[('\u{e43b}', "Use minimum amount of size on the main axis."), ('\u{e1c6}', "Use maximum amount of size on the main axis. Expands to fill available space.")], if min { 0 } else { 1 }) {
-            spec.insert("mainAxisSize".into(), if i == 0 { "min" } else { "max" }.into());
-        }
-    });
-    ui.add_space(12.0);
-}
-fn main_axis_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let main_glyphs = if horizontal(ctx) { ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e03c}', '\u{e275}', '\u{e276}'] } else { ['\u{e279}', '\u{e277}', '\u{e278}', '\u{e27e}', '\u{e27a}', '\u{e27b}'] };
-    let main_values = [MainAxis::Start, MainAxis::Center, MainAxis::End, MainAxis::SpaceEvenly, MainAxis::SpaceAround, MainAxis::SpaceBetween];
-    let main_tips = ["Start. Place child elements as close to the beginning as possible.", "Center. Place child elements as close to the middle as possible.", "End. Place child elements as close to the end as possible.", "Space Evenly. Evenly space child elements.", "Space Around. Place the free space evenly between the child elements with some extra space at the beginning and end.", "Space Between. Place the free space evenly between the child elements."];
-    let p = &mut *ctx.props;
-    crate::core::bindings::row_keyed(ui, "Main Axis Alignment", id, "main_axis", VarType::String, ctx.bindings, ctx.choices, |ui| {
-        let options: Vec<(char, &str)> = main_glyphs.iter().copied().zip(main_tips.iter().copied()).collect();
-        let at = main_values.iter().position(|m| *m == p.main_axis()).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, ("main-axis", id), &options, at) { *p.main_axis_mut() = main_values[i]; }
-    });
-    ui.add_space(12.0);
-}
-fn cross_axis_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let horizontal = horizontal(ctx);
-    let cross_glyphs = if horizontal { ['\u{e279}', '\u{e277}', '\u{e278}', '\u{e27c}'] } else { ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e27d}'] };
-    let cross_values = [CrossAxis::Start, CrossAxis::Center, CrossAxis::End, CrossAxis::Stretch];
-    let stretch_tip = if horizontal { "Stretch. Makes children fill the cross axis (vertically)." } else { "Stretch. Makes children fill the cross axis (horizontally)." };
-    let cross_tips = ["Start. Place children elements as close to the beginning as possible.", "Center. Place children elements as close to the middle as possible.", "End. Place children elements as close to the end as possible.", stretch_tip];
-    let p = &mut *ctx.props;
-    crate::core::bindings::row_keyed(ui, "Cross Axis Alignment", id, "cross_axis", VarType::String, ctx.bindings, ctx.choices, |ui| {
-        let options: Vec<(char, &str)> = cross_glyphs.iter().copied().zip(cross_tips.iter().copied()).collect();
-        let at = cross_values.iter().position(|c| *c == p.cross_axis()).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, ("cross-axis", id), &options, at) { *p.cross_axis_mut() = cross_values[i]; }
-    });
-    ui.add_space(12.0);
-}
-fn scrolling(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id) = (ctx.kind, ctx.id);
-    let horizontal = horizontal(ctx);
-    let what = match k { Kind::Row => "row", Kind::Column => "column", _ => "flex widget" };
-    let crashes_when_scrolled = ctx.children.iter().any(|c| c.props.flex > 0 || c.kind == Kind::Spacer);
-    let sc = ctx.props.scroll_mut();
-    ui.label(RichText::new("Scrollable").color(MUTED).size(12.5));
-    if let Some(i) = seg_bar(ui, ("scrollable", id), &[('\u{e175}', "Do not allow scrolling."), (if horizontal { '\u{e1c6}' } else { '\u{e1c7}' }, "Allow scrolling.")], if sc.scrollable { 1 } else { 0 }) {
-        if i == 1 && crashes_when_scrolled { ctx.undone = true; } else { sc.scrollable = i == 1; }
-    }
-    ui.add_space(12.0);
-    if sc.scrollable {
-        if k == Kind::Column {
-            crate::core::bindings::row(ui, "Primary", k, id, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut sc.primary).on_hover_text("When this is true, the scroll view remains scrollable regardless of its content size and is used for default scroll actions, such as responding to key events or scrolling to the top on iOS."); });
-        }
-        crate::core::bindings::row(ui, "Scroll Physics", k, id, ctx.bindings, ctx.choices, |ui| {
-            egui::ComboBox::from_id_salt(("scroll-physics", id)).selected_text(sc.physics.label()).show_ui(ui, |ui| {
-                for physics in ScrollPhysics::ALL {
-                    ui.selectable_value(&mut sc.physics, physics, physics.label());
-                }
-            });
-        });
-        ui.label(RichText::new(format!("Controls how the {what} responds to user drag input.")).color(MUTED).size(11.0));
-    }
-}
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::compose;
     use crate::render::layout::geom::Axis;
@@ -150,7 +74,6 @@ pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render
 }
 #[cfg(test)]
 mod tests {
-    use crate::widget::flex::*;
     use crate::core::model::{CrossAxis, Kind, MainAxis, Node, Project, ScrollPhysics};
     use serde_json::json;
 

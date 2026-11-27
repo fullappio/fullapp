@@ -34,7 +34,6 @@ struct State {
     data: Mutex<Data>,
     file: PathBuf,
     files: PathBuf,
-    port: u16,
     subscribers: Mutex<Vec<Arc<Mutex<Subscriber>>>>,
     ids: AtomicU64,
 }
@@ -92,7 +91,7 @@ impl Server {
         }
         let listener = TcpListener::bind(("127.0.0.1", super::SUPABASE_PORT)).or_else(|_| TcpListener::bind(("127.0.0.1", 0))).map_err(|e| format!("The local Supabase couldn't listen: {e}"))?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-        let state = Arc::new(State { data: Mutex::new(data), file, files: dir.join(format!("{slug}-files")), port, subscribers: Mutex::new(vec![]), ids: AtomicU64::new(epoch() % 100_000) });
+        let state = Arc::new(State { data: Mutex::new(data), file, files: dir.join(format!("{slug}-files")), subscribers: Mutex::new(vec![]), ids: AtomicU64::new(epoch() % 100_000) });
         state.save();
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();

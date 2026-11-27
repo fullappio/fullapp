@@ -172,7 +172,7 @@ pub fn packages(p: &crate::core::model::Project) -> Vec<(&'static str, &'static 
     v
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     if p.selectable() && !crate::export::codegen::app_text_selection(g.project) {
         let mut plain = n.clone();

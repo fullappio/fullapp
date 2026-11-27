@@ -83,7 +83,7 @@ static PROPS: [PropSpec; 4] = [
         "the flip's duration in milliseconds (whole); null: 400").with_ff("flippableCard.animationDurationMillisValue"),
 ];
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

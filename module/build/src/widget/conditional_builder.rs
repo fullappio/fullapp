@@ -90,7 +90,7 @@ fn condition_dart(project: &crate::core::model::Project, name: &str) -> String {
     binding.dart(project)
 }
 
-pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+pub(crate) fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let conditions = conditions(&n.props);
     let else_index = else_branch(conditions.len(), n.children.len());
     let branches = g.block(ind + 1, |g, at| {

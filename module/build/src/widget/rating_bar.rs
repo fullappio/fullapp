@@ -68,7 +68,7 @@ static PROPS: [PropSpec; 9] = [
         }, ff: None, dart: None },
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let glyph = if p.icon().is_empty() { "Icons.star_rounded".to_string() } else { icon(p.icon()) };

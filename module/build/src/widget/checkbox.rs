@@ -148,7 +148,7 @@ pub(crate) fn density(f: &crate::core::model::FormExtras) -> &'static str {
     match f.density.as_str() { "Standard" => "VisualDensity.standard", "Platform" => "VisualDensity.adaptivePlatformDensity", _ => "VisualDensity.compact" }
 }
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let (head, body) = toggle::on_changed(g, n);
@@ -174,7 +174,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("materialTapTargetSize", "MaterialTapTargetSize.shrinkWrap")
 }
 
-pub fn tile_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn tile_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     list_tile::code(g, n, "CheckboxListTile", |c| {

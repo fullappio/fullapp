@@ -97,7 +97,7 @@ pub fn time(p: &crate::core::model::WidgetProps) -> &str {
     p.spec.get("time").map_or(DEFAULT_TIME, String::as_str)
 }
 
-pub fn chat_page_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn chat_page_code(g: &Gen, n: &Node) -> Call {
     chat_code(g, n, false)
 }
 
@@ -131,7 +131,7 @@ fn time_code(g: &Gen, p: &crate::core::model::WidgetProps) -> String {
     }
 }
 
-pub fn preview_code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn preview_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let initial = match crate::core::bindings::dart_value(g.project, p, "text") {
         Some(v) => Call::new("Text").inline(format!("({v}).toString().characters.take(1).toString()")),

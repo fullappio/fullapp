@@ -78,7 +78,7 @@ static PROPS: [PropSpec; 9] = [
         "the text under a 1D code (the panel shows it on and greyed for a 2D code); null: true").with_ff("barcode.showTextValue"),
 ];
 
-pub fn code(g: &Gen, n: &Node) -> Call {
+pub(crate) fn code(g: &Gen, n: &Node) -> Call {
     use crate::editor::property::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;

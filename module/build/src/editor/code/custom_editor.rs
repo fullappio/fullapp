@@ -468,9 +468,7 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
             }
         }
     } else if draft.file.category == "Functions" && draft.file != saved && draft.tab == 0 {
-        let before = draft.file.source.clone();
         crate::editor::code::custom::managed_function(&crate::export::codegen::Names::STANDARD, &mut draft.file);
-        if draft.file.source == before { }
     }
     ui.data_mut(|d| d.insert_temp(id, draft));
 }

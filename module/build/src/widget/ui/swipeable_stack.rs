@@ -28,7 +28,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut scale = ws::num(p, k, "scale");
     if s.double(ui, right, HALF, Some("scale"), "scale", &mut scale) { p.spec.insert("scale".into(), scale.to_string()); }
     s.ink += 63.0;
-    let mut optional = |ui: &mut Ui, s: &mut Strip, x: f32, key: &'static str, p: &mut crate::core::model::WidgetProps| {
+    let optional = |ui: &mut Ui, s: &mut Strip, x: f32, key: &'static str, p: &mut crate::core::model::WidgetProps| {
         let mut v = ws::opt(p, k, key);
         if s.optional(ui, x, HALF, Some(key), key, "", &mut v) {
             match v { Some(v) => { p.spec.insert(key.into(), v.to_string()); } None => { p.spec.remove(key); } }
