@@ -12,18 +12,24 @@ pub(crate) static BUILD: ModuleInfo = ModuleInfo {
     label: "Build",
     icon: "construction_outlined",
     shortcut: Key::Num1,
+    mcp_tools: Some(crate::mcp::TOOLS),
+    cli_commands: crate::cli::build::COMMANDS,
 };
 static DESIGN: ModuleInfo = ModuleInfo {
     id: ModuleId::Design,
     label: "Design",
     icon: "palette_outlined",
     shortcut: Key::Num2,
+    mcp_tools: Some(fullapp_design::MCP_TOOLS),
+    cli_commands: &[],
 };
 static SCREEN: ModuleInfo = ModuleInfo {
     id: ModuleId::Screen,
     label: "Screen",
     icon: "screenshot_outlined",
     shortcut: Key::Num3,
+    mcp_tools: None,
+    cli_commands: fullapp_screens::CLI_COMMANDS,
 };
 
 pub(crate) struct Registration {
@@ -45,6 +51,12 @@ const REGISTRY: [Registration; 3] = [
         factory: Some(fullapp_screens::module),
     },
 ];
+
+static REGISTERED: [&ModuleInfo; 3] = [&BUILD, &DESIGN, &SCREEN];
+
+pub(crate) fn registered() -> impl Iterator<Item = &'static ModuleInfo> {
+    REGISTERED.into_iter()
+}
 
 struct Slot {
     registration: Registration,

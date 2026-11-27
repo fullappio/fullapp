@@ -178,7 +178,7 @@ pub(crate) fn opacity_fixture() -> crate::model::Project {
     project
 }
 
-pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let tabs = [LeftTab::Pages, LeftTab::Palette, LeftTab::Search, LeftTab::Components,
         LeftTab::Storyboard, LeftTab::TestMode, LeftTab::DataTypes, LeftTab::AppState, LeftTab::Media,
@@ -299,30 +299,29 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         ("Settings-03-filled".into(),LeftTab::Settings,Some(3)),
         ("Settings-03-tab1-filled".into(),LeftTab::Settings,Some(3)),
     ]);
-    if std::env::args().any(|a|a=="--project-setup-only") {
+    if args.has("--project-setup-only") {
         cases.retain(|(_,_,s)|s.is_some_and(|i| matches!(i,4|6|8|9|10|25)));
     }
-    if std::env::args().any(|a|a=="--settings-completion-only") {
+    if args.has("--settings-completion-only") {
         cases.retain(|(_,_,s)|s.is_some_and(|s|s<4));
     }
-    let settings_only = std::env::args().any(|a| a == "--settings-only");
+    let settings_only = args.has("--settings-only");
     if settings_only {
         cases.retain(|(_, _, section)| section.is_some());
         let bottoms: Vec<_> = cases.iter().map(|(n, t, s)| (format!("{n}-bottom"), *t, *s)).collect();
         cases.extend(bottoms);
     }
-    if std::env::args().any(|a| a == "--panel-parity-only") {
+    if args.has("--panel-parity-only") {
         cases = crate::panel_parity::cases().into_iter().map(|(name, tab)| (name.to_string(), tab, None)).collect();
     }
-    if let Some(filter) = std::env::args().collect::<Vec<_>>().windows(2)
-        .find(|a| a[0] == "--audit-filter").map(|a| a[1].clone()) {
+    if let Some(filter) = args.value("--audit-filter") {
         cases.retain(|(name, _, _)| name.contains(&filter));
     }
-    if std::env::args().any(|a|a=="--translations-only") {
+    if args.has("--translations-only") {
         let index = crate::settings::SECTIONS.iter().position(|s|s.name=="Languages").unwrap();
         cases = ["Languages-empty", "Languages-overview", "Languages-page", "Languages-permissions", "Languages-preset", "Languages-picker", "Languages-translate"].iter().map(|name| (name.to_string(), LeftTab::Settings, Some(index))).collect();
     }
-    if std::env::args().any(|a| a == "--setup-pages-only") {
+    if args.has("--setup-pages-only") {
         cases.clear();
         for (section, names) in [
             ("Platforms", vec!["Platforms-top", "Platforms-bottom"]),
@@ -333,7 +332,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             cases.extend(names.into_iter().map(|name| (name.to_string(), LeftTab::Settings, Some(index))));
         }
     }
-    if std::env::args().any(|a| a == "--deployment-pages-only") {
+    if args.has("--deployment-pages-only") {
         cases.clear();
         for (section, names) in [
             ("Dev Environments", vec!["Deploy-Env-empty", "Deploy-Env-values", "Deploy-Env-dialog"]),
@@ -347,7 +346,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             cases.extend(names.into_iter().map(|name| (name.to_string(), LeftTab::Settings, Some(index))));
         }
     }
-    if std::env::args().any(|a| a == "--general-pages-only") {
+    if args.has("--general-pages-only") {
         cases.clear();
         for (section, names) in [
             (0, vec!["General-Details-top", "General-Details-bottom"]),
@@ -358,7 +357,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             cases.extend(names.into_iter().map(|name| (name.to_string(), LeftTab::Settings, Some(section))));
         }
     }
-    if std::env::args().any(|a| a == "--integration-pages-only") {
+    if args.has("--integration-pages-only") {
         cases.clear();
         for (section, names) in [
             ("Firebase", vec!["Integration-Firebase", "Integration-Firebase-short-id", "Integration-Firebase-create", "Integration-Firebase-bottom"]),
@@ -373,7 +372,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             cases.extend(names.into_iter().map(|name| (name.to_string(), LeftTab::Settings, Some(index))));
         }
     }
-    if std::env::args().any(|a| a == "--provider-pages-only") {
+    if args.has("--provider-pages-only") {
         cases.clear();
         for name in crate::provider_pages::NAMES {
             let index = crate::settings::SECTIONS.iter().position(|s| s.name == name).unwrap();
@@ -386,7 +385,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             cases.push((format!("Provider-{name}-{state}"), LeftTab::Settings, Some(index)));
         }
     }
-    if std::env::args().any(|arg| arg == "--left-pages-only") {
+    if args.has("--left-pages-only") {
         cases = [
             ("Storyboard", LeftTab::Storyboard), ("Storyboard-unconnected", LeftTab::Storyboard),
             ("TestMode", LeftTab::TestMode), ("AppState", LeftTab::AppState), ("Constants", LeftTab::AppState),
@@ -402,7 +401,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             ("Theme-Typography", LeftTab::Theme), ("Theme-Widgets", LeftTab::Theme),
         ].into_iter().map(|(name, tab)| (name.into(), tab, None)).collect();
     }
-    if std::env::args().any(|arg| arg == "--sidebar-reference-only") {
+    if args.has("--sidebar-reference-only") {
         cases = [
             ("TestMode", LeftTab::TestMode), ("TestMode-error", LeftTab::TestMode),
             ("Firestore", LeftTab::Firestore), ("Firestore-filled", LeftTab::Firestore),
@@ -419,7 +418,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         ].into_iter().map(|(name, tab)| (name.into(), tab, None)).collect();
     }
     let mut records = vec![];
-    if std::env::args().any(|arg| arg == "--builder-panels-only") {
+    if args.has("--builder-panels-only") {
         cases = [("Palette", LeftTab::Palette), ("Palette-list", LeftTab::Palette),
             ("Components", LeftTab::Components), ("Pages", LeftTab::Pages),
             ("Pages-filtered", LeftTab::Pages), ("Pages-components", LeftTab::Pages),
@@ -428,50 +427,49 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             ("Search-no-matches", LeftTab::Search), ("Search-filtered-no-matches", LeftTab::Search)]
             .into_iter().map(|(name, tab)| (name.into(), tab, None)).collect();
     }
-    if std::env::args().any(|arg| arg == "--widget-editor-only") {
+    if args.has("--widget-editor-only") {
         cases = [("Editor-Selected", LeftTab::Pages), ("Editor-Bound", LeftTab::Pages),
             ("Editor-Tree-Locked", LeftTab::Pages), ("Editor-Tree-Search", LeftTab::Pages),
             ("Editor-Variables", LeftTab::Pages), ("Editor-Palette", LeftTab::Palette),
             ("Editor-Palette-ConditionalBuilder", LeftTab::Palette)]
             .into_iter().map(|(name, tab)| (name.into(), tab, None)).collect();
     }
-    if std::env::args().any(|arg| arg == "--variable-sources-only") {
+    if args.has("--variable-sources-only") {
         cases = ["All", "Double", "Responsive", "Conditional", "Inline", "Random", "Function", "Remote", "Sample", "SampleImage", "Focus"]
             .into_iter().map(|name| (format!("Editor-Variables-{name}"), LeftTab::Pages, None)).collect();
     }
-    if std::env::args().any(|arg|arg=="--object-inspector-only") {
+    if args.has("--object-inspector-only") {
         cases = ["Properties", "Additional", "Actions-TextField", "Actions-Checkbox", "Backend-Empty", "Backend-Collection",
             "Backend-Collection-bottom", "Backend-Document", "Backend-API", "Backend-Supabase", "Backend-SQLite", "Backend-Algolia", "Backend-Cache-bottom",
             "Dynamic", "Dynamic-Configured", "Animations-Fade", "Animations-Fade-bottom", "Animations-Move", "Animations-Scale", "Animations-Shake", "Animations-Tint", "Animations-Flip", "Animations-Blur", "Animations-Quint", "Backend-Pagination", "Documentation", "Page-State", "Component-State", "Component-Parameters", "Component-Instance"]
             .into_iter().map(|name|(format!("Object-{name}"),LeftTab::Pages,None)).collect();
     }
-    if std::env::args().any(|arg|arg=="--scaffold-only") {
+    if args.has("--scaffold-only") {
         cases = ["Scaffold-Properties", "Scaffold-Properties-Enabled", "Scaffold-Properties-Search", "Scaffold-Safe-Area", "Scaffold-Edge-to-Edge", "Scaffold-Independent-Edges", "Scaffold-Independent-Off"]
             .into_iter().map(|name|(name.to_string(),LeftTab::Pages,None)).collect();
     }
-    if std::env::args().any(|arg|arg=="--opacity-only") {
+    if args.has("--opacity-only") {
         cases = ["Opacity-Page", "Opacity-Half", "Opacity-Zero", "Opacity-Widget", "Opacity-Search"]
             .into_iter().map(|name|(name.to_string(),LeftTab::Pages,None)).collect();
     }
-    if std::env::args().any(|arg| arg == "--page-overview-only") {
+    if args.has("--page-overview-only") {
         cases = ["Pages", "Pages-Overview", "Pages-Overview-Filtered", "Pages-Overview-Empty",
             "Pages-Overview-Dark", "Pages-Overview-Long-Names"]
             .into_iter().map(|name| (name.into(), LeftTab::Pages, None)).collect();
     }
-    if std::env::args().any(|arg| arg == "--canvas-controls-only") {
+    if args.has("--canvas-controls-only") {
         cases = ["Canvas-Controls", "Canvas-Frame-Off", "Canvas-Status-Off", "Canvas-Keyboard-IOS",
             "Canvas-Keyboard-Dark", "Canvas-Keyboard-Android", "Canvas-Keyboard-iPad-Portrait", "Canvas-Keyboard-iPad-Landscape"]
             .into_iter().map(|name| (name.into(), LeftTab::Pages, None)).collect();
     }
-    let requested_size = std::env::args().collect::<Vec<_>>().windows(2)
-        .find(|args| args[0] == "--audit-size")
-        .and_then(|args| args[1].split_once('x').and_then(|(width, height)|
+    let requested_size = args.value("--audit-size")
+        .and_then(|size| size.split_once('x').and_then(|(width, height)|
             Some((width.parse::<u32>().ok()?, height.parse::<u32>().ok()?))));
     let sizes = requested_size.map(|size| vec![size]).unwrap_or_else(|| vec![(1100, 700), (1600, 1000)]);
     for (w, h) in sizes {
         for (name, tab, section) in &cases {
             let ctx = Context::default();
-            let mut app = FlowApp::new_with_context(&ctx, Some(dir.join("unused.png")), false);
+            let mut app = FlowApp::new_with_args(&ctx, Some(dir.join("unused.png")), false, args);
             app.screenshot = None;
             app.left = *tab;
             if name.starts_with("Canvas-") {
@@ -814,7 +812,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     app.schema.settings_tabs.insert(section.name.into(), tab);
                 }
                 if name.ends_with("-enabled") { app.project.settings.insert(section.fields[0].key.into(), "true".into()); }
-                if std::env::args().any(|a|a=="--project-setup-only") {
+                if args.has("--project-setup-only") {
                     app.project.settings.insert("supabase.enabled".into(),"true".into());
                     app.project.settings.insert("supabase.url".into(),"https://your-project.supabase.co".into());
                     app.project.settings.insert("supabase.schema".into(),"public".into());

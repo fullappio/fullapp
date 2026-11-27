@@ -506,10 +506,10 @@ pub fn may_download() -> bool {
 
 /// `fullapp --marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]`: every template's
 /// media fetched into the cache.
-pub fn cli(args: &[String]) -> Result<(), String> {
+pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     let root = PathBuf::from(args.first().ok_or("--marketplace-assets <marketplace-local> [--workers N] [--refresh] [--retry-dead]")?);
-    let workers = args.iter().position(|a| a == "--workers").and_then(|i| args.get(i + 1)).and_then(|n| n.parse().ok()).unwrap_or(16);
-    let how = Fetch { attempts: 3, workers, refresh: args.iter().any(|a| a == "--refresh"), retry_dead: args.iter().any(|a| a == "--retry-dead") };
+    let workers = args.parsed("--workers").unwrap_or(16);
+    let how = Fetch { attempts: 3, workers, refresh: args.has("--refresh"), retry_dead: args.has("--retry-dead") };
     let cache = cache_dir(&root).unwrap_or_else(|| root.join("template-assets"));
     let sources = super::Sources::of(&root)?;
     let mut wanted: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();

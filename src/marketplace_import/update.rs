@@ -885,15 +885,14 @@ pub fn update(root: &Path, how: &Options, progress: &Progress) -> Result<Report,
 /// `fullapp --marketplace-update [<marketplace-local>] [--workers N] [--rate R] [--refresh] [--no-media] [--json <file>]`:
 /// the folder (else the Templates page's, else `<data>/marketplace-local`) brought up to date; true when every check
 /// passed.
-pub fn cli(args: &[String], default_root: Option<PathBuf>) -> Result<bool, String> {
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1));
+pub fn cli(args: &crate::cli::Args, default_root: Option<PathBuf>) -> Result<bool, String> {
     let root = args.first().filter(|a| !a.starts_with("--")).map(PathBuf::from).or(default_root)
         .unwrap_or_else(|| crate::brand::data_dir().join("marketplace-local"));
-    let mut how = Options { refresh: args.iter().any(|a| a == "--refresh"), media: !args.iter().any(|a| a == "--no-media"), ..Default::default() };
-    if let Some(n) = value("--workers") {
+    let mut how = Options { refresh: args.has("--refresh"), media: !args.has("--no-media"), ..Default::default() };
+    if let Some(n) = args.value("--workers") {
         how.workers = n.parse().map_err(|_| format!("--workers {n}: a number"))?;
     }
-    if let Some(r) = value("--rate") {
+    if let Some(r) = args.value("--rate") {
         how.rate = r.parse().map_err(|_| format!("--rate {r}: requests a second"))?;
     }
     println!("Updating {} from {SITE}", root.display());
@@ -922,7 +921,7 @@ pub fn cli(args: &[String], default_root: Option<PathBuf>) -> Result<bool, Strin
     for problem in &result.problems {
         println!("problem: {problem}");
     }
-    if let Some(path) = value("--json") {
+    if let Some(path) = args.value("--json") {
         std::fs::copy(root.join("update-report.json"), path).map_err(|e| format!("{path}: {e}"))?;
     }
     println!("report: {}", root.join("update-report.json").display());

@@ -124,13 +124,12 @@ pub fn measure_project(source: &Source) -> (Option<crate::model::Project>, Entry
     (Some(project), e)
 }
 
-pub fn run(args: &[String]) -> Result<(), String> {
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let dir = value("--marketplace-bench").ok_or("--marketplace-bench <marketplace-local | folder of zips>")?;
-    let only: Vec<String> = value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
-    let verbose = args.iter().any(|a| a == "--verbose");
+pub fn run(args: &crate::cli::Args) -> Result<(), String> {
+    let dir = args.value("--marketplace-bench").ok_or("--marketplace-bench <marketplace-local | folder of zips>")?;
+    let only: Vec<String> = args.value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+    let verbose = args.has("--verbose");
     let paths: Vec<Source> = Source::all(Path::new(&dir))?.into_iter().filter(|s| only.is_empty() || only.contains(&s.id())).collect();
-    let export = value("--export").map(std::path::PathBuf::from);
+    let export = args.value("--export").map(std::path::PathBuf::from);
     let entries: Vec<Entry> = paths.iter().map(|p| {
         // A panic in one import is that archive's failure, not the bench's.
         let (project, mut entry) = std::panic::catch_unwind(|| measure_project(p)).unwrap_or_else(|_| (None, Entry { id: p.id(), failed: Some("the import panicked".into()), ..Default::default() }));
@@ -189,7 +188,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     rows.sort_by(|a, b| b.1.cmp(&a.1));
     println!("\nactions read, by kind:");
     for (k, n) in rows { println!("  {n:6}  {k}"); }
-    if let Some(out) = value("--json") {
+    if let Some(out) = args.value("--json") {
         std::fs::write(&out, serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?).map_err(|e| format!("{out}: {e}"))?;
     }
     Ok(())

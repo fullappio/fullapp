@@ -34,6 +34,7 @@ impl eframe::Storage for PreferenceStorage {
 }
 
 struct Session {
+    args: crate::cli::Args,
     ctx: Context,
     app: FlowApp,
     original: crate::model::Project,
@@ -49,9 +50,14 @@ struct Session {
 }
 
 impl Session {
+    #[cfg(test)]
     fn new(dir: &Path) -> Self {
+        Self::with_args(dir, &crate::cli::Args::default())
+    }
+
+    fn with_args(dir: &Path, args: &crate::cli::Args) -> Self {
         let ctx = Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let mut app = FlowApp::new_with_args(&ctx, Some("unused.png".into()), false, args);
         app.screenshot = None;
         app.left = LeftTab::Pages;
         while app.project.pages.len() < 23 {
@@ -79,7 +85,7 @@ impl Session {
         let mut storage = PreferenceStorage::load(dir.join("preferences.json"));
         app.modules.load_preferences(&storage);
         app.sync_palette_view(&mut storage);
-        Self { ctx, app, original, textures: HashMap::new(), output: None,
+        Self { args: args.clone(), ctx, app, original, textures: HashMap::new(), output: None,
             size: [1600, 1000], frame: 0, png: vec![], trace: vec![], storage, actions: vec![], icon_checks: vec![] }
     }
 
@@ -710,7 +716,7 @@ impl Session {
                 eframe::App::save(&mut self.app, &mut self.storage);
                 self.storage = PreferenceStorage::load(self.storage.path.clone());
                 let path = self.app.path.clone();
-                let mut fresh = FlowApp::new_with_context(&self.ctx, Some("unused.png".into()), false);
+                let mut fresh = FlowApp::new_with_args(&self.ctx, Some("unused.png".into()), false, &self.args);
                 fresh.screenshot = None;
                 fresh.open_project(self.original.clone(), path);
                 fresh.left = LeftTab::Palette;
@@ -1178,11 +1184,11 @@ fn respond(mut stream: TcpStream, status: &str, content_type: &str, body: &[u8])
     }
 }
 
-pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     crate::brand::use_audit_data_dir(dir.join("fullapp-data"));
     fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
-    let mut session = Session::new(dir);
+    let mut session = Session::with_args(dir, args);
     session.capture(dir)?;
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     println!("http://127.0.0.1:{}", listener.local_addr()?.port());

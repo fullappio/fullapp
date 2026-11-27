@@ -62,12 +62,12 @@ pub fn first_file_difference(ours: &BTreeMap<String, String>, theirs: &BTreeMap<
     theirs.keys().find(|p| !ours.contains_key(*p)).map(|p| format!("{p}: only in the archive"))
 }
 
-pub fn cli(args: &[String]) -> Result<(), String> {
+pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     let (Some(root), Some(dir)) = (args.first(), args.get(1)) else {
         return Err("--marketplace-parity <marketplace-local> <folder of archives> [--only <id>,…]".into());
     };
     let root = Path::new(root);
-    let only: Vec<String> = args.iter().position(|a| a == "--only").and_then(|i| args.get(i + 1)).map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+    let only: Vec<String> = args.list("--only");
     let sources = Sources::of(root)?;
     let cache = super::assets::cache_dir(root).filter(|c| c.join("index.json").is_file());
     let (mut same, mut different) = (0, 0);

@@ -872,14 +872,13 @@ fn widget_states(ty: &str, kinds: &std::collections::HashMap<&'static str, Kind>
 
 // ---------------------------------------------------------------- the report
 
-pub fn run(args: &[String]) -> Result<(), String> {
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let dir = value("--conformity").ok_or("--conformity <marketplace-local | folder of zips>")?;
-    let only: Vec<String> = value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
-    let ui = !args.iter().any(|a| a == "--no-ui");
-    let limit: usize = value("--limit").and_then(|l| l.parse().ok()).unwrap_or(usize::MAX);
+pub fn run(args: &crate::cli::Args) -> Result<(), String> {
+    let dir = args.value("--conformity").ok_or("--conformity <marketplace-local | folder of zips>")?;
+    let only: Vec<String> = args.value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+    let ui = !args.has("--no-ui");
+    let limit: usize = args.value("--limit").and_then(|l| l.parse().ok()).unwrap_or(usize::MAX);
     // The editor drawn for each measure holds a template's pictures: a few at a time (12 ran this machine out of memory).
-    let jobs_n: usize = value("--jobs").and_then(|j| j.parse().ok())
+    let jobs_n: usize = args.value("--jobs").and_then(|j| j.parse().ok())
         .unwrap_or_else(|| (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4) / 3).clamp(1, 6));
     let paths: Vec<Source> = Source::all(Path::new(&dir))?.into_iter().filter(|s| only.is_empty() || only.contains(&s.id())).collect();
     crate::model::ids_from(ID_FLOOR);
@@ -986,8 +985,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut missing: Vec<&Row> = rows.iter().filter(|r| r.read == State::Yes && r.export == State::No).collect();
     missing.sort_by(|a, b| b.occurrences.cmp(&a.occurrences));
     for r in missing.iter().take(60) { println!("  {:6} {:4}  {} {} — {}", r.occurrences, r.templates, r.family, r.name, r.note); }
-    if let Some(out) = value("--markdown") { std::fs::write(&out, md).map_err(|e| format!("{out}: {e}"))?; }
-    if let Some(out) = value("--json") {
+    if let Some(out) = args.value("--markdown") { std::fs::write(&out, md).map_err(|e| format!("{out}: {e}"))?; }
+    if let Some(out) = args.value("--json") {
         std::fs::write(&out, serde_json::to_string_pretty(&rows).map_err(|e| e.to_string())?).map_err(|e| format!("{out}: {e}"))?;
     }
     println!("\n{} rows in {:.0} s", rows.len(), began.elapsed().as_secs_f32());

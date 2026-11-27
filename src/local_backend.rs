@@ -547,9 +547,9 @@ fn template_project(template: &str) -> Result<(crate::model::Project, crate::ff_
     crate::dashboard::local_marketplace::import(&root, template)
 }
 
-pub fn cli(args: &[String]) -> Result<(), String> {
+pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     let mut say = |line: String| println!("{line}");
-    match args.first().map(String::as_str).unwrap_or("status") {
+    match args.first().unwrap_or("status") {
         "install" => {
             tools::install(true, &mut say)?;
         }

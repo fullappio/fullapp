@@ -180,23 +180,22 @@ fn kind(p: &Problem) -> String {
     format!("{}: {message}", p.code)
 }
 
-pub fn run(args: &[String]) -> Result<bool, String> {
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let dir = value("--marketplace-compile").ok_or("--marketplace-compile <marketplace-local | folder of zips>")?;
-    let only: Vec<String> = value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+pub fn run(args: &crate::cli::Args) -> Result<bool, String> {
+    let dir = args.value("--marketplace-compile").ok_or("--marketplace-compile <marketplace-local | folder of zips>")?;
+    let only: Vec<String> = args.value("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     let paths: Vec<crate::marketplace_bench::Source> = crate::marketplace_bench::Source::all(Path::new(&dir))?.into_iter()
         .filter(|s| only.is_empty() || only.contains(&s.id())).collect();
-    let sdk = value("--flutter-sdk").map(PathBuf::from)
+    let sdk = args.value("--flutter-sdk").map(PathBuf::from)
         .or_else(|| crate::localrun::detect_sdks("").first().map(|s| s.path.clone()))
         .ok_or("Flutter SDK not found: install Flutter or give it with --flutter-sdk <folder>")?;
     let dart = sdk.join("bin/cache/dart-sdk/bin/dart");
     let dart = if dart.is_file() { dart } else { sdk.join("bin/dart") };
-    let jobs: usize = value("--jobs").and_then(|j| j.parse().ok())
+    let jobs: usize = args.value("--jobs").and_then(|j| j.parse().ok())
         .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).saturating_sub(2).max(1));
-    let work = value("--work").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("fullapp-marketplace-compile"));
+    let work = args.value("--work").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("fullapp-marketplace-compile"));
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     // Which templates also build their web app: all, one in n, or those named.
-    let web_arg = value("--build-web");
+    let web_arg = args.value("--build-web");
     let builds = |i: usize, id: &str| match web_arg.as_deref() {
         None => false,
         Some("all") => true,
@@ -215,7 +214,7 @@ pub fn run(args: &[String]) -> Result<bool, String> {
     let setup = Setup {
         dart: dart.to_string_lossy().to_string(),
         flutter: sdk.join("bin/flutter").to_string_lossy().to_string(),
-        sdk, work, skeleton, keep: args.iter().any(|a| a == "--keep"),
+        sdk, work, skeleton, keep: args.has("--keep"),
     };
     println!("{} templates, {jobs} at a time, in {}", paths.len(), setup.work.display());
     let next = AtomicUsize::new(0);
@@ -254,7 +253,7 @@ pub fn run(args: &[String]) -> Result<bool, String> {
     for o in results.iter().filter(|o| o.failed.is_some()) { println!("  failed {} {}: {}", o.id, o.name, o.failed.as_deref().unwrap_or_default()); }
     println!("\n{} templates in {:.0} s: {clean} compile, {with_errors} with Dart errors ({errors} errors), {failed} failed before the analysis; web: {built} built, {web_failed} failed",
         results.len(), began.elapsed().as_secs_f32());
-    if let Some(out) = value("--json") {
+    if let Some(out) = args.value("--json") {
         std::fs::write(&out, serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?).map_err(|e| format!("{out}: {e}"))?;
     }
     Ok(clean == results.len())

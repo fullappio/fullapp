@@ -649,14 +649,14 @@ fn short(v: &J) -> String {
 }
 
 /// `fullapp --marketplace-schema learn|check <marketplace-local> [--out <folder>]`.
-pub fn cli(args: &[String]) -> Result<(), String> {
+pub fn cli(args: &crate::cli::Args) -> Result<(), String> {
     let (Some(action), Some(root)) = (args.first(), args.get(1)) else {
         return Err("--marketplace-schema learn|check <marketplace-local> [--out <folder>]".into());
     };
     let root = FsPath::new(root);
-    match action.as_str() {
+    match action {
         "learn" => {
-            let out = args.iter().position(|a| a == "--out").and_then(|i| args.get(i + 1)).map(std::path::PathBuf::from)
+            let out = args.path("--out")
                 .unwrap_or_else(|| FsPath::new(env!("CARGO_MANIFEST_DIR")).join("src/marketplace_import"));
             let (schema, tags, stats) = learn(root)?;
             std::fs::write(out.join("schema.json"), &schema).map_err(|e| e.to_string())?;
@@ -667,7 +667,7 @@ pub fn cli(args: &[String]) -> Result<(), String> {
             println!("→ {}", out.display());
         }
         "check" => {
-            let schema = match args.iter().position(|a| a == "--schema").and_then(|i| args.get(i + 1)) {
+            let schema = match args.value("--schema") {
                 Some(file) => Schema::read(&std::fs::read_to_string(file).map_err(|e| e.to_string())?)?,
                 None => Schema::read(include_str!("schema.json"))?,
             };
