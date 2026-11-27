@@ -133,7 +133,7 @@ fn heading(ui: &mut Ui, v: &mut View, x: f32, cy: f32, title: &str) -> bool {
 }
 
 fn icon_button(ui: &mut Ui, center: egui::Pos2, g: char, color: Color32, id: impl std::hash::Hash, tip: &str) -> egui::Response {
-    let look = k::IconLook { color, hover_color: color, pointer: false, ..k::IconLook::SETTINGS };
+    let look = k::IconLook { color: color.into(), hover_color: color.into(), pointer: false, ..k::IconLook::SETTINGS };
     let id = ui.id().with(("icon", id));
     let response = k::icon_box(ui, center, g, id, look, false);
     k::hover_tip(ui, &response, tip);

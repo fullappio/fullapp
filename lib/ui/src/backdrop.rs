@@ -48,7 +48,7 @@ pub fn show(ctx: &Context, id: Id) -> bool {
             Backdrop::Ready { texture, .. } => {
                 ui.painter().image(texture.id(), screen, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
             }
-            Backdrop::Veil => { ui.painter().rect_filled(screen, 0, Color32::from_rgba_unmultiplied(0x15, 0x18, 0x1A, 225)); }
+            Backdrop::Veil => { ui.painter().rect_filled(screen, 0, fullapp_theme::color(ui, fullapp_theme::Role::Veil)); }
             Backdrop::Asked { .. } => { ctx.request_repaint(); }
         }
     });

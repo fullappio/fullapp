@@ -10,6 +10,11 @@ const COMMANDS: &[Command] = &[Command {
     run: mcp_server,
 }];
 
+const WINDOW_OPTIONS: &[(&str, &str)] = &[
+    ("--language <en|fr>", "The interface's language for this run (the Preferences keep theirs)"),
+    ("--preferences [appearance|language|agents|studios]", "Opens the Preferences window at that section"),
+];
+
 fn mcp_server(args: &Args) -> i32 {
     crate::mcp::serve(std::path::Path::new(args.value("--mcp-server").unwrap_or_default()));
     0
@@ -47,7 +52,7 @@ pub fn help() -> String {
         out.push_str(&format!("  {}\n      {}\n", command.synopsis(), command.help));
     }
     out.push_str("\nWindow\n");
-    for (option, help) in fullapp_build::cli::WINDOW_OPTIONS {
+    for (option, help) in fullapp_build::cli::WINDOW_OPTIONS.iter().chain(WINDOW_OPTIONS) {
         out.push_str(&format!("  {option}\n      {help}\n"));
     }
     out.push_str("\n  --help, -h\n      This list.\n");
@@ -66,7 +71,7 @@ mod tests {
                 assert!(text.contains(&command.synopsis()), "{}", command.name);
             }
         }
-        for option in ["--export <folder>", "--mcp-server <folder>", "--marketplace-schema", "screens export", "--screenshot <file.png>"] {
+        for option in ["--export <folder>", "--mcp-server <folder>", "--marketplace-schema", "screens export", "--screenshot <file.png>", "--language <en|fr>"] {
             assert!(text.contains(option), "{option}");
         }
     }

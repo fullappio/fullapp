@@ -164,7 +164,7 @@ pub fn frame(ui: &Ui, rect: Rect, focused: bool, border: Border, fill: Color32) 
 }
 
 fn close_button(ui: &mut Ui, center: egui::Pos2, id: Id) -> bool {
-    icon_box(ui, center, crate::studio::LUCIDE_X, id, IconLook { size: 24.0, radius: 6, glyph: 17.0, color: TEXT, ..IconLook::SETTINGS }, false).clicked()
+    icon_box(ui, center, crate::studio::LUCIDE_X, id, IconLook { size: 24.0, radius: 6, glyph: 17.0, color: TEXT.into(), ..IconLook::SETTINGS }, false).clicked()
 }
 
 fn para(ui: &Ui, x: f32, top: f32, s: &str, size: f32, color: Color32, width: f32, line: f32) -> f32 {

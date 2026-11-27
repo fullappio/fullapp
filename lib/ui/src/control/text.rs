@@ -1,5 +1,6 @@
-use super::{icon, lucide, regular, semibold, tip_below, BODY, ERROR_TEXT, MUTED, NOTE, RULE, TEXT};
+use super::{icon, lucide, regular, semibold, tip_below, BODY, NOTE};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Pos2, Rect, RichText, Sense, Stroke, Ui};
+use fullapp_theme::{color, Role};
 use std::sync::Arc;
 
 pub fn row(ui: &mut Ui, h: f32) -> Rect {
@@ -52,7 +53,7 @@ pub fn paragraph(ui: &Ui, at: Pos2, s: &str, font: FontId, color: Color32, width
 }
 
 pub fn paragraph_height(ui: &Ui, s: &str, font: FontId, width: f32, line_height: f32) -> f32 {
-    let mut job = egui::text::LayoutJob::simple(s.to_string(), font, TEXT, width);
+    let mut job = egui::text::LayoutJob::simple(s.to_string(), font, color(ui, Role::FormText), width);
     for section in &mut job.sections { section.format.line_height = Some(line_height); }
     ui.fonts_mut(|f| f.layout_job(job)).size().y
 }
@@ -73,7 +74,7 @@ pub fn lines(ui: &Ui, width: f32, s: &str, size: f32) -> usize {
     ui.painter().layout_job(job).rows.len()
 }
 
-pub fn width(ui: &Ui, s: &str, font: FontId) -> f32 { ui.painter().layout_no_wrap(s.to_string(), font, TEXT).size().x }
+pub fn width(ui: &Ui, s: &str, font: FontId) -> f32 { ui.painter().layout_no_wrap(s.to_string(), font, color(ui, Role::FormText)).size().x }
 
 pub fn wrapped(ui: &Ui, s: &str, font: FontId, color: Color32, width: f32) -> Arc<egui::Galley> {
     ui.fonts_mut(|f| f.layout(s.to_string(), font, color, width))
@@ -128,15 +129,16 @@ fn full_with_job(full: &Arc<egui::Galley>, job: egui::text::LayoutJob) -> Arc<eg
 pub fn note(ui: &mut Ui, text: &str) { note_size(ui, text, 13.0) }
 
 pub fn note_size(ui: &mut Ui, text: &str, size: f32) {
-    ui.add(egui::Label::new(RichText::new(text).size(size).color(crate::chrome::MUTED)).wrap());
+    let muted = color(ui, Role::TextMuted);
+    ui.add(egui::Label::new(RichText::new(text).size(size).color(muted)).wrap());
 }
 
 pub fn rule_at(ui: &Ui, card: Rect, y: f32) {
-    ui.painter().with_clip_rect(card).hline(card.x_range(), y, Stroke::new(1.0, RULE));
+    ui.painter().with_clip_rect(card).hline(card.x_range(), y, Stroke::new(1.0, color(ui, Role::FormRule)));
 }
 
 pub fn field_message(ui: &Ui, field: Rect, dy: f32, s: &str) -> Rect {
-    text_at(ui, field.left() + 2.0, field.bottom() + dy, s, regular(NOTE), ERROR_TEXT)
+    text_at(ui, field.left() + 2.0, field.bottom() + dy, s, regular(NOTE), color(ui, Role::ErrorText))
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -152,27 +154,29 @@ impl CapsStyle {
 }
 
 pub fn caps(ui: &Ui, x: f32, cy: f32, s: &str, style: CapsStyle) {
+    let muted = color(ui, Role::FormTextMuted);
     let mut job = egui::text::LayoutJob::default();
-    job.append(s, 0.0, egui::TextFormat { font_id: semibold(style.size), color: MUTED, extra_letter_spacing: style.spacing, ..Default::default() });
+    job.append(s, 0.0, egui::TextFormat { font_id: semibold(style.size), color: muted, extra_letter_spacing: style.spacing, ..Default::default() });
     let galley = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(x, cy + style.dy - galley.size().y / 2.0), galley, MUTED);
+    ui.painter().galley(pos2(x, cy + style.dy - galley.size().y / 2.0), galley, muted);
 }
 
 pub fn label(ui: &Ui, x: f32, cy: f32, s: &str, required: bool) -> Rect {
-    let r = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, regular(BODY), MUTED);
+    let r = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, regular(BODY), color(ui, Role::FormTextMuted));
     if required {
-        let a = text(ui, pos2(r.right() + 5.0, cy), Align2::LEFT_CENTER, "*", regular(BODY), ERROR_TEXT);
+        let a = text(ui, pos2(r.right() + 5.0, cy), Align2::LEFT_CENTER, "*", regular(BODY), color(ui, Role::ErrorText));
         return r.union(a);
     }
     r
 }
 
 pub fn label_info(ui: &Ui, x: f32, cy: f32, s: &str, tooltip: Option<&str>) -> (Rect, Option<Rect>) {
-    let l = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, regular(BODY), MUTED);
+    let muted = color(ui, Role::FormTextMuted);
+    let l = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, regular(BODY), muted);
     let Some(t) = tooltip else { return (l, None) };
     let at = pos2(l.right() + 13.0, cy + 0.5);
     let r = Rect::from_center_size(at, vec2(14.0, 14.0));
-    text(ui, at, Align2::CENTER_CENTER, &icon::INFO.to_string(), lucide(12.5), MUTED);
+    text(ui, at, Align2::CENTER_CENTER, &icon::INFO.to_string(), lucide(12.5), muted);
     tip_below(ui, Id::new(("integration-info", s)), r, t);
     (l, Some(r))
 }

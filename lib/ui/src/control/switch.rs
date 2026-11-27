@@ -1,23 +1,24 @@
-use super::{glyph, icon, lucide, regular, row, text, text_at, tip, width, ACCENT, BODY, EDITOR_SWITCH_OFF, MUTED, SWITCH_OFF};
+use super::{glyph, icon, lucide, regular, row, text, text_at, tip, width, BODY};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Paint, Role};
 
 pub fn toggle(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let (rect, mut response) = ui.allocate_exact_size(vec2(30.0, 17.0), Sense::click());
     if response.clicked() { *on = !*on; response.mark_changed(); }
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *on, label));
-    let fill = if !ui.is_enabled() { EDITOR_SWITCH_OFF.gamma_multiply(0.6) } else if *on { crate::chrome::ACCENT } else { EDITOR_SWITCH_OFF };
+    let fill = if !ui.is_enabled() { Paint::Faded(Role::PanelSwitchOff, 0.6) } else if *on { Paint::Role(Role::Accent) } else { Paint::Role(Role::PanelSwitchOff) }.on(ui);
     ui.painter().rect_filled(rect, 8.5, fill);
     let x = if *on { rect.right() - 8.5 } else { rect.left() + 8.5 };
-    ui.painter().circle_filled(pos2(x, rect.center().y), 6.5, if ui.is_enabled() { Color32::WHITE } else { Color32::from_gray(170) });
+    ui.painter().circle_filled(pos2(x, rect.center().y), 6.5, color(ui, if ui.is_enabled() { Role::Knob } else { Role::SwitchKnobDisabled }));
     response
 }
 
 fn track(ui: &Ui, rect: Rect, on: bool, enabled: bool, half: f32) {
     let alpha = if enabled { 1.0 } else { 0.38 };
     let p = ui.painter();
-    p.rect_filled(rect, half, (if on { ACCENT } else { SWITCH_OFF }).gamma_multiply(alpha));
+    p.rect_filled(rect, half, color(ui, if on { Role::FormAccent } else { Role::FormSwitchOff }).gamma_multiply(alpha));
     let x = if on { rect.right() - half } else { rect.left() + half };
-    p.circle_filled(pos2(x, rect.center().y), half - 1.5, Color32::WHITE.gamma_multiply(alpha));
+    p.circle_filled(pos2(x, rect.center().y), half - 1.5, color(ui, Role::Knob).gamma_multiply(alpha));
 }
 
 pub fn switch(ui: &Ui, rect: Rect, on: bool) { track(ui, rect, on, true, 8.5) }
@@ -52,7 +53,8 @@ pub fn switch_at(ui: &mut Ui, x: f32, cy: f32, id: Id, value: bool) -> Option<bo
 }
 
 pub fn switch_toggle(ui: &mut Ui, x: f32, cy: f32, on: &mut bool, label: &str) -> (bool, Rect) {
-    let toggled = switch_row_gap(ui, x, cy, on, label, BODY, MUTED, 42.0);
+    let muted = color(ui, Role::FormTextMuted);
+    let toggled = switch_row_gap(ui, x, cy, on, label, BODY, muted, 42.0);
     (toggled, Rect::from_min_size(pos2(x + 42.0, cy - 8.0), vec2(width(ui, label, regular(BODY)), 16.0)))
 }
 
@@ -64,13 +66,13 @@ pub fn switch_label_with(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str,
     let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
     if state == SwitchState::Disabled {
         let p = ui.painter();
-        p.rect_filled(track, 8.5, if value { Color32::from_rgb(0x2A, 0x26, 0x77) } else { SWITCH_OFF });
+        p.rect_filled(track, 8.5, color(ui, if value { Role::SwitchOnLocked } else { Role::FormSwitchOff }));
         let kx = if value { track.right() - 8.5 } else { track.left() + 8.5 };
-        p.circle_filled(pos2(kx, cy), 7.0, Color32::from_rgb(0x80, 0x81, 0x83));
+        p.circle_filled(pos2(kx, cy), 7.0, color(ui, Role::SwitchKnobLocked));
     } else {
         switch(ui, track, value);
     }
-    let l = text(ui, pos2(x + gap, cy), Align2::LEFT_CENTER, label_text, regular(BODY), MUTED);
+    let l = text(ui, pos2(x + gap, cy), Align2::LEFT_CENTER, label_text, regular(BODY), color(ui, Role::FormTextMuted));
     let enabled = state == SwitchState::Enabled;
     let hit = track.union(l).expand2(vec2(2.0, 4.0));
     let resp = ui.interact(hit, id, if enabled { Sense::click() } else { Sense::hover() });
@@ -94,16 +96,16 @@ pub fn switch_row_at(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn checkbox(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, font: FontId, color: Color32, value: bool) -> (Rect, Option<bool>) {
+pub fn checkbox(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, font: FontId, ink: Color32, value: bool) -> (Rect, Option<bool>) {
     let b = Rect::from_center_size(pos2(x + 6.5, cy), vec2(13.0, 13.0));
     let p = ui.painter();
     if value {
-        p.rect_filled(b, 3, ACCENT);
-        p.text(b.center(), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(10.0), Color32::WHITE);
+        p.rect_filled(b, 3, color(ui, Role::FormAccent));
+        p.text(b.center(), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(10.0), color(ui, Role::AccentText));
     } else {
-        p.rect_stroke(b, 3, Stroke::new(1.0, MUTED), StrokeKind::Inside);
+        p.rect_stroke(b, 3, Stroke::new(1.0, color(ui, Role::FormTextMuted)), StrokeKind::Inside);
     }
-    let l = text(ui, pos2(b.right() + 6.5, cy), Align2::LEFT_CENTER, label_text, font, color);
+    let l = text(ui, pos2(b.right() + 6.5, cy), Align2::LEFT_CENTER, label_text, font, ink);
     let hit = b.union(l).expand(2.0);
     let resp = ui.interact(hit, id, Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -112,9 +114,9 @@ pub fn checkbox(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, font: Fo
 
 pub fn paint_checkbox(ui: &Ui, rect: Rect, on: bool) {
     if on {
-        ui.painter().rect_filled(rect, 3, ACCENT);
-        glyph(ui, rect.center(), icon::CHECK, 11.0, Color32::WHITE);
+        ui.painter().rect_filled(rect, 3, color(ui, Role::FormAccent));
+        glyph(ui, rect.center(), icon::CHECK, 11.0, color(ui, Role::AccentText));
     } else {
-        ui.painter().rect(rect, 3, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x4A, 0x50, 0x58)), StrokeKind::Inside);
+        ui.painter().rect(rect, 3, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::CheckboxEdge)), StrokeKind::Inside);
     }
 }

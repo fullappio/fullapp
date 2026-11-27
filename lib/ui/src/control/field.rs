@@ -1,5 +1,6 @@
-use super::{flutter_wrapped, icon, lucide, regular, text, ACCENT, BODY, ERROR, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
-use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use super::{flutter_wrapped, icon, lucide, regular, text, BODY};
+use egui::{pos2, vec2, Align2, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Paint, Role};
 
 pub const FIELD: f32 = 32.0;
 
@@ -12,27 +13,28 @@ impl From<bool> for Border {
 
 pub fn field_frame(ui: &Ui, rect: Rect, focused: bool, border: impl Into<Border>) {
     let p = ui.painter();
-    p.rect_filled(rect, 6, PANEL);
+    p.rect_filled(rect, 6, color(ui, Role::FormSurface));
     match (border.into(), focused) {
-        (Border::Error, _) => { p.rect_stroke(rect, 6, Stroke::new(1.0, ERROR), StrokeKind::Inside); }
+        (Border::Error, _) => { p.rect_stroke(rect, 6, Stroke::new(1.0, color(ui, Role::Error)), StrokeKind::Inside); }
         (_, true) => {
-            p.rect_stroke(rect, 6, Stroke::new(1.0, ACCENT), StrokeKind::Inside);
-            p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), StrokeKind::Inside);
+            p.rect_stroke(rect, 6, Stroke::new(1.0, color(ui, Role::FormAccent)), StrokeKind::Inside);
+            p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, Paint::Faded(Role::FormAccent, 0.45).on(ui)), StrokeKind::Inside);
         }
-        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
+        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside); }
     }
 }
 
 pub fn frame(ui: &Ui, rect: Rect, focused: bool, hover: bool) {
-    let fill = if hover && !focused { MENU_HIGHLIGHT } else { PANEL };
-    ui.painter().rect(rect, 6.0, fill, Stroke::new(1.0, if focused { ACCENT } else { FIELD_BORDER }), StrokeKind::Inside);
+    let fill = color(ui, if hover && !focused { Role::FormHover } else { Role::FormSurface });
+    ui.painter().rect(rect, 6.0, fill, Stroke::new(1.0, color(ui, if focused { Role::FormAccent } else { Role::FormFieldEdge })), StrokeKind::Inside);
 }
 
 pub fn line_edit(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: Option<&str>, margin: (i8, i8), password: bool) -> egui::Response {
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let mut te = egui::TextEdit::singleline(value).id(id).frame(false).margin(egui::Margin { left: margin.0, right: margin.1, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(TEXT).password(password);
-    if let Some(h) = hint { te = te.hint_text(egui::RichText::new(h).color(MUTED).font(regular(BODY))); }
+        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(ink).password(password);
+    if let Some(h) = hint { te = te.hint_text(egui::RichText::new(h).color(muted).font(regular(BODY))); }
     child.add_sized(rect.size(), te)
 }
 
@@ -62,7 +64,7 @@ pub fn edit_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow
     } else {
         egui::TextEdit::singleline(&mut text).margin(egui::Margin { left: inset, right: 10, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).return_key(None)
     };
-    let te = te.id(id).frame(false).font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new(hint).color(MUTED).font(regular(BODY)));
+    let te = te.id(id).frame(false).font(regular(BODY)).text_color(color(ui, Role::FormText)).hint_text(egui::RichText::new(hint).color(color(ui, Role::FormTextMuted)).font(regular(BODY)));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(rect.size(), te);
     let mut changed = false;
@@ -112,12 +114,13 @@ pub fn edit_draft_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str,
 }
 
 pub fn edit_height(ui: &Ui, s: &str, width: f32) -> f32 {
-    let h = ui.fonts_mut(|f| f.layout(s.to_string(), regular(BODY), TEXT, width - 20.0)).size().y;
+    let ink = color(ui, Role::FormText);
+    let h = ui.fonts_mut(|f| f.layout(s.to_string(), regular(BODY), ink, width - 20.0)).size().y;
     (h + 16.0).max(FIELD)
 }
 
 pub fn flutter_edit_height(ui: &Ui, s: &str, width: f32) -> f32 {
-    (flutter_wrapped(ui, s, regular(BODY), TEXT, width - 20.0).size().y + 16.0).max(FIELD)
+    (flutter_wrapped(ui, s, regular(BODY), color(ui, Role::FormText), width - 20.0).size().y + 16.0).max(FIELD)
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -131,7 +134,8 @@ pub fn field_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allo
     let mut value = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
     let focused_before = ui.memory(|m| m.has_focus(id));
     field_frame(ui, rect, focused_before, border);
-    if opts.filled { ui.painter().rect_filled(rect.shrink(1.0), 5, Color32::from_rgb(0x12, 0x14, 0x15)); }
+    if opts.filled { ui.painter().rect_filled(rect.shrink(1.0), 5, color(ui, Role::FieldFillDeep)); }
+    let (ink, muted, hover) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted), color(ui, Role::FormHover));
     let shown_id = id.with("shown");
     let mut shown = ui.ctx().data(|d| d.get_temp::<bool>(shown_id).unwrap_or(false));
     let mut right = rect.right();
@@ -141,11 +145,11 @@ pub fn field_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allo
         let r = Rect::from_center_size(at, vec2(20.0, 20.0));
         let resp = ui.interact(r, id.with("eye"), Sense::click());
         if resp.hovered() {
-            ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT);
+            ui.painter().rect_filled(r, 4, hover);
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         let g = if shown { icon::EYE_OFF } else { icon::EYE };
-        text(ui, at, Align2::CENTER_CENTER, &g.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
+        text(ui, at, Align2::CENTER_CENTER, &g.to_string(), lucide(12.5), if resp.hovered() { ink } else { muted });
         if resp.clicked() { shown = !shown; ui.ctx().data_mut(|d| d.insert_temp(shown_id, shown)); }
         right = rect.right() - 30.0;
     } else if opts.secret {
@@ -155,15 +159,15 @@ pub fn field_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allo
         let r = Rect::from_center_size(at, vec2(20.0, 20.0));
         let resp = ui.interact(r, id.with("clear"), Sense::click());
         if resp.hovered() {
-            ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT);
+            ui.painter().rect_filled(r, 4, hover);
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        text(ui, at, Align2::CENTER_CENTER, &icon::X.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
+        text(ui, at, Align2::CENTER_CENTER, &icon::X.to_string(), lucide(12.5), if resp.hovered() { ink } else { muted });
         if resp.clicked() { value.clear(); cleared = true; }
         right = rect.right() - 30.0;
     }
     let edit_rect = Rect::from_min_max(rect.min, pos2(right, rect.bottom()));
-    let mut flutter_layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| flutter_wrapped(ui, buf.as_str(), regular(BODY), TEXT, wrap);
+    let mut flutter_layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| flutter_wrapped(ui, buf.as_str(), regular(BODY), ink, wrap);
     let te = if opts.multiline {
         egui::TextEdit::multiline(&mut value).desired_rows(1).desired_width(edit_rect.width() - 14.0)
             .margin(egui::Margin { left: 10, right: 4, top: 8, bottom: 8 })
@@ -171,9 +175,9 @@ pub fn field_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allo
     } else {
         egui::TextEdit::singleline(&mut value).margin(egui::Margin { left: if opts.filled { 13 } else { 10 }, right: 4, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
     };
-    let te = te.id(id).frame(false).font(regular(BODY)).text_color(TEXT)
+    let te = te.id(id).frame(false).font(regular(BODY)).text_color(ink)
         .password(opts.secret && !shown)
-        .hint_text(egui::RichText::new(hint).color(MUTED).font(regular(BODY)))
+        .hint_text(egui::RichText::new(hint).color(muted).font(regular(BODY)))
         .return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(edit_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(edit_rect.size(), te);

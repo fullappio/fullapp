@@ -1,11 +1,11 @@
-use super::{PANEL, SWITCH_OFF};
 use egui::{Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Role};
 
 pub fn popup(ctx: &egui::Context, id: Id, rect: Rect, content: impl FnOnce(&mut Ui, Rect)) -> bool {
     let mut inside = false;
     egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.set_min_size(rect.size());
-        ui.painter().rect(rect, 8, PANEL, Stroke::new(1.0, SWITCH_OFF), StrokeKind::Inside);
+        ui.painter().rect(rect, 8, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormSwitchOff)), StrokeKind::Inside);
         ui.allocate_rect(rect, Sense::click());
         content(ui, rect);
     });
