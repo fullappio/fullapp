@@ -2,6 +2,16 @@
 
 Plan et portes de test : `PLAN_MIGRATION.md`. Messages de commit en français, sans aucune attribution à une IA.
 
+## Règles de travail
+
+- **Projet Rust.** Toute fonctionnalité du produit (import, conversion, export, téléchargement des médias…) s’écrit en
+  Rust dans FullApp. Python, Node ou Dart servent seulement aux analyses et manipulations ponctuelles, jamais dans le
+  chemin du produit.
+- **Tout d’un bloc, tests à la fin.** Écrire tout le code d’une mission d’un seul bloc, sans compilation, `cargo test`,
+  banc, compilation Flutter ni capture intermédiaires. À la fin seulement : une compilation, puis les tests complets et
+  les mesures ; corriger en bloc ce qui casse et revérifier une seule fois. Pas d’attentes ni de vérifications
+  périodiques toutes les quelques minutes.
+
 ## Skills de l’agent
 
 ### Suivi des tickets
