@@ -88,7 +88,7 @@ fn a_binding_problem_names_the_key_meant() {
     assert_eq!(super::binding_problem(Kind::ListTile, "title").unwrap(), "bindings: a ListTile has no binding 'title', it would do nothing; did you mean 'text'? (title is bound under 'text')");
     assert!(super::binding_problem(Kind::ListTile, "subtitle").unwrap().ends_with("did you mean 'label'? (subtitle is bound under 'label')"));
     assert!(super::binding_problem(Kind::Button, "fontSize").unwrap().ends_with("did you mean 'font_size'?"));
-    assert!(super::binding_problem(Kind::Stack, "zzz").unwrap().ends_with("a Stack binds only what every widget does: visible, width, height, flex, semantic_label, focus_order, exclude_focus, sem_… (semantics)"));
+    assert!(super::binding_problem(Kind::Stack, "zzz").unwrap().ends_with("a Stack binds clipBehavior, fit, and what every widget does: visible, width, height, flex, semantic_label, focus_order, exclude_focus, sem_… (semantics)"));
     for (kind, key) in [(Kind::ListTile, "text"), (Kind::ListTile, "radius_tl"), (Kind::Text, "visible"), (Kind::DropDown, "option_12"), (Kind::Image, "sem_is_image")] {
         assert_eq!(super::binding_problem(kind, key), None, "{kind:?}: {key}");
     }

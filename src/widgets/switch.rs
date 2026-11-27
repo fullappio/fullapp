@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_switch_props(p: &mut crate::model::WidgetProps) {
@@ -57,6 +58,7 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[("title", "\"\""), ("subtitle", "\"\"")],
 };
 
 fn new_switch_list_tile_props(p: &mut crate::model::WidgetProps) {

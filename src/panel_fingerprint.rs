@@ -493,7 +493,7 @@ mod tests {
 
     fn field_input(n: &mut Node, entries: &[(&str, VarType, &str)]) {
         for (key, ty, value) in entries {
-            n.inspector.widget_fields.insert((*key).into(), crate::bindings::Input::literal(*ty, *value));
+            crate::widgets::field::write(&mut n.props, key, crate::bindings::Input::literal(*ty, *value));
         }
     }
 
@@ -744,7 +744,7 @@ mod tests {
     }
 
     fn min_size(n: &mut Node) {
-        n.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+        crate::widgets::field::write(&mut n.props, "mainAxisSize", crate::bindings::Input::literal(VarType::String, "min"));
     }
 
     /// Children generated from a list (Generate Dynamic Children).
@@ -854,7 +854,7 @@ mod tests {
 
     /// An Additional Properties field of the list (Axis, Shrink Wrap, Primary, Reverse, Scroll Physics).
     fn list_field(n: &mut Node, key: &str, ty: VarType, value: &str) {
-        n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value));
+        crate::widgets::field::write(&mut n.props, key, crate::bindings::Input::literal(ty, value));
     }
 
     /// A list generated from a variable (one Text template), reorderable with `handle`.
@@ -1005,7 +1005,7 @@ mod tests {
         // page selected as in the original, 07-listview/05).
         click(&mut app, "Shrink Wrap");
         let n = app.project.pages[0].root.find(id).unwrap();
-        assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("true"));
+        assert_eq!(n.props.spec.get("shrinkWrap").map(String::as_str), Some("true"));
         assert_ne!(app.selected, Some(id));
     }
 
@@ -1022,7 +1022,7 @@ mod tests {
     fn bound_field(n: &mut Node, key: &str) {
         let mut input = crate::bindings::Input::literal(VarType::Boolean, "true");
         input.variable = Some(Box::new(serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": "Boolean" })).unwrap()));
-        n.inspector.widget_fields.insert(key.into(), input);
+        crate::widgets::field::write(&mut n.props, key, input);
     }
 
     /// The GridView panel before it moved to the registry (phase 4): new; horizontal; Cross Axis Count, the spacings,
@@ -1134,8 +1134,8 @@ mod tests {
             let n = app.project.pages[0].root.find(id).unwrap();
             if kind == Kind::GridView {
                 // Each click turns its switch over (08-gridview/05, 06).
-                assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("true"));
-                assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("false"));
+                assert_eq!(n.props.spec.get("shrinkWrap").map(String::as_str), Some("true"));
+                assert_eq!(n.props.spec.get("primary").map(String::as_str), Some("false"));
             } else {
                 assert_eq!(n.props.spec.get("shrink_wrap").map(String::as_str), Some("true"));
             }

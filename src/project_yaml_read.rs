@@ -165,7 +165,7 @@ impl Reader<'_> {
                 bindings.insert(key, b);
             }
             let Some(input) = v.get("inputValue") else { continue };
-            if registry.iter().any(|r| r == name) {
+            if registry.iter().any(|r| r == name) || crate::widgets::field::find(kind, name).is_some() {
                 props.insert(name.to_string(), decode_prop(kind, name, input, &self.theme));
             } else {
                 // A stored field: its name camelCased, or as it is when that would be a registry prop's (an empty

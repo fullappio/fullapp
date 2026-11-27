@@ -30,6 +30,7 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 pub static FILL: WidgetSpec = WidgetSpec {
@@ -57,6 +58,7 @@ pub static FILL: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_shader_fill_props(p: &mut crate::model::WidgetProps) {

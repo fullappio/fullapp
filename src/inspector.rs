@@ -809,8 +809,8 @@ pub fn widget_errors(project: &Project) -> Vec<(u64, u64, String)> {
 fn node_errors(project: &Project, node: &Node) -> Vec<String> {
     let mut errors = vec![];
     let name = node.display_name();
-    for (key,input) in &node.inspector.widget_fields {
-        let mut binding=Binding::new(Source::Sample,"Property");binding.args.insert(key.clone(),input.clone());
+    for (key,input) in crate::widgets::field::present(node) {
+        let mut binding=Binding::new(Source::Sample,"Property");binding.args.insert(key.to_string(),input);
         if let Some(error)=crate::variable_sources::validate(&binding){errors.push(format!("{name}: {error}"));}
     }
     errors.extend(additional_errors(node.kind,&node.inspector.additional_properties).into_iter().map(|error|format!("{name}: {error}")));
@@ -879,7 +879,6 @@ pub fn remap_references(node: &mut Node, ids: &std::collections::HashMap<u64,u64
         for b in node.props.bindings.values_mut(){binding(b,ids);}
         if let Some(dynamic)=node.inspector.dynamic.as_mut(){if let Some(b)=dynamic.value.as_mut(){binding(b,ids);}}
         for value in node.inspector.component_arguments.values_mut(){input(value,ids);}
-        for value in node.inspector.widget_fields.values_mut(){input(value,ids);}
         for animation in &mut node.animations {for value in animation.settings.values.values_mut(){input(value,ids);}}
         if let Some(query)=node.inspector.backend.as_mut(){
             for value in query.arguments.values_mut(){input(value,ids);}
@@ -1376,45 +1375,45 @@ pub fn additional_errors(kind: Kind, code: &str) -> Vec<String> {
         let name = name.trim();
         let controlled = ["key", "child", "children", "width", "height", "padding", "color", "decoration", "alignment", "style", "maxLines", "textAlign", "mainAxisAlignment", "crossAxisAlignment", "mainAxisSize", "fit", "crossAxisCount", "childAspectRatio", "elevation", "shape", "size"];
         if !valid_identifier(name) || !line.trim_end().ends_with(',') { errors.push(format!("Line {}: use one named argument per line, ending with a comma.", i + 1)); }
-        if controlled.contains(&name) || advanced_fields(kind).iter().any(|field|field.0==name) { errors.push(format!("{name} is managed by the properties panel.")); }
+        if controlled.contains(&name) || advanced_fields(kind).iter().any(|field|field.key==name) { errors.push(format!("{name} is managed by the properties panel.")); }
         if names.contains(&name) { errors.push(format!("{name} is set more than once.")); } names.push(name);
     }
     if !additional_supported(kind) && !code.trim().is_empty() { errors.push("This widget does not support additional Flutter properties.".into()); }
     errors
 }
 
-pub(crate) use crate::widgets::AdvancedField;
-pub fn advanced_fields(kind:Kind)->Vec<AdvancedField> {
-    crate::widgets::spec(kind).map_or(vec![], |s| s.advanced.to_vec())
+pub fn advanced_fields(kind:Kind)->Vec<crate::widgets::Field> {
+    crate::widgets::field::declared(kind).iter().filter(|f| f.exported()).copied().collect()
 }
 pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
     let fields=advanced_fields(node.kind);if fields.is_empty(){return;}
-    // The TextField draws its own (crate::widgets::text_field: its Additional Properties section).
     if node.kind==Kind::TextField { return; }
     crate::right::section(ui,q,"Additional Properties","keyboard input scroll axis overflow",|ui| {
-        for (key,label,ty,default,options,_) in fields {
-            // Auto Fill Hint is off until Autocomplete is on.
-            if key=="autofillHints" && !node.inspector.widget_fields.get("autocomplete").is_some_and(|i| i.value=="true") { ui.add_enabled_ui(false, |ui| select(ui,label,&mut String::new(),options)); continue; }
+        for f in fields {
+            let (key,label,ty,default,options)=(f.key,f.label,f.ty,f.default,f.options);
+            if key=="autofillHints" && !crate::widgets::field::of(node).get("autocomplete").is_some_and(|i| i.value=="true") { ui.add_enabled_ui(false, |ui| select(ui,label,&mut String::new(),options)); continue; }
             if ty==crate::model::VarType::Boolean && options.is_empty() {
-                let mut on = node.inspector.widget_fields.get(key).map(|i| i.value=="true").unwrap_or(default=="true");
+                let mut on = crate::widgets::field::of(node).get(key).map(|i| i.value=="true").unwrap_or(default=="true");
                 let before = on;
                 toggle(ui,label,&mut on);
-                if on!=before { node.inspector.widget_fields.insert(key.into(),Input::literal(crate::model::VarType::Boolean,if on {"true"} else {"false"})); }
+                if on!=before { crate::widgets::field::write(&mut node.props, key, Input::literal(crate::model::VarType::Boolean,if on {"true"} else {"false"})); }
                 continue;
             }
             ui.push_id(key,|ui| {
-                let mut input=node.inspector.widget_fields.get(key).cloned().unwrap_or_else(||Input::literal(ty,default));
+                let mut input=crate::widgets::field::of(node).get(key).unwrap_or_else(||Input::literal(ty,default));
                 let before=input.clone();
                 if !options.is_empty(){select(ui,label,&mut input.value,options);}else{input_ui(ui,label,&mut input,choices);}
-                if input!=before{node.inspector.widget_fields.insert(key.into(),input);}
+                if input!=before{crate::widgets::field::write(&mut node.props, key, input);}
             });
         }
     });
 }
 pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
     let mut code=code.to_string();let mut arguments=vec![];
-    for (key,_,_,_,options,prefix) in advanced_fields(node.kind) {
-        let Some(input)=node.inspector.widget_fields.get(key) else{continue};
+    for f in advanced_fields(node.kind) {
+        let (key,options,prefix)=(f.key,f.options,f.written);
+        let Some(input)=f.input(&node.props) else{continue};
+        let input=&input;
         // TextField's (crate::widgets::text_field).
         if prefix=="special" {
             // A special field set from a variable writes the variable (a TextField's Cursor Color ⚙).
@@ -2061,9 +2060,9 @@ mod tests {
         let mut item=Binding::new(Source::DynamicItem,"product.name");item.page=Some(products.id);item.ty=Some(VarType::String);
         products.children[0].props.bindings.insert("text".into(),item);project.pages[0].root.children.push(products);
         let mut input=Node::new(Kind::TextField);*input.props.label_mut()="Your name".into();
-        input.inspector.widget_fields.insert("keyboardType".into(),Input::literal(VarType::String,"emailAddress"));
-        input.inspector.widget_fields.insert("autofocus".into(),Input::literal(VarType::Boolean,"false"));
-        input.inspector.widget_fields.insert("maxLength".into(),Input::literal(VarType::Integer,"120"));
+        crate::widgets::field::write(&mut input.props, "keyboardType", Input::literal(VarType::String,"emailAddress"));
+        crate::widgets::field::write(&mut input.props, "autofocus", Input::literal(VarType::Boolean,"false"));
+        crate::widgets::field::write(&mut input.props, "maxLength", Input::literal(VarType::Integer,"120"));
         input.flows.push(ActionFlow{trigger:Trigger::OnSubmit,actions:vec![Action::ShowSnackBar{message:"Submitted".into(),millis:4000}]});
         project.pages[0].root.children.push(input);
         let mut component_binding=Binding::new(Source::ComponentParameter,"title");component_binding.page=Some(project.components[0].id);component_binding.ty=Some(VarType::String);

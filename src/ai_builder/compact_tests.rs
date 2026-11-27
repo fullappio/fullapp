@@ -254,8 +254,8 @@ fn list_views_with_their_props_read_back_the_same() {
     reorderable.props.list_view_mut().start_at_end = true;
     reorderable.props.list_view_mut().start_spacing = Some(4.5);
     reorderable.props.list_view_mut().end_spacing = Some(0.0);
-    reorderable.inspector.widget_fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, "horizontal"));
-    reorderable.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
+    crate::widgets::field::write(&mut reorderable.props, "scrollDirection", crate::bindings::Input::literal(VarType::String, "horizontal"));
+    crate::widgets::field::write(&mut reorderable.props, "shrinkWrap", crate::bindings::Input::literal(VarType::Boolean, "false"));
     reorderable.props.bindings.insert("spacing".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
     let mut component = Node::new(Kind::ListView);
     component.props.list_view_mut().show_empty = true;
@@ -296,9 +296,9 @@ fn grids_with_their_props_read_back_the_same() {
     *grid.props.aspect_mut() = 1.25;
     grid.props.list_view_mut().start_spacing = Some(16.0);
     grid.props.list_view_mut().end_spacing = Some(0.0);
-    grid.inspector.widget_fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, "horizontal"));
-    grid.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
-    grid.inspector.widget_fields.insert("physics".into(), crate::bindings::Input::literal(VarType::String, "BouncingScrollPhysics"));
+    crate::widgets::field::write(&mut grid.props, "scrollDirection", crate::bindings::Input::literal(VarType::String, "horizontal"));
+    crate::widgets::field::write(&mut grid.props, "shrinkWrap", crate::bindings::Input::literal(VarType::Boolean, "false"));
+    crate::widgets::field::write(&mut grid.props, "physics", crate::bindings::Input::literal(VarType::String, "BouncingScrollPhysics"));
     grid.children.push(Node::new(Kind::Text));
     let mut bound = Node::new(Kind::GridView);
     bind(&mut bound, "columns", "Integer");
@@ -1400,7 +1400,7 @@ fn text_fields_with_their_props_read_back_the_same() {
     p.bindings.insert("label".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "name", "ty": "String" })).unwrap());
     spec(&mut full, &[("label.custom", "true"), ("label.style", "Title Small"), ("label.size", "12.0"), ("label.color", "Primary"), ("hint.custom", "false"), ("hint.size", ""),
         ("hint.color", ""), ("error.custom", "true"), ("error.color", "#e53935ff"), ("other", "kept")]);
-    full.inspector.widget_fields.insert("maxLength".into(), crate::bindings::Input::literal(crate::model::VarType::Integer, "20"));
+    crate::widgets::field::write(&mut full.props, "maxLength", crate::bindings::Input::literal(crate::model::VarType::Integer, "20"));
     let mut outline = Node::new(Kind::TextField);
     outline.props.text_field_mut().border_type = "Outline".into();
     outline.props.icon_mut().clear();

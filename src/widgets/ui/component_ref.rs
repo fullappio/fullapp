@@ -10,13 +10,13 @@ static SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Co
 static PARAMETERS: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     for (key, label) in [(UPDATE_PAGE, "Update Page on Changes"), (HERO, "Use Hero Animation")] {
-        let mut on = ctx.fields.get(key).is_some_and(|input| input.value == "true");
+        let mut on = ctx.field(key).is_some_and(|input| input.value == "true");
         if crate::right::switch_line(ui, label, false, &mut on).changed() {
-            if on { ctx.fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, "true")); } else { ctx.fields.remove(key); }
+            if on { ctx.set_field(key, crate::bindings::Input::literal(VarType::Boolean, "true")); } else { ctx.remove_field(key); }
         }
     }
     ui.label(RichText::new("Unique Key (Optional)").color(crate::app::MUTED).size(12.5));
-    let mut input = ctx.fields.get(UNIQUE_KEY).cloned().unwrap_or_else(|| crate::bindings::Input::literal(VarType::String, ""));
+    let mut input = ctx.field(UNIQUE_KEY).unwrap_or_else(|| crate::bindings::Input::literal(VarType::String, ""));
     let before = input.clone();
     match input.variable.clone() {
         Some(binding) => {
@@ -26,7 +26,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
         None => { ui.add(egui::TextEdit::singleline(&mut input.value).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center)); }
     }
     if input != before {
-        if input.variable.is_none() && input.value.is_empty() { ctx.fields.remove(UNIQUE_KEY); } else { ctx.fields.insert(UNIQUE_KEY.into(), input); }
+        if input.variable.is_none() && input.value.is_empty() { ctx.remove_field(UNIQUE_KEY); } else { ctx.set_field(UNIQUE_KEY, input); }
     }
 }
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {

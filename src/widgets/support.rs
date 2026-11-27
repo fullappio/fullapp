@@ -71,7 +71,7 @@ pub fn page_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -
 const MASK_IMPORT: &str = "import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';\n";
 
 /// Whether a TextField under `n` has an input mask (`MaskTextInputFormatter`).
-fn masked(n: &Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
+fn masked(n: &Node) -> bool { crate::widgets::field::of(&n).get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
 
 /// The imports a component's widgets need, before and after `package:flutter/material.dart` (in the component's order):
 /// a TextField's input mask too (Aumadi Shadcn UI's OTP components didn't compile).

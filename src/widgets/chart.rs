@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &["x_interval", "x_reserved", "y_interval", "y_reserved"],
     plain_icon_titles: false,
     unwritten: super::chart::unwritten,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

@@ -27,6 +27,7 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_chat_page_props(p: &mut crate::model::WidgetProps) {
@@ -61,6 +62,7 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_chat_preview_props(p: &mut crate::model::WidgetProps) {

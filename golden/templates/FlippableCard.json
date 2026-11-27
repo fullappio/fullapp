@@ -43,8 +43,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Text",
               "name": "",
@@ -768,8 +767,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Container",
           "name": "",
@@ -1488,8 +1486,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "Card Front",
@@ -2216,8 +2213,7 @@
                 "focus_order": null,
                 "focus_traversal_group": false,
                 "semantic_label": "",
-                "testing_key": "",
-                "widget_fields": {}
+                "testing_key": ""
               },
               "kind": "Text",
               "name": "",
@@ -2941,8 +2937,7 @@
             "focus_order": null,
             "focus_traversal_group": false,
             "semantic_label": "",
-            "testing_key": "",
-            "widget_fields": {}
+            "testing_key": ""
           },
           "kind": "Container",
           "name": "",
@@ -3661,8 +3656,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "PlaceholderWidget",
       "name": "Card Back",
@@ -4381,8 +4375,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "FlippableCard",
   "name": "",

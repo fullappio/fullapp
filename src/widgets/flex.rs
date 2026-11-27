@@ -26,6 +26,7 @@ pub static ROW: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::flex::unwritten,
+    dart_new: &[],
 };
 
 fn new_row_props(p: &mut crate::model::WidgetProps) {
@@ -56,6 +57,7 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::flex::unwritten,
+    dart_new: &[],
 };
 
 fn new_column_props(p: &mut crate::model::WidgetProps) {
@@ -86,6 +88,7 @@ pub static FLEX: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_flex_props(p: &mut crate::model::WidgetProps) {
@@ -207,7 +210,7 @@ fn bare(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Kind::Row => Call::new("Row"),
         _ => Call::new("Column"),
     };
-    let min = n.inspector.widget_fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+    let min = super::field::of(n).get("mainAxisSize").is_some_and(|i| i.value == "min");
     let setting = |key: &str, ty: &str, panel: String| match crate::bindings::dart_value(project, p, key) {
         Some(variable) => enum_from_text(ty, &variable, &panel),
         None => panel,
@@ -248,12 +251,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .child_line(c)
 }
 
-pub const FLEX_ADVANCED: &[super::AdvancedField] = &[("mainAxisSize", "Main Axis Size", crate::model::VarType::String, "max", &["min", "max"], "MainAxisSize")];
+pub const FLEX_ADVANCED: &[super::Field] = &[super::Field::new("mainAxisSize", "Main Axis Size", crate::model::VarType::String, "max", &["min", "max"], "MainAxisSize")];
 
-pub const ADVANCED: &[super::AdvancedField] = &[
-    ("mainAxisSize", "Main Axis Size", crate::model::VarType::String, "max", &["min", "max"], "MainAxisSize"),
-    ("textDirection", "Text Direction", crate::model::VarType::String, "ltr", &["ltr", "rtl"], "TextDirection"),
-    ("verticalDirection", "Vertical Direction", crate::model::VarType::String, "down", &["down", "up"], "VerticalDirection"),
+pub const ADVANCED: &[super::Field] = &[
+    super::Field::new("mainAxisSize", "Main Axis Size", crate::model::VarType::String, "max", &["min", "max"], "MainAxisSize"),
+    super::Field::new("textDirection", "Text Direction", crate::model::VarType::String, "ltr", &["ltr", "rtl"], "TextDirection"),
+    super::Field::new("verticalDirection", "Vertical Direction", crate::model::VarType::String, "down", &["down", "up"], "VerticalDirection"),
 ];
 
 pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {
@@ -305,7 +308,7 @@ mod export_bug_tests {
         for kind in [Kind::Row, Kind::Column, Kind::Flex] {
             let mut n = Node::new(kind);
             n.children.push(Node::new(Kind::Text));
-            n.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+            crate::widgets::field::set_value(&mut n.props, "mainAxisSize", "min");
             let code = crate::codegen::widget_code(&Project::blank("Axis"), &n);
             assert_eq!(code.matches("mainAxisSize:").count(), 1, "{kind:?}:\n{code}");
             assert!(code.contains("mainAxisSize: MainAxisSize.min,"), "{kind:?}:\n{code}");

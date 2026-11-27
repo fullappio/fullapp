@@ -27,6 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_rich_text_props(p: &mut crate::model::WidgetProps) {
@@ -63,6 +64,7 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_rich_text_span_props(p: &mut crate::model::WidgetProps) {

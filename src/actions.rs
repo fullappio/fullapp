@@ -4366,7 +4366,7 @@ mod tests {
         let mut row = Node::new(Kind::Row);
         *row.props.spacing_mut() = 8.0;
         row.props.list_view_mut().apply_to_start_end = true;
-        row.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+        crate::widgets::field::write(&mut row.props, "mainAxisSize", crate::bindings::Input::literal(VarType::String, "min"));
         row.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(row);
         let mut column = Node::new(Kind::Column);

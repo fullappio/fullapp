@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -120,12 +121,12 @@ static PROPS: [PropSpec; 20] = [
         get: |p| json!(p.list_view().empty_center), set: |p, v| { p.list_view_mut().empty_center = from("emptyListCenter", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
-pub const ADVANCED: [super::AdvancedField; 5] = [
-    ("scrollDirection", "Axis", VarType::String, "vertical", &["vertical", "horizontal"], "Axis"),
-    ("reverse", "Reverse", VarType::Boolean, "false", &[], ""),
-    ("shrinkWrap", "Shrink Wrap", VarType::Boolean, "true", &[], ""),
-    ("primary", "Primary", VarType::Boolean, "false", &[], ""),
-    ("physics", "Scroll Physics", VarType::String, "Default", &["Default", "ClampingScrollPhysics", "BouncingScrollPhysics", "NeverScrollableScrollPhysics", "AlwaysScrollableScrollPhysics"], "constructor"),
+pub const ADVANCED: [super::Field; 5] = [
+    super::Field::new("scrollDirection", "Axis", VarType::String, "vertical", &["vertical", "horizontal"], "Axis"),
+    super::Field::new("reverse", "Reverse", VarType::Boolean, "false", &[], ""),
+    super::Field::new("shrinkWrap", "Shrink Wrap", VarType::Boolean, "true", &[], ""),
+    super::Field::new("primary", "Primary", VarType::Boolean, "false", &[], ""),
+    super::Field::new("physics", "Scroll Physics", VarType::String, "Default", &["Default", "ClampingScrollPhysics", "BouncingScrollPhysics", "NeverScrollableScrollPhysics", "AlwaysScrollableScrollPhysics"], "constructor"),
 ];
 
 pub(crate) const PHYSICS: [(&str, &str); 5] = [("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")];
@@ -155,7 +156,7 @@ pub fn constructor(code: &str) -> &'static str {
 
 pub fn palette_defaults(node: &mut Node) {
     *node.props.spacing_mut() = 0.0;
-    node.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+    crate::widgets::field::write(&mut node.props, "primary", crate::bindings::Input::literal(VarType::Boolean, "true"));
 }
 
 pub(crate) fn component_name(components: &[(u64, String)], id: u64) -> String {
@@ -187,7 +188,7 @@ pub fn issues(p: &Project, n: &Node) -> Vec<(u8, String)> {
             error("ListView's drag handle is set to a non-existent component.");
         }
     }
-    let shrink_wraps = n.inspector.widget_fields.get("shrinkWrap").map_or(true, |input| input.variable.is_none() && input.value == "true");
+    let shrink_wraps = crate::widgets::field::of(&n).get("shrinkWrap").map_or(true, |input| input.variable.is_none() && input.value == "true");
     if dynamic && shrink_wraps {
         v.push((0, format!("Go to {}.", n.display_name())));
     }
@@ -223,7 +224,7 @@ pub fn starts_at_end_as_plain_list(project: &Project, n: &Node) -> bool {
 }
 
 fn primary(n: &Node) -> bool {
-    n.inspector.widget_fields.get("primary").is_some_and(|input| input.variable.is_some() || input.value == "true")
+    crate::widgets::field::of(&n).get("primary").is_some_and(|input| input.variable.is_some() || input.value == "true")
 }
 
 fn controlled(project: &Project, n: &Node) -> bool {
@@ -716,7 +717,7 @@ mod tests {
         positioned.props.list_view_mut().empty_component = 4502;
         let target = positioned.id;
         let mut outer = Node::new(Kind::ListView).kids(vec![positioned]);
-        outer.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+        crate::widgets::field::write(&mut outer.props, "primary", crate::bindings::Input::literal(VarType::Boolean, "true"));
         let mut call = crate::actions::new_call(crate::actions::def("scroll_to_index").unwrap());
         call.params.insert("widget".into(), target.to_string());
         let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));

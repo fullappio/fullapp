@@ -20,27 +20,27 @@ static SECTIONS: [Section; 6] = [
     Section::Always(&[Row::Editor(Editor::Custom(autocomplete_section))]),
     Section::Always(&[Row::Editor(Editor::Custom(additional_section))]),
 ];
-fn field_gear(ui: &mut Ui, after: egui::Rect, name: &str, id: u64, key: &'static str, ty: VarType, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, choices: &[crate::bindings::Choice]) {
-    let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable.as_ref()).map(|b| [(key.to_string(), (**b).clone())].into_iter().collect()).unwrap_or_default();
+fn field_gear(ui: &mut Ui, after: egui::Rect, name: &str, id: u64, key: &'static str, ty: VarType, fields: &mut crate::widgets::field::FieldsMut<'_>, choices: &[crate::bindings::Choice]) {
+    let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable).map(|b| [(key.to_string(), *b)].into_iter().collect()).unwrap_or_default();
     kit::gear(ui, after, name, id, key, ty, &mut held, choices);
     #[cfg(test)] crate::bindings::SHOWN_KEYS.with(|s| { let mut s = s.borrow_mut(); if s.last().map(String::as_str) == Some(key) { s.pop(); } });
     let variable = held.remove(key).map(Box::new);
     if fields.get(key).and_then(|i| i.variable.clone()) != variable {
-        let mut input = fields.get(key).cloned().unwrap_or_else(|| crate::bindings::Input::literal(ty, field_value(fields, key)));
+        let mut input = fields.get(key).unwrap_or_else(|| crate::bindings::Input::literal(ty, fields.value(key)));
         input.variable = variable;
-        fields.insert(key.into(), input);
+        fields.insert(key, input);
     }
 }
 #[allow(clippy::too_many_arguments)]
-fn field_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str, name: &str, gear: bool, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, choices: &[crate::bindings::Choice]) -> bool {
-    let mut on = field_on(fields, key);
+fn field_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str, name: &str, gear: bool, fields: &mut crate::widgets::field::FieldsMut<'_>, choices: &[crate::bindings::Choice]) -> bool {
+    let mut on = fields.on(key);
     let mut none = crate::bindings::Bindings::new();
     let clicked = kit::switch(ui, x, w, ink, (id, key), name, None, &mut none, choices, &mut on);
     if gear {
         let l = egui::Rect::from_min_size(egui::pos2(x, ink - 3.0), egui::vec2(crate::setup_kit::width(ui, name, crate::setup_kit::regular(13.0)), 16.0));
         field_gear(ui, l, name, id, key, VarType::Boolean, fields, choices);
     }
-    if clicked { set_field(fields, key, VarType::Boolean, if on { "true" } else { "false" }); }
+    if clicked { fields.set_value(key, if on { "true" } else { "false" }); }
     clicked
 }
 fn width_and_lines(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -48,7 +48,7 @@ fn width_and_lines(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let fields = &mut *ctx.fields;
+    macro_rules! fields { () => { &mut crate::widgets::field::FieldsMut { kind: Kind::TextField, spec: &mut p.spec, bindings: &mut *bindings } }; }
     let width_ink = 15.0;
     let lines_ink = width_ink + kit::UNDER + kit::FIELD + 14.0;
     let h = lines_ink + kit::UNDER + kit::FIELD + kit::END_FIELD + 1.0;
@@ -64,13 +64,13 @@ fn width_and_lines(ui: &mut Ui, ctx: &mut PanelCtx) {
         let ink = top + lines_ink;
         for (dx, key, name) in [(0.0, "minLines", "Min Lines"), (kit::RIGHT, "maxLines", "Max Lines")] {
             let l = kit::label(ui, x + dx, ink, name);
-            field_gear(ui, l, name, id, key, VarType::Integer, fields, choices);
+            field_gear(ui, l, name, id, key, VarType::Integer, fields!(), choices);
             let r = kit::field(x + dx, ink, kit::HALF);
-            let value = fields.get(key).and_then(|i| i.value.parse::<f32>().ok());
+            let value = fields!().get(key).and_then(|i| i.value.parse::<f32>().ok());
             let edited = if key == "maxLines" { kit::number_clearable(ui, r, egui::Id::new(("tf-lines", id, key)), value) } else { kit::integer(ui, r, egui::Id::new(("tf-lines", id, key)), value) };
             match edited {
-                Some(Some(v)) => set_field(fields, key, VarType::Integer, format!("{}", v.round().max(0.0) as i64)),
-                Some(None) => { fields.remove(key); }
+                Some(Some(v)) => fields!().set_value(key, format!("{}", v.round().max(0.0) as i64)),
+                Some(None) => { fields!().remove(key); }
                 None => {}
             }
         }
@@ -275,14 +275,14 @@ fn suffix_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     icon_look_rows(ui, ctx, "trailing");
 }
 fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
-    if !field_on(ctx.fields, "autocomplete") { return; }
+    if !field_on(ctx.props, "autocomplete") { return; }
     let q = ctx.query.to_string();
     crate::right::section(ui, &q, "Autocomplete Properties", "autocomplete options style height elevation background", |ui| {
         let (id, theme, choices, kind) = (ctx.id, ctx.theme, ctx.choices, ctx.kind);
-        let fields = &mut *ctx.fields;
         let bindings = &mut *ctx.bindings;
         let props = &mut *ctx.props;
-        let options = autocomplete_options(fields);
+        macro_rules! fields { () => { &mut crate::widgets::field::FieldsMut { kind: Kind::TextField, spec: &mut props.spec, bindings: &mut *bindings } }; }
+        let options = autocomplete_options(&props.spec);
         let bound = bindings.contains_key(OPTIONS_BINDING);
         let open_options = !bound && ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-options", id)))).unwrap_or(true);
         let open_style = ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-style", id)))).unwrap_or(true);
@@ -303,7 +303,7 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
             kit::gear(ui, t, "Autocomplete Options", id, OPTIONS_BINDING, VarType::String, bindings, choices);
             if o {
                 let g = egui::Rect::from_min_size(egui::pos2(x - 2.0, top + head + 25.0), egui::vec2(0.0, 16.0));
-                field_gear(ui, g, "Autocomplete Option", id, "autocompleteOption", VarType::String, fields, choices);
+                field_gear(ui, g, "Autocomplete Option", id, "autocompleteOption", VarType::String, fields!(), choices);
                 let mut remove = None;
                 for (i, opt) in opts.iter_mut().enumerate() {
                     let r = egui::Rect::from_min_size(egui::pos2(x, top + list + i as f32 * 41.0), egui::vec2(w, kit::FIELD));
@@ -312,32 +312,32 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
                 if let Some(i) = remove { opts.remove(i); }
                 if kit::link(ui, x, top + add, egui::Id::new(("tf-ac-add", id)), "Add Option") { opts.push(format!("Option {}", opts.len() + 1)); }
             }
-            if opts != options { set_field(fields, "autocompleteOptions", VarType::String, serde_json::to_string(&opts).unwrap_or_default()); }
+            if opts != options { fields!().set_value("autocompleteOptions", serde_json::to_string(&opts).unwrap_or_default()); }
             if kit::sub_head(ui, x, w, top + style, egui::Id::new(("tf-ac-style", id)), "Autocomplete Style").0 {
                 let mut none = crate::bindings::Bindings::new();
-                let mut height = Some(field_value(fields, "autocompleteHeight").parse::<f32>().unwrap_or(200.0));
+                let mut height = Some(fields!().value("autocompleteHeight").parse::<f32>().unwrap_or(200.0));
                 let mut percent = false;
                 if kit::size(ui, x, top + size, id, "Height", "autocompleteHeight", &mut height, &mut percent, &mut none, choices) {
-                    match height { Some(v) => set_field(fields, "autocompleteHeight", VarType::Double, crate::codegen::dart_f32(v)), None => { fields.remove("autocompleteHeight"); } }
+                    match height { Some(v) => fields!().set_value("autocompleteHeight", crate::codegen::dart_f32(v)), None => { fields!().remove("autocompleteHeight"); } }
                 }
                 let l = kit::label(ui, x + kit::RIGHT, top + size, "Elevation");
-                field_gear(ui, l, "Elevation", id, "autocompleteElevation", VarType::Double, fields, choices);
-                let elevation = field_value(fields, "autocompleteElevation").parse::<f32>().unwrap_or(4.0);
+                field_gear(ui, l, "Elevation", id, "autocompleteElevation", VarType::Double, fields!(), choices);
+                let elevation = fields!().value("autocompleteElevation").parse::<f32>().unwrap_or(4.0);
                 if let Some(v) = kit::number(ui, kit::field(x + kit::RIGHT, top + size, kit::HALF), egui::Id::new(("tf-ac-elevation", id)), Some(elevation)) {
-                    set_field(fields, "autocompleteElevation", VarType::Double, crate::codegen::dart_f32(v.unwrap_or(0.0)));
+                    fields!().set_value("autocompleteElevation", crate::codegen::dart_f32(v.unwrap_or(0.0)));
                 }
                 let l = kit::label(ui, x, top + color, "Background Color");
-                field_gear(ui, l, "Background Color", id, "autocompleteColor", VarType::Color, fields, choices);
-                let mut c = crate::widget_specs::decode_color(&fields.get("autocompleteColor").map(|i| i.value.clone()).unwrap_or_else(|| "Primary Background".into()));
+                field_gear(ui, l, "Background Color", id, "autocompleteColor", VarType::Color, fields!(), choices);
+                let mut c = crate::widget_specs::decode_color(&fields!().spec.get("autocompleteColor").cloned().unwrap_or_else(|| "Primary Background".into()));
                 let before = c.clone();
                 kit::color(ui, kit::field(x, top + color, kit::HALF), ("tf-ac-color", id), &mut c, theme, ColorRef::None, false);
-                if c != before { set_field(fields, "autocompleteColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+                if c != before { fields!().set_value("autocompleteColor", crate::widget_specs::encode_color(&c)); }
                 let l = kit::label(ui, x + kit::RIGHT, top + color, "Highlight Color");
-                field_gear(ui, l, "Highlight Color", id, "autocompleteHighlightColor", VarType::Color, fields, choices);
-                let mut c = crate::widget_specs::decode_color(&fields.get("autocompleteHighlightColor").map(|i| i.value.clone()).unwrap_or_else(|| "Secondary Background".into()));
+                field_gear(ui, l, "Highlight Color", id, "autocompleteHighlightColor", VarType::Color, fields!(), choices);
+                let mut c = crate::widget_specs::decode_color(&fields!().spec.get("autocompleteHighlightColor").cloned().unwrap_or_else(|| "Secondary Background".into()));
                 let before = c.clone();
                 kit::color(ui, kit::field(x + kit::RIGHT, top + color, kit::HALF), ("tf-ac-highlight", id), &mut c, theme, ColorRef::None, false);
-                if c != before { set_field(fields, "autocompleteHighlightColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+                if c != before { fields!().set_value("autocompleteHighlightColor", crate::widget_specs::encode_color(&c)); }
                 for (ink, prefix, name, salt) in [(option_ink, "option", "Text Style", 4), (substring_ink, "substring", "Highlight Text Style", 5)] {
                     kit::label(ui, x, top + ink, name);
                     let before = autocomplete_style(props, kind, prefix);
@@ -349,12 +349,12 @@ fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
         });
     });
 }
-fn additional_layout(p: &WidgetProps, fields: &std::collections::BTreeMap<String, crate::bindings::Input>) -> AdditionalLayout {
+fn additional_layout(p: &WidgetProps) -> AdditionalLayout {
     let mut rows = vec![];
     let mut ink = 14.0;
     let mut put = |name: &'static str, ink: &mut f32, step: f32| { rows.push((name, *ink)); *ink += step; };
     put("enabled", &mut ink, kit::SWITCH_PITCH);
-    let clear = field_on(fields, "showClearIcon");
+    let clear = field_on(p, "showClearIcon");
     if !clear { put("password", &mut ink, kit::SWITCH_PITCH); }
     if p.obscure() && !clear { put("password-icon", &mut ink, 139.0 - kit::SWITCH_PITCH); put("traversal", &mut ink, kit::SWITCH_PITCH); }
     if !p.obscure() { put("showClearIcon", &mut ink, kit::SWITCH_PITCH); }
@@ -362,10 +362,10 @@ fn additional_layout(p: &WidgetProps, fields: &std::collections::BTreeMap<String
     put("autofocus", &mut ink, kit::SWITCH_PITCH);
     put("enableInteractiveSelection", &mut ink, kit::SWITCH_PITCH);
     put("autocomplete", &mut ink, kit::SWITCH_PITCH);
-    let autofill = !field_value(fields, "autofillHints").is_empty();
+    let autofill = !field_value(p, "autofillHints").is_empty();
     put("autofillHints", &mut ink, if autofill { 103.0 } else { kit::SWITCH_PITCH });
     put("updateOnFocus", &mut ink, kit::SWITCH_PITCH);
-    let delay = field_on(fields, "updateOnChange");
+    let delay = field_on(p, "updateOnChange");
     put("updateOnChange", &mut ink, 33.0);
     if delay { put("updateDelay", &mut ink, kit::PITCH); }
     put("readOnly", &mut ink, 29.0);
@@ -379,14 +379,14 @@ fn additional_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     let q = ctx.query.to_string();
     crate::right::section(ui, &q, "Additional Properties", "keyboard input enabled password clear autofocus selection autocomplete fill hint update read only cursor mask filter capitalization submit max length counter", |ui| {
         let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
-        let layout = additional_layout(ctx.props, ctx.fields);
+        let layout = additional_layout(ctx.props);
         kit::body(ui, layout.end, |ui, x, w, top| {
-            let fields = &mut *ctx.fields;
             let p = &mut *ctx.props;
             let bindings = &mut *ctx.bindings;
+            macro_rules! fields { () => { &mut crate::widgets::field::FieldsMut { kind: Kind::TextField, spec: &mut p.spec, bindings: &mut *bindings } }; }
             for (row, ink) in layout.rows.iter().map(|(r, i)| (*r, top + *i)) {
                 match row {
-                    "enabled" => { field_switch(ui, x, w, ink, id, "enabled", "Enabled", true, fields, choices); }
+                    "enabled" => { field_switch(ui, x, w, ink, id, "enabled", "Enabled", true, fields!(), choices); }
                     "password" => {
                         let mut on = p.obscure();
                         let mut none = crate::bindings::Bindings::new();
@@ -401,82 +401,82 @@ fn additional_section(ui: &mut Ui, ctx: &mut PanelCtx) {
                         if kit::sub_head(ui, x, w, head, egui::Id::new(("tf-icon-head", id, row)), title).0 {
                             let li = head + 30.0;
                             let l = kit::label(ui, x, li, "Icon Size");
-                            field_gear(ui, l, "Icon Size", id, size_key, VarType::Double, fields, choices);
-                            let value = fields.get(size_key).and_then(|i| i.value.parse::<f32>().ok());
+                            field_gear(ui, l, "Icon Size", id, size_key, VarType::Double, fields!(), choices);
+                            let value = fields!().get(size_key).and_then(|i| i.value.parse::<f32>().ok());
                             match kit::number(ui, kit::field(x, li, kit::HALF), egui::Id::new(("tf-icon-size", id, row)), value) {
-                                Some(Some(v)) => set_field(fields, size_key, VarType::Double, crate::codegen::dart_f32(v)),
-                                Some(None) => { fields.remove(size_key); }
+                                Some(Some(v)) => fields!().set_value(size_key, crate::codegen::dart_f32(v)),
+                                Some(None) => { fields!().remove(size_key); }
                                 None => {}
                             }
                             let l = kit::label(ui, x + kit::RIGHT, li, "Icon Color");
-                            field_gear(ui, l, "Icon Color", id, color_key, VarType::Color, fields, choices);
-                            let mut c = crate::widget_specs::decode_color(&field_value(fields, color_key));
+                            field_gear(ui, l, "Icon Color", id, color_key, VarType::Color, fields!(), choices);
+                            let mut c = crate::widget_specs::decode_color(&fields!().value(color_key));
                             let before = c.clone();
                             kit::color(ui, kit::field(x + kit::RIGHT, li, kit::HALF), ("tf-icon-color", id, row), &mut c, theme, ColorRef::None, false);
-                            if c != before { set_field(fields, color_key, VarType::String, crate::widget_specs::encode_color(&c)); }
+                            if c != before { fields!().set_value(color_key, crate::widget_specs::encode_color(&c)); }
                         }
                     }
                     "traversal" => {
                         let mut on = p.password_icon_traversal();
                         if kit::switch(ui, x, w, ink, (id, "traversal"), "Allow Keyboard Traversal", Some((id, "password_icon_traversal", VarType::Boolean)), bindings, choices, &mut on) { *p.password_icon_traversal_mut() = on; }
                     }
-                    "showClearIcon" => { field_switch(ui, x, w, ink, id, "showClearIcon", "Show Clear Field Icon", true, fields, choices); }
-                    "autofocus" => { field_switch(ui, x, w, ink, id, "autofocus", "Autofocus", true, fields, choices); }
-                    "enableInteractiveSelection" => { field_switch(ui, x, w, ink, id, "enableInteractiveSelection", "Enable Interactive Selection", true, fields, choices); }
-                    "autocomplete" => { field_switch(ui, x, w, ink, id, "autocomplete", "Autocomplete", false, fields, choices); }
+                    "showClearIcon" => { field_switch(ui, x, w, ink, id, "showClearIcon", "Show Clear Field Icon", true, fields!(), choices); }
+                    "autofocus" => { field_switch(ui, x, w, ink, id, "autofocus", "Autofocus", true, fields!(), choices); }
+                    "enableInteractiveSelection" => { field_switch(ui, x, w, ink, id, "enableInteractiveSelection", "Enable Interactive Selection", true, fields!(), choices); }
+                    "autocomplete" => { field_switch(ui, x, w, ink, id, "autocomplete", "Autocomplete", false, fields!(), choices); }
                     "autofillHints" => {
-                        let value = field_value(fields, "autofillHints");
+                        let value = fields!().value("autofillHints");
                         let mut on = !value.is_empty();
                         let mut none = crate::bindings::Bindings::new();
                         if kit::switch(ui, x, w, ink, (id, "autofill"), "Auto Fill Hint", None, &mut none, choices, &mut on) {
-                            if on { set_field(fields, "autofillHints", VarType::String, AUTOFILL[0].0); } else { fields.remove("autofillHints"); }
+                            if on { fields!().set_value("autofillHints", AUTOFILL[0].0); } else { fields!().remove("autofillHints"); }
                         } else if on {
                             let li = ink + 33.0;
                             kit::label(ui, x, li, "Auto Fill Hint Options");
                             let current = AUTOFILL.iter().position(|(v, _)| *v == value);
                             let labels: Vec<&str> = AUTOFILL.iter().map(|(_, l)| *l).collect();
                             if let Some(i) = kit::select(ui, kit::field(x, li, w), egui::Id::new(("tf-autofill", id)), current.map(|i| AUTOFILL[i].1).unwrap_or(""), &labels, current, 8) {
-                                set_field(fields, "autofillHints", VarType::String, AUTOFILL[i].0);
+                                fields!().set_value("autofillHints", AUTOFILL[i].0);
                             }
                         }
                     }
-                    "updateOnFocus" => { field_switch(ui, x, w, ink, id, "updateOnFocus", "Update Page On Focus Change", true, fields, choices); }
-                    "updateOnChange" => { field_switch(ui, x, w, ink, id, "updateOnChange", "Update Page On Text Change", false, fields, choices); }
+                    "updateOnFocus" => { field_switch(ui, x, w, ink, id, "updateOnFocus", "Update Page On Focus Change", true, fields!(), choices); }
+                    "updateOnChange" => { field_switch(ui, x, w, ink, id, "updateOnChange", "Update Page On Text Change", false, fields!(), choices); }
                     "updateDelay" => {
                         let l = kit::label(ui, x, ink, "Update Delay (ms)");
-                        field_gear(ui, l, "Update Delay (ms)", id, "updateDelay", VarType::Double, fields, choices);
-                        let value = field_value(fields, "updateDelay").parse::<f32>().unwrap_or(2000.0);
+                        field_gear(ui, l, "Update Delay (ms)", id, "updateDelay", VarType::Double, fields!(), choices);
+                        let value = fields!().value("updateDelay").parse::<f32>().unwrap_or(2000.0);
                         if let Some(v) = kit::number(ui, kit::field(x, ink, kit::HALF), egui::Id::new(("tf-delay", id)), Some(value)) {
-                            set_field(fields, "updateDelay", VarType::Double, crate::codegen::dart_f32(v.unwrap_or(0.0).max(0.0)));
+                            fields!().set_value("updateDelay", crate::codegen::dart_f32(v.unwrap_or(0.0).max(0.0)));
                         }
                     }
                     "readOnly" => {
                         let l = kit::label(ui, x, ink, "Read Only");
-                        field_gear(ui, l, "Read Only", id, "readOnly", VarType::Boolean, fields, choices);
+                        field_gear(ui, l, "Read Only", id, "readOnly", VarType::Boolean, fields!(), choices);
                     }
                     "readOnlyCheck" => {
-                        let mut on = field_on(fields, "readOnly");
-                        if kit::check(ui, x, ink, (id, "read-only"), "Read Only", &mut on) { set_field(fields, "readOnly", VarType::Boolean, if on { "true" } else { "false" }); }
+                        let mut on = fields!().on("readOnly");
+                        if kit::check(ui, x, ink, (id, "read-only"), "Read Only", &mut on) { fields!().set_value("readOnly", if on { "true" } else { "false" }); }
                     }
                     "cursorColor" => {
                         let l = kit::label(ui, x, ink, "Cursor Color");
-                        field_gear(ui, l, "Cursor Color", id, "cursorColor", VarType::Color, fields, choices);
-                        let mut c = crate::widget_specs::decode_color(&field_value(fields, "cursorColor"));
+                        field_gear(ui, l, "Cursor Color", id, "cursorColor", VarType::Color, fields!(), choices);
+                        let mut c = crate::widget_specs::decode_color(&fields!().value("cursorColor"));
                         let before = c.clone();
                         kit::color(ui, kit::field(x, ink, kit::HALF), ("tf-cursor", id), &mut c, theme, ColorRef::None, false);
-                        if c != before { set_field(fields, "cursorColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+                        if c != before { fields!().set_value("cursorColor", crate::widget_specs::encode_color(&c)); }
                     }
                     "maxLength" => {
                         let l = kit::label(ui, x, ink, "Max Length");
-                        field_gear(ui, l, "Max Length", id, "maxLength", VarType::Integer, fields, choices);
-                        let value = field_value(fields, "maxLength").parse::<f32>().ok().filter(|v| *v > 0.0);
+                        field_gear(ui, l, "Max Length", id, "maxLength", VarType::Integer, fields!(), choices);
+                        let value = fields!().value("maxLength").parse::<f32>().ok().filter(|v| *v > 0.0);
                         match kit::integer(ui, kit::field(x, ink, kit::HALF), egui::Id::new(("tf-max-length", id)), value) {
-                            Some(Some(v)) => set_field(fields, "maxLength", VarType::Integer, format!("{}", v.round().max(0.0) as i64)),
-                            Some(None) => { fields.remove("maxLength"); }
+                            Some(Some(v)) => fields!().set_value("maxLength", format!("{}", v.round().max(0.0) as i64)),
+                            Some(None) => { fields!().remove("maxLength"); }
                             None => {}
                         }
                     }
-                    "hideCounter" => { field_switch(ui, x, w, ink, id, "hideCounter", "Hide Max Length Counter", false, fields, choices); }
+                    "hideCounter" => { field_switch(ui, x, w, ink, id, "hideCounter", "Hide Max Length Counter", false, fields!(), choices); }
                     key => {
                         let (name, list, gear, unset): (&str, &[(&str, &str)], bool, &str) = match key {
                             "keyboardType" => ("Keyboard Type", KEYBOARD, true, "Text"),
@@ -488,13 +488,13 @@ fn additional_section(ui: &mut Ui, ctx: &mut PanelCtx) {
                         };
                         let static_key: &'static str = match key { "keyboardType" => "keyboardType", "mask" => "mask", "filter" => "filter", "textCapitalization" => "textCapitalization", "textInputAction" => "textInputAction", _ => "maxLengthEnforcement" };
                         let l = kit::label(ui, x, ink, name);
-                        if gear { field_gear(ui, l, name, id, static_key, VarType::String, fields, choices); }
-                        let value = field_value(fields, static_key);
+                        if gear { field_gear(ui, l, name, id, static_key, VarType::String, fields!(), choices); }
+                        let value = fields!().value(static_key);
                         let current = list.iter().position(|(v, _)| *v == value);
                         let labels: Vec<&str> = list.iter().map(|(_, l)| *l).collect();
                         let shown = current.map(|i| list[i].1).unwrap_or(unset);
                         if let Some(i) = kit::select(ui, kit::field(x, ink, w), egui::Id::new(("tf-list", id, static_key)), shown, &labels, current, 8) {
-                            set_field(fields, static_key, VarType::String, list[i].0);
+                            fields!().set_value(static_key, list[i].0);
                         }
                     }
                 }
@@ -656,7 +656,7 @@ mod tests {
         assert!(!code.contains("labelText:") && !code.contains("prefixIcon:"), "{code}");
         let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         let n = back.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.hint().as_str(), n.inspector.widget_fields["cursorColor"].value.as_str()), ("TextField", "Primary Text"));
+        assert_eq!((n.props.hint().as_str(), n.props.spec["cursorColor"].as_str()), ("TextField", "Primary Text"));
     }
 
     #[test]
@@ -697,17 +697,17 @@ mod tests {
         super::palette_defaults(&mut clear);
         for (k, ty, v) in [("showClearIcon", VarType::Boolean, "true"), ("clearIconSize", VarType::Double, "20"), ("clearIconColor", VarType::String, "Primary"), ("enabled", VarType::Boolean, "false"),
             ("autofillHints", VarType::String, "AutofillHints.email"), ("updateOnFocus", VarType::Boolean, "true"), ("readOnly", VarType::Boolean, "true")] {
-            clear.inspector.widget_fields.insert(k.into(), Input::literal(ty, v));
+            crate::widgets::field::write(&mut clear.props, k, Input::literal(ty, v));
         }
-        let layout = super::additional_layout(&clear.props, &clear.inspector.widget_fields);
+        let layout = super::additional_layout(&clear.props);
         let names: Vec<&str> = layout.rows.iter().map(|r| r.0).collect();
         assert!(!names.contains(&"password") && names.contains(&"clear-icon"), "{names:?}");
         let mut password = Node::new(Kind::TextField);
         super::palette_defaults(&mut password);
         *password.props.obscure_mut() = true;
         *password.props.password_toggle_mut() = true;
-        password.inspector.widget_fields.insert("passwordIconColor".into(), Input::literal(VarType::String, "Secondary Text"));
-        let layout = super::additional_layout(&password.props, &password.inspector.widget_fields);
+        crate::widgets::field::write(&mut password.props, "passwordIconColor", Input::literal(VarType::String, "Secondary Text"));
+        let layout = super::additional_layout(&password.props);
         let names: Vec<&str> = layout.rows.iter().map(|r| r.0).collect();
         assert!(names.contains(&"password-icon") && names.contains(&"traversal") && !names.contains(&"showClearIcon"), "{names:?}");
         p.pages[0].root.children = vec![clear, password];

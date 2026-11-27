@@ -37,8 +37,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -757,8 +756,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -1477,8 +1475,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -2197,8 +2194,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -2917,8 +2913,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -3637,8 +3632,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -4357,8 +4351,7 @@
         "focus_order": null,
         "focus_traversal_group": false,
         "semantic_label": "",
-        "testing_key": "",
-        "widget_fields": {}
+        "testing_key": ""
       },
       "kind": "RichTextSpan",
       "name": "",
@@ -5075,8 +5068,7 @@
     "focus_order": null,
     "focus_traversal_group": false,
     "semantic_label": "",
-    "testing_key": "",
-    "widget_fields": {}
+    "testing_key": ""
   },
   "kind": "RichText",
   "name": "",

@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -35,10 +36,7 @@ fn new_props(p: &mut crate::model::WidgetProps) {
     use crate::model::*;
     *p.columns_mut() = 6;
     *p.style_mut() = "Body Large".into();
-    *p.border_color_mut() = ColorRef::theme("Alternate");
     *p.color_mut() = ColorRef::theme("Primary Text");
-    *p.border_width_mut() = 2.0;
-    *p.radius_mut() = 12.0;
 }
 
 pub(crate) static ROWS: &[R] = &[
@@ -96,22 +94,22 @@ const fn not_exported(p: PropSpec) -> PropSpec {
 static PROPS: [PropSpec; 48] = [
     PropSpec { name: "length", label: "Pin Length", ty: PropType::Integer, optional: false, help: "the number of boxes", binding: Some("columns"), fields: &["columns"],
         get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("length", v)?; Ok(()) }, ff: Some("pinCode.lengthValue"), dart: None },
-    spec_prop!("keyboardType", "Keyboard Type", PropType::Choice(&["number", "visiblePassword", "text", "phone", "emailAddress"]), SpecValue::Choice(KEYBOARDS), "keyboard", None, "TextInputType; null: number"),
+    spec_prop!("keyboardType", "Keyboard Type", PropType::Choice(&["number", "visiblePassword", "text", "phone", "emailAddress"]), SpecValue::Choice(KEYBOARDS), "keyboard", None, "TextInputType; null: number").with_ff("pinCode.keyboardType"),
     spec_prop!("animationType", "Animation", PropType::Choice(&["slide", "fade", "scale", "none"]), SpecValue::Choice(ANIMATIONS), "animation", None, "AnimationType; null: slide"),
     spec_prop!("animationCurve", "Animation Curve", PropType::Choice(&["unset", "linear", "ease", "easeIn", "easeOut", "easeInOut", "fastOutSlowIn", "bounceIn", "bounceOut", "elasticIn", "elasticOut"]),
         SpecValue::Choice(CURVE_NAMES), "curve", None, "Flutter's Curves; null or unset: not written"),
     spec_prop!("animationDuration", "Animation Duration (ms)", PropType::Number, SpecValue::Number, "duration", Some("duration"), "milliseconds; null or \"\": not written"),
     spec_prop!("obscureText", "Obscure Text", PropType::Bool, SpecValue::Bool, "obscure", Some("obscure"), "null: off").with_ff("pinCode.obscureTextValue"),
-    spec_prop!("obscuringCharacter", "Obscuring Character", PropType::Choice(&["*", "●", "•", "#"]), SpecValue::Choice(OBSCURING), "obscuring", None, "null: *"),
+    spec_prop!("obscuringCharacter", "Obscuring Character", PropType::Choice(&["*", "●", "•", "#"]), SpecValue::Choice(OBSCURING), "obscuring", None, "null: *").with_ff("pinCode.obscuringCharacterValue"),
     spec_prop!("blinkWhenObscuring", "Blink When Obscuring", PropType::Bool, SpecValue::Bool, "blink", Some("blink"), "null: off").with_ff("pinCode.blinkWhenObscuringValue"),
     spec_prop!("blinkDuration", "Blink Duration", PropType::Integer, SpecValue::Number, "blink_ms", Some("blink_ms"), "milliseconds; null: 500"),
     spec_prop!("showHintCharacter", "Hint Text", PropType::Bool, SpecValue::Bool, "hint", None, "hintCharacter is written while on; null: on").with_ff("pinCode.hintText"),
-    spec_prop!("hintCharacter", "Hint Character", PropType::Choice(&["●", "*", "-", "_"]), SpecValue::Choice(HINTS), "hint_char", None, "with showHintCharacter; null: ●"),
+    spec_prop!("hintCharacter", "Hint Character", PropType::Choice(&["●", "*", "-", "_"]), SpecValue::Choice(HINTS), "hint_char", None, "with showHintCharacter; null: ●").with_ff("pinCode.hintCharacterValue"),
     spec_prop!("autoFocus", "Auto Focus", PropType::Bool, SpecValue::Bool, "autofocus", None, "null: on").with_ff("pinCode.autoFocus"),
     spec_prop!("enablePinAutofill", "Auto Fill", PropType::Bool, SpecValue::Bool, "autofill", None, "null: off").with_ff("pinCode.autoFill"),
     spec_prop!("mainAxisAlignment", "Pin Code Alignment", PropType::Choice(&["start", "center", "end", "spaceEvenly", "spaceAround", "spaceBetween"]), SpecValue::Choice(ALIGNMENTS), "align", None,
-        "the boxes along the row; null: spaceEvenly"),
-    spec_prop!("shape", "Pin Field Shape", PropType::Choice(&["box", "underline", "circle"]), SpecValue::Choice(SHAPES), "shape", None, "PinTheme's PinCodeFieldShape; null: box"),
+        "the boxes along the row; null: spaceEvenly").with_ff("pinCode.mainAxisAlignment"),
+    spec_prop!("shape", "Pin Field Shape", PropType::Choice(&["box", "underline", "circle"]), SpecValue::Choice(SHAPES), "shape", None, "PinTheme's PinCodeFieldShape; null: box").with_ff("pinCode.shape"),
     spec_prop!("fieldHeight", "Field Height", PropType::Number, SpecValue::Number, "field_h", Some("field_h"), "PinTheme's; null: 44").with_ff("pinCode.fieldHeightValue"),
     spec_prop!("fieldWidth", "Field Width", PropType::Number, SpecValue::Number, "field_w", Some("field_w"), "PinTheme's; null: 44").with_ff("pinCode.fieldWidthValue"),
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "PinTheme's, each box's corners; null: 12").with_ff("pinCode.borderRadiusValue"),

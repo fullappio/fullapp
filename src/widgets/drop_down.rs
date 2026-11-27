@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -39,7 +40,6 @@ fn new_props(p: &mut crate::model::WidgetProps) {
     p.width_mode = SizeMode::Fixed;
     *p.radius_mut() = 8.0;
     *p.border_color_mut() = ColorRef::theme("Alternate");
-    *p.border_width_mut() = 2.0;
     *p.fill_mut() = ColorRef::theme("Secondary Background");
     *p.color_mut() = ColorRef::theme("Primary Text");
 }
@@ -78,7 +78,7 @@ static PROPS: [PropSpec; 40] = [
     PropSpec { name: "disabled", label: "Disable Dropdown", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["form.disabled"],
         get: |p| json!(p.form().disabled), set: |p, v| { p.form_mut().disabled = from("disabled", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("multiSelect", "Allow Multi Select", PropType::Bool, SpecValue::Bool, "multi", None, "several options can be chosen (onMultiChanged); null: off").with_ff("dropDown.isMultiSelect"),
-    spec_prop!("searchable", "Is Searchable", PropType::Bool, SpecValue::Bool, "search", None, "a search field in the menu; null: off"),
+    spec_prop!("searchable", "Is Searchable", PropType::Bool, SpecValue::Bool, "search", None, "a search field in the menu; null: off").with_ff("dropDown.isSearchable"),
     spec_prop!("searchHintText", "Search Hint Text", PropType::Text, SpecValue::Text, "search_hint", Some("search_hint"), "with searchable; null: \"Search...\"").with_ff("dropDown.searchHintText.textValue"),
     spec_prop!("maxHeight", "Max Height", PropType::Number, SpecValue::Number, "max_h", Some("max_height"), "the menu's height limit (in % of the screen's height with maxHeightUnit); null or \"\": none"),
     THEME_STYLE_PROP,
@@ -152,7 +152,6 @@ pub fn palette_defaults(n: &mut Node) {
     p.height_mode = SizeMode::Fixed;
     p.height = 40.0;
     *p.border_color_mut() = ColorRef::Custom([0, 0, 0, 0]);
-    *p.border_width_mut() = 0.0;
     p.spec.insert("border_w".into(), "0".into());
     p.spec.insert("hides_underline".into(), "true".into());
     p.spec.insert("fix_position".into(), "true".into());

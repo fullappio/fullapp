@@ -15,7 +15,7 @@
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::text_panel as tp;
-pub use crate::widget_specs::{prefixed, spec_style, style_color, StyleKeys, OWN};
+pub use crate::widget_specs::{prefixed, style_color, StyleKeys};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const FIELD: f32 = 32.0;

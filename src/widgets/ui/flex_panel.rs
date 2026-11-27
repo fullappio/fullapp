@@ -23,9 +23,9 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     s.ink += 41.0;
     s.label(ui, s.x, "Main Axis Size", Some(("main_axis_size", VarType::String)), "");
     if !s.bound(ui, bar(&s), "main_axis_size") {
-        let min = ctx.fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+        let min = ctx.props.spec.get("mainAxisSize").is_some_and(|v| v == "min");
         if let Some(i) = icon_bar(ui, base.with("size"), bar(&s), &SIZE_GLYPHS, &MAIN_AXIS_SIZE_TIPS, if min { 0 } else { 1 }, false) {
-            ctx.fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, if i == 0 { "min" } else { "max" }));
+            ctx.props.spec.insert("mainAxisSize".into(), if i == 0 { "min" } else { "max" }.into());
         }
     }
     s.ink += 71.0;

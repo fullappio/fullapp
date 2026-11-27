@@ -1595,7 +1595,7 @@ impl Reader<'_> {
                         None => text_of(key, "inputValue.serializedValue").map(|v| Input::literal(VarType::String, v)),
                     },
                 };
-                if let Some(input) = input { n.inspector.widget_fields.insert(crate::widgets::component_ref::UNIQUE_KEY.into(), input); }
+                if let Some(input) = input { crate::widgets::field::write(&mut n.props, crate::widgets::component_ref::UNIQUE_KEY, input); }
             }
             n.children = kids.into_iter().filter(|c| c.kind == Kind::PlaceholderWidget).collect();
             // Its own actions (VocoStar's language rows: Set App Language, then userUpdateMe): they were left out with
@@ -2055,7 +2055,7 @@ impl Reader<'_> {
                 *p.cross_axis_mut() = text_of(&c, "crossAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "crossAxisAlignment")).map(|x| cross_axis(&x)).unwrap_or(CrossAxis::Center);
                 // Main Axis Size: min (the original's minSizeValue), else Flutter's max.
                 if at(&c, "minSizeValue.inputValue").and_then(Value::as_bool) == Some(true) {
-                    n.inspector.widget_fields.insert("mainAxisSize".into(), Input::literal(VarType::String, "min"));
+                    crate::widgets::field::set_value(&mut n.props, "mainAxisSize", "min");
                 }
             }
             Kind::Stack => {
@@ -2125,10 +2125,6 @@ impl Reader<'_> {
                 let t = v.get("textField").cloned().unwrap_or(Value::Null);
                 if let Some(s) = self.text(p, "label", at(&t, "inputDecoration.labelText"), owner) { *p.label_mut() = s; }
                 if let Some(s) = self.text(p, "hint", at(&t, "inputDecoration.hintText"), owner) { *p.hint_mut() = s; }
-                if let Some(lines) = num(&t, "maxLinesValue.inputValue") {
-                    n.inspector.widget_fields.insert("maxLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string()));
-                }
-                if let Some(lines) = num(&t, "minLinesValue.inputValue") { n.inspector.widget_fields.insert("minLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string())); }
             }
             Kind::ListView => {
                 let l = v.get("listView").cloned().unwrap_or(Value::Null);
@@ -2141,12 +2137,12 @@ impl Reader<'_> {
                     None => {}
                 }
                 if text_of(&l, "axis").as_deref() == Some("FF_AXIS_HORIZONTAL") {
-                    n.inspector.widget_fields.insert("scrollDirection".into(), Input::literal(VarType::String, "horizontal"));
+                    crate::widgets::field::set_value(&mut n.props, "scrollDirection", "horizontal");
                 }
                 // Shrink Wrap, Primary, Reverse as FlutterFlow keeps them (VocoStar UserLibrary's menu: Shrink Wrap off,
                 // `primary: false` in its code).
                 for (key, path) in [("shrinkWrap", "shrinkWrapValue.inputValue"), ("primary", "primary"), ("reverse", "reverseValue.inputValue")] {
-                    if let Some(on) = flag(&l, path) { n.inspector.widget_fields.insert(key.into(), Input::literal(VarType::Boolean, on.to_string())); }
+                    if let Some(on) = flag(&l, path) { crate::widgets::field::set_value(&mut n.props, key, on.to_string()); }
                 }
             }
             Kind::GridView => {
@@ -2254,7 +2250,6 @@ impl Reader<'_> {
                         p.spec.insert("option_label_list".into(), labels.join("\n"));
                     }
                 }
-                if flag(&d, "isSearchable") == Some(true) { p.spec.insert("search".into(), "true".into()); }
                 if let Some(s) = self.text(p, "hint", d.get("hintText"), owner) { *p.hint_mut() = s; }
                 // An initial option chosen by conditions: the builder labels it by how many it
                 // weighs (VocoStar UserRecordText: "[If/Then/Else (7 Conditions) Label]", six
@@ -3560,7 +3555,7 @@ mod tests {
         assert_eq!((shown("mediaID").as_deref(), shown("output").as_deref()), (Some("menu item → id"), Some("parseJson(a)")));
         let output = instance.inspector.component_arguments["output"].variable.as_deref().unwrap();
         assert_eq!(output.args["textString"].variable.as_deref().map(|b| (b.source, b.name.as_str(), b.page)), Some((Source::DynamicItem, "menu.output", Some(list.id))));
-        assert_eq!(instance.inspector.widget_fields.get(crate::widgets::component_ref::UNIQUE_KEY).and_then(|i| i.variable.as_deref()).map(crate::bindings::describe).as_deref(), Some("Text Combination"));
+        assert_eq!(instance.props.bindings.get(crate::widgets::component_ref::UNIQUE_KEY).map(crate::bindings::describe).as_deref(), Some("Text Combination"));
         let camera = &page.root.children[1];
         let args = camera.props.custom_args();
         assert_eq!((args["fontSize"].as_str(), args["colour"].as_str(), camera.props.height), ("24.0", "#FFFFFFFF", 95.0));

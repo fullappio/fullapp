@@ -222,7 +222,6 @@ fn props_yaml(n: &Node) -> String {
             let _ = write!(out, "props:\n  text:\n    themeStyle: {}\n    textValue:\n      inputValue: {}\n", style_name(p.style()), quote(p.text()));
             // The Text's own colour, size and weight over its theme style.
             color_yaml(&mut out, "    ", "colorValue", p.color());
-            if p.font_size() > 0.0 { let _ = write!(out, "    fontSizeValue:\n      inputValue: {}\n", number(p.font_size())); }
             if p.bold() { out.push_str("    fontWeightValue:\n      inputValue: w600\n"); }
         }
         Kind::Container => {
@@ -262,12 +261,11 @@ fn props_yaml(n: &Node) -> String {
         Kind::Column | Kind::Row => {
             let (main, cross) = axis_names(p);
             let _ = write!(out, "props:\n  {}:\n    scrollable: {}\n", if n.kind == Kind::Row { "row" } else { "column" }, p.scroll().scrollable);
-            if p.spacing() > 0.0 { let _ = write!(out, "    listSpacing:\n      spacingValue:\n        inputValue: {}\n", number(p.spacing())); }
             let _ = write!(out, "    mainAxisAlignmentValue:\n      inputValue: {main}\n    crossAxisAlignmentValue:\n      inputValue: {cross}\n");
             padding_yaml(&mut out, &p.padding);
         }
         Kind::Icon => {
-            let _ = write!(out, "props:\n  icon:\n    sizeValue:\n      inputValue: {}\n", number(p.icon_size()));
+            out.push_str("props:\n  icon:\n");
             color_yaml(&mut out, "    ", "colorValue", p.color());
             let _ = write!(out, "    iconDataValue:\n      inputValue:\n        family: MaterialIcons\n        name: {}\n", p.icon());
         }
@@ -281,7 +279,6 @@ fn props_yaml(n: &Node) -> String {
         Kind::ListView => {
             let axis = if crate::model::lays_out_horizontally(n) { "FF_AXIS_HORIZONTAL" } else { "FF_AXIS_VERTICAL" };
             let _ = write!(out, "props:\n  listView:\n    axis: {axis}\n");
-            if p.spacing() > 0.0 { let _ = write!(out, "    listSpacing:\n      spacingValue:\n        inputValue: {}\n", number(p.spacing())); }
             let shrink = p.height_mode == crate::model::SizeMode::Auto && p.flex == 0;
             let _ = write!(out, "    shrinkWrapValue:\n      inputValue: {shrink}\n    scrollPhysics: FF_SCROLL_PHYSICS_DEFAULT\n");
         }
@@ -527,12 +524,16 @@ pub(crate) fn variable_json(v: &Variable) -> Value {
 /// settings, its generated children (`generatorVariable`) and its animations.
 fn node_json(n: &Node) -> Value {
     let mut file = match crate::yaml_edit::to_json(&known_node_file(n)) { Ok(Value::Object(o)) => o, _ => Map::new() };
+    let declared = declared_props(n);
+    if declared.as_object().is_some_and(|o| !o.is_empty()) {
+        merge_absent(file.entry("props").or_insert_with(|| json!({})), declared);
+    }
     let section = lower_first(&type_name(n));
     let compact = crate::ai_builder::compact_node(n);
     let registry = crate::widgets::agent_names(n.kind);
     let template = crate::storage::template_value(n.kind);
     let stored: Vec<String> = template["props"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-    let maps = |name: &str| registry.iter().any(|r| r == name) || stored.iter().any(|s| *s == snake_name(name) || s == name);
+    let maps = |name: &str| registry.iter().any(|r| r == name) || stored.iter().any(|s| *s == snake_name(name) || s == name) || crate::widgets::field::find(n.kind, name).is_some();
     let props = file.entry("props").or_insert_with(|| json!({}));
     if !props.is_object() { *props = json!({}); }
     let props = props.as_object_mut().expect("an object");
@@ -570,6 +571,78 @@ fn node_json(n: &Node) -> Value {
     }
     if let Some(a) = compact.get("animations") { file.insert("animations".into(), a.clone()); }
     Value::Object(file)
+}
+
+fn ff_value(path: &str, ty: crate::widgets::PropType, name: &str, v: Value) -> Option<Value> {
+    use crate::widgets::PropType;
+    if path.ends_with("iconDataValue.inputValue") {
+        return v.as_str().filter(|s| !s.is_empty()).map(|s| json!({ "family": "MaterialIcons", "name": s }));
+    }
+    match ty {
+        PropType::Color => match crate::widgets::color_from(name, v).ok()? {
+            crate::model::ColorRef::None => None,
+            c => Some(ff_color(&c)),
+        },
+        PropType::Object => None,
+        _ if v.is_null() => None,
+        _ => Some(v),
+    }
+}
+
+fn wrapped(path: &str, raw: Value) -> Value {
+    let last = path.rsplit('.').next().unwrap_or(path);
+    if last != "inputValue" && last.ends_with("Value") { json!({ "inputValue": raw }) } else { raw }
+}
+
+fn put_absent(root: &mut Map<String, Value>, path: &str, value: Value) {
+    let keys: Vec<&str> = path.split('.').collect();
+    let mut at = root;
+    for key in &keys[..keys.len() - 1] {
+        let next = at.entry(key.to_string()).or_insert_with(|| json!({}));
+        if !next.is_object() { return; }
+        at = next.as_object_mut().expect("an object");
+    }
+    at.entry(keys[keys.len() - 1].to_string()).or_insert(value);
+}
+
+fn own_name(path: &str, name: &str) -> bool {
+    let keys: Vec<&str> = path.split('.').collect();
+    keys.len() != 2 || keys[1].strip_suffix("Value").is_none_or(|x| x == name)
+}
+
+pub(crate) fn declared_props(n: &Node) -> Value {
+    let mut out = Map::new();
+    let Some(spec) = crate::widgets::spec(n.kind) else { return Value::Object(out) };
+    let fresh = crate::widgets::template(n.kind);
+    for prop in spec.props {
+        let Some(path) = prop.ff else { continue };
+        let v = (prop.get)(&n.props);
+        if v == (prop.get)(&fresh.props) || !own_name(path, prop.name) { continue; }
+        if let Some(value) = ff_value(path, prop.ty, prop.name, v) { put_absent(&mut out, path, wrapped(path, value)); }
+    }
+    for f in spec.advanced {
+        let Some(path) = f.ff else { continue };
+        let Some(value) = n.props.spec.get(f.key).filter(|v| fresh.props.spec.get(f.key) != Some(*v)) else { continue };
+        if !own_name(path, f.key) { continue; }
+        let raw = match f.ty {
+            VarType::Boolean => json!(value == "true"),
+            VarType::Integer | VarType::Double => value.parse::<f64>().ok().filter(|x| x.is_finite()).map(Value::from).unwrap_or_else(|| json!(value)),
+            _ => json!(value),
+        };
+        put_absent(&mut out, path, wrapped(path, raw));
+    }
+    Value::Object(out)
+}
+
+fn merge_absent(into: &mut Value, from: Value) {
+    let (Some(o), Value::Object(from)) = (into.as_object_mut(), from) else { return };
+    for (k, v) in from {
+        match o.get_mut(&k) {
+            Some(cur) if cur.is_object() && v.is_object() => merge_absent(cur, v),
+            Some(_) => {}
+            None => { o.insert(k, v); }
+        }
+    }
 }
 
 /// The original's shape of an action, where known (navigate, snackBar, waitAction, alertDialog, localStateUpdate).

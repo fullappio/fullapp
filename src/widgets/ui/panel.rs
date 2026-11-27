@@ -14,7 +14,6 @@ pub struct PanelCtx<'a> {
     pub assets: &'a [String],
     pub custom_icons: &'a [String],
     pub spacing_tokens: &'a [(String, f32)],
-    pub fields: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
     pub children: &'a [crate::model::Node],
     pub media_directory: &'a std::path::Path,
     pub imported: Option<Result<String, String>>,
@@ -34,6 +33,24 @@ pub struct PanelCtx<'a> {
     pub open_custom: Option<usize>,
     pub open_flow: Option<crate::model::Trigger>,
     pub flows: &'a [crate::model::ActionFlow],
+}
+
+impl PanelCtx<'_> {
+    pub fn field(&self, key: &str) -> Option<crate::bindings::Input> {
+        crate::widgets::field::read_in(&self.props.spec, self.bindings, key, crate::widgets::field::ty(self.kind, key))
+    }
+
+    pub fn set_field(&mut self, key: &str, input: crate::bindings::Input) {
+        crate::widgets::field::write_in(&mut self.props.spec, self.bindings, key, input)
+    }
+
+    pub fn remove_field(&mut self, key: &str) {
+        crate::widgets::field::remove_in(&mut self.props.spec, self.bindings, key)
+    }
+
+    pub fn fields(&mut self) -> crate::widgets::field::FieldsMut<'_> {
+        crate::widgets::field::FieldsMut { kind: self.kind, spec: &mut self.props.spec, bindings: &mut *self.bindings }
+    }
 }
 pub enum Row {
     Property(&'static str, Editor),

@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &["aspect"],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_video_player_props(p: &mut crate::model::WidgetProps) {
@@ -60,6 +61,7 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     plain_half: &["aspect"],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_media_display_props(p: &mut crate::model::WidgetProps) {

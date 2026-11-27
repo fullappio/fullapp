@@ -17,7 +17,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: STORED,
-    description: "A text input (TextFormField) whose text the page keeps; On Change and On Submit run their actions; a prefix and a suffix icon; Autocomplete's options in a list under it (RawAutocomplete); the Form's rules its validator. Keyboard type, max length, min / max lines, mask, filter and the other Additional Properties are fields of the widget's inspector (`widget_fields`), not props.",
+    description: "A text input (TextFormField) whose text the page keeps; On Change and On Submit run their actions; a prefix and a suffix icon; Autocomplete's options in a list under it (RawAutocomplete); the Form's rules its validator. Keyboard type, max length, min / max lines, mask, filter and the other Additional Properties are its declared fields (`fields` in get_schema), kept in its spec.",
     props: &PROPS,
     rules: super::no_rules,
     icon: super::WidgetIcon::new("textfield-icons", '\u{e819}'),
@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: true,
     unwritten: super::text_field::unwritten,
+    dart_new: &[("labelText", "\"\""), ("prefixIcon", "\"\"")],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -166,17 +167,14 @@ static PROPS: [PropSpec; 50] = [
     bool_prop!("passwordIconAllowKeyboardTraversal", "Allow Keyboard Traversal", "with showPasswordToggle: the eye icon can take keyboard focus (and then a focus border)", password_icon_traversal/password_icon_traversal_mut).with_ff("textField.passwordIconAllowKeyboardTraversal"),
 ];
 
-pub(crate) fn field_value(fields: &std::collections::BTreeMap<String, crate::bindings::Input>, key: &str) -> String {
-    fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| ADVANCED.iter().find(|f| f.0 == key).map(|f| f.3.to_string()).unwrap_or_default())
+pub(crate) fn field_value(p: &WidgetProps, key: &str) -> String {
+    super::field::Fields { kind: Kind::TextField, props: p }.value(key)
 }
 
-pub(crate) fn field_on(fields: &std::collections::BTreeMap<String, crate::bindings::Input>, key: &str) -> bool { field_value(fields, key) == "true" }
+pub(crate) fn field_on(p: &WidgetProps, key: &str) -> bool { field_value(p, key) == "true" }
 
-pub(crate) fn set_field(fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, ty: VarType, value: impl Into<String>) {
-    let variable = fields.get(key).and_then(|i| i.variable.clone());
-    let mut input = crate::bindings::Input::literal(ty, value);
-    input.variable = variable;
-    fields.insert(key.into(), input);
+pub(crate) fn set_field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
+    super::field::set_value(p, key, value)
 }
 
 pub(crate) const BORDER_LIST: [&str; 3] = ["Underline", "Outline", "None"];
@@ -193,8 +191,8 @@ fn decoration_icon(name: &str, p: &WidgetProps, prefix: &str) -> String {
     format!("Icon({}{look})", icon(name))
 }
 
-pub(crate) fn autocomplete_options(fields: &std::collections::BTreeMap<String, crate::bindings::Input>) -> Vec<String> {
-    fields.get("autocompleteOptions").and_then(|i| serde_json::from_str(&i.value).ok()).unwrap_or_else(|| vec!["Option 1".to_string()])
+pub(crate) fn autocomplete_options(spec: &super::field::Spec) -> Vec<String> {
+    spec.get("autocompleteOptions").and_then(|v| serde_json::from_str(v).ok()).unwrap_or_else(|| vec!["Option 1".to_string()])
 }
 
 pub(crate) fn autocomplete_style(p: &WidgetProps, kind: Kind, prefix: &str) -> WidgetProps {
@@ -229,7 +227,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 
 pub(crate) fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
     let p = &n.props;
-    let auto = autocomplete && field_on(&n.inspector.widget_fields, "autocomplete");
+    let auto = autocomplete && field_on(&n.props, "autocomplete");
     let mut call = Call::new("TextFormField");
     if n.flows.iter().any(|f| f.trigger == Trigger::OnSubmit) {
         let body = g.callback_body(n, &[Trigger::OnSubmit], "value");
@@ -238,11 +236,11 @@ pub(crate) fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
     let visible = format!("(_values['{}_visibility'] as bool? ?? false)", n.id);
     let eye = p.obscure() && p.password_toggle();
     let changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "v");
-    let fields = &n.inspector.widget_fields;
+    let fields = super::field::of(n);
     let keep = format!("safeSetState(() {{ _values['{}'] = v; }});", n.id);
     let changed = match fields.get("updateOnChange").map(|i| i.value.trim() == "true") {
         Some(false) if fields.get("updateOnChange").is_some_and(|i| i.variable.is_none()) => changed.replacen(&keep, &format!("_values['{}'] = v;", n.id), 1),
-        Some(true) => match field_value(fields, "updateDelay").trim().parse::<f32>().ok().filter(|ms| ms.is_finite() && *ms > 0.0) {
+        Some(true) => match field_value(p, "updateDelay").trim().parse::<f32>().ok().filter(|ms| ms.is_finite() && *ms > 0.0) {
             Some(ms) => changed.replacen(&keep, &format!("_values['{id}'] = v;\nfinal debounceTick = (_values['{id}#debounce'] as int? ?? 0) + 1;\n_values['{id}#debounce'] = debounceTick;\nFuture.delayed(const Duration(milliseconds: {}), () {{ if (_values['{id}#debounce'] == debounceTick) safeSetState(() {{}}); }});", ms.round() as i64, id = n.id), 1),
             None => changed,
         },
@@ -269,7 +267,7 @@ pub(crate) fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
         Some(v) => field.arg("validator", v),
         None => field,
     };
-    let field = if field_on(&n.inspector.widget_fields, "updateOnFocus") {
+    let field = if field_on(p, "updateOnFocus") {
         Call::new("Focus").inline("onFocusChange: (hasFocus) => safeSetState(() {})".to_string()).child_inline(field)
     } else { field };
     let field = if auto { autocomplete_code(g, n, &initial, field) } else { field };
@@ -282,15 +280,15 @@ pub(crate) fn code_with(g: &Gen, n: &Node, autocomplete: bool) -> Call {
 fn autocomplete_code(g: &Gen, n: &Node, initial: &str, field: Call) -> Call {
     let p = &n.props;
     let id = n.id;
-    let fields = &n.inspector.widget_fields;
+    let fields = &n.props;
     let controller = format!("(_values['{id}_controller${{_values['{id}#'] ?? 0}}'] ??= TextEditingController(text: (_values['{id}'] ?? {initial}).toString())) as TextEditingController");
     let options = match crate::bindings::dart_value(g.project, p, OPTIONS_BINDING) {
         Some(v) => format!("(({v}) as List? ?? []).map((e) => e.toString())"),
-        None => format!("<String>[{}]", autocomplete_options(fields).iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")),
+        None => format!("<String>[{}]", autocomplete_options(&fields.spec).iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")),
     };
     let number = |key: &str, default: f32| crate::codegen::dart_f32(field_value(fields, key).parse::<f32>().unwrap_or(default));
     let colour = |key: &str, default: &str| {
-        let c = crate::widget_specs::decode_color(&fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| default.into()));
+        let c = crate::widget_specs::decode_color(&fields.spec.get(key).cloned().unwrap_or_else(|| default.into()));
         crate::codegen::color(&c)
     };
     let style = |prefix: &str| { let s = autocomplete_style(p, n.kind, prefix); g.text_style_code(&s, s.style()) };
@@ -322,7 +320,7 @@ fn custom_style_code(g: &Gen, p: &WidgetProps, k: Kind, prefix: &str) -> String 
 }
 
 fn icon_look(n: &Node, size: &str, color: &str) -> String {
-    let fields = &n.inspector.widget_fields;
+    let fields = super::field::of(n);
     let mut out = String::new();
     if let Some(v) = fields.get(size).and_then(|i| i.value.parse::<f32>().ok()) { out.push_str(&format!(" size: {},", crate::codegen::dart_f32(v))); }
     let c = crate::widget_specs::decode_color(&fields.get(color).map(|i| i.value.clone()).unwrap_or_default());
@@ -336,7 +334,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     let k = n.kind;
     let tf = p.text_field();
     let mut call = Call::new("InputDecoration");
-    let suffix_free = visible.is_none() && !field_on(&n.inspector.widget_fields, "showClearIcon");
+    let suffix_free = visible.is_none() && !field_on(&n.props, "showClearIcon");
     if let Some(visible) = visible {
         let flip = format!("() async {{ safeSetState(() => _values['{}_visibility'] = !{visible}); }}", n.id);
         let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,{})", icon_look(n, "passwordIconSize", "passwordIconColor"));
@@ -345,7 +343,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
             None => Call::new("InkWell").arg("onTap", flip).arg("focusNode", format!("FocusNode(skipTraversal: !({}))", p.password_icon_traversal())),
         };
         call = call.arg_call("suffixIcon", icon.arg("child", eye));
-    } else if field_on(&n.inspector.widget_fields, "showClearIcon") {
+    } else if field_on(&n.props, "showClearIcon") {
         call = call.arg("suffixIcon", format!("IconButton(icon: Icon(Icons.clear,{}), onPressed: () => safeSetState(() => _values['{}'] = ''),)", icon_look(n, "clearIconSize", "clearIconColor"), n.id));
     }
     let custom = |prefix: &str| ws::on(p, k, &format!("{prefix}.custom")).then(|| custom_style_code(g, p, k, prefix));
@@ -379,26 +377,41 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         .arg_if(suffix_free && trailing_icon(p).is_some(), "suffixIcon", || decoration_icon(trailing_icon(p).unwrap_or_default(), p, "trailing"))
 }
 
-pub(crate) const ADVANCED: &[super::AdvancedField] = {
+pub(crate) const ADVANCED: &[super::Field] = {
+    use super::Field;
     use VarType::*;
     &[
-        ("enabled","Enabled",Boolean,"true", &[],""),
-        ("showClearIcon","Show Clear Field Icon",Boolean,"false", &[],"special"),
-        ("autofocus","Autofocus",Boolean,"false", &[],""),
-        ("enableInteractiveSelection","Enable Interactive Selection",Boolean,"true", &[],""),
-        ("autocomplete","Autocomplete",Boolean,"false", &[],"special"),
-        ("autofillHints","Auto Fill Hint",String,"", &["|None","AutofillHints.name|Name","AutofillHints.email|Email","AutofillHints.username|Username","AutofillHints.password|Password","AutofillHints.newPassword|New Password","AutofillHints.telephoneNumber|Telephone Number","AutofillHints.streetAddressLine1|Street Address","AutofillHints.postalCode|Postal Code","AutofillHints.oneTimeCode|One Time Code"],"list"),
-        ("readOnly","Read Only",Boolean,"false", &[],""),
-        ("cursorColor","Cursor Color",String,"Primary Text", &[],"special"),
-        ("keyboardType","Keyboard Type",String,"text", &["text|Text","multiline|Multiline","number|Number","numberWithOptions(decimal: true)|Number (with decimal)","numberWithOptions(signed: true, decimal: true)|Number (+/- and decimal)","phone|Phone","datetime|Date Time","emailAddress|Email Address","url|URL","visiblePassword|Visible Password","name|Name","streetAddress|Street Address","none|None"],"TextInputType"),
-        ("mask","Mask",String,"", &["|None","+# (###) ###-##-##|+# (###) ###-##-##","(###) ###-####|(###) ###-####","##.##.####|##.##.####","##/##/####|##/##/####","custom|Custom"],"special"),
-        ("filter","Filter",String,"", &["|None","[a-zA-Z0-9]|Alphanumeric","[0-9]|Digits","[a-zA-Z]|English Letters","custom|Custom Regexp"],"special"),
-        ("textCapitalization","Capitalization",String,"none", &["none|None","words|Words","sentences|Sentences","characters|Characters"],"TextCapitalization"),
-        ("textInputAction","Submit Type",String,"", &["|None","done|Done","next|Next","previous|Previous","send|Send","search|Search","go|Go"],"TextInputAction"),
-        ("maxLength","Max Length",Integer,"0", &[],""),
-        ("maxLengthEnforcement","Max Length Enforcement",String,"", &["|Unset","none|Not Enforced","enforced|Enforced"],"MaxLengthEnforcement"),
-        ("hideCounter","Hide Max Length Counter",Boolean,"false", &[],"special"),
-        ("minLines","Min Lines",Integer,"1", &[],""),("maxLines","Max Lines",Integer,"1", &[],""),
+        Field::new("enabled", "Enabled", Boolean, "true", &[], "").with_ff("textField.enabledValue"),
+        Field::new("showClearIcon", "Show Clear Field Icon", Boolean, "false", &[], "special").with_ff("textField.showClearButton"),
+        Field::new("autofocus", "Autofocus", Boolean, "false", &[], "").with_ff("textField.autofocusValue"),
+        Field::new("enableInteractiveSelection", "Enable Interactive Selection", Boolean, "true", &[], "").with_ff("textField.enableInteractiveSelection"),
+        Field::new("autocomplete", "Autocomplete", Boolean, "false", &[], "special"),
+        Field::new("autofillHints", "Auto Fill Hint", String, "", &["|None","AutofillHints.name|Name","AutofillHints.email|Email","AutofillHints.username|Username","AutofillHints.password|Password","AutofillHints.newPassword|New Password","AutofillHints.telephoneNumber|Telephone Number","AutofillHints.streetAddressLine1|Street Address","AutofillHints.postalCode|Postal Code","AutofillHints.oneTimeCode|One Time Code"], "list"),
+        Field::new("readOnly", "Read Only", Boolean, "false", &[], "").with_ff("textField.readOnlyValue"),
+        Field::new("cursorColor", "Cursor Color", String, "Primary Text", &[], "special"),
+        Field::new("keyboardType", "Keyboard Type", String, "text", &["text|Text","multiline|Multiline","number|Number","numberWithOptions(decimal: true)|Number (with decimal)","numberWithOptions(signed: true, decimal: true)|Number (+/- and decimal)","phone|Phone","datetime|Date Time","emailAddress|Email Address","url|URL","visiblePassword|Visible Password","name|Name","streetAddress|Street Address","none|None"], "TextInputType"),
+        Field::new("mask", "Mask", String, "", &["|None","+# (###) ###-##-##|+# (###) ###-##-##","(###) ###-####|(###) ###-####","##.##.####|##.##.####","##/##/####|##/##/####","custom|Custom"], "special"),
+        Field::new("filter", "Filter", String, "", &["|None","[a-zA-Z0-9]|Alphanumeric","[0-9]|Digits","[a-zA-Z]|English Letters","custom|Custom Regexp"], "special"),
+        Field::new("textCapitalization", "Capitalization", String, "none", &["none|None","words|Words","sentences|Sentences","characters|Characters"], "TextCapitalization"),
+        Field::new("textInputAction", "Submit Type", String, "", &["|None","done|Done","next|Next","previous|Previous","send|Send","search|Search","go|Go"], "TextInputAction"),
+        Field::new("maxLength", "Max Length", Integer, "0", &[], ""),
+        Field::new("maxLengthEnforcement", "Max Length Enforcement", String, "", &["|Unset","none|Not Enforced","enforced|Enforced"], "MaxLengthEnforcement"),
+        Field::new("hideCounter", "Hide Max Length Counter", Boolean, "false", &[], "special").with_ff("textField.hideMaxLengthCounter"),
+        Field::new("minLines", "Min Lines", Integer, "1", &[], "").with_ff("textField.minLinesValue"),
+        Field::new("maxLines", "Max Lines", Integer, "1", &[], "").with_ff("textField.maxLinesValue"),
+        Field::own("updateOnChange", "Update Page On Text Change", Boolean, "false").with_ff("textField.setStateOnChanged"),
+        Field::own("updateDelay", "Update Delay (ms)", Double, ""),
+        Field::own("updateOnFocus", "Update Page On Focus Change", Boolean, "false").with_ff("textField.setStateOnFocusChanged"),
+        Field::own("autocompleteOptions", "Autocomplete Options", String, ""),
+        Field::own("autocompleteOption", "Autocomplete Option", String, ""),
+        Field::own("autocompleteHeight", "Autocomplete Height", Double, ""),
+        Field::own("autocompleteElevation", "Autocomplete Elevation", Double, ""),
+        Field::own("autocompleteColor", "Autocomplete Background Color", String, ""),
+        Field::own("autocompleteHighlightColor", "Autocomplete Highlight Color", String, ""),
+        Field::own("passwordIconSize", "Toggle Hide Password Icon Size", Double, ""),
+        Field::own("passwordIconColor", "Toggle Hide Password Icon Color", String, ""),
+        Field::own("clearIconSize", "Clear Field Icon Size", Double, ""),
+        Field::own("clearIconColor", "Clear Field Icon Color", String, ""),
     ]
 };
 
@@ -419,9 +432,8 @@ pub fn palette_defaults(n: &mut Node) {
         p.spec.insert(format!("{prefix}.custom"), "true".into());
         p.spec.insert(format!("{prefix}.style"), "Label Medium".into());
     }
-    let fields = &mut n.inspector.widget_fields;
-    fields.insert("maxLines".into(), crate::bindings::Input::literal(VarType::Integer, "1"));
-    fields.insert("cursorColor".into(), crate::bindings::Input::literal(VarType::String, "Primary Text"));
+    n.props.spec.insert("maxLines".into(), "1".into());
+    n.props.spec.insert("cursorColor".into(), "Primary Text".into());
 }
 
 pub(crate) fn special_argument(key: &str, value: &str, _code: &mut String) -> Option<String> {

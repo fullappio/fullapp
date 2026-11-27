@@ -119,3 +119,55 @@ fn only_the_model_and_the_registry_give_model_types_methods() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+const EXPORT_AND_DRAWING: &[&str] = &["actions", "bindings", "custom", "form_validation", "icon_picker", "inspector", "integrations", "local_backend", "media", "settings", "variable_sources"];
+
+fn declaration_files(src: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(src.join("widgets")).unwrap().flatten().map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "rs") && !p.to_string_lossy().ends_with("_tests.rs")).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn the_declarations_of_the_widgets_draw_nothing() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut problems = vec![];
+    for file in declaration_files(&src) {
+        let text = std::fs::read_to_string(&file).unwrap();
+        if uses_egui(&text) { problems.push(format!("{} uses egui", file.display())); }
+        let body = code(&text);
+        if body.contains("widgets::ui::") || body.contains("super::ui::") { problems.push(format!("{} names the drawing of the widgets", file.display())); }
+        let mut named: Vec<String> = vec![];
+        for (i, _) in body.match_indices("crate::") {
+            let module: String = body[i + 7..].chars().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_').collect();
+            if module.is_empty() || named.contains(&module) || module == "model" || module == "widgets" || EXPORT_AND_DRAWING.contains(&module.as_str()) { continue; }
+            named.push(module);
+        }
+        for module in named {
+            match module_file(&src, &[module.as_str()]) {
+                Some(f) if uses_egui(&std::fs::read_to_string(&f).unwrap()) => problems.push(format!("{} names crate::{module}, whose file {} draws", file.display(), f.display())),
+                Some(_) => {}
+                None => problems.push(format!("{} names crate::{module}, not found", file.display())),
+            }
+        }
+    }
+    let ui = src.join("widgets").join("ui");
+    for file in std::fs::read_dir(&ui).unwrap().flatten().map(|e| e.path()) {
+        let name = file.file_name().unwrap().to_string_lossy().to_string();
+        let declared = src.join("widgets").join(&name);
+        if name != "mod.rs" && declared.is_file() && !uses_egui(&std::fs::read_to_string(&file).unwrap()) && !std::fs::read_to_string(&file).unwrap().contains("WidgetUi") {
+            problems.push(format!("{} draws nothing: its code belongs with {}", file.display(), declared.display()));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn every_module_named_as_both_export_and_drawing_still_draws() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for module in EXPORT_AND_DRAWING {
+        let f = module_file(&src, &[module]).unwrap_or_else(|| panic!("crate::{module} not found"));
+        assert!(uses_egui(&std::fs::read_to_string(&f).unwrap()), "crate::{module} no longer draws: take it out of EXPORT_AND_DRAWING");
+    }
+}

@@ -107,6 +107,7 @@ pub mod web_view;
 pub mod wrap;
 pub mod youtube_player;
 pub mod ui;
+pub mod field;
 
 #[cfg(test)]
 mod export_tests;
@@ -213,17 +214,18 @@ pub struct WidgetSpec {
     pub icon: WidgetIcon,
     pub value: Option<WidgetValue>,
     pub triggers: &'static [Trigger],
-    pub advanced: &'static [AdvancedField],
+    pub advanced: &'static [Field],
     pub bound_switches: &'static [&'static str],
     pub plain_half: &'static [&'static str],
     pub plain_icon_titles: bool,
     pub unwritten: fn(&Node, &str) -> Option<&'static str>,
+    pub dart_new: &'static [(&'static str, &'static str)],
 }
 
 pub use crate::model::icon::WidgetIcon;
 use crate::model::{Trigger, VarType};
 
-pub type AdvancedField = (&'static str, &'static str, VarType, &'static str, &'static [&'static str], &'static str);
+pub use field::Field;
 
 #[derive(Clone, Copy)]
 pub struct WidgetValue {
@@ -270,6 +272,19 @@ pub static ALL: [&WidgetSpec; 91] = [
     &embed::MUX, &embed::AD_BANNER, &chat::CHAT_PAGE, &genui_chat::SPEC, &chat::PREVIEW,
     &shader::WRAPPER, &shader::FILL, &component_ref::SPEC, &custom_widget::SPEC, &child_slot::SPEC, &placeholder_widget::SPEC,
 ];
+
+pub fn dart_template(kind: Kind) -> Node {
+    let mut n = template(kind);
+    let Some(s) = spec(kind).filter(|s| !s.dart_new.is_empty()) else { return n };
+    let mut given: Map<String, Value> = s.dart_new.iter().filter_map(|(k, v)| serde_json::from_str(v).ok().map(|v| (k.to_string(), v))).collect();
+    let _ = set_agent_props(kind, &mut n.props, &mut given);
+    if !given.is_empty() {
+        let mut v = serde_json::to_value(&n.props).unwrap_or_default();
+        for (k, x) in given { v[k.as_str()] = x; }
+        if let Ok(p) = serde_json::from_value(v) { n.props = p; }
+    }
+    n
+}
 
 pub fn palette_defaults(node: &mut crate::model::Node) {
     if let Some(s) = spec(node.kind) { (s.dropped)(node) }
@@ -395,7 +410,7 @@ impl OwnFields {
     }
     pub fn has_spec(&self, key: &str) -> bool {
         // "builder_<field>": the UI Builder value the import gives a bound field (`bindings::resolve_in`), any kind.
-        key.starts_with("builder_") || self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
+        key.starts_with("builder_") || key.starts_with("sem_") || self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
     }
 }
 
@@ -473,6 +488,7 @@ pub fn binding_keys(kind: Kind) -> &'static std::collections::BTreeSet<String> {
     if let Some(s) = spec(kind) {
         keys.extend(s.props.iter().filter_map(|p| p.binding).map(String::from));
         keys.extend(s.rows.iter().filter(|r| crate::widget_specs::bindable(kind, r)).map(|r| r.key.to_string()));
+        keys.extend(s.advanced.iter().map(|f| f.key.to_string()));
     }
     keys.extend(OWN_BINDINGS.iter().filter(|(k, _)| *k == kind).flat_map(|(_, own)| own.iter().map(|k| k.to_string())));
     let keys: &'static BTreeSet<String> = Box::leak(Box::new(keys));
@@ -541,6 +557,7 @@ pub fn own_fields(kind: Kind) -> &'static OwnFields {
         s.props.iter().flat_map(|p| p.fields.iter()).for_each(|f| add(f));
         s.stored.iter().for_each(|f| add(f));
         s.rows.iter().filter(|r| !r.key.is_empty()).for_each(|r| add(&format!("spec.{}", r.key)));
+        s.advanced.iter().for_each(|f| add(&format!("spec.{}", f.key)));
     }
     // What a new widget of the kind sets is its own.
     let fresh = serde_json::to_value(&template(kind).props).unwrap_or_default();
@@ -923,6 +940,26 @@ pub fn agent_props_with(n: &Node, fresh: &Node, stored: &mut Map<String, Value>)
     }
 }
 
+fn field_json(f: &Field, value: &str) -> Value {
+    match f.ty {
+        VarType::Boolean if value == "true" || value == "false" => json!(value == "true"),
+        VarType::Integer => value.parse::<i64>().map(Value::from).unwrap_or_else(|_| json!(value)),
+        VarType::Double => value.parse::<f64>().ok().filter(|v| v.is_finite()).map(Value::from).unwrap_or_else(|| json!(value)),
+        _ => json!(value),
+    }
+}
+
+fn field_text(f: &Field, v: Value) -> Result<String, String> {
+    match v {
+        Value::String(s) if f.options.is_empty() || f.values().any(|o| o == s) => Ok(s),
+        Value::String(s) => Err(format!("{}: \"{s}\" isn't one of {}", f.key, f.values().collect::<Vec<_>>().join(", "))),
+        Value::Bool(b) if f.ty == VarType::Boolean => Ok(b.to_string()),
+        Value::Number(n) if matches!(f.ty, VarType::Integer | VarType::Double) => Ok(n.to_string()),
+        Value::Null => Ok(f.default.to_string()),
+        other => Err(format!("{}: {other} isn't a {:?}", f.key, f.ty)),
+    }
+}
+
 /// Lay the agent's props over a widget's: the registry's props through their setters (in the registry's order),
 /// the rest left in `patch` for the stored fields. A registry prop given under a wrong type is refused.
 pub fn set_agent_props(kind: Kind, props: &mut WidgetProps, patch: &mut Map<String, Value>) -> Result<(), String> {
@@ -931,6 +968,12 @@ pub fn set_agent_props(kind: Kind, props: &mut WidgetProps, patch: &mut Map<Stri
         // A stored field with the same name (text, color, italic…) goes through the prop too.
         if let Some(v) = patch.remove(prop.name) {
             (prop.set)(props, v)?;
+        }
+    }
+    for f in spec.advanced {
+        if let Some(v) = patch.remove(f.key) {
+            let text = field_text(f, v)?;
+            props.spec.insert(f.key.to_string(), text);
         }
     }
     Ok(())
@@ -967,9 +1010,23 @@ pub fn schema(names: &crate::codegen::Names, kind: Kind) -> Option<Value> {
             (p.name.to_string(), o)
         })
         .collect();
-    Some(json!({ "kind": format!("{:?}", spec.kind), "description": names.apply(spec.description), "props": props,
+    let fields: Map<String, Value> = spec.advanced.iter().map(|f| {
+        let ty = match f.ty {
+            _ if !f.options.is_empty() => "choice",
+            VarType::Boolean => "boolean",
+            VarType::Integer => "integer",
+            VarType::Double => "number",
+            _ => "string",
+        };
+        let mut o = json!({ "type": ty, "label": f.label, "default": field_json(f, f.default), "bindable": f.key });
+        if !f.options.is_empty() { o["choices"] = json!(f.values().collect::<Vec<_>>()); }
+        (f.key.to_string(), o)
+    }).collect();
+    let mut schema = json!({ "kind": format!("{:?}", spec.kind), "description": names.apply(spec.description), "props": props,
         "colors": "a theme colour name (\"Primary\", \"Primary Text\"…), \"#RRGGBB\" or \"#AARRGGBB\", or null",
-        "common": "padding, alignment, visibility and the other props every widget has keep their stored names (see get_page)" }))
+        "common": "padding, alignment, visibility and the other props every widget has keep their stored names (see get_page)" });
+    if !fields.is_empty() { schema["fields"] = Value::Object(fields); }
+    Some(schema)
 }
 
 #[cfg(test)]
@@ -1173,7 +1230,7 @@ mod tests {
         row.id = 8001;
         *row.props.spacing_mut() = 12.0;
         *row.props.main_axis_mut() = MainAxis::SpaceBetween;
-        row.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+        crate::widgets::field::write(&mut row.props, "mainAxisSize", crate::bindings::Input::literal(VarType::String, "min"));
         row.props.list_view_mut().start_spacing = Some(8.0);
         row.props.list_view_mut().end_spacing = Some(4.5);
         row.children = vec![text("A"), text("B")];
@@ -1664,7 +1721,7 @@ mod tests {
         let mut inner = Node::new(Kind::Column);
         inner.props.scroll_mut().scrollable = true;
         let mut list = Node::new(Kind::ListView);
-        list.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(crate::model::VarType::Boolean, "true"));
+        crate::widgets::field::write(&mut list.props, "primary", crate::bindings::Input::literal(crate::model::VarType::Boolean, "true"));
         inner.children.push(list);
         outer.children.push(inner);
         p.pages[0].root.children.push(outer);
@@ -2012,7 +2069,7 @@ mod tests {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let fields = |n: &mut Node, entries: &[(&str, VarType, &str)]| {
-            for (key, ty, value) in entries { n.inspector.widget_fields.insert((*key).into(), Input::literal(*ty, *value)); }
+            for (key, ty, value) in entries { crate::widgets::field::write(&mut n.props, key, Input::literal(*ty, *value)); }
         };
         let spec = |p: &mut WidgetProps, entries: &[(&str, &str)]| {
             for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); }
@@ -2539,7 +2596,7 @@ mod tests {
             root.id = id * 10;
             p.components.push(Component { id, name: name.into(), root });
         }
-        let field = |n: &mut Node, key: &str, ty: VarType, value: &str| { n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value)); };
+        let field = |n: &mut Node, key: &str, ty: VarType, value: &str| { crate::widgets::field::write(&mut n.props, key, crate::bindings::Input::literal(ty, value)); };
         let bind = |n: &mut Node, key: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap()); };
         let snack = |message: &str| Action::ShowSnackBar { message: message.into(), millis: 4000 };
         let button = |id: u64, kind: &str, list: u64| {
@@ -2662,10 +2719,10 @@ mod tests {
         deleted_separator.props.list_view_mut().separator_component = 7;
         let mut not_wrapped = list_view(9905);
         generated_from_items(&mut not_wrapped);
-        not_wrapped.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
+        crate::widgets::field::write(&mut not_wrapped.props, "shrinkWrap", crate::bindings::Input::literal(VarType::Boolean, "false"));
         let primary = |id: u64| {
             let mut n = list_view(id);
-            n.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+            crate::widgets::field::write(&mut n.props, "primary", crate::bindings::Input::literal(VarType::Boolean, "true"));
             n
         };
         let mut outer = primary(9906);
@@ -2744,7 +2801,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
         p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "3"));
         p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
-        let field = |n: &mut Node, key: &str, ty: VarType, value: &str| { n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value)); };
+        let field = |n: &mut Node, key: &str, ty: VarType, value: &str| { crate::widgets::field::write(&mut n.props, key, crate::bindings::Input::literal(ty, value)); };
         let binding = |name: &str, ty: &str| -> crate::bindings::Binding { serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap() };
         let bind = |n: &mut Node, key: &str, name: &str, ty: &str| { n.props.bindings.insert(key.into(), binding(name, ty)); };
 
@@ -2779,7 +2836,7 @@ mod tests {
         for key in ["shrinkWrap", "primary"] {
             let mut input = crate::bindings::Input::literal(VarType::Boolean, "true");
             input.variable = Some(Box::new(binding("flag", "Boolean")));
-            bound.inspector.widget_fields.insert(key.into(), input);
+            crate::widgets::field::write(&mut bound.props, key, input);
         }
         let mut main_unset = grid(Kind::GridView, 9708);
         *main_unset.props.spacing_mut() = 12.0;
@@ -2851,7 +2908,7 @@ mod tests {
         staggered_deep.name = "DeepStaggered".into();
         let primary = |kind: Kind, id: u64| {
             let mut n = grid(kind, id);
-            n.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+            crate::widgets::field::write(&mut n.props, "primary", crate::bindings::Input::literal(VarType::Boolean, "true"));
             n
         };
         let mut outer = primary(Kind::GridView, 9809);
@@ -5903,8 +5960,8 @@ mod tests {
         let mut p = bug_project();
         let mut n = Node::new(Kind::TextField);
         n.id = 9510;
-        n.inspector.widget_fields.insert("mask".into(), Input::literal(VarType::String, "(###) ###-####"));
-        n.inspector.widget_fields.insert("filter".into(), Input::literal(VarType::String, "[0-9]"));
+        crate::widgets::field::write(&mut n.props, "mask", Input::literal(VarType::String, "(###) ###-####"));
+        crate::widgets::field::write(&mut n.props, "filter", Input::literal(VarType::String, "[0-9]"));
         p.pages[0].root.children = vec![n];
         let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
@@ -5922,7 +5979,7 @@ mod tests {
         focused.id = 9511;
         focused.flows.push(ActionFlow { trigger: Trigger::OnFocusChange, actions: vec![Action::ShowSnackBar { message: "Focus".into(), millis: 4000 }] });
         focused.flows.push(ActionFlow { trigger: Trigger::OnSubmit, actions: vec![Action::ShowSnackBar { message: "Sent".into(), millis: 4000 }] });
-        focused.inspector.widget_fields.insert("maxLength".into(), Input::literal(VarType::Integer, "10"));
+        crate::widgets::field::write(&mut focused.props, "maxLength", Input::literal(VarType::Integer, "10"));
         focused.inspector.additional_properties = "enableSuggestions: false,".into();
         let mut plain = Node::new(Kind::TextField);
         plain.id = 9512;
@@ -6068,12 +6125,12 @@ mod tests {
             let mut literal = grid(kind, id);
             for (key, ty, value) in [("scrollDirection", VarType::String, "horizontal"), ("shrinkWrap", VarType::Boolean, "false"), ("primary", VarType::Boolean, "true"),
                 ("reverse", VarType::Boolean, "true"), ("physics", VarType::String, "BouncingScrollPhysics")] {
-                literal.inspector.widget_fields.insert(key.into(), Input::literal(ty, value));
+                crate::widgets::field::write(&mut literal.props, key, Input::literal(ty, value));
             }
             let mut bound = grid(kind, id + 1);
-            bound.inspector.widget_fields.insert("scrollDirection".into(), Input::literal(VarType::String, "horizontal"));
+            crate::widgets::field::write(&mut bound.props, "scrollDirection", Input::literal(VarType::String, "horizontal"));
             bind_var(&mut bound.props, "scroll_horizontal", "flag", "Boolean");
-            for key in ["shrinkWrap", "primary"] { bound.inspector.widget_fields.insert(key.into(), flag()); }
+            for key in ["shrinkWrap", "primary"] { crate::widgets::field::write(&mut bound.props, key, flag()); }
             nodes.extend([literal, bound]);
         }
         let got = bug_page(nodes);

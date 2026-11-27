@@ -13,12 +13,11 @@ pub(crate) const fn ends(start: &'static str, end: &'static str) -> Row {
 }
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::grid_view))];
 fn is_horizontal(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let fields = &mut *ctx.fields;
-    let mut horizontal = fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let mut horizontal = ctx.props.spec.get("scrollDirection").is_some_and(|v| v == "horizontal");
     let before = horizontal;
     crate::bindings::row_inline(ui, "Is Horizontal", ctx.id, "scroll_horizontal", VarType::Boolean, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut horizontal); });
     if horizontal != before {
-        fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, if horizontal { "horizontal" } else { "vertical" }));
+        ctx.set_field("scrollDirection", crate::bindings::Input::literal(VarType::String, if horizontal { "horizontal" } else { "vertical" }));
     }
 }
 fn count_and_cross_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -50,15 +49,16 @@ fn main_spacing_and_ratio(ui: &mut Ui, ctx: &mut PanelCtx) {
     if aspect_v != p.aspect() { *p.aspect_mut() = aspect_v; }
 }
 fn scroll_fields(ui: &mut Ui, ctx: &mut PanelCtx) {
-    field_switch_bound(ui, ctx.id, ctx.fields, "shrinkWrap", "Shrink Wrap", true, ctx.choices);
-    field_switch_bound(ui, ctx.id, ctx.fields, "primary", "Primary", false, ctx.choices);
+    let (id, choices) = (ctx.id, ctx.choices);
+    field_switch_bound(ui, id, &mut ctx.fields(), "shrinkWrap", "Shrink Wrap", true, choices);
+    field_switch_bound(ui, id, &mut ctx.fields(), "primary", "Primary", false, choices);
 }
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::geom::{Axis, Edges};
     use crate::layout::prim::{ScrollOffset, SliverLayout, ViewportSpec};
     let p = &n.props;
-    let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let horizontal = n.props.spec.get("scrollDirection").is_some_and(|v| v == "horizontal");
     let axis = if horizontal { Axis::Horizontal } else { Axis::Vertical };
     let (lead, trail) = (p.list_view().start_spacing.unwrap_or(0.0) as f64, p.list_view().end_spacing.unwrap_or(0.0) as f64);
     let padding = if horizontal { Edges::ltrb(lead, 0.0, trail, 0.0) } else { Edges::ltrb(0.0, lead, 0.0, trail) };

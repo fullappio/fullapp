@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 pub(crate) static PROPS: [PropSpec; 3] = [

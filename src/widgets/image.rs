@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::image::unwritten,
+    dart_new: &[("borderRadius", "0")],
 };
 
 fn new_image_props(p: &mut crate::model::WidgetProps) {
@@ -63,6 +64,7 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::image::unwritten,
+    dart_new: &[],
 };
 
 fn new_circle_image_props(p: &mut crate::model::WidgetProps) {
@@ -468,9 +470,9 @@ pub fn circle_code(g: &Gen, n: &Node) -> Call {
     expandable(g, p, c)
 }
 
-pub const ADVANCED: &[super::AdvancedField] = &[
-    ("filterQuality", "Filter Quality", crate::model::VarType::String, "medium", &["none", "low", "medium", "high"], "FilterQuality"),
-    ("gaplessPlayback", "Gapless Playback", crate::model::VarType::Boolean, "false", &[], ""),
+pub const ADVANCED: &[super::Field] = &[
+    super::Field::new("filterQuality", "Filter Quality", crate::model::VarType::String, "medium", &["none", "low", "medium", "high"], "FilterQuality"),
+    super::Field::new("gaplessPlayback", "Gapless Playback", crate::model::VarType::Boolean, "false", &[], ""),
 ];
 
 pub fn unwritten(n: &crate::model::Node, setting: &str) -> Option<&'static str> {

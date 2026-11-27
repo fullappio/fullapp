@@ -356,15 +356,9 @@ impl Reader<'_> {
             Kind::PinCode => {
                 let c = group("pinCode");
                 if let Some(t) = c.get("textStyle") { style(p, t); }
-                if let Some(col) = colour(&c, "activeColorValue") { *p.border_color_mut() = col; }
                 if let Some(col) = colour(&c, "selectedColorValue").filter(|_| colour(&c, "activeColorValue").is_none()) { p.spec.insert("active".into(), crate::widget_specs::encode_color(&col)); }
-                if let Some(col) = colour(&c, "inactiveColorValue") { p.form_mut().inactive_color = col; }
-                if let Some(col) = colour(&c, "activeFillColorValue").or_else(|| colour(&c, "inactiveFillColorValue")) { *p.fill_mut() = col; }
                 if let Some(w) = num(&c, "fieldWidthValue.inputValue") { p.width = w; }
                 if let Some(h) = num(&c, "fieldHeightValue.inputValue") { p.height = h; }
-                if let Some(w) = num(&c, "borderWidthValue.inputValue") { *p.border_width_mut() = w; }
-                if let Some(r) = num(&c, "borderRadiusValue.inputValue") { *p.radius_mut() = r; }
-                if let Some(k) = text_of(&c, "keyboardType") { p.spec.insert("keyboard".into(), k); }
             }
             Kind::Tooltip => {
                 let t = group("tooltip");

@@ -852,7 +852,7 @@ impl SeparatorType {
 
 /// A ListView's axis (Additional Properties "scrollDirection").
 pub fn list_horizontal(n: &Node) -> bool {
-    n.inspector.widget_fields.get("scrollDirection").is_some_and(|input| input.value == "horizontal")
+    n.props.spec.get("scrollDirection").is_some_and(|v| v == "horizontal")
 }
 
 /// Whether a widget scrolls vertically: the parents a StickyHeader may go in (60-stickyheader/00: refused in a
@@ -2864,8 +2864,10 @@ impl Theme {
 /// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md). Format 6: the
 /// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
 /// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
-/// older one keeps https://flutterflow.io/; PLAN_CODE_PROPRE.md phase 6).
-pub const PROJECT_FORMAT: u32 = 8;
+/// older one keeps https://flutterflow.io/; PLAN_CODE_PROPRE.md phase 6). Format 8: the « Widgets » parity defaults.
+/// Format 9: a widget's declared fields (Additional Properties) are kept in its spec and bindings, no longer in
+/// `inspector.widget_fields` (formats::fields_to_format_9).
+pub const PROJECT_FORMAT: u32 = 9;
 
 fn first_format() -> u32 { 1 }
 

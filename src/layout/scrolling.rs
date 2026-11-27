@@ -30,7 +30,7 @@ pub fn implicit_padding(cx: &BuildCx, axis: Axis) -> Edges {
 /// An Additional Properties switch of the widget (`shrinkWrap`, `primary`…): its literal value, a variable counting
 /// as on, `default` when unset.
 pub fn field_on(n: &Node, key: &str, default: bool) -> bool {
-    match n.inspector.widget_fields.get(key) {
+    match crate::widgets::field::of(&n).get(key) {
         Some(i) if i.variable.is_some() => true,
         Some(i) if !i.value.is_empty() => i.value == "true",
         _ => default,

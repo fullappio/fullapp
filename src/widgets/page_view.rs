@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::page_view::unwritten,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

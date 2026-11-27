@@ -255,9 +255,9 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
         if open {
             label_at(ui, x, ink + 30.0, "Role", MUTED);
             let role_box = Rect::from_min_size(pos2(x, ink + 48.0), vec2(width, 32.0));
-            let role = node.inspector.widget_fields.entry("sem_role".into()).or_insert_with(|| crate::bindings::Input::literal(VarType::String, "None"));
-            let at = SEMANTIC_ROLES.iter().position(|r| *r == role.value).unwrap_or(0);
-            if let Some(i) = crate::column_props::search_dropdown(ui, Id::new(("semantic-role", owner)), role_box, SEMANTIC_ROLES, at) { role.value = SEMANTIC_ROLES[i].to_string(); }
+            let role = node.props.spec.entry("sem_role".into()).or_insert_with(|| "None".into());
+            let at = SEMANTIC_ROLES.iter().position(|r| *r == role.as_str()).unwrap_or(0);
+            if let Some(i) = crate::column_props::search_dropdown(ui, Id::new(("semantic-role", owner)), role_box, SEMANTIC_ROLES, at) { *role = SEMANTIC_ROLES[i].to_string(); }
             let mut y = ink + 100.0;
             let mut after_field = false;
             for (name, kind) in SEMANTIC_PROPERTIES {
@@ -265,9 +265,9 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
                 if *kind == 0 {
                     if after_field { y += 20.0; }
                     docs_label(ui, x, width, y, name.trim(), None, owner, key, VarType::Boolean, &mut node.props.bindings, choices, false);
-                    let mut on = if *name == "Exclude Semantics" { node.inspector.exclude_semantics } else { node.inspector.widget_fields.get(key).is_some_and(|i| i.value == "true") };
+                    let mut on = if *name == "Exclude Semantics" { node.inspector.exclude_semantics } else { node.props.spec.get(key).is_some_and(|v| v == "true") };
                     if crate::column_props::switch(ui, Id::new(("semantic-switch", owner, key)), x + width, y + 4.5, &mut on).changed() {
-                        if *name == "Exclude Semantics" { node.inspector.exclude_semantics = on; } else { node.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, &on.to_string())); }
+                        if *name == "Exclude Semantics" { node.inspector.exclude_semantics = on; } else { node.props.spec.insert(key.into(), on.to_string()); }
                     }
                     last = y + 14.0;
                     y += 40.0;
@@ -278,8 +278,8 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
                     docs_label(ui, x, width, y, name.trim(), None, owner, key, ty, &mut node.props.bindings, choices, false);
                     let w = if *kind == 2 { 159.0_f32.min(width) } else { width };
                     let rect = Rect::from_min_size(pos2(x, y + 19.0), vec2(w, 32.0));
-                    let mut value = node.inspector.widget_fields.get(key).map(|i| i.value.clone()).unwrap_or_default();
-                    if docs_field(ui, rect, Id::new(("semantic-field", owner, key)), &mut value, "").changed() { node.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, &value)); }
+                    let mut value = node.props.spec.get(key).cloned().unwrap_or_default();
+                    if docs_field(ui, rect, Id::new(("semantic-field", owner, key)), &mut value, "").changed() { node.props.spec.insert(key.into(), value.clone()); }
                     last = rect.bottom();
                     y = rect.bottom();
                     after_field = true;
@@ -460,6 +460,6 @@ mod tests {
         click(&ctx, &mut app, SIZE, "None");
         click(&ctx, &mut app, SIZE, "Navigation");
         let node = app.project.pages[0].root.find(id).unwrap();
-        assert_eq!(node.inspector.widget_fields.get("sem_role").map(|i| i.value.as_str()), Some("Navigation"));
+        assert_eq!(node.props.spec.get("sem_role").map(String::as_str), Some("Navigation"));
     }
 }

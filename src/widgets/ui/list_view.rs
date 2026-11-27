@@ -7,13 +7,13 @@ use super::panel::{Editor, PanelCtx, Row, Section};
 
 pub(crate) static SPEC: crate::widgets::ui::WidgetUi = crate::widgets::ui::WidgetUi { kind: crate::model::Kind::ListView, panel: &PANEL, sections: &[], build: Some(lower) };
 
-pub fn physics_choice(ui: &mut Ui, salt: &'static str, id: u64, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>) {
+pub fn physics_choice(ui: &mut Ui, salt: &'static str, id: u64, fields: &mut crate::widgets::field::FieldsMut<'_>) {
     field_choice(ui, (salt, id), fields, "physics", "Scroll Physics", "Default", &PHYSICS);
 }
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::list_view))];
 pub static EMPTY: [Section; 1] = [Section::Titled("Empty List Widget", "empty list widget component image", &[Row::Editor(Editor::Custom(empty_list_widget))])];
 fn axis(ui: &mut Ui, ctx: &mut PanelCtx) {
-    field_choice(ui, ("list-axis", ctx.id), ctx.fields, "scrollDirection", "Axis", "vertical", &[("vertical", "Vertical"), ("horizontal", "Horizontal")]);
+    field_choice(ui, ("list-axis", ctx.id), &mut ctx.fields(), "scrollDirection", "Axis", "vertical", &[("vertical", "Vertical"), ("horizontal", "Horizontal")]);
 }
 fn separator(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, choices, components) = (ctx.kind, ctx.id, ctx.choices, ctx.components);
@@ -42,9 +42,9 @@ fn separator(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
 }
 fn scroll_fields(ui: &mut Ui, ctx: &mut PanelCtx) {
-    field_switch(ui, ctx.fields, "shrinkWrap", "Shrink Wrap", true);
-    field_switch(ui, ctx.fields, "primary", "Primary", false);
-    field_switch(ui, ctx.fields, "reverse", "Reverse", false);
+    field_switch(ui, &mut ctx.fields(), "shrinkWrap", "Shrink Wrap", true);
+    field_switch(ui, &mut ctx.fields(), "primary", "Primary", false);
+    field_switch(ui, &mut ctx.fields(), "reverse", "Reverse", false);
 }
 fn start_at_end_switch(ui: &mut Ui, ctx: &mut PanelCtx) {
     let start_help = "Opens the list already scrolled to the bottom, keeping the normal item order (first item at the top). Good for a log, a transaction history, or a leaderboard you want to land at the end of.\n\nIt moves the scroll position once, on load — later items do not scroll the list. For a chat, where new messages should push older ones up, use Reverse instead: it flips the order so the newest item sits at the bottom.";

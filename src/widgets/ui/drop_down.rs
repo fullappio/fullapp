@@ -510,7 +510,7 @@ mod tests {
         let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         let n = back.pages[0].root.find(id).unwrap();
         assert!(crate::widget_specs::on(&n.props, Kind::DropDown, "hides_underline") && crate::widget_specs::on(&n.props, Kind::DropDown, "fix_position"));
-        assert_eq!((n.props.height, n.props.border_width()), (40.0, 0.0));
+        assert_eq!((n.props.height, n.props.spec.get("border_w").map(String::as_str)), (40.0, Some("0")));
         let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
         assert!(code.contains("SizedBox(height: 40.0") && code.contains("hintText: 'Select...',") && code.contains("isOverButton: false,"), "{code}");
     }

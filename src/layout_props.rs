@@ -945,13 +945,13 @@ pub fn divider(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub const FIELD_PHYSICS: [(&str, &str); 5] = [("Default", "Default"), ("BouncingScrollPhysics", "Bouncing"), ("ClampingScrollPhysics", "Clamping"),
     ("NeverScrollableScrollPhysics", "Never scrollable"), ("AlwaysScrollableScrollPhysics", "Always scrollable")];
 
-type Fields = std::collections::BTreeMap<String, crate::bindings::Input>;
+type Fields<'a> = crate::widgets::field::FieldsMut<'a>;
 
 /// A switch on an Additional Properties field (`default` while unset); true when clicked.
-fn field_switch(ui: &mut Ui, at: At, ink: f32, fields: &mut Fields, key: &str, name: &str, default: bool, tip_text: &str, variable: bool, choices: &[Choice]) -> bool {
+fn field_switch(ui: &mut Ui, at: At, ink: f32, fields: &mut Fields<'_>, key: &str, name: &str, default: bool, tip_text: &str, variable: bool, choices: &[Choice]) -> bool {
     let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
     // The field's own variable (GridView's ⚙), held as the Bindings the ⚙ button edits.
-    let mut held: Bindings = fields.get(key).and_then(|i| i.variable.as_ref()).map(|b| [(key.to_string(), (**b).clone())].into_iter().collect()).unwrap_or_default();
+    let mut held: Bindings = fields.get(key).and_then(|i| i.variable).map(|b| [(key.to_string(), *b)].into_iter().collect()).unwrap_or_default();
     let key_static: &'static str = match key { "shrinkWrap" => "shrinkWrap", "primary" => "primary", "reverse" => "reverse", _ => "scrollDirection" };
     if variable {
         label_line(ui, ink, at.x, name, Some((key_static, VarType::Boolean)), tip_text, at.node, &mut held, choices);
@@ -963,19 +963,19 @@ fn field_switch(ui: &mut Ui, at: At, ink: f32, fields: &mut Fields, key: &str, n
     if clicked || fields.get(key).and_then(|i| i.variable.clone()) != variable_now {
         let mut input = crate::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" });
         input.variable = variable_now;
-        fields.insert(key.into(), input);
+        fields.insert(key, input);
     }
     clicked
 }
 
 /// Scroll Physics' searchable list on the field "physics".
-fn field_physics(ui: &mut Ui, at: At, ink: f32, fields: &mut Fields) {
+fn field_physics(ui: &mut Ui, at: At, ink: f32, fields: &mut Fields<'_>) {
     label_at(ui, at.x, ink, "Scroll Physics", MUTED);
     let current = fields.get("physics").map(|i| i.value.clone()).unwrap_or_else(|| "Default".into());
     let at_i = FIELD_PHYSICS.iter().position(|(v, _)| *v == current).unwrap_or(0);
     let names: Vec<&str> = FIELD_PHYSICS.iter().map(|(_, l)| *l).collect();
     if let Some(i) = search_dropdown(ui, at.id("physics"), Rect::from_min_size(pos2(at.x, ink + 19.0), vec2(at.w, FIELD)), &names, at_i) {
-        fields.insert("physics".into(), crate::bindings::Input::literal(VarType::String, FIELD_PHYSICS[i].0));
+        fields.insert("physics", crate::bindings::Input::literal(VarType::String, FIELD_PHYSICS[i].0));
     }
 }
 
@@ -1017,16 +1017,17 @@ pub fn list_view(ui: &mut Ui, ctx: &mut PanelCtx) {
     // In a Column (or a Flex down), a horizontal axis or no shrink wrap would crash the layout (05, 14).
     let parent: String = ui.data(|d| d.get_temp(Id::new("right_panel_parent"))).unwrap_or_default();
     let in_column = matches!(parent.as_str(), "Column");
+    let kind = ctx.kind;
     let bindings = &mut *ctx.bindings;
-    let fields = &mut *ctx.fields;
     let p = &mut *ctx.props;
+    macro_rules! fields { () => { crate::widgets::field::FieldsMut { kind, spec: &mut p.spec, bindings: &mut *bindings } }; }
     let x = at.x;
     // Axis.
     label_at(ui, x, top + 6.0, "Axis", MUTED);
-    let horizontal = fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let horizontal = fields!().get("scrollDirection").is_some_and(|i| i.value == "horizontal");
     if let Some(i) = search_dropdown(ui, at.id("axis"), Rect::from_min_size(pos2(x, top + 25.0), vec2(at.w, FIELD)), &["Vertical", "Horizontal"], usize::from(horizontal)) {
         if i == 1 && in_column { ctx.undone = true; }
-        else { fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, if i == 1 { "horizontal" } else { "vertical" })); }
+        else { fields!().insert("scrollDirection", crate::bindings::Input::literal(VarType::String, if i == 1 { "horizontal" } else { "vertical" })); }
     }
     // List Separator Type.
     let r = label_at(ui, x, top + 69.0, "List Separator Type", MUTED);
@@ -1069,18 +1070,18 @@ pub fn list_view(ui: &mut Ui, ctx: &mut PanelCtx) {
         y += 70.0;
     }
     // Shrink Wrap, Primary, Reverse, Start at End (40 apart).
-    if field_switch(ui, at, y, fields, "shrinkWrap", "Shrink Wrap", true, "", false, choices) && in_column && fields.get("shrinkWrap").is_some_and(|i| i.value == "false") {
+    if field_switch(ui, at, y, &mut fields!(), "shrinkWrap", "Shrink Wrap", true, "", false, choices) && in_column && fields!().get("shrinkWrap").is_some_and(|i| i.value == "false") {
         // Off in a Column: the list would take an unbounded height.
-        fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+        fields!().insert("shrinkWrap", crate::bindings::Input::literal(VarType::Boolean, "true"));
         ctx.undone = true;
     }
-    field_switch(ui, at, y + 40.0, fields, "primary", "Primary", true, crate::column_props::PRIMARY_TIP, false, choices);
-    field_switch(ui, at, y + 80.0, fields, "reverse", "Reverse", false, "", false, choices);
+    field_switch(ui, at, y + 40.0, &mut fields!(), "primary", "Primary", true, crate::column_props::PRIMARY_TIP, false, choices);
+    field_switch(ui, at, y + 80.0, &mut fields!(), "reverse", "Reverse", false, "", false, choices);
     let mut start_at_end = p.list_view().start_at_end;
     label_line(ui, y + 120.0, x, "Start at End", None, "", at.node, bindings, choices);
     if ctx.index_host.is_none() && switch_at(ui, at.id("start-at-end"), at.right(), y + 124.5, &mut start_at_end) { p.list_view_mut().start_at_end = start_at_end; }
     y += 153.0;
-    field_physics(ui, at, y, fields);
+    field_physics(ui, at, y, &mut fields!());
     y += 70.0;
     // Reorderable, then its Drag Handle (09-reorderable-on).
     let mut reorderable = p.list_view().reorderable;
@@ -1104,15 +1105,16 @@ pub fn grid_view(ui: &mut Ui, ctx: &mut PanelCtx) {
     at.node = ctx.id;
     let ui = &mut child;
     let choices = ctx.choices;
+    let kind = ctx.kind;
     let bindings = &mut *ctx.bindings;
-    let fields = &mut *ctx.fields;
     let p = &mut *ctx.props;
+    macro_rules! fields { () => { crate::widgets::field::FieldsMut { kind, spec: &mut p.spec, bindings: &mut *bindings } }; }
     let (x, right) = (at.x, at.half());
     // Is Horizontal ⚙ (the field "scrollDirection", its ⚙ the binding "scroll_horizontal").
     label_line(ui, top + 12.0, x, "Is Horizontal", Some(("scroll_horizontal", VarType::Boolean)), "", at.node, bindings, choices);
-    let mut horizontal = fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let mut horizontal = fields!().get("scrollDirection").is_some_and(|i| i.value == "horizontal");
     if switch_at(ui, at.id("horizontal"), at.right(), top + 16.5, &mut horizontal) {
-        fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, if horizontal { "horizontal" } else { "vertical" }));
+        fields!().insert("scrollDirection", crate::bindings::Input::literal(VarType::String, if horizontal { "horizontal" } else { "vertical" }));
     }
     // Cross Axis Count ⚙ | Cross Axis Spacing ⚙.
     label(ui, at, x, top + 45.0, "Cross Axis Count", Some(("columns", VarType::Integer)), bindings, choices);
@@ -1138,9 +1140,9 @@ pub fn grid_view(ui: &mut Ui, ctx: &mut PanelCtx) {
         if let Some(Some(v)) = number(ui, ar, at.id("aspect"), Some(p.aspect())) { if v > 0.0 { *p.aspect_mut() = v; } }
     }
     ends(ui, at, top + 171.0, p, bindings, choices);
-    field_switch(ui, at, top + 241.0, fields, "shrinkWrap", "Shrink Wrap", true, "", true, choices);
-    field_switch(ui, at, top + 281.0, fields, "primary", "Primary", false, crate::column_props::PRIMARY_TIP, true, choices);
-    field_physics(ui, at, top + 314.0, fields);
+    field_switch(ui, at, top + 241.0, &mut fields!(), "shrinkWrap", "Shrink Wrap", true, "", true, choices);
+    field_switch(ui, at, top + 281.0, &mut fields!(), "primary", "Primary", false, crate::column_props::PRIMARY_TIP, true, choices);
+    field_physics(ui, at, top + 314.0, &mut fields!());
 }
 
 /// The gradients' templates icon (02-container/05: a frame open at its top right, a dot there, two rings inside).
@@ -1592,10 +1594,10 @@ mod tests {
         let (app, _) = play(r#""ListView""#, "[]");
         let n = added(&app, Kind::ListView);
         assert_eq!(n.props.spacing(), 0.0);
-        assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("true"));
+        assert_eq!(n.props.spec.get("primary").map(String::as_str), Some("true"));
         let (app, _) = play(r#""ListView""#, r#"[{"scroll": -3000, "at": [1440, 600]}, {"click_at": [1562, 373]}]"#);
         let n = added(&app, Kind::ListView);
-        assert_ne!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
+        assert_ne!(n.props.spec.get("shrinkWrap").map(String::as_str), Some("false"));
         assert!(app.selected.is_none(), "the page is selected");
         assert!(app.toasts.iter().any(|(t, _)| t.starts_with("Change undone") && t.ends_with("ListView could not be rendered.")), "{:?}", app.toasts);
     }

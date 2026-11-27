@@ -14,7 +14,6 @@ pub mod checkbox;
 pub mod checkbox_group;
 pub mod child_slot;
 pub mod choice_chips;
-pub mod code;
 pub mod component_ref;
 pub mod conditional_builder;
 pub mod container;

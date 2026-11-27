@@ -27,6 +27,7 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
     plain_half: &["frame_rate"],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_lottie_animation_props(p: &mut crate::model::WidgetProps) {
@@ -61,6 +62,7 @@ pub static RIVE: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_rive_animation_props(p: &mut crate::model::WidgetProps) {

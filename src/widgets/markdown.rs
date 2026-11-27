@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_markdown_props(p: &mut crate::model::WidgetProps) {
@@ -59,6 +60,7 @@ pub static HTML: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_html_view_props(p: &mut crate::model::WidgetProps) {

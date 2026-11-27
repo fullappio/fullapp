@@ -810,7 +810,7 @@ fn flutter_names_on_the_builders_widgets() {
     assert!(page.root.children[0].props == same.root.children[0].props, "{b}");
     let list = read("ListView(shrinkWrap: true, primary: false, inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children: [Text('x')])").unwrap();
     let inspector = &list.root.children[0].inspector;
-    assert!(inspector.dynamic.is_some() && inspector.widget_fields.get("primary").is_some_and(|f| f.value == "false"), "{inspector:?}");
+    assert!(inspector.dynamic.is_some() && list.root.children[0].props.spec.get("primary").is_some_and(|v| v == "false"), "{inspector:?}");
 }
 
 /// An AppBar's title keeps a theme text style and a colour: given as the Text's own props they are read, what the bar

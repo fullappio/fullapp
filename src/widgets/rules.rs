@@ -74,7 +74,7 @@ pub fn missing_action(n: &Node, page: &str) -> Option<(u8, String)> {
 pub fn is_primary_scroll(n: &Node) -> bool {
     match n.kind {
         Kind::Column => n.props.scroll().scrollable && n.props.scroll().primary,
-        Kind::ListView | Kind::GridView => n.inspector.widget_fields.get("primary").is_some_and(|input| input.value == "true"),
+        Kind::ListView | Kind::GridView => crate::widgets::field::of(&n).get("primary").is_some_and(|input| input.value == "true"),
         _ => false,
     }
 }

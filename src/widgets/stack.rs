@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -70,9 +71,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c.child_line(stack)
 }
 
-pub const ADVANCED: &[super::AdvancedField] = &[
-    ("fit", "Stack Fit", crate::model::VarType::String, "loose", &["loose", "expand", "passthrough"], "StackFit"),
-    ("clipBehavior", "Clip Behavior", crate::model::VarType::String, "hardEdge", &["none", "hardEdge", "antiAlias", "antiAliasWithSaveLayer"], "Clip"),
+pub const ADVANCED: &[super::Field] = &[
+    super::Field::new("fit", "Stack Fit", crate::model::VarType::String, "loose", &["loose", "expand", "passthrough"], "StackFit"),
+    super::Field::new("clipBehavior", "Clip Behavior", crate::model::VarType::String, "hardEdge", &["none", "hardEdge", "antiAlias", "antiAliasWithSaveLayer"], "Clip"),
 ];
 
 #[cfg(test)]

@@ -1,4 +1,3 @@
-pub(crate) use crate::widgets::text::*;
 use crate::model::{Node, TextAlignment, TextOverflowMode, VarType};
 use super::panel::{Cell, Editor, Row};
 

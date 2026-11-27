@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_paginated_data_table_props(p: &mut crate::model::WidgetProps) {
@@ -63,6 +64,7 @@ pub static HEADER: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
@@ -87,6 +89,7 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_data_table_props(p: &mut crate::model::WidgetProps) {

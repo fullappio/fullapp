@@ -27,6 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -66,12 +67,12 @@ pub fn palette_defaults(node: &mut Node) {
     node.props.flex = 1;
     node.props.flexible = false;
     for (key, value) in [("shrinkWrap", "false"), ("primary", "true")] {
-        node.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, value));
+        crate::widgets::field::write(&mut node.props, key, crate::bindings::Input::literal(VarType::Boolean, value));
     }
 }
 
 fn scroll_arguments(project: &crate::model::Project, n: &Node) -> Vec<(&'static str, String)> {
-    let fields = &n.inspector.widget_fields;
+    let fields = super::field::of(n);
     let field = |key: &str, default: bool| match fields.get(key) {
         Some(i) => i.variable.as_ref().map(|b| b.dart(project)).unwrap_or_else(|| (i.value == "true").to_string()),
         None => default.to_string(),
@@ -98,7 +99,7 @@ pub fn writes_field(project: &crate::model::Project, n: &Node, key: &str) -> boo
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let (lead_v, trail_v) = (p.list_view().start_spacing.unwrap_or(0.0), p.list_view().end_spacing.unwrap_or(0.0));
-    let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let horizontal = crate::widgets::field::of(&n).get("scrollDirection").is_some_and(|i| i.value == "horizontal");
     let lead = format!("{:.1}", g.number(p, "start_spacing", lead_v));
     let trail = format!("{:.1}", g.number(p, "end_spacing", trail_v));
     let padding = if lead_v > 0.0 || trail_v > 0.0 || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing") {
@@ -175,7 +176,7 @@ mod tests {
         assert_eq!(p.pages[0].root.find(id).unwrap().props.form().main_spacing, None);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("crossAxisSpacing: 4.5, mainAxisSpacing: 4.5,"), "{code}");
-        p.pages[0].root.find_mut(id).unwrap().inspector.widget_fields.insert("physics".into(), crate::bindings::Input::literal(VarType::String, "NeverScrollableScrollPhysics"));
+        crate::widgets::field::write(&mut p.pages[0].root.find_mut(id).unwrap().props, "physics", crate::bindings::Input::literal(VarType::String, "NeverScrollableScrollPhysics"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("physics: const NeverScrollableScrollPhysics(),"), "{code}");
         let e = set(&mut p, json!({ "crossAxisCount": "three" })).unwrap_err();

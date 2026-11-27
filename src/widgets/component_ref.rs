@@ -21,11 +21,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     icon: super::WidgetIcon::new("flutterflow-icons", '\u{e915}'),
     value: None,
     triggers: super::TAPS,
-    advanced: &[],
+    advanced: &[super::Field::own(UPDATE_PAGE, "Update Page on Changes", crate::model::VarType::Boolean, "false"), super::Field::own(HERO, "Use Hero Animation", crate::model::VarType::Boolean, "false"),
+        super::Field::own(UNIQUE_KEY, "Unique Key", crate::model::VarType::String, "")],
     bound_switches: &[],
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 pub fn parameters_value(p: &WidgetProps) -> Value {

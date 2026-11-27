@@ -190,24 +190,7 @@ fn is_theme_of(e: &Expr) -> bool {
 /// Flutter's Container: no colour and the size of its child; an Image has square corners; an IconButton no fill;
 /// a tile or a text field no placeholder text.
 pub(crate) fn dart_template(kind: Kind) -> crate::model::Node {
-    let mut n = crate::widgets::template(kind);
-    let set = match kind {
-        Kind::Container => {
-            n.props.width_mode = crate::model::SizeMode::Auto;
-            n.props.height_mode = crate::model::SizeMode::Auto;
-            json!({ "fillColor": null })
-        }
-        Kind::Image => json!({ "borderRadius": 0 }),
-        Kind::IconButton => json!({ "fillColor": null, "iconColor": "Primary Text" }),
-        Kind::ListTile => json!({ "title": "", "subtitle": "", "trailingIcon": "" }),
-        Kind::SwitchListTile | Kind::CheckboxListTile => json!({ "title": "", "subtitle": "" }),
-        Kind::TextField => json!({ "labelText": "", "prefixIcon": "" }),
-        _ => return n,
-    };
-    if let Value::Object(mut m) = set {
-        let _ = crate::widgets::set_agent_props(kind, &mut n.props, &mut m);
-    }
-    n
+    crate::widgets::dart_template(kind)
 }
 
 // ---------------------------------------------------------------- the reader's side
@@ -3232,27 +3215,10 @@ fn fixed_sizes(w: &mut Call) {
     }
 }
 
-/// Adds Additional Properties (`inspector: {'widget_fields': …}`) to a widget, into the `inspector` the text gives
-/// it, if any (`ListView(primary: false, inspector: {'dynamic': …})`: the generated children stay).
 fn set_widget_fields(w: &mut Call, fields: serde_json::Map<String, Value>, pos: Pos) {
-    let given = w.args.iter_mut().find(|a| a.name == "inspector");
-    match given {
-        Some(a) => match &mut a.value.kind {
-            ExprKind::Map(entries) => match entries.iter_mut().find(|(k, _, _)| k == "widget_fields") {
-                Some((_, _, wf)) => {
-                    if let ExprKind::Map(own) = &mut wf.kind {
-                        for (k, v) in fields {
-                            if !own.iter().any(|(o, _, _)| *o == k) {
-                                own.push((k, pos, json_expr(pos, &v)));
-                            }
-                        }
-                    }
-                }
-                None => entries.push(("widget_fields".into(), pos, json_expr(pos, &Value::Object(fields)))),
-            },
-            _ => {}
-        },
-        None => w.args.push(arg("inspector", json_expr(pos, &json!({ "widget_fields": Value::Object(fields) })))),
+    for (key, input) in fields {
+        let value = input.get("value").and_then(Value::as_str).unwrap_or_default().to_string();
+        set_spec(w, &key, &value, pos);
     }
 }
 

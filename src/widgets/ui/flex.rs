@@ -22,11 +22,11 @@ fn horizontal(ctx: &PanelCtx) -> bool {
 }
 fn main_axis_size(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
-    let fields = &mut *ctx.fields;
-    let min = fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+    let min = ctx.field("mainAxisSize").is_some_and(|i| i.value == "min");
+    let spec = &mut ctx.props.spec;
     crate::bindings::row_keyed(ui, "Main Axis Size", id, "main_axis_size", VarType::String, ctx.bindings, ctx.choices, |ui| {
         if let Some(i) = seg_bar(ui, ("main-axis-size", id), &[('\u{e43b}', "Use minimum amount of size on the main axis."), ('\u{e1c6}', "Use maximum amount of size on the main axis. Expands to fill available space.")], if min { 0 } else { 1 }) {
-            fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, if i == 0 { "min" } else { "max" }));
+            spec.insert("mainAxisSize".into(), if i == 0 { "min" } else { "max" }.into());
         }
     });
     ui.add_space(12.0);
@@ -113,7 +113,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             children.push(gap(cx, trail));
         }
     }
-    let min = n.inspector.widget_fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+    let min = crate::widgets::field::of(n).get("mainAxisSize").is_some_and(|i| i.value == "min");
     let spec = FlexSpec {
         direction: axis,
         main_axis_size: if min { MainAxisSize::Min } else { MainAxisSize::Max },

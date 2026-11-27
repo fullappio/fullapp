@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 const CURSORS: &[(&str, &str)] = &[("Automatic", "defer"), ("Basic", "basic"), ("Click", "click"), ("None", "none"), ("Forbidden", "forbidden"), ("Wait", "wait"), ("Progress", "progress"), ("Context Menu", "contextMenu"), ("Help", "help"), ("Text", "text"), ("Vertical Text", "verticalText"), ("Cell", "cell"), ("Precise", "precise"), ("Move", "move"), ("Grab", "grab"), ("Grabbing", "grabbing"), ("No Drop", "noDrop"), ("Alias", "alias"), ("Copy", "copy"), ("Disappearing", "disappearing"), ("All Scroll", "allScroll"), ("Resize Left Right", "resizeLeftRight"), ("Resize Up Down", "resizeUpDown"), ("Resize Up Left Down Right", "resizeUpLeftDownRight"), ("Resize Up Right Down Left", "resizeUpRightDownLeft"), ("Resize Up", "resizeUp"), ("Resize Down", "resizeDown"), ("Resize Left", "resizeLeft"), ("Resize Right", "resizeRight"), ("Resize Up Left", "resizeUpLeft"), ("Resize Up Right", "resizeUpRight"), ("Resize Down Left", "resizeDownLeft"), ("Resize Down Right", "resizeDownRight"), ("Resize Column", "resizeColumn"), ("Resize Row", "resizeRow"), ("Zoom In", "zoomIn"), ("Zoom Out", "zoomOut")];

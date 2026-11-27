@@ -27,6 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_tab_bar_props(p: &mut crate::model::WidgetProps) {
@@ -65,6 +66,7 @@ pub static TAB: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_tab_props(p: &mut crate::model::WidgetProps) {

@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[("fillColor", "null"), ("width_mode", "\"Auto\""), ("height_mode", "\"Auto\"")],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {

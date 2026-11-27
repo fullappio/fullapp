@@ -43,6 +43,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     plain_half: &[],
     plain_icon_titles: false,
     unwritten: super::always_written,
+    dart_new: &[],
 };
 
 fn new_props(p: &mut crate::model::WidgetProps) {
@@ -263,7 +264,7 @@ pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
     if extra.is_empty() { style(p.style()) } else { format!("{}.override({})", style(p.style()), extra.join(", ")) }
 }
 
-pub const ADVANCED: &[super::AdvancedField] = &[("overflow", "Text Overflow", crate::model::VarType::String, "clip", &["clip", "ellipsis", "fade", "visible"], "TextOverflow")];
+pub const ADVANCED: &[super::Field] = &[super::Field::new("overflow", "Text Overflow", crate::model::VarType::String, "clip", &["clip", "ellipsis", "fade", "visible"], "TextOverflow")];
 
 #[cfg(test)]
 mod tests {
