@@ -1,5 +1,6 @@
 use crate::app::{now_secs_pub, projects_dir, save_project, Editing, LeftTab, NewPageDialog, RightTab, TOAST_ERROR};
 use crate::model::*;
+use crate::inspector::Fresh;
 use fullapp_kit::ModuleResult;
 use std::collections::HashSet;
 use std::path::PathBuf;
