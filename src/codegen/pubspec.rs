@@ -40,7 +40,11 @@ pub fn pubspec(project: &Project) -> CodeFile {
     if !launcher_icons.is_empty() && !dev.contains("  flutter_launcher_icons:") {dev.push_str("  flutter_launcher_icons: ^0.14.4\n");}
     let mut overrides=String::new();for row in crate::settings::rows(project,"deps.overrides") {if row.len()>=2 && valid_package(&row[0]) {overrides.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // internet_file 1.2.0 needs http 0.13.x while the other pins need 1.x: override http.
-    if deps.contains("\n  internet_file:") && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
+    // A template's own dependency on http 0.x (ChatMate's ^0.13.3, kept from an older FlutterFlow) can't resolve with
+    // the packages FlutterFlow pins now (lottie 3.1 needs http 1.x): overridden the same way, as FlutterFlow's own
+    // version takes the place of a custom dependency's.
+    let old_http = deps.lines().any(|l| l.trim_start().strip_prefix("http:").is_some_and(|v| { let v = v.trim().trim_matches('\'').trim_start_matches(['^', '>', '=', '<', ' ']); v.starts_with("0.") }));
+    if (deps.contains("\n  internet_file:") || old_http) && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
     let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::mobile_deployment::pubspec_version(project),serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}

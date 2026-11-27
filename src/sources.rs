@@ -739,9 +739,11 @@ pub fn exported_source(names: &crate::codegen::Names, source: &str) -> String {
 fn unresolved_import(names: &crate::codegen::Names, line: &str) -> bool {
     // These the export does generate (codegen): a widget brought from the original keeps them.
     let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart"].map(|f| format!("import '{}'", names.support_import(f)));
-    let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/"]).collect();
+    let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/", "import '/backend/schema/enums/enums.dart'", "import '/custom_code/ff_uploaded_file.dart'"]).collect();
     let l = line.trim_start();
-    ((l.starts_with("import '/") || l.starts_with("import '../")) && (!generated.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:google_fonts/") || l.starts_with("import 'package:timeago/")
+    // google_fonts stays: every export depends on it (the theme's fonts, codegen::theme), and a custom widget naming
+    // GoogleFonts didn't compile without its import (Smart Utilities Pack, Content Creator Toolkit).
+    ((l.starts_with("import '/") || l.starts_with("import '../")) && (!generated.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:timeago/")
 }
 /// For each line of `exported_source(names, source)`, the line of `source` it comes from (1-based): an error the
 /// analyzer finds in the exported file is shown at its line in the editor. `source` is the code in the export's style
@@ -777,6 +779,53 @@ pub fn exported_custom_code(project: &Project, source: &str) -> String {
     crate::codegen::standard::custom_code(project, source)
 }
 
+/// The imports custom code needs that its own lines don't give (an import's code: FlutterFlow writes every function in
+/// one file, custom_functions.dart, under the same imports, and an action or a widget under its automatic imports,
+/// which export `Uint8List`, `DocumentReference`, `FFUploadedFile`…): the ones its code uses, and for a function the
+/// other functions (`index.dart`), which it may call (Autocomplete's parseValue and parsePartialArray, thetrailmix's
+/// getLimit). Without them `json`, `math`, `Uint8List`, the structs, the enums and the documents were undefined.
+fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> String {
+    let word = |w: &str| text.match_indices(w).any(|(i, _)| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + w.len()..].chars().next();
+        !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+    });
+    let any = |words: &[&str]| words.iter().any(|w| word(w));
+    let names = &crate::codegen::Names::STANDARD;
+    let function = file.category == "Functions";
+    let mut wanted: Vec<String> = vec![];
+    if any(&["json", "jsonEncode", "jsonDecode", "utf8", "base64", "base64Encode", "base64Decode"]) { wanted.push("import 'dart:convert';".into()); }
+    if text.contains("math.") { wanted.push("import 'dart:math' as math;".into()); }
+    if any(&["Uint8List", "ByteData", "Int32List", "Float64List"]) { wanted.push("import 'dart:typed_data';".into()); }
+    if any(&["Timer", "Completer", "StreamSubscription", "StreamController"]) { wanted.push("import 'dart:async';".into()); }
+    if function { wanted.push("import 'package:flutter/material.dart';".into()); }
+    if any(&["DateFormat", "NumberFormat"]) { wanted.push("import 'package:intl/intl.dart';".into()); }
+    let firestore = crate::project_settings::detected_dependencies(project).iter().any(|d| d.name == "cloud_firestore");
+    if firestore && any(&["DocumentReference", "FirebaseFirestore", "Timestamp", "DocumentSnapshot", "QuerySnapshot", "FieldValue", "GeoPoint", "SetOptions"]) {
+        wanted.push("import 'package:cloud_firestore/cloud_firestore.dart';".into());
+    }
+    if word("LatLng") { wanted.push(format!("import '{}';", names.support_import("lat_lng.dart"))); }
+    if word("FFUploadedFile") && !text.contains("class FFUploadedFile") { wanted.push(format!("import '{UPLOADED_FILE_IMPORT}';")); }
+    for d in project.data_types.iter().filter(|d| word(&format!("{}Struct", crate::codegen::pascal(&d.name)))) {
+        wanted.push(format!("import '/backend/schema/structs/{}_struct.dart';", crate::codegen::snake(&d.name)));
+    }
+    if project.enums.iter().any(|e| word(&crate::codegen::pascal(&e.name))) { wanted.push("import '/backend/schema/enums/enums.dart';".into()); }
+    if function {
+        let mut others = project.custom_code.iter().filter(|f| f.category == "Functions" && f.name != file.name && exportable(f, &project.custom_code));
+        if others.any(|f| text.contains(&format!("{}(", f.name)) && word(&f.name)) { wanted.push("import 'index.dart';".into()); }
+    }
+    // A package or a file imported already (by another path, or with a prefix) isn't again.
+    let target = |line: &str| line.split('\'').nth(1).map(str::to_string).unwrap_or_default();
+    let have: Vec<String> = text.lines().filter(|l| l.trim_start().starts_with("import ")).map(|l| target(l.trim())).collect();
+    let lines: String = wanted.into_iter().filter(|l| !have.contains(&target(l))).map(|l| l + "\n").collect();
+    if lines.is_empty() { lines } else { lines + "\n" }
+}
+
+/// FlutterFlow's `FFUploadedFile` for the custom code naming it (its automatic imports give it): a file's name and
+/// bytes, as FlutterFlow's uploaded_file.dart declares it (dkCS « Legacy »'s convertAudioPathToUploadedFile).
+const UPLOADED_FILE_IMPORT: &str = "/custom_code/ff_uploaded_file.dart";
+const UPLOADED_FILE: &str = "import 'dart:typed_data';\n\nclass FFUploadedFile {\n  const FFUploadedFile({this.name, this.bytes, this.height, this.width, this.blurHash});\n\n  final String? name;\n  final Uint8List? bytes;\n  final double? height;\n  final double? width;\n  final String? blurHash;\n}\n";
+
 pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
     use crate::codegen::CodeFile;
     let mut files = vec![];
@@ -784,9 +833,14 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
         if exportable(file, &project.custom_code) {
             // A Cloud Function is JavaScript: as it is.
             let text = if crate::codegen::custom_rewrite::is_dart(file) { exported_custom_code(project, &file.source) } else { file.source.clone() };
+            let text = if crate::codegen::custom_rewrite::is_dart(file) { custom_imports(project, file, &text) + &text } else { text };
             files.push(CodeFile { path: source_path(file), text: exported_source(&crate::codegen::Names::STANDARD, &text) });
         }
     }
+    // FFUploadedFile, for the custom code naming it without declaring it (`custom_imports`).
+    let uploaded = project.custom_code.iter().filter(|f| exportable(f, &project.custom_code) && crate::codegen::custom_rewrite::is_dart(f))
+        .any(|f| f.source.contains("FFUploadedFile") && !f.source.contains("class FFUploadedFile"));
+    if uploaded { files.push(CodeFile { path: format!("lib{UPLOADED_FILE_IMPORT}"), text: UPLOADED_FILE.into() }); }
     for category in ["Functions", "Widgets"] {
         let exports = project
             .custom_code
@@ -849,6 +903,35 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
 
 #[cfg(test)]
 mod tests {
+    /// Custom functions imported without imports (FlutterFlow writes them all in one file under the same imports): the
+    /// imports their code uses, the other functions they call; a struct's enum field typed with its enum. And an action
+    /// naming FlutterFlow's FFUploadedFile and Uint8List.
+    #[test]
+    fn imported_custom_code_gets_the_imports_it_uses() {
+        use super::*;
+        let mut p = Project::blank("Functions");
+        p.enums.push(crate::schema::EnumDef { name: "Mode".into(), values: vec!["A".into(), "B".into()], folder: String::new() });
+        let mut field = crate::model::Variable::new("mode", crate::model::VarType::Enum, "");
+        field.data_type = "Mode".into();
+        p.data_types.push(crate::model::DataType { name: "item".into(), fields: vec![field], folder: String::new() });
+        p.custom_code.push(SourceFile { name: "first".into(), category: "Functions".into(), return_type: "String".into(),
+            source: "String first(String s) {\n  final m = Mode.A;\n  return jsonEncode([second(s).mode?.name, m.name, math.max(1, 2)]);\n}\n".into(), ..Default::default() });
+        p.custom_code.push(SourceFile { name: "second".into(), category: "Functions".into(), return_type: "String".into(),
+            source: "ItemStruct second(String s) {\n  return ItemStruct(mode: Mode.B);\n}\n".into(), ..Default::default() });
+        p.custom_code.push(SourceFile { name: "toFile".into(), category: "Actions".into(), return_type: "void".into(),
+            source: "Future<FFUploadedFile?> toFile(String path) async {\n  Uint8List? bytes;\n  return FFUploadedFile(name: path, bytes: bytes);\n}\n".into(), ..Default::default() });
+        let files = crate::codegen::all_files(&p);
+        let text = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{path}: {:?}", files.iter().map(|f| &f.path).collect::<Vec<_>>()));
+        let first = text("lib/custom_code/functions/first.dart");
+        for line in ["import 'dart:convert';", "import 'dart:math' as math;", "import '/backend/schema/enums/enums.dart';", "import 'index.dart';"] { assert!(first.contains(line), "{line}\n{first}"); }
+        assert!(text("lib/custom_code/functions/second.dart").contains("import '/backend/schema/structs/item_struct.dart';"));
+        let item = text("lib/backend/schema/structs/item_struct.dart");
+        assert!(item.contains("Mode? mode;") && item.contains("deserializeEnum<Mode>") && item.contains("mode?.serialize()"), "{item}");
+        let action = text("lib/custom_code/actions/to_file.dart");
+        assert!(action.contains("import 'dart:typed_data';") && action.contains("import '/custom_code/ff_uploaded_file.dart';"), "{action}");
+        assert!(text("lib/custom_code/ff_uploaded_file.dart").contains("class FFUploadedFile {"));
+    }
+
     #[test]
     fn cloud_package_edits_are_persisted_and_invalid_json_blocks_export() {
         use super::*;

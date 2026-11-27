@@ -521,13 +521,32 @@ fn quote(value: &str) -> String {
 /// `List<CartItemStruct>`): the struct, from the map the app state keeps or as it is (a page's or component's state
 /// holds `dynamic` values), as FlutterFlow's typed state gives it. A `List<dynamic>` given as is didn't compile
 /// (CartComponent's findIndexAndUpdate).
-fn struct_argument(code: String, p: &Parameter, project: &Project) -> String {
+pub fn struct_argument(code: String, p: &Parameter, project: &Project) -> String {
     let ty = p.ty.trim().trim_end_matches('?');
     let (inner, list) = match ty.strip_prefix("List<").and_then(|t| t.strip_suffix('>')) { Some(t) => (t.trim().trim_end_matches('?'), true), None => (ty, p.is_list) };
-    if !project.data_types.iter().any(|d| format!("{}Struct", crate::codegen::pascal(&d.name)) == inner) { return code; }
+    // The argument names the struct by its class (`TrailDataStruct`) or by its name (`trailData`).
+    let Some(d) = project.data_types.iter().find(|d| { let class = crate::codegen::pascal(&d.name); inner == format!("{class}Struct") || inner == class || inner == d.name }) else { return code };
+    let inner = format!("{}Struct", crate::codegen::pascal(&d.name));
     let one = format!("(e is {inner} ? e : {inner}.fromMap(Map<String, dynamic>.from(e as Map)))");
     if list { format!("((({code}) as List?) ?? const []).map((e) => {one}).toList()") }
-    else { format!("((e) => e == null ? null : {one})({code})") }
+    // An argument that can't be null is given the struct itself (`MessageStruct`, not `MessageStruct?`).
+    else if p.nullable { format!("((e) => e == null ? null : {one})({code})") }
+    else { format!("((e) => {one})({code})") }
+}
+
+/// A value given to a custom action's or widget's argument `p`: its Dart (`value_dart`), a data struct as the type the
+/// argument declares (`struct_argument`), and a custom function's result given to an argument that can't be null with
+/// a default for none (a custom function's `double?` to a widget's `double ratio`: thetrailmix's VerticalProgressBar), as
+/// FlutterFlow's code gives it (`valueOrDefault`).
+pub fn argument_dart(value: &str, p: &Parameter, project: &Project) -> String {
+    let code = value_dart(value, p, project);
+    if value.trim().is_empty() || code == "null" { return code; }
+    let code = struct_argument(code, p, project);
+    // A custom function's result may be null (its return type is nullable); a variable's value is its type's.
+    let from_function = (crate::bindings::bound(value).is_some() || value.trim_start().starts_with("{{")) && code.contains("functions.");
+    if !from_function || p.nullable || p.is_list { return code; }
+    let default = match p.ty.trim() { "double" => "0.0", "int" => "0", "num" => "0", "String" => "''", "bool" => "false", _ => return code };
+    format!("(({code}) ?? {default})")
 }
 
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
@@ -669,9 +688,7 @@ pub fn action_dart(call: &ActionCall, project: &Project) -> String {
         file.parameters
             .iter()
             .map(|p| {
-                let value = call.get(&format!("arg:{}", p.name));
-                let code = value_dart(value, p, project);
-                if value.trim().is_empty() || code == "null" { code } else { struct_argument(code, p, project) }
+                argument_dart(call.get(&format!("arg:{}", p.name)), p, project)
             }),
     );
     format!(

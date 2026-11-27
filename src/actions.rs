@@ -1623,7 +1623,11 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let scaffold = if g.component.is_some() { "Scaffold.of(context)" } else { "scaffoldKey.currentState!" };
             vec![if c.get("drawer") == "End Drawer" { format!("{scaffold}.openEndDrawer();") } else { format!("{scaffold}.openDrawer();") }]
         }
-        "close_drawer" => vec!["if (scaffoldKey.currentState!.isDrawerOpen || scaffoldKey.currentState!.isEndDrawerOpen) {".into(), "  Navigator.pop(context);".into(), "}".into()],
+        // A component's (which has no scaffoldKey: E-Commerce's CartEndDrawer) closes the Scaffold around it.
+        "close_drawer" => {
+            let scaffold = if g.component.is_some() { "Scaffold.of(context)" } else { "scaffoldKey.currentState!" };
+            vec![format!("if ({scaffold}.isDrawerOpen || {scaffold}.isEndDrawerOpen) {{"), "  Navigator.pop(context);".into(), "}".into()]
+        }
         "haptic_feedback" => vec![match c.get("type") {
             "Medium" => "HapticFeedback.mediumImpact();".into(),
             "Heavy" => "HapticFeedback.heavyImpact();".into(),
@@ -1712,6 +1716,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 StateOp::Set if c.get("value").trim().is_empty() && variable.is_some_and(|v| v.is_list) => format!("{var} = {};", variable.map(|v| crate::codegen::list_literal(v.ty, &v.default)).unwrap_or_default()),
                 StateOp::Set => format!("{var} = {};", lit(c.get("value"))),
                 StateOp::Toggle => format!("{var} = !{var};"),
+                // An integer plus a value that isn't one is a num: back to an int, as the field is.
+                op @ (StateOp::Increment | StateOp::Decrement) if ty == VarType::Integer && !variable.is_some_and(|v| v.is_list) && lit(c.get("value")).trim().parse::<i64>().is_err() => {
+                    format!("{var} = ({var} {} {}).toInt();", if op == StateOp::Increment { "+" } else { "-" }, lit(c.get("value")))
+                }
                 StateOp::Increment => format!("{var} = {var} + {};", lit(c.get("value"))),
                 StateOp::Decrement => format!("{var} = {var} - {};", lit(c.get("value"))),
                 StateOp::Clear => format!("{var} = {};",variable.map(|v|if v.is_list {crate::codegen::list_literal(v.ty,&v.default)} else {crate::codegen::state_literal(v.ty,&v.default)}).unwrap_or_else(||"null".into())),

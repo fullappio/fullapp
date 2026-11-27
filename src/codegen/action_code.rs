@@ -78,6 +78,11 @@ impl Gen<'_> {
                     let stmt = match op {
                         StateOp::Set => format!("{target} = {lit};"),
                         StateOp::Toggle => format!("{target} = !{value};"),
+                        // An integer plus a value that isn't one (a document's field, a code expression) is a num:
+                        // back to an int, as the field is (E-Commerce's totalPrice + the item's price).
+                        StateOp::Increment | StateOp::Decrement if ty == VarType::Integer && !list && lit.trim().parse::<i64>().is_err() => {
+                            format!("{target} = ({value} {} {lit}).toInt();", if *op == StateOp::Increment { "+" } else { "-" })
+                        }
                         StateOp::Increment => format!("{target} = {value} + {lit};"),
                         StateOp::Decrement => format!("{target} = {value} - {lit};"),
                         StateOp::Clear => {

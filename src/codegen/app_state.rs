@@ -119,12 +119,16 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
     let class = format!("{}Struct", pascal(&dt.name));
     let mut t = String::from("import 'package:flutter/material.dart';\n");
     if dt.fields.iter().any(|f| f.ty == VarType::LatLng) { t.push_str(&format!("import '{}';\n", names.support_import("lat_lng.dart"))); }
+    // A field of one of the project's enums is of that enum, as FlutterFlow types it (its code writes
+    // `operation: CharacterOperation.ADD`: Autocomplete's determineEdits), kept by the enum value's name in a map.
+    let enum_of = |f: &Variable| (f.ty == VarType::Enum && !f.data_type.trim().is_empty()).then(|| pascal(&f.data_type));
+    if dt.fields.iter().any(|f| enum_of(f).is_some()) { t.push_str("import '/backend/schema/enums/enums.dart';\n"); }
     t.push('\n');
     t.push_str(&format!("class {class} {{\n"));
     // FlutterFlow's struct API (the code written against it, e.g. VocoStar's custom widgets,
     // reads `vocal.id` as a String): private nullable fields, getters with a default, setters
     // taking null, and hasX().
-    let ty_of = |f: &Variable| if f.is_list { format!("List<{}>", f.ty.dart()) } else { f.ty.dart().to_string() };
+    let ty_of = |f: &Variable| { let item = enum_of(f).unwrap_or_else(|| f.ty.dart().to_string()); if f.is_list { format!("List<{item}>") } else { item } };
     let default_of = |f: &Variable| -> Option<&'static str> {
         if f.is_list { return Some("const []"); }
         match f.ty { VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => Some("''"), VarType::Integer => Some("0"), VarType::Double => Some("0.0"), VarType::Boolean => Some("false"), _ => None }
@@ -160,12 +164,25 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
             t.push_str(&format!("        {n}: {lat_lng_of}(data[{key}]),\n", n = camel(&f.name), lat_lng_of = names.lat_lng_of, key=crate::localization::dart_string(&f.name)));
             continue;
         }
+        if let Some(e) = enum_of(f) {
+            // The enum's value by its name, or the value itself.
+            let one = format!("(v is {e} ? v : deserializeEnum<{e}>(v?.toString()))");
+            let read = if f.is_list { format!("(data[{key}] as List?)?.map((v) => {one}).whereType<{e}>().toList()", key = crate::localization::dart_string(&f.name)) }
+                else { format!("((v) => {one})(data[{key}])", key = crate::localization::dart_string(&f.name)) };
+            t.push_str(&format!("        {n}: {read},\n", n = camel(&f.name)));
+            continue;
+        }
         t.push_str(&format!("        {n}: data[{key}],\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
     }
     t.push_str("      );\n\n  Map<String, dynamic> toMap() => {\n");
     for f in &dt.fields {
         if f.ty == VarType::LatLng && !f.is_list {
             t.push_str(&format!("        {key}: {n} == null ? null : '${{{n}!.latitude}},${{{n}!.longitude}}',\n", n = field_of(f),key=crate::localization::dart_string(&f.name)));
+            continue;
+        }
+        if enum_of(f).is_some() {
+            let write = if f.is_list { format!("{}?.map((e) => e.serialize()).toList()", field_of(f)) } else { format!("{}?.serialize()", field_of(f)) };
+            t.push_str(&format!("        {key}: {write},\n", key = crate::localization::dart_string(&f.name)));
             continue;
         }
         t.push_str(&format!("        {key}: {n},\n", n = field_of(f),key=crate::localization::dart_string(&f.name)));

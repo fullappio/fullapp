@@ -375,7 +375,8 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     c.root.walk(&mut |node| for f in &node.flows { lists.push(f.actions.clone()); });
     for list in &lists {
         crate::actions::walk(list, &mut |a| match a {
-            Action::Do(call) if call.kind == "navigate_to" => { pages.insert(call.get("page").parse::<u64>().unwrap_or(0)); }
+            // Any action opening a page (Navigate To, Log Out's page…: ChatMate's LogOut component).
+            Action::Do(call) if call.params.get("page").and_then(|p| p.parse::<u64>().ok()).is_some() => { pages.insert(call.get("page").parse::<u64>().unwrap_or(0)); }
             Action::Do(call) if matches!(call.kind.as_str(), "bottom_sheet" | "custom_dialog") => { shown.insert(call.get("component").parse::<u64>().unwrap_or(0)); }
             Action::NavigateTo { page } => { pages.insert(*page); }
             _ => {}

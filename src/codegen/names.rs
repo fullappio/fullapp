@@ -713,6 +713,8 @@ mod tests {
 
     /// Names of the table written elsewhere on purpose: (file, name, why).
     const EXCEPTIONS: &[(&str, &str, &str)] = &[
+        // FlutterFlow's FFUploadedFile, declared for imported custom code that names it (sources::custom_imports).
+        ("src/sources.rs", "FFUploadedFile", "FlutterFlow's class, which imported custom code names"),
         // The import of FlutterFlow projects reads their format, in their names (PLAN_CODE_PROPRE.md).
         ("src/ff_import.rs", "*", "reads FlutterFlow's project files"),
         // "Download Project YAMLs" writes FlutterFlow's YAML format: its type names are the format's.

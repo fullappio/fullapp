@@ -184,7 +184,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     let project = g.project;
     let file = crate::custom::find(project, "Widgets", p.custom_name()).filter(|f| !f.exclude)?;
-    let args = file.parameters.iter().filter(|arg| arg.ty != "Action").map(|arg| format!("{}: {}", arg.name, crate::custom::value_dart(p.custom_args().get(&arg.name).map(String::as_str).unwrap_or(""), arg, project)));
+    let args = file.parameters.iter().filter(|arg| arg.ty != "Action").map(|arg| format!("{}: {}", arg.name, crate::custom::argument_dart(p.custom_args().get(&arg.name).map(String::as_str).unwrap_or(""), arg, project)));
     let width = g.dimension(p, "width", p.width_mode, p.width).unwrap_or("null".into());
     let height = g.dimension(p, "height", p.height_mode, p.height).unwrap_or("null".into());
     let mut call = Call::new(&format!("custom_widgets.{}", pascal(&file.name))).inline(format!("width: {width}")).inline(format!("height: {height}"));

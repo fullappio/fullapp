@@ -4,8 +4,9 @@ use crate::{codegen::{camel, pascal, state_literal, CodeFile}, inspector::*, mod
 pub fn nodes(project: &Project) -> Vec<&Node> {
     fn collect<'a>(node: &'a Node, result: &mut Vec<&'a Node>) { result.push(node); for child in &node.children { collect(child, result); } }
     let mut result = vec![];
-    for page in &project.pages { collect(&page.root, &mut result); }
-    for component in &project.components { collect(&component.root, &mut result); }
+    // Every tree, the pages' slots too (`Project::roots`): an animated IconButton of an AppBar's Actions (a template's
+    // shake) needs the animation helpers as one of the body does.
+    for root in project.roots() { collect(root, &mut result); }
     result
 }
 /// Whether the SQLite helpers are written: a SQLite query, or a SQLite Query action (crate::action_exports).

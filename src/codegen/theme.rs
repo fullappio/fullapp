@@ -102,6 +102,17 @@ pub(crate) fn standard_theme_by_name(project: &Project) -> String {
     for s in &th.styles {
         t.push_str(&format!("  TextStyle get {c} => _context.appTextStyles.{c};\n  String get {c}Family => '{}';\n", style_font(project, s).replace('\'', ""), c = camel(&s.name)));
     }
+    // FlutterFlow's earlier names of the text styles, which its theme keeps (deprecated) and older custom code reads
+    // (SpaceConcertEvent's marquee: `title2`): the style each became.
+    let own: Vec<String> = th.colors.iter().map(|c| camel(&c.name)).chain(th.styles.iter().map(|s| camel(&s.name))).collect();
+    for (old, now) in [("title1", "Display Small"), ("title2", "Headline Medium"), ("title3", "Headline Small"), ("subtitle1", "Title Large"), ("subtitle2", "Title Medium"), ("bodyText1", "Body Medium"), ("bodyText2", "Body Small")] {
+        if own.iter().any(|o| o == old) || !th.styles.iter().any(|s| s.name == now) { continue; }
+        t.push_str(&format!("  TextStyle get {old} => {now};\n  String get {old}Family => {now}Family;\n", now = camel(now)));
+    }
+    for (old, now) in [("primaryColor", "Primary"), ("secondaryColor", "Secondary"), ("tertiaryColor", "Tertiary")] {
+        if own.iter().any(|o| o == old) || !th.colors.iter().any(|c| c.name == now) { continue; }
+        t.push_str(&format!("  Color get {old} => {};\n", camel(now)));
+    }
     t.push_str("}\n");
     t
 }
