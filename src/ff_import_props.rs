@@ -53,6 +53,21 @@ fn put_colour(p: &mut WidgetProps, key: &str, value: Option<ColorRef>) {
     if let Some(c) = value { put(p, key, crate::widget_specs::encode_color(&c)); }
 }
 
+fn declared_value(ty: crate::widgets::PropType, v: &Value, path: &str) -> Option<Value> {
+    use crate::widgets::PropType;
+    if path.ends_with("iconDataValue.inputValue") {
+        return at(v, path).and_then(icon_value).map(Value::from);
+    }
+    match ty {
+        PropType::Color => colour(v, path).map(|c| crate::widgets::color_value(&c)),
+        PropType::Number => number(v, path).filter(|x| x.is_finite()).map(|x| json!(x)),
+        PropType::Integer => number(v, path).filter(|x| x.is_finite()).map(|x| json!(x as i64)),
+        PropType::Bool => on(v, path).map(Value::from),
+        PropType::Text => input(v, path).and_then(Value::as_str).map(Value::from),
+        PropType::Choice(_) | PropType::Object => None,
+    }
+}
+
 /// A field of the widget's Additional Properties (`inspector.widget_fields`, `widgets::text_field::ADVANCED`).
 fn field(fields: &mut std::collections::BTreeMap<String, Input>, key: &str, ty: VarType, value: impl Into<String>) {
     fields.insert(key.into(), Input::literal(ty, value));
@@ -162,6 +177,16 @@ fn dart_name(constant: &str) -> String {
 }
 
 impl Reader<'_> {
+    pub(super) fn apply_declared(&mut self, n: &mut Node, v: &Value) {
+        let Some(spec) = crate::widgets::spec(n.kind) else { return };
+        for prop in spec.props {
+            let Some(path) = prop.ff else { continue };
+            if let Some(value) = declared_value(prop.ty, v, path) {
+                let _ = (prop.set)(&mut n.props, value);
+            }
+        }
+    }
+
     /// The settings `apply` and `apply_more` leave out (see the module).
     pub(super) fn apply_props(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
         let _ = owner;
@@ -495,33 +520,18 @@ impl Reader<'_> {
         if let Some(b) = text_of(&d, "inputBorderType") {
             p.text_field_mut().border_type = match b.as_str() { "underline" => "Underline", "none" => "None", _ => "Outline" }.into();
         }
-        if let Some(f) = on(&d, "filledValue") { p.text_field_mut().not_filled = !f; }
         // An unset border colour is transparent, as the code writes it (`Color(0x00000000)`).
         *p.border_color_mut() = colour(&d, "borderColorValue").unwrap_or(ColorRef::None);
         if let Some(c) = colour(&d, "fillColorValue") { *p.fill_mut() = c; }
-        if let Some(c) = colour(&d, "focusBorderColorValue") { p.text_field_mut().focus_border_color = c; }
-        if let Some(c) = colour(&d, "errorBorderColorValue") { p.text_field_mut().error_border_color = c; }
-        if let Some(c) = colour(&d, "hoverColorValue") { p.text_field_mut().hover_color = c; }
-        if let Some(w) = number(&d, "borderWidthValue") { *p.border_width_mut() = w; }
         if let Some(r) = super::radius(&d, "borderRadius") { *p.radius_mut() = r; }
         // Corners set one by one (spec "radii").
         corners(p, d.get("borderRadius"));
         if let Some(pad) = d.get("contentPadding").and_then(padding_of) { p.text_field_mut().content_padding = pad; }
-        if let Some(x) = on(&d, "denseValue") { p.text_field_mut().dense = x; }
-        if let Some(x) = on(&d, "alignLabelWithHintValue") { p.text_field_mut().align_label_with_hint = x; }
         // The leading icon is the prefix icon; an empty one is none.
         match at(&t, "leadingIconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) {
             Some(icon) => *p.icon_mut() = icon,
             None => p.icon_mut().clear(),
         }
-        // The prefix icon's size and colour, the suffix (trailing) icon and its own: kept as written (FlutterFlow's
-        // panel keeps them without an icon too), drawn and written only with an icon.
-        for (path, prefix) in [("leadingIconValue.inputValue", "prefix"), ("trailingIconValue.inputValue", "trailing")] {
-            let Some(icon) = at(&t, path) else { continue };
-            put_number(p, &format!("{prefix}_size"), number(icon, "sizeValue"));
-            put_colour(p, &format!("{prefix}_color"), colour(icon, "colorValue"));
-        }
-        if let Some(icon) = at(&t, "trailingIconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { put(p, "trailing_icon", icon); }
         // Autocomplete's option styles (`optionTextStyle`, the typed part's `optionSubstringStyle`) and its options
         // from a variable (bound once the variables are read).
         let autocomplete = flag(&t, "autocomplete") == Some(true);
@@ -534,7 +544,6 @@ impl Reader<'_> {
         }
         // A password field shows its eye icon (FlutterFlow writes no switch for it).
         if p.obscure() { *p.password_toggle_mut() = true; }
-        if let Some(x) = on(&t, "passwordIconAllowKeyboardTraversal") { *p.password_icon_traversal_mut() = x; }
         let fields = &mut n.inspector.widget_fields;
         if let Some(x) = on(&t, "enabledValue") { field(fields, "enabled", VarType::Boolean, x.to_string()); }
         if let Some(x) = flag(&t, "showClearButton") { field(fields, "showClearIcon", VarType::Boolean, x.to_string()); }
@@ -569,7 +578,6 @@ impl Reader<'_> {
         }
         if let Some(h) = flag(&t, "hideMaxLengthCounter") { field(fields, "hideCounter", VarType::Boolean, h.to_string()); }
         if let Some(m) = number(&t, "minLinesValue").filter(|m| *m > 0.0) { field(fields, "minLines", VarType::Integer, (m as i64).to_string()); }
-        if let Some(m) = number(&t, "maxLinesValue").filter(|m| *m > 0.0) { field(fields, "maxLines", VarType::Integer, (m as i64).to_string()); }
         // Update Page On Text Change (with its delay) and On Focus Change.
         if let Some(x) = flag(&t, "setStateOnChanged") { field(fields, "updateOnChange", VarType::Boolean, x.to_string()); }
         if let Some(ms) = number(&t, "debounceTimeValue").filter(|_| flag(&t, "setStateOnChanged") == Some(true)) {

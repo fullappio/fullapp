@@ -216,7 +216,7 @@ macro_rules! widget_props {
 }
 
 widget_props! {
-    common bindings bindings_mut: crate::bindings::Bindings = BTreeMap::new(), skip_empty;
+    common bindings bindings_mut: bindings::Bindings = BTreeMap::new(), skip_empty;
     // Named shared widget style; zero means independent styling.
     common widget_theme widget_theme_mut: u64 = 0, opt;
     inline text text_mut: String = String::new(), req;
@@ -267,8 +267,8 @@ widget_props! {
     copy max_lines max_lines_mut: u32 = 0, req;
     common visible visible_mut: bool = true, req;
     common visible_if visible_if_mut: String = String::new(), req;
-    common responsive_visibility responsive_visibility_mut: crate::responsive::Visibility = Default::default(), opt;
-    common opacity opacity_mut: crate::opacity::Opacity = Default::default(), opt;
+    common responsive_visibility responsive_visibility_mut: responsive::Visibility = Default::default(), opt;
+    common opacity opacity_mut: opacity::Opacity = Default::default(), opt;
     common show_in_builder show_in_builder_mut: bool = true, opt;
     copy circular circular_mut: bool = false, req;
     copy component component_mut: u64 = 0, req;

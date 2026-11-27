@@ -4,44 +4,7 @@ use crate::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Rect, RichText, Sense, Stroke, Ui};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CloudSettings {
-    pub memory: String,
-    pub timeout_seconds: u32,
-    pub require_authentication: bool,
-    pub region: String,
-}
-
-impl Default for CloudSettings {
-    fn default() -> Self {
-        // 0x2294884 emits only configured options; 0x2294b40 omits an empty region.
-        Self { memory: String::new(), timeout_seconds: 0, require_authentication: false, region: String::new() }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SourceFile {
-    pub name: String,
-    pub category: String,
-    pub description: String,
-    pub source: String,
-    pub parameters: Vec<crate::custom::Parameter>,
-    pub return_type: String,
-    pub return_list: bool,
-    pub return_nullable: bool,
-    pub include_context: bool,
-    pub cloud: CloudSettings,
-    /// "Exclude from compilation" (actions and widgets, orig/08-custom-items/29): left out of the build.
-    pub exclude: bool,
-}
-
-impl Default for SourceFile {
-    fn default() -> Self {
-        Self { name: "customAction".into(), category: "Actions".into(), description: String::new(), source: "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction(BuildContext context) async {\n  return null;\n}\n".into(), parameters: vec![], return_type: "dynamic".into(), return_list: false, return_nullable: false, include_context: true, cloud: CloudSettings::default(), exclude: false }
-    }
-}
+pub use crate::model::sources::{CloudSettings, SourceFile};
 
 pub const CLOUD_PACKAGE_KEY: &str = "cloud.package_json";
 pub const DEFAULT_CLOUD_PACKAGE: &str = "{\n  \"name\": \"cloud-functions\",\n  \"private\": true,\n  \"main\": \"index.js\",\n  \"engines\": { \"node\": \"22\" },\n  \"dependencies\": { \"firebase-admin\": \"*\", \"firebase-functions\": \"*\" }\n}\n";

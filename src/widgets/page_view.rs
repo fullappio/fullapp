@@ -6,7 +6,7 @@
 //! page_file / component_file add through crate::widgets::support; the package is named in its registry entry). Its
 //! PageController lives in the page state (`_pageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
 //! (actions.rs). Its children are its pages: each a PlaceholderWidget ("PageView Page") holding a Column (three on a
-//! new PageView, extra::default_children; the last page can't be deleted, FlowApp), written in a
+//! new PageView, WidgetSpec::children; the last page can't be deleted, FlowApp), written in a
 //! KeepAliveWidgetWrapper with Keep Page State Alive. The On Page Swipe actions are onPageChanged, on the first line
 //! (`PageView(onPageChanged: (value) async {`, the body at the margin), as the text rewrite it replaces wrote it.
 //!
@@ -31,6 +31,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PageView,
+    label: "PageView",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -44,6 +48,26 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round14/pageview: Width inf, Height 500.
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 500.0;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFPageViewClass.createDefaultPage (0xee8804) and FFCarouselClass.createDefaultChild
+    // (0xee12b8): a Column wrapped in a PlaceholderWidget page (createPlaceholder
+    // 0xd06574), three of them (defaultProto 0xee8484 / 0xee1010).
+    (0..3).map(|_| super::tab_bar::default_tab_page()).collect()
+}
+
 /// The import of the dots, prefixed as PageViewCodeGen writes them.
 pub const PAGE_INDICATOR_IMPORT: &str = "import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;";
 
@@ -56,7 +80,7 @@ pub fn uses_page_indicator(root: &Node) -> bool {
 macro_rules! view_value {
     ($name:literal, $label:literal, $ty:expr, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[concat!("page_view.", stringify!($field))],
-            get: |p| json!(p.page_view().$field), set: |p, v| { p.page_view_mut().$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.page_view().$field), set: |p, v| { p.page_view_mut().$field = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -64,7 +88,7 @@ macro_rules! view_value {
 macro_rules! view_color {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: $binding, fields: &[concat!("page_view.", stringify!($field))],
-            get: |p| color_value(&p.page_view().$field), set: |p, v| { p.page_view_mut().$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.page_view().$field), set: |p, v| { p.page_view_mut().$field = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -89,7 +113,7 @@ pub(super) const ACTIVE_PAGE: PropSpec = spec_prop!("activePage", "Active Page",
 // Not `spacing` / `radius`: those stored fields are a layout's spacing and the widget's corner radius.
 static PROPS: [PropSpec; 18] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the pages' axis (and the dots')", binding: None,
-        fields: &["page_view.vertical"], get: |p| axis_value(p.page_view().vertical), set: |p, v| { p.page_view_mut().vertical = axis_from("scrollDirection", v)?; Ok(()) } },
+        fields: &["page_view.vertical"], get: |p| axis_value(p.page_view().vertical), set: |p, v| { p.page_view_mut().vertical = axis_from("scrollDirection", v)?; Ok(()) }, ff: None, dart: None },
     view_value!("allowSwipe", "Allow swipe scrolling", PropType::Bool, allow_swipe, None, "false: the pages don't swipe (physics: const NeverScrollableScrollPhysics())"),
     view_value!("keepAlive", "Keep Page State Alive", PropType::Bool, keep_alive, None, "each page keeps its state off-screen (KeepAliveWidgetWrapper)"),
     view_value!("updateOnSwipe", "Update Page on Swipe", PropType::Bool, update_on_swipe, None, "the page rebuilds when the page changes (onPageChanged: (_) => safeSetState(() {})); On Page Swipe actions do it anyway"),
@@ -119,7 +143,7 @@ static PROPS: [PropSpec; 18] = [
             p.page_view_mut().indicator_x = x;
             p.page_view_mut().indicator_y = y;
             Ok(())
-        } },
+        }, ff: None, dart: None },
     view_value!("indicatorPadding", "Padding", PropType::Object, indicator_padding, None, "[start, top, end, bottom] around the dots"),
     view_color!("dotColor", "Inactive Color", inactive_color, Some("indicator_inactive"), "the other pages' dots"),
     view_color!("activeDotColor", "Active Color", active_color, Some("indicator_active"), "the current page's dot"),
@@ -134,7 +158,7 @@ static PROPS: [PropSpec; 18] = [
             let s: String = from("paintStyle", v)?;
             p.page_view_mut().outline = match s.as_str() { "fill" => false, "stroke" => true, _ => return Err("\"paintStyle\" is one of fill, stroke".into()) };
             Ok(())
-        } },
+        }, ff: None, dart: None },
     ACTIVE_PAGE,
 ];
 

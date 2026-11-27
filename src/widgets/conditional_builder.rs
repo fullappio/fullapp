@@ -1,6 +1,6 @@
 //! ConditionalBuilder in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): IF a Boolean variable THEN the
 //! first branch, Else If … the next ones, ELSE the last: one child per condition, then the ELSE child (two empty slots
-//! on a new one, extra::default_children). Exported as a list of the branches with the one picked: `[…][flag ? 0 : 1]`
+//! on a new one, WidgetSpec::children). Exported as a list of the branches with the one picked: `[…][flag ? 0 : 1]`
 //! (`dart::Call::picked`). The panel keeps one child per branch (`fit_branches`, called by right.rs once the panel is
 //! drawn): a new Else If gets an empty branch before ELSE, a deleted one takes its branch with it. ELSE is the last
 //! child (`else_branch`); children beyond the branches (agent, import) sit before it, kept but neither shown nor
@@ -21,6 +21,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ConditionalBuilder,
+    label: "ConditionalBuilder",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -42,13 +46,27 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.label_mut() = String::new();
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // A new builder's THEN and ELSE read "Empty" (right/strips/conditionalbuilder): two empty slots.
+    vec![Node::new(Kind::PlaceholderWidget), Node::new(Kind::PlaceholderWidget)]
+}
+
 static PROPS: [PropSpec; 3] = [
     // Not `label`: the stored field holds the condition.
     PropSpec { name: "condition", label: "First Condition", ty: PropType::Text, optional: false, help: "the Boolean app state variable of the first branch (IF); \"\": always true",
-        binding: Some("condition"), fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("condition", v)?; Ok(()) } },
+        binding: Some("condition"), fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("condition", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "elseIfConditions", label: "Else If", ty: PropType::Object, optional: true,
         help: "the Else If conditions in order, each a Boolean app state variable (\"\": always true); null: none", binding: None, fields: &["spec.else_if"],
-        get: |p| spec_lines(p, "else_if"), set: |p, v| set_spec_lines(p, "else_if", "elseIfConditions", v) },
+        get: |p| spec_lines(p, "else_if"), set: |p, v| set_spec_lines(p, "else_if", "elseIfConditions", v), ff: None, dart: None },
     spec_prop!("shownBranch", "Show in UI Builder", PropType::Integer, SpecValue::Number, "cb_show", None,
         "the branch the editor's canvas shows, 0 for the first (the ELSE branch is the last); null: the first; not exported"),
 ];

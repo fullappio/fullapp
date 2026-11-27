@@ -15,6 +15,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CheckboxGroup,
+    label: "CheckboxGroup",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: None,
@@ -27,6 +31,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 83-checkboxgroup/05: the Checked Label Text Style's colour unset (Primary Text).
+    *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+}
 
 /// The rows after the options (right/strips/checkboxgroup).
 pub(crate) static ROWS: &[R] = &[
@@ -48,7 +59,7 @@ static PROPS: [PropSpec; 26] = [
     options::OPTIONS,
     PropSpec { name: "initiallySelected", label: "Initially Selected", ty: PropType::Object, optional: true, help: "the options ticked at the start, a list of texts (empty ones are left out); null: none",
         binding: None, fields: &["spec.initial"],
-        get: |p| spec_lines(p, "initial"), set: |p, v| set_spec_lines(p, "initial", "initiallySelected", v) },
+        get: |p| spec_lines(p, "initial"), set: |p, v| set_spec_lines(p, "initial", "initiallySelected", v), ff: None, dart: None },
     spec_prop!("disabled", "Disable", PropType::Bool, SpecValue::Bool, "disabled", Some("disabled"), "null: off"),
     spec_prop!("itemPadding", "Item Padding", PropType::Object, SpecValue::Padding, "item_pad", None, "[start, top, end, bottom] around each option; null: none"),
     spec_prop!("activeColor", "Checked Color", PropType::Color, SpecValue::Color, "checked", Some("checked"), "the box's fill when checked; null: Primary; \"\": Flutter's own"),

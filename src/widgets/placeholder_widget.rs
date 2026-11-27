@@ -15,6 +15,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PlaceholderWidget,
+    label: "Placeholder",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| { code(g, n, ind); super::Code::Written },
     rows: &[],
     title: None,
@@ -28,9 +32,19 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFPlaceholderWidgetClass: a page slot of a TabBar, PageView or Carousel; it
+    // shows its one child, or Container() when empty (PlaceholderWidgetCodeGen 0x46b140).
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fill;
+    *p.color_mut() = ColorRef::theme("Secondary Text");
+}
+
 static PROPS: [PropSpec; 1] = [
     PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "the colour of the empty box on the canvas; not exported; null: none", binding: Some("color"),
-        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } },
+        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Placeholder Properties section: Color ⚙.

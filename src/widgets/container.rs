@@ -12,6 +12,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Container,
+    label: "Container",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -28,6 +32,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fixed;
+    p.width = 100.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+}
 
 /// The panel's choices (label, Flutter name).
 /// Border Style: the original's four (Solid, Dotted, Dashed, Dashdotted; shots/chasse-bugs/ff2, D2-1).
@@ -159,55 +173,55 @@ pub(super) const BORDER_RADIUS: PropSpec =
                 }
             }
             Ok(())
-        } };
+        }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 21] = [
     PropSpec { name: "shape", label: "Shape", ty: PropType::Choice(SHAPES), optional: false, help: "a circle has no corners", binding: None, fields: &["circular"],
         get: |p| json!(SHAPES[usize::from(p.circular())]),
-        set: |p, v| { *p.circular_mut() = choice_from("shape", &[("rectangle", "rectangle"), ("circle", "circle")], v)? == "circle"; Ok(()) } },
+        set: |p, v| { *p.circular_mut() = choice_from("shape", &[("rectangle", "rectangle"), ("circle", "circle")], v)? == "circle"; Ok(()) }, ff: None, dart: None },
     // Not Flutter's `color`: the stored `color` (a text's colour) is another field. Format 2 can give it the name.
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "BoxDecoration's color; the gradient's first colour", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "gradient", label: "Gradient", ty: PropType::Bool, optional: false, help: "a LinearGradient from fillColor at the top to gradientTo at the bottom", binding: None, fields: &["gradient"],
-        get: |p| json!(p.gradient()), set: |p, v| { *p.gradient_mut() = from("gradient", v)?; Ok(()) } },
+        get: |p| json!(p.gradient()), set: |p, v| { *p.gradient_mut() = from("gradient", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "gradientTo", label: "Gradient To", ty: PropType::Color, optional: true, help: "the gradient's last colour", binding: Some("gradient_to"), fields: &["gradient_to"],
-        get: |p| color_value(p.gradient_to()), set: |p, v| { *p.gradient_to_mut() = color_from("gradientTo", v)?; Ok(()) } },
+        get: |p| color_value(p.gradient_to()), set: |p, v| { *p.gradient_to_mut() = color_from("gradientTo", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for none, or 1 px with a Border Color (FlutterFlow's `Border.all(color: …)`)", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "dashed, dotted and dashdotted export «styled_border» (dashes 6, gaps 4, as the original)", binding: None, fields: &["container.border_style"],
-        get: |p| choice_value(BORDER_STYLES, &p.container().border_style), set: |p, v| { p.container_mut().border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
+        get: |p| choice_value(BORDER_STYLES, &p.container().border_style), set: |p, v| { p.container_mut().border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderSides", label: "Border Sides", ty: PropType::Object, optional: false, help: "the sides with a border, among [\"top\", \"right\", \"bottom\", \"left\"]", binding: None, fields: &["container.border_sides"],
-        get: |p| names_on(&SIDES, p.container().border_sides), set: |p, v| { p.container_mut().border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
+        get: |p| names_on(&SIDES, p.container().border_sides), set: |p, v| { p.container_mut().border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) }, ff: None, dart: None },
     BORDER_RADIUS,
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the shadow's offset (its blur is 3×); 0 for no shadow", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "its own shadow, whatever the elevation (blur 4, offset 0 × 2 until set in the panel)", binding: None, fields: &["container.box_shadow"],
-        get: |p| json!(p.container().box_shadow), set: |p, v| { p.container_mut().box_shadow = from("boxShadow", v)?; Ok(()) } },
+        get: |p| json!(p.container().box_shadow), set: |p, v| { p.container_mut().box_shadow = from("boxShadow", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "minWidth", label: "Min W", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("min_width"),
         fields: &["container.min_width", "spec.min_width_unit"],
-        get: |p| limit_value(p, "min_width"), set: |p, v| set_limit(p, "minWidth", "min_width", v) },
+        get: |p| limit_value(p, "min_width"), set: |p, v| set_limit(p, "minWidth", "min_width", v), ff: None, dart: None },
     PropSpec { name: "minHeight", label: "Min H", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("min_height"),
         fields: &["container.min_height", "spec.min_height_unit"],
-        get: |p| limit_value(p, "min_height"), set: |p, v| set_limit(p, "minHeight", "min_height", v) },
+        get: |p| limit_value(p, "min_height"), set: |p, v| set_limit(p, "minHeight", "min_height", v), ff: None, dart: None },
     PropSpec { name: "maxWidth", label: "Max W", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("max_width"),
         fields: &["container.max_width", "spec.max_width_unit"],
-        get: |p| limit_value(p, "max_width"), set: |p, v| set_limit(p, "maxWidth", "max_width", v) },
+        get: |p| limit_value(p, "max_width"), set: |p, v| set_limit(p, "maxWidth", "max_width", v), ff: None, dart: None },
     PropSpec { name: "maxHeight", label: "Max H", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("max_height"),
         fields: &["container.max_height", "spec.max_height_unit"],
-        get: |p| limit_value(p, "max_height"), set: |p, v| set_limit(p, "maxHeight", "max_height", v) },
+        get: |p| limit_value(p, "max_height"), set: |p, v| set_limit(p, "maxHeight", "max_height", v), ff: None, dart: None },
     PropSpec { name: "clipBehavior", label: "Clip Content", ty: PropType::Choice(CLIPS), optional: false, help: "", binding: None, fields: &["container.clip"],
         get: |p| json!(CLIPS[usize::from(p.container().clip)]),
-        set: |p, v| { p.container_mut().clip = choice_from("clipBehavior", &[("none", "none"), ("antiAlias", "antiAlias")], v)? == "antiAlias"; Ok(()) } },
+        set: |p, v| { p.container_mut().clip = choice_from("clipBehavior", &[("none", "none"), ("antiAlias", "antiAlias")], v)? == "antiAlias"; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "image", label: "Background Image", ty: PropType::Text, optional: true, help: "an image asset of the project, covering the box; null for none", binding: None, fields: &["container.background_image"],
         get: |p| if p.container().background_image.is_empty() { Value::Null } else { json!(p.container().background_image) },
-        set: |p, v| { p.container_mut().background_image = from::<Option<String>>("image", v)?.unwrap_or_default(); Ok(()) } },
+        set: |p, v| { p.container_mut().background_image = from::<Option<String>>("image", v)?.unwrap_or_default(); Ok(()) }, ff: None, dart: None },
     PropSpec { label: "Child Alignment", help: "where the child sits; {\"x\": …, \"y\": …} for another AlignmentDirectional", ..super::stack::ALIGNMENT },
     PropSpec { name: "animated", label: "Implicit Animated", ty: PropType::Bool, optional: false, help: "an AnimatedContainer (100 ms, easeInOut)", binding: None, fields: &["container.implicit_animated"],
-        get: |p| json!(p.container().implicit_animated), set: |p, v| { p.container_mut().implicit_animated = from("animated", v)?; Ok(()) } },
+        get: |p| json!(p.container().implicit_animated), set: |p, v| { p.container_mut().implicit_animated = from("animated", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "safeArea", label: "Safe Area", ty: PropType::Bool, optional: false, help: "in a SafeArea", binding: None, fields: &["container.safe_area"],
-        get: |p| json!(p.container().safe_area), set: |p, v| { p.container_mut().safe_area = from("safeArea", v)?; Ok(()) } },
+        get: |p| json!(p.container().safe_area), set: |p, v| { p.container_mut().safe_area = from("safeArea", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "safeAreaEdges", label: "Safe Area", ty: PropType::Object, optional: true, help: "the SafeArea's edges, among [\"top\", \"left\", \"right\", \"bottom\"]; null for all of them", binding: None,
         fields: &["spec.safe_edges"],
         get: |p| match p.spec.get("safe_edges") {
@@ -226,7 +240,7 @@ static PROPS: [PropSpec; 21] = [
                 }
             }
             Ok(())
-        } },
+        }, ff: None, dart: None },
 ];
 
 /// The Container Properties section and the Container's own sections after it, drawn at the original's pixels by

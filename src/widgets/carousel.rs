@@ -5,7 +5,7 @@
 //! controller in the page state (`_carouselControllers`, crate::variable_sources, only where a carousel is) and its
 //! CarouselOptions. The package (carousel_slider, exported by widgets.dart) is named in its registry entry (`WidgetSpec::packages`);
 //! the Control Carousel action stays in actions.rs. Its children are its pages: each a PlaceholderWidget ("Carousel
-//! Page") holding the item (three photos on a new Carousel, extra::default_children; the last page can't be deleted,
+//! Page") holding the item (three photos on a new Carousel, WidgetSpec::children; the last page can't be deleted,
 //! FlowApp). The "Active Page" selector above Visibility is PageView's (crate::widgets::page_view::active_page).
 //!
 //! The panel's ⚙ (Wrap items in Center widget, Viewport fraction, Shrink factor, Enable auto play, Duration, Delay)
@@ -26,6 +26,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Carousel,
+    label: "Carousel",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -39,11 +43,35 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFCarouselClass.defaultProto (0xee1010): its settings; Width inf, Height 200 as a new
+    // Carousel shows them (round14/carousel).
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 200.0;
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: a new Carousel shows three photos (radius 8, filling their page),
+    // each in its page slot.
+    (0..3).map(|_| Node::new(Kind::PlaceholderWidget).kids(vec![Node::new(Kind::Image).with(|p| {
+        p.width_mode = SizeMode::Fill;
+        p.height_mode = SizeMode::Fill;
+        *p.radius_mut() = 8.0;
+        *p.image_fit_mut() = crate::model::ImageFit::Cover;
+        *p.image_path_mut() = crate::model::default_photo();
+    })])).collect()
+}
+
 /// A switch or a number of the Carousel's settings (`carousel.<field>`).
 macro_rules! carousel_value {
     ($name:literal, $label:literal, $ty:expr, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[concat!("carousel.", stringify!($field))],
-            get: |p| json!(p.carousel().$field), set: |p, v| { p.carousel_mut().$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.carousel().$field), set: |p, v| { p.carousel_mut().$field = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -51,14 +79,14 @@ macro_rules! carousel_value {
 macro_rules! carousel_not {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Bool, optional: false, help: $help, binding: $binding, fields: &[concat!("carousel.", stringify!($field))],
-            get: |p| json!(!p.carousel().$field), set: |p, v| { p.carousel_mut().$field = !from::<bool>($name, v)?; Ok(()) } }
+            get: |p| json!(!p.carousel().$field), set: |p, v| { p.carousel_mut().$field = !from::<bool>($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
 static PROPS: [PropSpec; 11] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the items' axis", binding: None,
         fields: &["carousel.vertical"], get: |p| super::page_view::axis_value(p.carousel().vertical),
-        set: |p, v| { p.carousel_mut().vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) } },
+        set: |p, v| { p.carousel_mut().vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) }, ff: None, dart: None },
     carousel_value!("initialPage", "Initial index", PropType::Integer, initial_index, Some("initial_index"), "the item shown first, at most the last page (its variable too)"),
     carousel_value!("enableInfiniteScroll", "Loop carousel contents", PropType::Bool, loop_items, None, "the items loop continuously"),
     carousel_not!("disableCenter", "Wrap items in Center widget", center_items, Some("center_items"),

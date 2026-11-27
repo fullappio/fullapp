@@ -1,6 +1,6 @@
 //! SwipeableStack in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FullSwipeableStack (a class of
 //! widgets.dart, widgets/support.rs) showing its children as a stack of cards swiped away one by one (three Cards
-//! with a photo on a new one, extra::default_children), or cards generated from a list. Its rows are spec rows
+//! with a photo on a new one, WidgetSpec::children), or cards generated from a list. Its rows are spec rows
 //! (`ROWS`); the card the canvas shows is the "Active Page" selector above Visibility, shared with PageView
 //! (`page_view::active_page`, spec "active_page"). The Swipeable Stack actions are in actions.rs.
 //!
@@ -19,6 +19,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::SwipeableStack,
+    label: "SwipeableStack",
+    new: new_props,
+    children: new_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("SwipeableStack Properties"),
@@ -31,6 +35,34 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 280.0;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
+fn new_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 20-swipeablestack/01-ajout: four « SwipeableStack Page » slots, each a photo filling it, corners 16.
+    (0..4u32)
+        .map(|i| {
+            Node::new(Kind::PlaceholderWidget).kids(vec![Node::new(Kind::Image).with(|p| {
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fill;
+                *p.radius_mut() = 16.0;
+                *p.image_fit_mut() = crate::model::ImageFit::Cover;
+                *p.image_seed_mut() = 30 + i;
+                *p.image_path_mut() = crate::model::default_photo();
+            })])
+        })
+        .collect()
+}
 
 /// Allowed Swipe Direction (label, the agent's name).
 /// In the list's order (20-swipeablestack/05).
@@ -372,3 +404,9 @@ mod tests {
     }
 
 }
+
+/// Swipeable stack (FlutterFlowSwipeableStack template, App __const 0x41e08e9 / 0x41e09b6): `threshold ?? 50`
+/// percent of the card width, `padding ?? EdgeInsets.symmetric(horizontal: 20, …)` (the preview's swipe).
+pub const THRESHOLD: f32 = 0.5;
+
+pub const PAD_X: f32 = 20.0;

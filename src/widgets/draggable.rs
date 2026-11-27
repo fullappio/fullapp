@@ -15,6 +15,10 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Draggable,
+    label: "Draggable",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Draggable Properties"),

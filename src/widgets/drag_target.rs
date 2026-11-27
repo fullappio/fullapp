@@ -17,6 +17,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::DragTarget,
+    label: "DragTarget",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: Some("Drag Target Properties"),
@@ -31,11 +35,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+    *p.border_color_mut() = ColorRef::theme("Primary");
+    *p.radius_mut() = 12.0;
+}
+
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "the outline of the box shown without a child; null: transparent",
-        binding: Some("border_color"), fields: &["border_color"], get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
+        binding: Some("border_color"), fields: &["border_color"], get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the corners of the box shown without a child; no row in the panel",
-        binding: Some("radius"), fields: &["radius"], get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
+        binding: Some("radius"), fields: &["radius"], get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The DragTarget Properties section: Border Color ⚙.

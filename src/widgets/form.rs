@@ -1,6 +1,6 @@
 //! Form in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's Form around its fields, laid out in
 //! a Column that stretches them, Spacing apart (two TextFields and a Submit button on a new one,
-//! extra::default_children). The Validate Form action (actions.rs) checks the TextFields in it.
+//! WidgetSpec::children). The Validate Form action (actions.rs) checks the TextFields in it.
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the Form's key is kept in the state by widget id (`_formKeys`), and Validate Form
 //! validates it (it was exported as a comment and `dynamic formValid;`).
@@ -16,6 +16,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Form,
+    label: "Form",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -30,9 +34,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 17-form-validation/02: Width empty (between several children, 12 apart).
+    *p.spacing_mut() = 12.0;
+}
+
 static PROPS: [PropSpec; 3] = [
     PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "between several children (a Column holds them, a SizedBox between them); 0: none",
-        binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } },
+        binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("autovalidate", "Automatically Validate", PropType::Bool, SpecValue::Bool, "auto_validate", None,
         "the fields are validated as they change (autovalidateMode: AutovalidateMode.always); null: false (disabled)"),
     PropSpec { name: "width", label: "Width", ty: PropType::Number, optional: true, help: "the form's width (a Container around it); null: none; Infinity: the available width",
@@ -44,7 +55,7 @@ static PROPS: [PropSpec; 3] = [
                 v => { p.width = from("width", v)?; p.width_mode = SizeMode::Fixed; }
             }
             Ok(())
-        } },
+        }, ff: None, dart: None },
 ];
 
 /// The Form's block has no head (17-form-validation/02): Width (PX | %, ∞) across the row, then « Validation » and its

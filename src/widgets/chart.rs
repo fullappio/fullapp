@@ -25,6 +25,10 @@ use serde_json::{Map, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Chart,
+    label: "Chart",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Chart"),
@@ -45,6 +49,23 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     ],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: 370 x 230.
+    p.width_mode = SizeMode::Fixed;
+    p.width = 370.0;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 230.0;
+    // Sample points drawn while the Data Source is Unset; the type is the panel's Chart Type
+    // (Line), not the old "Bar" hint.
+    // 53-chart/01: the original's sample line read on its capture (ten points, the lowest on the floor, the highest at the top).
+    *p.options_mut() = ["2", "3.6", "0", "4.1", "6.1", "6.6", "9.2", "10", "7.1", "3.4"].iter().map(|v| v.to_string()).collect();
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.radius_mut() = 12.0;
+}
 
 // The text look rows of the chart axes (right/live/chart-xaxis-open).
 const WEIGHT_LABELS: &[&str] = &["100 - Thin", "200 - Extra Light", "300 - Light", "400 - Normal", "500 - Medium", "600 - Semi Bold", "700 - Bold", "800 - Extra Bold", "900 - Black"];
@@ -202,7 +223,7 @@ static PROPS: [PropSpec; 65] = [
         binding: None,
         fields: &["spec.values@*", "spec.legend@*", "spec.color@*", "spec.thickness@*", "spec.curved@*", "spec.overshoot@*", "spec.dashed@*", "spec.dots@*", "spec.dot_size@*",
             "spec.fill_below@*", "spec.fill@*"],
-        get: more_series, set: set_more_series },
+        get: more_series, set: set_more_series, ff: None, dart: None },
     // Chart Properties.
     spec_size_prop!("chartWidth", "Width", "w", "the chart's width: a number, \"<n>%\" of the screen or \"inf\" (double.infinity); null or \"\": 370"),
     spec_size_prop!("chartHeight", "Height", "h", "the chart's height, as chartWidth; null or \"\": 230"),

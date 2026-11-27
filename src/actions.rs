@@ -8,6 +8,30 @@ use crate::model::*;
 use crate::render::Runtime;
 use egui::{pos2, vec2, Color32, RichText, Sense, Stroke, Ui};
 
+impl crate::model::Action {
+    pub fn title(&self) -> &'static str {
+        match self {
+            crate::model::Action::NavigateTo { .. } => "Navigate To",
+            crate::model::Action::NavigateBack => "Navigate Back",
+            crate::model::Action::ShowSnackBar { .. } => "Show Snack Bar",
+            crate::model::Action::UpdateAppState { .. } => "Update App State",
+            crate::model::Action::LaunchUrl { .. } => "Launch URL",
+            crate::model::Action::Wait { .. } => "Wait (Delay)",
+            crate::model::Action::CopyToClipboard { .. } => "Copy to Clipboard",
+            crate::model::Action::ShowAlertDialog { .. } => "Alert Dialog",
+            // Older projects' toggle shows under the original's name (the App's strings: "Set Dark Mode").
+            crate::model::Action::ToggleDarkMode => "Set Dark Mode",
+            crate::model::Action::Do(c) => crate::actions::def(&c.kind).map(|d| d.label).unwrap_or("Action"),
+            crate::model::Action::Conditional { .. } => "Conditional",
+            crate::model::Action::Loop { .. } => "Loop (While)",
+            crate::model::Action::Parallel { .. } => "Parallel Actions",
+            crate::model::Action::TryCatch { .. } => "Try/Catch",
+            crate::model::Action::Terminate => "Terminate",
+            crate::model::Action::LoopBreak => "Break Loop",
+        }
+    }
+}
+
 // ---------------------------------------------------------------- catalogue
 
 #[derive(Clone, Copy, PartialEq)]

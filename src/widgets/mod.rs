@@ -126,6 +126,8 @@ mod stored_tests;
 mod media_tests;
 #[cfg(test)]
 mod prop_roundtrip_tests;
+#[cfg(test)]
+mod declared_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, WidgetProps};
 use serde_json::{json, Map, Value};
@@ -159,6 +161,22 @@ pub struct PropSpec {
     pub fields: &'static [&'static str],
     pub get: fn(&WidgetProps) -> Value,
     pub set: fn(&mut WidgetProps, Value) -> Result<(), String>,
+    pub ff: Option<&'static str>,
+    pub dart: Option<&'static str>,
+}
+
+impl PropSpec {
+    pub const fn with_ff(self, path: &'static str) -> Self {
+        PropSpec { ff: Some(path), ..self }
+    }
+
+    pub const fn with_dart(self, argument: &'static str) -> Self {
+        PropSpec { dart: Some(argument), ..self }
+    }
+}
+
+pub fn prop_at_dart(kind: Kind, argument: &str) -> Option<&'static PropSpec> {
+    spec(kind)?.props.iter().find(|p| p.dart == Some(argument))
 }
 
 /// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).
@@ -177,6 +195,10 @@ pub type CodeFn = fn(&mut crate::codegen::Gen, &Node, usize) -> Code;
 
 pub struct WidgetSpec {
     pub kind: Kind,
+    pub label: &'static str,
+    pub new: fn(&mut WidgetProps),
+    pub children: fn() -> Vec<Node>,
+    pub dropped: fn(&mut Node),
     /// Its code: the only way the export writes a widget (`Gen::node` adds the common wrappers around it).
     pub code: CodeFn,
     /// Its spec rows (crate::widget_specs::R), drawn by `right::spec_ui`, values kept in `WidgetProps::spec`; empty for a
@@ -246,28 +268,52 @@ pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egu
     }
 }
 
-/// What a widget dropped from the palette has in FlutterFlow beyond a new node's values (the form widgets:
-/// evidence/parite/widgets/69-textfield…).
 pub fn palette_defaults(node: &mut crate::model::Node) {
-    #[allow(clippy::single_match)]
-    match node.kind {
-        Kind::TextField => text_field::palette_defaults(node),
-        Kind::DropDown => drop_down::palette_defaults(node),
-        Kind::ListView => list_view::palette_defaults(node),
-        Kind::GridView => grid_view::palette_defaults(node),
-        Kind::MuxBroadcast => mux_panel::palette_defaults(node),
-        // 40-adbanner/01: Width 100.0 % of the screen.
-        Kind::AdBanner => {
-            node.props.width_mode = crate::model::SizeMode::Fixed;
-            node.props.width = 100.0;
-            node.props.spec.insert("width_unit".into(), "%".into());
-        }
-        _ => {}
-    }
+    if let Some(s) = spec(node.kind) { (s.dropped)(node) }
 }
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
-    ALL.iter().copied().find(|s| s.kind == kind)
+    static BY_KIND: std::sync::OnceLock<Vec<Option<&'static WidgetSpec>>> = std::sync::OnceLock::new();
+    let table = BY_KIND.get_or_init(|| {
+        let mut v = vec![None; ALL.iter().map(|s| s.kind as usize + 1).max().unwrap_or(0)];
+        for s in ALL { v[s.kind as usize] = Some(s); }
+        v
+    });
+    table.get(kind as usize).copied().flatten()
+}
+
+impl Node {
+    pub fn new(kind: Kind) -> Node {
+        let s = spec(kind).unwrap_or_else(|| panic!("{kind:?} has no declaration in the registry"));
+        let mut props = WidgetProps::default();
+        (s.new)(&mut props);
+        props.compact();
+        // Children first: their ids come before the parent's, which exported code and saved projects show.
+        let children = (s.children)();
+        Node { id: crate::model::new_id(), kind, name: String::new(), props, children, flows: vec![], animations: vec![], inspector: Default::default() }
+    }
+}
+
+impl Kind {
+    pub fn label(self) -> &'static str {
+        spec(self).map_or("Widget", |s| s.label)
+    }
+}
+
+pub(crate) fn sample_text(t: &str, style: &str) -> Node {
+    Node::new(Kind::Text).with(|p| {
+        *p.text_mut() = t.into();
+        *p.style_mut() = style.into();
+        *p.color_mut() = ColorRef::theme(crate::model::Theme::style_default_color(style));
+    })
+}
+
+pub fn upgrade_project(project: &mut Project) {
+    rich_text::upgrade_spans(project);
+    tab_bar::upgrade_tab_bars(project);
+    data_table::upgrade_data_tables(project);
+    slidable_list_tile::upgrade_slidable_tiles(project);
+    child_slot::sync_child_slots(project);
 }
 
 /// A new widget of the kind, to compare the agent's view with and to complete what the agent left out. Node::new
@@ -747,7 +793,7 @@ pub fn set_spec_value(p: &mut WidgetProps, key: &str, ty: SpecValue, name: &str,
 macro_rules! spec_prop {
     ($name:literal, $label:literal, $ty:expr, $value:expr, $key:literal, $binding:expr, $help:literal) => {
         $crate::widgets::PropSpec { name: $name, label: $label, ty: $ty, optional: true, help: $help, binding: $binding, fields: &[concat!("spec.", $key)],
-            get: |p| $crate::widgets::spec_value(p, $key, $value), set: |p, v| $crate::widgets::set_spec_value(p, $key, $value, $name, v) }
+            get: |p| $crate::widgets::spec_value(p, $key, $value), set: |p, v| $crate::widgets::set_spec_value(p, $key, $value, $name, v), ff: None, dart: None }
     };
 }
 pub(crate) use spec_prop;
@@ -786,7 +832,7 @@ macro_rules! spec_size_prop {
     ($name:literal, $label:literal, $key:literal, $help:literal) => {
         $crate::widgets::PropSpec { name: $name, label: $label, ty: $crate::widgets::PropType::Number, optional: true, help: $help, binding: Some($key),
             fields: &[concat!("spec.", $key), concat!("spec.", $key, "_unit")], get: |p| $crate::widgets::spec_size_value(p, $key),
-            set: |p, v| $crate::widgets::set_spec_size_value(p, $key, $name, v) }
+            set: |p, v| $crate::widgets::set_spec_size_value(p, $key, $name, v), ff: None, dart: None }
     };
 }
 pub(crate) use spec_size_prop;
@@ -2743,7 +2789,7 @@ mod tests {
         additional.inspector.additional_properties = "cacheExtent: 100.0,".into();
 
         let mut staggered = grid(Kind::StaggeredView, 9751);
-        crate::extra::defaults(Kind::StaggeredView, &mut staggered.props);
+        (crate::widgets::spec(Kind::StaggeredView).unwrap().new)(&mut staggered.props);
         let mut styled = grid(Kind::StaggeredView, 9752);
         *styled.props.columns_mut() = 3;
         *styled.props.spacing_mut() = 4.5;
@@ -3020,7 +3066,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        // Opening gives a table without headers one column (extra::upgrade_data_tables): its children go afterwards.
+        // Opening gives a table without headers one column (data_table::upgrade_data_tables): its children go afterwards.
         app.root_mut().unwrap().find_mut(9961).unwrap().children.clear();
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
@@ -3211,7 +3257,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        // Opening gives a bar without tabs one tab (extra::upgrade_tab_bars): its children go afterwards.
+        // Opening gives a bar without tabs one tab (tab_bar::upgrade_tab_bars): its children go afterwards.
         app.root_mut().unwrap().find_mut(9861).unwrap().children.clear();
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();

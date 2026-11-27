@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Calendar,
+    label: "Calendar",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Calendar"),
@@ -33,6 +37,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: no card of its own, seven 40 dp columns (280 across).
+    p.width_mode = SizeMode::Auto;
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.fill_mut() = ColorRef::None;
+    *p.radius_mut() = 12.0;
+}
 
 /// The Calendar rows (right/strips/calendar), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
@@ -73,7 +87,7 @@ static PROPS: [PropSpec; 23] = [
         "classic: round marks and today filled («calendar»'s classic); null: modern"),
     PropSpec { name: "rangeSelection", label: "Selection", ty: PropType::Bool, optional: true, help: "picks a date range (Date Range); false: one date (Single Date); null: false",
         binding: None, fields: &["spec.selection"], get: |p| choice_bool(p, "selection", "Date Range", "Single Date"),
-        set: |p, v| set_choice_bool(p, "selection", "Date Range", "Single Date", "rangeSelection", v) },
+        set: |p, v| set_choice_bool(p, "selection", "Date Range", "Single Date", "rangeSelection", v), ff: None, dart: None },
     spec_prop!("initialDate", "Initial Date", PropType::Text, SpecValue::Text, "initial", Some("initial"),
         "the month shown first, a date as DateTime.tryParse reads it (2026-11-13); null or empty: today; its ⚙: a date, or a text read as one"),
     // Not `color`: the stored one is a text colour.
@@ -84,7 +98,7 @@ static PROPS: [PropSpec; 23] = [
     spec_prop!("startOnMonday", "Start week on Monday", PropType::Bool, SpecValue::Bool, "monday", Some("monday"), "null: off (Sunday first)"),
     spec_prop!("rowHeight", "Row Height", PropType::Number, SpecValue::Number, "row_h", Some("row_h"), "null: 40; \"\": 0"),
     PropSpec { name: "showHeader", label: "Header", ty: PropType::Bool, optional: true, help: "the month's title above the days (Label); false: Hidden; null: true",
-        binding: None, fields: &["spec.header"], get: |p| choice_bool(p, "header", "Label", "Hidden"), set: |p, v| set_choice_bool(p, "header", "Label", "Hidden", "showHeader", v) },
+        binding: None, fields: &["spec.header"], get: |p| choice_bool(p, "header", "Label", "Hidden"), set: |p, v| set_choice_bool(p, "header", "Label", "Hidden", "showHeader", v), ff: None, dart: None },
     spec_prop!("monthsShown", "Months Shown", PropType::Integer, SpecValue::Number, "months", Some("months"),
         "months one under the other, at least 1 (rounded); null: 1; its ⚙: a number (toInt)"),
     spec_prop!("cellRadius", "Cell Radius", PropType::Number, SpecValue::Number, "cell_radius", Some("cell_radius"), "the day cells' corners (modern); null: 8; \"\": 0"),

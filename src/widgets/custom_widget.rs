@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CustomWidget,
+    label: "Custom Widget",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| code(g, n, ind).map_or_else(|| super::Code::Line(MISSING.into()), super::Code::Call),
     rows: &[],
     title: None,
@@ -36,14 +40,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 3] = [
     // Not `name`: the widget's own name in the tree is the node's.
     PropSpec { name: "widgetName", label: "Custom Widget", ty: PropType::Text, optional: false, help: "the name of the custom code widget (Custom Code › Widgets); one without a definition exports const SizedBox.shrink()",
-        binding: None, fields: &["custom_name"], get: |p| json!(p.custom_name()), set: |p, v| { *p.custom_name_mut() = from("widgetName", v)?; Ok(()) } },
+        binding: None, fields: &["custom_name"], get: |p| json!(p.custom_name()), set: |p, v| { *p.custom_name_mut() = from("widgetName", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
         help: "the values of the widget's parameters by name, each the text of its value (\"4\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"; an Action parameter's is a trigger, \"On Tap\"); an object changes the values it names (null takes one out), null takes them all out",
-        binding: None, fields: &["custom_args"], get: super::component_ref::parameters_value, set: |p, v| super::component_ref::set_parameters(p, "parameters", v) },
+        binding: None, fields: &["custom_args"], get: super::component_ref::parameters_value, set: |p, v| super::component_ref::set_parameters(p, "parameters", v), ff: None, dart: None },
     PropSpec { name: "enforceWidthAndHeight", label: "Enforce Width and Height", ty: PropType::Bool, optional: false,
         help: "wrap the widget in a Container of its width and height (new widgets: true); off when the widget sizes itself", binding: None,
         fields: &["enforce_custom_widget_dimensions"], get: |p| json!(p.enforce_custom_widget_dimensions()),
-        set: |p, v| { *p.enforce_custom_widget_dimensions_mut() = from("enforceWidthAndHeight", v)?; Ok(()) } },
+        set: |p, v| { *p.enforce_custom_widget_dimensions_mut() = from("enforceWidthAndHeight", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Custom Widget Properties section (05-…-camerarecord-properties-rightpanel.png): Width | Height, each parameter

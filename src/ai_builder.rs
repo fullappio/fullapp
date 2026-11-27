@@ -3519,7 +3519,7 @@ mod compact_tests {
         *bound.props.columns_mut() = 0;
         bound.props.form_mut().main_spacing = Some(0.0);
         let mut staggered = Node::new(Kind::StaggeredView);
-        crate::extra::defaults(Kind::StaggeredView, &mut staggered.props);
+        (crate::widgets::spec(Kind::StaggeredView).unwrap().new)(&mut staggered.props);
         *staggered.props.columns_mut() = 4;
         *staggered.props.spacing_mut() = 0.0;
         staggered.props.list_view_mut().end_spacing = Some(12.5);

@@ -5,7 +5,7 @@
 //! lib/core/widgets/full_data_table.dart that codegen::all_files adds with the data_table_2 package):
 //! PaginatedDataTableCodeGen.internalGenerateCode (0x464bc0). Its children are its columns: one DataTableHeader
 //! (holding the header's widget, "Edit Header 1" in Label Large when new) per column, then one cell widget per column
-//! ("Edit Column 1" in Body Medium), repeated on every row (extra::default_table_header / default_table_cell; their
+//! ("Edit Column 1" in Body Medium), repeated on every row (default_table_header / default_table_cell; their
 //! number is "Number of Columns"). The rows come from a list (Generate Dynamic Children, `data:`), else from the
 //! row count. "Number of Columns" may come from a variable (binding "num_columns"): the first header and cell are then
 //! repeated with List.generate, each reading the Dynamic Column Index. The table's Widget State values (selected rows,
@@ -31,6 +31,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PaginatedDataTable,
+    label: "PaginatedDataTable",
+    new: new_paginated_data_table_props,
+    children: new_paginated_data_table_children,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -44,8 +48,29 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_paginated_data_table_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFPaginatedDataTableClass.defaultProto (0xee8874): the settings' defaults; the
+    // headers and cells come from default_children.
+    p.width_mode = SizeMode::Fill;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
+fn new_paginated_data_table_children() -> Vec<crate::model::Node> {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // createDefaultChildren (0xee8d70): three headers, then three cells.
+    (0..3).map(super::data_table::default_table_header).chain((0..3).map(super::data_table::default_table_cell)).collect()
+}
+
 pub static HEADER: WidgetSpec = WidgetSpec {
     kind: Kind::DataTableHeader,
+    label: "DataTableHeader",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
     rows: &[],
     title: None,
@@ -61,6 +86,10 @@ pub static HEADER: WidgetSpec = WidgetSpec {
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     kind: Kind::DataTable,
+    label: "DataTable",
+    new: new_data_table_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(data_table_code(g, n)),
     rows: &[],
     title: None,
@@ -73,6 +102,16 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build_table),
 };
+
+fn new_data_table_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.options_mut() = vec!["Name".into(), "Role".into(), "Status".into()];
+    *p.columns_mut() = 3;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.radius_mut() = 8.0;
+}
 
 /// A size of the table (`data_table.<key>` with its unit in spec "<key>_unit") as the agent reads it: null while
 /// unset, a number in px, "<n>%" of the screen, "infinity"; the panel's PX | % switch is kept with no size ("%") and
@@ -113,7 +152,7 @@ fn set_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Resul
 macro_rules! table_color {
     ($name:literal, $label:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("data_table.", stringify!($field))],
-            get: |p| color_value(&p.data_table().$field), set: |p, v| { p.data_table_mut().$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.data_table().$field), set: |p, v| { p.data_table_mut().$field = color_from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -121,7 +160,7 @@ macro_rules! table_color {
 macro_rules! table_value {
     ($name:literal, $label:literal, $ty:expr, $optional:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: $optional, help: $help, binding: None, fields: &[concat!("data_table.", stringify!($field))],
-            get: |p| json!(p.data_table().$field), set: |p, v| { p.data_table_mut().$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.data_table().$field), set: |p, v| { p.data_table_mut().$field = from($name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -131,7 +170,7 @@ macro_rules! table_size {
         PropSpec { name: $name, label: $label, ty: PropType::Text, optional: true, help: $help, binding: None,
             fields: &[concat!("data_table.", stringify!($field)), concat!("spec.", stringify!($field), "_unit")],
             get: |p| size_value(p, p.data_table().$field, stringify!($field)),
-            set: |p, v| { p.data_table_mut().$field = set_size_value(p, stringify!($field), $name, v)?; Ok(()) } }
+            set: |p, v| { p.data_table_mut().$field = set_size_value(p, stringify!($field), $name, v)?; Ok(()) }, ff: None, dart: None }
     };
 }
 
@@ -184,23 +223,23 @@ static HEADER_PROPS: [PropSpec; 3] = [
             let name: String = from("widthMode", v)?;
             p.width_mode = WIDTH_MODES.iter().find(|(_, n)| *n == name).map(|(m, _)| *m).ok_or("\"widthMode\" is one of auto, fixed, fill")?;
             Ok(())
-        } },
+        }, ff: None, dart: None },
     // Not `width`: written as DataColumn2's fixedWidth only while widthMode is fixed.
     PropSpec { name: "fixedWidth", label: "Width", ty: PropType::Number, optional: false,
         help: "the column's width (DataColumn2's fixedWidth), written while widthMode is fixed; the panel sets 100 when Width is ticked on a header without one", binding: None,
-        fields: &["width"], get: |p| json!(p.width), set: |p, v| { p.width = from("fixedWidth", v)?; Ok(()) } },
+        fields: &["width"], get: |p| json!(p.width), set: |p, v| { p.width = from("fixedWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "sortable", label: "Sortable", ty: PropType::Bool, optional: false,
         help: "a sort button on the column (onSort: onSortChanged); the sorting itself is left to the app", binding: None, fields: &["sortable"],
-        get: |p| json!(p.sortable()), set: |p, v| { *p.sortable_mut() = from("sortable", v)?; Ok(()) } },
+        get: |p| json!(p.sortable()), set: |p, v| { *p.sortable_mut() = from("sortable", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 // Not `columns` / `rows`: the stored `columns` is the row count here.
 static DATA_TABLE_PROPS: [PropSpec; 2] = [
     PropSpec { name: "columnLabels", label: "Columns", ty: PropType::Object, optional: false, help: "the columns' labels, a list of texts", binding: None, fields: &["options"],
-        get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("columnLabels", v)?; Ok(()) } },
+        get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("columnLabels", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "rowCount", label: "Rows", ty: PropType::Integer, optional: false,
         help: "the number of sample rows (at least 1 written); from a variable with the binding \"columns\"", binding: Some("columns"), fields: &["columns"],
-        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("rowCount", v)?; Ok(()) } },
+        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("rowCount", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The sections after Value Key (right/strips/datatable): Paginated Data Table Properties, Layout Properties, Style
@@ -1296,19 +1335,6 @@ pub fn build_table(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::
     material
 }
 
-/// Format 3 → 4 (`model::upgrade`): a PaginatedDataTable saved compact before its template became Expanded (flex 1)
-/// and that left its flex out had the old default, 0, written back so that it keeps it. Other widgets are left as
-/// they are.
-pub fn upgrade_to_format_4(node: &mut serde_json::Value) {
-    if node.get("kind").and_then(serde_json::Value::as_str) != Some("PaginatedDataTable") {
-        return;
-    }
-    let Some(o) = node.as_object_mut() else { return };
-    let props = o.entry("props").or_insert_with(|| serde_json::json!({}));
-    if let Some(p) = props.as_object_mut() {
-        p.entry("flex").or_insert(serde_json::json!(0));
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -1316,7 +1342,7 @@ mod tests {
     use serde_json::{json, Value};
 
     /// Format 4: a PaginatedDataTable saved compact (its flex left out, being the template's) opens Expanded; the same
-    /// widget in a format-3 file had the old template's flex, 0, and keeps it (`upgrade_to_format_4`).
+    /// widget in a format-3 file had the old template's flex, 0, and keeps it (crate::model::formats::data_table_to_format_4).
     #[test]
     fn a_table_of_an_older_file_keeps_its_flex() {
         let mut p = Project::blank("Tables");
@@ -1629,5 +1655,67 @@ mod layout_tests {
         assert!((l[0] - 24.0).abs() < 1e-9 && (c[0] - 24.0).abs() < 1e-9, "{l:?} {c:?}");
         assert!(l[1] > 152.0 && l[1] + l[3] < 152.0 + 56.0, "{l:?}");
         assert!(c[1] >= 152.0 + 56.0 && c[1] + c[3] <= 152.0 + 56.0 + 48.0, "{c:?}");
+    }
+}
+
+/// FFPaginatedDataTableClass._createDefaultHeader (0xd06f70): a DataTableHeader holding
+/// the Text "Edit Header <index + 1>" in Label Large.
+pub fn default_table_header(index: usize) -> Node {
+    let label = Node::new(Kind::Text).with(|p| {
+        *p.text_mut() = format!("Edit Header {}", index + 1);
+        *p.style_mut() = "Label Large".into();
+        // Its style's own colour (Secondary Text), grey on the header row (21-datatable/01-ajout).
+        *p.color_mut() = ColorRef::theme(crate::model::Theme::style_default_color("Label Large"));
+    });
+    Node::new(Kind::DataTableHeader).kids(vec![label])
+}
+
+/// FFPaginatedDataTableClass._createDefaultDataRowCell (0xd06dbc): the Text
+/// "Edit Column <index + 1>" in Body Medium.
+pub fn default_table_cell(index: usize) -> Node {
+    Node::new(Kind::Text).with(|p| {
+        *p.text_mut() = format!("Edit Column {}", index + 1);
+        *p.style_mut() = "Body Medium".into();
+        *p.color_mut() = ColorRef::None;
+    })
+}
+
+/// Sets a Paginated Data Table to `count` columns: a header and a cell each.
+pub fn resize_table_columns(n: &mut Node, count: usize) {
+    let (mut headers, mut cells): (Vec<Node>, Vec<Node>) = std::mem::take(&mut n.children).into_iter().partition(|c| c.kind == Kind::DataTableHeader);
+    headers.truncate(count);
+    cells.truncate(count);
+    while headers.len() < count {
+        headers.push(default_table_header(headers.len()));
+    }
+    while cells.len() < count {
+        cells.push(default_table_cell(cells.len()));
+    }
+    n.children = headers;
+    n.children.extend(cells);
+}
+
+/// Projects saved before headers and cells were widgets kept the column names in
+/// `options`; they become headers labelled with those names and default cells.
+pub fn upgrade_data_tables(project: &mut crate::model::Project) {
+    fn visit(n: &mut Node) {
+        if n.kind == Kind::PaginatedDataTable && !n.children.iter().any(|c| c.kind == Kind::DataTableHeader) {
+            let names = std::mem::take(n.props.options_mut());
+            resize_table_columns(n, names.len().max(1));
+            for (header, name) in n.children.iter_mut().filter(|c| c.kind == Kind::DataTableHeader).zip(&names) {
+                if let Some(label) = header.children.first_mut() {
+                    *label.props.text_mut() = name.clone();
+                }
+            }
+        }
+        for c in &mut n.children {
+            visit(c);
+        }
+    }
+    for page in &mut project.pages {
+        visit(&mut page.root);
+    }
+    for comp in &mut project.components {
+        visit(&mut comp.root);
     }
 }

@@ -10,6 +10,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Icon,
+    label: "Icon",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -23,16 +27,24 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // WidgetsTest capture: a black arrow pointing back, 24.
+    *p.icon_mut() = "arrow_back".into();
+    *p.color_mut() = ColorRef::theme("Primary Text");
+}
+
 /// What an icon prop takes.
 pub(super) const ICON_HELP: &str = "a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it";
 
 static PROPS: [PropSpec; 3] = [
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "size", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("size", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("size", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "color", label: "Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Icon Properties section (right/strips/icon): "Icon Properties ⚙" (the icon from a variable), the icon, Icon

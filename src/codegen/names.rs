@@ -21,9 +21,7 @@
 //! guard); the person's custom code written with FlutterFlow's forms is said in Flutter's there. A comment of the
 //! exported code names the product `«product»`.
 
-/// The project setting that held the code style of phase 4 (« FlutterFlow » or « Standard »): an older project's
-/// value is read and dropped when it is opened (crate::model, format step 6 → 7).
-pub const OLD_CODE_STYLE_SETTING: &str = "export.code_style";
+pub use crate::model::formats::OLD_CODE_STYLE_SETTING;
 
 /// Declares the table: its fields (each one a name of the exported code), `Names::get` and `Names::FIELDS`.
 macro_rules! names {

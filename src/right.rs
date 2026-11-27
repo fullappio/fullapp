@@ -2159,7 +2159,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     // A PaginatedDataTable's new Number of Columns: a header and a cell per column (crate::widgets::data_table).
     if let Some(count) = table_columns {
-        crate::extra::resize_table_columns(n, count);
+        crate::widgets::data_table::resize_table_columns(n, count);
     }
     let p = &mut n.props;
     // The original has no "Dimensions" section (right/strips): sizes sit in each widget's own section as the Width |
@@ -2468,8 +2468,8 @@ fn component_props(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(root) = app.root_mut() {
         component_parameters_editor(ui, root.id, &mut root.inspector.component_parameters, &types, &classes);
     }
-    if crate::extra::child_slots_missing(&app.project) {
-        crate::extra::sync_child_slots(app.project.scope());
+    if crate::widgets::child_slot::child_slots_missing(&app.project) {
+        crate::widgets::child_slot::sync_child_slots(app.project.scope());
     }
     ui.add_space(8.0);
     if ui.button("Edit Component State").clicked() { app.right = RightTab::LocalState; }

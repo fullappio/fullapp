@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListTile,
+    label: "ListTile",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(list_tile_code(g, n)),
     rows: &[],
     title: None,
@@ -32,6 +36,20 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &LIST_TILE_SECTIONS,
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round19/code/ListTile.dart.
+    *p.text_mut() = "Title".into();
+    *p.label_mut() = "Subtitle".into();
+    *p.icon_mut() = "arrow_forward_ios_rounded".into();
+    *p.icon_size_mut() = 24.0;
+    *p.radius_mut() = 8.0;
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.color_mut() = ColorRef::theme("Secondary Text");
+    p.width_mode = SizeMode::Fill;
+}
 
 /// A ListTile's Content Padding while it isn't set.
 const DEFAULT_PADDING: [f32; 4] = [12.0, 0.0, 12.0, 0.0];
@@ -53,42 +71,42 @@ pub(super) static PROPS: [PropSpec; 13] = [
             *p.radius_mut() = from("borderRadius", v)?;
             if p.list_tile().radius.is_some() { p.list_tile_mut().radius = Some([p.radius(); 4]); }
             Ok(())
-        } },
+        }, ff: None, dart: None },
     PropSpec { name: "cornerRadii", label: "Border Radius", ty: PropType::Object, optional: true,
         help: "the corners the panel edits: null until set (the panel shows borderRadius in each until one is changed), every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …}; different corners, or one from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\"), write BorderRadius.only of them",
         binding: None, fields: &["list_tile.radius"],
-        get: |p| corners_value(&p.list_tile().radius), set: |p, v| { p.list_tile_mut().radius = set_corners("cornerRadii", v)?; Ok(()) } },
+        get: |p| corners_value(&p.list_tile().radius), set: |p, v| { p.list_tile_mut().radius = set_corners("cornerRadii", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { binding: Some("dense"), ..DENSE },
     spec_prop!("leadingIcon", "Leading Icon Properties › Icon", PropType::Text, SpecValue::Text, "leading_icon", Some("leading_icon"),
         "the leading icon's name; null for none; a String variable on it keeps this icon (a String isn't IconData)"),
     PropSpec { name: "trailingIcon", label: "Trailing Icon Properties › Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name; empty for none; a String variable on it keeps this icon (a String isn't IconData)",
-        binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("trailingIcon", v)?; Ok(()) } },
+        binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("trailingIcon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "trailingIconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the trailing icon's size; 0 for 24", binding: None, fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("trailingIconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("trailingIconSize", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "trailingIconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the trailing icon's colour; null writes Secondary Text",
-        binding: Some("color"), fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("trailingIconColor", v)?; Ok(()) } },
+        binding: Some("color"), fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("trailingIconColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 pub(super) const TITLE: PropSpec = PropSpec { name: "title", label: "Title › Text", ty: PropType::Text, optional: false, help: "the title's text", binding: Some("text"), fields: &["text"],
-    get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) } };
+    get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const SUBTITLE: PropSpec = PropSpec { name: "subtitle", label: "Subtitle › Text", ty: PropType::Text, optional: false, help: "the subtitle's text; empty for none", binding: Some("label"), fields: &["label"],
-    get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) } };
+    get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const TITLE_STYLE: PropSpec = PropSpec { name: "titleStyle", label: "Title", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.title"],
-    get: |p| look_value(&p.list_tile().title), set: |p, v| set_look(&mut p.list_tile_mut().title, "titleStyle", v) };
+    get: |p| look_value(&p.list_tile().title), set: |p, v| set_look(&mut p.list_tile_mut().title, "titleStyle", v), ff: None, dart: None };
 pub(super) const SUBTITLE_STYLE: PropSpec = PropSpec { name: "subtitleStyle", label: "Subtitle", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.subtitle"],
-    get: |p| look_value(&p.list_tile().subtitle), set: |p, v| set_look(&mut p.list_tile_mut().subtitle, "subtitleStyle", v) };
+    get: |p| look_value(&p.list_tile().subtitle), set: |p, v| set_look(&mut p.list_tile_mut().subtitle, "subtitleStyle", v), ff: None, dart: None };
 pub(super) const TILE_COLOR: PropSpec = PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
-    get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) } };
+    get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const CONTENT_PADDING: PropSpec = PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: true, help: "[start, top, end, bottom], or null for ListTile's own",
     binding: None, fields: &["list_tile.content_padding"],
-    get: |p| json!(p.list_tile().content_padding), set: |p, v| { p.list_tile_mut().content_padding = from("contentPadding", v)?; Ok(()) } };
+    get: |p| json!(p.list_tile().content_padding), set: |p, v| { p.list_tile_mut().content_padding = from("contentPadding", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const BORDER_RADIUS: PropSpec = PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: true,
     help: "the tile's corners (Flutter's shape): every corner, {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one, or null for none; a corner can come from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\")",
     binding: None, fields: &["list_tile.radius"],
     get: |p| corners_value(&p.list_tile().radius),
-    set: |p, v| { p.list_tile_mut().radius = set_corners("borderRadius", v)?; Ok(()) } };
+    set: |p, v| { p.list_tile_mut().radius = set_corners("borderRadius", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const DENSE: PropSpec = PropSpec { name: "dense", label: "Dense", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["list_tile.dense"],
-    get: |p| json!(p.list_tile().dense), set: |p, v| { p.list_tile_mut().dense = from("dense", v)?; Ok(()) } };
+    get: |p| json!(p.list_tile().dense), set: |p, v| { p.list_tile_mut().dense = from("dense", v)?; Ok(()) }, ff: None, dart: None };
 pub(super) const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity", label: "Leading", ty: PropType::Choice(&["trailing", "leading"]), optional: false,
     help: "where the control sits: leading (the panel's Leading switch) or trailing", binding: None, fields: &["list_tile.leading"],
     get: |p| json!(if p.list_tile().leading { "leading" } else { "trailing" }),
@@ -96,7 +114,7 @@ pub(super) const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity"
         let s: String = from("controlAffinity", v)?;
         p.list_tile_mut().leading = match s.as_str() { "leading" => true, "trailing" => false, _ => return Err("\"controlAffinity\" is one of trailing, leading".into()) };
         Ok(())
-    } };
+    }, ff: None, dart: None };
 
 const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 

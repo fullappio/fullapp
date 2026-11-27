@@ -16,6 +16,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ChoiceChips,
+    label: "ChoiceChips",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -29,6 +33,26 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 81-choicechips/03…07: Initial Option empty (the canvas shows the first chip chosen), Icon Color Info and
+    // Secondary Text, Icon Size 16, no border on the unselected chips, Label Padding empty.
+    *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.color_mut() = ColorRef::theme("Primary Text");
+    *p.spacing_mut() = 8.0;
+    let c = p.chips_mut();
+    c.selected.icon_color = ColorRef::theme("Info");
+    c.selected.icon_size = Some(16.0);
+    c.selected.padding = [0.0; 4];
+    c.unselected.icon_color = ColorRef::theme("Secondary Text");
+    c.unselected.icon_size = Some(16.0);
+    c.unselected.border_color = ColorRef::None;
+    c.unselected.border_width = None;
+    c.unselected.padding = [0.0; 4];
+}
+
 /// Wrap alignment: the panel's labels and Flutter's WrapAlignment.
 const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Between", "spaceBetween"), ("Space Around", "spaceAround"), ("Space Evenly", "spaceEvenly")];
 
@@ -38,32 +62,32 @@ static PROPS: [PropSpec; 12] = [
     options::OPTIONS,
     PropSpec { name: "optionIcons", label: "Option Icons", ty: PropType::Object, optional: true,
         help: "a Material icon name for each option, in order (each chip's icon, «chip_data»'s); \"\" for none; null: never written", binding: None, fields: &["spec.option_icons"],
-        get: |p| spec_lines(p, "option_icons"), set: |p, v| set_spec_lines(p, "option_icons", "optionIcons", v) },
+        get: |p| spec_lines(p, "option_icons"), set: |p, v| set_spec_lines(p, "option_icons", "optionIcons", v), ff: None, dart: None },
     PropSpec { name: "initialOption", label: "Initial Option", ty: PropType::Text, optional: false, help: "Flutter's initiallySelected: [it]; empty for none", binding: Some("initial_option"),
         fields: &["chips.initial_option"],
-        get: |p| json!(p.chips().initial_option), set: |p, v| { p.chips_mut().initial_option = from("initialOption", v)?; Ok(()) } },
+        get: |p| json!(p.chips().initial_option), set: |p, v| { p.chips_mut().initial_option = from("initialOption", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "multiselect", label: "Allow Multiselect", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["chips.multiselect"],
-        get: |p| json!(p.chips().multiselect), set: |p, v| { p.chips_mut().multiselect = from("multiselect", v)?; Ok(()) } },
+        get: |p| json!(p.chips().multiselect), set: |p, v| { p.chips_mut().multiselect = from("multiselect", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "requireSelection", label: "Require Selection", ty: PropType::Bool, optional: false, help: "", binding: Some("require_selection"), fields: &["chips.require_selection"],
-        get: |p| json!(p.chips().require_selection), set: |p, v| { p.chips_mut().require_selection = from("requireSelection", v)?; Ok(()) } },
+        get: |p| json!(p.chips().require_selection), set: |p, v| { p.chips_mut().require_selection = from("requireSelection", v)?; Ok(()) }, ff: None, dart: None },
     // Flutter's chipSpacing, kept in the stored `spacing`.
     PropSpec { name: "chipSpacing", label: "Chip Spacing", ty: PropType::Number, optional: false, help: "", binding: Some("spacing"), fields: &["spacing"],
-        get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("chipSpacing", v)?; Ok(()) } },
+        get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("chipSpacing", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "rowSpacing", label: "Row Spacing", ty: PropType::Number, optional: true, help: "null: chipSpacing's value", binding: Some("row_spacing"), fields: &["chips.row_spacing"],
-        get: |p| json!(p.chips().row_spacing), set: |p, v| { p.chips_mut().row_spacing = from("rowSpacing", v)?; Ok(()) } },
+        get: |p| json!(p.chips().row_spacing), set: |p, v| { p.chips_mut().row_spacing = from("rowSpacing", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "alignment", label: "Alignment", ty: PropType::Choice(&["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly"]), optional: false,
         help: "WrapAlignment of the chips", binding: None, fields: &["chips.alignment"],
-        get: |p| choice_value(ALIGNMENTS, &p.chips().alignment), set: |p, v| { p.chips_mut().alignment = choice_from("alignment", ALIGNMENTS, v)?; Ok(()) } },
+        get: |p| choice_value(ALIGNMENTS, &p.chips().alignment), set: |p, v| { p.chips_mut().alignment = choice_from("alignment", ALIGNMENTS, v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "disabled", label: "Disable", ty: PropType::Bool, optional: false, help: "onChanged null", binding: None, fields: &["chips.disabled"],
-        get: |p| json!(p.chips().disabled), set: |p, v| { p.chips_mut().disabled = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.chips().disabled), set: |p, v| { p.chips_mut().disabled = from("disabled", v)?; Ok(()) }, ff: None, dart: None },
     // The selected chips' background, kept in the stored `fill`.
     PropSpec { name: "selectedChipColor", label: "Selected Chip Style › Color", ty: PropType::Color, optional: true, help: "the selected chips' background (selectedChipStyle's backgroundColor)",
         binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("selectedChipColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("selectedChipColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "selectedChipStyle", label: "Selected Chip Style", ty: PropType::Object, optional: false, help: CHIP_HELP, binding: None, fields: &["chips.selected"],
-        get: |p| chip_value(&p.chips().selected), set: |p, v| set_chip(&mut p.chips_mut().selected, "selectedChipStyle", v) },
+        get: |p| chip_value(&p.chips().selected), set: |p, v| set_chip(&mut p.chips_mut().selected, "selectedChipStyle", v), ff: None, dart: None },
     PropSpec { name: "unselectedChipStyle", label: "Unselected Chip Style", ty: PropType::Object, optional: false, help: CHIP_HELP, binding: None, fields: &["chips.unselected"],
-        get: |p| chip_value(&p.chips().unselected), set: |p, v| set_chip(&mut p.chips_mut().unselected, "unselectedChipStyle", v) },
+        get: |p| chip_value(&p.chips().unselected), set: |p, v| set_chip(&mut p.chips_mut().unselected, "unselectedChipStyle", v), ff: None, dart: None },
 ];
 
 const CHIP_HELP: &str = "{\"backgroundColor\": colour or null (the unselected chips' background, Secondary Background when null; unused on the selected style, whose background is selectedChipColor), \"iconColor\": colour or null, \"iconSize\": number or null, \"elevation\": number, \"borderColor\": colour or null, \"borderWidth\": number or null, \"borderRadius\": number, \"labelPadding\": [start, top, end, bottom], \"textStyle\": the label's look (as a list tile's titleStyle)}; keys left out stay as they are. Bindings: \"fill\", \"chip_icon\", \"chip_icon_size\", \"chip_elevation\", \"chip_border\", \"chip_border_width\" (selected), \"chip_unselected\", \"chip_unsel_icon\", \"chip_unsel_icon_size\", \"chip_unsel_elevation\", \"chip_unsel_border\", \"chip_unsel_border_width\" (unselected)";

@@ -29,6 +29,10 @@ use serde_json::json;
 
 pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPage,
+    label: "ChatPage",
+    new: new_chat_page_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(chat_page_code(g, n)),
     rows: &[],
     title: None,
@@ -42,8 +46,22 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     build: Some(build_chat),
 };
 
+fn new_chat_page_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fixed;
+    p.height = 420.0;
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.hint_mut() = "Type message here".into();
+}
+
 pub static PREVIEW: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPreview,
+    label: "ChatPreview",
+    new: new_chat_preview_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(preview_code(g, n)),
     rows: &[],
     title: None,
@@ -57,12 +75,21 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
     build: Some(build_preview),
 };
 
+fn new_chat_preview_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.text_mut() = "Sam".into();
+    *p.label_mut() = "See you tomorrow!".into();
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+}
+
 // ChatPage and GenUIChat: not `hint` / `fill`, the stored fields (a TextField's hint, a fill), named after what they are.
 static CHAT_PROPS: [PropSpec; 2] = [
     PropSpec { name: "hintText", label: "Input hint", ty: PropType::Text, optional: false, help: "the hint of the message input («chat»'s hintText)", binding: Some("hint"),
-        fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) } },
+        fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "bubbleColor", label: "Bubble Color", ty: PropType::Color, optional: true, help: "the colour of the user's message bubbles and of the send button («chat»'s bubbleColor); null: none",
-        binding: Some("fill"), fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("bubbleColor", v)?; Ok(()) } },
+        binding: Some("fill"), fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("bubbleColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The ChatPreview's time while it isn't set (spec "time"): the one every ChatPreview showed before it was a setting.
@@ -70,12 +97,12 @@ pub const DEFAULT_TIME: &str = "12:30";
 
 static PREVIEW_PROPS: [PropSpec; 4] = [
     PropSpec { name: "title", label: "Name", ty: PropType::Text, optional: false, help: "the name of the chat (ListTile's title); its first letter is the CircleAvatar's", binding: Some("text"),
-        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) } },
+        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "subtitle", label: "Last message", ty: PropType::Text, optional: false, help: "the last message (ListTile's subtitle)", binding: Some("label"),
-        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) } },
+        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) }, ff: None, dart: None },
     spec_prop!("time", "Time", PropType::Text, SpecValue::Text, "time", Some("chat_time"), "the last message's time (ListTile's trailing text); its variable (⚙) is a DateTime shown as FlutterFlow's chat preview does (\"5 minutes ago\", \"3:05 PM\", \"Yesterday\", \"November 17\"); null: 12:30"),
     PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "the ListTile's tileColor (Tile Color); null: transparent", binding: Some("fill"),
-        fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) } },
+        fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The ChatPage / GenUI Chat Properties section: Input hint, Bubble Color.

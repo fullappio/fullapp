@@ -11,6 +11,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::VerticalDivider,
+    label: "VerticalDivider",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -24,13 +28,24 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/verticaldivider: thickness 2, height 100.
+    p.width = 2.0;
+    *p.border_width_mut() = 2.0;
+    *p.color_mut() = ColorRef::theme("Alternate");
+    p.height_mode = SizeMode::Fixed;
+    p.height = 100.0;
+}
+
 static PROPS: [PropSpec; 7] = [
     THICKNESS,
     COLOR,
     LINE_STYLE_PROP,
     PropSpec { help: "Flutter's width: the space the divider takes across; null for Flutter's 16", ..WIDTH },
     PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the SizedBox's height", binding: Some("height"), fields: &["height"],
-        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) } },
+        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) }, ff: None, dart: None },
     INDENT,
     END_INDENT,
 ];

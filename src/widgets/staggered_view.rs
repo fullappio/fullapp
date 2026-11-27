@@ -19,6 +19,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StaggeredView,
+    label: "StaggeredView",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -31,6 +35,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.columns_mut() = 2;
+    *p.spacing_mut() = 10.0;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
 
 static PROPS: [PropSpec; 7] = [
     PropSpec { help: "the number of columns; written as 1 when under 1", binding: Some("cross_axis_count"), ..super::grid_view::CROSS_AXIS_COUNT },

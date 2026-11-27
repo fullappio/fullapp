@@ -27,6 +27,10 @@ const K: Kind = Kind::GenUIChat;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::GenUIChat,
+    label: "GenUIChatWidget",
+    new: |_| {},
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &ROWS,
     title: Some("AI Model"),

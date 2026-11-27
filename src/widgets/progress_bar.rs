@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ProgressBar,
+    label: "ProgressBar",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -34,26 +38,42 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/progressbar: circular, 120 across, 12 thick, "50%" in Headline Small.
+    *p.circular_mut() = true;
+    *p.text_mut() = "50%".into();
+    *p.style_mut() = "Headline Small".into();
+    // The weight follows the style ("600 - Semi Bold": right/strips/progressbar).
+    p.button_mut().font_weight = 0;
+    *p.value_mut() = 0.5;
+    *p.fill_mut() = ColorRef::theme("Accent 4");
+    *p.color_mut() = ColorRef::theme("Primary");
+    p.width_mode = SizeMode::Fill;
+    p.height = 12.0;
+}
+
 static PROPS: [PropSpec; 23] = [
     // Not `value`: the stored `value` holds it, and is a number of another meaning on other widgets.
     PropSpec { name: "percent", label: "Progress Value", ty: PropType::Number, optional: false, help: "the progress, from 0 to 1", binding: Some("value"), fields: &["value"],
-        get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("percent", v)?; Ok(()) } },
+        get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("percent", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "circular", label: "Progress Bar Shape", ty: PropType::Bool, optional: false, help: "Circular (CircularPercentIndicator); false: Linear (LinearPercentIndicator)", binding: None, fields: &["circular"],
-        get: |p| json!(p.circular()), set: |p, v| { *p.circular_mut() = from("circular", v)?; Ok(()) } },
+        get: |p| json!(p.circular()), set: |p, v| { *p.circular_mut() = from("circular", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "diameter", label: "Diameter", ty: PropType::Number, optional: false, help: "a circular bar's diameter (twice Flutter's radius), a number or \"<n>%\" of the screen width", binding: Some("diameter"),
-        fields: &["form.diameter", "spec.diameter_unit"], get: diameter_value, set: set_diameter },
+        fields: &["form.diameter", "spec.diameter_unit"], get: diameter_value, set: set_diameter, ff: None, dart: None },
     // Not `height`: the stored `height` holds it, the widget's height elsewhere.
     PropSpec { name: "lineWidth", label: "Thickness", ty: PropType::Number, optional: false, help: "the bar's thickness (a linear bar's lineHeight, and twice its corner radius)", binding: Some("height"), fields: &["height"],
-        get: |p| json!(p.height), set: |p, v| { p.height = from("lineWidth", v)?; Ok(()) } },
+        get: |p| json!(p.height), set: |p, v| { p.height = from("lineWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "startAngle", label: "Start Angle (degree)", ty: PropType::Number, optional: true, help: "a circular bar's start, in degrees; null for the top", binding: Some("start_angle"), fields: &["form.start_angle"],
-        get: |p| json!(p.form().start_angle), set: |p, v| { p.form_mut().start_angle = from("startAngle", v)?; Ok(()) } },
+        get: |p| json!(p.form().start_angle), set: |p, v| { p.form_mut().start_angle = from("startAngle", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "animation", label: "Animate Progress", ty: PropType::Bool, optional: false, help: "animate changes of the progress (from the last percent)", binding: Some("animate"), fields: &["form.animate"],
-        get: |p| json!(p.form().animate), set: |p, v| { p.form_mut().animate = from("animation", v)?; Ok(()) } },
+        get: |p| json!(p.form().animate), set: |p, v| { p.form_mut().animate = from("animation", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the stored `color` holds it, a text's colour elsewhere.
     PropSpec { name: "progressColor", label: "Progress Color", ty: PropType::Color, optional: true, help: "the progress' colour", binding: Some("color"),
-        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("progressColor", v)?; Ok(()) } },
+        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("progressColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "backgroundColor", label: "Background Color", ty: PropType::Color, optional: true, help: "the track's colour", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "the text in the middle (center); empty for none", ..TEXT },
     PropSpec { help: "a theme text style; empty for Headline Small", ..THEME_STYLE },
     spec_prop!("textColor", "Text Color", PropType::Color, SpecValue::Color, "text_color", Some("text_color"), "the centre text's colour; null or \"\": its theme style's"),

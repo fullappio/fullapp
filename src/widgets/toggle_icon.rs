@@ -14,6 +14,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ToggleIcon,
+    label: "ToggleIcon",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -27,23 +31,36 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // right/strips/toggleicon: Check Box in Primary, Check Box Outline Blank in
+    // Secondary Text, 24.0.
+    *p.icon_mut() = "check_box".into();
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.icon_size_mut() = 24.0;
+    p.form_mut().off_icon = "check_box_outline_blank".into();
+    p.form_mut().off_icon_color = ColorRef::theme("Secondary Text");
+    *p.checked_mut() = false;
+}
+
 static PROPS: [PropSpec; 7] = [
     // Not Flutter's `value`: the stored `value` is another field (a number).
     PropSpec { name: "initialValue", label: "Display Value (in UI Builder)", ty: PropType::Bool, optional: false, help: "Flutter's value: on or off at the start (and in the editor) when Toggle Value has no variable",
         binding: Some("checked"), fields: &["checked"],
-        get: |p| json!(p.checked()), set: |p, v| { *p.checked_mut() = from("initialValue", v)?; Ok(()) } },
+        get: |p| json!(p.checked()), set: |p, v| { *p.checked_mut() = from("initialValue", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "onIcon", label: "On Icon Properties › Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("onIcon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("onIcon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "onIconSize", label: "On Icon Properties › Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("onIconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("onIconSize", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "onIconColor", label: "On Icon Properties › Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("onIconColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("onIconColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "offIcon", label: "Off Icon Properties › Icon", ty: PropType::Text, optional: false, help: "as onIcon; empty for the on icon's outlined form (star → star_border)", binding: Some("off_icon"), fields: &["form.off_icon"],
-        get: |p| json!(p.form().off_icon), set: |p, v| { p.form_mut().off_icon = from("offIcon", v)?; Ok(()) } },
+        get: |p| json!(p.form().off_icon), set: |p, v| { p.form_mut().off_icon = from("offIcon", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "offIconSize", label: "Off Icon Properties › Icon Size", ty: PropType::Number, optional: true, help: "null for onIconSize", binding: Some("off_icon_size"), fields: &["form.off_icon_size"],
-        get: |p| json!(p.form().off_icon_size), set: |p, v| { p.form_mut().off_icon_size = from("offIconSize", v)?; Ok(()) } },
+        get: |p| json!(p.form().off_icon_size), set: |p, v| { p.form_mut().off_icon_size = from("offIconSize", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "offIconColor", label: "Off Icon Properties › Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("off_icon_color"), fields: &["form.off_icon_color"],
-        get: |p| color_value(&p.form().off_icon_color), set: |p, v| { p.form_mut().off_icon_color = color_from("offIconColor", v)?; Ok(()) } },
+        get: |p| color_value(&p.form().off_icon_color), set: |p, v| { p.form_mut().off_icon_color = color_from("offIconColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The block without a title after Value Key (35-toggleicon/03-panneau-defile): Toggle Value ⚙ (« Unset » in red, its ⚙

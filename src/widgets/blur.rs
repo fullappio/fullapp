@@ -18,6 +18,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Blur,
+    label: "Blur",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -32,25 +36,34 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 42-blur: Sigma X | Sigma Y 2.0, no tint, the backdrop's Border Radius unset.
+    *p.value_mut() = 2.0;
+    *p.fill_mut() = ColorRef::None;
+    *p.radius_mut() = 0.0;
+}
+
 static PROPS: [PropSpec; 6] = [
     PropSpec { name: "sigmaX", label: "Sigma X", ty: PropType::Number, optional: false, help: "ImageFilter.blur's horizontal sigma", binding: Some("value"), fields: &["value"],
-        get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("sigmaX", v)?; Ok(()) } },
+        get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("sigmaX", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "sigmaY", label: "Sigma Y", ty: PropType::Number, optional: true, help: "the vertical sigma; null: sigmaX (its variable too)", binding: Some("sigma_y"), fields: &["form.sigma_y"],
-        get: |p| json!(p.form().sigma_y), set: |p, v| { p.form_mut().sigma_y = from("sigmaY", v)?; Ok(()) } },
+        get: |p| json!(p.form().sigma_y), set: |p, v| { p.form_mut().sigma_y = from("sigmaY", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "applyBlur", label: "Should Apply Blur", ty: PropType::Bool, optional: false, help: "false: the child isn't blurred; from a variable, the filter's enabled", binding: Some("apply_blur"), fields: &["form.apply_blur"],
-        get: |p| json!(p.form().apply_blur), set: |p, v| { p.form_mut().apply_blur = from("applyBlur", v)?; Ok(()) } },
+        get: |p| json!(p.form().apply_blur), set: |p, v| { p.form_mut().apply_blur = from("applyBlur", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "backdrop", label: "Backdrop", ty: PropType::Bool, optional: false, help: "blur what is behind the widget (BackdropFilter) instead of its child", binding: None, fields: &["form.backdrop"],
-        get: |p| json!(p.form().backdrop), set: |p, v| { p.form_mut().backdrop = from("backdrop", v)?; Ok(()) } },
+        get: |p| json!(p.form().backdrop), set: |p, v| { p.form_mut().backdrop = from("backdrop", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the corners of the backdrop's ClipRRect (shown with Backdrop and Apply Clip; an older project's stored radius until set)", binding: Some("clip_radius"), fields: &["spec.clip_radius"],
         get: |p| json!(clip_radius(p)), set: |p, v| {
             let r: f32 = from("borderRadius", v)?;
             // The older radius shown again changes nothing (the agent's view reads back the same).
             if !(p.spec.get("clip_radius").is_none() && r == p.radius()) { p.spec.insert("clip_radius".into(), crate::shaders::dart_double(r as f64)); }
             Ok(())
-        } },
+        }, ff: None, dart: None },
     // Not `color`: the stored `color` (a text's colour) is another field, as for Container.
     PropSpec { name: "fillColor", label: "Color", ty: PropType::Color, optional: true, help: "a tint over the backdrop (a Container's color; none when new, no row in the panel)", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// Blur Properties (42-blur, no ⌄): Sigma X ⚙ | Sigma Y ⚙, Should Apply Blur ⚙ (greyed until set), Backdrop; with

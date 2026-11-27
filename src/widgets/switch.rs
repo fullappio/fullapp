@@ -13,6 +13,10 @@ use crate::model::{ColorRef, FormExtras, Kind, Node, VarType};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Switch,
+    label: "Switch",
+    new: new_switch_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -26,8 +30,19 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_switch_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.color_mut() = ColorRef::theme("Primary");
+    *p.checked_mut() = true;
+}
+
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
     kind: Kind::SwitchListTile,
+    label: "SwitchListTile",
+    new: new_switch_list_tile_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(tile_code(g, n)),
     rows: &[],
     title: None,
@@ -41,18 +56,35 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     build: Some(tile_build),
 };
 
+fn new_switch_list_tile_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.text_mut() = "Title".into();
+    *p.label_mut() = "Subtitle".into();
+    p.width_mode = SizeMode::Fill;
+    // Initial value ticked on both captures.
+    *p.checked_mut() = true;
+    // Tile Color: Secondary Background on both captures.
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    // round13/swlt: Active Thumb Color Alternate, Track Color Primary, the inactive colours Unset, Content Padding and
+    // Border Radius empty.
+    *p.color_mut() = ColorRef::theme("Alternate");
+    p.form_mut().inactive_thumb_color = ColorRef::None;
+    p.form_mut().inactive_track_color = ColorRef::None;
+}
+
 const ACTIVE_TRACK_COLOR: PropSpec = PropSpec { name: "activeTrackColor", label: "Active Track Color", ty: PropType::Color, optional: true, help: "the track while on", binding: Some("active_track"),
-    fields: &["form.active_track_color"], get: |p| color_value(&p.form().active_track_color), set: |p, v| { p.form_mut().active_track_color = color_from("activeTrackColor", v)?; Ok(()) } };
+    fields: &["form.active_track_color"], get: |p| color_value(&p.form().active_track_color), set: |p, v| { p.form_mut().active_track_color = color_from("activeTrackColor", v)?; Ok(()) }, ff: None, dart: None };
 const INACTIVE_TRACK_COLOR: PropSpec = PropSpec { name: "inactiveTrackColor", label: "Inactive Track Color", ty: PropType::Color, optional: true, help: "the track while off", binding: Some("inactive_track"),
-    fields: &["form.inactive_track_color"], get: |p| color_value(&p.form().inactive_track_color), set: |p, v| { p.form_mut().inactive_track_color = color_from("inactiveTrackColor", v)?; Ok(()) } };
+    fields: &["form.inactive_track_color"], get: |p| color_value(&p.form().inactive_track_color), set: |p, v| { p.form_mut().inactive_track_color = color_from("inactiveTrackColor", v)?; Ok(()) }, ff: None, dart: None };
 const INACTIVE_THUMB_COLOR: PropSpec = PropSpec { name: "inactiveThumbColor", label: "Inactive Thumb Color", ty: PropType::Color, optional: true, help: "the thumb while off", binding: Some("inactive_thumb"),
-    fields: &["form.inactive_thumb_color"], get: |p| color_value(&p.form().inactive_thumb_color), set: |p, v| { p.form_mut().inactive_thumb_color = color_from("inactiveThumbColor", v)?; Ok(()) } };
+    fields: &["form.inactive_thumb_color"], get: |p| color_value(&p.form().inactive_thumb_color), set: |p, v| { p.form_mut().inactive_thumb_color = color_from("inactiveThumbColor", v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 12] = [
     toggle::initial_value("Switch Initial Value"),
     // Not `color`: the stored `color` is this widget's active colour.
     PropSpec { name: "activeColor", label: "Active Color", ty: PropType::Color, optional: true, help: "the thumb while on", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) }, ff: None, dart: None },
     ACTIVE_TRACK_COLOR,
     INACTIVE_TRACK_COLOR,
     INACTIVE_THUMB_COLOR,
@@ -74,7 +106,7 @@ static TILE_PROPS: [PropSpec; 21] = [
     list_tile::TILE_COLOR,
     // Not `color`: the stored `color` is this widget's active thumb colour.
     PropSpec { name: "activeThumbColor", label: "Active Thumb Color", ty: PropType::Color, optional: true, help: "the thumb while on", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeThumbColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeThumbColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { label: "Track Color", ..ACTIVE_TRACK_COLOR },
     PropSpec { help: "the thumb while off; null for the theme's", ..INACTIVE_THUMB_COLOR },
     PropSpec { help: "the track while off; null for the theme's", ..INACTIVE_TRACK_COLOR },

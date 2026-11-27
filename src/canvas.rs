@@ -1821,7 +1821,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                     // On Android and iOS the default handle is the whole item (ReorderableListView's
                     // `ReorderableDelayedDragStartListener`), as the exact canvas draws it (no handle icon).
                     DragHandle::Default => *item,
-                    DragHandle::Custom => Rect::from_min_max(pos2(item.right() - crate::extra::CUSTOM_HANDLE_ZONE * s, item.top()), item.max),
+                    DragHandle::Custom => Rect::from_min_max(pos2(item.right() - crate::widgets::list_view::CUSTOM_HANDLE_ZONE * s, item.top()), item.max),
                 })
                 .collect();
             Some((p.id, items, zones))
@@ -2083,8 +2083,8 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                     v.drag_y = y;
                 }
                 if resp.drag_stopped() {
-                    let width = (pl.rect.width() - 2.0 * crate::extra::SWIPE_PAD_X * s) / s;
-                    let threshold = ws::opt(p, k, "threshold").map(|t| (t * 100.0).round() / 100.0).unwrap_or(crate::extra::SWIPE_THRESHOLD);
+                    let width = (pl.rect.width() - 2.0 * crate::widgets::swipeable_stack::PAD_X * s) / s;
+                    let threshold = ws::opt(p, k, "threshold").map(|t| (t * 100.0).round() / 100.0).unwrap_or(crate::widgets::swipeable_stack::THRESHOLD);
                     if !ended && vec2(v.num.unwrap_or(0.0), v.drag_y).length() > width * threshold {
                         v.sel = Some(v.sel.unwrap_or(0) + 1);
                         changed = true;
@@ -2116,7 +2116,7 @@ fn preview_with_header(app: &mut FlowApp, ui: &mut Ui, header: bool) {
                 }
                 if resp.drag_stopped() {
                     let offset = (if open { pane_w } else { 0.0 }) - v.num.unwrap_or(0.0) * s;
-                    v.on = Some(offset > pane_w * crate::extra::SLIDABLE_OPEN_THRESHOLD);
+                    v.on = Some(offset > pane_w * crate::widgets::slidable_list_tile::OPEN_THRESHOLD);
                     v.num = Some(0.0);
                 } else if resp.clicked() {
                     let left = pl.rect.right() - pane_w;

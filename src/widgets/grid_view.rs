@@ -24,6 +24,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::GridView,
+    label: "GridView",
+    new: new_props,
+    children: Vec::new,
+    dropped: super::grid_view::palette_defaults,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -37,21 +41,31 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.columns_mut() = 2;
+    *p.spacing_mut() = 10.0;
+    *p.aspect_mut() = 1.0;
+    // Exported in Expanded when added to a page (round19/code, round20/code/DataTable.dart).
+    p.flex = 1;
+}
+
 /// The number of columns (or rows on a horizontal grid): `columns`, shared with StaggeredView. Not `columns`: a
 /// PinCode's length is that stored field too, the Flutter name says what it is here.
 pub(super) const CROSS_AXIS_COUNT: PropSpec = PropSpec { name: "crossAxisCount", label: "Cross Axis Count", ty: PropType::Integer, optional: false,
     help: "the number of columns (rows on a horizontal grid); the panel keeps it at 1 or more", binding: Some("columns"), fields: &["columns"],
-    get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("crossAxisCount", v)?; Ok(()) } };
+    get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("crossAxisCount", v)?; Ok(()) }, ff: None, dart: None };
 
 /// The space between two columns: `spacing` (not `spacing`, whose meaning is the space between two items of a Row).
 pub(super) const CROSS_AXIS_SPACING: PropSpec = PropSpec { name: "crossAxisSpacing", label: "Cross Axis Spacing", ty: PropType::Number, optional: false,
     help: "the space between two columns (rows on a horizontal grid)", binding: Some("spacing"), fields: &["spacing"],
-    get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("crossAxisSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("crossAxisSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
 /// The space between two rows: `form.main_spacing`, null while it follows crossAxisSpacing.
 pub(super) const MAIN_AXIS_SPACING: PropSpec = PropSpec { name: "mainAxisSpacing", label: "Main Axis Spacing", ty: PropType::Number, optional: true,
     help: "the space between two rows (columns on a horizontal grid); null: crossAxisSpacing", binding: Some("main_spacing"), fields: &["form.main_spacing"],
-    get: |p| json!(p.form().main_spacing), set: |p, v| { p.form_mut().main_spacing = from("mainAxisSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.form().main_spacing), set: |p, v| { p.form_mut().main_spacing = from("mainAxisSpacing", v)?; Ok(()) }, ff: None, dart: None };
 
 static PROPS: [PropSpec; 6] = [
     CROSS_AXIS_COUNT,
@@ -59,7 +73,7 @@ static PROPS: [PropSpec; 6] = [
     MAIN_AXIS_SPACING,
     PropSpec { name: "childAspectRatio", label: "Child Aspect Ratio", ty: PropType::Number, optional: false,
         help: "each child's width over its height (along the cross axis over the main axis)", binding: Some("aspect"), fields: &["aspect"],
-        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("childAspectRatio", v)?; Ok(()) } },
+        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("childAspectRatio", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "the grid's padding before its first row (column on a horizontal grid); null for none", ..super::flex::START_SPACING },
     PropSpec { help: "the grid's padding after its last row (column on a horizontal grid); null for none", ..super::flex::END_SPACING },
 ];

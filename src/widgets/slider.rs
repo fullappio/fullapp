@@ -16,6 +16,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Slider,
+    label: "Slider",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -29,33 +33,45 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // 77-slider/02: Width empty (the slider takes its parent's width).
+    *p.min_mut() = 0.0;
+    *p.max_mut() = 10.0;
+    *p.value_mut() = 5.0;
+    *p.color_mut() = ColorRef::theme("Primary");
+    // round19/code/Slider.dart: a new Slider exports the plain Slider (Platform Type Android).
+    p.form_mut().platform_android = true;
+}
+
 static PROPS: [PropSpec; 11] = [
     // Not `value`: the family's name for the starting value (Checkbox, Switch, TextField).
     PropSpec { name: "initialValue", label: "Initial Value", ty: PropType::Number, optional: false,
         help: "Flutter's value: where the thumb starts (and stands in the editor) when it has no variable; the page then keeps the person's choice",
-        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("initialValue", v)?; Ok(()) } },
+        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("initialValue", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "min", label: "Minimum", ty: PropType::Number, optional: false, help: "", binding: Some("min"), fields: &["min"],
-        get: |p| json!(p.min()), set: |p, v| { *p.min_mut() = from("min", v)?; Ok(()) } },
+        get: |p| json!(p.min()), set: |p, v| { *p.min_mut() = from("min", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "max", label: "Maximum", ty: PropType::Number, optional: false, help: "", binding: Some("max"), fields: &["max"],
-        get: |p| json!(p.max()), set: |p, v| { *p.max_mut() = from("max", v)?; Ok(()) } },
+        get: |p| json!(p.max()), set: |p, v| { *p.max_mut() = from("max", v)?; Ok(()) }, ff: None, dart: None },
     // Not `step`: the stored `step` is a CountController's.
     PropSpec { name: "stepSize", label: "Step Size", ty: PropType::Number, optional: true,
         help: "the value moves by this much: Flutter's divisions is (max - min) / stepSize, rounded (at least 1); null or 0 for a continuous slider",
-        binding: None, fields: &["form.step"], get: |p| json!(p.form().step), set: |p, v| { p.form_mut().step = from("stepSize", v)?; Ok(()) } },
+        binding: None, fields: &["form.step"], get: |p| json!(p.form().step), set: |p, v| { p.form_mut().step = from("stepSize", v)?; Ok(()) }, ff: None, dart: None },
     // Not `color`: the stored `color` is this widget's active colour.
     PropSpec { name: "activeColor", label: "Active Color", ty: PropType::Color, optional: true, help: "the track before the thumb, and the thumb", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "inactiveColor", label: "Inactive Color", ty: PropType::Color, optional: true, help: "the track after the thumb", binding: Some("inactive_color"), fields: &["form.inactive_color"],
-        get: |p| color_value(&p.form().inactive_color), set: |p, v| { p.form_mut().inactive_color = color_from("inactiveColor", v)?; Ok(()) } },
+        get: |p| color_value(&p.form().inactive_color), set: |p, v| { p.form_mut().inactive_color = color_from("inactiveColor", v)?; Ok(()) }, ff: None, dart: None },
     // Not `label`: the stored `label` is another widget's text.
     PropSpec { name: "showValue", label: "Show Value", ty: PropType::Bool, optional: false, help: "Flutter's label: the value above the thumb while it moves, with `decimals` places",
-        binding: None, fields: &["form.show_value"], get: |p| json!(p.form().show_value), set: |p, v| { p.form_mut().show_value = from("showValue", v)?; Ok(()) } },
+        binding: None, fields: &["form.show_value"], get: |p| json!(p.form().show_value), set: |p, v| { p.form_mut().show_value = from("showValue", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "roundValue", label: "Round Value", ty: PropType::Bool, optional: false, help: "the page keeps the value rounded to `decimals` places",
-        binding: None, fields: &["form.round_value"], get: |p| json!(p.form().round_value), set: |p, v| { p.form_mut().round_value = from("roundValue", v)?; Ok(()) } },
+        binding: None, fields: &["form.round_value"], get: |p| json!(p.form().round_value), set: |p, v| { p.form_mut().round_value = from("roundValue", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "decimals", label: "Num Decimal Places", ty: PropType::Integer, optional: false, help: "the decimal places of showValue and roundValue (0 to 255)",
-        binding: None, fields: &["form.decimals"], get: |p| json!(p.form().decimals), set: |p, v| { p.form_mut().decimals = from("decimals", v)?; Ok(()) } },
+        binding: None, fields: &["form.decimals"], get: |p| json!(p.form().decimals), set: |p, v| { p.form_mut().decimals = from("decimals", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "disabled", label: "Disable", ty: PropType::Bool, optional: false, help: "onChanged null: the slider doesn't move", binding: None, fields: &["form.disabled"],
-        get: |p| json!(p.form().disabled), set: |p, v| { p.form_mut().disabled = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.form().disabled), set: |p, v| { p.form_mut().disabled = from("disabled", v)?; Ok(()) }, ff: None, dart: None },
     toggle::PLATFORM_TYPE,
 ];
 

@@ -16,6 +16,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Signature,
+    label: "Signature",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: &[],
     title: None,
@@ -28,6 +32,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // FFSignatureClass.defaultProto 0xeead3c: background SECONDARY_BACKGROUND,
+    // pen PRIMARY_TEXT, export background white; Height 120 and Pen Stroke Width 2 as a new
+    // Signature shows them (round14/signature).
+    // 84-signature/02: its Width empty (the Signature takes its parent's width).
+    p.height_mode = SizeMode::Fixed;
+    p.height = 120.0;
+    *p.color_mut() = ColorRef::theme("Primary Text");
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    *p.export_background_mut() = ColorRef::Custom([255, 255, 255, 255]);
+    *p.pen_stroke_width_mut() = 2.0;
+}
 
 /// A Signature adds a suggestion of the project (84-signature/01: the bar shows one more): what is drawn is kept only
 /// once an Upload Signature action saves it, and none does yet.
@@ -43,14 +62,14 @@ const STATIC: &str = "Colors in the signature widget are static. This means they
 static PROPS: [PropSpec; 4] = [
     // Not `color` nor `fill`: Flutter's names (SignatureController's penColor, Signature's backgroundColor).
     PropSpec { name: "penColor", label: "Pen Color", ty: PropType::Color, optional: true, help: "SignatureController's; null: transparent", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("penColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("penColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "penStrokeWidth", label: "Pen Stroke Width", ty: PropType::Number, optional: false, help: "SignatureController's; 0 or less draws and exports 2", binding: Some("pen_stroke_width"),
-        fields: &["pen_stroke_width"], get: |p| json!(p.pen_stroke_width()), set: |p, v| { *p.pen_stroke_width_mut() = from("penStrokeWidth", v)?; Ok(()) } },
+        fields: &["pen_stroke_width"], get: |p| json!(p.pen_stroke_width()), set: |p, v| { *p.pen_stroke_width_mut() = from("penStrokeWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "backgroundColor", label: "Background Color", ty: PropType::Color, optional: true, help: "null: transparent", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "exportBackgroundColor", label: "Export Background Color", ty: PropType::Color, optional: true,
         help: "SignatureController's: the background of the PNG Upload Signature saves; null: transparent", binding: Some("export_background"), fields: &["export_background"],
-        get: |p| color_value(p.export_background()), set: |p, v| { *p.export_background_mut() = color_from("exportBackgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.export_background()), set: |p, v| { *p.export_background_mut() = color_from("exportBackgroundColor", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Signature section (FFSignatureClass.internalPropertyEditors 0xe17f88: labels and help texts).

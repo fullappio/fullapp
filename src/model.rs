@@ -4,6 +4,20 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 mod props;
+pub mod bindings;
+pub mod formats;
+pub mod icon;
+pub mod inspector;
+pub mod opacity;
+pub mod page_options;
+pub mod responsive;
+pub mod schema;
+pub mod sources;
+#[cfg(test)]
+mod layering_tests;
+pub use formats::{upgrade, upgrade_keeping_trees};
+#[cfg(test)]
+pub(crate) use formats::SKIP_PROPS_STEP;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(not(test))]
@@ -347,58 +361,9 @@ pub fn palette_summary(query: &str) -> String {
 }
 
 impl Kind {
-    pub fn label(self) -> &'static str {
-        match self {
-            Kind::Container => "Container",
-            Kind::Row => "Row",
-            Kind::Flex => "Flex",
-            Kind::ShaderWrapper => "ShaderWrapper",
-            Kind::ShaderFill => "ShaderFill",
-            Kind::Column => "Column",
-            Kind::Stack => "Stack",
-            Kind::Card => "Card",
-            Kind::ListView => "ListView",
-            Kind::GridView => "GridView",
-            Kind::Wrap => "Wrap",
-            Kind::Spacer => "Spacer",
-            Kind::PageView => "PageView",
-            Kind::TabBar => "TabBar",
-            Kind::Expandable => "Expandable",
-            Kind::Text => "Text",
-            Kind::Image => "Image",
-            Kind::CircleImage => "CircleImage",
-            Kind::Icon => "Icon",
-            Kind::Button => "Button",
-            Kind::IconButton => "IconButton",
-            Kind::Divider => "Divider",
-            Kind::VerticalDivider => "VerticalDivider",
-            Kind::ProgressBar => "ProgressBar",
-            Kind::Badge => "Badge",
-            Kind::TextField => "TextField",
-            Kind::Checkbox => "Checkbox",
-            Kind::CheckboxListTile => "CheckboxListTile",
-            Kind::Switch => "Switch",
-            Kind::SwitchListTile => "SwitchListTile",
-            Kind::Slider => "Slider",
-            Kind::DropDown => "DropDown",
-            Kind::RadioButton => "RadioButton",
-            Kind::ChoiceChips => "ChoiceChips",
-            Kind::RatingBar => "RatingBar",
-            Kind::CountController => "CountController",
-            Kind::PinCode => "PinCode",
-            Kind::Tooltip => "Tooltip",
-            Kind::Timer => "Timer",
-            Kind::ToggleIcon => "ToggleIcon",
-            Kind::ListTile => "ListTile",
-            Kind::ComponentRef => "Component",
-            Kind::CustomWidget => "Custom Widget",
-            other => crate::extra::label(other),
-        }
-    }
-
     /// Original FlutterFlow glyph together with its required font family.
-    pub fn icon(self) -> crate::widget_icons::WidgetIcon {
-        crate::widget_icons::for_kind(self)
+    pub fn icon(self) -> icon::WidgetIcon {
+        icon::for_kind(self)
     }
 
     pub fn is_multi_child(self) -> bool {
@@ -862,7 +827,7 @@ pub struct ListViewSettings {
     pub empty_component: u64,
     /// The values given to the Empty List Widget component's parameters (by name), as an instance's.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub empty_args: BTreeMap<String, crate::bindings::Input>,
+    pub empty_args: BTreeMap<String, bindings::Input>,
     pub empty_image: String,
     pub empty_view_in_builder: bool,
     pub empty_width: Option<f32>,
@@ -1943,27 +1908,6 @@ pub struct ElseIf {
 }
 
 impl Action {
-    pub fn title(&self) -> &'static str {
-        match self {
-            Action::NavigateTo { .. } => "Navigate To",
-            Action::NavigateBack => "Navigate Back",
-            Action::ShowSnackBar { .. } => "Show Snack Bar",
-            Action::UpdateAppState { .. } => "Update App State",
-            Action::LaunchUrl { .. } => "Launch URL",
-            Action::Wait { .. } => "Wait (Delay)",
-            Action::CopyToClipboard { .. } => "Copy to Clipboard",
-            Action::ShowAlertDialog { .. } => "Alert Dialog",
-            // Older projects' toggle shows under the original's name (the App's strings: "Set Dark Mode").
-            Action::ToggleDarkMode => "Set Dark Mode",
-            Action::Do(c) => crate::actions::def(&c.kind).map(|d| d.label).unwrap_or("Action"),
-            Action::Conditional { .. } => "Conditional",
-            Action::Loop { .. } => "Loop (While)",
-            Action::Parallel { .. } => "Parallel Actions",
-            Action::TryCatch { .. } => "Try/Catch",
-            Action::Terminate => "Terminate",
-            Action::LoopBreak => "Break Loop",
-        }
-    }
 
     /// The nested action lists of a control-flow action (branch number -> list).
     pub fn branches(&self) -> Vec<&Vec<Action>> {
@@ -2087,7 +2031,7 @@ pub struct Animation {
     pub delay_ms: u32,
     pub duration_ms: u32,
     #[serde(default)]
-    pub settings: crate::inspector::AnimationSettings,
+    pub settings: inspector::AnimationSettings,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -2103,316 +2047,10 @@ pub struct Node {
     #[serde(default)]
     pub animations: Vec<Animation>,
     #[serde(default)]
-    pub inspector: crate::inspector::Inspector,
+    pub inspector: inspector::Inspector,
 }
 
 impl Node {
-    pub fn new(kind: Kind) -> Node {
-        let mut p = WidgetProps::default();
-        match kind {
-            Kind::Container => {
-                p.width_mode = SizeMode::Fixed;
-                p.width = 100.0;
-                p.height_mode = SizeMode::Fixed;
-                p.height = 100.0;
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-            }
-            // round19/code/Card.dart: elevation 0.0, radius 8.0, no padding.
-            Kind::Card => {
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.elevation_mut() = 0.0;
-                *p.radius_mut() = 8.0;
-                p.padding = [0.0; 4];
-            }
-            Kind::Row => {
-                *p.cross_axis_mut() = CrossAxis::Center;
-            }
-            Kind::Column => {
-                *p.cross_axis_mut() = CrossAxis::Start;
-            }
-            // 22-flex/03: Cross Axis Alignment Center.
-            Kind::Flex => {
-                *p.cross_axis_mut() = CrossAxis::Center;
-            }
-            Kind::Stack => *p.align_mut() = Align9::TOP_LEFT,
-            Kind::ListView => {
-                *p.spacing_mut() = 8.0;
-            }
-            Kind::GridView => {
-                *p.columns_mut() = 2;
-                *p.spacing_mut() = 10.0;
-                *p.aspect_mut() = 1.0;
-            }
-            // 16-wrap/03: Spacing 0.0.
-            Kind::Wrap => *p.spacing_mut() = 0.0,
-            Kind::Spacer => p.flex = 1,
-            // round14/pageview: Width inf, Height 500.
-            Kind::PageView => {
-                p.width_mode = SizeMode::Fill;
-                p.height_mode = SizeMode::Fixed;
-                p.height = 500.0;
-            }
-            // FFTabBarClass.defaultProto (0xeee874).
-            Kind::TabBar => {
-                *p.color_mut() = ColorRef::theme("Primary Text");
-                *p.style_mut() = "Title Medium".into();
-            }
-            // FFTabClass.defaultProto (0xeee7bc).
-            Kind::Tab => {
-                *p.text_mut() = "Example Tab".into();
-                *p.icon_mut() = String::new();
-            }
-            // 15-expandable/03: Width inf, Height 200 (its header and views are its slots, extra::default_children;
-            // `text` is an older Expandable's header).
-            Kind::Expandable => {
-                *p.text_mut() = "Expandable header".into();
-                p.width_mode = SizeMode::Fill;
-                p.height_mode = SizeMode::Fixed;
-                p.height = 200.0;
-            }
-            Kind::Text => {
-                *p.text_mut() = "Hello World".into();
-                *p.color_mut() = ColorRef::theme("Primary Text");
-            }
-            // The original drops a 200 x 200 photo from picsum.photos (its new-image template
-            // "https://picsum.photos/seed/${_random.nextInt(1000)}/600"; WidgetsTest captures).
-            Kind::Image => {
-                p.width_mode = SizeMode::Fixed;
-                p.width = 200.0;
-                p.height_mode = SizeMode::Fixed;
-                p.height = 200.0;
-                *p.radius_mut() = 8.0;
-                *p.image_path_mut() = default_photo();
-            }
-            Kind::CircleImage => {
-                p.width = 200.0;
-                p.height = 200.0;
-                p.width_mode = SizeMode::Fixed;
-                p.height_mode = SizeMode::Fixed;
-                *p.image_path_mut() = default_photo();
-            }
-            // WidgetsTest capture: a black arrow pointing back, 24.
-            Kind::Icon => {
-                *p.icon_mut() = "arrow_back".into();
-                *p.color_mut() = ColorRef::theme("Primary Text");
-            }
-            Kind::Button => {
-                *p.text_mut() = "Button".into();
-                *p.fill_mut() = ColorRef::theme("Primary");
-                *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
-                *p.radius_mut() = 8.0;
-                p.width_mode = SizeMode::Auto;
-                p.height_mode = SizeMode::Fixed;
-                p.height = 40.0;
-                p.padding = [16.0, 0.0, 16.0, 0.0];
-                *p.style_mut() = "Title Small".into();
-                *p.elevation_mut() = 0.0;
-                *p.icon_mut() = String::new();
-            }
-            Kind::IconButton => {
-                // right/iconbutton: Arrow Back, Primary fill, Info icon, radius 8, size 40.
-                *p.icon_mut() = "arrow_back".into();
-                *p.fill_mut() = ColorRef::theme("Primary");
-                *p.color_mut() = ColorRef::theme("Info");
-                *p.radius_mut() = 8.0;
-                p.width = 40.0;
-                *p.icon_size_mut() = 24.0;
-            }
-            Kind::Divider => {
-                p.height = 2.0;
-                *p.border_width_mut() = 2.0;
-                *p.color_mut() = ColorRef::theme("Alternate");
-            }
-            Kind::VerticalDivider => {
-                // right/verticaldivider: thickness 2, height 100.
-                p.width = 2.0;
-                *p.border_width_mut() = 2.0;
-                *p.color_mut() = ColorRef::theme("Alternate");
-                p.height_mode = SizeMode::Fixed;
-                p.height = 100.0;
-            }
-            Kind::ProgressBar => {
-                // right/progressbar: circular, 120 across, 12 thick, "50%" in Headline Small.
-                *p.circular_mut() = true;
-                *p.text_mut() = "50%".into();
-                *p.style_mut() = "Headline Small".into();
-                // The weight follows the style ("600 - Semi Bold": right/strips/progressbar).
-                p.button_mut().font_weight = 0;
-                *p.value_mut() = 0.5;
-                *p.fill_mut() = ColorRef::theme("Accent 4");
-                *p.color_mut() = ColorRef::theme("Primary");
-                p.width_mode = SizeMode::Fill;
-                p.height = 12.0;
-            }
-            Kind::Badge => {
-                *p.style_mut() = "Title Small".into();
-                *p.elevation_mut() = 4.0;
-                *p.text_mut() = "1".into();
-                *p.fill_mut() = ColorRef::theme("Primary");
-                *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
-            }
-            Kind::TextField => {
-                *p.label_mut() = "Label here...".into();
-                *p.hint_mut() = "".into();
-                p.width_mode = SizeMode::Fill;
-                *p.radius_mut() = 8.0;
-                *p.border_color_mut() = ColorRef::theme("Alternate");
-                *p.border_width_mut() = 2.0;
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.color_mut() = ColorRef::theme("Primary Text");
-            }
-            Kind::Checkbox => {
-                *p.color_mut() = ColorRef::theme("Primary");
-                *p.checked_mut() = true;
-            }
-            Kind::CheckboxListTile | Kind::SwitchListTile => {
-                *p.text_mut() = "Title".into();
-                *p.label_mut() = "Subtitle".into();
-                p.width_mode = SizeMode::Fill;
-                // Initial value ticked on both captures.
-                *p.checked_mut() = true;
-                // Tile Color: Secondary Background on both captures.
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-                if kind == Kind::SwitchListTile {
-                    // round13/swlt: Active Thumb Color Alternate, Track Color Primary, the
-                    // inactive colours Unset, Content Padding and Border Radius empty.
-                    *p.color_mut() = ColorRef::theme("Alternate");
-                    p.form_mut().inactive_thumb_color = ColorRef::None;
-                    p.form_mut().inactive_track_color = ColorRef::None;
-                } else {
-                    // right/checkboxlisttile: Checked Color Primary, Content Padding 12 start
-                    // and end, Border Radius 8.
-                    *p.color_mut() = ColorRef::theme("Primary");
-                    p.list_tile_mut().content_padding = Some([12.0, 0.0, 12.0, 0.0]);
-                    p.list_tile_mut().radius = Some([8.0; 4]);
-                }
-            }
-            Kind::Switch => {
-                *p.color_mut() = ColorRef::theme("Primary");
-                *p.checked_mut() = true;
-            }
-            // 77-slider/02: Width empty (the slider takes its parent's width).
-            Kind::Slider => {
-                *p.min_mut() = 0.0;
-                *p.max_mut() = 10.0;
-                *p.value_mut() = 5.0;
-                *p.color_mut() = ColorRef::theme("Primary");
-            }
-            Kind::DropDown => {
-                *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-                // right/strips/dropdown: "Select...".
-                *p.hint_mut() = "Select...".into();
-                p.width = 200.0;
-                p.width_mode = SizeMode::Fixed;
-                *p.radius_mut() = 8.0;
-                *p.border_color_mut() = ColorRef::theme("Alternate");
-                *p.border_width_mut() = 2.0;
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.color_mut() = ColorRef::theme("Primary Text");
-            }
-            Kind::RadioButton => {
-                *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-                // WidgetsTest capture: a new one shows Option 1 chosen.
-                p.form_mut().initial_option = "Option 1".into();
-                // 75-radiobutton/01-ajout: the options not chosen in Secondary Text.
-                *p.color_mut() = ColorRef::theme("Secondary Text");
-            }
-            // 81-choicechips/03…07: Initial Option empty (the canvas shows the first chip chosen), Icon Color Info and
-            // Secondary Text, Icon Size 16, no border on the unselected chips, Label Padding empty.
-            Kind::ChoiceChips => {
-                *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-                *p.fill_mut() = ColorRef::theme("Primary");
-                *p.color_mut() = ColorRef::theme("Primary Text");
-                *p.spacing_mut() = 8.0;
-                let c = p.chips_mut();
-                c.selected.icon_color = ColorRef::theme("Info");
-                c.selected.icon_size = Some(16.0);
-                c.selected.padding = [0.0; 4];
-                c.unselected.icon_color = ColorRef::theme("Secondary Text");
-                c.unselected.icon_size = Some(16.0);
-                c.unselected.border_color = ColorRef::None;
-                c.unselected.border_width = None;
-                c.unselected.padding = [0.0; 4];
-            }
-            Kind::RatingBar => {
-                // round19/code/RatingBar.dart: star_rounded in Primary, 5 of them, 24.0.
-                *p.value_mut() = 3.0;
-                *p.max_mut() = 5.0;
-                *p.color_mut() = ColorRef::theme("Primary");
-                *p.icon_mut() = "star_rounded".into();
-                *p.icon_size_mut() = 24.0;
-            }
-            Kind::CountController => {
-                *p.style_mut() = "Title Large".into();
-                p.button_mut().font_weight = 600;
-                *p.value_mut() = 0.0;
-                *p.step_mut() = 1.0;
-                *p.min_mut() = 0.0;
-                *p.max_mut() = 10.0;
-                // 80-counter-button/04…07: the count in Primary Text, the box 120 × 40, Border Color, Border Width and
-                // Elevation empty.
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.radius_mut() = 8.0;
-                p.width_mode = SizeMode::Fixed;
-                p.width = 120.0;
-                p.height_mode = SizeMode::Fixed;
-                p.height = 40.0;
-            }
-            Kind::PinCode => {
-                // right/pincode: Pin Length 6; 76-pincode/06: the Pin Code Text Style in Body Large.
-                *p.columns_mut() = 6;
-                *p.style_mut() = "Body Large".into();
-                *p.border_color_mut() = ColorRef::theme("Alternate");
-                *p.color_mut() = ColorRef::theme("Primary Text");
-                *p.border_width_mut() = 2.0;
-                *p.radius_mut() = 12.0;
-            }
-            // round19/code/Tooltip.dart: "Message..." in Body Large.
-            Kind::Tooltip => {
-                *p.text_mut() = "Message...".into();
-                *p.style_mut() = "Body Large".into();
-            }
-            Kind::Timer => {
-                *p.value_mut() = 60.0;
-                *p.style_mut() = "Headline Small".into();
-                *p.color_mut() = ColorRef::theme("Primary Text");
-            }
-            Kind::ToggleIcon => {
-                // right/strips/toggleicon: Check Box in Primary, Check Box Outline Blank in
-                // Secondary Text, 24.0.
-                *p.icon_mut() = "check_box".into();
-                *p.color_mut() = ColorRef::theme("Primary");
-                *p.icon_size_mut() = 24.0;
-                p.form_mut().off_icon = "check_box_outline_blank".into();
-                p.form_mut().off_icon_color = ColorRef::theme("Secondary Text");
-                *p.checked_mut() = false;
-            }
-            // round19/code/ListTile.dart.
-            Kind::ListTile => {
-                *p.text_mut() = "Title".into();
-                *p.label_mut() = "Subtitle".into();
-                *p.icon_mut() = "arrow_forward_ios_rounded".into();
-                *p.icon_size_mut() = 24.0;
-                *p.radius_mut() = 8.0;
-                *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.color_mut() = ColorRef::theme("Secondary Text");
-                p.width_mode = SizeMode::Fill;
-            }
-            Kind::ComponentRef => {}
-            other => crate::extra::defaults(other, &mut p),
-        }
-        // round19/code (round20/code/DataTable.dart for the PaginatedDataTable, its Expansion strip on Expanded):
-        // exported in Expanded when added to a page; a new Slider is the plain one.
-        if matches!(kind, Kind::GridView | Kind::Markdown | Kind::GoogleMap | Kind::PageView | Kind::StaggeredView | Kind::SwipeableStack | Kind::Expandable | Kind::TabBar | Kind::PaginatedDataTable) {
-            p.flex = 1;
-        }
-        if kind == Kind::Slider { p.form_mut().platform_android = true; }
-        // What was set back to its default above is not kept.
-        p.compact();
-        let children = crate::extra::default_children(kind);
-        Node { id: new_id(), kind, name: String::new(), props: p, children, flows: vec![], animations: vec![], inspector: Default::default() }
-    }
-
     pub fn with(mut self, f: impl FnOnce(&mut WidgetProps)) -> Node {
         f(&mut self.props);
         self
@@ -2490,14 +2128,6 @@ impl Node {
         None
     }
 
-    /// Deep copy with fresh ids.
-    pub fn cloned_fresh(&self) -> Node {
-        let mut n = self.clone();
-        let mut ids = std::collections::HashMap::new();
-        n.walk_mut(&mut |x| {let id=new_id(); ids.insert(x.id,id);x.id=id;});
-        crate::inspector::remap_references(&mut n,&ids);
-        n
-    }
 
     /// Whether `kind` may be put inside this widget. A RichText takes only its spans
     /// (shouldAddChildInternal 0xb9e500) and a span goes only in a RichText (0x121c778).
@@ -2596,8 +2226,8 @@ pub struct AppBar {
     pub bottom: Option<Box<Node>>,
     /// What the AppBar's panel sets besides the above (crate::app_bar: name, visibility, collapsing, heights, bottom
     /// section, flexible space, background, additional properties); left out of the project while unchanged.
-    #[serde(default, skip_serializing_if = "crate::app_bar::Options::is_default")]
-    pub options: crate::app_bar::Options,
+    #[serde(default, skip_serializing_if = "page_options::AppBarOptions::is_default")]
+    pub options: page_options::AppBarOptions,
 }
 
 fn color_none() -> ColorRef {
@@ -2692,7 +2322,7 @@ pub struct Page {
     #[serde(default)]
     pub safe_area_edges: Option<SafeAreaEdges>,
     #[serde(default)]
-    pub opacity: crate::opacity::Opacity,
+    pub opacity: opacity::Opacity,
     pub hide_keyboard_on_tap: bool,
     // Captured Scaffold controls; false preserves existing saved projects.
     #[serde(default)]
@@ -2717,15 +2347,15 @@ pub struct Page {
     #[serde(default)]
     pub end_drawer: bool,
     /// The FloatingActionButton's, the Drawer's and the EndDrawer's settings (crate::page_elements).
-    #[serde(default, skip_serializing_if = "crate::page_elements::FabOptions::is_default")]
-    pub fab_options: crate::page_elements::FabOptions,
-    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
-    pub drawer_options: crate::page_elements::DrawerOptions,
-    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
-    pub end_drawer_options: crate::page_elements::DrawerOptions,
+    #[serde(default, skip_serializing_if = "page_options::FabOptions::is_default")]
+    pub fab_options: page_options::FabOptions,
+    #[serde(default, skip_serializing_if = "page_options::DrawerOptions::is_default")]
+    pub drawer_options: page_options::DrawerOptions,
+    #[serde(default, skip_serializing_if = "page_options::DrawerOptions::is_default")]
+    pub end_drawer_options: page_options::DrawerOptions,
     /// Scaffold settings set from variables (Background Color ⚙: right/strips/page).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub bindings: crate::bindings::Bindings,
+    pub bindings: bindings::Bindings,
     /// The page's own imports (Page Imports › Add Import), written after the others in its file.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imports: Vec<String>,
@@ -3127,7 +2757,7 @@ pub struct Theme {
     #[serde(default)]
     pub widgets: Vec<WidgetTheme>,
     #[serde(default)]
-    pub breakpoints: crate::responsive::Breakpoints,
+    pub breakpoints: responsive::Breakpoints,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -3234,8 +2864,8 @@ impl Theme {
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
-/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3). Format 4: a new
-/// PaginatedDataTable is Expanded (widgets::data_table::upgrade_to_format_4). Format 5: a widget keeps only the stored
+/// SlidableListTile has the ListTile's props (formats::slidable_list_tile_to_format_3). Format 4: a new
+/// PaginatedDataTable is Expanded (formats::data_table_to_format_4). Format 5: a widget keeps only the stored
 /// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md). Format 6: the
 /// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
 /// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
@@ -3296,60 +2926,6 @@ pub fn project_from_full_value_listing_unknown(v: serde_json::Value) -> Result<(
     Ok((p, unknown))
 }
 
-/// Bring a saved project's JSON to this build's layout in memory, in place: a newer format is refused, each format
-/// step runs, then compact widget trees (format 2 and later) are filled back from their templates (crate::storage).
-pub fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
-    if upgrade_keeping_trees(v)? {
-        crate::storage::expand_project(v)?;
-    }
-    Ok(())
-}
-
-/// `upgrade` without filling the widget trees back: says whether they are compact (format 2 and later), for a reader
-/// that completes them itself (the agent's, which also reads the registry's prop names: ai_builder::fix_node).
-pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> {
-    let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
-    if format > PROJECT_FORMAT as u64 {
-        return Err(format!("This project was saved by a newer version of FullApp (format {format}; this one reads up to {PROJECT_FORMAT})."));
-    }
-    // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
-    // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
-    // write the old default into the compact widgets of older files first (golden/templates/).
-    // Format 2 → 3: a SlidableListTile takes the ListTile's props (its template is unchanged).
-    if format < 3 {
-        crate::storage::each_widget(v, &mut crate::widgets::slidable_list_tile::upgrade_to_format_3);
-    }
-    // Format 3 → 4: a new PaginatedDataTable is Expanded (flex 1, as FlutterFlow adds it); an older compact one that
-    // left its flex out had the old default, 0.
-    if (2..4).contains(&format) {
-        crate::storage::each_widget(v, &mut crate::widgets::data_table::upgrade_to_format_4);
-    }
-    // Format 4 → 5: the stored fields of other kinds (an older format wrote every field of `Props` on every widget, a
-    // PageView's dots on a Text) take a new widget's value, so that a widget holds only its kind's groups.
-    if format < 5 && !SKIP_PROPS_STEP.with(|s| s.get()) {
-        crate::storage::each_widget(v, &mut crate::storage::strip_foreign_props);
-    }
-    // Format 6 → 7: one code style (the setting « Style du code » of PLAN_CODE_PROPRE.md phase 4 is read and dropped),
-    // and an older Barcode keeps the value it showed (a new one has FullApp's).
-    if format < 7 {
-        if let Some(settings) = v.get_mut("settings").and_then(|s| s.as_object_mut()) {
-            settings.remove(crate::codegen::OLD_CODE_STYLE_SETTING);
-        }
-        crate::storage::each_widget(v, &mut crate::widgets::barcode::upgrade_to_format_7);
-    }
-    // Format 7 → 8: the defaults and choice labels the « Widgets » parity took from the original; an older widget that
-    // left one out keeps format 7's (crate::storage::upgrade_to_format_8).
-    if format < 8 {
-        crate::storage::each_widget(v, &mut |w| crate::storage::upgrade_to_format_8(w, format >= 2));
-    }
-    if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
-    Ok(format >= 2)
-}
-
-thread_local! {
-    /// Tests: read files without the props-by-kind step, to compare with what it gives.
-    pub(crate) static SKIP_PROPS_STEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
 
 pub fn project_from_json(text: &str) -> Result<Project, String> {
     project_from_value(serde_json::from_str(text).map_err(|e| e.to_string())?)
@@ -3388,7 +2964,7 @@ pub struct Project {
     #[serde(default)]
     pub collections: Vec<DataType>,
     #[serde(default)]
-    pub custom_code: Vec<crate::sources::SourceFile>,
+    pub custom_code: Vec<sources::SourceFile>,
     pub show_nav_bar: bool,
     pub package_name: String,
     #[serde(default)]
@@ -3396,24 +2972,24 @@ pub struct Project {
     #[serde(default)]
     pub updated: u64,
     #[serde(default)]
-    pub enums: Vec<crate::schema::EnumDef>,
+    pub enums: Vec<schema::EnumDef>,
     #[serde(default)]
-    pub api_calls: Vec<crate::schema::ApiCall>,
+    pub api_calls: Vec<schema::ApiCall>,
     #[serde(default)]
-    pub api_groups: Vec<crate::schema::ApiGroup>,
+    pub api_groups: Vec<schema::ApiGroup>,
     #[serde(default)]
-    pub app_events: Vec<crate::schema::AppEvent>,
+    pub app_events: Vec<schema::AppEvent>,
     #[serde(default)]
-    pub ai_agents: Vec<crate::schema::AiAgent>,
+    pub ai_agents: Vec<schema::AiAgent>,
     #[serde(default)]
-    pub env_values: Vec<crate::schema::EnvValue>,
+    pub env_values: Vec<schema::EnvValue>,
     /// The environment the app is built for (Production when empty).
     #[serde(default)]
     pub current_env: String,
     #[serde(default)]
-    pub test_groups: Vec<crate::schema::TestGroup>,
+    pub test_groups: Vec<schema::TestGroup>,
     #[serde(default)]
-    pub test_parameters: Vec<crate::schema::KeyValue>,
+    pub test_parameters: Vec<schema::KeyValue>,
     /// Where each page or component card sits on the storyboard (cards never moved use the automatic layout).
     #[serde(default)]
     pub storyboard: BTreeMap<u64, [f32; 2]>,
@@ -3432,7 +3008,7 @@ pub struct Project {
     /// What the rewrite of the custom code into the standard names changed (the format step 5 → 6, an import from
     /// FlutterFlow), with the code as it was: kept until the editor has shown it once and offered Undo.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub code_rewrites: Vec<crate::codegen::custom_rewrite::Rewritten>,
+    pub code_rewrites: Vec<sources::Rewritten>,
 }
 
 /// An app action block ("Action Block Name", "Action Block Description (Optional)", its
@@ -3533,7 +3109,7 @@ impl Project {
 pub fn bundle_id(project: &Project) -> String {
     let tail: String = project.name.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect();
     let tail = if tail.is_empty() { "myapp".to_string() } else { tail };
-    crate::settings::get(project, "app.package_id", &format!("com.mycompany.{tail}"))
+    project.settings.get("app.package_id").cloned().unwrap_or_else(|| format!("com.mycompany.{tail}"))
 }
 
 pub fn package_for(name: &str) -> String {

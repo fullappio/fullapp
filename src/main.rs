@@ -78,7 +78,6 @@ mod bindings;
 mod variable_sources;
 mod codegen;
 mod dialogs;
-mod extra;
 mod left;
 mod page_overview;
 mod page_capture;

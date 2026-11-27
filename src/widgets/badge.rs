@@ -15,6 +15,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Badge,
+    label: "Badge",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -27,6 +31,16 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.style_mut() = "Title Small".into();
+    *p.elevation_mut() = 4.0;
+    *p.text_mut() = "1".into();
+    *p.fill_mut() = ColorRef::theme("Primary");
+    *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
+}
 
 const ALIGNMENTS: &[&str] = &["topStart", "topEnd"];
 
@@ -47,23 +61,23 @@ static PROPS: [PropSpec; 21] = [
     PropSpec { help: "the label's", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "isLabelVisible", label: "Show Badge", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["form.show_badge"],
-        get: |p| json!(p.form().show_badge), set: |p, v| { p.form_mut().show_badge = from("isLabelVisible", v)?; Ok(()) } },
+        get: |p| json!(p.form().show_badge), set: |p, v| { p.form_mut().show_badge = from("isLabelVisible", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "backgroundColor", label: "Badge Color", ty: PropType::Color, optional: true, help: "", binding: None, fields: &["fill"],
-        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the bubble's shadow (badges' elevation)", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "alignment", label: "Position (Start or End)", ty: PropType::Choice(ALIGNMENTS), optional: false, help: "the corner the badge sits in (badges.BadgePosition.topStart() or topEnd())", binding: None, fields: &["form.badge_start"],
         get: |p| json!(ALIGNMENTS[usize::from(!p.form().badge_start)]),
         set: |p, v| {
             let s: String = from("alignment", v)?;
             p.form_mut().badge_start = match s.as_str() { "topStart" => true, "topEnd" => false, _ => return Err(format!("\"alignment\" is one of {}", ALIGNMENTS.join(", "))) };
             Ok(())
-        } },
+        }, ff: None, dart: None },
     // Not `padding`: the stored `padding` is the widget's own, around it.
     PropSpec { name: "badgePadding", label: "Padding", ty: PropType::Object, optional: false, help: "Flutter's padding, around the label inside the bubble: [start, top, end, bottom]", binding: None, fields: &["form.badge_padding"],
-        get: |p| json!(p.form().badge_padding), set: |p, v| { p.form_mut().badge_padding = from("badgePadding", v)?; Ok(()) } },
+        get: |p| json!(p.form().badge_padding), set: |p, v| { p.form_mut().badge_padding = from("badgePadding", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "animate", label: "Animate", ty: PropType::Bool, optional: false, help: "the bubble scales in when it appears (badges' toAnimate)", binding: None, fields: &["form.animate"],
-        get: |p| json!(p.form().animate), set: |p, v| { p.form_mut().animate = from("animate", v)?; Ok(()) } },
+        get: |p| json!(p.form().animate), set: |p, v| { p.form_mut().animate = from("animate", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Badge Properties section (right/badge): "Text", the Text ⚙ field and the text block, Show Badge, Badge Color

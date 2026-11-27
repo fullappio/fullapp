@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Tooltip,
+    label: "Tooltip",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: ROWS,
     title: None,
@@ -32,6 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    // round19/code/Tooltip.dart: "Message..." in Body Large.
+    *p.text_mut() = "Message...".into();
+    *p.style_mut() = "Body Large".into();
+}
 
 /// Its bubble's rows (right/tooltip), drawn by right::spec_ui after the message and the trigger.
 /// The bubble's rows (58-tooltip/04…06): Tail Width | Tail Length, Background Color | Offset, Border Radius | Elevation
@@ -54,7 +66,7 @@ const DIRECTIONS: &[&str] = &["down", "up"];
 static PROPS: [PropSpec; 26] = [
     // Not `text` alone: the message (Flutter's Tooltip `message`), kept in the stored `text`.
     PropSpec { name: "message", label: "Text", ty: PropType::Text, optional: false, help: "the text in the bubble", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("message", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("message", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "a theme text style; empty for Body Large", ..THEME_STYLE },
     COLOR,
     FONT_SIZE,
@@ -70,14 +82,14 @@ static PROPS: [PropSpec; 26] = [
     PropSpec { help: "the message's overflow", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "triggerMode", label: "Trigger Mode", ty: PropType::Choice(&["tap", "longPress", "manual"]), optional: false, help: "what shows the bubble (TooltipTriggerMode); manual: an action", binding: None,
-        fields: &["form.tooltip_trigger"], get: |p| choice_value(TRIGGERS, &p.form().tooltip_trigger), set: |p, v| { p.form_mut().tooltip_trigger = choice_from("triggerMode", TRIGGERS, v)?; Ok(()) } },
+        fields: &["form.tooltip_trigger"], get: |p| choice_value(TRIGGERS, &p.form().tooltip_trigger), set: |p, v| { p.form_mut().tooltip_trigger = choice_from("triggerMode", TRIGGERS, v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "preferredDirection", label: "Preferred Direction", ty: PropType::Choice(DIRECTIONS), optional: false, help: "the side the bubble opens on (AxisDirection): down (Below) or up (Above)", binding: None,
         fields: &["form.prefer_above"], get: |p| json!(DIRECTIONS[usize::from(p.form().prefer_above)]),
         set: |p, v| {
             let s: String = from("preferredDirection", v)?;
             p.form_mut().prefer_above = match s.as_str() { "down" => false, "up" => true, _ => return Err(format!("\"preferredDirection\" is one of {}", DIRECTIONS.join(", "))) };
             Ok(())
-        } },
+        }, ff: None, dart: None },
     spec_prop!("showOnFocus", "Show Tooltip on Focus", PropType::Bool, SpecValue::Bool, "focus", None, "the bubble shows while the child has the focus («tooltip_on_focus»); null: false"),
     spec_prop!("tailBaseWidth", "Tail Width", PropType::Number, SpecValue::Number, "tail_w", Some("tail_w"), "null: 24"),
     spec_prop!("tailLength", "Tail Length", PropType::Number, SpecValue::Number, "tail_l", Some("tail_l"), "null: 12"),

@@ -24,6 +24,10 @@ use crate::widget_specs::{h, head, r, F, R, SOURCE};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::AudioPlayer,
+    label: "AudioPlayer",
+    new: new_props,
+    children: Vec::new,
+    dropped: |_| {},
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: Some("Audio Player"),
@@ -37,6 +41,22 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(build),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    p.width_mode = SizeMode::Fill;
+    *p.text_mut() = "Audio title".into();
+    *p.label_mut() = "https://example.com/audio.mp3".into();
+    *p.fill_mut() = ColorRef::theme("Secondary Background");
+    // right/strips/audioplayer: Title Text Style is Title Large in Primary Text; the
+    // button and track colours are the panel's own rows.
+    *p.style_mut() = "Title Large".into();
+    *p.color_mut() = ColorRef::theme("Primary Text");
+    // The weight follows the style ("600 - Semi Bold") until it's set.
+    p.button_mut().font_weight = 0;
+    *p.radius_mut() = 12.0;
+}
 
 /// The Audio Player rows (right/strips/audioplayer), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[

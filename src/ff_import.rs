@@ -1634,6 +1634,7 @@ impl Reader<'_> {
         // The palette's sample media for a new widget isn't the archive's: none unless it says.
         if matches!(n.kind, Kind::MediaDisplay | Kind::VideoPlayer) { n.props.label_mut().clear(); }
         self.apply(&mut n, &props, owner);
+        self.apply_declared(&mut n, &props);
         self.apply_more(&mut n, &props, owner);
         self.apply_props(&mut n, &props, owner);
         if n.kind == Kind::Expandable {
@@ -2155,9 +2156,6 @@ impl Reader<'_> {
                 if let Some(s) = self.text(p, "label", at(&t, "inputDecoration.labelText"), owner) { *p.label_mut() = s; }
                 if let Some(s) = self.text(p, "hint", at(&t, "inputDecoration.hintText"), owner) { *p.hint_mut() = s; }
                 if let Some(lines) = num(&t, "maxLinesValue.inputValue") {
-                    *p.max_lines_mut() = lines as u32;
-                    // Its Max Lines field, which the panel shows and the code writes (`maxLines:`): a multi-line field
-                    // was exported on one line.
                     n.inspector.widget_fields.insert("maxLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string()));
                 }
                 if let Some(lines) = num(&t, "minLinesValue.inputValue") { n.inspector.widget_fields.insert("minLines".into(), Input::literal(VarType::Integer, (lines.max(0.0) as i64).to_string())); }

@@ -25,6 +25,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListView,
+    label: "ListView",
+    new: new_props,
+    children: Vec::new,
+    dropped: super::list_view::palette_defaults,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
     rows: &[],
     title: None,
@@ -37,6 +41,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
     build: Some(lower),
 };
+
+fn new_props(p: &mut crate::model::WidgetProps) {
+    #[allow(unused_imports)]
+    use crate::model::*;
+    *p.spacing_mut() = 8.0;
+}
 
 const SEPARATORS: [(SeparatorType, &str); 2] = [(SeparatorType::Spacing, "spacing"), (SeparatorType::Component, "component")];
 const SEPARATOR_NAMES: &[&str] = &["spacing", "component"];
@@ -69,57 +79,57 @@ fn set_component(name: &str, v: Value) -> Result<u64, String> {
 static PROPS: [PropSpec; 20] = [
     PropSpec { name: "separatorType", label: "List Separator Type", ty: PropType::Choice(SEPARATOR_NAMES), optional: false,
         help: "what separates the items: the spacing, or separatorComponent; a reorderable list has none", binding: None, fields: &["list_view.separator"],
-        get: |p| json!(name_of(&SEPARATORS, p.list_view().separator)), set: |p, v| { p.list_view_mut().separator = named("separatorType", &SEPARATORS, v)?; Ok(()) } },
+        get: |p| json!(name_of(&SEPARATORS, p.list_view().separator)), set: |p, v| { p.list_view_mut().separator = named("separatorType", &SEPARATORS, v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "separatorComponent", label: "Component Name", ty: PropType::Integer, optional: true,
         help: "the id of the component between two items, while separatorType is component; null for none", binding: None, fields: &["list_view.separator_component"],
-        get: |p| component_value(p.list_view().separator_component), set: |p, v| { p.list_view_mut().separator_component = set_component("separatorComponent", v)?; Ok(()) } },
+        get: |p| component_value(p.list_view().separator_component), set: |p, v| { p.list_view_mut().separator_component = set_component("separatorComponent", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "separatorWidth", label: "Width", ty: PropType::Number, optional: true,
         help: "the separator component's width; null for its own", binding: Some("separator_width"), fields: &["list_view.separator_width"],
-        get: |p| json!(p.list_view().separator_width), set: |p, v| { p.list_view_mut().separator_width = from("separatorWidth", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().separator_width), set: |p, v| { p.list_view_mut().separator_width = from("separatorWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "separatorHeight", label: "Height", ty: PropType::Number, optional: true,
         help: "the separator component's height; null for its own", binding: Some("separator_height"), fields: &["list_view.separator_height"],
-        get: |p| json!(p.list_view().separator_height), set: |p, v| { p.list_view_mut().separator_height = from("separatorHeight", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().separator_height), set: |p, v| { p.list_view_mut().separator_height = from("separatorHeight", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { help: "the space between two items (a SizedBox along the axis) while separatorType is spacing", ..super::flex::SPACING },
     PropSpec { help: "the spacing as the list's padding before the first item and after the last too (not with a component separator)", ..super::flex::APPLY_TO_START_END },
     PropSpec { help: "the list's padding before the first item, while applyToStartEnd is off; null for none", ..super::flex::START_SPACING },
     PropSpec { help: "the list's padding after the last item, while applyToStartEnd is off; null for none", ..super::flex::END_SPACING },
     PropSpec { name: "startAtEnd", label: "Start at End", ty: PropType::Bool, optional: false,
         help: "opens scrolled to its end (one jump once built), the items in their order; not on an infinite-scroll list nor on a Scroll To Index target", binding: None,
-        fields: &["list_view.start_at_end"], get: |p| json!(p.list_view().start_at_end), set: |p, v| { p.list_view_mut().start_at_end = from("startAtEnd", v)?; Ok(()) } },
+        fields: &["list_view.start_at_end"], get: |p| json!(p.list_view().start_at_end), set: |p, v| { p.list_view_mut().start_at_end = from("startAtEnd", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "reorderable", label: "Reorderable", ty: PropType::Bool, optional: false,
         help: "items reordered by dragging (ReorderableListView.builder), its On Reorder actions reading Old / New Index; needs generated children, not with infinite scroll", binding: None,
-        fields: &["list_view.reorderable"], get: |p| json!(p.list_view().reorderable), set: |p, v| { p.list_view_mut().reorderable = from("reorderable", v)?; Ok(()) } },
+        fields: &["list_view.reorderable"], get: |p| json!(p.list_view().reorderable), set: |p, v| { p.list_view_mut().reorderable = from("reorderable", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "dragHandle", label: "Drag Handle", ty: PropType::Choice(DRAG_HANDLE_NAMES), optional: false,
         help: "how a reorderable item is grabbed: default (Flutter's drag handles), entireItem (anywhere on it), custom (dragHandleComponent at its end)", binding: None,
-        fields: &["list_view.drag_handle"], get: |p| json!(name_of(&DRAG_HANDLES, p.list_view().drag_handle)), set: |p, v| { p.list_view_mut().drag_handle = named("dragHandle", &DRAG_HANDLES, v)?; Ok(()) } },
+        fields: &["list_view.drag_handle"], get: |p| json!(name_of(&DRAG_HANDLES, p.list_view().drag_handle)), set: |p, v| { p.list_view_mut().drag_handle = named("dragHandle", &DRAG_HANDLES, v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "dragHandleComponent", label: "Component Name", ty: PropType::Integer, optional: true,
         help: "the id of the component used as the drag handle, while dragHandle is custom; null for none", binding: None, fields: &["list_view.drag_component"],
-        get: |p| component_value(p.list_view().drag_component), set: |p, v| { p.list_view_mut().drag_component = set_component("dragHandleComponent", v)?; Ok(()) } },
+        get: |p| component_value(p.list_view().drag_component), set: |p, v| { p.list_view_mut().drag_component = set_component("dragHandleComponent", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "showEmptyListWidget", label: "Show Empty List Widget", ty: PropType::Bool, optional: false,
         help: "a generated list shows emptyListWidgetType while its list is empty", binding: None, fields: &["list_view.show_empty"],
-        get: |p| json!(p.list_view().show_empty), set: |p, v| { p.list_view_mut().show_empty = from("showEmptyListWidget", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().show_empty), set: |p, v| { p.list_view_mut().show_empty = from("showEmptyListWidget", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListWidgetType", label: "Widget Type", ty: PropType::Choice(EMPTY_TYPE_NAMES), optional: true,
         help: "the Empty List Widget: emptyListComponent or emptyListImage; null is component", binding: None, fields: &["list_view.empty_kind"],
         get: |p| if p.list_view().empty_kind.is_empty() { Value::Null } else { choice_value(EMPTY_TYPES, &p.list_view().empty_kind) },
-        set: |p, v| { p.list_view_mut().empty_kind = if v.is_null() { String::new() } else { choice_from("emptyListWidgetType", EMPTY_TYPES, v)? }; Ok(()) } },
+        set: |p, v| { p.list_view_mut().empty_kind = if v.is_null() { String::new() } else { choice_from("emptyListWidgetType", EMPTY_TYPES, v)? }; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListComponent", label: "Select Component", ty: PropType::Integer, optional: true,
         help: "the id of the component shown while the list is empty; null for none", binding: None, fields: &["list_view.empty_component"],
-        get: |p| component_value(p.list_view().empty_component), set: |p, v| { p.list_view_mut().empty_component = set_component("emptyListComponent", v)?; Ok(()) } },
+        get: |p| component_value(p.list_view().empty_component), set: |p, v| { p.list_view_mut().empty_component = set_component("emptyListComponent", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListImage", label: "Image Path", ty: PropType::Text, optional: false,
         help: "the image shown while the list is empty: a URL or an asset path", binding: None, fields: &["list_view.empty_image"],
-        get: |p| json!(p.list_view().empty_image), set: |p, v| { p.list_view_mut().empty_image = from("emptyListImage", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_image), set: |p, v| { p.list_view_mut().empty_image = from("emptyListImage", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListViewInBuilder", label: "View in UI Builder", ty: PropType::Bool, optional: false,
         help: "the canvas shows the Empty List Widget instead of the items", binding: None, fields: &["list_view.empty_view_in_builder"],
-        get: |p| json!(p.list_view().empty_view_in_builder), set: |p, v| { p.list_view_mut().empty_view_in_builder = from("emptyListViewInBuilder", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_view_in_builder), set: |p, v| { p.list_view_mut().empty_view_in_builder = from("emptyListViewInBuilder", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListWidth", label: "Width", ty: PropType::Number, optional: true,
         help: "the Empty List Widget's width (a SizedBox); null for its own", binding: None, fields: &["list_view.empty_width"],
-        get: |p| json!(p.list_view().empty_width), set: |p, v| { p.list_view_mut().empty_width = from("emptyListWidth", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_width), set: |p, v| { p.list_view_mut().empty_width = from("emptyListWidth", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListHeight", label: "Height", ty: PropType::Number, optional: true,
         help: "the Empty List Widget's height (a SizedBox); null for its own", binding: None, fields: &["list_view.empty_height"],
-        get: |p| json!(p.list_view().empty_height), set: |p, v| { p.list_view_mut().empty_height = from("emptyListHeight", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_height), set: |p, v| { p.list_view_mut().empty_height = from("emptyListHeight", v)?; Ok(()) }, ff: None, dart: None },
     PropSpec { name: "emptyListCenter", label: "Center Component", ty: PropType::Bool, optional: false,
         help: "the Empty List Widget in a Center", binding: None, fields: &["list_view.empty_center"],
-        get: |p| json!(p.list_view().empty_center), set: |p, v| { p.list_view_mut().empty_center = from("emptyListCenter", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_center), set: |p, v| { p.list_view_mut().empty_center = from("emptyListCenter", v)?; Ok(()) }, ff: None, dart: None },
 ];
 
 /// The Additional Properties fields of a ListView and a GridView (key, label, type, default, options, how a value is
@@ -1012,3 +1022,7 @@ mod tests {
         assert!(code.contains("primary: true,"), "{code}");
     }
 }
+
+/// Width of the pick-up zone for a custom drag handle, at the item's end (estimated: the preview
+/// doesn't draw the handle component).
+pub const CUSTOM_HANDLE_ZONE: f32 = 48.0;
