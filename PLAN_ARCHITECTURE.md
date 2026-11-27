@@ -1,0 +1,145 @@
+# Plan : architecture de FullApp · 27 novembre 2026
+
+Validé le 27/11. But : **savoir tout de suite où est quoi**, accueillir de nouveaux studios sans toucher aux premiers,
+ne plus recopier de code, une interface en plusieurs langues et à plusieurs thèmes de couleur. Revue d'architecture
+qui a produit les candidats 1 à 9 : voir § 3.
+
+Ce fichier va dans `docs/plans/` à la vague 3 (avec les autres plans).
+
+## 1. Règles pour toute la refonte
+
+1. **Le produit ne change pas pour l'utilisateur**, sauf ce que ce plan ajoute (préférences de thème et de langue).
+   En anglais et en thème sombre, l'éditeur est identique au pixel près : les portes le prouvent.
+2. **Portes à la fin de chaque lot** (sur mabzawork, `source ~/.cargo/env`, `CARGO_INCREMENTAL=0`,
+   `PATH=$HOME/development/flutter/bin:$PATH`) :
+   - T1 + T4 + parité des réglages : `cargo test --workspace` (mêmes tests verts qu'au départ ; un test supprimé ou
+     changé est dit et justifié dans le commit) ;
+   - T5 : `golden/export.sh` (code exporté identique, octet pour octet ; `--no-analyze` si Flutter manque) ;
+   - T6 sous Linux : `golden/canvas/run.sh --compare` (boîtes à 100 %) ;
+   - banc des pages : `golden/pages/` (README) quand le lot touche le canevas ou le rendu.
+   Une référence n'est mise à jour (`--update`) que pour un changement voulu, écrit dans le commit avec sa raison.
+3. **Méthode d'AGENTS.md** : chaque étape d'un lot s'écrit d'un bloc, puis une compilation, les tests, une correction
+   en bloc et une seule revérification. Pas de compilation intermédiaire à chaque fichier.
+4. Commits en français, **sans aucune attribution à une IA**. Un commit par étape, qui compile et passe les portes.
+5. Ne pas toucher `evidence/`, `shots/`, `marketplace-local/` (liens ou données hors git).
+6. Supprimer le cache incrémental et lancer `scripts/menage.sh` après chaque série de compilations.
+
+## 2. Structure cible (validée)
+
+```
+app/
+├── Cargo.toml                 espace de travail : membres + versions communes
+├── apps/fullapp/              LE BINAIRE : main.rs, cli/ (lecture d'argv une fois, table des commandes),
+│                              shell/ (barre des studios, registre), preferences/ (Apparence, Langue, Agents, Studios),
+│                              serveur MCP qui assemble les outils des studios
+├── modules/                   UN STUDIO = UNE CRATE, rangée par fonctionnalité
+│   ├── build/                 l'éditeur actuel (src/ d'aujourd'hui) + locales/
+│   ├── design/                + locales/
+│   └── screens/               + locales/
+├── libs/                      LE CODE COMMUN (une bibliothèque = une crate ; créée seulement si 2 modules en ont besoin)
+│   ├── module/                contrat Module (dessin, messages, mcp_tools, cli_commands, undo), ProjectDirs, échanges
+│   ├── agents/                trouver Claude/Codex/Gemini, connexion, modèles, lancer/arrêter, lire la sortie,
+│   │                          protocole MCP (JSON-RPC)
+│   ├── theme/                 jetons de couleur, typographie, themes/dark.toml, light.toml
+│   ├── i18n/                  t!(), Fluent, langue courante, repli anglais, textes communs (Cancel, Save…)
+│   ├── ui/                    composants (card, section, button, icon_button, pill, field, dropdown, toggle,
+│   │                          segmented, modal, backdrop, menu, tooltip), polices et icônes
+│   ├── platform/              fenêtre native, son, presse-papiers, dialogues de fichiers, ouvrir avec, http,
+│   │                          trouver un outil lancé depuis le Dock
+│   └── store/                 écriture sûre (atomic_write + fsync), historique annuler/rétablir, versions
+├── docs/ (plans/, revues/, inventaire/, adr/)   golden/  scripts/  third_party/  assets/
+└── AGENTS.md  CONTEXT.md      CONTEXT.md : la carte « où est quoi »
+```
+
+Règles de dépendance (Cargo les fait respecter) : une lib ne dépend jamais d'un module ; un module ne dépend que des
+libs, jamais d'un autre module (échanges par `ModuleMessage` et les formats de `libs/module`) ; seul `apps/fullapp`
+connaît les modules.
+
+### Dossiers de `modules/build/src/` (fichiers actuels de `src/`)
+
+| Dossier | Fichiers actuels |
+|---|---|
+| `core/` (sans egui) | model.rs + model/, storage, commands (→ édition, § 3.1), bindings, diagnostics, document_names, dart |
+| `dashboard/` | dashboard.rs + dashboard/ (sauf local_marketplace), project_files |
+| `editor/canvas/` | canvas, storyboard, page_overview, page_capture, screen, workspace |
+| `editor/left/` | left, palette, palette_search, palette_view, palette_templates, page_elements, widget_templates |
+| `editor/data/` | schema, values, variable_sources, variable_icons, sources, custom_classes, yaml_edit |
+| `editor/theme/` | theme, theme_presets, theme_widgets |
+| `editor/properties/` | right, inspector, inspector_export, page_panel, page_tabs, app_bar, app_bar_title, common_props, column_props, column_tabs, layout_props, text_panel, form_kit, form_validation, animations_ui, opacity, widget_specs, icon_picker |
+| `editor/code/` | custom, custom_editor, code_check, file_editor |
+| `editor/` | bottom_bar, versions, refactor, test_pilot |
+| `widgets/` | inchangé + extra (absorbé par les specs, § 3.2) |
+| `actions/` | actions, code_expr, shortcuts, online_actions, export/ (action_exports + _code, _dart, _files) |
+| `render/` | render, layout/, text_engine/, media, rive/ (rive_file, rive_paint/), lottie, video, pdf_page, shaders, shader_canvas, status_rules, nav_icons, widget_icons, fa_renamed |
+| `settings/` | settings (mod), settings_nav, settings_header, settings_ui, settings_visual, general_settings, setup_kit, platform_settings, deployment_pages, integration_pages |
+| `settings/general/` | app_details, app_assets, nav_bar_settings, walkthroughs, general_controls |
+| `settings/project_setup/` | firebase/{page, export}, platforms, permissions, environments, collab, dynamic_links, dependencies/{page, dialogs, model}, best_practices/{page, rules} |
+| `settings/integrations/` | integrations (mod), supabase, sqlite, github, algolia, analytics, maps, admob, mux, onesignal, payments/{model, page} |
+| `settings/app_settings/` | auth, push, mobile_deployment, live_activities/{page, export, picker}, web_deployment/{page, export, picker}, library/{page, dialog} |
+| `localization/` | localization, languages, languages_page, translation_editor |
+| `export/` | codegen/, gen_cache, platform_scaffold (+ _files), project_yaml, responsive |
+| `import/` | flutterflow/ (ff_import + ff_import_* + actions/), project_yaml_read, design_import |
+| `marketplace/` | marketplace, import/ (marketplace_import/), templates_page/ (dashboard/local_marketplace), test_live |
+| `ai/` | builder/ (ai_builder découpé), home/ (home_ai, home_ai_progress), mcp_tools.rs, dsl/, skills, tool_groups, window (agent_window) |
+| `run/` | localrun, dart_preview (+ dossier), local_backend/ |
+| `gates/` | audit, audit_browser, panel_parity, settings_parity, panel_fingerprint, panel_dump, canvas_t6, canvas_sweep, preview_sweep, pages_bench, render_check, baseline, conformity, marketplace_bench, marketplace_compile, marketplace_pages_bench, fuzz_tests, edit_tests, panel_monkey_tests |
+| `cli.rs` | les commandes de Build (sorties de main.rs) |
+| vers `libs/` ou `apps/` | brand, dialogs, backdrop, light_editor (supprimé, § 3.5), shell/ (→ apps), desktop_theme, native_window, sound, clipboard, color_sampler, file_dialog, open_with (→ libs/platform), provider_pages et setup_pages (supprimés, § 3.3) |
+
+Noms sans suffixe redondant (`settings/integrations/github.rs`, pas `github_page.rs`). Plus aucun `#[path]`.
+
+## 3. Approfondissements (revue d'architecture du 27/11)
+
+1. **Une seule entrée pour modifier un projet.** Toute modification (panneaux, canevas, réglages, fusion IA, import
+   Design, MCP, ouverture) passe par le module d'édition (fondé sur `commands.rs`) : appliquer, enregistrer
+   l'annulation (regroupement des gestes continus), marquer modifié, incrémenter la révision, invalider les caches
+   (diagnostics). Fin du clone et de la comparaison du projet entier à chaque image (`app.rs` `track_changes`).
+2. **Un réglage de widget déclaré une fois.** La déclaration d'un réglage (dans le fichier de son widget, `PropSpec`)
+   porte : son seul lieu de stockage, son type, son défaut, son chemin FlutterFlow, son argument Dart. Import
+   FlutterFlow (`ff_import*`), relecture du Dart (`dsl/flutter.rs`), YAML (`project_yaml`), conformité, défauts
+   (`Node::new`, `extra::defaults`, `palette_defaults`, `dart_template`) en sont dérivés. Plus de valeur en double
+   (`max_lines` + `widget_fields["maxLines"]`). Test générique : chaque réglage, de « YAML FlutterFlow » à « Dart
+   relu », par la même déclaration.
+3. **Réglages du projet typés, une page par section.** Un module possède les clés de `Project.settings` (type, défaut,
+   validation) ; plus de clés littérales dans 90 fichiers. Registre section → page à la place de la chaîne de `if`.
+   Suppression du code mort de `project_settings.rs` (Collaboration, Environments, Supabase jamais affichés,
+   `collaboration_page` sans appelant), de `provider_pages.rs`, `setup_pages.rs` ; sa logique (permissions,
+   dépendances, branches, `apply_schema`, `extra_export_files`) va à ses propriétaires. Format du fichier projet
+   inchangé.
+4. **Lanceur d'agents partagé.** `libs/agents` (adaptateurs Claude, Codex, Gemini) remplace la recherche, la connexion,
+   le lancement de `ai_builder.rs` et `design/agents.rs` ; une seule façon de dire « connecté ». `ai_builder.rs`
+   découpé (adaptateurs CLI, échange du projet, tours, interface, fusion). MCP : protocole dans `libs/agents`, outils
+   déclarés par chaque studio (`Module::mcp_tools`), un seul serveur (`fullapp --mcp-server`), noms préfixés.
+5. **Couleurs et polices en jetons.** `libs/theme` : rôles (`bg.window`, `surface.panel`, `surface.header`, `line`,
+   `field.edge`, `text`, `text.muted`, `selection`, `danger`, `accent`, accents des studios…). Sombre = valeurs
+   actuelles, clair = table de `light_editor.rs` ; Système suit l'OS. Suppression de la recoloration après coup. Une
+   seule série de polices (MaterialIcons en double supprimé).
+6. **FlowApp découpé en états de fonctionnalité.** Chaque fonctionnalité reçoit son état et l'édition, pas `&mut
+   FlowApp`. Constructeur de test explicite (plus de chemin de capture qui sert d'interrupteur « hors ligne » ; un test
+   n'écrit jamais dans le dossier des projets de l'utilisateur).
+7. **Le modèle sans egui.** Types de données (enregistrement de l'inspecteur, identifiant d'icône, montées de format)
+   rejoignent `core/` ; le dessin reste à l'interface.
+8. **Écriture sûre et historique partagés** (`libs/store`) : tout fichier du projet écrit par `atomic_write` (fsync) ;
+   un historique commun aux trois studios (crochet `undo` du contrat).
+9. **Ligne de commande lue une fois** : argv lu une fois en valeur typée, table des commandes, chaque studio déclare
+   les siennes (`Module::cli_commands`) ; plus de `position(|a| a == …)` recopié.
+
+## 4. Langues et thèmes de l'interface
+
+- **i18n** : Fluent (`fluent-bundle`). Anglais = référence et repli ; français complet. Fichiers
+  `modules/<studio>/locales/<langue>/<studio>.ftl` et `libs/i18n/locales/<langue>/common.ftl`. Préférences › Langue
+  (défaut : langue du système). Tests de garde : chaque clé existe dans chaque langue ; aucun libellé en dur dans le
+  code d'interface. Les portes tournent en anglais. `localization/` (langues de l'app créée) est une autre chose.
+- **Thèmes** : Préférences › Apparence : Sombre, Clair, Système. Un thème = un fichier TOML. Les portes tournent en
+  sombre. Les couleurs dessinées dans l'écran de l'app (canevas, aperçu) restent celles du thème du projet.
+
+## 5. Vagues
+
+| Vague | Lots (en parallèle dans une vague) |
+|---|---|
+| 1 | A : § 3.2 + § 3.7 · B : § 3.4 + § 3.9 · D : § 3.1 + § 3.8 |
+| 2 | C : § 3.3 · E : § 3.6 (hors pages de réglages, qui sont à C) |
+| 3 | Rangement : espace de travail (apps/, modules/, libs/), dossiers par fonctionnalité, docs/, CONTEXT.md, AGENTS.md |
+| 4a | Fondations : libs/theme, libs/i18n, libs/ui, préférences, tests de garde |
+| 4b | Conversion (composants, jetons, textes en/fr) par zones : réglages + dashboard + marketplace · éditeur + actions + IA + run · Design + Screens |
+| 5 | Validation finale : toutes les portes, thème clair, interface en français, ménage |
