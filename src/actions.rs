@@ -1354,7 +1354,7 @@ pub fn custom_code_names(project: &Project) -> (Vec<String>, Vec<String>) {
 }
 
 fn q(s: &str) -> String {
-    format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n"))
+    format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n").replace('\r', "\\r"))
 }
 
 /// The request id the export gives a cached backend query named `name` (codegen's cache_name).
@@ -1689,8 +1689,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let var = ident(name);
             // The component's (or page's) variable of that name, then the other kind's: the code is
             // written where both may hold it.
-            let component = || project.components.iter().flat_map(|c| &c.root.inspector.component_state).find(|v| v.name == name);
-            let page = || project.pages.iter().flat_map(|p| &p.state).find(|v| v.name == name);
+            // Those of the page or component being written first: another page's « progress » (a Boolean) made a
+            // Double's increment `progress + false`.
+            let own_page = g.page.and_then(|id| project.page(id)).and_then(|p| p.state.iter().find(|v| v.name == name));
+            let own_component = g.component.and_then(|id| project.components.iter().find(|x| x.id == id)).and_then(|x| x.root.inspector.component_state.iter().find(|v| v.name == name));
+            let component = || own_component.or_else(|| project.components.iter().flat_map(|c| &c.root.inspector.component_state).find(|v| v.name == name));
+            let page = || own_page.or_else(|| project.pages.iter().flat_map(|p| &p.state).find(|v| v.name == name));
             let variable = if c.kind == "update_component_state" { component().or_else(page) } else { page().or_else(component) };
             // A variable it can't find is counted when incremented or decremented.
             let counted = matches!(op_of(c.get("op")), StateOp::Increment | StateOp::Decrement);

@@ -1568,7 +1568,7 @@ pub fn test_pilot(app: &mut FlowApp, ui: &mut Ui, editor: bool) {
 // ---------------------------------------------------------------- code
 
 fn dart_str(s: &str) -> String {
-    format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n"))
+    format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n").replace('\r', "\\r"))
 }
 
 /// `lib/backend/schema/enums/enums.dart`, with the original's enum helpers.
@@ -1751,7 +1751,7 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
             }
         }
         let fill = |s: &str| -> String {
-            let mut out = s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n");
+            let mut out = s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n").replace('\r', "\\r");
             for v in &c.variables {
                 out = out.replace(&format!("[{}]", v.name), &format!("${{{}}}", crate::codegen::camel(&v.name)));
             }

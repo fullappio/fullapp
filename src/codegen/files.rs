@@ -28,7 +28,7 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
         let scope = if event.scope == "GLOBAL" { "GLOBAL" } else { "LOCAL" };
         // _generateAppEventClass 0xf9e1ec: optional description, typed data field
         // (nullable "T?" or "required this.data"), then the fixed super parameters.
-        if !event.description.is_empty() { t.push_str(&format!("\n/// {}", event.description.replace('\n', " "))); }
+        if !event.description.is_empty() { t.push_str(&format!("\n/// {}", event.description.replace(['\n', '\r'], " "))); }
         let (field, param) = if event.data_type.is_empty() { (String::new(), String::new()) } else {
             let ty = format!("{}Struct", pascal(&event.data_type));
             if event.nullable { (format!("  /// Structured data associated with {class}\n  final {ty}? data;\n"), "this.data, ".to_string()) }
@@ -39,7 +39,7 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
         // block call with `data: event.data` when the event has data, then return.
         if scope == "GLOBAL" {
             let handler = crate::actions::ident_public(&event.handler);
-            let comment = if event.description.is_empty() { String::new() } else { format!("      // {}\n", event.description.replace('\n', " ")) };
+            let comment = if event.description.is_empty() { String::new() } else { format!("      // {}\n", event.description.replace(['\n', '\r'], " ")) };
             let call = if blocks.contains(&handler) && !event.handler.trim().is_empty() {
                 let data = if event.data_type.is_empty() { "" } else { " data: event.data," };
                 format!("      await action_blocks.{handler}(context,{data});\n")
@@ -111,6 +111,10 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
         b.push_str(&names.support_imports());
         b.push_str("import '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
         b.push_str(&crate::action_exports::page_imports(project));
+        // The pages they open and the components they show (a bottom sheet, a dialog): every one, the unused ones
+        // left out with the other unused imports (`standard::prune_imports`).
+        for c in &project.components { b.push_str(&crate::widgets::component_ref::import(names, c)); }
+        for page in &project.pages { b.push_str(&format!("import '/{}';\n", names.page_path(&page.name))); }
     }
     b.push_str("\n// Action blocks: reusable groups of actions.\n");
     // Defined blocks: their parameters as named arguments and their actions as the body. A page's or component's own
@@ -120,8 +124,10 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
         let params = block_params(block);
         let mut g = Gen { in_action_block: true, ..Gen::new(project) };
         g.actions(1, &block.actions);
-        if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace('\n', "\n/// "))); }
-        b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}dynamic data}}) async {{\n{}}}\n", g.out));
+        // An app's block has no State to rebuild (the caller's is, after it): its `safeSetState` lines go.
+        g.out = g.out.split_inclusive('\n').filter(|l| !matches!(l.trim(), "safeSetState(() {});" | "setState(() {});")).collect();
+        if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace("\r\n", "\n").replace('\r', "\n").replace('\n', "\n/// "))); }
+        b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}}}) async {{\n{}}}\n", g.out));
     }
     for n in blocks.iter().filter(|n| !project.action_blocks.iter().any(|b| crate::actions::ident(&b.name) == **n)) {
         // Event handlers pass the event's data (addLocalAppEventHandlerCode 0x1134ec0,
@@ -156,7 +162,8 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     if let Some(text) = &web_image_proxy { v.push(CodeFile { path: format!("lib/{}", names.support("web_image_proxy.dart")), text: text.clone() }); }
     v.extend(crate::web_deployment::export_files(project));
     let util = format!("lib/{}", names.support(names.util_file));
-    for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
+    // Also what FlutterFlow's util file gives the custom code written against it (`Uint8List`, `jsonDecode`, `min`).
+    for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\nexport 'dart:typed_data' show Uint8List;\nexport 'dart:convert' show jsonEncode, jsonDecode;\nexport 'dart:math' show min, max;\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
     // The local backend's simulated services (purchases, notifications) for the pages' actions (crate::local_backend).
     if crate::local_backend::any(project) { for file in &mut v { if file.path == util { file.text.insert_str(0, "export '/backend/local_backend.dart' show LocalBackend;\n"); } } }

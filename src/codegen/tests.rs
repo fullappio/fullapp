@@ -22,7 +22,7 @@ fn a_theme_style_override_loads_the_font_of_its_weight() {
     let theme = theme_file(&Project::blank("Weights")).text;
     let at = theme.find("extension TextStyleHelper on TextStyle {").expect("no override extension");
     let helper = &theme[at..];
-    assert!(helper.contains("final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);"), "{helper}");
+    assert!(helper.contains("final style = copyWith(color: color, fontFamily: fontFamily, package: package, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);"), "{helper}");
     // Only a new weight, style or family is looked up again (a colour alone keeps the style as it is).
     assert!(helper.contains("if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;"), "{helper}");
     // The family: the one asked for, or the theme style's own without google_fonts' variant ('InterTight_600' → 'Inter Tight').
@@ -643,4 +643,47 @@ fn a_translated_page_reads_its_state_values_under_free_names() {
     ] {
         assert!(page.contains(line), "{line}\n{page}");
     }
+}
+
+/// An output declared in a parallel branch and read after it: one variable of the flow (Splash pages'
+/// `currencyAdd`, `packageName`), set by the branch.
+#[test]
+fn an_output_of_a_branch_is_the_flows() {
+    let flow = "    await Future.wait([\n      Future(() async {\n        final currencyAdd = await actions.getCurrencySymbol('USD');\n      }),\n    ]);\n    appState.currencyType = currencyAdd;\n";
+    let out = super::action_code::hoist_outputs(flow, 2);
+    assert!(out.starts_with("    dynamic currencyAdd;\n"), "{out}");
+    assert!(out.contains("        currencyAdd = await actions.getCurrencySymbol('USD');\n") && !out.contains("final currencyAdd"), "{out}");
+    // Two actions giving the same name: one variable.
+    let twice = "  final lastSlideAction = 1;\n  final lastSlideAction = 2;\n";
+    let out = super::action_code::hoist_outputs(twice, 1);
+    assert_eq!(out, "  dynamic lastSlideAction;\n  lastSlideAction = 1;\n  lastSlideAction = 2;\n");
+    // Read only in its own branch: as it was.
+    let own = "  if (a) {\n    final x = 1;\n    print(x);\n  }\n";
+    assert_eq!(super::action_code::hoist_outputs(own, 1), own);
+}
+
+/// A carriage return in a text (a template's app state list) is written escaped: raw, it ended the line of the
+/// literal (`Unterminated string literal`).
+#[test]
+fn a_carriage_return_is_escaped() {
+    assert_eq!(dart_str("a\r\nb"), "'a\\r\\nb'");
+}
+
+/// The gesture's values a flow reads (FlutterFlow's action inputs) are declared from its details.
+#[test]
+fn the_gesture_inputs_are_declared() {
+    let lines = super::tree::gesture_inputs("onHorizontalDragUpdate", "x = onGestureDetectorDeltaX + onGestureDetectorLocalPositionX;");
+    assert_eq!(lines, ["final onGestureDetectorLocalPositionX = details.localPosition.dx;", "final onGestureDetectorDeltaX = details.delta.dx;"]);
+    assert!(super::tree::gesture_inputs("onTapDown", "y = 1;").is_empty());
+}
+
+/// The template's own dependencies at any version for a second resolution; the generated app's pins kept.
+#[test]
+fn the_project_dependencies_are_relaxed() {
+    let mut p = Project::blank("Relax");
+    crate::settings::set_rows(&mut p, "deps.custom", &[vec!["syncfusion_flutter_charts".into(), "^24.1.41".into()]]);
+    let text = "name: relax\n\ndependencies:\n  flutter:\n    sdk: flutter\n  google_fonts: 6.3.3\n  syncfusion_flutter_charts: ^24.1.41\n\ndev_dependencies:\n  flutter_lints: ^6.0.0\n";
+    let out = relaxed_pubspec(text, &p).unwrap();
+    assert!(out.contains("  syncfusion_flutter_charts: any\n") && out.contains("  google_fonts: 6.3.3\n"), "{out}");
+    assert!(relaxed_pubspec(&out, &p).is_none());
 }

@@ -246,6 +246,21 @@ cd ../.. && ./target/debug/fullapp --marketplace-pages-bench marketplace-local/f
 ./target/debug/fullapp --marketplace-bench marketplace-local/fullapp [--only <id>,…] [--json rapport.json] [--export <dossier>]
 ```
 
+Contrôles des 629 modèles (Rust, reproductibles ; les zips d'un dossier `<zips>`, le cache des médias en
+`<zips>/../template-assets`) :
+
+```sh
+# compilation : chaque modèle importé (« Clone for Free »), exporté, ses paquets résolus (`flutter pub get`, puis
+# pub.dev, puis ses dépendances propres à toute version), `dart analyze` ; --build-web all|<1 sur n>|<id>,… compile
+# aussi l'app web. Statut non nul s'il reste une erreur Dart. Le projet d'un modèle est supprimé après mesure (le code
+# d'un modèle en erreur reste, sans paquets ni build). Plusieurs modèles à la fois (--jobs, défaut : cœurs - 2).
+./target/debug/fullapp --marketplace-compile <zips> --work <dossier> [--jobs 12] [--only <id>,…] [--build-web 10] [--json rapport.json]
+# inventaire de conformité : chaque type de widget, propriété, déclencheur, action et source de valeur des modèles,
+# avec (a) lu à l'import, (b) dessiné sur le canevas et dans l'aperçu, (c) montré dans le panneau, (d) exporté —
+# mesurés en changeant une occurrence dans son archive et en comparant import, dessin, panneau et code.
+./target/debug/fullapp --conformity <zips> [--jobs 4] [--markdown conformite.md] [--json conformite.json] [--no-ui]
+```
+
 Le cache des médias (`index.json`, `errors.json` des adresses mortes) est lu au clonage depuis
 `<marketplace-local>/template-assets` (lien symbolique vers le cache) ou `$FULLAPP_TEMPLATE_ASSETS` : aucun réseau.
 

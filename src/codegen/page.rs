@@ -141,7 +141,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push('\n');
     if !page.description.is_empty() {
         // Every line of it a doc comment (a template's page description is a whole brief: TrendVibe's Login_02).
-        t.push_str(&format!("/// {}\n", page.description.trim_end().replace('\n', "\n/// ")));
+        t.push_str(&format!("/// {}\n", page.description.trim_end().replace("\r\n", "\n").replace('\r', "\n").replace('\n', "\n/// ")));
     }
     let parameter_args = page.params.iter().map(|v| format!(", this.{}", camel(&v.name))).collect::<String>();
     let parameter_fields = page.params.iter().map(|v| {

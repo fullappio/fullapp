@@ -232,7 +232,13 @@ fn color_dart(s: &str) -> Option<String> {
 /// library's code reads.
 pub fn values_file(p: &crate::model::Project) -> Option<crate::codegen::CodeFile> {
     let list = values(p);
-    if list.is_empty() { return None; }
+    // The values the custom code reads (`FFLibraryValues().appName`) that the project doesn't declare (a template's
+    // archive leaves its library's settings out): unset, of any type.
+    static READ: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:FF)?LibraryValues\(\)\s*\.\s*([A-Za-z_]\w*)").unwrap());
+    let declared: std::collections::BTreeSet<String> = list.iter().map(|v| crate::codegen::camel(&v.name)).collect();
+    let read: std::collections::BTreeSet<String> = p.custom_code.iter().filter(|f| !f.exclude).flat_map(|f| READ.captures_iter(&f.source).map(|c| c[1].to_string()).collect::<Vec<_>>())
+        .filter(|n| !declared.contains(n) && n != "reset").collect();
+    if list.is_empty() && read.is_empty() { return None; }
     let typed: Vec<(String, String, Option<String>)> = list.iter().map(|v| { let (t, init) = value_dart(p, v); (crate::codegen::camel(&v.name), t, init) }).collect();
     let mut imports = vec![];
     if list.iter().any(|v| v.ty == "JSON") && typed.iter().any(|(_, _, i)| i.as_deref().is_some_and(|i| i.starts_with("jsonDecode"))) { imports.push("import 'dart:convert';".to_string()); }
@@ -261,6 +267,7 @@ pub fn values_file(p: &crate::model::Project) -> Option<crate::codegen::CodeFile
             None => t.push_str(&format!("\n  {ty} {name};\n")),
         }
     }
+    for name in &read { t.push_str(&format!("\n  dynamic {name};\n")); }
     t.push_str("}\n");
     Some(crate::codegen::CodeFile { path: "lib/library_values.dart".into(), text: t })
 }

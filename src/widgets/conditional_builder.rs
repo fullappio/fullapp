@@ -228,6 +228,9 @@ fn condition_dart(project: &crate::model::Project, name: &str) -> String {
         else if has(&project.constants) { Binding::new(Source::Constant, name) }
         else if project.pages.iter().any(|p| has(&p.state)) { Binding::new(Source::PageState, name) }
         else if let Some(e) = env { Binding::new(Source::Environment, e) }
+        // The import's placeholder for a condition it couldn't read (« condition », no such variable): never true,
+        // rather than a field the app state doesn't have.
+        else if name == "condition" { return "false".into() }
         else { Binding::new(Source::AppState, name) };
     binding.dart(project)
 }

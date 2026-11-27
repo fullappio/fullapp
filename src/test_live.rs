@@ -711,7 +711,14 @@ fn compile(project: &Project, sdk: &Path, dir: &Path, cancel: &AtomicBool, job: 
             return Err("Build cancelled.".into());
         }
         log("Some packages aren't cached on this computer. Trying pub.dev…".into());
-        crate::dart_preview::run(sdk, &app, &["pub", "get"], cancel, &mut log)?;
+        if let Err(why) = crate::dart_preview::run(sdk, &app, &["pub", "get"], cancel, &mut log) {
+            // The template's own dependencies may not resolve with the packages the export pins: at any version.
+            let relaxed = std::fs::read_to_string(app.join("pubspec.yaml")).ok().and_then(|t| crate::codegen::relaxed_pubspec(&t, project));
+            let Some(text) = relaxed.filter(|_| !cancel.load(Ordering::Relaxed)) else { return Err(why) };
+            log("The template's own packages don't resolve at their versions: trying them at any version…".into());
+            std::fs::write(app.join("pubspec.yaml"), text).map_err(|e| e.to_string())?;
+            crate::dart_preview::run(sdk, &app, &["pub", "get"], cancel, &mut log)?;
+        }
     }
     step(Step::Compile);
     crate::dart_preview::run(sdk, &app, &["build", "web", "--release", "--no-pub", "--no-web-resources-cdn", "--no-tree-shake-icons"], cancel, &mut log)?;

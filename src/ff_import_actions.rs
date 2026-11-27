@@ -78,7 +78,11 @@ fn raw_bind_target(key: &str) -> Option<(String, VarType)> {
     Some((prop.to_string(), serde_json::from_str(&format!("\"{ty}\"")).ok()?))
 }
 
-fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
+/// A list's generated children whose list the tree's reader couldn't say (an API call's response, random data, a
+/// custom function's result…): the archive's JSON, read here into the list's value (`DynamicChildren::value`).
+pub const RAW_GENERATOR: &str = "ff_import.generator";
+
+fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key == RAW_GENERATOR || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
 
 /// A generated list's source the tree's reader couldn't say as an expression (`generatorVariable.variable`, as JSON):
 /// `import` makes it the list's value set from a variable source (`Reader::generators_kept`) before the actions are
@@ -247,6 +251,9 @@ struct Reader<'a> {
     periodic_names: HashMap<String, String>,
     walkthroughs: HashMap<String, String>,
     struct_fields: HashMap<String, String>,
+    /// The action blocks' parameters by their key: a reference keeps the name it had when it was made (« exploreBreedsData »
+    /// for a parameter renamed « tattooData »), FlutterFlow follows the key.
+    block_params: HashMap<String, String>,
     /// The names state fields go by in the archive's references, by key (a field an update names by key only).
     state_names: HashMap<String, String>,
     /// Each action's output name now, by the action's key: a reference to an output keeps the name it had when it was
@@ -292,6 +299,7 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
                 n.props.spec.remove(&key);
                 let Some(b) = conditions.get(&(n.id, key.clone())) else { continue };
                 if key == RAW_VISIBLE { n.props.bindings.insert("visible".into(), b.clone()); n.props.visible_if.clear(); }
+                else if key == RAW_GENERATOR { if let Some(d) = n.inspector.dynamic.as_mut() { d.value = Some(b.clone()); } }
                 else if let Some((prop, _)) = raw_bind_target(&key) {
                     // A size from a constant: drawn at the constant's value (« Plant shop »'s maxwidth, 500).
                     if b.source == Source::Constant && (prop == "width" || prop == "height") {
@@ -468,7 +476,7 @@ impl<'a> Reader<'a> {
         let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
             .iter().filter_map(|l| text_of(l, "language")).collect();
         let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), trigger: String::new(), at: String::new(),
-            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), state_names: HashMap::new(), output_names: HashMap::new() };
+            widget: None, widget_file: None, forms: 0, query_caches: HashMap::new(), periodic_names: HashMap::new(), walkthroughs: HashMap::new(), struct_fields: HashMap::new(), block_params: HashMap::new(), state_names: HashMap::new(), output_names: HashMap::new() };
         reader.names();
         reader.generators = reader.generated_lists();
         reader
@@ -603,7 +611,7 @@ impl<'a> Reader<'a> {
         }
         let mut out = HashMap::new();
         for (owner, id, key, text) in raw {
-            let target = raw_bind_target(&key);
+            let target = raw_bind_target(&key).or_else(|| (key == RAW_GENERATOR).then(|| ("generated list".to_string(), VarType::Json)));
             self.at = match &target { Some((prop, _)) => format!("the {prop} of widget {id}"), None => format!("the condition of widget {id}") };
             let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
             match self.bound(&v, owner, Some(target.as_ref().map(|(_, ty)| *ty).unwrap_or(VarType::Boolean))) {
@@ -1445,6 +1453,7 @@ impl<'a> Reader<'a> {
                 else { (Owner::Block, None) };
             self.at = format!("action block {name}");
             let params: Vec<Variable> = v.get("parameters").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|p| {
+                if let (Some(k), Some(n)) = (text_of(p, "identifier.key"), text_of(p, "identifier.name")) { self.block_params.insert(k, n); }
                 let mut var = Variable::new(&text_of(p, "identifier.name")?, crate::ff_import::var_type(&text_of(p, "dataType.scalarType").unwrap_or_default()), "");
                 var.is_list = p.pointer("/dataType/listType").is_some();
                 Some(var)
@@ -1628,6 +1637,8 @@ impl<'a> Reader<'a> {
                 let screen = self.argument(b, &crate::codegen::camel(axis), args);
                 format!("(({screen}) * (num.tryParse(({fraction}).toString()) ?? 1))")
             }
+            // One of FlutterFlow's own constants with operations on it (`!true`: a Conditional Builder's branch).
+            "CONSTANTS" if builtin_constant(var).is_some() => builtin_constant(var).map(|(dart, _)| dart.to_string())?,
             "LOCAL_STATE" | "WIDGET_CLASS_PARAMETER" | "CONSTANTS" | "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" | "INTERNATIONALIZATION" | "GLOBAL_PROPERTIES" => {
                 let b = self.source(var, owner)?;
                 let name = if b.source == Source::Global && b.name.starts_with("Auth ") { "auth".to_string() } else { b.name.clone() };
@@ -1756,7 +1767,8 @@ impl<'a> Reader<'a> {
                 format!("{}Struct({})", crate::codegen::pascal(&name), fields.join(", "))
             }
             // A parameter of the action block being read.
-            "ACTION_COMPONENT_PARAMETER" => ident(&text_of(var, "baseVariable.actionComponentParameter.paramIdentifier.name")?),
+            "ACTION_COMPONENT_PARAMETER" => ident(&text_of(var, "baseVariable.actionComponentParameter.paramIdentifier.key").and_then(|k| self.block_params.get(&k).cloned())
+                .or_else(|| text_of(var, "baseVariable.actionComponentParameter.paramIdentifier.name"))?),
             // Random data (FlutterFlow's « Random Data » and « Sample Data »).
             "RANDOM_DATA" | "SAMPLE_DATA" => {
                 let r = var.pointer("/baseVariable/randomData")?;
@@ -1843,7 +1855,8 @@ impl<'a> Reader<'a> {
         // The operations on it, in order.
         let inner = format!("e{}", lambdas.len() + 1);
         for op in ops.drain(..) {
-            let field = |base: &str, name: &str| format!("({base} as dynamic)?[{}]", quote(name));
+            // In parentheses: `c ? (x as dynamic)?['f'] : ''` doesn't parse (`?[` read as the condition's `?`).
+            let field = |base: &str, name: &str| format!("(({base} as dynamic)?[{}])", quote(name));
             let struct_field = |this: &Self, o: &Value, path: &str| text_of(o, &format!("{path}.fieldIdentifier.key")).and_then(|k| this.struct_fields.get(&k).cloned())
                 .or_else(|| text_of(o, &format!("{path}.fieldIdentifier.name")));
             code = if let Some(name) = struct_field(self, &op, "accessDataStructField") {
@@ -2065,6 +2078,7 @@ fn literal(input: &Value) -> String {
     if let Some(s) = text_of(input, "serializedValue") { return s; }
     if let Some(c) = input.get("color").or(Some(input)) {
         if let Some(theme) = text_of(c, "themeColor") { return theme; }
+        if let Some(palette) = text_of(c, "paletteColorName").filter(|n| !n.trim().is_empty()) { return palette.trim().to_string(); }
         if let Some(v) = text_of(c, "value").and_then(|v| v.trim().parse::<u64>().ok()) { return format!("#{:08X}", v as u32); }
     }
     match input { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), Value::Bool(b) => b.to_string(), _ => String::new() }
@@ -2117,21 +2131,9 @@ fn literal_dart(input: &Value) -> String {
     }
 }
 
-/// A global property's name in the project's sources (FlutterFlow's globalProperties).
+/// A global property's name in the project's sources (FlutterFlow's globalProperties): the widgets' list.
 fn global_property(property: &str) -> Option<&'static str> {
-    Some(match property {
-        "CURRENT_TIMESTAMP" | "CURRENT_TIME" => "Current Time",
-        "IS_ANDROID" => "Is Android",
-        "IS_IOS" => "Is iOS",
-        "IS_WEB" => "Is Web",
-        "IS_DARK_MODE" | "DARK_MODE" => "Is Dark Mode",
-        "SCREEN_WIDTH" | "FRACTION_SCREEN_WIDTH" => "Screen Width",
-        "SCREEN_HEIGHT" | "FRACTION_SCREEN_HEIGHT" => "Screen Height",
-        "CURRENT_DEVICE_LOCATION" => "Current Device Location",
-        "IS_USER_LOGGED_IN" => "Is User Logged In",
-        "IS_KEYBOARD_VISIBLE" => "Is On-Screen Keyboard Visible",
-        _ => return None,
-    })
+    crate::ff_import::global_property(property)
 }
 
 #[cfg(test)]

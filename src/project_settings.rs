@@ -744,6 +744,13 @@ pub fn imports(source: &str) -> Vec<String> {
     result
 }
 
+/// The Firebase packages the generated code is written against, at versions that resolve together (firebase_core 4).
+pub const FIREBASE_STACK: &[(&str, &str)] = &[
+    ("firebase_core", "4.15.2"), ("firebase_auth", "6.7.1"), ("cloud_firestore", "6.10.2"), ("firebase_storage", "13.6.1"),
+    ("firebase_messaging", "16.7.1"), ("cloud_functions", "6.5.1"), ("firebase_analytics", "12.6.1"),
+    ("firebase_crashlytics", "5.4.1"), ("firebase_performance", "0.11.7"), ("firebase_app_check", "0.4.9"),
+];
+
 pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     let mut dependencies = BTreeMap::<String, Dependency>::new();
     let mut add = |name: &str, version: &str, reason: String| {
@@ -858,6 +865,12 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
         }
     }
     for (name, version) in crate::settings::custom_dependencies(p) {
+        // A Firebase package at the version the rest of the generated app's Firebase packages go with: a template's
+        // own `firebase_messaging: ^15.2.7` beside the generator's cloud_firestore 6 couldn't be resolved.
+        // Another Firebase package (firebase_app_check_web…): the version that goes with them, found by pub.
+        let version = FIREBASE_STACK.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string())
+            .or_else(|| (name.starts_with("firebase_") || name.starts_with("cloud_firestore") || name.starts_with("cloud_functions")).then(|| "any".to_string()))
+            .unwrap_or(version);
         let d = dependencies.entry(name.clone()).or_insert(Dependency {
             name,
             version: version.clone(),

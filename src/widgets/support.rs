@@ -82,6 +82,14 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
     root.walk(&mut |node| {
         if node.kind == Kind::ComponentRef { referenced.insert(node.props.component()); }
         if node.kind == Kind::ListView && node.props.list_view().show_empty { referenced.insert(node.props.list_view().empty_component); }
+        // The component a custom widget's Widget Builder builds (`{{builder:{"component": …}}}`, crate::custom::value_dart).
+        if node.kind == Kind::CustomWidget {
+            for v in node.props.custom_args().values() {
+                if let Some(id) = v.strip_prefix("{{builder:").and_then(|r| r.strip_suffix("}}")).and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).and_then(|j| j.get("component")?.as_u64()) {
+                    referenced.insert(id);
+                }
+            }
+        }
     });
     referenced
 }

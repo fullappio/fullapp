@@ -169,7 +169,7 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     let (old, new) = (&Names::FLUTTERFLOW, &Names::STANDARD);
     let mut words: HashMap<String, String> = HashMap::new();
     // The names of classes and helpers (not the files, suffixes and words of the table's end).
-    for field in Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)) {
+    for field in Names::FIELDS.iter().filter(|f| !Names::is_file_field(f) && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)) {
         let (from, to) = (old.get(field).unwrap(), new.get(field).unwrap());
         if from != to && !to.is_empty() { words.insert(from.into(), to.into()); }
     }
@@ -182,7 +182,7 @@ pub fn custom_code(project: &Project, source: &str) -> String {
         words.insert(old.component_class(&c.name), new.component_class(&c.name));
         paths.push((format!("/{}", old.component_path(&c.name)), format!("/{}", new.component_path(&c.name))));
     }
-    for field in Names::FIELDS.iter().filter(|f| f.ends_with("_file")) {
+    for field in Names::FIELDS.iter().filter(|f| Names::is_file_field(f)) {
         paths.push((old.support_import(old.get(field).unwrap()), new.support_import(new.get(field).unwrap())));
     }
     paths.push((format!("/{}/", old.support_dir), format!("/{}/", new.support_dir)));
@@ -983,7 +983,7 @@ mod tests {
         for project in [crate::model::project_from_template("Travel App", "My App"), crate::custom::sample_project(), kitchen_sink()] {
             let files = all_files(&project);
             let old = Names::FLUTTERFLOW;
-            let old_names: Vec<&str> = Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)).map(|f| old.get(f).unwrap()).collect();
+            let old_names: Vec<&str> = Names::FIELDS.iter().filter(|f| !Names::is_file_field(f) && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)).map(|f| old.get(f).unwrap()).collect();
             for file in &files {
                 assert!(!file.path.contains("flutter_flow") && !file.path.contains("/ff_"), "{}", file.path);
                 if !file.path.ends_with(".dart") || file.path.starts_with("lib/custom_code/") { continue; }

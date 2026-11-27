@@ -82,6 +82,8 @@ names! {
     api_response,
     /// A picked or recorded file, a picked place, an AI agent's configuration and the agents.
     uploaded_file,
+    /// A library's values (lib/library_values.dart): `FFLibraryValues().apiKey`.
+    library_values,
     place,
     ai_agent,
     ai_agents,
@@ -259,6 +261,7 @@ impl Names {
         api: "FFApi",
         api_response: "FFApiResponse",
         uploaded_file: "FFUploadedFile",
+        library_values: "FFLibraryValues",
         place: "FFPlace",
         ai_agent: "FFAiAgent",
         ai_agents: "ffAiAgents",
@@ -412,6 +415,7 @@ impl Names {
         api: "ApiClient",
         api_response: "ApiResponse",
         uploaded_file: "UploadedFile",
+        library_values: "LibraryValues",
         place: "Place",
         ai_agent: "AiAgent",
         ai_agents: "aiAgents",
@@ -570,6 +574,12 @@ impl Names {
     }
 
     /// A support file's package path (`/flutter_flow/flutter_flow_util.dart`), as the other files import it.
+    /// A field of the table naming a support file (`util_file`): not a name of the code. `uploaded_file` is a
+    /// class's (`FFUploadedFile` → `UploadedFile`): the custom code saying FlutterFlow's didn't compile.
+    pub fn is_file_field(field: &str) -> bool {
+        field.ends_with("_file") && field != "uploaded_file"
+    }
+
     pub fn support_import(&self, file: &str) -> String {
         format!("/{}/{file}", self.support_dir)
     }

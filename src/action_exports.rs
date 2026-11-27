@@ -198,7 +198,13 @@ fn writes_code(c: &ActionCall, p: &Project) -> bool {
 
 /// Whether the project's Firestore records are written (lib/backend/backend.dart).
 pub fn uses_records(p: &Project) -> bool {
-    firebase(p) && (uses(p, &["create_document", "update_document", "delete_document", "read_document", "query_collection"]) || uses(p, &["group_chat"]))
+    firebase(p) && (uses(p, &["create_document", "update_document", "delete_document", "read_document", "query_collection"]) || uses(p, &["group_chat"])
+        // Custom code reading a collection's records (`List<ProductsRecord>`), as FlutterFlow's backend.dart gives them.
+        || p.collections.iter().any(|c| {
+            let class = record_class(&c.name);
+            p.custom_code.iter().any(|f| !f.exclude && f.source.match_indices(&class).any(|(i, _)| !f.source[..i].ends_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_')
+                && !f.source[i + class.len()..].starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_')))
+        }))
 }
 /// Whether lib/auth/auth_util.dart is written.
 pub fn uses_auth(p: &Project) -> bool {

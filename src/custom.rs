@@ -550,6 +550,20 @@ pub fn argument_dart(value: &str, p: &Parameter, project: &Project) -> String {
 }
 
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
+    let dart = value_dart_raw(value, p, project);
+    // A variable's value given to a data struct parameter (`List<CartItemStruct>`): the app keeps a struct list as
+    // `List<dynamic>` of structs or maps, the custom code's parameter is typed.
+    let class = p.ty.as_str();
+    let bound = value.trim_start().starts_with("{{");
+    if bound && class.ends_with("Struct") && project.data_types.iter().any(|d| format!("{}Struct", crate::codegen::pascal(&d.name)) == class) {
+        let one = format!("(e is {class} ? e : {class}.fromMap(Map<String, dynamic>.from(e as Map)))");
+        return if p.is_list { format!("((({dart}) as List?) ?? const []).map((e) => {one}).toList()") }
+            else { format!("((e) => e == null ? null : {one})({dart})") };
+    }
+    dart
+}
+
+fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
     let n = &crate::codegen::Names::STANDARD;
     // A value set from a variable source (crate::bindings::bound_value).
     if let Some(b) = crate::bindings::bound(value) {
@@ -562,6 +576,26 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
         let key = key.trim();
         // A callback written where it is given (`actions::inline_callback`): its Dart.
         if let Some(code) = key.strip_prefix("dart:") { return code.to_string(); }
+        // A Widget Builder (crate::ff_import::Reader::widget_builder): a closure building its component, its
+        // arguments the builder's parameters.
+        if let Some(spec) = key.strip_prefix("builder:").and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()) {
+            let Some(c) = spec.get("component").and_then(serde_json::Value::as_u64).and_then(|id| project.components.iter().find(|c| c.id == id)) else { return "() => const SizedBox()".into() };
+            let params: Vec<String> = spec.get("params").and_then(serde_json::Value::as_array).map(|a| a.iter().filter_map(|p| p.as_str().map(crate::codegen::camel)).collect()).unwrap_or_default();
+            let declared = &c.root.inspector.component_parameters;
+            let args: Vec<String> = spec.get("args").and_then(serde_json::Value::as_object).map(|o| o.iter().filter_map(|(name, v)| {
+                let v = v.as_str()?;
+                let dart = match v.strip_prefix("{{builderparam:").and_then(|r| r.strip_suffix("}}")) {
+                    Some(param) => crate::codegen::camel(param),
+                    None => {
+                        let d = declared.iter().find(|d| d.name == *name);
+                        let ty = d.map(|d| d.ty.dart().to_string()).unwrap_or_else(|| "dynamic".into());
+                        value_dart(v, &Parameter { name: name.clone(), ty, is_list: d.is_some_and(|d| d.is_list), nullable: true }, project)
+                    }
+                };
+                Some(format!("{}: {dart}", crate::codegen::camel(name)))
+            }).collect()).unwrap_or_default();
+            return format!("({}) => {}({})", params.join(", "), n.component_class(&c.name), args.join(", "));
+        }
         // An action block given as a callback (a custom action's Action argument): a function running it with its
         // arguments.
         if let Some(name) = key.strip_prefix("block:") {

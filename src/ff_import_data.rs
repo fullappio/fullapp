@@ -452,8 +452,8 @@ fn hex(c: [u8; 4]) -> String { format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]) 
 fn colour_hex(project: &Project, v: Option<&Value>) -> Option<String> {
     let v = v?;
     let v = v.get("inputValue").unwrap_or(v);
-    match text_of(v, "themeColor") {
-        Some(name) => Some(hex(project.theme.color(&words(&name), false))),
+    match text_of(v, "themeColor").map(|n| words(&n)).or_else(|| text_of(v, "paletteColorName")) {
+        Some(name) => Some(hex(project.theme.color(name.trim(), false))),
         None => argb(&text_of(v, "value")?).map(hex),
     }
 }
@@ -709,6 +709,7 @@ fn dart_type(t: &Value, keys: &Keys) -> (String, bool, bool) {
 /// the body between the markers the editor keeps it in. Before, none was read (VocoStar's 7).
 pub fn custom_functions(files: &BTreeMap<String, String>, project: &mut Project, keys: &Keys) -> usize {
     let mut added = 0;
+    let functions: Vec<String> = defs(files, "custom-functions").into_iter().filter_map(|(_, v)| text_of(&v, "identifier.name")).collect();
     for (path, v) in defs(files, "custom-functions") {
         let Some(name) = text_of(&v, "identifier.name") else { continue };
         if project.custom_code.iter().any(|f| f.category == "Functions" && f.name == name) { continue; }
@@ -728,8 +729,15 @@ pub fn custom_functions(files: &BTreeMap<String, String>, project: &mut Project,
         if return_type.ends_with("Struct") { structs.push(return_type.clone()); }
         // What the body uses: the original's automatic imports, only those it needs (an unused one is a warning).
         let mut head = String::new();
-        if ["jsonDecode", "jsonEncode", "utf8", "base64"].iter().any(|w| body.contains(w)) { head.push_str("import 'dart:convert';
+        if ["jsonDecode", "jsonEncode", "utf8", "base64", "json.", "latin1", "ascii"].iter().any(|w| body.contains(w)) { head.push_str("import 'dart:convert';
 "); }
+        if body.contains("Uint8List") || body.contains("ByteData") { head.push_str("import 'dart:typed_data';\n"); }
+        // A place (LatLng), a file: FlutterFlow's custom functions file imports them.
+        if body.contains("LatLng") || parameters.iter().any(|p| p.ty.contains("LatLng")) || return_type.contains("LatLng") {
+            head.push_str(&format!("import '{}';\n", crate::codegen::Names::FLUTTERFLOW.support_import("lat_lng.dart")));
+        }
+        // Another custom function: FlutterFlow keeps them all in one file, the export one file each (index.dart).
+        if functions.iter().any(|f| f != &name && body.contains(&format!("{f}("))) { head.push_str("import '/custom_code/functions/index.dart';\n"); }
         if body.contains("math.") { head.push_str("import 'dart:math' as math;
 "); }
         if ["Color", "Colors", "Widget", "Icons", "TimeOfDay"].iter().any(|w| body.contains(w)) || return_type == "Color" || parameters.iter().any(|p| p.ty == "Color") { head.push_str("import 'package:flutter/material.dart';

@@ -25,7 +25,7 @@ impl Gen<'_> {
         };
         if top {
             self.output_names = None;
-            let mut flow = unread_outputs_allowed(&self.out[start..]);
+            let mut flow = unread_outputs_allowed(&hoist_outputs(&self.out[start..], ind));
             if read {
                 flow = format!("{}final {} = context.read<{}>();\n{flow}", "  ".repeat(ind), super::state_access::STATE_LOCAL, self.names.app_state);
             }
@@ -177,6 +177,44 @@ impl Gen<'_> {
 /// A flow's Dart with `// ignore: unused_local_variable` above each local it declares and never reads: an action's
 /// output nobody uses yet (Action Output Variable Name set, nothing reading it) was an analyzer warning in every app
 /// that had one (FlutterFlow keeps outputs in the page's model, where an unread one isn't a warning).
+/// An action's output declared in a branch (a parallel branch, an If's) and read after it — as FlutterFlow's outputs
+/// are the flow's, whatever branch set them — declared at the flow's start (`dynamic currencyAdd;`), the branch
+/// assigning it: `final currencyAdd = …` inside `Future(() async { … })` wasn't seen by the next action.
+pub(crate) fn hoist_outputs(flow: &str, ind: usize) -> String {
+    static DECLARATION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^(\s*)final ([a-z_]\w*) = (.*)$").unwrap());
+    let lines: Vec<&str> = flow.lines().collect();
+    let base = ind * 2;
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let mut hoisted: Vec<String> = vec![];
+    // An output declared twice in the flow (two actions giving the same name): one variable, set by both.
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for line in &lines { if let Some(c) = DECLARATION.captures(line) { *seen.entry(c[2].to_string()).or_default() += 1; } }
+    for (name, n) in &seen {
+        if *n > 1 && name != super::state_access::STATE_LOCAL && !name.starts_with('_') && !hoisted.contains(name) { hoisted.push(name.clone()); }
+    }
+    for (i, line) in lines.iter().enumerate() {
+        let Some(c) = DECLARATION.captures(line) else { continue };
+        let depth = c[1].len();
+        if depth <= base || hoisted.iter().any(|h| h == &c[2]) { continue }
+        // The block it is in ends at the first line less indented.
+        let Some(end) = lines[i + 1..].iter().position(|l| !l.trim().is_empty() && indent(l) < depth).map(|e| i + 1 + e) else { continue };
+        let name = regex::Regex::new(&format!(r"(?:^|[^.\w$]){}\b", regex::escape(&c[2]))).unwrap();
+        if lines[end..].iter().any(|l| name.is_match(l)) { hoisted.push(c[2].to_string()); }
+    }
+    if hoisted.is_empty() { return flow.to_string() }
+    let mut out = String::with_capacity(flow.len() + 32 * hoisted.len());
+    for h in &hoisted { out.push_str(&format!("{}dynamic {h};\n", " ".repeat(base))); }
+    for line in &lines {
+        match DECLARATION.captures(line).filter(|c| (c[1].len() > base || seen.get(&c[2]).is_some_and(|n| *n > 1)) && hoisted.iter().any(|h| h == &c[2])) {
+            Some(c) => out.push_str(&format!("{}{} = {}", &c[1], &c[2], &c[3])),
+            None => out.push_str(line),
+        }
+        out.push('\n');
+    }
+    if !flow.ends_with('\n') { out.pop(); }
+    out
+}
+
 pub(crate) fn unread_outputs_allowed(flow: &str) -> String {
     static DECLARATION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"^(\s*)(?:final|var|(?:[A-Z]\w*|bool|int|double|num|dynamic)(?:<[^=;]*>)?\??)\s+([a-z_]\w*)\s*(?:=[^=>].*|;)$").unwrap()

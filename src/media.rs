@@ -368,8 +368,13 @@ pub fn export_files(project: &Project) -> std::io::Result<Vec<(String, Vec<u8>)>
             let load = || -> Result<Vec<u8>, String> {
                 let bytes = read_file(&local_path(&source))?;
                 if asset_kind(&source) != AssetKind::Image { return Ok(bytes); }
-                let pixels = decode(&bytes)?;
                 let format = image::guess_format(&bytes).ok();
+                // A picture Flutter reads as it is goes into the app as it is: not decoded (a template's 10 000-pixel
+                // poster was over the decoder's limit and failed the export).
+                if matches!(format, Some(image::ImageFormat::Png | image::ImageFormat::Jpeg | image::ImageFormat::Gif | image::ImageFormat::WebP)) {
+                    return Ok(bytes);
+                }
+                let pixels = decode(&bytes)?;
                 if matches!(
                     format,
                     Some(

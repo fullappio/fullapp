@@ -235,7 +235,7 @@ pub fn widget_exports(p: &Project) -> String {
     add(!tables.is_empty(), &format!("export '/backend/supabase/supabase.dart' show SupaFlow, NullSafePostgrestFilters, {};", tables.join(", ")));
     add(uses(p, &["simple_search"]), "export 'package:text_search/text_search.dart' show TextSearch, TextSearchItem;");
     add(uses(p, &["expand_image"]), &names.apply("export '/«support_dir»/«expanded_image_view_file»';"));
-    add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]), &names.apply("export '/«support_dir»/action_utils.dart';"));
+    add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]) || crate::action_exports::custom_code_uploads(p), &names.apply("export '/«support_dir»/action_utils.dart';"));
     add(uses(p, &["start_audio_recording", "stop_audio_recording"]), "export 'package:record/record.dart' show AudioRecorder;");
     add(uses(p, &["update_app_badge_count"]), "export 'package:flutter_app_badger/flutter_app_badger.dart' show FlutterAppBadger;");
     add(uses(p, &["color_picker"]), "export 'package:flutterflow_colorpicker/flutterflow_colorpicker.dart' show showFFColorPicker;");
