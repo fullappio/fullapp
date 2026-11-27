@@ -27,10 +27,13 @@ void clearQueryCacheNamed(String id, {String? uniqueKey}) =>
   _queryCache.removeWhere((key, _) => key.contains(':$id:') && (uniqueKey == null || key.contains(uniqueKey)));
 
 class BackendQuery extends StatefulWidget {
+  /// The last result of each widget's query, by its id: read where its builder's value isn't in scope (a page's
+  /// query, on its Scaffold, read by an App Bar action).
+  static final Map<String, dynamic> lastResults = {};
   const BackendQuery({super.key, required this.requestKey, required this.stream, required this.builder,
     this.loading = const Center(child: CircularProgressIndicator()), this.empty,
     this.cache = false, this.overrideCache = false, this.hideIfEmpty = false,
-    this.pageSize = 0, this.maxItems = 0});
+    this.pageSize = 0, this.maxItems = 0, this.onData});
   final String requestKey;
   final Stream<dynamic> Function(int) stream;
   final Widget Function(BuildContext,dynamic) builder;
@@ -38,6 +41,8 @@ class BackendQuery extends StatefulWidget {
   final Widget? empty;
   final bool cache, overrideCache, hideIfEmpty;
   final int pageSize, maxItems;
+  /// On Data Change: run after each new result (the first one too).
+  final Future<void> Function(dynamic)? onData;
   @override State<BackendQuery> createState() => _BackendQueryState();
 }
 class _BackendQueryState extends State<BackendQuery> {
@@ -66,9 +71,12 @@ class _BackendQueryState extends State<BackendQuery> {
       try {
         subscription = widget.stream(_limit).listen((data) {
           if (widget.cache) _queryCache[cacheKey] = data;
+          BackendQuery.lastResults[widget.requestKey.split(':')[1]] = data;
           _loadingMore = false;
           if (data is List && widget.pageSize > 0) _hasMore = data.length >= _limit && (widget.maxItems <= 0 || data.length < widget.maxItems);
           sink.add(data);
+          final onData = widget.onData;
+          if (onData != null) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) onData(data); });
         }, onError: (Object error, StackTrace stack) { _loadingMore = false; sink.addError(error,stack); }, onDone: sink.close);
       } catch (error, stack) { _loadingMore = false; sink.addError(error,stack); sink.close(); }
       sink.onCancel = () => subscription?.cancel();

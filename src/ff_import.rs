@@ -2110,7 +2110,17 @@ impl Reader<'_> {
                 let i = v.get("image").cloned().unwrap_or(Value::Null);
                 if let Some(path) = text_of(&i, "pathValue.inputValue") { *p.image_path_mut() = self.asset(&path); }
                 else {
-                    self.bind_parameter(p, "image_path", i.get("pathValue"), owner, VarType::ImagePath);
+                    // Another variable (an App State field, a struct's field read with operations, a document's): bound once
+                    // the project's variables are read (`ff_import_actions::import`), as a Text's value is.
+                    // A component parameter read with operations (a struct's field: `user → avatar`) is that expression,
+                    // not the parameter itself.
+                    let parameter_field = text_of(&i, "pathValue.variable.source").as_deref() == Some("WIDGET_CLASS_PARAMETER")
+                        && i.pointer("/pathValue/variable/operations").and_then(Value::as_array).is_some_and(|o| !o.is_empty());
+                    if parameter_field || !self.bind_parameter(p, "image_path", i.get("pathValue"), owner, VarType::ImagePath) {
+                        if let Some(value) = i.get("pathValue").filter(|v| v.get("variable").is_some()) {
+                            p.spec.insert(crate::ff_import_actions::raw_bind_key("image_path", VarType::ImagePath), value.to_string());
+                        }
+                    }
                     // A path from a variable: the original's builder draws nothing until it has one
                     // (VocoStar onboard00 and UserClone captures, 2026-11-15).
                     // Its UI Builder value is what the builder shows meanwhile (VocoStar CardVocalList).
@@ -3781,7 +3791,7 @@ mod tests {
         assert_eq!(menu.props.options(), &vec!["en".to_string(), "fr".into()]);
         assert_eq!((menu.props.spec["option_labels"].as_str(), menu.props.spec["option_label_list"].as_str(), menu.props.spec["search_hint"].as_str()), ("true", "English\nFrench", "Find..."));
         let code = crate::codegen::page_file(&project, &project.pages[0]).text;
-        assert!(code.contains("DropdownMenuItem(value: 'en', child: Text(AppLocalizations.of(context)!.") && code.contains("DropdownMenuItem(value: 'fr', child: Text("), "{code}");
+        assert!(code.contains("options: ['en', 'fr'],") && code.contains("optionLabels: [AppLocalizations.of(context)!."), "{code}");
         let french = crate::localization::sources(&project).into_iter().find(|s| s.text == "French").unwrap();
         assert_eq!(crate::localization::translation(&project, &french, "fr"), "Français");
     }

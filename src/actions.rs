@@ -1176,17 +1176,25 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
                             let text = pv.rt.vals.get(&n.id).map(|v| v.text.trim().to_string()).unwrap_or_default();
                             crate::form_validation::check(&rule, &text)
                         }
-                        // A DropDown with no choice (nor initial option).
-                        Kind::DropDown => (rule.required && n.props.form().initial_option.is_empty()
-                            && pv.rt.vals.get(&n.id).is_none_or(|v| v.sel.is_none() && v.multi.is_empty())).then(|| rule.option_message.clone()),
                         _ => None,
                     };
                     match &failed {
-                        Some(message) if n.kind != Kind::DropDown => { pv.rt.constants.insert(format!("error.{}", n.id), message.clone()); }
-                        _ => { pv.rt.constants.remove(&format!("error.{}", n.id)); }
+                        Some(message) => { pv.rt.constants.insert(format!("error.{}", n.id), message.clone()); }
+                        None => { pv.rt.constants.remove(&format!("error.{}", n.id)); }
                     }
                     ok &= failed.is_none();
                 });
+                // Then the choices, in the rules' order (a DropDown's, a date picked, a file uploaded): the first one
+                // missing runs its actions (On Validation Error) and the form isn't valid, as FlutterFlow's code
+                // returns there.
+                if ok {
+                    for r in &rules {
+                        if crate::form_validation::missing(project, f, r, &pv.rt) != Some(true) { continue; }
+                        for x in r.on_error.iter().rev() { pv.queue.push_front(x.clone()); }
+                        ok = false;
+                        break;
+                    }
+                }
             }
             out = Some(ok.to_string());
         }
@@ -1315,6 +1323,10 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         }
         "expand_image" => pv.dialog = Some(("Image".into(), c.get("image").into())),
         _ => note = "simulated".into(),
+    }
+    // A date picked or a file uploaded for a Form's rule: kept under its widget (crate::form_validation::KEEP).
+    if let (Some(v), Ok(id)) = (&out, c.get(crate::form_validation::KEEP).trim().parse::<u64>()) {
+        if matches!(c.kind.as_str(), "date_time_picker" | "upload_save_media") { pv.rt.vals.entry(id).or_default().text = v.clone(); }
     }
     if let Some(v) = out {
         let name = if c.output.is_empty() { def(&c.kind).and_then(|d| d.output).unwrap_or("").to_string() } else { c.output.clone() };
@@ -1974,11 +1986,17 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         "date_time_picker" => {
             let date = "await showDatePicker(context: context, initialDate: getCurrentTimestamp, firstDate: DateTime(1900), lastDate: DateTime(2050))";
             let time = "await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(getCurrentTimestamp))";
-            match c.get("mode") {
+            let mut lines = match c.get("mode") {
                 "Time" => vec![format!("final {out}Time = {time};"), format!("final {out} = {out}Time == null ? null : DateTime(getCurrentTimestamp.year, getCurrentTimestamp.month, getCurrentTimestamp.day, {out}Time.hour, {out}Time.minute);")],
                 "Date and Time" => vec![format!("final {out}Date = {date};"), format!("final {out}Time = {out}Date == null ? null : {time};"), format!("final {out} = {out}Date == null ? null : DateTime({out}Date.year, {out}Date.month, {out}Date.day, {out}Time?.hour ?? 0, {out}Time?.minute ?? 0);")],
                 _ => vec![format!("final {out} = {date};")],
+            };
+            // The date, kept for a Form's rule (crate::form_validation::KEEP: `_values['<widget>']`, read by Validate
+            // Form) when one was picked.
+            if let Some(id) = c.get(crate::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !g.in_action_block) {
+                lines.push(format!("if ({out} != null) {{ safeSetState(() => _values['{id}'] = {out}); }}"));
             }
+            lines
         }
         // _createClearQueryCacheActionCode 0x1141860: nothing when no cached query has that name;
         // otherwise clear<Name>Cache() or clear<Name>CacheKey(<key>). The rebuild keeps one
@@ -2173,10 +2191,26 @@ fn widget_controller_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -
             vec![format!("_timerControllers['{id}']?.{method}();")]
         }
         "validate_form" => {
-            // Its DropDowns that must have a choice, after the fields' validators (crate::form_validation).
-            let choices: String = id.parse::<u64>().map(|form| crate::form_validation::choice_checks(project, form)).unwrap_or_default().iter().map(|c| format!(" && {c}")).collect();
-            if choices.is_empty() { vec![format!("final {out} = _formKeys['{id}']?.currentState?.validate() ?? false;")] }
-            else { vec![format!("final {out} = (_formKeys['{id}']?.currentState?.validate() ?? false){choices};")] }
+            // The choices that must be made, after the fields' validators (crate::form_validation): a DropDown's, a
+            // date picked, a file uploaded. The first one missing runs its actions (On Validation Error), as
+            // FlutterFlow's code does before it returns.
+            let checks = id.parse::<u64>().map(|form| crate::form_validation::choice_checks(project, form)).unwrap_or_default();
+            let validate = format!("_formKeys['{id}']?.currentState?.validate() ?? false");
+            let all = |list: &[crate::form_validation::ChoiceCheck]| list.iter().map(|c| format!(" && {}", c.passes)).collect::<String>();
+            if checks.is_empty() { return vec![format!("final {out} = {validate};")]; }
+            if checks.iter().all(|c| c.rule.on_error.is_empty()) { return vec![format!("final {out} = ({validate}){};", all(&checks))]; }
+            let mut lines = vec![format!("final {out}Fields = {validate};")];
+            for (i, check) in checks.iter().enumerate().filter(|(_, c)| !c.rule.on_error.is_empty()) {
+                lines.push(format!("if ({out}Fields{} && {}) {{", all(&checks[..i]), check.fails));
+                let mut body = g.child();
+                body.actions(1, &check.rule.on_error);
+                g.imports.borrow_mut().extend(body.imports.borrow().iter().copied());
+                if body.uses_state.get() { g.uses_state.set(true); }
+                lines.extend(body.out.lines().map(String::from));
+                lines.push("}".into());
+            }
+            lines.push(format!("final {out} = {out}Fields{};", all(&checks)));
+            lines
         }
         "swipeable_stack" => {
             let method = match c.get("action") { "Swipe Right" => "swipeRight", "Swipe Up" => "swipeUp", "Swipe Down" => "swipeDown", "Undo" => "undo", _ => "swipeLeft" };

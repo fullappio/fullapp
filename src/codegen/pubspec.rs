@@ -170,6 +170,9 @@ pub(super) const PACKAGES: &[Pkg] = &[
     // The original's Badge package and version (Project Dependencies, round16/deps), imported with its prefix
     // (crate::widgets::badge::IMPORT).
     Pkg { name: "badges", version: "2.0.2", export: "", actions: &[] },
+    // FlutterFlowDropDown's package (its menu under the field, height limit, offset, search, multi select), at the
+    // version FlutterFlow pins.
+    Pkg { name: "dropdown_button2", version: "2.3.9", export: "", actions: &[] },
     Pkg { name: "aligned_tooltip", version: "0.0.1", export: "export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;", actions: &[] },
 ];
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -32,11 +33,44 @@ void incrementTextScaleFactorSetting(BuildContext context, double incrementValue
             MediaQuery.textScalerOf(context).scale(1.0)) +
         incrementValue;
 
-/// A file the app holds in memory (an audio recording).
+/// A file the app holds in memory (an audio recording, a picked picture): its bytes, and a picture's size and blur
+/// hash.
 class UploadedFile {
-  const UploadedFile({this.name, this.bytes});
+  const UploadedFile({this.name, this.bytes, this.height, this.width, this.blurHash});
   final String? name;
-  final List<int>? bytes;
+  final Uint8List? bytes;
+  final double? height;
+  final double? width;
+  final String? blurHash;
+
+  @override
+  String toString() => 'UploadedFile(name: $name, bytes: ${bytes?.length ?? 0}, height: $height, width: $width, blurHash: $blurHash)';
+
+  String serialize() => jsonEncode({'name': name, 'bytes': bytes, 'height': height, 'width': width, 'blurHash': blurHash});
+
+  static UploadedFile deserialize(String val) {
+    final serializedData = jsonDecode(val) as Map<String, dynamic>;
+    final data = {
+      'name': serializedData['name'] ?? '',
+      'bytes': serializedData['bytes'] ?? Uint8List.fromList(const []),
+      'height': serializedData['height'],
+      'width': serializedData['width'],
+      'blurHash': serializedData['blurHash'],
+    };
+    return UploadedFile(
+      name: data['name'] as String,
+      bytes: Uint8List.fromList(data['bytes'].cast<int>().toList()),
+      height: data['height'] as double?,
+      width: data['width'] as double?,
+      blurHash: data['blurHash'] as String?,
+    );
+  }
+
+  @override
+  int get hashCode => Object.hash(name, bytes, height, width, blurHash);
+
+  @override
+  bool operator ==(other) => other is UploadedFile && name == other.name && bytes == other.bytes && height == other.height && width == other.width && blurHash == other.blurHash;
 }
 
 /// The last audio recording.

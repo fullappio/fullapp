@@ -67,7 +67,7 @@ class _SettingsSupportState extends State<SettingsSupport> {
                     },
                     child:
                     Text(AppLocalizations.of(context)!.canTFindWhat,
-                      style: context.appTextStyles.labelMedium.override(color: context.appColors.alternate, fontSize: 16.0),
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.alternate, fontSize: 16.0, fontWeight: FontWeight.w400),
                     ),
                   ),
                 ].divide(const SizedBox(height: 20.0)),
@@ -110,7 +110,7 @@ class _SettingsSupportState extends State<SettingsSupport> {
                       children: <Widget>[
                         Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 20.0), child:
                           Text(AppLocalizations.of(context)!.restAssuredThatYour,
-                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 12.0),
+                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 12.0, fontWeight: FontWeight.w400),
                           ),
                         ),
                       ],
@@ -146,7 +146,7 @@ class _SettingsSupportState extends State<SettingsSupport> {
             children: <Widget>[
               Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
                 Text(AppLocalizations.of(context)!.youCanCancelYour,
-                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 12.0),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 12.0, fontWeight: FontWeight.w400),
                 ),
               ),
             ],
@@ -178,7 +178,7 @@ class _SettingsSupportState extends State<SettingsSupport> {
             children: <Widget>[
               Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
                 Text(AppLocalizations.of(context)!.noYouWillNot,
-                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontWeight: FontWeight.w400),
                 ),
               ),
             ],
@@ -210,7 +210,7 @@ class _SettingsSupportState extends State<SettingsSupport> {
             children: <Widget>[
               Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
                 Text(AppLocalizations.of(context)!.thePaymentsProcessedThrough,
-                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 12.0),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 12.0, fontWeight: FontWeight.w400),
                 ),
               ),
             ],

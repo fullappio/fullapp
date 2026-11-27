@@ -28,6 +28,7 @@ dependencies:
   chewie: 1.11.3
   collection: 1.19.1
   data_table_2: 2.5.10
+  dropdown_button2: 2.3.9
   expandable: 5.0.1
   file_saver: 0.2.14
   fl_chart: 1.0.0

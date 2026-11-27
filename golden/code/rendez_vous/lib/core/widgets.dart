@@ -6,3 +6,4 @@ export 'package:lottie/lottie.dart' show Lottie, FrameRate;
 export 'package:signature/signature.dart';
 export 'package:fl_chart/fl_chart.dart';
 export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;
+export '/auth/auth_stub.dart';

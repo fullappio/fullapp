@@ -36,6 +36,8 @@ class UserPlayerMedia extends StatefulWidget {
 }
 
 class _UserPlayerMediaState extends State<UserPlayerMedia> {
+  dynamic index;
+
   final Map<String, dynamic> _values = {};
   final Map<String, PageController> _pageControllers = {};
   void _variableChanged() { if (mounted) setState(() {}); }
@@ -68,7 +70,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
       safeSetState(() {});
       player = true;
       safeSetState(() {});
-      final index = await actions.userMediaIndex((widget.mediaID ?? 'vocalID'), variableServices.authToken);
+      index = await actions.userMediaIndex((widget.mediaID ?? 'vocalID'), variableServices.authToken);
       await _pageControllers['304']?.animateToPage((() { final dynamic computed = index; return computed; })(), duration: const Duration(milliseconds: 500), curve: Curves.ease);
       selectMedia = (() { final dynamic vAppUserMedias = appState.appUserMedias; final dynamic vMediaIndex = (widget.mediaIndex ?? 0); final dynamic computed = (() { final list = ((vAppUserMedias) as List? ?? const []); final i = (num.tryParse((vMediaIndex).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })(); return computed; })();
       safeSetState(() {});
@@ -177,7 +179,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
           children: <Widget>[
             Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
               SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
-                custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: player,
+                custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, autoPlay: true, looping: true, player: player,
                   onPlayStateChanged: (isPlaying) async {
                     logFirebaseEvent('CustomWidget_CALLBACK_5');
                     logFirebaseEvent('CustomWidget_update_page_state');

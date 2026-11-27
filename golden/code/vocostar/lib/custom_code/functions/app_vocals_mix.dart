@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import '/backend/schema/structs/app_vocals_struct.dart';
 

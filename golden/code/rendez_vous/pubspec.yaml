@@ -24,6 +24,7 @@ dependencies:
       ref: cae7ceb6af99f4da1ec27136d312d0ef045c83d9
   carousel_slider: 5.0.0
   data_table_2: 2.5.10
+  dropdown_button2: 2.3.9
   expandable: 5.0.1
   fl_chart: 1.0.0
   flutter_animate: 4.5.0

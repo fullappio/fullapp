@@ -59,6 +59,15 @@ impl Reader<'_> {
         vec![Action::Do(c), Action::Do(keep)]
     }
 
+    /// A Date/Time Picker or an Upload Media of a widget a Form's rule checks (FlutterFlow's `datePicker`, `uploadData`
+    /// rules): it keeps its result for the rule (crate::form_validation::KEEP).
+    fn keep_for_rule(&self, c: &mut crate::model::ActionCall, check: &str) {
+        let Some(w) = self.widget else { return };
+        if crate::form_validation::rule_of(self.project, w).is_some_and(|r| r.check == check) {
+            c.params.insert(crate::form_validation::KEEP.into(), w.to_string());
+        }
+    }
+
     /// One of the kinds of actions `action` leaves to this; None for a kind no FlutterFlow template has.
     pub(super) fn more(&mut self, kind: &str, v: &Value, body: &Value, owner: Owner, output: &str) -> Option<Result<Vec<Action>, String>> {
         let call = |id: &str| crate::actions::def(id).map(crate::actions::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
@@ -171,6 +180,7 @@ impl Reader<'_> {
                 c.params.insert("media".into(), match (photo, video) { (true, true) => "Image or Video", (false, true) => "Video", _ => "Image" }.into());
                 if let Some(w) = text_of(&s, "maxResolution.width") { c.params.insert("max_width".into(), w); }
                 c.output = output.to_string();
+                self.keep_for_rule(&mut c, crate::form_validation::UPLOAD);
                 c
             }
             "clearUploadedData" => match call("clear_uploaded_data") { Ok(c) => c, Err(e) => return Some(Err(e)) },
@@ -215,6 +225,7 @@ impl Reader<'_> {
                 let mode = match text_of(v, "pickerType").as_deref() { Some(t) if t.ends_with("_TIME") => "Time", Some(t) if t.ends_with("DATE_TIME") || t.ends_with("DATETIME") => "Date and Time", _ => "Date" };
                 c.params.insert("mode".into(), mode.into());
                 c.output = if output.is_empty() { "datePicked".into() } else { output.to_string() };
+                self.keep_for_rule(&mut c, crate::form_validation::DATE);
                 c
             }
             // Expand Image: the image of the widget it is on (FlutterFlow's names none: the tapped one).

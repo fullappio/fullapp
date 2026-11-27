@@ -246,11 +246,16 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let collection_ref = if parent.is_empty() { format!("{class}.collection") } else { format!("{}.collection({})", reference_dart(parent, p), dart_str(&col.name)) };
             let id = c.get("document_id").trim();
             let id = if id.is_empty() { String::new() } else { crate::custom::value_dart(id, &param("id", "String", false), p) };
-            let mut v = vec![format!("var {reference} = {collection_ref}.doc({id});"), format!("await {reference}.set({data});")];
-            if has_out {
-                v.push(format!("final {out} = {class}.getDocumentFromData({data}, {reference});"));
+            // Without an output the document is only written: no reference named after the catalogue's output (two
+            // such actions in a flow declared `createdDocumentReference` twice: DBwtGJ3AJc4vh0csGewE's Kanban).
+            if !has_out {
+                return Some(vec![format!("await {collection_ref}.doc({id}).set({data});")]);
             }
-            v
+            vec![
+                format!("var {reference} = {collection_ref}.doc({id});"),
+                format!("await {reference}.set({data});"),
+                format!("final {out} = {class}.getDocumentFromData({data}, {reference});"),
+            ]
         }
         "update_document" => {
             if !firebase(p) || c.get("document").trim().is_empty() {
@@ -539,7 +544,13 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             } else {
                 format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&get(p, "supabase.bucket", "")))
             };
-            let keep = if block { format!(" {uploaded_file_urls}['{out}'] = {out};", uploaded_file_urls = g.names.uploaded_file_urls) } else { format!(" safeSetState(() => {uploaded_file_urls}['{out}'] = {out});", uploaded_file_urls = g.names.uploaded_file_urls) };
+            // The file, kept for a Form's rule too (crate::form_validation::KEEP: `_values['<widget>']`, read by Validate Form).
+            let rule = c.get(crate::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !block);
+            let keep = match rule {
+                _ if block => format!(" {uploaded_file_urls}['{out}'] = {out};", uploaded_file_urls = g.names.uploaded_file_urls),
+                Some(id) => format!(" safeSetState(() {{ {uploaded_file_urls}['{out}'] = {out}; _values['{id}'] = {out}; }});", uploaded_file_urls = g.names.uploaded_file_urls),
+                None => format!(" safeSetState(() => {uploaded_file_urls}['{out}'] = {out});", uploaded_file_urls = g.names.uploaded_file_urls),
+            };
             vec![
                 format!("String {out} = '';"),
                 "{".into(),

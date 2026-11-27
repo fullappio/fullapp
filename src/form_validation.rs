@@ -4,9 +4,12 @@
 //! keeps them (spec "validations", a JSON list of `model::FieldValidation`), and read by:
 //! - the import (`read`, from the Form's `validations[]`, its fields by their keys);
 //! - the panel (`panel`: Form Validation › each field of the form, its rules);
-//! - the export: a TextField's and a PinCode's `validator:` (`validator_code`), a DropDown's check in Validate Form
-//!   (`choice_checks`), as FlutterFlow's code checks them;
-//! - the preview's Validate Form (`check`): the first rule a field breaks, its message under it.
+//! - the export: a TextField's and a PinCode's `validator:` (`validator_code`), then in Validate Form the choices
+//!   (`choice_checks`): a DropDown's, a date picked by a widget's Date/Time Picker, a file uploaded by its Upload Media
+//!   (kept by the action in the page's values, its `keep` setting), the first one missing running its actions
+//!   (FlutterFlow's `onValidationError.actionOnError`), as FlutterFlow's code checks them;
+//! - the preview's Validate Form (`check`, `missing`): the first rule a field breaks, its message under it; the first
+//!   choice missing, its actions.
 
 use crate::model::{FieldValidation, Kind, Node, Project, WidgetProps};
 use serde_json::Value;
@@ -14,6 +17,15 @@ use std::collections::HashMap;
 
 /// The Form's spec key holding its rules.
 pub const KEY: &str = "validations";
+
+/// A rule's `check` (`FieldValidation::check`): a date its widget's Date/Time Picker chose (FlutterFlow's `datePicker`
+/// rule), a file its widget's Upload Media uploaded (`uploadData`).
+pub const DATE: &str = "date";
+pub const UPLOAD: &str = "upload";
+
+/// The setting of a Date/Time Picker or an Upload Media naming the widget whose rule checks its result: the action
+/// keeps it in the page's values under that widget (`_values['<id>']`).
+pub const KEEP: &str = "keep";
 
 /// FlutterFlow's regular expressions (`kTextValidatorEmailRegex`, `…UsernameRegex`, `…WebsiteRegex`).
 pub const EMAIL: &str = r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$";
@@ -52,8 +64,10 @@ pub fn read(form: &Value, keys: &HashMap<String, u64>) -> Vec<FieldValidation> {
     let mut out = vec![];
     for v in list {
         if v.get("componentNodePath").is_some() { continue; }
-        let Some(field) = text_of(v, "nodeKeyRef.key").and_then(|k| keys.get(&k).copied()) else { continue };
+        // The field by its key (an older rule names it by `legacyNodeKey`).
+        let Some(field) = text_of(v, "nodeKeyRef.key").or_else(|| text_of(v, "legacyNodeKey")).and_then(|k| keys.get(&k).copied()) else { continue };
         let mut r = FieldValidation { field, required: flag(v, "isRequired").unwrap_or(false), ..Default::default() };
+        if v.get("datePicker").is_some() { r.check = DATE.into(); } else if v.get("uploadData").is_some() { r.check = UPLOAD.into(); }
         if let Some(t) = v.get("text") {
             r.required_message = message(t.get("isRequiredFailMsg"));
             r.min_chars = num(t, "minimumCharacters").filter(|n| *n > 0.0).map(|n| n as u32);
@@ -71,6 +85,16 @@ pub fn read(form: &Value, keys: &HashMap<String, u64>) -> Vec<FieldValidation> {
         out.push(r);
     }
     out
+}
+
+/// The field a rule of the archive names (its key), and the actions it runs when it fails
+/// (`<kind>.onValidationError.actionOnError` with `performActionOnError`), for `crate::ff_import_actions`.
+pub fn error_action(v: &Value) -> Option<(String, &Value)> {
+    use crate::ff_import::{flag, text_of};
+    let key = text_of(v, "nodeKeyRef.key").or_else(|| text_of(v, "legacyNodeKey"))?;
+    let on_error = ["dropDown", "datePicker", "uploadData", "text", "pinCode"].iter().find_map(|k| v.get(*k)?.get("onValidationError"))?;
+    if flag(on_error, "performActionOnError") != Some(true) { return None; }
+    Some((key, on_error.get("actionOnError")?))
 }
 
 /// The rule a project's Forms give a field, if any.
@@ -136,13 +160,68 @@ pub fn validator_code(r: &FieldValidation) -> Option<String> {
     Some(format!("(val) {{ {} }}", body.join(" ")))
 }
 
-/// The checks Validate Form adds for a Form's DropDowns that must have a choice (FlutterFlow checks their value after
-/// the fields' validators): `_values['<id>'] != null`.
-pub fn choice_checks(project: &Project, form: u64) -> Vec<String> {
+/// A choice Validate Form checks after the fields' validators (`choice_checks`): its rule, the Dart that holds when
+/// the choice is made and when it's missing.
+pub struct ChoiceCheck {
+    pub rule: FieldValidation,
+    pub passes: String,
+    pub fails: String,
+}
+
+/// Whether an action of the project keeps its result for the rule of `field` (a Date/Time Picker's or an Upload
+/// Media's `keep`, `KEEP`) and, for an upload, is exported (the upload is written only with a storage).
+fn kept(project: &Project, field: u64, kind: &str) -> bool {
+    let mut found = false;
+    let field = field.to_string();
+    let mut visit = |list: &[crate::model::Action]| crate::actions::walk(list, &mut |a| {
+        if let crate::model::Action::Do(c) = a { if c.kind == kind && c.get(KEEP) == field { found = true; } }
+    });
+    for page in &project.pages {
+        page.walk_all(&mut |n| for f in &n.flows { visit(&f.actions); });
+        visit(&page.on_load);
+    }
+    for c in &project.components { c.root.walk(&mut |n| for f in &n.flows { visit(&f.actions); }); }
+    found && (kind != "upload_save_media" || crate::action_exports::uploads_exported(project))
+}
+
+/// The choices Validate Form checks for a Form's required rules, in their order, after the fields' validators, as
+/// FlutterFlow's code does: a DropDown's (`_values['<id>'] != null`; several choices: the list not empty), a date
+/// picked or a file uploaded by the rule's widget (kept in `_values['<id>']` by the action, `KEEP`; nothing to check
+/// when no action keeps it).
+pub fn choice_checks(project: &Project, form: u64) -> Vec<ChoiceCheck> {
     let Some(f) = crate::app::find_node(project, form) else { return vec![] };
-    rules(&f.props).iter().filter(|r| r.required)
-        .filter(|r| f.find(r.field).is_some_and(|n| n.kind == Kind::DropDown))
-        .map(|r| format!("_values['{}'] != null", r.field)).collect()
+    rules(&f.props).into_iter().filter(|r| r.required).filter_map(|r| {
+        let id = r.field;
+        let (passes, fails) = match r.check.as_str() {
+            DATE if kept(project, id, "date_time_picker") => (format!("_values['{id}'] != null"), format!("_values['{id}'] == null")),
+            UPLOAD if kept(project, id, "upload_save_media") => (format!("(_values['{id}'] as String?)?.isNotEmpty == true"), format!("(_values['{id}'] as String?)?.isNotEmpty != true")),
+            "" => match f.find(id) {
+                Some(n) if n.kind == Kind::DropDown && crate::widget_specs::on(&n.props, Kind::DropDown, "multi") =>
+                    (format!("(_values['{id}'] as List?)?.isNotEmpty == true"), format!("(_values['{id}'] as List?)?.isNotEmpty != true")),
+                Some(n) if n.kind == Kind::DropDown => (format!("_values['{id}'] != null"), format!("_values['{id}'] == null")),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some(ChoiceCheck { rule: r, passes, fails })
+    }).collect()
+}
+
+/// The preview's check of a choice rule (`choice_checks`): whether it is missing; None for a rule that checks no
+/// choice (a text's), or a date or a file no action keeps.
+pub fn missing(project: &Project, form: &Node, r: &FieldValidation, rt: &crate::render::Runtime) -> Option<bool> {
+    if !r.required { return None; }
+    let empty = || rt.vals.get(&r.field).is_none_or(|v| v.text.trim().is_empty());
+    match r.check.as_str() {
+        DATE => kept(project, r.field, "date_time_picker").then(empty),
+        UPLOAD => kept(project, r.field, "upload_save_media").then(empty),
+        "" => {
+            let n = form.find(r.field).filter(|n| n.kind == Kind::DropDown)?;
+            // A DropDown with no choice (nor initial option).
+            Some(n.props.form().initial_option.is_empty() && rt.vals.get(&n.id).is_none_or(|v| v.sel.is_none() && v.multi.is_empty()))
+        }
+        _ => None,
+    }
 }
 
 /// The preview's check of a field's text by its rule: the message of the first rule it breaks.
@@ -197,7 +276,7 @@ pub fn panel(ui: &mut egui::Ui, s: &mut crate::widgets::strip::Strip, p: &mut Wi
         s.ink += 30.0;
         label_at(ui, s.x, s.ink, "Required", MUTED);
         switch(ui, egui::Id::new(("form-rule-required", node, id)), s.x + s.w, s.ink + 5.0, &mut r.required);
-        if r.required && kind != Kind::DropDown {
+        if r.required && matches!(kind, Kind::TextField | Kind::PinCode) {
             s.ink += 36.0;
             text_row(ui, s, s.x, s.w, "Error Message", (id, "required"), &mut r.required_message, "Field is required");
             s.ink += 30.0;
@@ -246,6 +325,12 @@ pub fn panel(ui: &mut egui::Ui, s: &mut crate::widgets::strip::Strip, p: &mut Wi
                 text_row(ui, s, s.x, s.w, "Invalid Text Error Message", (id, "invalid"), &mut r.invalid_message, "Invalid text");
                 s.ink += 30.0;
             }
+        }
+        // The actions it runs when it fails (On Validation Error, read from a template).
+        if !r.on_error.is_empty() {
+            s.ink += 36.0;
+            let n = r.on_error.len();
+            label_at(ui, s.x, s.ink, &format!("On Validation Error: {n} action{}", if n == 1 { "" } else { "s" }), MUTED);
         }
         let unset = !r.required && r.min_chars.is_none() && r.max_chars.is_none() && r.rule.is_empty();
         match at {
@@ -310,5 +395,69 @@ mod tests {
         assert_eq!(rule_of(&back, field_id).and_then(|r| r.max_chars), Some(10));
         let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
         assert!(code.contains("validator: (val) { if (val == null || val.isEmpty) { return 'Field is required'; } if (val.length > 10) { return 'Maximum 10 characters allowed, currently ${val.length}.'; } return null; }"), "{code}");
+    }
+
+    /// A date or an upload rule is read with its field (by `legacyNodeKey` too) and what it checks; the actions it runs
+    /// on an error are found when FlutterFlow runs them.
+    #[test]
+    fn date_and_upload_rules_and_their_actions_are_read() {
+        let form: Value = serde_json::from_str(r#"{"validations": [
+            {"legacyNodeKey": "Image_a", "isRequired": true, "uploadData": {"onValidationError": {"performActionOnError": true, "actionOnError": {"snackBar": {}}}}},
+            {"isRequired": true, "datePicker": {"onValidationError": {}}, "nodeKeyRef": {"key": "Container_d"}}]}"#).unwrap();
+        let keys: HashMap<String, u64> = [("Image_a".to_string(), 1), ("Container_d".to_string(), 2)].into_iter().collect();
+        let got = read(&form, &keys);
+        assert_eq!(got.iter().map(|r| (r.field, r.check.as_str())).collect::<Vec<_>>(), vec![(1, UPLOAD), (2, DATE)]);
+        let list = form["validations"].as_array().unwrap();
+        assert_eq!(error_action(&list[0]).map(|(k, v)| (k, v.get("snackBar").is_some())), Some(("Image_a".to_string(), true)));
+        assert!(error_action(&list[1]).is_none());
+    }
+
+    /// Validate Form is false while the rule's date isn't picked (kept by the Date/Time Picker under its widget) or the
+    /// DropDown has no choice, whose On Validation Error actions run first — exported and in the preview.
+    #[test]
+    fn a_date_and_a_choice_are_checked_and_their_actions_run() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Choices");
+        let mut form = Node::new(Kind::Form);
+        let mut button = Node::new(Kind::Button);
+        let drop = Node::new(Kind::DropDown);
+        let (b, d, f) = (button.id, drop.id, form.id);
+        let mut pick = crate::actions::new_call(crate::actions::def("date_time_picker").unwrap());
+        pick.params.insert(KEEP.into(), b.to_string());
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(pick)] });
+        form.children.push(button);
+        form.children.push(drop);
+        set_rules(&mut form.props, &[
+            FieldValidation { field: b, required: true, check: DATE.into(), ..Default::default() },
+            FieldValidation { field: d, required: true, on_error: vec![Action::ShowSnackBar { message: "Pick a size".into(), millis: 4000 }], ..Default::default() },
+        ]);
+        let mut submit = Node::new(Kind::Button);
+        let mut validate = crate::actions::new_call(crate::actions::def("validate_form").unwrap());
+        validate.params.insert("widget".into(), f.to_string());
+        submit.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(validate)] });
+        p.pages[0].root.children.push(form);
+        p.pages[0].root.children.push(submit);
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for expected in [
+            format!("if (datePicked != null) {{ safeSetState(() => _values['{b}'] = datePicked); }}"),
+            format!("final formValidFields = _formKeys['{f}']?.currentState?.validate() ?? false;"),
+            format!("if (formValidFields && _values['{b}'] != null && _values['{d}'] == null) {{"),
+            "Text('Pick a size')".to_string(),
+            format!("final formValid = formValidFields && _values['{b}'] != null && _values['{d}'] != null;"),
+        ] {
+            assert!(code.contains(&expected), "{expected}\n{code}");
+        }
+        let form = p.pages[0].root.find(f).unwrap();
+        let rules = rules(&form.props);
+        let mut rt = crate::render::Runtime::default();
+        assert_eq!(missing(&p, form, &rules[0], &rt), Some(true));
+        rt.vals.entry(b).or_default().text = "2026-01-01T09:00:00".into();
+        assert_eq!((missing(&p, form, &rules[0], &rt), missing(&p, form, &rules[1], &rt)), (Some(false), Some(true)));
+        rt.vals.entry(d).or_default().sel = Some(0);
+        assert_eq!(missing(&p, form, &rules[1], &rt), Some(false));
+        // Without an action keeping it, a date rule checks nothing.
+        let mut alone = p.clone();
+        alone.pages[0].root.find_mut(b).unwrap().flows.clear();
+        assert_eq!(missing(&alone, alone.pages[0].root.find(f).unwrap(), &rules[0], &rt), None);
     }
 }

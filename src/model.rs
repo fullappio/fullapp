@@ -530,7 +530,8 @@ pub use props::WidgetProps;
 /// One field's rules in a Form (FlutterFlow's `Form.validations[]`: Form Validation › each field of the form), kept
 /// on the Form (spec "validations", `crate::form_validation`): the field, Required and its message, the minimum and
 /// maximum number of characters and their messages, a rule (Email, Username, Website, Custom with its regular
-/// expression) and its message; a DropDown's or a PinCode's « nothing chosen » message.
+/// expression) and its message; a DropDown's or a PinCode's « nothing chosen » message; a date or a file that must be
+/// chosen, and the actions run when a choice is missing.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FieldValidation {
@@ -558,6 +559,15 @@ pub struct FieldValidation {
     /// A DropDown's « Please choose an option » (FlutterFlow's `selectedOptionFailMsg`).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub option_message: String,
+    /// What the rule checks when it isn't a field's value (FlutterFlow's `datePicker` and `uploadData` rules):
+    /// "date" (a date its widget's Date/Time Picker chose), "upload" (a file its widget's Upload Media uploaded); ""
+    /// for a field's value (crate::form_validation::DATE, UPLOAD).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub check: String,
+    /// The actions run when the rule fails, before Validate Form gives false (FlutterFlow's
+    /// `onValidationError.actionOnError`: a snack bar, a custom action…): a DropDown's, a date's, an upload's.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub on_error: Vec<Action>,
 }
 
 /// Settings of the captured form and display widgets (right/checkbox, switch, slider, divider,

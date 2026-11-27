@@ -13,6 +13,29 @@ String get currentUserEmail => FirebaseAuth.instance.currentUser?.email ?? '';
 DocumentReference? get currentUserReference => currentUserUid.isEmpty
     ? null
     : FirebaseFirestore.instance.collection('users').doc(currentUserUid);
+String get currentUserDisplayName => FirebaseAuth.instance.currentUser?.displayName ?? '';
+String get currentUserPhoto => FirebaseAuth.instance.currentUser?.photoURL ?? '';
+String get currentUserPhoneNumber => FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
+bool get currentUserEmailVerified => FirebaseAuth.instance.currentUser?.emailVerified ?? false;
+Future<String> get currentJwtToken async => await FirebaseAuth.instance.currentUser?.getIdToken() ?? '';
+
+/// The signed-in user's document of the users collection (the original's currentUserDocument), kept up to date once
+/// it is first read.
+Map<String, dynamic>? _currentUserDocument;
+bool _watchingUserDocument = false;
+StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocumentSubscription;
+Map<String, dynamic>? get currentUserDocument {
+  if (!_watchingUserDocument) {
+    _watchingUserDocument = true;
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      _userDocumentSubscription?.cancel();
+      _currentUserDocument = null;
+      if (user == null) return;
+      _userDocumentSubscription = FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots().listen((s) => _currentUserDocument = s.data());
+    });
+  }
+  return _currentUserDocument;
+}
 
 class FirebaseAuthManager {
   String? _phoneVerificationId;
@@ -86,6 +109,8 @@ class FirebaseAuthManager {
       _error(context, e);
     }
   }
+
+  Future sendEmailVerification() async => FirebaseAuth.instance.currentUser?.sendEmailVerification();
 
   Future updatePassword({required String newPassword, required BuildContext context}) async {
     try {

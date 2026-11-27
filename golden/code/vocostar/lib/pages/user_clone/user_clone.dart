@@ -127,7 +127,7 @@ class _UserCloneState extends State<UserClone> {
               audioPath = (() { final dynamic computed = audioPath; return computed; })();
               safeSetState(() {});
             },
-            onAudioAutoStop: null,
+            onAudioAutoStop: (_) async {},
             onAudioError: (audioError) async {
               logFirebaseEvent('CustomWidget_CALLBACK_1');
               logFirebaseEvent('CustomWidget_update_page_state');

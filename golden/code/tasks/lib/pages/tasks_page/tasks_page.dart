@@ -5,6 +5,7 @@ import '/custom_code/actions/index.dart' as actions;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_drop_down.dart';
 
 class TasksPage extends StatefulWidget {
   const TasksPage({super.key});
@@ -158,27 +159,22 @@ class _TasksPageState extends State<TasksPage> {
   }
 
   Widget _buildDropDown(BuildContext context) {
-    return SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
-                    hint: Text('Please select...', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
-                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                    elevation: 2,
-                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                    items: const [
-                      DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
-                      DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
-                      DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
-                    ],
+    return FullDropDown<String>(
+                    options: const ['Option 1', 'Option 2', 'Option 3'],
                     onChanged: (val) async {
     safeSetState(() { _values['1641'] = val; });
     },
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: context.appColors.secondaryBackground,
-                      contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 1.0), borderRadius: BorderRadius.circular(8.0)),
-                    ),
-                  ));
+                    width: 200.0,
+                    hintText: 'Please select...',
+                    fillColor: context.appColors.secondaryBackground,
+                    borderColor: context.appColors.alternate,
+                    borderRadius: 8.0,
+                    elevation: 2.0,
+                    borderWidth: 0.0,
+                    margin: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                    textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  );
   }
 
   Widget _buildTextField(BuildContext context) {

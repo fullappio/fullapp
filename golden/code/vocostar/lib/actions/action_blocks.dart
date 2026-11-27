@@ -49,9 +49,6 @@ Future getAppOnBording(BuildContext context, {dynamic data}) async {
   appState.appReponse = (() { final dynamic vCurrentLanguageCode = AppLocalizations.of(context)!.localeName; final dynamic computed = functions.appCategories((appReponse as dynamic).jsonBody, vCurrentLanguageCode); return computed; })();
 }
 
-Future test(BuildContext context, {dynamic data}) async {
-}
-
 /// The callback callbackAction given to the custom action wsSubscribe.
 Future wsSubscribeCallbackAction(BuildContext context, {dynamic data}) async {
   AppEventService.instance.triggerAppEvent(GetUserMedia(timestamp: DateTime.now(), waitForCompletion: false,), context: context,);

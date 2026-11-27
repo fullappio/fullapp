@@ -223,6 +223,10 @@ pub fn media_to_firebase(p: &Project) -> bool {
     // The local Firebase's Storage takes uploads with or without a signed-in user (crate::local_backend).
     (firebase_auth(p) || crate::local_backend::firebase(p)) && firebase(p)
 }
+/// Whether Upload/Save Media is exported: it needs a storage (Firebase's or Supabase's).
+pub fn uploads_exported(p: &Project) -> bool {
+    media_to_firebase(p) || supabase(p)
+}
 /// Whether the SQLite helpers are needed by an action.
 pub fn uses_sqlite(p: &Project) -> bool {
     !get(p, "sqlite.database", "").trim().is_empty() && uses(p, &["sqlite_query"])

@@ -202,7 +202,10 @@ impl<'a> Gen<'a> {
             let name = &n.props.visible_if;
             let page = self.page.and_then(|id| self.project.page(id));
             let page_param = page.and_then(|p| p.params.iter().find(|v| v.name == *name));
-            let declared = self.project.app_state.iter().chain(&self.project.constants).any(|v| v.name == *name)
+            // Only a bare name can name nothing: a custom function's call (`fn:{…}`, Medica's sameValue) or a field
+            // (`a.b`) is written as such.
+            let bare = name.chars().all(|c| c.is_alphanumeric() || c == '_');
+            let declared = !bare || self.project.app_state.iter().chain(&self.project.constants).any(|v| v.name == *name)
                 || page.is_some_and(|p| p.state.iter().any(|v| v.name == *name))
                 || self.project.components.iter().find(|c| c.root.find(n.id).is_some()).is_some_and(|c| c.root.inspector.component_state.iter().any(|v| v.name == *name));
             conditions.push(match (parameter, page_param) {

@@ -19,9 +19,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     code: |g, n, _| super::Code::Call(code(g, n)),
     rows: ROWS,
     title: None,
-    packages: &[],
+    packages: &["dropdown_button2"],
     stored: &[],
-    description: "A dropdown menu of options, exported as Flutter's DropdownButtonFormField (DropdownMenu when searchable; «drop_down» for several choices) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
+    description: "A dropdown menu of options, exported as FlutterFlow's dropdown («drop_down», on the dropdown_button2 package: the menu under the field with Fix Position, its height limit and offset, search, multi select) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -500,9 +500,11 @@ pub fn palette_defaults(n: &mut Node) {
     p.spec.insert("fix_position".into(), "true".into());
 }
 
-/// The dropdown's code: Flutter's widgets (`standard_code`), else `FullDropDown` (`full_code`).
+/// The dropdown's code: `FullDropDown` (`full_code`), FlutterFlow's FlutterFlowDropDown on the `dropdown_button2`
+/// package (crate::widgets::support): its menu under the field (Fix Position), its height limit, offset, search and
+/// multi select as FlutterFlow's.
 pub fn code(g: &Gen, n: &Node) -> Call {
-    let call = standard_code(g, n).unwrap_or_else(|| full_code(g, n));
+    let call = full_code(g, n);
     // A fixed height (70-dropdown/06: 40.0) is a SizedBox around it.
     match g.dimension(&n.props, "height", n.props.height_mode, n.props.height) {
         Some(h) if n.props.height_mode == SizeMode::Fixed => Call::new("SizedBox").inline(format!("height: {h}")).child_open(call),
@@ -510,133 +512,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
 }
 
-/// The dropdown in the standard style (PLAN_CODE_PROPRE.md, lot 4e): what FullDropDown/FlutterFlowDropDown builds,
-/// written out with Flutter's widgets — `SizedBox(width)` › `DropdownButtonFormField<String>` with its
-/// `InputDecoration`, or a `DropdownMenu<String>` when it is searchable. Their own state keeps the choice, as the old
-/// widget's did; the page keeps it in its values (onChanged). Kept as FullDropDown: multi select (Flutter has no
-/// dropdown of several choices), and a hint, fill or border colour, or initial option from a variable (the old widget
-/// read a null as no hint, grey, transparent; it read the initial option once only), or option labels over options
-/// from a variable.
-fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
-    use crate::widget_specs as ws;
-    let p = &n.props;
-    let k = n.kind;
-    let bound = |key: &str| p.bindings.contains_key(key);
-    let labelled = p.spec.get("option_labels").is_some_and(|v| v == "true");
-    if ws::on(p, k, "multi") || ["hint", "fill", "border_color", "initial_option", "hides_underline"].iter().any(|key| bound(key)) || (labelled && bound("options")) { return None; }
-    let (head, body) = options::on_changed(g, n);
-    let initial = (!p.form().initial_option.trim().is_empty()).then(|| dart_str(p.form().initial_option.trim()));
-    let width = g.dimension(p, "width", p.width_mode, p.width);
-    let max_height = if bound("max_height") { Some(g.number(p, "max_height", 0.0).to_string()) } else {
-        ws::opt(p, k, "max_h").map(|v| if p.spec.get("max_h_unit").is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).height * {:.2}", v / 100.0) } else { format!("{v:.1}") })
-    };
-    let text_style = g.text_style_code(&text_props(g, p), if p.style().is_empty() { "Body Medium" } else { p.style() });
-    let overflow = p.text_overflow().map(|m| m.dart());
-    // Each option (its label when it has one), or the options of a list variable.
-    let written = written(g, p);
-    let labels: Vec<String> = if labelled { p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default() } else { vec![] };
-    let label = |i: usize, value: &str| labels.get(i).cloned().unwrap_or_else(|| value.to_string());
-    let options = crate::bindings::dart_value(g.project, p, "options");
-    let elevation = if bound("elevation") { format!("({}).round()", g.number(p, "elevation", 0.0)) } else { format!("{}", ws::num(p, k, "elevation").round() as i64) };
-    let border_width = ws::num(p, k, "border_w");
-    let (border_w, focus_w) = if bound("border_w") {
-        let w = g.number(p, "border_w", border_width).to_string();
-        (w.clone(), format!("({w}).clamp(1, 100).toDouble()"))
-    } else {
-        (format!("{border_width:.1}"), format!("{:.1}", border_width.clamp(1.0, 100.0)))
-    };
-    let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { color(p.fill()) };
-    let margin = if p.spec.contains_key("margin") { ws::pad(p, k, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
-    let border = color(p.border_color());
-    let focus = g.spec_color(p, k, "focus_border").unwrap_or_else(|| border.clone());
-    let radius = format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()));
-    let enabled_border = format!("OutlineInputBorder(borderSide: BorderSide(color: {border}, width: {border_w}), borderRadius: {radius})");
-    let focused_border = format!("OutlineInputBorder(borderSide: BorderSide(color: {focus}, width: {focus_w}), borderRadius: {radius})");
-    let icon_name = ws::text(p, k, "icon");
-    let icon = (!icon_name.is_empty()).then(|| format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))));
-    if ws::on(p, k, "search") {
-        let entries = match &options {
-            Some(list) => format!("[for (final option in {list}) DropdownMenuEntry(value: option, label: option)]"),
-            None => format!("[{}]", written.iter().enumerate().map(|(i, v)| format!("DropdownMenuEntry(value: {v}, label: {})", label(i, v))).collect::<Vec<_>>().join(", ")),
-        };
-        let mut c = Call::new("DropdownMenu<String>");
-        if let Some(w) = &width { c = c.arg("width", w.clone()); }
-        // The box FlutterFlowDropDown draws (fill, margin, border, corners), the menu's elevation and the icon.
-        let theme = format!("InputDecorationTheme(filled: true, fillColor: {fill}, contentPadding: {}, enabledBorder: {enabled_border}, focusedBorder: {focused_border})", edge(&margin));
-        return Some(c.arg_if(p.form().disabled, "enabled", || "false".into())
-            .arg("enableFilter", "true")
-            .arg("enableSearch", "true")
-            .arg("hintText", g.spec_text(p, k, "search_hint"))
-            .arg_if(initial.is_some(), "initialSelection", || initial.clone().unwrap_or_default())
-            .arg_if(max_height.is_some(), "menuHeight", || max_height.clone().unwrap_or_default())
-            .arg("textStyle", text_style)
-            .arg("inputDecorationTheme", theme)
-            .arg("menuStyle", format!("MenuStyle(elevation: WidgetStatePropertyAll(({elevation}).toDouble()))"))
-            .arg_if(icon.is_some(), "trailingIcon", || icon.clone().unwrap_or_default())
-            .arg("dropdownMenuEntries", entries)
-            .arg_callback("onSelected", head, body));
-    }
-    let item = |value: &str, label: &str| Call::new("DropdownMenuItem").one_line().arg("value", value).arg("child", match overflow {
-        Some(o) => format!("Text({label}, overflow: {o})"),
-        None => format!("Text({label})"),
-    });
-    // One item a line, or the items of a list variable.
-    let items: Result<Vec<Call>, String> = match &options {
-        Some(list) => Err(format!("[for (final option in {list}) {}]", item("option", "option").flat())),
-        None => Ok(written.iter().enumerate().map(|(i, v)| item(v, &label(i, v))).collect()),
-    };
-    // Hides Underline off (a template's « false »): FlutterFlowDropDown's own box — DecoratedBox (corners, border,
-    // fill) › Padding (margin) › the DropdownButton, its underline shown.
-    if p.spec.get("hides_underline").is_some_and(|v| v == "false") && !writes_label(p) {
-        let mut button = Call::new("DropdownButton<String>")
-            .arg("value", format!("_values['{}'] as String? ?? {}", n.id, initial.clone().unwrap_or_else(|| "null".into())))
-            .arg("hint", format!("Text({}, style: {text_style})", g.bound_text(p, "hint", p.hint())))
-            .arg("style", text_style.clone())
-            .arg("elevation", elevation.clone())
-            .arg_if(max_height.is_some(), "menuMaxHeight", || max_height.clone().unwrap_or_default())
-            .arg_if(icon.is_some(), "icon", || icon.clone().unwrap_or_default())
-            .arg("isExpanded", "true")
-            .arg("dropdownColor", fill.clone())
-            .arg("focusColor", "Colors.transparent");
-        button = match items { Ok(items) => button.arg_list("items", items), Err(items) => button.arg("items", items) };
-        button = if p.form().disabled { button.arg("onChanged", "null") } else { button.arg_callback("onChanged", head, body) };
-        let boxed = Call::new("DecoratedBox").inline(format!("decoration: BoxDecoration(borderRadius: {radius}, border: Border.all(color: {border}, width: {border_w}), color: {fill})"))
-            .child_open(Call::new("Padding").inline(format!("padding: {}", edge(&margin))).child_open(button));
-        return Some(match width {
-            Some(w) => Call::new("SizedBox").inline(format!("width: {w}")).child_open(boxed),
-            None => boxed,
-        });
-    }
-    let decoration = Call::new("InputDecoration")
-        .arg("filled", "true")
-        .arg("fillColor", fill)
-        .arg("contentPadding", edge(&margin))
-        .arg("enabledBorder", enabled_border)
-        .arg("focusedBorder", focused_border)
-        // DropDown Label Text (70-dropdown/14).
-        .arg_if(writes_label(p), "labelText", || g.spec_text(p, k, "label_text"))
-        .arg_if(writes_label(p), "labelStyle", || label_style_code(g, p));
-    let mut field = Call::new("DropdownButtonFormField<String>")
-        .arg_if(initial.is_some(), "initialValue", || initial.clone().unwrap_or_default())
-        // The hint in the options' style (70-dropdown/01: « Select... » as dark as an option).
-        .arg("hint", format!("Text({}, style: {text_style})", g.bound_text(p, "hint", p.hint())))
-        .arg("style", text_style)
-        .arg("elevation", elevation)
-        .arg_if(max_height.is_some(), "menuMaxHeight", || max_height.clone().unwrap_or_default())
-        .arg_if(icon.is_some(), "icon", || icon.clone().unwrap_or_default());
-    field = match items { Ok(items) => field.arg_list("items", items), Err(items) => field.arg("items", items) };
-    field = if p.form().disabled { field.arg("onChanged", "null") } else { field.arg_callback("onChanged", head, body) };
-    let field = field.arg_call("decoration", decoration);
-    Some(match width {
-        Some(w) => Call::new("SizedBox").inline(format!("width: {w}")).child_open(field),
-        None => field,
-    })
-}
-
 /// FullDropDown over several lines (right/strips/dropdown): the options, onChanged, width, hint, colours, border,
 /// initial option, Disable, multi select, search, max height, elevation, border width, margin, underline, position,
-/// focus colour, offset, icon, option labels and the text style. The export when Flutter has no equivalent (several
-/// choices…); the canvas reads it for every dropdown (the drawing doesn't depend on which widget is exported).
+/// focus colour, offset, icon, option labels and the text style. The export of every dropdown; the canvas reads it.
 pub fn full_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
@@ -903,6 +781,25 @@ mod tests {
         let code = full_project(vec![drop]);
         assert!(code.contains("shadows: [Shadow(") && code.contains("textOverflow: TextOverflow.ellipsis,"), "{code}");
     }
+    /// Every dropdown is FlutterFlow's (FullDropDown on dropdown_button2, as FlutterFlowDropDown): Fix Position's menu
+    /// under the field is `isOverButton: false`, its support file builds a DropdownButton2 (the package imported there
+    /// only) and the pubspec depends on the package FlutterFlow pins.
+    #[test]
+    fn the_dropdown_is_flutterflows_on_dropdown_button2() {
+        let mut p = Project::blank("Menu");
+        let mut dd = Node::new(Kind::DropDown);
+        super::palette_defaults(&mut dd);
+        p.pages[0].root.children.push(dd);
+        let files = crate::codegen::all_files(&p);
+        let file = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{path}"));
+        let page = file("lib/pages/home_page/home_page.dart");
+        assert!(page.contains("FullDropDown<String>(") && page.contains("isOverButton: false,") && !page.contains("DropdownButtonFormField"), "{page}");
+        let support = file("lib/core/widgets/full_drop_down.dart");
+        assert!(support.contains("import 'package:dropdown_button2/dropdown_button2.dart';") && support.contains("DropdownButton2<T>(") && support.contains("isOverButton: widget.isOverButton,"), "{support}");
+        assert!(files.iter().filter(|f| f.path.ends_with(".dart") && f.path != "lib/core/widgets/full_drop_down.dart").all(|f| !f.text.contains("package:dropdown_button2/")));
+        assert!(file("pubspec.yaml").contains("\n  dropdown_button2: 2.3.9\n"));
+    }
+
     /// The palette's DropDown (70-dropdown/01…08): 200 × 40, no border, the underline hidden and the position fixed;
     /// its height is written and the hint takes the options' style; it is saved and read back.
     #[test]
@@ -917,11 +814,11 @@ mod tests {
         assert!(crate::widget_specs::on(&n.props, Kind::DropDown, "hides_underline") && crate::widget_specs::on(&n.props, Kind::DropDown, "fix_position"));
         assert_eq!((n.props.height, n.props.border_width()), (40.0, 0.0));
         let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
-        assert!(code.contains("SizedBox(height: 40.0") && code.contains("hint: Text('Select...', style: context.appTextStyles.bodyMedium"), "{code}");
+        assert!(code.contains("SizedBox(height: 40.0") && code.contains("hintText: 'Select...',") && code.contains("isOverButton: false,"), "{code}");
     }
 
-    /// DropDown Label Text (70-dropdown/14): shown in the panel once Fix Position is off, saved and read back, written
-    /// into the field's decoration (FullDropDown taking it too); nothing while the menu is fixed or the label empty.
+    /// DropDown Label Text (70-dropdown/14): shown in the panel once Fix Position is off, saved and read back, given to
+    /// FullDropDown, which writes it into its field's decoration; nothing while the menu is fixed or the label empty.
     #[test]
     fn the_label_text_is_saved_and_exported_while_the_position_is_not_fixed() {
         let mut p = Project::blank("Label");
@@ -938,25 +835,19 @@ mod tests {
         let n = back.pages[0].root.find(id).unwrap();
         assert_eq!(crate::widget_specs::text(&n.props, Kind::DropDown, "label_text"), "Size");
         let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
-        assert!(code.contains("labelText: 'Size',") && code.contains("labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),"), "{code}");
+        assert!(code.contains("labelText: 'Size',") && code.contains("labelTextStyle: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),"), "{code}");
         // FullDropDown (several choices) takes the label too, and widgets.dart's FullDropDown reads it.
         let mut multi = back.clone();
         multi.pages[0].root.find_mut(id).unwrap().props.spec.insert("multi".into(), "true".into());
         let code = crate::codegen::widgets_page_file(&multi, &multi.pages[0]).text;
         assert!(code.contains("labelText: 'Size',") && code.contains("labelTextStyle: context.appTextStyles.labelMedium"), "{code}");
         let widgets = crate::codegen::widgets_file(&multi).text;
-        assert!(widgets.contains("this.labelText, this.labelTextStyle});") && widgets.contains("labelText: widget.labelText,"), "{widgets}");
+        assert!(widgets.contains("this.labelText, this.labelTextStyle});") && widgets.contains("labelText: widget.labelText == null") && widgets.contains("labelStyle: widget.labelTextStyle,"), "{widgets}");
         assert!(!crate::codegen::widgets_file(&Project::blank("None")).text.contains("labelTextStyle"));
     }
 
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FullDropDown as widgets.dart builds it,
-/// `SizedBox(width)` › DropdownButtonFormField › its InputDecorator (`_decoration`: filled, `contentPadding: margin`,
-/// the outline border) with the button's suffix icon (`Padding(end: 12)` › the icon, at least 24 + 12 wide and 24
-/// high, drawn by `paint`) and, as its input, the dense button (dropdown.dart: `SizedBox(height: max(font size ×
-/// height, icon size, 24))` › `Row(min)` › the picked option or the hint, `DefaultTextStyle` of the text style, the
-/// hint in `hintColor`). A hint makes the field non-empty (`isEmpty` false): no decoration hint.
 /// The options as written (`options::written`); with Add Option Labels the values are keys, written as they are (the
 /// labels are the translated texts: VocoStar's « fr » for « French »).
 fn written(g: &Gen, p: &crate::model::WidgetProps) -> Vec<String> {
@@ -966,17 +857,31 @@ fn written(g: &Gen, p: &crate::model::WidgetProps) -> Vec<String> {
     options::written(g, p)
 }
 
+/// `code()` lowered (conception § 3.5, step 6): FullDropDown as its support file builds it, FlutterFlow's
+/// FlutterFlowDropDown — `SizedBox(width)` › `DecoratedBox` (corners, `Border.all`, fill), then:
+/// - on `dropdown_button2` (multi select, search, Fix Position or a Max Height): the button's padding (the margin) ›
+///   `Row(spaceBetween)` › `Expanded` › the shown item (`SizedBox(height: 48)` › `Align(centerStart)` › the picked
+///   option or the hint) and the icon, the package's underline under it (`Positioned(bottom: 8)`, 1 px, #BDBDBD)
+///   unless Hides Underline;
+/// - else `Padding(margin)` › DropdownButtonFormField: its InputDecorator (the underline, or none with Hides
+///   Underline; the label) with the button's suffix icon (`Padding(end: 12)` › the icon, at least 24 + 12 wide and 24
+///   high) and, as its input, the dense button (`SizedBox(height: max(font size × height, icon size, 24))` ›
+///   `Row(min)` › the picked option or the hint, in the options' style).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::forms::{self as f, Dart, Field, FieldBorder};
     use crate::layout::geom::{Alignment, Constraints, Edges, Size};
-    use crate::layout::prim::{StackFit, StackSpec};
-    use crate::layout::tree::BorderSide;
+    use crate::layout::prim::{FlexSpec, MainAxisAlignment, MainAxisSize, StackFit, StackSpec};
+    use crate::layout::tree::{Border, BorderSide, Decoration, Positioned};
     let d = Dart::parse(&full_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let _project = cx.project;
     let options = d.get("options").and_then(|v| f::dart_texts(cx, v)).unwrap_or_else(|| n.props.options().clone());
     // Add Option Labels: each option shows its label (VocoStar's languages: « French » for « fr »).
     let labels = d.get("optionLabels").and_then(|v| f::dart_texts(cx, v)).unwrap_or_default();
+    let label_of = |i: usize| labels.get(i).filter(|l| !l.is_empty()).or(options.get(i)).cloned();
+    let on = |key: &str| d.get(key).is_some_and(|v| v.trim() == "true");
+    let multi = on("multiSelect");
+    // FlutterFlowDropDown's `_useDropdown2()`.
+    let dropdown2 = multi || on("searchable") || d.get("isOverButton").is_some_and(|v| v.trim() == "false") || d.get("maxHeight").is_some();
     let picked = f::rt_val(cx, n).and_then(|v| v.sel).or_else(|| {
         let initial = d.get("initialOption").and_then(|v| f::dart_shown(cx, v))?;
         options.iter().position(|o| *o == initial)
@@ -990,46 +895,74 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let line = span.font_size * cx.media.text_scale;
     let icon = d.call("icon");
     let icon_size = icon.as_ref().and_then(|i| i.num("size")).unwrap_or(24.0);
-    let button_h = line.max(icon_size).max(24.0);
-    let shown = match (picked, &hint) {
-        (Some(i), _) => labels.get(i).filter(|l| !l.is_empty()).or(options.get(i)).cloned(),
-        // The hint in the options' style (70-dropdown/01: as dark as an option).
-        (None, Some(h)) => Some(h.clone()),
-        (None, None) => None,
-    };
+    // The options picked (several with multi select, shown joined by commas), else the hint.
+    let chosen = if multi {
+        let all: Vec<String> = f::rt_val(cx, n).map(|v| v.multi.iter().filter_map(|i| label_of(*i)).collect()).unwrap_or_default();
+        (!all.is_empty()).then(|| all.join(", "))
+    } else { picked.and_then(label_of) };
+    let shown = chosen.or(hint);
     let kids: Vec<_> = shown.map(|t| {
         span.text = t;
-        f::text(cx, span.clone(), crate::layout::text::TextAlign::Start, None, true, crate::layout::prim::TextOverflow::Clip)
+        f::text(cx, span.clone(), crate::layout::text::TextAlign::Start, dropdown2.then_some(1), true, crate::layout::prim::TextOverflow::Clip)
     }).into_iter().collect();
-    let indexed = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::new(-1.0, 0.0), fit: StackFit::Loose, clip: false }, &kids);
-    let row = f::row_min(cx, &[indexed]);
-    let input = compose::sized_box(&mut cx.tree, None, Some(button_h), Some(row));
-    // The suffix icon in its constraints (min 24 + 12 wide, 24 high).
-    let glyph = f::painted_leaf(cx, n, Size::new(icon_size, icon_size), 0, "Icon");
-    let padded = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 12.0, 0.0), Some(glyph));
-    let suffix = compose::constrained_box(&mut cx.tree, Constraints::new(icon_size + 12.0, f64::INFINITY, icon_size, f64::INFINITY), Some(padded));
     let border_color = d.get("borderColor").and_then(|c| crate::layout::style::dart_color(cx, c)).unwrap_or(0xFF9E_9E9E);
-    // DropDown Label Text: the label floats over the outline once an option or the hint shows.
-    let label = d.get("labelText").and_then(|v| f::dart_shown(cx, v)).filter(|t| !t.is_empty())
-        .map(|t| crate::layout::style::dart_span(cx, d.get("labelTextStyle").unwrap_or(""), t, crate::layout::style::BODY_MEDIUM));
-    let decorator = f::input_decorator(cx, Field {
-        input: Some(input),
-        label,
-        hint: None,
-        prefix_icon: None,
-        suffix_icon: Some(suffix),
-        content_padding: d.get("margin").and_then(f::dart_edges),
-        dense: false,
-        filled: true,
-        fill: d.get("fillColor").and_then(|c| crate::layout::style::dart_color(cx, c)),
-        border: FieldBorder::Outline(BorderSide::solid(d.num("borderWidth").unwrap_or(2.0), border_color), [d.num("borderRadius").unwrap_or(8.0); 4], 4.0),
-        is_empty: false,
-        error: None,
-        density_dy: 0.0,
-    });
+    let margin = d.get("margin").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
+    let hides_underline = on("hidesUnderline");
+    let glyph = f::painted_leaf(cx, n, Size::new(icon_size, icon_size), 0, "Icon");
+    let content = if dropdown2 {
+        // The shown item: SizedBox(height: menuItemStyleData.height) › Align(centerStart) › its text.
+        let item = kids.first().map(|t| compose::align(&mut cx.tree, Alignment::new(-1.0, 0.0), Some(*t)));
+        let item = compose::sized_box(&mut cx.tree, None, Some(48.0), item);
+        let indexed = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::new(-1.0, 0.0), fit: StackFit::Loose, clip: false }, &[item]);
+        let expanded = compose::expanded(&mut cx.tree, 1, indexed);
+        let row = compose::flex(&mut cx.tree, FlexSpec { main_axis_size: MainAxisSize::Min, main_axis_alignment: MainAxisAlignment::SpaceBetween, ..FlexSpec::default() }, &[expanded, glyph]);
+        let button = compose::padding(&mut cx.tree, margin, Some(row));
+        if hides_underline { button } else {
+            let underline = compose::colored_box(&mut cx.tree, 0xFFBD_BDBD, None);
+            let underline = compose::sized_box(&mut cx.tree, None, Some(1.0), Some(underline));
+            let underline = compose::positioned(&mut cx.tree, Positioned { left: Some(0.0), right: Some(0.0), bottom: Some(8.0), ..Positioned::default() }, underline);
+            compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::new(-1.0, -1.0), fit: StackFit::Loose, clip: false }, &[button, underline])
+        }
+    } else {
+        let button_h = line.max(icon_size).max(24.0);
+        let indexed = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::new(-1.0, 0.0), fit: StackFit::Loose, clip: false }, &kids);
+        let row = f::row_min(cx, &[indexed]);
+        let input = compose::sized_box(&mut cx.tree, None, Some(button_h), Some(row));
+        // The suffix icon in its constraints (min 24 + 12 wide, 24 high).
+        let padded = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 12.0, 0.0), Some(glyph));
+        let suffix = compose::constrained_box(&mut cx.tree, Constraints::new(icon_size + 12.0, f64::INFINITY, icon_size, f64::INFINITY), Some(padded));
+        // DropDown Label Text: the label floats over the field once an option or the hint shows.
+        let label = d.get("labelText").and_then(|v| f::dart_shown(cx, v)).filter(|t| !t.is_empty())
+            .map(|t| crate::layout::style::dart_span(cx, d.get("labelTextStyle").unwrap_or(""), t, crate::layout::style::BODY_MEDIUM));
+        // `UnderlineInputBorder()` in Material 3's enabled colour (onSurfaceVariant), or `InputBorder.none`.
+        let border = if hides_underline { FieldBorder::None } else { FieldBorder::Underline(BorderSide::solid(1.0, 0xFF49_454F), None) };
+        let decorator = f::input_decorator(cx, Field {
+            input: Some(input),
+            label,
+            hint: None,
+            prefix_icon: None,
+            suffix_icon: Some(suffix),
+            content_padding: None,
+            dense: false,
+            filled: false,
+            fill: None,
+            border,
+            is_empty: false,
+            error: None,
+            density_dy: 0.0,
+        });
+        compose::padding(&mut cx.tree, margin, Some(decorator))
+    };
+    let decoration = Decoration {
+        color: d.get("fillColor").and_then(|c| crate::layout::style::dart_color(cx, c)),
+        border: Some(Border::all(d.num("borderWidth").unwrap_or(2.0), border_color)),
+        border_radius: Some([d.num("borderRadius").unwrap_or(8.0); 4]),
+        ..Decoration::default()
+    };
+    let boxed = compose::decorated_box(&mut cx.tree, decoration, Some(content));
     let w = d.get("width").and_then(|v| f::dart_len(cx, v));
     let h = (n.props.height_mode == SizeMode::Fixed).then_some(n.props.height as f64);
-    compose::sized_box(&mut cx.tree, w, h, Some(decorator))
+    compose::sized_box(&mut cx.tree, w, h, Some(boxed))
 }
 
 /// The DropDown's icon in its box (its name, colour and size from the property sheet, right/strips/dropdown).

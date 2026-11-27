@@ -250,8 +250,10 @@ final Map<String, String> _googleFontsFamilies = {for (final name in GoogleFonts
 /// Google font of another weight, style or family loaded through google_fonts (a Google font holds one weight and
 /// style: `copyWith(fontWeight: FontWeight.w600)` alone would keep drawing the regular one).
 extension TextStyleHelper on TextStyle {
-  TextStyle override({Color? color, String? fontFamily, double? fontSize, FontWeight? fontWeight, FontStyle? fontStyle, TextDecoration? decoration, double? letterSpacing, double? lineHeight, List<Shadow>? shadows, bool useGoogleFonts = true}) {
-    final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);
+  TextStyle override({TextStyle? font, Color? color, String? fontFamily, double? fontSize, FontWeight? fontWeight, FontStyle? fontStyle, TextDecoration? decoration, double? letterSpacing, double? lineHeight, List<Shadow>? shadows, String? package, bool useGoogleFonts = true}) {
+    // A font given as a style (`font: GoogleFonts.inter(…)`): that style with these values.
+    if (font != null) return font.copyWith(color: color ?? this.color, fontSize: fontSize ?? this.fontSize, fontWeight: fontWeight ?? this.fontWeight, fontStyle: fontStyle ?? this.fontStyle, decoration: decoration ?? this.decoration, letterSpacing: letterSpacing ?? this.letterSpacing, height: lineHeight ?? height, shadows: shadows ?? this.shadows);
+    final style = copyWith(color: color, fontFamily: fontFamily, package: package, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);
     // A Google font holds one weight and style ('Inter_regular', 'InterTight_600'): another weight, style or family
     // is loaded through google_fonts.
     if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;

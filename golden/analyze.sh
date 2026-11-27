@@ -44,8 +44,12 @@ for d in "$SRC"/*/; do
   fi
   # Code de sortie de flutter analyze ignoré : ce sont les comptes qui décident.
   (cd "$WORK/$name" && "$FLUTTER" analyze --no-pub --no-fatal-infos --no-fatal-warnings --suppress-analytics > "$WORK/$name.log" 2>&1) || true
-  # Lignes « gravité • message • fichier:ligne:colonne • règle ».
-  grep -E '^ *(error|warning|info) • ' "$WORK/$name.log" > "$WORK/$name.issues" || true
+  # Lignes « gravité • message • fichier:ligne:colonne • règle » ; un message sur plusieurs lignes (les suivantes
+  # indentées) est remis sur une seule, pour que la règle soit le dernier champ.
+  awk '/^ *(error|warning|info) • / { if (cur != "") print cur; cur = $0; next }
+       cur != "" && /^ +[^ ]/ { line = $0; sub(/^ +/, " ", line); cur = cur line; next }
+       { if (cur != "") print cur; cur = "" }
+       END { if (cur != "") print cur }' "$WORK/$name.log" > "$WORK/$name.issues" || true
   awk -F' • ' '{ s = $1; gsub(/ /, "", s); print s, $NF }' "$WORK/$name.issues" | sort | uniq -c \
     | awk '{ print $2, $3, $1 }' > "$WORK/$name.counts"
   if ! grep -q 'issues\? found\|No issues found' "$WORK/$name.log"; then
@@ -78,8 +82,9 @@ for d in "$SRC"/*/; do
       echo "  $name : comptes en hausse, mais la référence vient de Flutter $ref_version (ici $VERSION) :"
     fi
     grep '^hausse' <<< "$changes" | sed 's/^/    /'
-    awk -F' • ' -v rules="$(grep '^hausse' <<< "$changes" | awk '{print $3}')" \
-      'BEGIN { n = split(rules, r, "\n"); for (i = 1; i <= n; i++) want[r[i]] = 1 } want[$NF]' "$WORK/$name.issues" \
+    # Les règles en hausse passent par un fichier : un `awk -v` sur plusieurs lignes échoue (« newline in string »).
+    grep '^hausse' <<< "$changes" | awk '{print $3}' > "$WORK/$name.rules"
+    awk -F' • ' 'NR == FNR { want[$0] = 1; next } want[$NF]' "$WORK/$name.rules" "$WORK/$name.issues" \
       | head -20 | sed 's/^ */      /'
   fi
   if grep -q '^baisse' <<< "$changes"; then

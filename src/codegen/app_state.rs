@@ -161,7 +161,8 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
         if let Some(d) = default_of(f) {
             t.push_str(&format!("  {ty} get {n} => {field} ?? {d};\n  set {n}({ty}? val) => {field} = val;\n"));
         }
-        t.push_str(&format!("  bool {has}() => {field} != null;\n\n"));
+        // Not when a field has that name (WsStreamSnapshot's `data` beside its `hasData`: `duplicate_definition`).
+        if dt.fields.iter().any(|o| camel(&o.name) == has) { t.push('\n'); } else { t.push_str(&format!("  bool {has}() => {field} != null;\n\n")); }
     }
     t.push_str(&format!("\n  static {class} fromMap(Map<String, dynamic> data) => {class}(\n"));
     for f in &dt.fields {

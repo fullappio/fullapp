@@ -97,8 +97,15 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     }
     let (acts, blocks) = crate::actions::custom_code_names(project);
     let mut a = String::from("import 'package:flutter/material.dart';\n\n// Custom actions called from the action flows. Write their code here.\n");
-    for file in project.custom_code.iter().filter(|f| f.category == "Actions" && crate::sources::source_error(f, &project.custom_code).is_none() && !f.exclude) {
-        a.push_str(&format!("export '{}.dart';\n", snake(&file.name)));
+    let action_files: Vec<_> = project.custom_code.iter().filter(|f| f.category == "Actions" && crate::sources::source_error(f, &project.custom_code).is_none() && !f.exclude).collect();
+    // A type two action files declare (Footique's CustomToast in two toasts) is hidden from both exports: exported
+    // twice it was an `ambiguous_export` (each action still reads its own).
+    static TYPE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^(?:(?:abstract|final|base|sealed|interface)\s+)*(?:class|enum|mixin|typedef)\s+([A-Za-z_]\w*)").unwrap());
+    let declared: Vec<std::collections::BTreeSet<String>> = action_files.iter().map(|f| TYPE.captures_iter(&f.source).map(|c| c[1].to_string()).collect()).collect();
+    for (i, file) in action_files.iter().enumerate() {
+        let twice: Vec<&String> = declared[i].iter().filter(|n| declared.iter().enumerate().any(|(j, d)| j != i && d.contains(*n))).collect();
+        let hide = if twice.is_empty() { String::new() } else { format!(" hide {}", twice.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", ")) };
+        a.push_str(&format!("export '{}.dart'{hide};\n", snake(&file.name)));
     }
     for n in &acts {
         if project.custom_code.iter().any(|f| f.category == "Actions" && camel(&f.name) == *n) { continue; }
@@ -127,7 +134,11 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
         // An app's block has no State to rebuild (the caller's is, after it): its `safeSetState` lines go.
         g.out = g.out.split_inclusive('\n').filter(|l| !matches!(l.trim(), "safeSetState(() {});" | "setState(() {});")).collect();
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace("\r\n", "\n").replace('\r', "\n").replace('\n', "\n/// "))); }
-        // No parameter: no braces (`{}` alone isn't Dart: « Expected an identifier », StoryBot's and GemLuxe's blocks).
+        // And the data an event or a stream passes (`data:`, read as `data` by its actions: online_actions' onChunk),
+        // unless a parameter has that name; never `{}` alone (« Expected an identifier », StoryBot's and GemLuxe's).
+        let data = if block.params.iter().any(|v| crate::actions::ident(&v.name) == "data") { "" } else { "dynamic data" };
+        let params = format!("{params}{data}");
+        let params = params.trim_end().trim_end_matches(',');
         let params = if params.is_empty() { String::new() } else { format!(", {{{params}}}") };
         b.push_str(&format!("\nFuture {name}(BuildContext context{params}) async {{\n{}}}\n", g.out));
     }

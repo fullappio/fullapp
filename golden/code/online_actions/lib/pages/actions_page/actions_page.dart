@@ -24,6 +24,9 @@ class ActionsPage extends StatefulWidget {
 }
 
 class _ActionsPageState extends State<ActionsPage> {
+  List<dynamic> algoliaResults = [];
+  List<dynamic> searchResults = [];
+
   final Map<String, dynamic> _values = {'9401': ''};
   final Map<String, FocusNode> _focus = {'9401': FocusNode()};
   void _variableChanged() { if (mounted) setState(() {}); }
@@ -153,9 +156,9 @@ class _ActionsPageState extends State<ActionsPage> {
         final sqliteResult = await sqliteRead('SELECT * FROM items', []);
         safeSetState(() { refreshBackendRequest('9405'); });
         // ignore: unused_local_variable
-        final algoliaResults = await algoliaSearch(index: 'items', term: 'apple', maxResults: 20,).onError((_, __) => []);
+        algoliaResults = await algoliaSearch(index: 'items', term: 'apple', maxResults: 20,).onError((_, __) => []);
         // ignore: unused_local_variable
-        final searchResults = TextSearch(appState.tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re').map((r) => r.object).toList();
+        searchResults = TextSearch(appState.tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re').map((r) => r.object).toList();
       },
       style: ElevatedButton.styleFrom(
         backgroundColor: context.appColors.primary,
@@ -172,15 +175,16 @@ class _ActionsPageState extends State<ActionsPage> {
   Widget _buildSignInButton(BuildContext context) {
     return SizedBox(height: 40.0, child: FullButton(
       onPressed: () async {
+        dynamic user;
         {
-        final user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);
+        user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);
         if (user == null) { return; }
         if (!context.mounted) return;
         context.goNamed(HomePage.routeName);
         }
         {
         if ('secret' != 'secret') { showSnackbar(context, 'Passwords don\'t match!',); return; }
-        final user = await authManager.createAccountWithEmail(context, 'ada@example.com', 'secret',);
+        user = await authManager.createAccountWithEmail(context, 'ada@example.com', 'secret',);
         if (user == null) { return; }
         }
         if ('ada@example.com'.isEmpty) { if (!context.mounted) return; showSnackbar(context, 'Email required!',); return; }
@@ -405,10 +409,11 @@ class _IntegrationsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(height: 40.0, child: FullButton(
       onPressed: () async {
+        dynamic paymentResponse;
         // ignore: unused_local_variable
         String paymentId = '';
         {
-        final paymentResponse = await processStripePayment(context, amount: 1000.0, currency: 'usd', customerEmail: 'ada@example.com', description: '', allowGooglePay: false, allowApplePay: false, themeStyle: ThemeMode.system,);
+        paymentResponse = await processStripePayment(context, amount: 1000.0, currency: 'usd', customerEmail: 'ada@example.com', description: '', allowGooglePay: false, allowApplePay: false, themeStyle: ThemeMode.system,);
         if (paymentResponse.paymentId == null && paymentResponse.errorMessage != null) { if (!context.mounted) return; showSnackbar(context, 'Error: ${paymentResponse.errorMessage}',); }
         paymentId = paymentResponse.paymentId ?? '';
         }
@@ -422,7 +427,7 @@ class _IntegrationsButton extends StatelessWidget {
         if (dropInResult == null) { return; }
         if (!context.mounted) return;
         showSnackbar(context, 'Processing payment...', duration: 10,);
-        final paymentResponse = await processBraintreePayment(transacAmount, dropInResult.paymentMethodNonce.nonce, dropInResult.deviceData,);
+        paymentResponse = await processBraintreePayment(transacAmount, dropInResult.paymentMethodNonce.nonce, dropInResult.deviceData,);
         if (paymentResponse.errorMessage != null) { if (!context.mounted) return; showSnackbar(context, 'Error: ${paymentResponse.errorMessage}'); return; }
         if (!context.mounted) return;
         showSnackbar(context, 'Success!');

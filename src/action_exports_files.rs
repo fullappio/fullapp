@@ -140,7 +140,8 @@ pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
 fn action_utils(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     // The imports, said with tokens (crate::codegen::Names::apply).
-    let mut imports: BTreeSet<&str> = ["import 'dart:convert';", "import 'dart:typed_data';", "import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
+    // Uint8List comes with foundation.dart (`dart:typed_data` beside it was an unnecessary_import).
+    let mut imports: BTreeSet<&str> = ["import 'dart:convert';", "import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
     let mut body = names.apply(ACTION_UTILS_HEAD);
     if uses(p, &["download_file"]) {
         imports.extend(["import 'package:file_saver/file_saver.dart';", "import 'package:http/http.dart' as http;"]);

@@ -177,6 +177,8 @@ impl Gen<'_> {
                     self.line(ind, "setDarkModeSetting(context, Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark);")
                 }
             }
+            // The flow ends there (Terminate, Return Value, Break): what follows would never run (`dead_code`).
+            if matches!(a, Action::Terminate | Action::LoopBreak) || matches!(a, Action::Do(c) if c.kind == "return_value" && !c.disabled) { break; }
         }
     }
 }

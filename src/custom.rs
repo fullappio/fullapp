@@ -535,7 +535,13 @@ pub fn struct_argument(code: String, p: &Parameter, project: &Project) -> String
     let ty = p.ty.trim().trim_end_matches('?');
     let (inner, list) = match ty.strip_prefix("List<").and_then(|t| t.strip_suffix('>')) { Some(t) => (t.trim().trim_end_matches('?'), true), None => (ty, p.is_list) };
     // The argument names the struct by its class (`TrailDataStruct`) or by its name (`trailData`).
-    let Some(d) = project.data_types.iter().find(|d| { let class = crate::codegen::pascal(&d.name); inner == format!("{class}Struct") || inner == class || inner == d.name }) else { return code };
+    let Some(d) = project.data_types.iter().find(|d| { let class = crate::codegen::pascal(&d.name); inner == format!("{class}Struct") || inner == class || inner == d.name }) else {
+        // A list of numbers, texts or Booleans read as a list of anything (`(x as List? ?? const [])…`): its items as
+        // the argument's type (Footique's filterData(…, List<int> filterList) was given a List<dynamic>).
+        let element = match inner { "int" => "(e as num).toInt()", "double" => "(e as num).toDouble()", "num" => "e as num", "String" => "e.toString()", "bool" => "e == true", _ => return code };
+        if !list || !code.contains("as List?") { return code; }
+        return format!("((({code}) as List?) ?? const []).map((e) => {element}).toList()");
+    };
     let inner = format!("{}Struct", crate::codegen::pascal(&d.name));
     let one = format!("(e is {inner} ? e : {inner}.fromMap(Map<String, dynamic>.from(e as Map)))");
     if list { format!("((({code}) as List?) ?? const []).map((e) => {one}).toList()") }

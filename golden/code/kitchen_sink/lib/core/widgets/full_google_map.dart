@@ -17,7 +17,7 @@ Future<void> moveGoogleMap(String id, LatLng location, {double? zoom}) async {
 }
 
 class FullGoogleMap extends StatefulWidget {
-  const FullGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.mapId});
+  const FullGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.onMarkerTap, this.mapId});
   /// Set when the Google Map action moves this map: its controller is kept under this id.
   final String? mapId;
   final double lat;
@@ -41,6 +41,8 @@ class FullGoogleMap extends StatefulWidget {
   final String? markerImage;
   final bool centerOnMarkerTap;
   final VoidCallback? onCameraIdle;
+  /// On Marker Tap (an import's): the tapped marker's position.
+  final Future<void> Function(LatLng)? onMarkerTap;
 
   @override
   State<FullGoogleMap> createState() => _FullGoogleMapState();
@@ -86,7 +88,10 @@ class _FullGoogleMapState extends State<FullGoogleMap> {
                 markerId: gm.MarkerId('marker_$i'),
                 position: gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude),
                 icon: _markerImage ?? gm.BitmapDescriptor.defaultMarkerWithHue(widget.markerHue),
-                onTap: widget.centerOnMarkerTap ? () => _controller?.animateCamera(gm.CameraUpdate.newLatLng(gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude))) : null,
+                onTap: () {
+                  if (widget.centerOnMarkerTap) _controller?.animateCamera(gm.CameraUpdate.newLatLng(gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude)));
+                  widget.onMarkerTap?.call(widget.markers[i]);
+                },
               ),
           },
           scrollGesturesEnabled: widget.interactive,

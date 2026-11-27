@@ -335,7 +335,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const FullGenUIChat(),
                     _buildTextField(context),
-                    _buildDropDown2(context),
+                    _buildDropDown3(context),
                     Checkbox(value: (_values['192'] as bool? ?? true), onChanged: (v) async {
     safeSetState(() { _values['192'] = v; });
     }, activeColor: context.appColors.primary, checkColor: context.appColors.info, side: BorderSide(width: 2, color: context.appColors.alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -365,7 +365,7 @@ class _HomePageState extends State<HomePage> {
                     FullCheckboxGroup(options: const ['Option 1', 'Option 2', 'Option 3'], initiallySelected: const [], disabled: false, itemPadding: const EdgeInsets.all(0.0), labelPadding: const EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium, uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['204'] = vals; })),
                     ClipRect(child: Signature(controller: _signatures['205'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: const Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
                     _buildDropDown(context),
-                    _buildDropDown3(context),
+                    _buildDropDown2(context),
                     FullCalendar(rangeSelection: true, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 2, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: true, showNavigation: true, showWeekNumbers: false, bookedDates: const [], titleStyle: context.appTextStyles.titleLarge, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.bodyLarge.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, classic: true, onChange: (range) => safeSetState(() { _values['208'] = range; })),
                     Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: true), borderData: FlBorderData(show: true, border: Border.all(color: context.appColors.secondaryText, width: 1.0)), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: context.appTextStyles.bodyMedium.override(fontSize: 16.0)), axisNameSize: 28.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), leftTitles: AxisTitles(axisNameWidget: Text('Sales', style: context.appTextStyles.bodyMedium.override()), axisNameSize: 26.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), lineBarsData: [LineChartBarData(spots: const [FlSpot(0, 2.00), FlSpot(1, 3.60), FlSpot(2, 0.00), FlSpot(3, 4.10), FlSpot(4, 6.10), FlSpot(5, 6.60), FlSpot(6, 9.20), FlSpot(7, 10.00), FlSpot(8, 7.10), FlSpot(9, 3.40)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: const FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))])), Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: const Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('2026', style: context.appTextStyles.bodyMedium))])])))])),
                     Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: const BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 2.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 3.60, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 0.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 4.10, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.10, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 6.60, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 6, barRods: [BarChartRodData(toY: 9.20, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 7, barRods: [BarChartRodData(toY: 10.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 8, barRods: [BarChartRodData(toY: 7.10, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 9, barRods: [BarChartRodData(toY: 3.40, color: context.appColors.primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, 1.0), child: Container(width: 100.0, height: 50.0, padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0), decoration: BoxDecoration(borderRadius: BorderRadius.circular(0.0), border: Border.all(color: const Color(0xFF000000), width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars', style: context.appTextStyles.bodyMedium))])])))])),
@@ -700,28 +700,23 @@ class _HomePageState extends State<HomePage> {
                     );
   }
 
-  Widget _buildDropDown2(BuildContext context) {
-    return SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
-                      hint: Text('Select...', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
-                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                      elevation: 2,
-                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                      items: const [
-                        DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
-                        DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
-                        DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
-                      ],
+  Widget _buildDropDown3(BuildContext context) {
+    return FullDropDown<String>(
+                      options: const ['Option 1', 'Option 2', 'Option 3'],
                       onChanged: (val) async {
     safeSetState(() { _values['191'] = val; });
     },
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: context.appColors.secondaryBackground,
-                        contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
-                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 1.0), borderRadius: BorderRadius.circular(8.0)),
-                      ),
-                    ));
+                      width: 200.0,
+                      hintText: 'Select...',
+                      fillColor: context.appColors.secondaryBackground,
+                      borderColor: context.appColors.alternate,
+                      borderRadius: 8.0,
+                      elevation: 2.0,
+                      borderWidth: 0.0,
+                      margin: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                      textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                    );
   }
 
   Widget _buildCheckboxListTile2(BuildContext context) {
@@ -816,28 +811,25 @@ class _HomePageState extends State<HomePage> {
                     );
   }
 
-  Widget _buildDropDown3(BuildContext context) {
-    return SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
-                      hint: Text('Select...', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),
-                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                      elevation: 2,
-                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                      items: const [
-                        DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
-                        DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
-                        DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
-                      ],
+  Widget _buildDropDown2(BuildContext context) {
+    return FullDropDown<String>(
+                      options: const ['Option 1', 'Option 2', 'Option 3'],
                       onChanged: (val) async {
     safeSetState(() { _values['207'] = val; });
     },
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: context.appColors.secondaryBackground,
-                        contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
-                        focusedBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0xFFE53935), width: 1.0), borderRadius: BorderRadius.circular(8.0)),
-                      ),
-                    ));
+                      width: 200.0,
+                      hintText: 'Select...',
+                      fillColor: context.appColors.secondaryBackground,
+                      borderColor: context.appColors.alternate,
+                      borderRadius: 8.0,
+                      elevation: 2.0,
+                      borderWidth: 0.0,
+                      margin: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                      focusBorderColor: const Color(0xFFE53935),
+                      menuOffset: const Offset(0.0, 8.0),
+                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                      textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                    );
   }
 
   Widget _buildButtonButton(BuildContext context) {
@@ -846,6 +838,10 @@ class _HomePageState extends State<HomePage> {
         final appState = context.read<AppState>();
         // ignore: unused_local_variable
         final apiResult = await ApiClient.call('GET', 'https://', body: '');
+        // ignore: unused_local_variable
+        dynamic readDocument;
+        // ignore: unused_local_variable
+        dynamic queryResult;
         if (!context.mounted) return;
         context.pushNamed(HomePage.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
         context.safePop();
@@ -968,29 +964,7 @@ class _HomePageState extends State<HomePage> {
         functions.greeting('Ada');
         if (!context.mounted) return;
         await action_blocks.myActionBlock(context,);
-        // Execute Callback: onSubmit (a component's callback parameter)
-        if ((appState.flag == true) || (appState.count > 1)) {
-          if (!context.mounted) return;
-          context.safePop();
-        } else if (appState.count == 0) {
-          await Future.delayed(const Duration(milliseconds: 10));
-        } else {
-          return;
-        }
-        while (appState.count < 3) {
-          break;
-        }
-        await Future.wait([
-          Future(() async {
-            await Future.delayed(const Duration(milliseconds: 1));
-          }),
-          Future(() async {
-          }),
-        ]);
-        try {
-          await Future.delayed(const Duration(milliseconds: 1));
-        } catch (_) {
-        }
+        return null;
       },
       style: ElevatedButton.styleFrom(
         backgroundColor: context.appColors.primary,

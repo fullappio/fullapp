@@ -23,6 +23,7 @@ export 'package:just_audio/just_audio.dart' show AudioPlayer;
 export 'package:fl_chart/fl_chart.dart';
 export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;
 export 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+export '/auth/auth_stub.dart';
 export '/core/action_utils.dart';
 export 'package:record/record.dart' show AudioRecorder;
 export 'package:flutter_app_badger/flutter_app_badger.dart' show FlutterAppBadger;

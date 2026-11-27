@@ -27,6 +27,7 @@ class CardMediaList extends StatefulWidget {
 }
 
 class _CardMediaListState extends State<CardMediaList> {
+  dynamic index;
   void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -43,7 +44,7 @@ class _CardMediaListState extends State<CardMediaList> {
       InkWell(
         onTap: () async {
           if (((widget.job ?? false)) == true) {
-            final index = await actions.userMediaIndex((widget.mediaID ?? ''), variableServices.authToken);
+            index = await actions.userMediaIndex((widget.mediaID ?? ''), variableServices.authToken);
             if (!context.mounted) return;
             context.pushNamed(UserPlayerMedia.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaID': (widget.mediaID ?? ''), 'mediaType': (widget.mediaType ?? ''), 'vocalID': (widget.vocalID ?? ''), 'mediaIndex': (() { final dynamic computed = index; return computed; })(), 'nameV': (widget.name ?? ''), 'imageV': (widget.image ?? ''), 'imageUrl': 'img'});
           }

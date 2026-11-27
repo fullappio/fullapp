@@ -11,6 +11,7 @@ import '/core/widgets/full_checkbox_group.dart';
 import '/core/widgets/full_choice_chips.dart';
 import '/core/widgets/full_count_controller.dart';
 import '/core/widgets/full_credit_card_form.dart';
+import '/core/widgets/full_drop_down.dart';
 import '/core/widgets/full_gen_u_i_chat.dart';
 import '/core/widgets/full_timer.dart';
 
@@ -137,27 +138,22 @@ safeSetState(() { _values['581'] = c; });
   }
 
   Widget _buildDropDown(BuildContext context) {
-    return SizedBox(width: double.infinity, child: DropdownButtonFormField<String>(
-                    hint: Text(AppLocalizations.of(context)!.selectionnezUnService, style: context.appTextStyles.bodyMedium),
-                    style: context.appTextStyles.bodyMedium,
-                    elevation: 2,
-                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                    items: [
-                      DropdownMenuItem(value: AppLocalizations.of(context)!.consultation30Min, child: Text(AppLocalizations.of(context)!.consultation30Min)),
-                      DropdownMenuItem(value: AppLocalizations.of(context)!.bilanComplet60Min, child: Text(AppLocalizations.of(context)!.bilanComplet60Min)),
-                      DropdownMenuItem(value: AppLocalizations.of(context)!.urgence15Min, child: Text(AppLocalizations.of(context)!.urgence15Min)),
-                    ],
+    return FullDropDown<String>(
+                    options: [AppLocalizations.of(context)!.consultation30Min, AppLocalizations.of(context)!.bilanComplet60Min, AppLocalizations.of(context)!.urgence15Min],
                     onChanged: (val) async {
     safeSetState(() { _values['20'] = val; });
     },
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.transparent,
-                      contentPadding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                      enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Colors.transparent, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: const BorderSide(color: Colors.transparent, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
-                    ),
-                  ));
+                    width: double.infinity,
+                    hintText: AppLocalizations.of(context)!.selectionnezUnService,
+                    fillColor: Colors.transparent,
+                    borderColor: Colors.transparent,
+                    borderRadius: 0.0,
+                    elevation: 2.0,
+                    borderWidth: 0.0,
+                    margin: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                    textStyle: context.appTextStyles.bodyMedium,
+                  );
   }
 
   Widget _buildTextField(BuildContext context) {
@@ -172,6 +168,7 @@ safeSetState(() { _values['581'] = c; });
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.nomComplet,
                         hintText: AppLocalizations.of(context)!.exMarieDupont,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
@@ -194,6 +191,7 @@ safeSetState(() { _values['581'] = c; });
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.telephone,
                         hintText: AppLocalizations.of(context)!.ex061234,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
@@ -216,6 +214,7 @@ safeSetState(() { _values['581'] = c; });
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.email,
                         hintText: AppLocalizations.of(context)!.exMarieExempleFr,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,
@@ -238,6 +237,7 @@ safeSetState(() { _values['581'] = c; });
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context)!.notesOptionnel,
                         hintText: AppLocalizations.of(context)!.motifPrecisions,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: Color(0x00000000), width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
                         filled: true,

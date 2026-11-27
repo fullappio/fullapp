@@ -2,7 +2,7 @@
 date: 2026-11-27
 type: fonctionnalite
 cible: src/widgets/drop_down.rs, src/ff_import.rs (passed_variable, Image), src/ff_import_actions.rs (LIST_MAP), src/widgets/image.rs
-statut: ouvert
+statut: integre
 ---
 
 ## Observation
@@ -37,3 +37,10 @@ d'enum ; pour le Test Live, envisager une option qui garde le cache embarqué.
 ## Critère de vérification
 
 `fullapp --conformity marketplace-local --no-ui` : colonne « d export » sans ligne ✗.
+
+## Résultat (27/11, branche `export-dropdown-forms`)
+
+Intégré : DropDown exporté comme FlutterFlow sur `dropdown_button2` (Fix Position ✓ dans les cinq colonnes), chemin
+d'image lié à l'import (`cached` ✓), listes d'enum filtrées écrites et typées, `emptyListWidget.center` remesuré sur un
+StaggeredView (✓). Voir `docs/mesures/export-dropdown-formulaires-20261127.md`. `ON_FOCUS_CHANGE` (colonne a) n'est pas
+traité ici.

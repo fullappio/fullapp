@@ -129,7 +129,7 @@ class _Onboard02State extends State<Onboard02> {
                               reverse: false,
                               primary: true,
                               children: (() {
-                                final items525 = (((() { final dynamic vAppReponse = appReponse; final dynamic vItemPageViewDbwljbn6 = (appQuestion)?.toString() ?? ''; return (((vAppReponse) as List? ?? const []).where((e) => (((((vItemPageViewDbwljbn6 as dynamic)?['name']).toString() == ((e as dynamic)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
+                                final items525 = (((() { final dynamic vAppReponse = appReponse; final dynamic vItemPageViewDbwljbn6 = (appQuestion)?.toString() ?? ''; return (((vAppReponse) as List? ?? const []).where((e) => ((((((vItemPageViewDbwljbn6 as dynamic)?['name'])).toString() == (((e as dynamic)?['question_name'])).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
                                 return List<Widget>.generate(items525.length, (reponseIndex) {
                                   final reponse = items525[reponseIndex];
                                   return [

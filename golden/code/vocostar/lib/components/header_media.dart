@@ -33,6 +33,9 @@ class HeaderMedia extends StatefulWidget {
 }
 
 class _HeaderMediaState extends State<HeaderMedia> {
+  Future test(BuildContext context, {dynamic data}) async {
+  }
+
   void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {

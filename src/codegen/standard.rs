@@ -323,6 +323,7 @@ const HELPER_PACKAGES: &[(&str, &[&str])] = &[
     ("package:youtube_player_iframe/", &["YoutubePlayer", "YoutubePlayerController", "YoutubePlayerParams"]),
     ("package:webview_flutter/", &["WebViewController", "WebViewWidget", "JavaScriptMode", "NavigationDelegate"]),
     ("package:aligned_tooltip/", &["AlignedTooltip", "AlignedTooltipController"]),
+    ("package:dropdown_button2/", &["DropdownButton2", "ButtonStyleData", "DropdownStyleData", "MenuItemStyleData", "IconStyleData", "DropdownSearchData"]),
     ("package:pdfx/", &["PdfControllerPinch", "PdfDocument", "PdfViewPinch"]),
     ("package:internet_file/", &["InternetFile"]),
     ("package:google_mobile_ads/", &["BannerAd", "BannerAdListener", "AdWidget", "MobileAds", "AdRequest", "AdSize", "RequestConfiguration", "TagForChildDirectedTreatment", "TagForUnderAgeOfConsent"]),
@@ -702,7 +703,8 @@ fn declared(src: &str) -> Declared {
             }
             continue;
         }
-        // A function or a variable: the last identifier before the first `(`, `=` or the end, outside `<…>`.
+        // A function or a variable: the last identifier before the first `(`, `=` or the end, outside `<…>`; a word of
+        // Dart names nothing (`Future<String> get token async => …`: `async`, which every file with an `async` used).
         let mut angle = 0i32;
         let mut name = None;
         for t in stmt {
@@ -710,7 +712,7 @@ fn declared(src: &str) -> Declared {
                 "<" => angle += 1,
                 ">" => angle -= 1,
                 "(" | "=" | "{" if angle <= 0 => break,
-                w if angle <= 0 && w.bytes().next().is_some_and(ident_start) => name = Some(w.to_string()),
+                w if angle <= 0 && w.bytes().next().is_some_and(ident_start) && !DART_WORDS.contains(&w) => name = Some(w.to_string()),
                 _ => {}
             }
         }
@@ -832,6 +834,14 @@ fn prune_imports(files: &mut [CodeFile]) {
             // The file's own names come from no import (a custom action imports the index that exports it).
             let own = declared(&file.text);
             for name in own.names.iter().chain(&own.types) { usage.free.remove(name); usage.all.remove(name); }
+            // A local variable named like a function an import gives (`final max = …` beside util.dart's `max`) and never
+            // called is the file's own, not that function (VocoStar's AudioRecord kept an unused import of util.dart).
+            static LOCAL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:final|var|late)\s+(?:[A-Za-z_][\w<>?, ]*\s+)?([a-z_]\w*)\s*[=;]").unwrap());
+            let locals: HashSet<String> = LOCAL.captures_iter(&file.text).map(|c| c[1].to_string()).collect();
+            for name in locals {
+                let called = regex::Regex::new(&format!(r"(?:^|[^.\w$]){}\s*\(", regex::escape(&name))).is_ok_and(|r| r.is_match(&file.text));
+                if !called { usage.free.remove(&name); }
+            }
             let uses: Vec<Use> = imports.iter().map(|i| library.import_use(&file.path, i, &usage)).collect();
             let mut keep: Vec<bool> = uses.iter().map(|u| *u != Use::Unused).collect();
             // Material: needed for a name no other import gives.

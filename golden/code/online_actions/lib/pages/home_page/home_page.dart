@@ -136,9 +136,10 @@ class _FunctionsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(height: 40.0, child: FullButton(
                 onPressed: () async {
+                  dynamic result;
                   AddNumbersCloudFunctionCallResponse sum;
                   try {
-                    final result = await FirebaseFunctions.instance.httpsCallable('addNumbers').call({
+                    result = await FirebaseFunctions.instance.httpsCallable('addNumbers').call({
       'a': 1,
       'b': 2,
     });

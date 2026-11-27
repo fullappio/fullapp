@@ -34,12 +34,12 @@ class ButtonLanguage extends StatelessWidget {
                 children: <Widget>[
                   Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                     Text((textUp ?? ''),
-                      style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 16.0),
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w400),
                     ),
                   ),
                   Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                     Text((textDown ?? ''),
-                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontSize: 16.0),
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontSize: 16.0, fontWeight: FontWeight.w400),
                     ),
                   ),
                 ],

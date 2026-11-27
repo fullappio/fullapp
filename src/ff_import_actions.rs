@@ -273,17 +273,26 @@ mod kinds;
 /// app events, the custom functions and the authentication are read before, by `ff_import_data`; a block it didn't
 /// make is made here).
 pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Keys) -> Outcome {
-    let (targets, blocks, conditions, generated, builders, outcome) = {
+    let (targets, blocks, conditions, generated, builders, form_errors, outcome) = {
         let mut reader = Reader::new(files, keys, project);
         let generated = reader.generators_kept();
         let mut blocks = reader.action_blocks();
         let targets = reader.triggers();
+        let form_errors = reader.form_errors();
         // The blocks made for custom actions' callbacks while the triggers were read.
         blocks.append(&mut reader.blocks);
         let conditions = reader.conditions();
         let builders = reader.builder_values();
-        (targets, blocks, conditions, generated, builders, std::mem::take(&mut reader.outcome))
+        (targets, blocks, conditions, generated, builders, form_errors, std::mem::take(&mut reader.outcome))
     };
+    // The actions a Form's rules run when they fail (On Validation Error), kept on the rules (crate::form_validation).
+    for (form, field, actions) in form_errors {
+        let Some(n) = node_mut(project, form) else { continue };
+        let mut rules = crate::form_validation::rules(&n.props);
+        let Some(r) = rules.iter_mut().find(|r| r.field == field) else { continue };
+        r.on_error = actions;
+        crate::form_validation::set_rules(&mut n.props, &rules);
+    }
     // The Widget Builders' values the tree's reader kept as the archive had them, now bound.
     for (id, param, value) in builders {
         if let Some(n) = node_mut(project, id) { n.props.custom_args_mut().insert(param, value); }
@@ -861,6 +870,44 @@ impl<'a> Reader<'a> {
             self.input_keys.clear();
             self.widget = None;
             if !actions.is_empty() { out.push((target, actions)); }
+        }
+        out
+    }
+
+    /// The actions each Form's rules run when they fail (`onValidationError.actionOnError` with
+    /// `performActionOnError`: a snack bar, a custom action…), read from the Forms' files: (the Form, the rule's field,
+    /// its actions).
+    fn form_errors(&mut self) -> Vec<(u64, u64, Vec<Action>)> {
+        let paths: Vec<String> = self.files.keys().filter(|p| {
+            (p.starts_with("page/") || p.starts_with("component/")) && p.contains("/node/id-") && p.ends_with(".yaml") && !p.contains("/trigger_actions/")
+        }).cloned().collect();
+        let mut out = vec![];
+        for path in paths {
+            let key = path.rsplit_once("/id-").map(|(_, k)| k.trim_end_matches(".yaml").to_string()).unwrap_or_default();
+            let Some(form) = self.keys.widgets.get(&key).copied().filter(|id| crate::app::find_node(self.project, *id).is_some_and(|n| n.kind == Kind::Form)) else { continue };
+            let Some(list) = yaml(self.files, &path).and_then(|w| at(&w, "props.form.validations").and_then(Value::as_array).cloned()) else { continue };
+            let owner_key = path.split('/').nth(1).unwrap_or_default().trim_start_matches("id-").to_string();
+            let owner = if path.starts_with("page/") { self.keys.pages.get(&owner_key).map(|id| Owner::Page(*id)) } else { self.keys.components.get(&owner_key).map(|id| Owner::Component(*id)) };
+            let Some(owner) = owner else { continue };
+            for v in &list {
+                let Some((field_key, body)) = crate::form_validation::error_action(v) else { continue };
+                let Some(field) = self.keys.widgets.get(&field_key).copied() else { continue };
+                self.trigger = "On Validation Error".into();
+                self.at = format!("{} › {key}", path.split("/node/").next().unwrap_or(&path));
+                self.widget = Some(field);
+                self.widget_file = None;
+                let read = self.action(body, owner);
+                self.widget = None;
+                match read {
+                    Ok(actions) => {
+                        let kind = actions.iter().find_map(|a| match a { Action::Do(c) => Some(c.kind.clone()), _ => None }).unwrap_or_default();
+                        let trigger = self.trigger.clone();
+                        self.outcome.read(&trigger, &kind);
+                        if !actions.is_empty() { out.push((form, field, actions)); }
+                    }
+                    Err(why) => { self.outcome.skip(1, &why); self.note(why); }
+                }
+            }
         }
         out
     }
@@ -1935,7 +1982,9 @@ impl<'a> Reader<'a> {
             "ENUMS" => {
                 let e = var.pointer("/baseVariable/enumVariable")?;
                 let enum_key = text_of(e, "enumIdentifier.key").unwrap_or_default();
-                let enum_name = text_of(e, "enumIdentifier.name").or_else(|| self.enum_def(&enum_key).and_then(|d| text_of(&d, "identifier.name")))?;
+                // The enum its key names now (a reference keeps the name it had: XanoRealTimeData's « xanoWsMessageType »,
+                // renamed RealtimeAction since), else the name it gives.
+                let enum_name = self.enum_def(&enum_key).and_then(|d| text_of(&d, "identifier.name")).or_else(|| text_of(e, "enumIdentifier.name"))?;
                 let class = crate::codegen::pascal(&enum_name);
                 // All its elements (« enumElementsList »: a list generated from them, a dropdown's options).
                 if flag(e, "enumElementsList") == Some(true) { format!("{class}.values.toList()") } else {
@@ -2237,7 +2286,10 @@ impl<'a> Reader<'a> {
                 lambdas.push(inner.clone());
                 let c = self.dart(w.get("conditionVariable")?, owner, args, lambdas);
                 lambdas.pop();
-                format!("(({code}) as List? ?? const []).where(({inner}) => {}).toList()", truthy(&c?))
+                // An enum's elements keep their type (`RealtimeAction.values.where(…)`: a custom action's
+                // List<RealtimeAction> argument), any other list is read as one.
+                let list = if code.ends_with(".values.toList()") && !code.contains(' ') { code.trim_end_matches(".toList()").to_string() } else { format!("(({code}) as List? ?? const [])") };
+                format!("{list}.where(({inner}) => {}).toList()", truthy(&c?))
             } else if let Some(s) = op.get("listSortOperation") {
                 lambdas.push(inner.clone());
                 let key = self.dart(s.get("sortKey")?, owner, args, lambdas);

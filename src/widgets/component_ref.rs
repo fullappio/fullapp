@@ -210,6 +210,23 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
                 // `textRight: userCredits`, an int, didn't compile).
                 Some(b) if v.ty == VarType::String && !v.is_list && bound_scalar(b, project).is_some_and(|t| matches!(t, VarType::Integer | VarType::Double | VarType::Boolean)) =>
                     format!("({}).toString()", crate::inspector::input_dart(input, project)),
+                // A list read from a generated item's field or a widget's state (written as a text when the binding is
+                // typed as one item): each of its items of the parameter's type (Landing Page's BTDropdown `options`,
+                // `varlist['options']`, was given as a String).
+                Some(b) if v.is_list && matches!(b.source, crate::bindings::Source::DynamicItem | crate::bindings::Source::WidgetState) => {
+                    let mut raw = (**b).clone();
+                    raw.ty = Some(VarType::Json);
+                    let mut whole = input.clone();
+                    whole.variable = Some(Box::new(raw));
+                    let element = match v.ty {
+                        VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => "e.toString()",
+                        VarType::Integer => "(e as num).toInt()",
+                        VarType::Double => "(e as num).toDouble()",
+                        VarType::Boolean => "e == true",
+                        _ => "e",
+                    };
+                    format!("((({}) as List?)?.map((e) => {element}).toList() ?? [])", crate::inspector::input_dart(&whole, project))
+                }
                 Some(_) => crate::inspector::input_dart(input, project),
                 None if v.is_list => list_literal(v.ty, &input.value),
                 // A text: in the app's language (AppLocalizations) when the project is translated.

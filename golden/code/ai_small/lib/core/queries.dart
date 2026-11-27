@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '/core/inspector_runtime.dart';
 
 dynamic queryPath(dynamic value, String path) {
   for (final key in path.replaceFirst(RegExp(r'^\$\.?'), '').replaceAll('[', '.').replaceAll(']', '').split('.').where((s) => s.isNotEmpty)) {
@@ -27,10 +28,13 @@ void clearQueryCacheNamed(String id, {String? uniqueKey}) =>
   _queryCache.removeWhere((key, _) => key.contains(':$id:') && (uniqueKey == null || key.contains(uniqueKey)));
 
 class BackendQuery extends StatefulWidget {
+  /// The last result of each widget's query, by its id: read where its builder's value isn't in scope (a page's
+  /// query, on its Scaffold, read by an App Bar action).
+  static final Map<String, dynamic> lastResults = {};
   const BackendQuery({super.key, required this.requestKey, required this.stream, required this.builder,
     this.loading = const Center(child: CircularProgressIndicator()), this.empty,
     this.cache = false, this.overrideCache = false, this.hideIfEmpty = false,
-    this.pageSize = 0, this.maxItems = 0});
+    this.pageSize = 0, this.maxItems = 0, this.onData});
   final String requestKey;
   final Stream<dynamic> Function(int) stream;
   final Widget Function(BuildContext,dynamic) builder;
@@ -38,6 +42,8 @@ class BackendQuery extends StatefulWidget {
   final Widget? empty;
   final bool cache, overrideCache, hideIfEmpty;
   final int pageSize, maxItems;
+  /// On Data Change: run after each new result (the first one too).
+  final Future<void> Function(dynamic)? onData;
   @override State<BackendQuery> createState() => _BackendQueryState();
 }
 class _BackendQueryState extends State<BackendQuery> {
@@ -66,9 +72,12 @@ class _BackendQueryState extends State<BackendQuery> {
       try {
         subscription = widget.stream(_limit).listen((data) {
           if (widget.cache) _queryCache[cacheKey] = data;
+          BackendQuery.lastResults[widget.requestKey.split(':')[1]] = data;
           _loadingMore = false;
           if (data is List && widget.pageSize > 0) _hasMore = data.length >= _limit && (widget.maxItems <= 0 || data.length < widget.maxItems);
           sink.add(data);
+          final onData = widget.onData;
+          if (onData != null) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) onData(data); });
         }, onError: (Object error, StackTrace stack) { _loadingMore = false; sink.addError(error,stack); }, onDone: sink.close);
       } catch (error, stack) { _loadingMore = false; sink.addError(error,stack); sink.close(); }
       sink.onCancel = () => subscription?.cancel();
@@ -97,9 +106,9 @@ final Map<String, dynamic> backendConfigurations = (jsonDecode('{"124":{"kind":"
 Stream<dynamic> firestoreQuery(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
   if (q['kind'] == 'Document') {
     final reference = values['reference'];
-    final doc = reference is DocumentReference ? reference : FirebaseFirestore.instance.doc(reference.toString().contains('/') ? reference.toString() : '${q['source']}/$reference');
+    final doc = reference is DocumentReference ? reference : reference is FirestoreDocumentData ? reference.reference : FirebaseFirestore.instance.doc(reference.toString().contains('/') ? reference.toString() : '${q['source']}/$reference');
     final stream = q['single_time'] == true ? Stream.fromFuture(doc.get()) : doc.snapshots();
-    return stream.map((snap) => snap.exists ? <String, dynamic>{...(snap.data() as Map).cast<String, dynamic>(), 'reference': snap.reference} : null);
+    return stream.map((snap) => snap.exists ? FirestoreDocumentData(snap.reference, (snap.data() as Map).cast<String, dynamic>()) : null);
   }
   Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(q['source'] as String);
   final conditions = <Filter>[];
@@ -132,7 +141,7 @@ Stream<dynamic> firestoreQuery(Map<String, dynamic> q, Map<String, dynamic> valu
   }
   final stream = q['single_time'] == true ? Stream.fromFuture(query.get()) : query.snapshots();
   return stream.map((snapshot) {
-    final docs = snapshot.docs.map((doc) => <String, dynamic>{...doc.data(), 'reference': doc.reference}).toList();
+    final docs = snapshot.docs.map((doc) => FirestoreDocumentData(doc.reference, doc.data())).toList();
     return q['single'] == true ? (docs.isEmpty ? null : docs.first) : docs;
   });
 }
@@ -147,14 +156,14 @@ Stream<dynamic> listenToLoadedDocuments(Query<Map<String,dynamic>> query, bool l
     try {
       final initial = await query.get();
       if (cancelled) return;
-      final rows = initial.docs.map((doc) => <String,dynamic>{...doc.data(), 'reference': doc.reference}).toList();
+      final rows = initial.docs.map((doc) => FirestoreDocumentData(doc.reference, doc.data())).toList();
       controller.add(List<Map<String,dynamic>>.of(rows));
       if (!listen || initial.docs.isEmpty) { await controller.close(); return; }
       for (var index = 0; index < initial.docs.length; index++) {
         final slot = index;
         subscriptions.add(initial.docs[index].reference.snapshots().listen((snapshot) {
           if (cancelled || !snapshot.exists) return;
-          rows[slot] = <String,dynamic>{...snapshot.data()!, 'reference': snapshot.reference};
+          rows[slot] = FirestoreDocumentData(snapshot.reference, snapshot.data()!);
           controller.add(List<Map<String,dynamic>>.of(rows));
         }, onError: (Object error, StackTrace stack) { if (!cancelled) controller.addError(error, stack); }));
       }
