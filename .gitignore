@@ -1,5 +1,5 @@
 # Build output (46 GB)
-/target/
+target/
 # Captures and evidence of the original (≈ 18 GB), kept outside version control
 /shots/
 /evidence/
