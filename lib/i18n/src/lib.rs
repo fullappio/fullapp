@@ -102,21 +102,21 @@ impl Catalog {
 
 #[macro_export]
 macro_rules! catalog {
+    ($name:literal, [$($file:literal),+ $(,)?]) => {
+        $crate::Catalog::new(
+            $name,
+            [
+                concat!($(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locale/en/", $file, ".ftl")), "\n"),+),
+                concat!($(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locale/fr/", $file, ".ftl")), "\n"),+),
+            ],
+        )
+    };
     ($name:literal) => {
         $crate::Catalog::new(
             $name,
             [
                 include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locale/en/", $name, ".ftl")),
                 include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locale/fr/", $name, ".ftl")),
-            ],
-        )
-    };
-    ($name:literal, $($file:literal),+ $(,)?) => {
-        $crate::Catalog::new(
-            $name,
-            [
-                concat!($(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locale/en/", $file, ".ftl")), "\n"),+),
-                concat!($(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/locale/fr/", $file, ".ftl")), "\n"),+),
             ],
         )
     };

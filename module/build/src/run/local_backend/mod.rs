@@ -1,3 +1,5 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 pub use fullapp_build_core::run::local_backend::*;
 pub mod supabase_server;
 
@@ -30,17 +32,17 @@ impl Session {
                 Ok(lease) => {
                     let suite = lease.suite.clone();
                     match seed::firebase(p, &suite, false) {
-                        Ok(seeded) if seeded.already => s.summary.push(format!("Firebase: the sample data of {} is kept from the last run.", project_id(p))),
-                        Ok(seeded) => s.summary.push(format!("Firebase: {} sample records in {} collections ({}).", seeded.records, seeded.collections, project_id(p))),
-                        Err(e) => s.problem = Some(format!("The sample data wasn't written: {e}")),
+                        Ok(seeded) if seeded.already => s.summary.push(t!("build-run-firebase-data-kept", project = project_id(p))),
+                        Ok(seeded) => s.summary.push(t!("build-run-firebase-data-written", records = seeded.records, collections = seeded.collections, project = project_id(p))),
+                        Err(e) => s.problem = Some(t!("build-run-sample-data-failed", error = e.to_string())),
                     }
                     if firestore && suite.firestore.is_none() {
-                        s.problem = Some(tools::Status::read().missing(true).unwrap_or_else(|| "Firestore isn't running.".into()));
+                        s.problem = Some(tools::Status::read().missing(true).unwrap_or_else(|| t!("build-run-firestore-isn-t-running").into()));
                         s.needs_tools = true;
                     }
-                    s.summary.push(format!("Sign in with {DEMO_EMAIL} / {DEMO_PASSWORD}, or create an account."));
+                    s.summary.push(t!("build-run-sign-in-with-demo", email = DEMO_EMAIL, password = DEMO_PASSWORD));
                     for (email, password) in seed::template_accounts(p) {
-                        s.summary.push(format!("The template's own account: {email} / {password}."));
+                        s.summary.push(t!("build-run-template-account", email = email.as_str(), password = password.as_str()));
                     }
                     if firestore && suite.firestore.is_some() {
                         s._adopter = Some(seed::Adopter::start(p.clone(), suite));
@@ -52,7 +54,7 @@ impl Session {
         if supabase(p) {
             match supabase_server::Server::start(&namespace(p), seed::rows(p), &seed::template_accounts(p)) {
                 Ok(server) => {
-                    s.summary.push(format!("Supabase: {} ({} tables).", server.url, p.data_types.iter().filter(|t| t.folder == "Supabase").count()));
+                    s.summary.push(t!("build-run-supabase-summary", url = server.url.as_str(), count = p.data_types.iter().filter(|t| t.folder == "Supabase").count()));
                     s.supabase = Some(server);
                 }
                 Err(e) => s.problem = Some(e),
@@ -172,12 +174,12 @@ pub mod shared {
 
     pub fn reset(p: &Project) -> Result<String, String> {
         if firebase(p) {
-            let suite = emulators::running().ok_or("Start the local backend first.")?;
+            let suite = emulators::running().ok_or(t!("build-run-start-the-local-backend-first"))?;
             seed::reset_firebase(p, &suite)?;
             let seeded = seed::firebase(p, &suite, true)?;
-            return Ok(format!("{} sample records written again.", seeded.records));
+            return Ok(t!("build-run-records-written-again", count = seeded.records));
         }
-        Err("Only the local Firebase's data can be reset from here.".into())
+        Err(t!("build-run-only-the-local-firebase-s").into())
     }
 
     pub fn give_config(p: &Project, web: &std::path::Path) {
@@ -207,30 +209,30 @@ pub mod shared {
 pub fn settings_block(ui: &mut egui::Ui, p: &mut Project, for_supabase: bool) {
     use egui::RichText;
     let (starting, summary, problem, needs_tools, log) = shared::status(p);
-    let muted = egui::Color32::from_rgb(0x95, 0xA1, 0xAC);
-    egui::Frame::new().fill(egui::Color32::from_rgb(0x1E, 0x29, 0x3B)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x39, 0xD2, 0xC0).gamma_multiply(0.5))).corner_radius(8).inner_margin(12).show(ui, |ui| {
+    let muted = hue(ui, Role::BuildRunBackendMuted);
+    egui::Frame::new().fill(hue(ui, Role::BuildRunBackendFill)).stroke(egui::Stroke::new(1.0, hue(ui, Role::ToastCheck).gamma_multiply(0.5))).corner_radius(8).inner_margin(12).show(ui, |ui| {
         ui.set_width(ui.available_width().min(760.0));
         let what = if for_supabase {
-            "This project runs on FullApp's local Supabase: sign-in, tables, storage and realtime on this computer, with sample data from its schema. Nothing to install, no account."
+            t!("build-run-this-project-runs-on-fullapp-2")
         } else {
-            "This project runs on FullApp's local Firebase: the Firebase emulators (Authentication, Firestore, Storage) on this computer, with sample data from its collections. No account needed."
+            t!("build-run-this-project-runs-on-fullapp")
         };
-        ui.label(RichText::new("Local backend").strong().size(14.0).color(egui::Color32::WHITE));
+        ui.label(RichText::new(t!("build-run-local-backend")).strong().size(14.0).color(hue(ui, Role::AccentText)));
         ui.label(RichText::new(what).size(12.5).color(muted));
-        ui.label(RichText::new(format!("Demonstration account: {DEMO_EMAIL} / {DEMO_PASSWORD}")).size(12.5).color(muted));
+        ui.label(RichText::new(t!("build-run-demo-account", email = DEMO_EMAIL, password = DEMO_PASSWORD)).size(12.5).color(muted));
         ui.add_space(6.0);
         if starting {
-            ui.horizontal(|ui| { ui.spinner(); ui.label(RichText::new("Starting…").size(12.5)); });
+            ui.horizontal(|ui| { ui.spinner(); ui.label(RichText::new(t!("build-run-starting-2")).size(12.5)); });
         }
         for line in &summary {
-            ui.label(RichText::new(format!("✓ {line}")).size(12.5).color(egui::Color32::from_rgb(0x39, 0xD2, 0xC0)));
+            ui.label(RichText::new(format!("✓ {line}")).size(12.5).color(hue(ui, Role::ToastCheck)));
         }
         if let Some(problem) = &problem {
-            ui.add(egui::Label::new(RichText::new(problem).size(12.5).color(egui::Color32::from_rgb(0xF9, 0xCF, 0x58))).wrap());
+            ui.add(egui::Label::new(RichText::new(problem).size(12.5).color(hue(ui, Role::BuildRunBackendWarning))).wrap());
         } else if !for_supabase && summary.is_empty() && !starting {
             let status = tools::Status::read();
             if let Some(missing) = status.missing(uses_firestore(p)) {
-                ui.add(egui::Label::new(RichText::new(missing).size(12.5).color(egui::Color32::from_rgb(0xF9, 0xCF, 0x58))).wrap());
+                ui.add(egui::Label::new(RichText::new(missing).size(12.5).color(hue(ui, Role::BuildRunBackendWarning))).wrap());
             }
         }
         for line in &log {
@@ -239,21 +241,21 @@ pub fn settings_block(ui: &mut egui::Ui, p: &mut Project, for_supabase: bool) {
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             let running = !summary.is_empty() && problem.is_none();
-            if !running && ui.add_enabled(!starting, egui::Button::new("Start")).on_hover_text("Starts the local services and writes the sample data (once).").clicked() {
+            if !running && ui.add_enabled(!starting, egui::Button::new("Start")).on_hover_text(t!("build-run-starts-the-local-services-and")).clicked() {
                 shared::start(p, false);
             }
-            if running && ui.button("Stop").clicked() {
+            if running && ui.button(t!("build-run-stop")).clicked() {
                 shared::stop();
             }
-            if !for_supabase && running && ui.button("Reset sample data").on_hover_text("Deletes this project's local data and writes the sample data again.").clicked() {
+            if !for_supabase && running && ui.button(t!("build-run-reset-sample-data")).on_hover_text(t!("build-run-deletes-this-project-s-local")).clicked() {
                 let message = shared::reset(p).unwrap_or_else(|e| e);
                 fullapp_ui::control::show_toast(ui.ctx(), &message);
             }
-            if !for_supabase && (needs_tools || !tools::Status::read().ready(uses_firestore(p))) && ui.add_enabled(!starting, egui::Button::new("Install the local backend tools")).on_hover_text("Downloads Node.js, Java 21 and the Firebase CLI into FullApp's folder (about 800 MB, no administrator rights).").clicked() {
+            if !for_supabase && (needs_tools || !tools::Status::read().ready(uses_firestore(p))) && ui.add_enabled(!starting, egui::Button::new(t!("build-run-install-the-local-backend-tools"))).on_hover_text(t!("build-run-downloads-node-js-java-21")).clicked() {
                 shared::start(p, true);
             }
-            let own = if for_supabase { "Use my own Supabase project" } else { "Use my own Firebase project" };
-            if ui.button(own).on_hover_text("The local backend is turned off for this project: connect your project below.").clicked() {
+            let own = if for_supabase { t!("build-run-use-my-own-supabase-project") } else { t!("build-run-use-my-own-firebase-project") };
+            if ui.button(own).on_hover_text(t!("build-run-the-local-backend-is-turned")).clicked() {
                 if for_supabase { detach_supabase(p) } else { detach_firebase(p) }
             }
         });

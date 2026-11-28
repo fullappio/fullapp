@@ -1,3 +1,5 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 pub use fullapp_build_core::action::shortcuts::*;
 use crate::core::model::{Node, Trigger};
 
@@ -28,20 +30,22 @@ pub fn pressed(input: &egui::InputState, keys: &[u64]) -> bool {
     m.ctrl == ctrl && m.shift == shift && m.alt == alt && (m.mac_cmd || (m.command && !cfg!(target_os = "macos") && !ctrl)) == meta && input.key_pressed(key)
 }
 
+const KEYS_HINT: &str = "Meta + Shift + G";
+
 pub fn editor(ui: &mut egui::Ui, node: &mut Node) {
     let shortcuts: Vec<u8> = node.flows.iter().filter_map(|f| if let Trigger::OnShortcut(i) = f.trigger { Some(i) } else { None }).collect();
     if shortcuts.is_empty() { return; }
     ui.add_space(12.0);
-    ui.label(egui::RichText::new("Shortcut Keys").font(egui::FontId::new(13.0, crate::render::bold_family())).color(crate::studio::TEXT));
+    ui.label(egui::RichText::new(t!("build-action-shortcut-keys")).font(egui::FontId::new(13.0, crate::render::bold_family())).color(hue(ui, Role::Text)));
     for n in shortcuts {
         ui.add_space(6.0);
         let id = ui.make_persistent_id(("shortcut-keys", node.id, n));
         let mut text: String = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| describe(&keys(node, n)));
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(Trigger::OnShortcut(n).label()).color(crate::studio::MUTED).size(12.0));
+            ui.label(egui::RichText::new(Trigger::OnShortcut(n).label()).color(hue(ui, Role::TextMuted)).size(12.0));
             let ok = parse(&text).is_some() || text.trim().is_empty();
-            let edit = ui.add(egui::TextEdit::singleline(&mut text).hint_text("Meta + Shift + G").desired_width(ui.available_width())
-                .text_color(if ok { crate::studio::TEXT } else { crate::studio::RED }));
+            let edit = ui.add(egui::TextEdit::singleline(&mut text).hint_text(KEYS_HINT).desired_width(ui.available_width())
+                .text_color(if ok { hue(ui, Role::Text) } else { hue(ui, Role::BuildStudioRed) }));
             if edit.changed() {
                 if let Some(k) = parse(&text) { set_keys(node, n, &k); }
             }

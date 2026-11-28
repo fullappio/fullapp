@@ -41,7 +41,9 @@ pub fn recolour_shape(shape: &mut Shape) {
     }
 }
 
-const LIGHT_TEXT: Color32 = Color32::from_rgb(0x07, 0x0E, 0x13);
+fn light_text() -> Color32 {
+    fullapp_theme::light().get(fullapp_theme::Role::BuildStudioTextBright)
+}
 
 fn saturated(c: Color32) -> bool {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
@@ -70,7 +72,7 @@ pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
                         Shape::Text(t) => {
                             let bounds = t.visual_bounding_rect();
                             let on_colour = coloured.iter().rev().take(48).any(|r| r.expand(2.0).contains_rect(bounds));
-                            let white_to_text = |c: Color32| if !on_colour && c.r() >= 0xF6 && c.g() >= 0xF6 && c.b() >= 0xF6 && c.a() > 0 { LIGHT_TEXT } else { recolour(c) };
+                            let white_to_text = |c: Color32| if !on_colour && c.r() >= 0xF6 && c.g() >= 0xF6 && c.b() >= 0xF6 && c.a() > 0 { light_text() } else { recolour(c) };
                             if let Some(c) = t.override_text_color {
                                 t.override_text_color = Some(white_to_text(c));
                                 return;
@@ -143,7 +145,7 @@ fn apply_shape(shape: &mut Shape, keep: Option<Rect>, coloured: &mut Vec<Rect>, 
                 .is_some_and(|(_, c)| c.a() > 0 && c.r() > 200 && c.g() > 200 && c.b() > 200);
             if light_surface { return; }
             let on_colour = coloured.iter().rev().take(48).any(|r| r.expand(2.0).contains_rect(bounds));
-            let white_to_text = |c: Color32| if !on_colour && c.r() >= 0xF6 && c.g() >= 0xF6 && c.b() >= 0xF6 && c.a() > 0 { LIGHT_TEXT } else { recolour(c) };
+            let white_to_text = |c: Color32| if !on_colour && c.r() >= 0xF6 && c.g() >= 0xF6 && c.b() >= 0xF6 && c.a() > 0 { light_text() } else { recolour(c) };
             if let Some(c) = t.override_text_color {
                 t.override_text_color = Some(white_to_text(c));
                 return;

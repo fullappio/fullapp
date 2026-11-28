@@ -80,7 +80,8 @@ fn to_dashboard(appearance: Appearance) -> DashboardAppearance {
 
 impl Preferences {
     pub(crate) fn transient() -> Preferences {
-        Preferences { appearance: None, language: LanguageChoice::English, forced_language: None, persist: false, seen: None }
+        let language = if fullapp_i18n::language() == Language::French { LanguageChoice::French } else { LanguageChoice::English };
+        Preferences { appearance: None, language, forced_language: None, persist: false, seen: None }
     }
 
     pub(crate) fn load() -> Preferences {

@@ -1,3 +1,5 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 pub use fullapp_build_core::action::online::*;
 use crate::editor::code::custom::Parameter;
 use crate::core::model::*;
@@ -7,7 +9,7 @@ use crate::core::project_setting as setting;
 fn value_row(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, vars: &[String]) -> bool {
     use egui::RichText;
     let mut changed = false;
-    let r = ui.label(RichText::new(label).color(crate::studio::MUTED).size(12.5));
+    let r = ui.label(RichText::new(label).color(hue(ui, Role::TextMuted)).size(12.5));
     if !help.is_empty() {
         r.on_hover_text(help);
     }
@@ -28,7 +30,7 @@ fn value_row(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, var
 
 fn name_choice(ui: &mut egui::Ui, id: &str, label: &str, value: &mut String, names: &[String], none: &str) -> bool {
     use egui::RichText;
-    ui.label(RichText::new(label).color(crate::studio::MUTED).size(12.5));
+    ui.label(RichText::new(label).color(hue(ui, Role::TextMuted)).size(12.5));
     let before = value.clone();
     let shown = if value.is_empty() { none.to_string() } else if names.contains(value) { value.clone() } else { format!("{value} (not found)") };
     egui::ComboBox::from_id_salt(id).selected_text(shown).width(260.0).show_ui(ui, |ui| {
@@ -46,12 +48,13 @@ fn argument_rows(ui: &mut egui::Ui, title: &str, help: &str, c: &mut ActionCall,
     ui.add_space(6.0);
     ui.label(RichText::new(title).strong()).on_hover_text(help);
     if params.is_empty() {
-        ui.label(RichText::new("No parameters.").color(crate::studio::MUTED).size(11.5));
+        ui.label(RichText::new(t!("build-action-no-parameters")).color(hue(ui, Role::TextMuted)).size(11.5));
     }
     for param in params {
         let key = format!("arg:{}", param.name);
         let mut v = c.get(&key).to_string();
-        let label = format!("{} · {}{}", param.name, crate::editor::code::custom::ty(&param.ty, param.is_list, param.nullable), if param.nullable { "" } else { " (required)" });
+        let ty = crate::editor::code::custom::ty(&param.ty, param.is_list, param.nullable);
+        let label = if param.nullable { format!("{} · {ty}", param.name) } else { t!("build-action-required-parameter", name = param.name.as_str(), ty = ty.as_str()) };
         if value_row(ui, &label, "", &mut v, vars) {
             c.params.insert(key, v);
             changed = true;
@@ -62,89 +65,89 @@ fn argument_rows(ui: &mut egui::Ui, title: &str, help: &str, c: &mut ActionCall,
 
 pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[String]) -> Option<bool> {
     use egui::RichText;
-    let muted = crate::studio::MUTED;
+    let muted = hue(ui, Role::TextMuted);
     let mut changed = false;
     let blocks: Vec<String> = p.action_blocks.iter().map(|b| b.name.clone()).collect();
     match c.kind.as_str() {
         "cloud_function_call" => {
             let names: Vec<String> = p.custom_code.iter().filter(|f| f.category == "Cloud Functions").map(|f| f.name.clone()).collect();
             let mut name = c.get("name").to_string();
-            if name_choice(ui, "cloud_function_name", "Cloud Function Name", &mut name, &names, "Select a cloud function") {
+            if name_choice(ui, "cloud_function_name", &t!("build-action-cloud-function-name"), &mut name, &names, &t!("build-action-select-a-cloud-function")) {
                 c.params.insert("name".into(), name);
                 changed = true;
             }
             if names.is_empty() {
-                ui.label(RichText::new("No cloud functions yet: create one in the Cloud Functions tab.").color(muted).size(11.5));
+                ui.label(RichText::new(t!("build-action-no-cloud-functions-yet-create")).color(muted).size(11.5));
             }
             if let Some(f) = cloud_function(p, c.get("name")).cloned() {
-                changed |= argument_rows(ui, "Set Cloud Function Parameters", "Pass in the arguments to your cloud function, either from a specific value or variable.", c, &f.parameters, vars);
+                changed |= argument_rows(ui, &t!("build-action-set-cloud-function-parameters"), &t!("build-action-pass-in-the-arguments-to"), c, &f.parameters, vars);
                 ui.label(RichText::new(format!("The output ({}) has succeeded, errorCode, resultAsString, jsonBody and data.", response_class(&f))).color(muted).size(11.5));
             }
         }
         "supabase_edge_function_call" => {
             let names: Vec<String> = p.custom_code.iter().filter(|f| f.category == EDGE).map(|f| f.name.clone()).collect();
             let mut name = c.get("name").to_string();
-            if name_choice(ui, "edge_function_name", "Edge Function", &mut name, &names, "Select an edge function") {
+            if name_choice(ui, "edge_function_name", &t!("build-action-edge-function"), &mut name, &names, &t!("build-action-select-an-edge-function")) {
                 c.params.insert("name".into(), name);
                 changed = true;
             }
             if names.is_empty() {
-                ui.label(RichText::new("No edge functions yet: create one in the Cloud Functions tab (Supabase Edge Function).").color(muted).size(11.5));
+                ui.label(RichText::new(t!("build-action-no-edge-functions-yet-create")).color(muted).size(11.5));
             }
             if let Some(f) = edge_function(p, c.get("name")).cloned() {
-                changed |= argument_rows(ui, "Set Edge Function Parameters", "Pass in the request body values for your Edge Function, either from a specific value or variable.", c, &f.parameters, vars);
+                changed |= argument_rows(ui, &t!("build-action-set-edge-function-parameters"), &t!("build-action-pass-in-the-request-body"), c, &f.parameters, vars);
             }
         }
         "supabase_rpc_call" => {
             let functions = rpc_functions(p);
             let names: Vec<String> = functions.iter().map(|f| f.name.clone()).collect();
             let mut name = c.get("function").to_string();
-            if name_choice(ui, "rpc_function_name", "Postgres Function", &mut name, &names, "Select a function") {
+            if name_choice(ui, "rpc_function_name", &t!("build-action-postgres-function"), &mut name, &names, &t!("build-action-select-a-function")) {
                 c.params.insert("function".into(), name);
                 changed = true;
             }
             if names.is_empty() {
-                ui.label(RichText::new("No functions found").color(muted).size(12.0));
-                ui.label(RichText::new("Connect Supabase and run \"Get Schema\" in Settings -> Supabase to import the Postgres functions of your project.").color(muted).size(11.5));
+                ui.label(RichText::new(t!("build-action-no-functions-found")).color(muted).size(12.0));
+                ui.label(RichText::new(t!("build-action-connect-supabase-and-run-get")).color(muted).size(11.5));
             }
             if let Some(f) = functions.into_iter().find(|f| f.name == c.get("function")) {
                 let params: Vec<Parameter> = f.args.into_iter().map(|(a, _)| a).collect();
-                changed |= argument_rows(ui, "Set Function Arguments", "Pass in the arguments for your Postgres function, either from a specific value or variable. Arguments with a default value in Postgres may be left unset.", c, &params, vars);
+                changed |= argument_rows(ui, &t!("build-action-set-function-arguments"), &t!("build-action-pass-in-the-arguments-for"), c, &params, vars);
             }
         }
         "api_call" => {
             let names: Vec<String> = p.api_calls.iter().map(|x| x.name.clone()).collect();
             let mut name = c.get("call").to_string();
-            if name_choice(ui, "api_call_name", "Group or Call Name", &mut name, &names, "URL typed here") {
+            if name_choice(ui, "api_call_name", &t!("build-action-group-or-call-name"), &mut name, &names, &t!("build-action-url-typed-here")) {
                 if name.is_empty() { c.params.remove("call"); } else { c.params.insert("call".into(), name); }
                 changed = true;
             }
             let Some(call) = api_call(p, c.get("call")).cloned() else {
                 if names.is_empty() {
-                    ui.label(RichText::new("Click the 'API Calls' tab on the lefthand menu to define your API Calls.").color(muted).size(11.5));
+                    ui.label(RichText::new(t!("build-action-click-the-api-calls-tab")).color(muted).size(11.5));
                 }
                 return if changed { Some(true) } else { None };
             };
             let params: Vec<Parameter> = call.variables.iter().map(api_parameter).collect();
-            changed |= argument_rows(ui, "Variables", "", c, &params, vars);
+            changed |= argument_rows(ui, &t!("build-action-variables"), "", c, &params, vars);
             if call.streaming {
                 ui.add_space(6.0);
-                ui.label(RichText::new("Streaming Response Actions").strong()).on_hover_text("The relevant callback functions for processing a streamed response. This is only used by streaming API endpoints using the Server Sent Event protocol.");
+                ui.label(RichText::new(t!("build-action-streaming-response-actions")).strong()).on_hover_text(t!("build-action-the-relevant-callback-functions-for"));
                 for (key, label, help) in [
-                    ("on_message", "On Message", "Action called when a new message is received from the server over the stream. The message will be available to this callback as the onMessageInput action parameter."),
-                    ("on_error", "On Error", "Action called when the response stream encounters an error. The error will be available to this callback as the onErrorInput action parameter."),
-                    ("on_close", "On Close", "Action called when server indicates that the stream has been closed and there will be no more messages sent for this connection."),
+                    ("on_message", t!("build-action-on-message"), t!("build-action-action-called-when-a-new")),
+                    ("on_error", t!("build-action-on-error"), t!("build-action-action-called-when-the-response")),
+                    ("on_close", t!("build-action-on-close"), t!("build-action-action-called-when-server-indicates")),
                 ] {
                     let mut block = c.get(key).to_string();
-                    if name_choice(ui, key, label, &mut block, &blocks, "No action") {
+                    if name_choice(ui, key, &label, &mut block, &blocks, &t!("build-action-no-action")) {
                         if block.is_empty() { c.params.remove(key); } else { c.params.insert(key.into(), block); }
                         changed = true;
                     }
                     ui.label(RichText::new(help).color(muted).size(11.0));
                 }
-                ui.label(RichText::new("The action block receives the message (or the error) as {{data}}: {{data.serverSentEvent.data}}, {{data.serverSentEvent.jsonData}}, {{data.message}}.").color(muted).size(11.0));
+                ui.label(RichText::new(t!("build-action-the-action-block-receives-the")).color(muted).size(11.0));
                 let mut key = c.get("key").to_string();
-                if value_row(ui, "Stream Subscription Key", "Set the key that can be used to cancel the subscription for this streaming response.", &mut key, vars) {
+                if value_row(ui, &t!("build-action-stream-subscription-key"), &t!("build-action-set-the-key-that-can"), &mut key, vars) {
                     if key.is_empty() { c.params.remove("key"); } else { c.params.insert("key".into(), key); }
                     changed = true;
                 }
@@ -153,27 +156,27 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
         "generate_current_page_link" => {
             let mut short = c.get("short") == "true";
             ui.horizontal(|ui| {
-                ui.label("Generate Short Link").on_hover_text("Turn off to generate an ordinary app deep link without link previews or store redirects. Short links require FlutterFlow Dynamic Links.");
-                if crate::editor::property::toggle(ui, &mut short).changed() {
+                ui.label(t!("build-action-generate-short-link")).on_hover_text(t!("build-action-turn-off-to-generate-an"));
+                if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut short)).changed() {
                     c.params.insert("short".into(), short.to_string());
                     changed = true;
                 }
             });
             if short {
-                ui.label(RichText::new("Firebase Dynamic Links has been retired. Turn off Generate Short Link for an ordinary app deep link, or configure FlutterFlow Dynamic Links in App Settings > Dynamic Links before this action can generate short links.").color(crate::studio::RED).size(11.5));
+                ui.label(RichText::new(t!("build-action-firebase-dynamic-links-has-been")).color(hue(ui, Role::BuildStudioRed)).size(11.5));
                 ui.add_space(4.0);
-                ui.label(RichText::new("Link Preview Properties").strong()).on_hover_text("Set the properties for the preview bubble that users will see when they are sent the link.");
-                for (key, label) in [("title", "Title"), ("description", "Description"), ("image", "Preview Image")] {
+                ui.label(RichText::new(t!("build-action-link-preview-properties")).strong()).on_hover_text(t!("build-action-set-the-properties-for-the"));
+                for (key, label) in [("title", "Title"), ("description", "Description"), ("image", &t!("build-action-preview-image"))] {
                     let mut v = c.get(key).to_string();
                     if value_row(ui, label, "", &mut v, vars) { c.params.insert(key.into(), v); changed = true; }
                 }
-                ui.label(RichText::new("iOS Settings").strong());
+                ui.label(RichText::new(t!("build-action-ios-settings")).strong());
                 let mut skip = c.get("skip_preview") == "true";
                 ui.horizontal(|ui| {
-                    ui.label("Skip Preview Page").on_hover_text("Whether the link should skip the app preview page and instead send the user directly to the app or App Store.");
-                    if crate::editor::property::toggle(ui, &mut skip).changed() { c.params.insert("skip_preview".into(), skip.to_string()); changed = true; }
+                    ui.label(t!("build-action-skip-preview-page")).on_hover_text(t!("build-action-whether-the-link-should-skip"));
+                    if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut skip)).changed() { c.params.insert("skip_preview".into(), skip.to_string()); changed = true; }
                 });
-                ui.label(RichText::new("Campaign (optional)").strong()).on_hover_text("Tells campaigns apart in Analytics. Arrives as utm_* on your web app, and as campaign data in your app.");
+                ui.label(RichText::new(t!("build-action-campaign-optional")).strong()).on_hover_text(t!("build-action-tells-campaigns-apart-in-analytics"));
                 for (key, label) in CAMPAIGN {
                     let mut v = c.get(key).to_string();
                     if value_row(ui, label, "", &mut v, vars) { c.params.insert((*key).into(), v); changed = true; }
@@ -182,13 +185,13 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
                 let base = link_base(p);
                 ui.label(RichText::new(match &base {
                     Some(b) => format!("Firebase Dynamic Links has been retired. This action returns an ordinary app deep link without link previews or store redirects ({b}/…). Configure FlutterFlow Dynamic Links in App Settings > Dynamic Links for those features."),
-                    None => "Turn on Enable Deep Linking in App Details › Routing & Deep Linking and set its URL Scheme and Host / Domain: the link is the app's deep link to the page.".into(),
-                }).color(if base.is_some() { muted } else { crate::studio::RED }).size(11.5));
+                    None => t!("build-action-turn-on-enable-deep-linking").into(),
+                }).color(if base.is_some() { muted } else { hue(ui, Role::BuildStudioRed) }).size(11.5));
             }
         }
         "group_chat" => {
             let mut ty = if c.get("type").is_empty() { CHAT_TYPES[0].to_string() } else { c.get("type").to_string() };
-            ui.label(RichText::new("Chat Action Type").color(muted).size(12.5)).on_hover_text("Whether to create a group chat or add/remove members. Note: You cannot add members to a 1:1 chat (must be a group).");
+            ui.label(RichText::new(t!("build-action-chat-action-type")).color(muted).size(12.5)).on_hover_text(t!("build-action-whether-to-create-a-group"));
             let before = ty.clone();
             egui::ComboBox::from_id_salt("chat_action_type").selected_text(&ty).width(260.0).show_ui(ui, |ui| {
                 for t in CHAT_TYPES { ui.selectable_value(&mut ty, t.to_string(), *t); }
@@ -196,17 +199,17 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
             if ty != before { c.params.insert("type".into(), ty.clone()); changed = true; }
             if ty != CHAT_TYPES[0] {
                 let mut chat = c.get("chat").to_string();
-                if value_row(ui, "Chat Document Variable", "Select the chat document to add/remove users.", &mut chat, vars) { c.params.insert("chat".into(), chat); changed = true; }
+                if value_row(ui, &t!("build-action-chat-document-variable"), &t!("build-action-select-the-chat-document-to"), &mut chat, vars) { c.params.insert("chat".into(), chat); changed = true; }
             }
-            let mut mode = if c.get("users_mode").is_empty() { "Multiple Users".to_string() } else { c.get("users_mode").to_string() };
-            ui.label(RichText::new("Single or Multiple Users").color(muted).size(12.5));
+            let mut mode = if c.get("users_mode").is_empty() { t!("build-action-multiple-users").to_string() } else { c.get("users_mode").to_string() };
+            ui.label(RichText::new(t!("build-action-single-or-multiple-users")).color(muted).size(12.5));
             let before = mode.clone();
             egui::ComboBox::from_id_salt("chat_users_mode").selected_text(&mode).width(260.0).show_ui(ui, |ui| {
-                for t in ["Multiple Users", "Single User"] { ui.selectable_value(&mut mode, t.to_string(), t); }
+                for t in [t!("build-action-multiple-users"), t!("build-action-single-user")] { ui.selectable_value(&mut mode, t.to_string(), t); }
             });
             if mode != before { c.params.insert("users_mode".into(), mode); changed = true; }
             let mut users = c.get("users").to_string();
-            if value_row(ui, "Select User", "The users' document references (a list, or one user).", &mut users, vars) { c.params.insert("users".into(), users); changed = true; }
+            if value_row(ui, &t!("build-action-select-user"), &t!("build-action-the-users-document-references-a"), &mut users, vars) { c.params.insert("users".into(), users); changed = true; }
         }
         _ => return None,
     }

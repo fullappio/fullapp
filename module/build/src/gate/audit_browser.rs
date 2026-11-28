@@ -75,6 +75,9 @@ impl Session {
             app.no_save = true;
             app.test_live = Some(crate::marketplace::test_live::TestLive::start(request));
         }
+        if let Some(language) = args.value("--language").and_then(fullapp_i18n::Language::from_code) {
+            fullapp_i18n::set_language(language);
+        }
         let mut storage = PreferenceStorage::load(dir.join("preferences.json"));
         let mut app = crate::studio::window::open(app);
         app.load_preferences(&storage);
@@ -90,11 +93,14 @@ impl Session {
             Event::Key{modifiers,..}|Event::PointerButton{modifiers,..}|Event::MouseWheel{modifiers,..}=>Some(*modifiers),
             _=>None,
         }).unwrap_or_default();
-        let output = self.ctx.run(egui::RawInput {
+        let mut output = self.ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO,
                 egui::vec2(self.size[0] as f32, self.size[1] as f32))),
             time: Some(self.frame as f64 / 60.0), modifiers, events, ..Default::default()
         }, |ctx| self.app.draw_ui(ctx));
+        if self.app.dashboard.light && self.app.view == crate::studio::View::Editor && self.app.studio() == fullapp_module::ModuleId::Build {
+            crate::studio::look::recolour_shapes(&self.ctx, &mut output.shapes);
+        }
         for (id, delta) in &output.textures_delta.set {
             let egui::ImageData::Color(source) = &delta.image;
             if let Some([x, y]) = delta.pos {

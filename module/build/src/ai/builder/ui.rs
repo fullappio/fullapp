@@ -1,4 +1,6 @@
 #![allow(unused_imports)]
+use fullapp_theme::{color as hue, Role as Tone};
+use fullapp_i18n::t;
 use super::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 use std::io::{BufRead, BufReader};
@@ -9,6 +11,9 @@ use std::time::{Duration, Instant};
 use crate::ai::builder::AiBuilder;
 use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
+
+const SPARKLE: &str = "auto_awesome";
+const ADD_ICON: &str = "add";
 
 pub fn agents_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui) {
     agents_panel_for(local, ai, editor, ui, true);
@@ -23,11 +28,11 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
     if !ai.checked {
         check_all(ai, &ctx);
     }
-    ui.label(RichText::new("Set up your AI agent").strong().size(15.0));
-    ui.label(RichText::new("Build and edit this project by chatting with a coding agent, powered by your own Claude, Codex, Gemini or Antigravity. It signs in with your own account and runs on your existing plan and limits.").color(MUTED).size(12.0));
+    ui.label(RichText::new(t!("build-ai-set-up-your-ai-agent")).strong().size(15.0));
+    ui.label(RichText::new(t!("build-ai-build-and-edit-this-project")).color(hue(ui, Tone::TextMuted)).size(12.0));
     ui.horizontal(|ui| {
         let checking = *ai.checking.lock().unwrap();
-        if ui.add_enabled(!checking, egui::Button::new("⟳ Check again")).clicked() {
+        if ui.add_enabled(!checking, egui::Button::new(t!("build-ai-check-again"))).clicked() {
             check_all(ai, &ctx);
         }
         if checking {
@@ -42,8 +47,8 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
         let s = &statuses[i];
         let on = ai.sel == i;
         let r = egui::Frame::new()
-            .fill(if on { Color32::from_rgb(0x22, 0x20, 0x3A) } else { PANEL2 })
-            .stroke(Stroke::new(1.0, if on { ACCENT_HI } else { BORDER }))
+            .fill(if on { hue(ui, Tone::BuildStudioChipOn) } else { hue(ui, Tone::SurfaceRaised) })
+            .stroke(Stroke::new(1.0, if on { hue(ui, Tone::AccentHover) } else { hue(ui, Tone::Line) }))
             .corner_radius(8)
             .inner_margin(egui::Margin::same(10))
             .show(ui, |ui| {
@@ -52,43 +57,43 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
                     ui.label(RichText::new(a.name()).strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let (t, c) = match (&s.path, s.signed_in) {
-                            (None, _) if !s.looked => ("Checking…", MUTED),
-                            (None, _) => ("Not installed", MUTED),
-                            (_, Some(true)) => ("Signed in", GREEN),
-                            (_, Some(false)) => ("Not signed in", YELLOW),
-                            (_, None) => ("Sign-in unknown", MUTED),
+                            (None, _) if !s.looked => (t!("build-ai-checking"), hue(ui, Tone::TextMuted)),
+                            (None, _) => (t!("build-ai-not-installed"), hue(ui, Tone::TextMuted)),
+                            (_, Some(true)) => (t!("build-ai-signed-in"), hue(ui, Tone::Success)),
+                            (_, Some(false)) => (t!("build-ai-not-signed-in"), hue(ui, Tone::BuildStudioYellow)),
+                            (_, None) => (t!("build-ai-sign-in-unknown"), hue(ui, Tone::TextMuted)),
                         };
                         ui.label(RichText::new(t).color(c).size(11.5));
                     });
                 });
-                ui.label(RichText::new(if !s.looked { "Looking for it on this Mac…".to_string() } else if s.path.is_some() { if s.version.is_empty() { "Installed".to_string() } else { format!("Installed · {}", short(&s.version, 40)) } } else { a.install().to_string() }).color(MUTED).size(11.0).monospace());
+                ui.label(RichText::new(if !s.looked { t!("build-ai-looking-for-it-on-this").to_string() } else if s.path.is_some() { if s.version.is_empty() { t!("build-ai-installed").to_string() } else { t!("build-ai-installed-version", version = short(&s.version, 40)) } } else { a.install().to_string() }).color(hue(ui, Tone::TextMuted)).size(11.0).monospace());
                 ui.horizontal_wrapped(|ui| {
                     if !s.looked {
                         ui.add(egui::Spinner::new().size(12.0));
                     } else if s.path.is_none() {
-                        if ui.small_button("Install in Terminal").clicked() {
+                        if ui.small_button(t!("build-ai-install-in-terminal")).clicked() {
                             in_terminal(&dir, a.install());
                         }
-                        if ui.small_button("Copy command").clicked() {
+                        if ui.small_button(t!("build-ai-copy-command")).clicked() {
                             ui.ctx().copy_text(a.install().to_string());
                         }
                     } else {
-                        if s.signed_in != Some(true) && ui.small_button(format!("Sign in to {}", a.name())).on_hover_text(a.sign_in().1).clicked() {
+                        if s.signed_in != Some(true) && ui.small_button(t!("build-ai-sign-in-to", agent = a.name())).on_hover_text(a.sign_in().1).clicked() {
                             in_terminal(&dir, a.sign_in().0);
                         }
-                        if ui.add_enabled(!s.testing, egui::Button::new("Test connection").small()).on_hover_text("Sends one tiny read-only message that must answer OK.").clicked() {
+                        if ui.add_enabled(!s.testing, egui::Button::new(t!("build-ai-test-connection")).small()).on_hover_text(t!("build-ai-sends-one-tiny-read-only")).clicked() {
                             do_test = Some(i);
                         }
                         if s.testing {
                             ui.add(egui::Spinner::new().size(12.0));
                         }
                     }
-                    if ui.small_button("Docs").clicked() {
+                    if ui.small_button(t!("build-ai-docs")).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(a.docs()));
                     }
                 });
                 if let Some((ok, msg)) = &s.test {
-                    ui.label(RichText::new(if *ok { format!("✔ {msg}") } else { format!("✗ {msg}") }).color(if *ok { GREEN } else { YELLOW }).size(11.5));
+                    ui.label(RichText::new(if *ok { format!("✔ {msg}") } else { format!("✗ {msg}") }).color(if *ok { hue(ui, Tone::Success) } else { hue(ui, Tone::BuildStudioYellow) }).size(11.5));
                 }
             });
         if r.response.interact(egui::Sense::click()).clicked() {
@@ -101,19 +106,19 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
     }
     let a = AGENTS[ai.sel];
     ui.separator();
-    ui.label(RichText::new(format!("{} settings", a.name())).strong());
+    ui.label(RichText::new(t!("build-ai-agent-settings", agent = a.name())).strong());
     let key = crate::core::project_setting::ai::model(a.key());
     let mut model = key.get(&editor.project);
     let options = ai.status.lock().unwrap()[ai.sel].models.clone();
-    ui.label(RichText::new("Model").color(MUTED).size(12.0));
+    ui.label(RichText::new(t!("build-ai-model")).color(hue(ui, Tone::TextMuted)).size(12.0));
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt(("ai_model", a.key())).width(170.0).selected_text(if model.is_empty() { "Default".to_string() } else { model.clone() }).show_ui(ui, |ui| {
-            ui.selectable_value(&mut model, String::new(), "Default (the agent's own)");
+        egui::ComboBox::from_id_salt(("ai_model", a.key())).width(170.0).selected_text(if model.is_empty() { t!("build-ai-default") } else { model.clone() }).show_ui(ui, |ui| {
+            ui.selectable_value(&mut model, String::new(), t!("build-ai-default-the-agent-s-own"));
             for m in &options {
                 ui.selectable_value(&mut model, m.clone(), m);
             }
         });
-        ui.add(egui::TextEdit::singleline(&mut model).hint_text("or type a model").desired_width(ui.available_width()));
+        ui.add(egui::TextEdit::singleline(&mut model).hint_text(t!("build-ai-or-type-a-model")).desired_width(ui.available_width()));
     });
     if model.trim() != key.str(&editor.project) {
         key.set(editor.project.scope(), model.trim().to_string());
@@ -121,25 +126,26 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
     if a == Agent::Gemini && project_context {
         let dir = project_dir(local, editor);
         if gemini_trusts(&dir) {
-            ui.label(RichText::new("✔ Gemini trusts the project folder").color(GREEN).size(12.0));
-        } else if ui.button("Trust this folder for Gemini").on_hover_text("Gemini CLI only edits files in trusted folders. Adds the project folder to ~/.gemini/trustedFolders.json.").clicked() {
+            ui.label(RichText::new(t!("build-ai-gemini-trusts-the-project-folder")).color(hue(ui, Tone::Success)).size(12.0));
+        } else if ui.button(t!("build-ai-trust-this-folder-for-gemini")).on_hover_text(t!("build-ai-gemini-cli-only-edits-files")).clicked() {
             let msg = match trust_for_gemini(&dir) {
-                Ok(()) => line(Role::Info, format!("Gemini now trusts {}", dir.display())),
-                Err(e) => line(Role::Error, format!("Couldn't update Gemini's trusted folders: {e}")),
+                Ok(()) => line(Role::Info, t!("build-ai-gemini-now-trusts", folder = dir.display().to_string())),
+                Err(e) => line(Role::Error, t!("build-ai-gemini-trust-failed", error = e.to_string())),
             };
             ai.chat.lock().unwrap().push(msg);
         }
     }
     let mut mode = crate::core::project_setting::ai::MODE.get(&editor.project);
-    ui.label(RichText::new("Permissions").color(MUTED).size(12.0));
-    ui.radio_value(&mut mode, "edit".to_string(), "Accept edits").on_hover_text("Edits files and runs flutter, dart and other development commands in the project without asking. Anything else stops and asks you once.");
-    ui.radio_value(&mut mode, "full".to_string(), "Full access").on_hover_text("Never asks: the agent may run any command on this Mac. Fastest, use it on projects you trust.");
-    ui.radio_value(&mut mode, "plan".to_string(), "Ask Agent").on_hover_text("Read-only: the agent answers and plans, changes nothing.");
+    ui.label(RichText::new(t!("build-ai-permissions")).color(hue(ui, Tone::TextMuted)).size(12.0));
+    ui.radio_value(&mut mode, "edit".to_string(), t!("build-ai-mode-edit")).on_hover_text(t!("build-ai-edits-files-and-runs-flutter"));
+    ui.radio_value(&mut mode, "full".to_string(), t!("build-ai-mode-full")).on_hover_text(t!("build-ai-never-asks-the-agent-may"));
+    ui.radio_value(&mut mode, "plan".to_string(), t!("build-ai-mode-plan")).on_hover_text(t!("build-ai-read-only-the-agent-answers"));
     ui.add_space(4.0);
-    egui::CollapsingHeader::new(RichText::new("Permission Rules").strong()).id_salt("ai_rules").show(ui, |ui| {
-        ui.label(RichText::new(RULES_HELP).color(MUTED).size(11.5));
-        for (list, title) in [("allow", "Allow"), ("ask", "Ask"), ("deny", "Deny")] {
-            ui.label(RichText::new(title).size(12.5).strong());
+    egui::CollapsingHeader::new(RichText::new(t!("build-ai-permission-rules")).strong()).id_salt("ai_rules").show(ui, |ui| {
+        let _ = RULES_HELP;
+        ui.label(RichText::new(t!("build-ai-rules-help")).color(hue(ui, Tone::TextMuted)).size(11.5));
+        for (list, title) in [("allow", "build-ai-rules-allow"), ("ask", "build-ai-rules-ask"), ("deny", "build-ai-rules-deny")] {
+            ui.label(RichText::new(fullapp_i18n::tr(&crate::LOCALE, title)).size(12.5).strong());
             let mut text = rules(&editor.project, list).join("\n");
             let hint = match list {
                 "allow" => "command(flutter)",
@@ -151,10 +157,10 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
             }
             let bad: Vec<String> = rules(&editor.project, list).into_iter().filter(|r| split_rule(r).is_none() && r.contains(' ')).collect();
             if !bad.is_empty() {
-                ui.label(RichText::new(format!("Not a rule (write action(target)): {}", bad.join(", "))).color(YELLOW).size(11.5));
+                ui.label(RichText::new(t!("build-ai-not-a-rule", rules = bad.join(", "))).color(hue(ui, Tone::BuildStudioYellow)).size(11.5));
             }
         }
-        if ui.small_button("Reset to the defaults").clicked() {
+        if ui.small_button(t!("build-ai-reset-to-the-defaults")).clicked() {
             for l in ["allow", "ask", "deny"] {
                 rules_key(l).clear(editor.project.scope());
             }
@@ -165,23 +171,23 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
         crate::core::project_setting::ai::MODE.set(editor.project.scope(), mode);
     }
     let mut chime = crate::core::project_setting::ai::CHIME.on(&editor.project);
-    if ui.checkbox(&mut chime, "Play a chime when the agent finishes").changed() {
+    if ui.checkbox(&mut chime, t!("build-ai-play-a-chime")).changed() {
         crate::core::project_setting::ai::CHIME.set(editor.project.scope(), chime);
     }
     #[cfg(target_os = "macos")]
     if chime {
         let mut name = crate::core::project_setting::ai::CHIME_NAME.or(&editor.project, fullapp_platform::sound::DEFAULT_SOUND);
         ui.horizontal(|ui| {
-            ui.label("Completion sound");
+            ui.label(t!("build-ai-completion-sound"));
             if ui.add(egui::TextEdit::singleline(&mut name).desired_width(140.0))
-                .on_hover_text("A macOS sound name, such as Glass or Ping. If unavailable, Ping plays.").changed() {
+                .on_hover_text(t!("build-ai-a-macos-sound-name-such")).changed() {
                 crate::core::project_setting::ai::CHIME_NAME.set(editor.project.scope(), name);
             }
         });
     }
     let mut cont = crate::core::project_setting::ai::CONTINUE.on(&editor.project);
     ui.add_enabled_ui(a.can_continue(), |ui| {
-        if ui.checkbox(&mut cont, "Continue the conversation").on_disabled_hover_text("This agent starts each message fresh; it reads AGENTS.md every time.").changed() {
+        if ui.checkbox(&mut cont, t!("build-ai-continue-the-conversation")).on_disabled_hover_text(t!("build-ai-starts-each-message-fresh")).changed() {
             crate::core::project_setting::ai::CONTINUE.set(editor.project.scope(), cont);
         }
     });
@@ -194,7 +200,7 @@ pub(crate) fn is_shell(line: &Line) -> bool {
 
 pub(crate) fn tool_title(line: &Line) -> String {
     let Some(tool) = &line.tool else { return line.text.clone() };
-    if tool.shell { return "Shell command".into(); }
+    if tool.shell { return t!("build-ai-shell-command"); }
     fn words(name: &str) -> String {
         name.split('_').filter(|s| !s.is_empty()).map(|s| {
             let mut chars = s.chars();
@@ -212,7 +218,7 @@ pub(crate) fn tool_title(line: &Line) -> String {
             return format!("{} · {} {}", server, words(name), argument).trim_end().into();
         }
     }
-    if tool.name.is_empty() { "Tool result".into() } else { line.text.clone() }
+    if tool.name.is_empty() { t!("build-ai-tool-result") } else { line.text.clone() }
 }
 
 pub(crate) fn tool_group(ui: &mut Ui, chat: &[Line], group: &crate::ai::tool_groups::Group, expanded: &mut std::collections::HashSet<usize>, running: bool) {
@@ -224,12 +230,12 @@ pub(crate) fn tool_group(ui: &mut Ui, chat: &[Line], group: &crate::ai::tool_gro
     let mut open = expanded.contains(&start);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 33.0), egui::Sense::hover());
     let response = ui.interact(rect, ui.id().with(("tool_group", start)), egui::Sense::click());
-    ui.painter().rect(rect, 9, Color32::from_rgb(0x20, 0x25, 0x2A),
-        Stroke::new(1.0, if failed { RED } else { Color32::from_rgb(0x2B, 0x32, 0x3A) }), egui::StrokeKind::Inside);
+    ui.painter().rect(rect, 9, hue(ui, Tone::BuildAiStatusFill),
+        Stroke::new(1.0, if failed { hue(ui, Tone::BuildStudioRed) } else { hue(ui, Tone::BuildAiStatusEdge) }), egui::StrokeKind::Inside);
     let icon = if active { "hourglass_top" } else if is_shell(&chat[start]) { "build" } else { "grid_view" };
     ui.painter().text(egui::pos2(rect.left() + 16.0, rect.center().y), egui::Align2::CENTER_CENTER,
-        crate::editor::left::material_icon(icon).unwrap(), egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
-    let fg = if failed { RED } else { MUTED };
+        crate::editor::left::material_icon(icon).unwrap(), egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), hue(ui, Tone::TextMuted));
+    let fg = if failed { hue(ui, Tone::BuildStudioRed) } else { hue(ui, Tone::TextMuted) };
     let mut job = egui::text::LayoutJob::simple(title.clone(), egui::FontId::proportional(12.0), fg, (rect.width() - 58.0).max(1.0));
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;
@@ -237,7 +243,7 @@ pub(crate) fn tool_group(ui: &mut Ui, chat: &[Line], group: &crate::ai::tool_gro
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
     ui.painter().galley(egui::pos2(rect.left() + 30.0, rect.center().y - galley.size().y / 2.0), galley, fg);
     ui.painter().text(egui::pos2(rect.right() - 16.0, rect.center().y), egui::Align2::CENTER_CENTER,
-        if open { "⌄" } else { "›" }, egui::FontId::proportional(16.0), MUTED);
+        if open { "⌄" } else { "›" }, egui::FontId::proportional(16.0), hue(ui, Tone::TextMuted));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &title));
     if response.on_hover_text(&title).clicked() {
         open = !open;
@@ -248,16 +254,16 @@ pub(crate) fn tool_group(ui: &mut Ui, chat: &[Line], group: &crate::ai::tool_gro
             egui::ScrollArea::vertical().id_salt(("tool_group_details", start)).max_height(320.0).show(ui, |ui| {
             for (index, call) in calls.iter().enumerate() {
                 if index > 0 { ui.separator(); }
-                ui.label(RichText::new(tool_title(call)).size(12.0).color(TEXT));
+                ui.label(RichText::new(tool_title(call)).size(12.0).color(hue(ui, Tone::Text)));
                 if let Some(tool) = &call.tool {
-                    if tool.state == ToolState::Failed { ui.label(RichText::new("Failed").size(12.0).color(RED)); }
+                    if tool.state == ToolState::Failed { ui.label(RichText::new(t!("build-ai-failed")).size(12.0).color(hue(ui, Tone::BuildStudioRed))); }
                         for text in [&tool.input, &tool.output] {
                             if !text.is_empty() && text != "null" {
-                                ui.add(egui::Label::new(RichText::new(text).monospace().size(11.5).color(MUTED)).wrap());
+                                ui.add(egui::Label::new(RichText::new(text).monospace().size(11.5).color(hue(ui, Tone::TextMuted))).wrap());
                             }
                         }
                 } else {
-                    ui.add(egui::Label::new(RichText::new(&call.text).monospace().size(11.5).color(MUTED)).wrap());
+                    ui.add(egui::Label::new(RichText::new(&call.text).monospace().size(11.5).color(hue(ui, Tone::TextMuted))).wrap());
                 }
             }
             });
@@ -271,18 +277,18 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
     let dir = project_dir(local, editor);
     let running = *ai.running.lock().unwrap();
     let installed = ai.status.lock().unwrap()[ai.sel].path.is_some();
-    ui.label(RichText::new(format!("{} · {}", a.name(), short(&dir.display().to_string(), 60))).color(MUTED).size(11.0)).on_hover_text(dir.display().to_string());
+    ui.label(RichText::new(format!("{} · {}", a.name(), short(&dir.display().to_string(), 60))).color(hue(ui, Tone::TextMuted)).size(11.0)).on_hover_text(dir.display().to_string());
     let chat = ai.chat.lock().unwrap().clone();
     let h = (ui.available_height() - 120.0).max(160.0);
     egui::ScrollArea::vertical().id_salt("ai_chat").max_height(h).stick_to_bottom(ai.expanded_tools.is_empty()).auto_shrink([false, false]).show(ui, |ui| {
         if chat.is_empty() {
             ui.add_space(20.0);
-            ui.label(RichText::new("Build with the AI agent").strong().size(15.0));
-            ui.label(RichText::new("Describe a page, a flow or a fix, and the agent builds it in your project while you watch.").color(MUTED));
-            ui.label(RichText::new("It works on the exported Flutter code of this project. Right-click a widget to attach it to the chat. Type a message below to begin.").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-ai-build-with-the-ai-agent")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-ai-describe-a-page-a-flow")).color(hue(ui, Tone::TextMuted)));
+            ui.label(RichText::new(t!("build-ai-it-works-on-the-exported")).color(hue(ui, Tone::TextMuted)).size(12.0));
             ui.add_space(6.0);
-            for s in ["Explain how this project is organised", "Add a dark mode switch to the settings page", "Run flutter analyze and fix the errors"] {
-                if ui.button(s).clicked() {
+            for (key, s) in [("build-ai-suggest-explain", "Explain how this project is organised"), ("build-ai-suggest-dark-mode", "Add a dark mode switch to the settings page"), ("build-ai-suggest-analyze", "Run flutter analyze and fix the errors")] {
+                if ui.button(fullapp_i18n::tr(&crate::LOCALE, key)).clicked() {
                     ai.prompt = s.to_string();
                 }
             }
@@ -304,16 +310,16 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                 continue;
             }
             let (bg, fg, mono) = match l.role {
-                Role::User => (Color32::from_rgb(0x2A, 0x26, 0x55), Color32::WHITE, false),
-                Role::Agent | Role::Delta => (Color32::TRANSPARENT, TEXT, false),
-                Role::Tool => (Color32::TRANSPARENT, MUTED, true),
-                Role::Info => (Color32::TRANSPARENT, MUTED, false),
-                Role::Error => (Color32::from_rgb(0x3A, 0x18, 0x1C), RED, false),
-                Role::Blocked => (Color32::from_rgb(0x3A, 0x30, 0x14), YELLOW, true),
+                Role::User => (hue(ui, Tone::BuildAiUser), hue(ui, Tone::AccentText), false),
+                Role::Agent | Role::Delta => (Color32::TRANSPARENT, hue(ui, Tone::Text), false),
+                Role::Tool => (Color32::TRANSPARENT, hue(ui, Tone::TextMuted), true),
+                Role::Info => (Color32::TRANSPARENT, hue(ui, Tone::TextMuted), false),
+                Role::Error => (hue(ui, Tone::BuildAiError), hue(ui, Tone::BuildStudioRed), false),
+                Role::Blocked => (hue(ui, Tone::BuildAiBlocked), hue(ui, Tone::BuildStudioYellow), true),
             };
             let text = match l.role {
                 Role::Tool => format!("⚙ {}", l.text),
-                Role::Blocked => format!("⛔ Needs permission: {}", l.text),
+                Role::Blocked => t!("build-ai-needs-permission", what = l.text.as_str()),
                 _ => l.text.clone(),
             };
             egui::Frame::new().fill(bg).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
@@ -328,18 +334,18 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
             ui.horizontal(|ui| {
                 ui.spinner();
                 let secs = ai.started.map(|s| s.elapsed().as_secs()).unwrap_or(0);
-                ui.label(RichText::new(format!("{} is working… {}:{:02}", a.name(), secs / 60, secs % 60)).color(MUTED));
+                ui.label(RichText::new(t!("build-ai-working", agent = a.name(), time = format!("{}:{:02}", secs / 60, secs % 60))).color(hue(ui, Tone::TextMuted)));
                 ui.ctx().request_repaint_after(Duration::from_secs(1));
             });
         }
     });
     if !running && !ai.kept.is_empty() {
         let mut lock: Option<String> = None;
-        egui::CollapsingHeader::new(RichText::new(format!("{} edited file{} no longer follow the builder", ai.kept.len(), if ai.kept.len() == 1 { "" } else { "s" })).color(MUTED).size(12.0)).id_salt("ai_kept").show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(t!("build-ai-kept-files", count = ai.kept.len())).color(hue(ui, Tone::TextMuted)).size(12.0)).id_salt("ai_kept").show(ui, |ui| {
             for f in &ai.kept {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(f).monospace().size(11.5));
-                    if ui.small_button("Lock").on_hover_text("Locking will overwrite the file with the version generated by FullApp.").clicked() {
+                    if ui.small_button(t!("build-ai-lock")).on_hover_text(t!("build-ai-locking-will-overwrite-the-file")).clicked() {
                         lock = Some(f.clone());
                     }
                 });
@@ -349,9 +355,9 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
             let msg = match crate::export::codegen::lock_file(&editor.project, &dir, &f) {
                 Ok(()) => {
                     ai.kept.retain(|k| k != &f);
-                    line(Role::Info, format!("Locked {f}: it has the builder's version again and follows the builder."))
+                    line(Role::Info, t!("build-ai-locked-file", file = f.as_str()))
                 }
-                Err(e) => line(Role::Error, format!("Couldn't lock {f}: {e}")),
+                Err(e) => line(Role::Error, t!("build-ai-lock-failed", file = f.as_str(), error = e.to_string())),
             };
             ai.chat.lock().unwrap().push(msg);
         }
@@ -362,22 +368,22 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
         let asked = blocked.is_empty() && last_turn.iter().find(|l| l.role == Role::Agent).map(|l| asks_permission(&l.text)).unwrap_or(false);
         if !blocked.is_empty() || asked {
             let mut go: Option<&str> = None;
-            egui::Frame::new().fill(Color32::from_rgb(0x2E, 0x28, 0x12)).stroke(Stroke::new(1.0, YELLOW)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-                ui.label(RichText::new(if blocked.is_empty() { format!("{} is asking for permission to continue.", a.name()) } else { format!("{} needs permission for: {}", a.name(), blocked.join(", ")) }).color(YELLOW));
+            egui::Frame::new().fill(hue(ui, Tone::BuildAiPermission)).stroke(Stroke::new(1.0, hue(ui, Tone::BuildStudioYellow))).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+                ui.label(RichText::new(if blocked.is_empty() { t!("build-ai-asking-permission", agent = a.name()) } else { t!("build-ai-needs-permission-for", agent = a.name(), what = blocked.join(", ")) }).color(hue(ui, Tone::BuildStudioYellow)));
                 ui.horizontal_wrapped(|ui| {
-                    if !blocked.is_empty() && ui.add(egui::Button::new(RichText::new("Always allow").color(Color32::WHITE)).fill(ACCENT)).on_hover_text("Adds it to this project's Allow rules, then the agent carries on.").clicked() {
+                    if !blocked.is_empty() && ui.add(egui::Button::new(RichText::new(t!("build-ai-always-allow")).color(hue(ui, Tone::AccentText))).fill(hue(ui, Tone::Accent))).on_hover_text(t!("build-ai-adds-it-to-this-project")).clicked() {
                         go = Some("allow");
                     }
-                    if !blocked.is_empty() && ui.button("Allow once").on_hover_text("Only for the next turn.").clicked() {
+                    if !blocked.is_empty() && ui.button(t!("build-ai-allow-once")).on_hover_text(t!("build-ai-only-for-the-next-turn")).clicked() {
                         go = Some("once");
                     }
-                    if !blocked.is_empty() && ui.button("Reject").on_hover_text("The agent carries on without it.").clicked() {
+                    if !blocked.is_empty() && ui.button(t!("build-ai-reject")).on_hover_text(t!("build-ai-the-agent-carries-on-without")).clicked() {
                         go = Some("reject");
                     }
-                    if blocked.is_empty() && ui.add(egui::Button::new(RichText::new("Yes, continue").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                    if blocked.is_empty() && ui.add(egui::Button::new(RichText::new(t!("build-ai-yes-continue")).color(hue(ui, Tone::AccentText))).fill(hue(ui, Tone::Accent))).clicked() {
                         go = Some("yes");
                     }
-                    if crate::core::project_setting::ai::MODE.str(&editor.project) != "full" && ui.button("Use Full access and continue").on_hover_text("The agent won't ask again in this project.").clicked() {
+                    if crate::core::project_setting::ai::MODE.str(&editor.project) != "full" && ui.button(t!("build-ai-use-full-access-and-continue")).on_hover_text(t!("build-ai-the-agent-won-t-ask")).clicked() {
                         go = Some("full");
                     }
                 });
@@ -425,23 +431,24 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
         }
     }
     let send_now = ui.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.command);
-    ui.add(egui::TextEdit::multiline(&mut ai.prompt).id(composer_id).hint_text(if installed { "Ask the agent to build or edit this project (⌘ Enter to send)" } else { "Set up the agent first (⚙ above)." }).desired_rows(3).desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::multiline(&mut ai.prompt).id(composer_id).hint_text(if installed { t!("build-ai-ask-the-agent-to-build") } else { t!("build-ai-set-up-the-agent-first") }).desired_rows(3).desired_width(f32::INFINITY));
     ui.horizontal(|ui| {
         #[cfg(target_os = "macos")]
-        if ui.button("Paste image").on_hover_text("Attach a copied image or image file to this message.").clicked() {
+        if ui.button(t!("build-ai-paste-image")).on_hover_text(t!("build-ai-attach-a-copied-image-or")).clicked() {
             if !paste_image(local, ai, editor) {
-                editor.toast("No supported image on the clipboard");
+                editor.toast(t!("build-ai-no-supported-image-on-the"));
             }
         }
         if running {
-            if ui.add(egui::Button::new(RichText::new("■ Stop").color(Color32::WHITE)).fill(RED)).clicked() {
+            if ui.add(egui::Button::new(RichText::new(t!("build-ai-stop")).color(hue(ui, Tone::AccentText))).fill(hue(ui, Tone::BuildStudioRed))).clicked() {
                 ai.stop();
             }
-        } else if ui.add_enabled(installed && !ai.prompt.trim().is_empty(), egui::Button::new(RichText::new("Send ▶").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(90.0, 30.0))).clicked() || (send_now && installed) {
+        } else if ui.add_enabled(installed && !ai.prompt.trim().is_empty(), egui::Button::new(RichText::new(t!("build-ai-send")).color(hue(ui, Tone::AccentText))).fill(hue(ui, Tone::Accent)).min_size(vec2(90.0, 30.0))).clicked() || (send_now && installed) {
             send(local, ai, editor, &ctx);
         }
-        let mode = mode_label(crate::core::project_setting::ai::MODE.str(&editor.project));
-        ui.label(RichText::new(format!("{} · {mode}", a.name())).color(MUTED).size(12.0));
+        let mode = match crate::core::project_setting::ai::MODE.str(&editor.project) { "full" => t!("build-ai-mode-full"), "plan" => t!("build-ai-mode-plan"), _ => t!("build-ai-mode-edit") };
+        let _ = mode_label;
+        ui.label(RichText::new(t!("build-ai-agent-mode", agent = a.name(), mode = mode)).color(hue(ui, Tone::TextMuted)).size(12.0));
     });
 }
 
@@ -452,7 +459,7 @@ pub(crate) fn paste_image(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut
     match fullapp_platform::clipboard::attachment(image, &project_dir(local, editor).join(".fullapp/attachments")) {
         Ok(path) => ai.attach(format!("[Attached image at {}]", serde_json::json!(path.to_string_lossy())), false),
         Err(error) => {
-            ai.chat.lock().unwrap().push(line(Role::Error, format!("Couldn't attach clipboard image: {error}")));
+            ai.chat.lock().unwrap().push(line(Role::Error, t!("build-ai-attach-failed", error = error.to_string())));
         }
     }
     true
@@ -491,7 +498,7 @@ impl AiBuilder {
         self.prompt.push('\n');
         self.open = true;
         self.setup = false;
-        self.chat.lock().unwrap().push(line(Role::Info, "Context added to your message."));
+        self.chat.lock().unwrap().push(line(Role::Info, t!("build-ai-context-added")));
     }
 }
 
@@ -503,8 +510,9 @@ pub(crate) fn ready(ai: &AiBuilder) -> bool {
 pub(crate) fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
     let running = *app.ai.running.lock().unwrap();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(crate::editor::left::material_icon("auto_awesome").map(String::from).unwrap_or_default()).family(egui::FontFamily::Name("material".into())).size(18.0).color(ACCENT_HI));
-        ui.label(RichText::new("AI Agent").strong().size(14.0));
+        let sparkle = crate::editor::left::material_icon(SPARKLE).map(String::from).unwrap_or_default();
+        ui.label(RichText::new(sparkle).family(egui::FontFamily::Name("material".into())).size(18.0).color(hue(ui, Tone::AccentHover)));
+        ui.label(RichText::new(t!("build-ai-ai-agent")).strong().size(14.0));
         let statuses = app.ai.status.lock().unwrap().clone();
         let cur = AGENTS[app.ai.sel];
         egui::ComboBox::from_id_salt("ai_dock_agent").width(130.0).selected_text(cur.name()).show_ui(ui, |ui| {
@@ -512,10 +520,11 @@ pub(crate) fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
                 let s = &statuses[i];
                 let tag = match (&s.path, s.signed_in) {
                     (None, _) if !s.looked => "",
-                    (None, _) => " · not installed",
-                    (_, Some(false)) => " · not signed in",
+                    (None, _) => "build-ai-tag-not-installed",
+                    (_, Some(false)) => "build-ai-tag-not-signed-in",
                     _ => "",
                 };
+                let tag = if tag.is_empty() { String::new() } else { fullapp_i18n::tr(&crate::LOCALE, tag) };
                 if ui.add_enabled(!running, egui::Button::selectable(app.ai.sel == i, format!("{}{tag}", a.name()))).clicked() {
                     if app.ai.sel != i {
                         app.ai.sel = i;
@@ -528,28 +537,28 @@ pub(crate) fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let icon = |ui: &mut Ui, name: &str, tip: &str| -> bool {
                 let ch = crate::editor::left::material_icon(name).map(String::from).unwrap_or_else(|| "?".into());
-                ui.add(egui::Button::new(RichText::new(ch).family(egui::FontFamily::Name("material".into())).size(17.0).color(TEXT)).frame(false)).on_hover_text(tip).clicked()
+                ui.add(egui::Button::new(RichText::new(ch).family(egui::FontFamily::Name("material".into())).size(17.0).color(hue(ui, Tone::Text))).frame(false)).on_hover_text(tip).clicked()
             };
             if in_window {
-                if ui.add_enabled(!running, egui::Button::new("Dock into editor")).on_disabled_hover_text("Finish the current turn to dock").clicked() {
+                if ui.add_enabled(!running, egui::Button::new(t!("build-ai-dock-into-editor"))).on_disabled_hover_text(t!("build-ai-finish-turn-to-dock")).clicked() {
                     app.ai.window = false;
                 }
             } else {
-                if icon(ui, "close", "Close AI Agent Panel") {
+                if icon(ui, "close", &t!("build-studio-close-ai-agent-panel")) {
                     app.ai.open = false;
                 }
-                if icon(ui, "open_in_new", "Open the panel in its own window") {
+                if icon(ui, "open_in_new", &t!("build-ai-open-in-window")) {
                     app.ai.window = true;
                 }
-                let (name, tip) = if app.ai.left { ("dock_right", "Dock the panel on the right") } else { ("dock_left", "Dock the panel on the left") };
-                if icon(ui, name, tip) {
+                let (name, tip) = if app.ai.left { ("dock_right", t!("build-ai-dock-right")) } else { ("dock_left", t!("build-ai-dock-left")) };
+                if icon(ui, name, &tip) {
                     app.ai.left = !app.ai.left;
                 }
             }
-            if icon(ui, "settings", "Set up your AI agent") {
+            if icon(ui, "settings", &t!("build-ai-set-up-your-ai-agent")) {
                 app.agent_preferences = Some(fullapp_module::ModuleId::Build);
             }
-            if ui.add_enabled(!running, egui::Button::new(RichText::new(crate::editor::left::material_icon("add").map(String::from).unwrap_or_default()).family(egui::FontFamily::Name("material".into())).size(17.0)).frame(false)).on_hover_text("New chat").clicked() {
+            if ui.add_enabled(!running, egui::Button::new(RichText::new(crate::editor::left::material_icon(ADD_ICON).map(String::from).unwrap_or_default()).family(egui::FontFamily::Name("material".into())).size(17.0)).frame(false)).on_hover_text(t!("build-ai-new-chat")).clicked() {
                 app.ai.chat.lock().unwrap().clear();
                 app.ai.expanded_tools.clear();
                 app.ai.turns = 0;
@@ -574,7 +583,7 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
                 app.ai.setup = false;
             }
             ui.add_space(8.0);
-            if ui.add_enabled(ready(&app.ai), egui::Button::new("Start chatting ▶")).clicked() {
+            if ui.add_enabled(ready(&app.ai), egui::Button::new(t!("build-ai-start-chatting"))).clicked() {
                 app.ai.setup = false;
             }
         });
@@ -584,6 +593,10 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
 }
 
 pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || dock_now(app, ctx));
+}
+
+fn dock_now(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.ai.window || !app.ai.open { app.ai.window_geometry.closed(); }
     let key = app.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
     if app.ai.for_project != key && !*app.ai.running.lock().unwrap() {
@@ -601,7 +614,7 @@ pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
     }
     if !app.ai.window && ctx.content_rect().width() < 1450.0 {
         let mut open = true;
-        egui::Window::new("AI Agent")
+        egui::Window::new(t!("build-ai-ai-agent"))
             .id(egui::Id::new("ai_agent_compact"))
             .open(&mut open)
             .default_pos(egui::pos2(ctx.content_rect().right() - 420.0, 60.0))
@@ -620,7 +633,7 @@ pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
             } else {
                 vctx.input(|i| app.ai.window_geometry.observe(i.viewport(), vctx.zoom_factor()));
                 crate::ai::window::header(vctx);
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| dock_body(app, ui, true));
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(vctx, Tone::BgWindow)).inner_margin(egui::Margin::same(12))).show(vctx, |ui| dock_body(app, ui, true));
                 if vctx.input(|i| i.viewport().close_requested()) {
                     app.ai.window = false;
                 }
@@ -630,7 +643,7 @@ pub fn dock(app: &mut FlowApp, ctx: &egui::Context) {
             return;
         }
     }
-    let frame = egui::Frame::new().fill(BG).stroke(Stroke::new(1.0, BORDER)).inner_margin(egui::Margin::same(10));
+    let frame = egui::Frame::new().fill(hue(ctx, Tone::BgWindow)).stroke(Stroke::new(1.0, hue(ctx, Tone::Line))).inner_margin(egui::Margin::same(10));
     let panel = if app.ai.left { egui::SidePanel::left("ai_agent_dock") } else { egui::SidePanel::right("ai_agent_dock") };
     panel.default_width(400.0).width_range(320.0..=640.0).frame(frame).show(ctx, |ui| dock_body(app, ui, false));
 }

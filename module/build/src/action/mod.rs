@@ -1,3 +1,5 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 pub use fullapp_build_core::action::*;
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
@@ -376,19 +378,19 @@ fn store(editor: &mut Editor, ed: &FlowEditor, list: Vec<Action>) {
     }
 }
 
-fn branch_labels(a: &Action) -> Vec<(String, Color32)> {
-    let green = Color32::from_rgb(0x3C, 0xC2, 0x7A);
+fn branch_labels(ui: &Ui, a: &Action) -> Vec<(String, Color32)> {
+    let green = hue(ui, Role::Success);
     match a {
-        Action::Conditional { else_ifs, .. } if else_ifs.is_empty() => vec![("TRUE".into(), green), ("FALSE".into(), RED)],
+        Action::Conditional { else_ifs, .. } if else_ifs.is_empty() => vec![(t!("build-action-branch-true"), green), (t!("build-action-branch-false"), hue(ui, Role::BuildStudioRed))],
         Action::Conditional { else_ifs, .. } => {
-            let mut v = vec![("TRUE".to_string(), green)];
-            v.extend((0..else_ifs.len()).map(|k| (format!("ELSE IF {}", k + 1), Color32::from_rgb(0xF2, 0xA6, 0x3B))));
-            v.push(("ELSE".into(), RED));
+            let mut v = vec![(t!("build-action-branch-true"), green)];
+            v.extend((0..else_ifs.len()).map(|k| (t!("build-action-branch-else-if", number = k + 1), hue(ui, Role::BuildActionElse))));
+            v.push((t!("build-action-branch-else"), hue(ui, Role::BuildStudioRed)));
             v
         }
-        Action::Loop { .. } => vec![("LOOP BODY".into(), ACCENT_HI)],
-        Action::Parallel { branches } => (0..branches.len()).map(|i| (format!("BRANCH {}", i + 1), ACCENT_HI)).collect(),
-        Action::TryCatch { .. } => vec![("TRY".into(), green), ("CATCH".into(), YELLOW)],
+        Action::Loop { .. } => vec![(t!("build-action-branch-loop-body"), hue(ui, Role::AccentHover))],
+        Action::Parallel { branches } => (0..branches.len()).map(|i| (t!("build-action-branch-number", number = i + 1), hue(ui, Role::AccentHover))).collect(),
+        Action::TryCatch { .. } => vec![(t!("build-action-branch-try"), green), (t!("build-action-branch-catch"), hue(ui, Role::BuildStudioYellow))],
         _ => vec![],
     }
 }
@@ -462,13 +464,13 @@ impl<'a> Canvas<'a> {
         if hit.intersects(self.rect) {
             let resp = self.ui.interact(hit.intersect(self.rect), self.ui.id().with(("plus", at.path.clone(), at.idx)), Sense::click());
             hovered = resp.hovered();
-            if resp.on_hover_text("Add an action here").clicked() {
+            if resp.on_hover_text(t!("build-action-add-an-action-here")).clicked() {
                 self.ops.push(Op::Insert(at));
             }
         }
-        let fill = if active { ACCENT } else if hovered { ACCENT_HI } else { PANEL2 };
-        self.painter.circle(c, r, fill, Stroke::new(1.0, if active || hovered { ACCENT_HI } else { BORDER }));
-        self.painter.text(c, egui::Align2::CENTER_CENTER, "+", egui::FontId::new(15.0 * self.zoom, crate::render::bold_family()), Color32::WHITE);
+        let fill = if active { hue(&*self.ui, Role::Accent) } else if hovered { hue(&*self.ui, Role::AccentHover) } else { hue(&*self.ui, Role::SurfaceRaised) };
+        self.painter.circle(c, r, fill, Stroke::new(1.0, if active || hovered { hue(&*self.ui, Role::AccentHover) } else { hue(&*self.ui, Role::Line) }));
+        self.painter.text(c, egui::Align2::CENTER_CENTER, "+", egui::FontId::new(15.0 * self.zoom, crate::render::bold_family()), if active || hovered { hue(&*self.ui, Role::AccentText) } else { hue(&*self.ui, Role::BuildStudioTextBright) });
     }
 
     fn card(&mut self, min: egui::Pos2, a: &Action, here: Sel, number: usize) {
@@ -485,24 +487,24 @@ impl<'a> Canvas<'a> {
             }
             let mut ops = vec![];
             resp.context_menu(|ui| {
-                if ui.button("⧉  Duplicate").clicked() {
+                if ui.button(t!("build-action-duplicate-2")).clicked() {
                     ops.push(Op::Duplicate(here.clone()));
                     ui.close();
                 }
-                if ui.button("⏶  Move up").clicked() {
+                if ui.button(t!("build-action-move-up-2")).clicked() {
                     ops.push(Op::Move(here.clone(), -1));
                     ui.close();
                 }
-                if ui.button("⏷  Move down").clicked() {
+                if ui.button(t!("build-action-move-down-2")).clicked() {
                     ops.push(Op::Move(here.clone(), 1));
                     ui.close();
                 }
-                if matches!(a, Action::Do(_)) && ui.button(if disabled { "✔  Enable" } else { "⊘  Disable" }).clicked() {
+                if matches!(a, Action::Do(_)) && ui.button(if disabled { t!("build-action-enable") } else { t!("build-action-disable") }).clicked() {
                     ops.push(Op::ToggleDisable(here.clone()));
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(RichText::new("🗑  Delete").color(RED)).clicked() {
+                if ui.button(RichText::new(t!("build-action-delete-2")).color(hue(ui, Role::BuildStudioRed))).clicked() {
                     ops.push(Op::Delete(here.clone()));
                     ui.close();
                 }
@@ -513,46 +515,46 @@ impl<'a> Canvas<'a> {
             return;
         }
         let cr = egui::CornerRadius::same((8.0 * z).min(255.0) as u8);
-        let fill = if hovered { Color32::from_rgb(0x26, 0x28, 0x2E) } else { Color32::from_rgb(0x1C, 0x1D, 0x22) };
-        self.painter.rect(r, cr, fill, Stroke::new(if selected { 1.5 } else { 1.0 }, if selected { Color32::from_rgb(0x8B, 0x84, 0xF7) } else { BORDER }), egui::StrokeKind::Inside);
+        let fill = if hovered { hue(&*self.ui, Role::BuildActionCardHover) } else { hue(&*self.ui, Role::BuildActionCard) };
+        self.painter.rect(r, cr, fill, Stroke::new(if selected { 1.5 } else { 1.0 }, if selected { hue(&*self.ui, Role::BuildActionCardSelected) } else { hue(&*self.ui, Role::Line) }), egui::StrokeKind::Inside);
         let (label, title, detail) = match a {
-            Action::Conditional { condition, .. } => (format!("Conditional Action {}", self.numbered.pop().unwrap_or(0)), cond_short(condition), String::new()),
-            Action::Loop { condition, .. } => (format!("Loop Action {}", self.numbered.pop().unwrap_or(0)), cond_short(condition), String::new()),
+            Action::Conditional { condition, .. } => (t!("build-action-conditional-number", number = self.numbered.pop().unwrap_or(0)), cond_short(condition), String::new()),
+            Action::Loop { condition, .. } => (t!("build-action-loop-number", number = self.numbered.pop().unwrap_or(0)), cond_short(condition), String::new()),
             _ => {
                 self.actions_n += 1;
-                let t = if disabled { format!("{} (disabled)", a.title()) } else { a.title().to_string() };
+                let t = if disabled { t!("build-action-disabled-title", title = a.title()) } else { a.title().to_string() };
                 let detail = if matches!(a, Action::Parallel { .. } | Action::TryCatch { .. }) { String::new() } else { summary(a, self.project) };
                 let detail = detail.split("  → ").next().unwrap_or_default().to_string();
-                (format!("Action {}", self.actions_n), t, detail)
+                (t!("build-action-number", number = self.actions_n), t, detail)
             }
         };
         let _ = number;
         let tx = r.left() + 12.0 * z;
-        let g = self.text_fit(&label, 11.5, false, NODE_W - 90.0, MUTED);
-        self.painter.galley(pos2(tx, r.top() + 12.0 * z), g, MUTED);
-        let g = self.text_fit(&title, 13.0, true, NODE_W - 24.0, if disabled { MUTED } else { TEXT });
-        self.painter.galley(pos2(tx, r.top() + 30.0 * z), g, TEXT);
+        let g = self.text_fit(&label, 11.5, false, NODE_W - 90.0, hue(&*self.ui, Role::TextMuted));
+        self.painter.galley(pos2(tx, r.top() + 12.0 * z), g, hue(&*self.ui, Role::TextMuted));
+        let g = self.text_fit(&title, 13.0, true, NODE_W - 24.0, if disabled { hue(&*self.ui, Role::TextMuted) } else { hue(&*self.ui, Role::Text) });
+        self.painter.galley(pos2(tx, r.top() + 30.0 * z), g, hue(&*self.ui, Role::Text));
         if !detail.is_empty() {
-            let g = self.text_fit(&detail, 12.5, false, NODE_W - 24.0, Color32::from_rgb(0xF2, 0x8C, 0x38));
-            self.painter.galley(pos2(tx, r.top() + 49.0 * z), g, TEXT);
+            let g = self.text_fit(&detail, 12.5, false, NODE_W - 24.0, hue(&*self.ui, Role::BuildActionDetail));
+            self.painter.galley(pos2(tx, r.top() + 49.0 * z), g, hue(&*self.ui, Role::Text));
         }
         let icons = egui::FontId::new(12.0 * z, egui::FontFamily::Name("lucide-light".into()));
         for (k, glyph) in ['\u{e0b7}', '\u{e042}', '\u{e04a}'].iter().enumerate() {
-            self.painter.text(r.right_top() + vec2(-(12.0 + 22.0 * k as f32) * z, 16.0 * z), egui::Align2::CENTER_CENTER, glyph.to_string(), icons.clone(), MUTED);
+            self.painter.text(r.right_top() + vec2(-(12.0 + 22.0 * k as f32) * z, 16.0 * z), egui::Align2::CENTER_CENTER, glyph.to_string(), icons.clone(), hue(&*self.ui, Role::TextMuted));
         }
     }
 
     fn list(&mut self, top: egui::Pos2, list: &[Action], path: &[(usize, usize)]) -> f32 {
         let x = top.x;
         let mut y = top.y;
-        self.line(pos2(x, y), pos2(x, y + GAP), BORDER);
+        self.line(pos2(x, y), pos2(x, y + GAP), hue(&*self.ui, Role::Line));
         self.plus(pos2(x, y + GAP / 2.0), Sel { path: path.to_vec(), idx: 0 });
         y += GAP;
         for (i, a) in list.iter().enumerate() {
-            self.arrow_down(pos2(x, y), BORDER);
+            self.arrow_down(pos2(x, y), hue(&*self.ui, Role::Line));
             let h = self.item(pos2(x, y), a, path, i);
             y += h;
-            self.line(pos2(x, y), pos2(x, y + GAP), BORDER);
+            self.line(pos2(x, y), pos2(x, y + GAP), hue(&*self.ui, Role::Line));
             self.plus(pos2(x, y + GAP / 2.0), Sel { path: path.to_vec(), idx: i + 1 });
             y += GAP;
         }
@@ -564,7 +566,7 @@ impl<'a> Canvas<'a> {
         let size = measure_item(a);
         let card_min = pos2(top.x - NODE_W / 2.0, top.y);
         let branches = a.branches();
-        let labels = branch_labels(a);
+        let labels = branch_labels(self.ui, a);
         if labels.is_empty() {
             self.card(card_min, a, here, i + 1);
             return size.y;
@@ -583,7 +585,7 @@ impl<'a> Canvas<'a> {
                 c
             })
             .collect();
-        let line_col = Color32::from_rgb(0x4A, 0x4D, 0x55);
+        let line_col = hue(&*self.ui, Role::BuildActionLine);
         self.line(pos2(top.x, top.y + NODE_H), pos2(top.x, split_y), line_col);
         if let (Some(f), Some(l)) = (centres.first(), centres.last()) {
             self.line(pos2(*f, split_y), pos2(*l, split_y), line_col);
@@ -592,12 +594,12 @@ impl<'a> Canvas<'a> {
         let mut bottoms = vec![];
         for (b, cx) in centres.iter().enumerate() {
             self.line(pos2(*cx, split_y), pos2(*cx, start_y), line_col);
-            let (label, col) = labels.get(b).cloned().unwrap_or(("".into(), MUTED));
+            let (label, col) = labels.get(b).cloned().unwrap_or(("".into(), hue(&*self.ui, Role::TextMuted)));
             let c = self.to_screen(pos2(*cx, split_y + LABEL_H / 2.0));
             if self.rect.contains(c) || self.rect.expand(80.0).contains(c) {
                 let g = self.painter.layout_no_wrap(label, egui::FontId::new(11.0 * self.zoom, crate::render::bold_family()), col);
                 let pill = egui::Rect::from_center_size(c, g.size() + vec2(16.0, 6.0) * self.zoom);
-                self.painter.rect(pill, egui::CornerRadius::same((pill.height() / 2.0) as u8), BG, Stroke::new(1.0, col), egui::StrokeKind::Inside);
+                self.painter.rect(pill, egui::CornerRadius::same((pill.height() / 2.0) as u8), hue(&*self.ui, Role::BgWindow), Stroke::new(1.0, col), egui::StrokeKind::Inside);
                 self.painter.galley(pill.center() - g.size() / 2.0, g, col);
             }
             let mut sub = path.to_vec();
@@ -612,7 +614,7 @@ impl<'a> Canvas<'a> {
         if is_loop {
             if let Some((cx, by)) = bottoms.first() {
                 let right = top.x + total / 2.0 + LOOP_SIDE;
-                let blue = Color32::from_rgb(0x6A, 0x9C, 0xF6);
+                let blue = hue(&*self.ui, Role::BuildActionLoop);
                 self.line(pos2(*cx, *by), pos2(*cx, merge_y), blue);
                 self.line(pos2(*cx, merge_y), pos2(right.max(top.x + NODE_W / 2.0 + LOOP_SIDE), merge_y), blue);
                 let rx = right.max(top.x + NODE_W / 2.0 + LOOP_SIDE);
@@ -673,7 +675,7 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
     ed.pan.y = ed.pan.y.clamp(-graph_h * ed.zoom + 80.0, rect.height() - 60.0);
 
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, egui::CornerRadius::same(10), Color32::from_rgb(0x12, 0x13, 0x16));
+    painter.rect_filled(rect, egui::CornerRadius::same(10), hue(ui, Role::BuildStudioWell));
     let step = 24.0 * ed.zoom;
     if step > 6.0 {
         let off = vec2(ed.pan.x.rem_euclid(step), ed.pan.y.rem_euclid(step));
@@ -681,7 +683,7 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
         while y < rect.bottom() {
             let mut x = rect.left() + off.x;
             while x < rect.right() {
-                painter.circle_filled(pos2(x, y), 1.0, Color32::from_rgb(0x2A, 0x2C, 0x32));
+                painter.circle_filled(pos2(x, y), 1.0, hue(ui, Role::BuildActionDot));
                 x += step;
             }
             y += step;
@@ -694,11 +696,11 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
     let tr = egui::Rect::from_min_size(cv.to_screen(pos2(-NODE_W / 2.0, 0.0)), vec2(NODE_W, NODE_H) * z);
     if list.is_empty() && tr.intersects(rect) {
         let cr = egui::CornerRadius::same((10.0 * z) as u8);
-        painter.rect(tr, cr, Color32::from_rgb(0x26, 0x22, 0x4A), Stroke::new(1.0, Color32::from_rgb(0x3A, 0x33, 0x7A)), egui::StrokeKind::Inside);
-        let g = cv.text_fit(&format!("⚡ {trigger_label}"), 14.0, true, NODE_W - 30.0, TEXT);
-        painter.galley(tr.min + vec2(14.0, 12.0) * z, g, TEXT);
-        let g = cv.text_fit(&format!("{} action(s)", list.len()), 12.0, false, NODE_W - 30.0, MUTED);
-        painter.galley(tr.min + vec2(14.0, 34.0) * z, g, MUTED);
+        painter.rect(tr, cr, hue(&*cv.ui, Role::BuildStudioSelectedFill), Stroke::new(1.0, hue(&*cv.ui, Role::BuildActionTriggerEdge)), egui::StrokeKind::Inside);
+        let g = cv.text_fit(&format!("⚡ {trigger_label}"), 14.0, true, NODE_W - 30.0, hue(&*cv.ui, Role::Text));
+        painter.galley(tr.min + vec2(14.0, 12.0) * z, g, hue(&*cv.ui, Role::Text));
+        let g = cv.text_fit(&t!("build-action-count", count = list.len()), 12.0, false, NODE_W - 30.0, hue(&*cv.ui, Role::TextMuted));
+        painter.galley(tr.min + vec2(14.0, 34.0) * z, g, hue(&*cv.ui, Role::TextMuted));
     }
     cv.list(pos2(0.0, NODE_H), list, &[]);
     let mut ops = std::mem::take(&mut cv.ops);
@@ -706,12 +708,12 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
         ops.push(Op::Deselect);
     }
     let tb = egui::Rect::from_min_size(pos2(rect.right() - 196.0, rect.top() + 10.0), vec2(186.0, 32.0));
-    painter.rect(tb, egui::CornerRadius::same(8), PANEL, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    painter.rect(tb, egui::CornerRadius::same(8), hue(ui, Role::SurfacePanel), Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
     let mut x = tb.left() + 4.0;
-    for (label, tip, w) in [("−", "Zoom Out", 28.0), ("100%", "Actual size", 52.0), ("+", "Zoom In", 28.0), ("⛶ Fit", "Fit the whole flow", 66.0)] {
+    for (label, tip, w) in [("−", t!("build-action-zoom-out"), 28.0), ("100%", t!("build-action-actual-size"), 52.0), ("+", t!("build-action-zoom-in"), 28.0), ("⛶ Fit", t!("build-action-fit-the-whole-flow"), 66.0)] {
         let r = egui::Rect::from_min_size(pos2(x, tb.top() + 3.0), vec2(w, 26.0));
         x += w + 2.0;
-        let shown = if label == "100%" { format!("{:.0}%", ed.zoom * 100.0) } else { label.to_string() };
+        let shown = if label == "100%" { format!("{:.0}%", ed.zoom * 100.0) } else if label == "⛶ Fit" { t!("build-action-fit") } else { label.to_string() };
         let resp = ui.put(r, egui::Button::new(RichText::new(shown).size(12.5)).frame(false)).on_hover_text(tip);
         if resp.clicked() {
             let c = rect.center() - rect.min;
@@ -731,12 +733,12 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
             }
         }
     }
-    let hint = painter.layout_no_wrap("Drag or scroll to move  ·  ⌘ + scroll to zoom  ·  right-click an action for more".into(), egui::FontId::proportional(11.5), MUTED);
+    let hint = painter.layout_no_wrap(t!("build-action-drag-or-scroll-to-move").into(), egui::FontId::proportional(11.5), hue(ui, Role::TextMuted));
     let hr = egui::Rect::from_min_size(rect.left_bottom() + vec2(10.0, -hint.size().y - 18.0), hint.size() + vec2(16.0, 8.0));
-    painter.rect(hr, egui::CornerRadius::same(6), PANEL, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-    painter.galley(hr.min + vec2(8.0, 4.0), hint, MUTED);
+    painter.rect(hr, egui::CornerRadius::same(6), hue(ui, Role::SurfacePanel), Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
+    painter.galley(hr.min + vec2(8.0, 4.0), hint, hue(ui, Role::TextMuted));
     if list.is_empty() {
-        painter.text(cv_hint_pos(rect), egui::Align2::CENTER_TOP, "Tap + to add the first action", egui::FontId::proportional(13.0), MUTED);
+        painter.text(cv_hint_pos(rect), egui::Align2::CENTER_TOP, t!("build-action-tap-to-add-the-first"), egui::FontId::proportional(13.0), hue(ui, Role::TextMuted));
     }
     ops
 }
@@ -749,15 +751,15 @@ fn bound_value_ui(ui: &mut Ui, val: &mut String) -> bool {
     if crate::core::bindings::bound(val).is_none() { return false; }
     ui.horizontal(|ui| {
         let shown = crate::core::bindings::shown_value(val);
-        ui.label(RichText::new(&shown).color(ACCENT).size(12.5).monospace()).on_hover_text("Set from a variable");
-        if ui.small_button("×").on_hover_text("Clear the variable and type a value").clicked() { val.clear(); }
+        ui.label(RichText::new(&shown).color(hue(ui, Role::Accent)).size(12.5).monospace()).on_hover_text(t!("build-action-set-from-a-variable"));
+        if ui.small_button("×").on_hover_text(t!("build-action-clear-the-variable-and-type")).clicked() { val.clear(); }
     });
     true
 }
 
 fn named_values_ui(ui: &mut Ui, c: &mut ActionCall, prefix: &str, names: &[(String, String)]) {
     for (name, ty) in names {
-        ui.label(RichText::new(format!("{name} ({ty})")).color(MUTED).size(12.5));
+        ui.label(RichText::new(format!("{name} ({ty})")).color(hue(ui, Role::TextMuted)).size(12.5));
         let value = c.params.entry(format!("{prefix}{name}")).or_default();
         if bound_value_ui(ui, value) { continue; }
         if ty == VarType::Boolean.label() { boolean_value_ui(ui, value); } else { ui.add(egui::TextEdit::singleline(value).desired_width(240.0)); }
@@ -767,8 +769,8 @@ fn named_values_ui(ui: &mut Ui, c: &mut ActionCall, prefix: &str, names: &[(Stri
 fn boolean_value_ui(ui: &mut Ui, val: &mut String) {
     ui.horizontal(|ui| {
         let mut on = val.trim() == "true";
-        if crate::editor::property::toggle(ui, &mut on).changed() { *val = on.to_string(); }
-        ui.label(RichText::new(if on { "True" } else { "False" }).color(TEXT).size(12.5));
+        if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut on)).changed() { *val = on.to_string(); }
+        ui.label(RichText::new(if on { t!("build-action-true") } else { t!("build-action-false") }).color(hue(ui, Role::Text)).size(12.5));
     });
 }
 
@@ -779,8 +781,8 @@ fn more_fields_ui(ui: &mut Ui, c: &mut ActionCall, project: &Project) {
     for (i, f) in fields.iter_mut().enumerate() {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Field {}", i + 2)).strong().size(12.5));
-            if ui.small_button("×").on_hover_text("Remove this field").clicked() { remove = Some(i); }
+            ui.label(RichText::new(t!("build-action-field-number", number = i + 2)).strong().size(12.5));
+            if ui.small_button("×").on_hover_text(t!("build-action-remove-this-field")).clicked() { remove = Some(i); }
         });
         let variable = f.entry("variable".into()).or_default();
         changed |= ui.add(egui::TextEdit::singleline(variable).desired_width(240.0)).changed();
@@ -798,7 +800,7 @@ fn more_fields_ui(ui: &mut Ui, c: &mut ActionCall, project: &Project) {
         }
     }
     if let Some(i) = remove { fields.remove(i); changed = true; }
-    if ui.button("+ Add Field").clicked() {
+    if ui.button(t!("build-action-add-field")).clicked() {
         fields.push(std::collections::BTreeMap::from([("op".to_string(), "Set Value".to_string())]));
         changed = true;
     }
@@ -809,21 +811,21 @@ fn more_fields_ui(ui: &mut Ui, c: &mut ActionCall, project: &Project) {
 
 fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (usize, &str)) -> Option<usize> {
     let mut open = None;
-    ui.label(RichText::new(pd.label).color(MUTED).size(12.5));
+    ui.label(RichText::new(pd.label).color(hue(ui, Role::TextMuted)).size(12.5));
     let id = ui.id().with(salt);
     if matches!(pd.kind, P::Text | P::Multiline | P::Number) && bound_value_ui(ui, val) { return None; }
     match pd.kind {
         P::Text | P::Multiline => {
             ui.horizontal(|ui| {
                 let w = (ui.available_width() - 48.0).max(120.0);
-                if crate::editor::code::custom::decode(val).is_some() { ui.label("Function value"); }
+                if crate::editor::code::custom::decode(val).is_some() { ui.label(t!("build-action-function-value")); }
                 else if pd.kind == P::Multiline {
                     ui.add(egui::TextEdit::multiline(val).desired_rows(3).desired_width(w).code_editor());
                 } else {
                     ui.add(egui::TextEdit::singleline(val).desired_width(w));
                 }
                 ui.menu_button("{x}", |ui| {
-                    ui.label(RichText::new("Insert a value").color(MUTED));
+                    ui.label(RichText::new(t!("build-action-insert-a-value")).color(hue(ui, Role::TextMuted)));
                     for v in info.app_vars.iter().chain(info.constants.iter()).chain(info.page_vars.iter()).chain(info.outputs.iter()) {
                         if ui.button(v).clicked() {
                             val.push_str(&format!("{{{{{v}}}}}"));
@@ -833,7 +835,7 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
                     let mut group = "";
                     for (g, label, name) in &info.inputs {
                         if g.as_str() != group {
-                            ui.label(RichText::new(g).color(MUTED).size(11.0));
+                            ui.label(RichText::new(g).color(hue(ui, Role::TextMuted)).size(11.0));
                             group = g;
                         }
                         if ui.button(label).clicked() {
@@ -843,21 +845,21 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
                     }
                     let valued: Vec<_> = info.widgets.iter().filter(|w| crate::editor::data::variable_sources::value_type(w.1).is_some()).collect();
                     if !valued.is_empty() {
-                        ui.label(RichText::new("Widget State").color(MUTED).size(11.0));
+                        ui.label(RichText::new(t!("build-action-widget-state")).color(hue(ui, Role::TextMuted)).size(11.0));
                     }
                     for (wid, kind, name) in valued {
-                        if ui.button(kind.icon().text(name, 13.0, TEXT)).clicked() {
+                        if ui.button(kind.icon().text(name, 13.0, hue(ui, Role::Text))).clicked() {
                             val.push_str(&format!("{{{{{}{wid}}}}}", crate::editor::data::variable_sources::WIDGET_REF));
                             ui.close();
                         }
                     }
                 })
                 .response
-                .on_hover_text("Insert an app state, page state or action output value");
+                .on_hover_text(t!("build-action-insert-an-app-state-page"));
             });
             if pd.kind == P::Text {
                 let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                open = crate::editor::code::custom::function_value_ui(ui, val, &info.sources, &vars);
+                open = crate::studio::look::legacy(ui, |ui| crate::editor::code::custom::function_value_ui(ui, val, &info.sources, &vars));
             }
         }
         P::Number => {
@@ -868,7 +870,7 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
         }
         P::Bool => {
             let mut b = val != "false";
-            if crate::editor::property::toggle(ui, &mut b).changed() {
+            if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut b)).changed() {
                 *val = b.to_string();
             }
         }
@@ -888,10 +890,10 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
         }
         P::Page | P::Component => {
             let items = if pd.kind == P::Page { &info.pages } else { &info.comps };
-            let cur = items.iter().find(|x| x.0.to_string() == *val).map(|x| x.1.clone()).unwrap_or("Choose…".into());
+            let cur = items.iter().find(|x| x.0.to_string() == *val).map(|x| x.1.clone()).unwrap_or(t!("build-action-choose").into());
             egui::ComboBox::from_id_salt(id).selected_text(cur).width(220.0).show_ui(ui, |ui| {
                 if items.is_empty() {
-                    ui.label(if pd.kind == P::Page { "No pages" } else { "No components yet" });
+                    ui.label(if pd.kind == P::Page { t!("build-action-no-pages") } else { t!("build-action-no-components-yet") });
                 }
                 for (i, n) in items {
                     ui.selectable_value(val, i.to_string(), n);
@@ -900,9 +902,9 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
         }
         P::AppVar | P::PageVar => {
             let items = if pd.kind == P::AppVar { &info.app_vars } else { &info.page_vars };
-            egui::ComboBox::from_id_salt(id).selected_text(if val.is_empty() { "Choose a field…" } else { val.as_str() }).width(220.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt(id).selected_text(if val.is_empty() { t!("build-action-choose-a-field") } else { val.as_str().to_string() }).width(220.0).show_ui(ui, |ui| {
                 if items.is_empty() {
-                    ui.label(if pd.kind == P::AppVar { "Add fields in App State first" } else { "Add fields in Page State first" });
+                    ui.label(if pd.kind == P::AppVar { t!("build-action-add-fields-in-app-state") } else { t!("build-action-add-fields-in-page-state") });
                 }
                 for v in items {
                     ui.selectable_value(val, v.clone(), v);
@@ -911,14 +913,14 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
         }
         P::Widget(kinds) => {
             let items: Vec<&(u64, Kind, String)> = info.widgets.iter().filter(|w| kinds.is_empty() || kinds.contains(&w.1)).collect();
-            let cur = items.iter().find(|w| w.0.to_string() == *val).map(|w| w.2.clone()).unwrap_or(if val.is_empty() { "Choose…".into() } else { "Missing widget".into() });
+            let cur = items.iter().find(|w| w.0.to_string() == *val).map(|w| w.2.clone()).unwrap_or(if val.is_empty() { t!("build-action-choose").into() } else { t!("build-action-missing-widget").into() });
             egui::ComboBox::from_id_salt(id).selected_text(cur).width(220.0).show_ui(ui, |ui| {
                 if items.is_empty() {
-                    ui.label("No such widget on this page");
+                    ui.label(t!("build-action-no-such-widget-on-this"));
                 }
-                ui.selectable_value(val, String::new(), "(none / all)");
+                ui.selectable_value(val, String::new(), t!("build-action-none-all"));
                 for w in items {
-                    ui.selectable_value(val, w.0.to_string(), w.1.icon().text(&w.2, 13.0, TEXT));
+                    ui.selectable_value(val, w.0.to_string(), w.1.icon().text(&w.2, 13.0, hue(ui, Role::Text)));
                 }
             });
         }
@@ -928,11 +930,11 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
 }
 
 fn check_ui(ui: &mut Ui, c: &mut Condition, info: &Info, salt: &str) {
-    ui.label(RichText::new("Value").color(MUTED).size(12.5));
-    egui::ComboBox::from_id_salt((salt, "left")).selected_text(if c.left.is_empty() { "Choose a value…" } else { c.left.as_str() }).width(240.0).show_ui(ui, |ui| {
-        for (group, items) in [("App State", &info.app_vars), ("Constants", &info.constants), ("Page State", &info.page_vars), ("Action Outputs", &info.outputs)] {
+    ui.label(RichText::new(t!("build-action-value")).color(hue(ui, Role::TextMuted)).size(12.5));
+    egui::ComboBox::from_id_salt((salt, "left")).selected_text(if c.left.is_empty() { t!("build-action-choose-a-value") } else { c.left.as_str().to_string() }).width(240.0).show_ui(ui, |ui| {
+        for (group, items) in [("build-action-app-state", &info.app_vars), ("build-action-constants", &info.constants), ("build-action-page-state", &info.page_vars), ("build-action-action-outputs", &info.outputs)] {
             if !items.is_empty() {
-                ui.label(RichText::new(group).color(MUTED).size(11.0));
+                ui.label(RichText::new(fullapp_i18n::tr(&crate::LOCALE, group)).color(hue(ui, Role::TextMuted)).size(11.0));
             }
             for v in items.iter() {
                 ui.selectable_value(&mut c.left, v.clone(), v);
@@ -941,27 +943,27 @@ fn check_ui(ui: &mut Ui, c: &mut Condition, info: &Info, salt: &str) {
         let mut group = "";
         for (g, label, name) in &info.inputs {
             if g.as_str() != group {
-                ui.label(RichText::new(g).color(MUTED).size(11.0));
+                ui.label(RichText::new(g).color(hue(ui, Role::TextMuted)).size(11.0));
                 group = g;
             }
             ui.selectable_value(&mut c.left, name.clone(), label);
         }
         let valued: Vec<_> = info.widgets.iter().filter(|w| crate::editor::data::variable_sources::value_type(w.1).is_some()).collect();
         if !valued.is_empty() {
-            ui.label(RichText::new("Widget State").color(MUTED).size(11.0));
+            ui.label(RichText::new(t!("build-action-widget-state")).color(hue(ui, Role::TextMuted)).size(11.0));
         }
         for (wid, _, name) in valued {
             ui.selectable_value(&mut c.left, format!("{}{wid}", crate::editor::data::variable_sources::WIDGET_REF), name);
         }
     });
-    ui.label(RichText::new("Check").color(MUTED).size(12.5));
+    ui.label(RichText::new(t!("build-action-check")).color(hue(ui, Role::TextMuted)).size(12.5));
     egui::ComboBox::from_id_salt((salt, "op")).selected_text(c.op.label()).width(240.0).show_ui(ui, |ui| {
         for o in CondOp::ALL {
             ui.selectable_value(&mut c.op, o, o.label());
         }
     });
     if !c.op.unary() {
-        ui.label(RichText::new("Compare with").color(MUTED).size(12.5));
+        ui.label(RichText::new(t!("build-action-compare-with")).color(hue(ui, Role::TextMuted)).size(12.5));
         ui.add(egui::TextEdit::singleline(&mut c.right).desired_width(240.0));
     }
 }
@@ -971,7 +973,7 @@ fn condition_ui(ui: &mut Ui, c: &mut Condition, info: &Info, title: &str, salt: 
     check_ui(ui, c, info, salt);
     if !c.extra.is_empty() {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Combine with").color(MUTED).size(12.5));
+            ui.label(RichText::new(t!("build-action-combine-with")).color(hue(ui, Role::TextMuted)).size(12.5));
             ui.selectable_value(&mut c.any, false, "AND");
             ui.selectable_value(&mut c.any, true, "OR");
         });
@@ -979,9 +981,9 @@ fn condition_ui(ui: &mut Ui, c: &mut Condition, info: &Info, title: &str, salt: 
     let join = if c.any { "OR" } else { "AND" };
     let mut del = None;
     for (k, x) in c.extra.iter_mut().enumerate() {
-        egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+        egui::Frame::new().fill(hue(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(join).strong().color(ACCENT_HI));
+                ui.label(RichText::new(join).strong().color(hue(ui, Role::AccentHover)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("✕").clicked() {
                         del = Some(k);
@@ -994,7 +996,7 @@ fn condition_ui(ui: &mut Ui, c: &mut Condition, info: &Info, title: &str, salt: 
     if let Some(k) = del {
         c.extra.remove(k);
     }
-    if ui.small_button("+ Add condition").on_hover_text("Combine another check with AND / OR").clicked() {
+    if ui.small_button(t!("build-action-add-condition")).on_hover_text(t!("build-action-combine-another-check-with-and")).clicked() {
         c.extra.push(Condition::default());
     }
 }
@@ -1014,40 +1016,40 @@ fn trigger_cards(editor: &mut Editor, ui: &mut Ui, target: FlowTarget, triggers:
     let lucide = |_: char, size: f32| egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     if used.iter().all(|(t, _, _)| matches!(t, Trigger::Callback(_))) {
         let total: usize = used.iter().map(|(_, _, n)| n).sum();
-        let card = egui::Frame::new().stroke(Stroke::new(1.0, crate::studio::BORDER)).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+        let card = egui::Frame::new().stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Open Action Flow Editor").font(egui::FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-            ui.label(RichText::new(if total == 1 { "1 action configured".to_string() } else { format!("{total} actions configured") }).color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-action-open-action-flow-editor")).font(egui::FontId::new(13.0, crate::render::bold_family())).color(hue(ui, Role::Text)));
+            ui.label(RichText::new(if total == 1 { t!("build-action-1-action-configured").to_string() } else { t!("build-action-actions-configured", count = total) }).color(hue(ui, Role::TextMuted)).size(12.0));
         }).response;
-        ui.painter().text(card.rect.right_center() - egui::vec2(18.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e04d}'.to_string(), lucide('\u{e04d}', 13.0), MUTED);
-        if ui.interact(card.rect, ui.id().with(("open-callback-flow", format!("{target:?}"))), Sense::click()).on_hover_text("Open Action Flow Editor").clicked() { open = Some(used[0].0); }
+        ui.painter().text(card.rect.right_center() - egui::vec2(18.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e04d}'.to_string(), lucide('\u{e04d}', 13.0), hue(ui, Role::TextMuted));
+        if ui.interact(card.rect, ui.id().with(("open-callback-flow", format!("{target:?}"))), Sense::click()).on_hover_text(t!("build-action-open-action-flow-editor")).clicked() { open = Some(used[0].0); }
         ui.add_space(12.0);
-        if crate::editor::property::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Add Action").clicked() { open = Some(used[0].0); }
+        if crate::editor::property::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), &t!("build-action-add-action")).clicked() { open = Some(used[0].0); }
         return Some(open);
     }
     let mut delete = None;
     for (t, label, n) in &used {
-        let label = if *t == PAGE_DISPOSE && matches!(target, FlowTarget::PageLoad(_)) { "On Dispose" } else { *label };
-        let card = egui::Frame::new().stroke(Stroke::new(1.0, crate::studio::BORDER)).corner_radius(10).inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
+        let label = if *t == PAGE_DISPOSE && matches!(target, FlowTarget::PageLoad(_)) { t!("build-action-on-dispose") } else { (*label).to_string() };
+        let card = egui::Frame::new().stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(10).inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(RichText::new(label).font(egui::FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-            ui.label(RichText::new(actions_label(*n)).color(MUTED).size(12.0));
+            ui.label(RichText::new(label.as_str()).font(egui::FontId::new(13.0, crate::render::bold_family())).color(hue(ui, Role::Text)));
+            ui.label(RichText::new(actions_label(*n)).color(hue(ui, Role::TextMuted)).size(12.0));
         }).response;
         let kebab = egui::Rect::from_center_size(card.rect.right_center() - egui::vec2(20.0, 0.0), egui::vec2(24.0, 24.0));
-        let k = ui.interact(kebab, ui.id().with(("trigger-menu", format!("{target:?}"), label)), Sense::click());
-        ui.painter().text(kebab.center(), egui::Align2::CENTER_CENTER, '\u{e0b7}'.to_string(), lucide('\u{e0b7}', 14.0), MUTED);
+        let k = ui.interact(kebab, ui.id().with(("trigger-menu", format!("{target:?}"), label.as_str())), Sense::click());
+        ui.painter().text(kebab.center(), egui::Align2::CENTER_CENTER, '\u{e0b7}'.to_string(), lucide('\u{e0b7}', 14.0), hue(ui, Role::TextMuted));
         egui::Popup::menu(&k).show(|ui| {
-            if ui.button("Open Action Flow Editor").clicked() { open = Some(*t); }
-            if ui.button("Delete Trigger").clicked() { delete = Some(*t); }
+            if ui.button(t!("build-action-open-action-flow-editor")).clicked() { open = Some(*t); }
+            if ui.button(t!("build-action-delete-trigger")).clicked() { delete = Some(*t); }
         });
-        if !k.hovered() && ui.interact(card.rect, ui.id().with(("trigger-card", format!("{target:?}"), label)), Sense::click()).on_hover_text("Open Action Flow Editor").clicked() { open = Some(*t); }
+        if !k.hovered() && ui.interact(card.rect, ui.id().with(("trigger-card", format!("{target:?}"), label.as_str())), Sense::click()).on_hover_text(t!("build-action-open-action-flow-editor")).clicked() { open = Some(*t); }
         ui.add_space(4.0);
     }
     if let Some(t) = delete { store(editor, &FlowEditor::new(target, t), vec![]); }
     let left: Vec<_> = triggers.iter().filter(|(t, _, _)| !matches!(t, Trigger::Callback(_)) && !used.iter().any(|u| u.0 == *t)).collect();
     if left.is_empty() { return Some(open); }
-    let add = crate::editor::property::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Add New Trigger");
+    let add = crate::editor::property::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), &t!("build-action-add-new-trigger"));
     egui::Popup::menu(&add).width(add.rect.width()).show(|ui| {
         for (t, label, ok) in left {
             if ui.add_enabled(*ok, egui::Button::new(*label)).clicked() { open = Some(*t); }
@@ -1066,81 +1068,81 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
     let mut list = list_for(editor, trigger);
     let count = list.len() + usize::from(st.pending && list.is_empty());
     let mut open_editor = None;
-    let sub = if count == 0 { "Multiple actions, conditions, and loops".to_string() } else if count == 1 { "1 action configured".into() } else { format!("{count} actions configured") };
-    if crate::editor::property::page_tabs::flow_card(ui, ("open-action-flow", format!("{target:?}")), "Open Action Flow Editor", &sub).clicked() { open_editor = Some(trigger); }
+    let sub = if count == 0 { t!("build-action-multiple-actions-conditions-and-loops").to_string() } else if count == 1 { t!("build-action-1-action-configured").into() } else { t!("build-action-actions-configured", count = count) };
+    if crate::editor::property::page_tabs::flow_card(ui, ("open-action-flow", format!("{target:?}")), &t!("build-action-open-action-flow-editor"), &sub).clicked() { open_editor = Some(trigger); }
     ui.add_space(13.0);
     if count == 0 {
-        if crate::editor::property::page_tabs::accent(ui, ("add-action", format!("{target:?}")), Some(('\u{e13d}', "lucide-light")), "Add Action").clicked() { st.pending = true; st.picker = true; st.query.clear(); }
+        if crate::editor::property::page_tabs::accent(ui, ("add-action", format!("{target:?}")), Some(('\u{e13d}', "lucide-light")), &t!("build-action-add-action")).clicked() { st.pending = true; st.picker = true; st.query.clear(); }
         ui.data_mut(|d| d.insert_temp(state_id, st));
         return open_editor;
     }
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Define Action").font(egui::FontId::new(14.0, crate::render::bold_family())).color(TEXT));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(lucide_rich('\u{e5bf}', 15.0, MUTED)).on_hover_text("Paste Action"); });
+        ui.label(RichText::new(t!("build-action-define-action")).font(egui::FontId::new(14.0, crate::render::bold_family())).color(hue(ui, Role::Text)));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(lucide_rich('\u{e5bf}', 15.0, hue(ui, Role::TextMuted))).on_hover_text(t!("build-action-paste-action")); });
     });
     ui.add_space(10.0);
     let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), Sense::click());
-    ui.painter().rect_stroke(row, 8, Stroke::new(1.0, crate::studio::BORDER), egui::StrokeKind::Inside);
-    let w = ui.painter().layout_no_wrap(trigger_label.to_string(), egui::FontId::proportional(13.0), TEXT).size().x;
-    ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, trigger_label, egui::FontId::proportional(13.0), TEXT);
-    ui.painter().text(row.left_center() + egui::vec2(20.0 + w, 0.0), egui::Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-    ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06d}'.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    ui.painter().rect_stroke(row, 8, Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
+    let w = ui.painter().layout_no_wrap(trigger_label.to_string(), egui::FontId::proportional(13.0), hue(ui, Role::Text)).size().x;
+    ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, trigger_label, egui::FontId::proportional(13.0), hue(ui, Role::Text));
+    ui.painter().text(row.left_center() + egui::vec2(20.0 + w, 0.0), egui::Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted));
+    ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06d}'.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted));
     let menu_id = egui::Popup::default_response_id(&hit);
     if std::mem::take(&mut st.trigger_menu) { egui::Popup::open_id(ui.ctx(), menu_id); }
     egui::Popup::menu(&hit).width(row.width()).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let qid = ui.make_persistent_id("trigger_query");
         let mut q: String = ui.data(|d| d.get_temp(qid)).unwrap_or_default();
-        let r = ui.add(egui::TextEdit::singleline(&mut q).hint_text("Select trigger type...").desired_width(row.width() - 24.0));
+        let r = ui.add(egui::TextEdit::singleline(&mut q).hint_text(t!("build-action-select-trigger-type")).desired_width(row.width() - 24.0));
         if q.is_empty() { r.request_focus(); }
         ui.data_mut(|d| d.insert_temp(qid, q.clone()));
         for (i, (_, label, ok)) in triggers.iter().enumerate().filter(|(_, (_, l, _))| l.to_lowercase().contains(&q.to_lowercase())) {
             let resp = ui.add_enabled(*ok, egui::Button::selectable(i == index, *label));
-            let resp = if *ok { resp } else { resp.on_disabled_hover_text("Not part of this version.") };
+            let resp = if *ok { resp } else { resp.on_disabled_hover_text(t!("build-action-not-part-of-this-version")) };
             if resp.clicked() { st.trigger = Some(i); ui.close(); }
         }
     });
     ui.add_space(12.0);
     let mut delete = false; let mut copy = false; let mut cut = false; let mut disable = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Action 1").font(egui::FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+        ui.label(RichText::new(t!("build-action-action-1")).font(egui::FontId::new(13.5, crate::render::bold_family())).color(hue(ui, Role::Text)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let kebab = ui.add(egui::Button::new(lucide_rich('\u{e0b7}', 14.0, MUTED)).frame(false));
+            let kebab = ui.add(egui::Button::new(lucide_rich('\u{e0b7}', 14.0, hue(ui, Role::TextMuted))).frame(false));
             if std::mem::take(&mut st.kebab) { egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&kebab)); }
             egui::Popup::menu(&kebab).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                 ui.set_min_width(220.0);
                 let item = |ui: &mut Ui, glyph: char, label: &str, color: Color32| ui.add(egui::Button::new(RichText::new(format!("{glyph}")).family(egui::FontFamily::Name("lucide-light".into())).color(color)).frame(false)).union(ui.add(egui::Button::new(RichText::new(label).color(color)).frame(false)));
-                ui.horizontal(|ui| if item(ui, '\u{e09e}', "Copy Action", TEXT).clicked() { copy = true; ui.close(); });
-                ui.horizontal(|ui| { if item(ui, '\u{e412}', "Copy AI Selector", TEXT).clicked() { copy = true; ui.close(); } ui.label(lucide_rich('\u{e0f9}', 12.0, MUTED)).on_hover_text("Copies a reference FullApp's AI agent can use to find this action."); });
-                ui.horizontal(|ui| if item(ui, '\u{e14e}', "Cut Action", TEXT).clicked() { cut = true; ui.close(); });
-                ui.horizontal(|ui| if item(ui, '\u{e051}', "Disable Action", TEXT).clicked() { disable = true; ui.close(); });
+                ui.horizontal(|ui| if item(ui, '\u{e09e}', &t!("build-action-copy-action"), hue(ui, Role::Text)).clicked() { copy = true; ui.close(); });
+                ui.horizontal(|ui| { if item(ui, '\u{e412}', &t!("build-action-copy-ai-selector"), hue(ui, Role::Text)).clicked() { copy = true; ui.close(); } ui.label(lucide_rich('\u{e0f9}', 12.0, hue(ui, Role::TextMuted))).on_hover_text(t!("build-action-copies-a-reference-fullapp-s")); });
+                ui.horizontal(|ui| if item(ui, '\u{e14e}', &t!("build-action-cut-action"), hue(ui, Role::Text)).clicked() { cut = true; ui.close(); });
+                ui.horizontal(|ui| if item(ui, '\u{e051}', &t!("build-action-disable-action"), hue(ui, Role::Text)).clicked() { disable = true; ui.close(); });
                 ui.separator();
-                ui.horizontal(|ui| if item(ui, '\u{e18e}', "Delete Action", crate::studio::RED).clicked() { delete = true; ui.close(); });
+                ui.horizontal(|ui| if item(ui, '\u{e18e}', &t!("build-action-delete-action"), hue(ui, Role::BuildStudioRed)).clicked() { delete = true; ui.close(); });
             });
-            ui.add(egui::Button::new(lucide_rich('\u{e1f9}', 14.0, MUTED)).frame(false)).on_hover_text("Edit in the Action Flow Editor").clicked().then(|| open_editor = Some(trigger));
+            ui.add(egui::Button::new(lucide_rich('\u{e1f9}', 14.0, hue(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-action-edit-in-the-action-flow")).clicked().then(|| open_editor = Some(trigger));
         });
     });
     ui.add_space(6.0);
     let first = list.first().cloned();
     let (title, detail) = match (&first, st.pending && list.is_empty()) {
-        (_, true) | (None, _) => ("Not defined".to_string(), "Not defined".to_string()),
+        (_, true) | (None, _) => (t!("build-action-not-defined").to_string(), t!("build-action-not-defined").to_string()),
         (Some(Action::Do(c)), _) => (def(&c.kind).map(|d| d.label.to_string()).unwrap_or_else(|| c.kind.clone()), c.params.get("page").or_else(|| c.params.values().find(|v| !v.is_empty())).map(|v| {
             v.parse::<u64>().ok().and_then(|id| editor.project.page(id)).map(|p| p.name.clone()).unwrap_or_else(|| v.clone())
         }).unwrap_or_default()),
-        (Some(other), _) => (format!("{:?}", std::mem::discriminant(other)).replace("Discriminant", "Flow"), "Open the Action Flow Editor".into()),
+        (Some(other), _) => (format!("{:?}", std::mem::discriminant(other)).replace("Discriminant", "Flow"), t!("build-action-open-the-action-flow-editor").into()),
     };
     let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), Sense::click());
-    ui.painter().rect_stroke(row, 8, Stroke::new(1.0, crate::studio::BORDER), egui::StrokeKind::Inside);
-    let tw = ui.painter().layout_no_wrap(title.clone(), egui::FontId::proportional(13.0), TEXT).size().x;
-    ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &title, egui::FontId::proportional(13.0), TEXT);
-    ui.painter().with_clip_rect(row.shrink(2.0)).text(row.left_center() + egui::vec2(18.0 + tw, 0.0), egui::Align2::LEFT_CENTER, &detail, egui::FontId::proportional(13.0), MUTED);
-    ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06d}'.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    ui.painter().rect_stroke(row, 8, Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
+    let tw = ui.painter().layout_no_wrap(title.clone(), egui::FontId::proportional(13.0), hue(ui, Role::Text)).size().x;
+    ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &title, egui::FontId::proportional(13.0), hue(ui, Role::Text));
+    ui.painter().with_clip_rect(row.shrink(2.0)).text(row.left_center() + egui::vec2(18.0 + tw, 0.0), egui::Align2::LEFT_CENTER, &detail, egui::FontId::proportional(13.0), hue(ui, Role::TextMuted));
+    ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06d}'.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted));
     if hit.clicked() { st.picker = !st.picker; st.query.clear(); }
     let mut chosen: Option<Action> = None;
     if st.picker {
         ui.add_space(-2.0);
-        egui::Frame::new().stroke(Stroke::new(1.0, crate::studio::BORDER)).corner_radius(10).inner_margin(egui::Margin { left: 8, right: 8, top: 7, bottom: 8 }).show(ui, |ui| {
+        egui::Frame::new().stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(10).inner_margin(egui::Margin { left: 8, right: 8, top: 7, bottom: 8 }).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let search = ui.add(egui::TextEdit::singleline(&mut st.query).hint_text("Search for action...").desired_width(f32::INFINITY).margin(egui::Margin::symmetric(8, 8)));
+            let search = ui.add(egui::TextEdit::singleline(&mut st.query).hint_text(t!("build-action-search-for-action")).desired_width(f32::INFINITY).margin(egui::Margin::symmetric(8, 8)));
             if st.query.is_empty() && !search.has_focus() && ui.memory(|m| m.focused().is_none()) { search.request_focus(); }
             ui.separator();
             let q = st.query.to_lowercase();
@@ -1150,10 +1152,10 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
             ui.spacing_mut().item_spacing.y = 4.0;
             let pick_row = |ui: &mut Ui, indent: f32, glyph: Option<char>, label: &str, chevron: Option<bool>| -> egui::Response {
                 let (r, h) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), Sense::click());
-                if h.hovered() { ui.painter().rect_filled(r, 6, crate::studio::PANEL2); }
-                if let Some(g) = glyph { ui.painter().text(r.left_center() + egui::vec2(12.0 + indent, 0.0), egui::Align2::CENTER_CENTER, g.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED); }
-                ui.painter().text(r.left_center() + egui::vec2(if glyph.is_some() { 28.0 } else { 12.0 } + indent, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), TEXT);
-                if let Some(open) = chevron { ui.painter().text(r.right_center() - egui::vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, if open { '\u{e06d}' } else { '\u{e06f}' }.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED); }
+                if h.hovered() { ui.painter().rect_filled(r, 6, hue(ui, Role::SurfaceRaised)); }
+                if let Some(g) = glyph { ui.painter().text(r.left_center() + egui::vec2(12.0 + indent, 0.0), egui::Align2::CENTER_CENTER, g.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted)); }
+                ui.painter().text(r.left_center() + egui::vec2(if glyph.is_some() { 28.0 } else { 12.0 } + indent, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), hue(ui, Role::Text));
+                if let Some(open) = chevron { ui.painter().text(r.right_center() - egui::vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, if open { '\u{e06d}' } else { '\u{e06f}' }.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted)); }
                 h
             };
             for (name, glyph, items) in pick_categories() {
@@ -1174,7 +1176,7 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
                 if pick_row(ui, 0.0, Some(glyph), name, Some(open)).clicked() { st.open = if open { None } else { Some(name.to_string()) }; st.group = None; }
                 if !open { continue; }
                 if name == "Custom Actions" {
-                    if pick_row(ui, 12.0, Some('\u{e13d}'), "Create New Action", None).clicked() { st.picker = false; editor.left = crate::studio::LeftTab::Pages; }
+                    if pick_row(ui, 12.0, Some('\u{e13d}'), &t!("build-action-create-new-action"), None).clicked() { st.picker = false; editor.left = crate::studio::LeftTab::Pages; }
                     for c in &customs { if pick_row(ui, 12.0, None, c, None).clicked() { let mut call = new_call(def("custom_action").unwrap()); call.params.insert("name".into(), c.clone()); chosen = Some(Action::Do(call)); } }
                 }
                 for (category, kind, list) in [("Firebase Cloud Function", "cloud_function_call", &functions), ("Supabase Edge Function", "supabase_edge_function_call", &edge_functions)] {
@@ -1243,25 +1245,26 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
 
 fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sources::SourceFile]) -> Option<Action> {
     let mut chosen = None;
-    ui.label(RichText::new("Select Action").strong().size(15.0));
-    crate::editor::left::search_box(ui, &mut ed.query, "Search actions...");
+    ui.label(RichText::new(t!("build-action-select-action")).strong().size(15.0));
+    let hint = t!("build-action-search-actions");
+    crate::studio::look::legacy(ui, |ui| crate::editor::left::search_box(ui, &mut ed.query, &hint));
     ui.add_space(6.0);
     let q = ed.query.to_lowercase();
     let replacing = ed.picking.as_ref().map(|p| p.1).unwrap_or(false);
     if q.is_empty() && !replacing {
-        ui.label(RichText::new("CONTROL FLOW").size(11.5).color(MUTED).strong());
+        ui.label(RichText::new("CONTROL FLOW").size(11.5).color(hue(ui, Role::TextMuted)).strong());
         ui.horizontal_wrapped(|ui| {
             let mut add = |ui: &mut Ui, label: &str, a: Action| {
                 if ui.button(label).clicked() {
                     chosen = Some(a);
                 }
             };
-            add(ui, "⑂ Add Conditional", Action::Conditional { condition: Condition::default(), then: vec![], else_ifs: vec![], otherwise: vec![] });
-            add(ui, "↻ Add Loop", Action::Loop { condition: Condition::default(), body: vec![] });
-            add(ui, "⇉ Add Parallel", Action::Parallel { branches: vec![vec![], vec![]] });
-            add(ui, "⚠ Try/Catch", Action::TryCatch { body: vec![], catch: vec![] });
-            add(ui, "■ Terminate", Action::Terminate);
-            add(ui, "⤓ Break Loop", Action::LoopBreak);
+            add(ui, &t!("build-action-add-conditional"), Action::Conditional { condition: Condition::default(), then: vec![], else_ifs: vec![], otherwise: vec![] });
+            add(ui, &t!("build-action-add-loop"), Action::Loop { condition: Condition::default(), body: vec![] });
+            add(ui, &t!("build-action-add-parallel"), Action::Parallel { branches: vec![vec![], vec![]] });
+            add(ui, &t!("build-action-try-catch"), Action::TryCatch { body: vec![], catch: vec![] });
+            add(ui, &t!("build-action-terminate"), Action::Terminate);
+            add(ui, &t!("build-action-break-loop"), Action::LoopBreak);
         });
         ui.add_space(6.0);
     }
@@ -1313,6 +1316,10 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sour
 }
 
 pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || editor_now(schema, editor, ctx));
+}
+
+fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     let Some(mut ed) = editor.flow_editor.take() else { return };
     let Some(original) = load(editor, &ed) else {
         return;
@@ -1402,18 +1409,18 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     let mut create_block: Option<(String, Sel)> = None;
     let mut open_block: Option<u64> = None;
     egui::Modal::new(egui::Id::new("flow_editor"))
-        .frame(egui::Frame::new().fill(BG).stroke(Stroke::new(1.0, BORDER)).corner_radius(14).inner_margin(egui::Margin::same(14)))
+        .frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).stroke(Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(14).inner_margin(egui::Margin::same(14)))
         .show(ctx, |ui| {
             ui.set_width(w);
             ui.set_height(h);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("⚡ Action Flow Editor").size(18.0).strong());
-                ui.label(RichText::new(format!("·  {target_name}")).color(MUTED));
+                ui.label(RichText::new(t!("build-action-action-flow-editor")).size(18.0).strong());
+                ui.label(RichText::new(format!("·  {target_name}")).color(hue(ui, Role::TextMuted)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("Close").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(t!("close")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
                         close = true;
                     }
-                    ui.label(RichText::new("Changes save as you go").color(MUTED).size(12.0));
+                    ui.label(RichText::new(t!("build-action-changes-save-as-you-go")).color(hue(ui, Role::TextMuted)).size(12.0));
                 });
             });
             ui.separator();
@@ -1421,21 +1428,21 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(vec2(190.0, body_h), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_min_size(vec2(190.0, body_h));
-                    ui.label(RichText::new("TRIGGERS").size(11.5).color(MUTED).strong());
+                    ui.label(RichText::new("TRIGGERS").size(11.5).color(hue(ui, Role::TextMuted)).strong());
                     match ed.target {
                         FlowTarget::Widget(_) => {
                             for (t, n) in &counts {
                                 let on = ed.trigger == *t;
                                 let label = if *n > 0 { format!("{}   {}", t.label(), n) } else { t.label().to_string() };
-                                if ui.add(egui::Button::new(RichText::new(label).color(if on { Color32::WHITE } else { TEXT })).fill(if on { ACCENT } else { PANEL2 }).min_size(vec2(180.0, 32.0))).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(label).color(if on { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) })).fill(if on { hue(ui, Role::Accent) } else { hue(ui, Role::SurfaceRaised) }).min_size(vec2(180.0, 32.0))).clicked() {
                                     switch_trigger = Some(*t);
                                 }
                             }
                         }
                         FlowTarget::PageLoad(_) => {
-                            for (t, label) in [(Trigger::OnTap, "On Page Load"), (PAGE_DISPOSE, "On Dispose")] {
+                            for (t, label) in [(Trigger::OnTap, t!("build-action-on-page-load")), (PAGE_DISPOSE, t!("build-action-on-dispose"))] {
                                 let on = ed.trigger == t;
-                                if ui.add(egui::Button::new(RichText::new(label).color(if on { Color32::WHITE } else { TEXT })).fill(if on { ACCENT } else { PANEL2 }).min_size(vec2(180.0, 32.0))).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(label).color(if on { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) })).fill(if on { hue(ui, Role::Accent) } else { hue(ui, Role::SurfaceRaised) }).min_size(vec2(180.0, 32.0))).clicked() {
                                     switch_trigger = Some(t);
                                 }
                             }
@@ -1450,19 +1457,19 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                 ui.allocate_ui_with_layout(vec2(center_w, body_h), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_min_size(vec2(center_w, body_h));
                     let trig = match ed.target {
-                        FlowTarget::Widget(_) => ed.trigger.label(),
-                        FlowTarget::PageLoad(_) if ed.trigger == PAGE_DISPOSE => "On Dispose",
-                        FlowTarget::PageLoad(_) => "On Page Load",
-                        FlowTarget::Block(_) => "Action Block",
+                        FlowTarget::Widget(_) => ed.trigger.label().to_string(),
+                        FlowTarget::PageLoad(_) if ed.trigger == PAGE_DISPOSE => t!("build-action-on-dispose"),
+                        FlowTarget::PageLoad(_) => t!("build-action-on-page-load"),
+                        FlowTarget::Block(_) => t!("build-action-action-block"),
                     };
-                    ops = flow_canvas(ui, vec2(center_w, body_h), &list, &mut ed, &project, trig);
+                    ops = flow_canvas(ui, vec2(center_w, body_h), &list, &mut ed, &project, &trig);
                 });
                 ui.separator();
                 ui.allocate_ui_with_layout(vec2(390.0, body_h), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_min_size(vec2(390.0, body_h));
                     ui.set_max_width(390.0);
                     if ed.picking.is_some() {
-                        if ui.button("← Back").clicked() {
+                        if ui.button(t!("build-action-back")).clicked() {
                             ed.picking = None;
                         } else if let Some(new) = picker(ui, &mut ed, &info.sources) {
                             let (at, replace) = ed.picking.take().unwrap();
@@ -1483,7 +1490,7 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                         return;
                     }
                     let Some(sel) = ed.sel.clone() else {
-                        ui.label(RichText::new("Select an action to change its settings, or tap + to add one.").color(MUTED));
+                        ui.label(RichText::new(t!("build-action-select-an-action-to-change")).color(hue(ui, Role::TextMuted)));
                         return;
                     };
                     let mut remove = false;
@@ -1506,23 +1513,23 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                             });
                             if let Action::Do(c) = a {
                                 if let Some(d) = def(&c.kind) {
-                                    ui.label(RichText::new(d.category).color(MUTED).size(12.0));
+                                    ui.label(RichText::new(d.category).color(hue(ui, Role::TextMuted)).size(12.0));
                                 }
                             }
                             ui.horizontal(|ui| {
-                                if ui.small_button("⏶").on_hover_text("Move up").clicked() {
+                                if ui.small_button("⏶").on_hover_text(t!("build-action-move-up")).clicked() {
                                     mv = -1;
                                 }
-                                if ui.small_button("⏷").on_hover_text("Move down").clicked() {
+                                if ui.small_button("⏷").on_hover_text(t!("build-action-move-down")).clicked() {
                                     mv = 1;
                                 }
-                                if ui.small_button("⧉ Duplicate").clicked() {
+                                if ui.small_button(t!("build-action-duplicate")).clicked() {
                                     dup = true;
                                 }
-                                if ui.small_button("⇄ Change").on_hover_text("Pick another action type").clicked() {
+                                if ui.small_button(t!("build-action-change")).on_hover_text(t!("build-action-pick-another-action-type")).clicked() {
                                     change = true;
                                 }
-                                if ui.small_button(RichText::new("🗑 Delete").color(RED)).clicked() {
+                                if ui.small_button(RichText::new(t!("build-action-delete")).color(hue(ui, Role::BuildStudioRed))).clicked() {
                                     remove = true;
                                 }
                             });
@@ -1533,21 +1540,21 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                         if c.kind == "custom_action" || c.kind == "custom_function" {
                                             let category = if c.kind == "custom_action" { "Actions" } else { "Functions" };
                                             let name = c.params.entry("name".into()).or_default();
-                                            ui.label(RichText::new(crate::editor::code::custom::label(category)).color(MUTED));
-                                            egui::ComboBox::from_id_salt("custom_source").selected_text(if name.is_empty() { "Choose…" } else { name.as_str() }).width(280.0).show_ui(ui, |ui| {
+                                            ui.label(RichText::new(crate::editor::code::custom::label(category)).color(hue(ui, Role::TextMuted)));
+                                            egui::ComboBox::from_id_salt("custom_source").selected_text(if name.is_empty() { t!("build-action-choose") } else { name.as_str().to_string() }).width(280.0).show_ui(ui, |ui| {
                                                 for file in info.sources.iter().filter(|f| f.category == category) { ui.selectable_value(name, file.name.clone(), &file.name); }
                                             });
                                             let file = info.sources.iter().enumerate().find(|(_, f)| f.category == category && f.name == *name);
                                             if let Some((idx, file)) = file {
-                                                if ui.button("</> Open code").clicked() { open_source = Some(idx); }
+                                                if ui.button(t!("build-action-open-code")).clicked() { open_source = Some(idx); }
                                                 let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                                                crate::editor::code::custom::arguments_ui(ui, file, &mut c.params, "arg:", &vars);
-                                                ui.label(RichText::new("Runs in Dart Preview, Local Run or the exported app.").color(MUTED).size(11.5));
-                                            } else { ui.colored_label(RED, "Select an existing definition, or create one below."); }
-                                            if ui.button("+ Create new definition").clicked() { create_source = Some((category.to_string(), sel.clone())); }
+                                                crate::studio::look::legacy(ui, |ui| crate::editor::code::custom::arguments_ui(ui, file, &mut c.params, "arg:", &vars));
+                                                ui.label(RichText::new(t!("build-action-runs-in-dart-preview-local")).color(hue(ui, Role::TextMuted)).size(11.5));
+                                            } else { ui.colored_label(hue(ui, Role::BuildStudioRed), t!("build-action-select-an-existing-definition-or")); }
+                                            if ui.button(t!("build-action-create-new-definition")).clicked() { create_source = Some((category.to_string(), sel.clone())); }
                                         } else if crate::editor::data::custom_classes::is_class_action(&c.kind) {
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                                            crate::editor::data::custom_classes::editor_ui(ui, c, &info.sources, &vars);
+                                            crate::studio::look::legacy(ui, |ui| crate::editor::data::custom_classes::editor_ui(ui, c, &info.sources, &vars));
                                         } else if {
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
                                             crate::action::online::editor_ui(ui, c, &project, &vars).is_some()
@@ -1578,7 +1585,7 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                                     continue;
                                                 }
                                                 if pd.key == "value" && state_field_type(&project, c, c.get("variable")) == Some(VarType::Boolean) && crate::core::bindings::bound(c.get("value")).is_none() {
-                                                    ui.label(RichText::new(pd.label).color(MUTED).size(12.5));
+                                                    ui.label(RichText::new(pd.label).color(hue(ui, Role::TextMuted)).size(12.5));
                                                     let v = c.params.entry(pd.key.to_string()).or_insert_with(|| "false".into());
                                                     boolean_value_ui(ui, v);
                                                     continue;
@@ -1599,40 +1606,40 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                                 Some(block) => {
                                                     let params: Vec<(String, String)> = block.params.iter().map(|v| (v.name.clone(), v.ty.label().to_string())).collect();
                                                     named_values_ui(ui, c, "arg:", &params);
-                                                    if ui.button("Open action block").clicked() { open_block = Some(block.id); }
+                                                    if ui.button(t!("build-action-open-action-block")).clicked() { open_block = Some(block.id); }
                                                 }
                                                 None => {
-                                                    if project.action_blocks.is_empty() { ui.label(RichText::new("No action blocks yet").color(MUTED).size(11.5)); }
-                                                    if ui.button("Create Action Block").clicked() { create_block = Some((c.get("name").to_string(), sel.clone())); }
+                                                    if project.action_blocks.is_empty() { ui.label(RichText::new(t!("build-action-no-action-blocks-yet")).color(hue(ui, Role::TextMuted)).size(11.5)); }
+                                                    if ui.button(t!("build-action-create-action-block")).clicked() { create_block = Some((c.get("name").to_string(), sel.clone())); }
                                                 }
                                             }
                                         }
                                         if c.kind == "navigate_to" {
                                             let params: Vec<(String, String)> = project.page(c.get("page").parse().unwrap_or(0)).map(|p| p.params.iter().map(|v| (v.name.clone(), v.ty.label().to_string())).collect()).unwrap_or_default();
-                                            if !params.is_empty() { ui.label(RichText::new("Parameters").strong()); }
+                                            if !params.is_empty() { ui.label(RichText::new(t!("build-action-parameters")).strong()); }
                                             named_values_ui(ui, c, "arg:", &params);
                                         }
                                         if c.kind == "bottom_sheet" {
                                             let params: Vec<(String, String)> = project.component(c.get("component").parse().unwrap_or(0)).map(|x| x.root.inspector.component_parameters.iter()
                                                 .filter(|v| !matches!(v.ty, VarType::Action | VarType::ChildWidget)).map(|v| (v.name.clone(), v.ty.label().to_string())).collect()).unwrap_or_default();
-                                            if !params.is_empty() { ui.label(RichText::new("Parameters").strong()); }
+                                            if !params.is_empty() { ui.label(RichText::new(t!("build-action-parameters")).strong()); }
                                             named_values_ui(ui, c, "arg:", &params);
                                         }
                                         if c.kind == "firebase_analytics" {
                                             let params: Vec<(String, String)> = c.params.keys().filter_map(|k| k.strip_prefix("param:")).map(|k| (k.to_string(), "String".to_string())).collect();
-                                            if !params.is_empty() { ui.label(RichText::new("Event Parameters").strong()); }
+                                            if !params.is_empty() { ui.label(RichText::new(t!("build-action-event-parameters")).strong()); }
                                             named_values_ui(ui, c, "param:", &params);
                                         }
                                         if c.kind == "execute_callback" {
                                             match callbacks.iter().find(|v| v.name == c.get("name")) {
                                                 Some(callback) => for a in &callback.action_args {
-                                                    ui.label(RichText::new(format!("{} ({})", a.name, a.ty.label())).color(MUTED).size(12.5));
+                                                    ui.label(RichText::new(format!("{} ({})", a.name, a.ty.label())).color(hue(ui, Role::TextMuted)).size(12.5));
                                                     let value = c.params.entry(format!("arg:{}", a.name)).or_default();
                                                     ui.add(egui::TextEdit::singleline(value).desired_width(240.0));
                                                 },
                                                 None if !callbacks.is_empty() => {
                                                     let names: Vec<&str> = callbacks.iter().map(|v| v.name.as_str()).collect();
-                                                    ui.label(RichText::new(format!("Action Parameters: {}", names.join(", "))).color(MUTED).size(11.5));
+                                                    ui.label(RichText::new(t!("build-action-action-parameters", names = names.join(", "))).color(hue(ui, Role::TextMuted)).size(11.5));
                                                 }
                                                 None => {}
                                             }
@@ -1640,15 +1647,15 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                         let returns_value = if crate::editor::data::custom_classes::is_class_action(&c.kind) { crate::editor::data::custom_classes::returns_value(c, &info.sources) } else { info.sources.iter().find(|f| f.name == c.get("name") && ((c.kind == "custom_action" && f.category == "Actions") || (c.kind == "custom_function" && f.category == "Functions"))).map(|f| f.return_type != "void").unwrap_or(true) };
                                         if d.output.is_some() && returns_value {
                                             ui.separator();
-                                            ui.label(RichText::new("Action Output Variable Name").color(MUTED).size(12.5));
+                                            ui.label(RichText::new(t!("build-action-action-output-variable-name")).color(hue(ui, Role::TextMuted)).size(12.5));
                                             ui.add(egui::TextEdit::singleline(&mut c.output).desired_width(240.0));
-                                            ui.label(RichText::new("Later actions and conditions can use this value.").color(MUTED).size(11.5));
+                                            ui.label(RichText::new(t!("build-action-later-actions-and-conditions-can")).color(hue(ui, Role::TextMuted)).size(11.5));
                                         }
                                     }
                                     ui.separator();
                                     ui.horizontal(|ui| {
-                                        ui.label("Disable Action");
-                                        crate::editor::property::toggle(ui, &mut c.disabled);
+                                        ui.label(t!("build-action-disable-action"));
+                                        crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut c.disabled));
                                     });
                                 }
                                 Action::Conditional { condition, else_ifs, .. } => {
@@ -1657,9 +1664,9 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                     for (k, e) in else_ifs.iter_mut().enumerate() {
                                         ui.separator();
                                         ui.horizontal(|ui| {
-                                            ui.label(RichText::new(format!("Else If {}", k + 1)).strong().color(Color32::from_rgb(0xF2, 0xA6, 0x3B)));
+                                            ui.label(RichText::new(t!("build-action-else-if-number", number = k + 1)).strong().color(hue(ui, Role::BuildActionElse)));
                                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                                if ui.small_button("✕ Remove").clicked() {
+                                                if ui.small_button(t!("build-action-remove")).clicked() {
                                                     del = Some(k);
                                                 }
                                             });
@@ -1670,34 +1677,34 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                         else_ifs.remove(k);
                                     }
                                     ui.separator();
-                                    if ui.button("+ Add Else If").clicked() {
+                                    if ui.button(t!("build-action-add-else-if")).clicked() {
                                         else_ifs.push(ElseIf::default());
                                     }
-                                    ui.label(RichText::new("The first check that passes runs its branch; if none passes, the ELSE (FALSE) branch runs.").color(MUTED).size(11.5));
+                                    ui.label(RichText::new(t!("build-action-the-first-check-that-passes")).color(hue(ui, Role::TextMuted)).size(11.5));
                                 }
                                 Action::Loop { condition, .. } => {
                                     condition_ui(ui, condition, &info, "Condition", "loop");
-                                    ui.label(RichText::new("Repeats the loop body while the check passes (Preview stops after 1000 rounds).").color(MUTED).size(11.5));
+                                    ui.label(RichText::new(t!("build-action-repeats-the-loop-body-while")).color(hue(ui, Role::TextMuted)).size(11.5));
                                 }
                                 Action::Parallel { branches } => {
-                                    ui.label(RichText::new("Every branch starts at the same time.").color(MUTED));
+                                    ui.label(RichText::new(t!("build-action-every-branch-starts-at-the")).color(hue(ui, Role::TextMuted)));
                                     ui.horizontal(|ui| {
-                                        if ui.button("+ Add branch").clicked() {
+                                        if ui.button(t!("build-action-add-branch")).clicked() {
                                             branches.push(vec![]);
                                         }
-                                        if branches.len() > 2 && ui.button("− Remove last branch").clicked() {
+                                        if branches.len() > 2 && ui.button(t!("build-action-remove-last-branch")).clicked() {
                                             branches.pop();
                                         }
                                     });
                                 }
                                 Action::TryCatch { .. } => {
-                                    ui.label(RichText::new("If an action in TRY fails, the CATCH actions run instead.").color(MUTED));
+                                    ui.label(RichText::new(t!("build-action-if-an-action-in-try")).color(hue(ui, Role::TextMuted)));
                                 }
                                 Action::Terminate => {
-                                    ui.label(RichText::new("Stops this action flow here.").color(MUTED));
+                                    ui.label(RichText::new(t!("build-action-stops-this-action-flow-here")).color(hue(ui, Role::TextMuted)));
                                 }
                                 Action::LoopBreak => {
-                                    ui.label(RichText::new("Leaves the loop it is in.").color(MUTED));
+                                    ui.label(RichText::new(t!("build-action-leaves-the-loop-it-is")).color(hue(ui, Role::TextMuted)));
                                 }
                                 _ => {}
                             }
@@ -1829,33 +1836,33 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
 fn block_settings(ui: &mut Ui, block: &mut crate::core::model::ActionBlock) {
     use crate::core::model::{VarType, Variable};
     egui::ScrollArea::vertical().id_salt("block-settings").auto_shrink([false, false]).show(ui, |ui| {
-        ui.label(RichText::new("Action Block Name (Required)").color(MUTED).size(12.0));
+        ui.label(RichText::new(t!("build-action-action-block-name-required")).color(hue(ui, Role::TextMuted)).size(12.0));
         let mut name = block.name.clone();
         if ui.add(egui::TextEdit::singleline(&mut name).desired_width(180.0)).changed() && !ident(&name).is_empty() { block.name = ident(&name); }
-        ui.label(RichText::new("Action Block Description (Optional)").color(MUTED).size(12.0));
+        ui.label(RichText::new(t!("build-action-action-block-description-optional")).color(hue(ui, Role::TextMuted)).size(12.0));
         ui.add(egui::TextEdit::multiline(&mut block.description).desired_rows(2).desired_width(180.0));
         ui.add_space(8.0);
-        ui.label(RichText::new("Define parameters that can be used in variables within this action block.").color(MUTED).size(11.5));
+        ui.label(RichText::new(t!("build-action-define-parameters-that-can-be")).color(hue(ui, Role::TextMuted)).size(11.5));
         let mut remove = None;
         for (i, v) in block.params.iter_mut().enumerate() {
             ui.push_id(("block-param", i), |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("Action Block Parameter {}", i + 1)).size(12.0).strong());
+                    ui.label(RichText::new(t!("build-action-block-parameter-number", number = i + 1)).size(12.0).strong());
                     if ui.small_button("✕").clicked() { remove = Some(i); }
                 });
-                ui.add(egui::TextEdit::singleline(&mut v.name).hint_text("Parameter Name").desired_width(180.0));
+                ui.add(egui::TextEdit::singleline(&mut v.name).hint_text(t!("build-action-parameter-name")).desired_width(180.0));
                 egui::ComboBox::from_id_salt("type").width(180.0).selected_text(v.ty.label()).show_ui(ui, |ui| {
                     for ty in VarType::ALL { ui.selectable_value(&mut v.ty, ty, ty.label()); }
                 });
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut v.is_list, "Is List");
+                    ui.checkbox(&mut v.is_list, t!("build-action-is-list"));
                     let mut nullable = !v.required;
-                    if ui.checkbox(&mut nullable, "Nullable").changed() { v.required = !nullable; }
+                    if ui.checkbox(&mut nullable, t!("build-action-nullable")).changed() { v.required = !nullable; }
                 });
             });
         }
         if let Some(i) = remove { block.params.remove(i); }
-        if ui.button("+ Add Parameter").clicked() {
+        if ui.button(t!("build-action-add-parameter")).clicked() {
             let mut v = Variable::new(&format!("param{}", block.params.len() + 1), VarType::String, "");
             v.required = false;
             block.params.push(v);

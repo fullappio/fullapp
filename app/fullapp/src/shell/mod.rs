@@ -341,6 +341,9 @@ impl App {
             self.window.open_at(Section::Agents);
             self.window.agents = studio;
         }
+        if std::mem::take(&mut self.build.open_preferences) {
+            self.window.open_at(Section::Appearance);
+        }
         let light = self.build.dashboard.light;
         let recoloured = light && self.build.view == View::Editor && self.active() == ModuleId::Build;
         let mut window = std::mem::take(&mut self.window);
@@ -364,18 +367,18 @@ impl App {
         let studio = *agents;
         let ctx = ui.ctx().clone();
         let height = (ctx.content_rect().height() - 330.0).clamp(160.0, 300.0);
+        if studio == ModuleId::Build {
+            egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| self.build.agents_panel(ui));
+            return;
+        }
         fullapp_theme::plain(&ctx, || {
             if recoloured {
                 ui.style_mut().visuals = fullapp_ui::visuals(false);
             }
             egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| {
-                if studio == ModuleId::Build {
-                    self.build.agents_panel(ui);
-                } else {
-                    let path = self.build.project_path().map(Path::to_path_buf);
-                    if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
-                        ui.colored_label(color(ui, Role::Danger), error);
-                    }
+                let path = self.build.project_path().map(Path::to_path_buf);
+                if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
+                    ui.colored_label(color(ui, Role::Danger), error);
                 }
             });
         });

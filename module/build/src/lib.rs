@@ -4,10 +4,7 @@ use std::sync::Arc;
 
 use fullapp_platform::native_window::{self, DEFAULT_INTERFACE_SCALE};
 
-pub(crate) static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!(
-    "build",
-    "build-setting",
-);
+pub(crate) static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!("build", ["build-setting", "build-studio"]);
 
 mod verified {
 #[cfg(target_os = "macos")]

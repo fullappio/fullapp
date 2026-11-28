@@ -251,8 +251,7 @@ impl Player<'_> {
             ..Default::default()
         }, |ctx| app.draw_ui(ctx));
         if self.app.dashboard.light && self.app.view == View::Editor && self.app.studio() == fullapp_module::ModuleId::Build {
-            let keep = self.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(crate::studio::light_editor::KEEP_RECT)));
-            crate::studio::light_editor::apply_to_shapes(&mut out.shapes, keep, &fullapp_ui::theme::exempt_of_last_pass(&self.ctx));
+            crate::studio::look::recolour_shapes(&self.ctx, &mut out.shapes);
         }
         self.frame += 1;
         for cmd in &out.platform_output.commands {

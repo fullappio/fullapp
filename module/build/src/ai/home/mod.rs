@@ -1,5 +1,7 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 use crate::{ai::builder as ai_builder, studio::*, core::model::*};
-use egui::{vec2, Color32, RichText, Ui};
+use egui::{vec2, RichText, Ui};
 use std::path::PathBuf;
 use crate::ai::builder::AiBuilder;
 use crate::editor::Editor;
@@ -16,29 +18,30 @@ pub enum Generation {
 
 impl Generation {
     const ALL: [Self; 4] = [Self::App, Self::Page, Self::Component, Self::Content];
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::App => "Application",
-            Self::Page => "Page",
-            Self::Component => "Component",
-            Self::Content => "Content",
+            Self::App => t!("build-ai-kind-app"),
+            Self::Page => t!("build-ai-kind-page"),
+            Self::Component => t!("build-ai-kind-component"),
+            Self::Content => t!("build-ai-kind-content"),
         }
     }
-    fn hint(self) -> &'static str {
+    fn hint(self) -> String {
         match self {
-            Self::App => "Describe your app, its audience, pages and style…",
-            Self::Page => "Describe a page, its layout and what people should be able to do…",
-            Self::Component => "Describe a reusable card, navigation bar, form or other component…",
-            Self::Content => "Describe the text, sample data or theme you want to generate…",
+            Self::App => t!("build-ai-hint-app"),
+            Self::Page => t!("build-ai-hint-page"),
+            Self::Component => t!("build-ai-hint-component"),
+            Self::Content => t!("build-ai-hint-content"),
         }
     }
-    pub(crate) fn examples(self) -> [&'static str; 3] {
-        match self {
-            Self::App => ["A fitness app with workouts and progress tracking", "A shop for handmade products with a cart", "A travel app with destinations and saved trips"],
-            Self::Page => ["A welcoming onboarding page with three steps", "A profile page with editable account details", "A dashboard with a weekly activity summary"],
-            Self::Component => ["A product card with an image, price and save button", "A reusable sign-up form with validation", "A bottom navigation bar with four destinations"],
-            Self::Content => ["Write friendly French onboarding text and button labels", "Add realistic sample products and descriptions", "Create a calm blue theme with readable typography"],
-        }
+    pub(crate) fn examples(self) -> [String; 3] {
+        let keys = match self {
+            Self::App => ["build-ai-example-app-fitness", "build-ai-example-app-shop", "build-ai-example-app-travel"],
+            Self::Page => ["build-ai-example-page-onboarding", "build-ai-example-page-profile", "build-ai-example-page-dashboard"],
+            Self::Component => ["build-ai-example-component-card", "build-ai-example-component-form", "build-ai-example-component-navigation"],
+            Self::Content => ["build-ai-example-content-text", "build-ai-example-content-products", "build-ai-example-content-theme"],
+        };
+        keys.map(|key| fullapp_i18n::tr(&crate::LOCALE, key))
     }
     fn instruction(self) -> &'static str {
         match self {
@@ -69,16 +72,20 @@ impl Default for HomeAi {
 }
 
 pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
+    crate::studio::look::zone(ui, |ui| composer_now(app, ui));
+}
+
+fn composer_now(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     if !app.ai.checked { ai_builder::check_all(&mut app.ai, &ctx); }
     let running = *app.ai.running.lock().unwrap();
     let mut generate = false;
-    egui::Frame::new().fill(Color32::from_rgb(0x20, 0x1D, 0x36))
-        .stroke(egui::Stroke::new(1.0, Color32::from_rgb(0x44, 0x3A, 0x73)))
+    egui::Frame::new().fill(hue(ui, Role::BuildAiHomeFill))
+        .stroke(egui::Stroke::new(1.0, hue(ui, Role::BuildAiHomeEdge)))
         .corner_radius(14).inner_margin(egui::Margin::same(20)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new("Build anything with AI").size(25.0).strong().color(TEXT));
-        ui.label(RichText::new("Turn your idea into an app, a page, a component or ready-to-use content.").color(MUTED));
+        ui.label(RichText::new(t!("build-ai-build-anything-with-ai")).size(25.0).strong().color(hue(ui, Role::Text)));
+        ui.label(RichText::new(t!("build-ai-turn-your-idea-into-an")).color(hue(ui, Role::TextMuted)));
         ui.add_space(12.0);
         ui.add_enabled_ui(!running, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -91,12 +98,12 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
             });
             ui.add_space(8.0);
             let selected = app.home_ai.target.as_ref().and_then(|path| app.projects.iter().find(|p| &p.path == path))
-                .map(|p| p.project.name.as_str()).unwrap_or("New project").to_string();
+                .map(|p| p.project.name.clone()).unwrap_or_else(|| t!("build-ai-new-project"));
             ui.horizontal_wrapped(|ui| {
-                ui.label("Create in");
+                ui.label(t!("build-ai-create-in"));
                 egui::ComboBox::from_id_salt("home_ai_target").width(200.0)
-                    .selected_text(if app.home_ai.kind == Generation::App { "New project" } else { &selected }).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut app.home_ai.target, None, "New project");
+                    .selected_text(if app.home_ai.kind == Generation::App { t!("build-ai-new-project") } else { selected.clone() }).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut app.home_ai.target, None, t!("build-ai-new-project"));
                     if app.home_ai.kind != Generation::App {
                         for entry in &app.projects {
                             ui.selectable_value(&mut app.home_ai.target, Some(entry.path.clone()), &entry.project.name);
@@ -104,7 +111,7 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 });
                 if app.home_ai.kind == Generation::App || app.home_ai.target.is_none() {
-                    ui.add(egui::TextEdit::singleline(&mut app.home_ai.name).hint_text("Project name").desired_width(210.0));
+                    ui.add(egui::TextEdit::singleline(&mut app.home_ai.name).hint_text(t!("build-ai-project-name")).desired_width(210.0));
                 }
             });
             ui.add_space(10.0);
@@ -124,20 +131,20 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
             let mut remove = None;
             for (i, path) in app.home_ai.images.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(format!("Reference: {}", path.file_name().unwrap_or_default().to_string_lossy()));
-                    if ui.small_button("Remove").clicked() { remove = Some(i); }
+                    ui.label(t!("build-ai-reference", file = path.file_name().unwrap_or_default().to_string_lossy().to_string()));
+                    if ui.small_button(t!("remove")).clicked() { remove = Some(i); }
                 });
             }
             if let Some(i) = remove { app.home_ai.images.remove(i); }
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 #[cfg(target_os = "macos")]
-                if ui.small_button("Paste image").on_hover_text("Attach a reference image to your description.").clicked() && !paste_image(&mut app.home_ai) {
-                    app.home_ai.error = Some("No supported image on the clipboard".into());
+                if ui.small_button(t!("build-ai-paste-image")).on_hover_text(t!("build-ai-attach-a-reference-image-to")).clicked() && !paste_image(&mut app.home_ai) {
+                    app.home_ai.error = Some(t!("build-ai-no-supported-image-on-the"));
                 }
-                ui.label(RichText::new("Try:").color(MUTED).size(12.0));
+                ui.label(RichText::new(t!("build-ai-try")).color(hue(ui, Role::TextMuted)).size(12.0));
                 for example in app.home_ai.kind.examples() {
-                    if ui.small_button(example).clicked() { app.home_ai.prompt = example.into(); }
+                    if ui.small_button(example.as_str()).clicked() { app.home_ai.prompt = example.clone(); }
                 }
             });
             ui.add_space(12.0);
@@ -150,31 +157,31 @@ pub fn composer(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 });
                 let status = &statuses[app.ai.sel];
-                let (label, color) = if !status.looked { ("Checking…", MUTED) }
-                    else if status.path.is_none() { ("Set up to generate", MUTED) }
-                    else if status.signed_in == Some(false) { ("Sign in to generate", YELLOW) }
-                    else if status.signed_in == Some(true) { ("Signed in", GREEN) }
-                    else { ("Connection not verified", MUTED) };
+                let (label, color) = if !status.looked { (t!("build-ai-checking"), hue(ui, Role::TextMuted)) }
+                    else if status.path.is_none() { (t!("build-ai-set-up-to-generate"), hue(ui, Role::TextMuted)) }
+                    else if status.signed_in == Some(false) { (t!("build-ai-sign-in-to-generate"), hue(ui, Role::BuildStudioYellow)) }
+                    else if status.signed_in == Some(true) { (t!("build-ai-signed-in"), hue(ui, Role::Success)) }
+                    else { (t!("build-ai-connection-not-verified"), hue(ui, Role::TextMuted)) };
                 ui.label(RichText::new(label).color(color).size(12.0));
-                if ui.button("Set up AI").clicked() { app.home_ai.setup = true; }
-                let button = egui::Button::new(RichText::new("Generate with AI").strong().color(Color32::WHITE))
-                    .fill(ACCENT).corner_radius(8).min_size(vec2(165.0, 36.0));
+                if ui.button(t!("build-ai-set-up-ai")).clicked() { app.home_ai.setup = true; }
+                let button = egui::Button::new(RichText::new(t!("build-ai-generate-with-ai")).strong().color(hue(ui, Role::AccentText)))
+                    .fill(hue(ui, Role::Accent)).corner_radius(8).min_size(vec2(165.0, 36.0));
                 generate |= ui.add_enabled(!app.home_ai.prompt.trim().is_empty(), button).clicked();
             });
         });
         ui.add_space(6.0);
-        ui.label(RichText::new("Uses your connected AI account. Review the result and keep editing in the builder.").color(MUTED).size(11.5));
+        ui.label(RichText::new(t!("build-ai-uses-your-connected-ai-account")).color(hue(ui, Role::TextMuted)).size(11.5));
         if running {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("An AI generation is in progress.");
-                if ui.button("View generation").clicked() {
+                ui.label(t!("build-ai-an-ai-generation-is-in"));
+                if ui.button(t!("build-ai-view-generation")).clicked() {
                     if let Some(creation) = &mut app.home_ai.creation { creation.visible = true; }
                     else { app.view = View::Editor; app.ai.open = true; }
                 }
             });
         }
-        if let Some(error) = &app.home_ai.error { ui.label(RichText::new(error).color(YELLOW)); }
+        if let Some(error) = &app.home_ai.error { ui.label(RichText::new(error).color(hue(ui, Role::BuildStudioYellow))); }
     });
     if generate && !running { start(app, &ctx); }
 }
@@ -193,14 +200,18 @@ fn attach_image(home_ai: &mut HomeAi, image: fullapp_platform::clipboard::Clipbo
             home_ai.images.push(path);
             home_ai.error = None;
         }
-        Err(error) => home_ai.error = Some(format!("Couldn't attach clipboard image: {error}")),
+        Err(error) => home_ai.error = Some(t!("build-ai-attach-failed", error = error.to_string())),
     }
 }
 
 pub fn setup_window(local: &mut LocalRun, ai: &mut AiBuilder, home_ai: &mut HomeAi, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || setup_window_now(local, ai, home_ai, editor, ctx));
+}
+
+fn setup_window_now(local: &mut LocalRun, ai: &mut AiBuilder, home_ai: &mut HomeAi, editor: &mut Editor, ctx: &egui::Context) {
     if !home_ai.setup { return; }
     let mut open = true;
-    egui::Window::new("Set up AI generation").id(egui::Id::new("home_ai_setup")).open(&mut open)
+    egui::Window::new(t!("build-ai-set-up-ai-generation")).id(egui::Id::new("home_ai_setup")).open(&mut open)
         .default_size(vec2(620.0, 540.0)).max_height((ctx.content_rect().height() - 100.0).max(350.0))
         .vscroll(true).show(ctx, |ui| {
         let mut settings = std::mem::take(&mut home_ai.settings);
@@ -209,7 +220,7 @@ pub fn setup_window(local: &mut LocalRun, ai: &mut AiBuilder, home_ai: &mut Home
         editor.project.swap_settings(&mut settings);
         home_ai.settings = settings;
         ui.add_space(12.0);
-        ui.label("Your description is kept on the home page. Close this window when you are ready to generate.");
+        ui.label(t!("build-ai-your-description-is-kept-on"));
     });
     home_ai.setup &= open;
 }
@@ -237,7 +248,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
         match std::fs::read_to_string(&path).map_err(|e| e.to_string())
             .and_then(|s| crate::core::model::project_from_json(&s)) {
             Ok(project) => (project, path),
-            Err(error) => { app.home_ai.error = Some(format!("Could not open the selected project: {error}")); return; }
+            Err(error) => { app.home_ai.error = Some(t!("build-ai-open-project-failed", error = error.to_string())); return; }
         }
     } else {
         let name = if app.home_ai.name.trim().is_empty() { "My AI App" } else { app.home_ai.name.trim() };
@@ -253,7 +264,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     project.updated = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
     if !app.no_save {
         if let Err(error) = save_project(&path, &project) {
-            app.home_ai.error = Some(format!("Could not save the project: {error}"));
+            app.home_ai.error = Some(t!("build-ai-save-project-failed", error = error.to_string()));
             return;
         }
     }
@@ -300,9 +311,9 @@ mod tests {
             let (ctx, mut app) = dashboard();
             let before = app.project.clone();
             for kind in Generation::ALL {
-                ui_test::click(&ctx, &mut app, size, kind.label());
+                ui_test::click(&ctx, &mut app, size, &kind.label());
                 assert!(app.home_ai.kind == kind);
-                ui_test::click(&ctx, &mut app, size, kind.examples()[0]);
+                ui_test::click(&ctx, &mut app, size, &kind.examples()[0]);
                 assert_eq!(app.home_ai.prompt, kind.examples()[0]);
             }
             ui_test::click(&ctx, &mut app, size, "Generate with AI");
