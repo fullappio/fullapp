@@ -1,5 +1,7 @@
 pub(crate) use crate::widget::image::*;
-use crate::studio::RED;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::model::{Node, SizeMode, VarType, WidgetProps};
 use egui::{Id, Rect, Ui, pos2, vec2};
 use super::panel::{Editor, PanelCtx, Row};
@@ -17,7 +19,7 @@ fn image_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let cap = f.line();
     for (c, (label, key, bind)) in [("Mem Width", "mem_w", "mem_width"), ("Mem Height", "mem_h", "mem_height")].into_iter().enumerate() {
         let x = if c == 0 { f.x } else { f.right_x() };
-        fr::label_var(ui, x, cap, label, Some((bind, VarType::Integer)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, x, cap, &ff(label), Some((bind, VarType::Integer)), id, ctx.bindings, ctx.choices);
         let cell = Rect::from_min_size(pos2(x, cap + 19.0), vec2(HALF, FIELD));
         if fr::bound_chip(ui, cell, bind, VarType::Integer, ctx.bindings) { continue; }
         let shown = ctx.props.spec.get(key).cloned().unwrap_or_default();
@@ -33,9 +35,11 @@ fn image_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         dark_rows(ui, ctx, &mut f);
     }
     let cap = f.line();
-    fr::label(ui, f.x, cap, "Image Format", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Image Format"), color(ui, Role::FormTextMuted));
     let format = ctx.props.spec.get("image_format").and_then(|v| IMAGE_FORMATS.iter().position(|x| x == v)).unwrap_or(0);
-    if let Some(i) = fr::dropdown(ui, Id::new(("img-format", id)), f.full(cap + 19.0), &IMAGE_FORMATS, format) {
+    let formats: Vec<String> = IMAGE_FORMATS.iter().map(|x| ff(x)).collect();
+    let formats: Vec<&str> = formats.iter().map(String::as_str).collect();
+    if let Some(i) = fr::dropdown(ui, Id::new(("img-format", id)), f.full(cap + 19.0), &formats, format) {
         if i == 0 { ctx.props.spec.remove("image_format"); } else { ctx.props.spec.insert("image_format".into(), IMAGE_FORMATS[i].into()); }
     }
     f.space(8.0);
@@ -50,11 +54,11 @@ fn image_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
     }
     let cap = f.custom(12.0, 24.0 + 30.0, 11.0);
-    fr::label(ui, f.x, cap, "Box Fit", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Box Fit"), color(ui, Role::FormTextMuted));
     let fit = FIT_VALUES.iter().position(|v| *v == ctx.props.image_fit()).unwrap_or(2);
     if let Some(i) = fr::fit_bar(ui, Id::new(("img-fit", id)), f.x, cap + 24.0, fit) { *ctx.props.image_fit_mut() = FIT_VALUES[i]; }
     let cap = f.custom(13.0, 15.0 + 122.0, 10.0);
-    fr::label(ui, f.x, cap, "Image Alignment", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Image Alignment"), color(ui, Role::FormTextMuted));
     let area = Rect::from_min_size(pos2(f.x, cap + 15.0), vec2(f.w, 122.0));
     let mut value = image_alignment_value(ctx.props);
     let before = value;
@@ -64,14 +68,14 @@ fn image_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     switch_row(ui, ctx, &mut f, "Use Hero Animation", None, "form.hero");
     if ctx.props.form().hero {
         let cap = f.line();
-        fr::label_var(ui, f.x, cap, "Hero Tag", Some(("hero_tag", VarType::String)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, f.x, cap, &ff("Hero Tag"), Some(("hero_tag", VarType::String)), id, ctx.bindings, ctx.choices);
         let cell = f.full(cap + 19.0);
         if !fr::bound_chip(ui, cell, "hero_tag", VarType::String, ctx.bindings) {
             let mut tag = ctx.props.spec.get("hero_tag").cloned().unwrap_or_default();
-            if fr::text_field(ui, cell, Id::new(("img-hero-tag", id)), &mut tag, "Unset", 0.0).changed() {
+            if fr::text_field(ui, cell, Id::new(("img-hero-tag", id)), &mut tag, &ff("Unset"), 0.0).changed() {
                 if tag.trim().is_empty() { ctx.props.spec.remove("hero_tag"); } else { ctx.props.spec.insert("hero_tag".into(), tag); }
             }
-            ui.painter().text(pos2(cell.right() - 15.0, cell.center().y), egui::Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), fr::lucide(14.0), fr::MUTED);
+            ui.painter().text(pos2(cell.right() - 15.0, cell.center().y), egui::Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), fr::lucide(14.0), color(ui, Role::FormTextMuted));
         }
     }
     load_error_at(ui, ctx, &mut f);
@@ -82,7 +86,7 @@ fn circle_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let mut f = Form::begin(ui);
     let cap = f.line_of(20.0, FIELD);
-    fr::label_var(ui, f.x, cap, "Diameter", Some(("width", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Diameter"), Some(("width", VarType::Double)), id, ctx.bindings, ctx.choices);
     let mut percent = ctx.props.spec.get("width_unit").is_some_and(|u| u == "%");
     if fr::units(ui, Id::new(("circle-units", id)), f.x + f.w, cap, &mut percent) {
         if percent { ctx.props.spec.insert("width_unit".into(), "%".into()); } else { ctx.props.spec.remove("width_unit"); }
@@ -90,7 +94,7 @@ fn circle_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let cell = f.full(cap + 20.0);
     if !fr::bound_chip(ui, cell, "width", VarType::Double, ctx.bindings) {
         let p = &mut *ctx.props;
-        if let Some(Some(v)) = fr::size_field(ui, cell, Id::new(("circle-diameter", id)), Some(p.width), true, "Set to infinity (fill the available width)") {
+        if let Some(Some(v)) = fr::size_field(ui, cell, Id::new(("circle-diameter", id)), Some(p.width), true, &t!("build-panel-form-b-infinite-width")) {
             if v.is_finite() { p.width = v; p.height = v; }
         }
     }
@@ -121,9 +125,11 @@ fn image_type(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form, bes
     let id = ctx.id;
     let kind = image_type_of(ctx.props, ctx.assets);
     let cap = f.line();
-    fr::label(ui, f.x, cap, "Image Type", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Image Type"), color(ui, Role::FormTextMuted));
     let rect = if beside.is_some() { f.left(cap + 19.0) } else { f.full(cap + 19.0) };
-    if let Some(i) = fr::dropdown(ui, Id::new(("img-type", id)), rect, &IMAGE_TYPES, kind) {
+    let types: Vec<String> = IMAGE_TYPES.iter().map(|x| ff(x)).collect();
+    let types: Vec<&str> = types.iter().map(String::as_str).collect();
+    if let Some(i) = fr::dropdown(ui, Id::new(("img-type", id)), rect, &types, kind) {
         let p = &mut *ctx.props;
         p.spec.insert("image_type".into(), IMAGE_TYPES[i].into());
         match i {
@@ -134,7 +140,7 @@ fn image_type(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form, bes
     }
     if let Some(name) = beside {
         let x = f.right_x();
-        fr::label(ui, x, cap, name, fr::MUTED);
+        fr::label(ui, x, cap, &ff(name), color(ui, Role::FormTextMuted));
         if kind == 0 {
             let mut on = ctx.props.form().cached;
             if fr::switch(ui, Id::new(("img-cached-beside", id)), x + 80.0, cap + 34.0, &mut on).changed() { ctx.props.form_mut().cached = on; }
@@ -146,7 +152,7 @@ fn switch_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form, lab
     use super::ff_rows::{self as fr};
     let id = ctx.id;
     let cap = f.switch();
-    fr::label_var(ui, f.x, cap, label, bind, id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff(label), bind, id, ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
     let mut on = match field {
         "form.cached" => p.form().cached,
@@ -172,7 +178,7 @@ fn cache_fade_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form)
     use super::ff_rows::{self as fr, FIELD};
     let id = ctx.id;
     let cap = f.line();
-    fr::label(ui, f.x, cap, "Cache Fade Duration (ms)", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Cache Fade Duration (ms)"), color(ui, Role::FormTextMuted));
     let v = cache_fade(ctx.props);
     if let Some(n) = fr::slider(ui, Id::new(("img-fade-slider", id)), f.x + 9.0, 152.0, cap + 19.0 + FIELD / 2.0, v, 0.0..=3000.0) {
         ctx.props.spec.insert("cache_fade".into(), fr::decimal((n / 50.0).round() as f64 * 50.0));
@@ -192,7 +198,7 @@ fn blur_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
     let on = ctx.props.spec.get("blur_hash").is_some_and(|v| v == "true");
     if !(on || ctx.bindings.contains_key("use_blur_hash")) { return; }
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Blur Hash String", Some(("blur_hash_string", VarType::String)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Blur Hash String"), Some(("blur_hash_string", VarType::String)), id, ctx.bindings, ctx.choices);
     let cell = f.full(cap + 19.0);
     if fr::bound_chip(ui, cell, "blur_hash_string", VarType::String, ctx.bindings) { return; }
     let mut hash = ctx.props.spec.get("blur_hash_string").cloned().unwrap_or_default();
@@ -205,27 +211,28 @@ fn path_rows_boxed(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form
     let w = f.w - if boxed { 44.0 } else { 41.0 };
     let seed = ctx.props.image_seed();
     let mut text = if ctx.props.image_path().is_empty() { format!("https://picsum.photos/seed/{seed}/600") } else { ctx.props.image_path().clone() };
-    let galley = ui.painter().layout(text.clone(), fr::font(13.0), fr::TEXT, w - 52.0);
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
+    let galley = ui.painter().layout(text.clone(), fr::font(13.0), ink, w - 52.0);
     let h = (galley.size().y + 8.0).max(32.0).round();
     let cap = f.line_of(19.0, h);
-    fr::label_var(ui, f.x, cap, "Path", Some(("image_path", VarType::ImagePath)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Path"), Some(("image_path", VarType::ImagePath)), id, ctx.bindings, ctx.choices);
     let cell = Rect::from_min_size(pos2(f.x, cap + 19.0), vec2(w, h));
     if fr::bound_chip(ui, cell, "image_path", VarType::ImagePath, ctx.bindings) { return; }
     let edit_id = Id::new(("img-path", id));
     let focused = ui.memory(|m| m.has_focus(edit_id));
     fr::frame(ui, cell, egui::Color32::TRANSPARENT, focused);
     let inner = Rect::from_min_max(pos2(cell.left() + 10.0, cell.top() + 4.0), pos2(cell.left() + 10.0 + w - 52.0, cell.bottom() - 4.0));
-    if ui.put(inner, egui::TextEdit::multiline(&mut text).id(edit_id).frame(false).font(fr::font(13.0)).text_color(fr::TEXT).margin(egui::Margin::ZERO).desired_rows(1).desired_width(w - 52.0)).changed() {
+    if ui.put(inner, egui::TextEdit::multiline(&mut text).id(edit_id).frame(false).font(fr::font(13.0)).text_color(ink).margin(egui::Margin::ZERO).desired_rows(1).desired_width(w - 52.0)).changed() {
         *ctx.props.image_path_mut() = text.replace(['\n', '\r'], "");
     }
     let c = pos2(f.x + f.w - 16.5, cell.center().y);
-    let pick = ui.interact(Rect::from_center_size(c, vec2(24.0, 24.0)), Id::new(("img-pick", id)), egui::Sense::click()).on_hover_text("Choose an image");
+    let pick = ui.interact(Rect::from_center_size(c, vec2(24.0, 24.0)), Id::new(("img-pick", id)), egui::Sense::click()).on_hover_text(t!("build-panel-image-choose"));
     if boxed {
         let b = Rect::from_min_max(pos2(f.x + f.w - 32.0, cell.top()), pos2(f.x + f.w, cell.bottom()));
         fr::frame(ui, b, egui::Color32::TRANSPARENT, false);
-        ui.painter().text(b.center(), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), fr::lucide(16.0), if pick.hovered() { fr::TEXT } else { fr::MUTED });
+        ui.painter().text(b.center(), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), fr::lucide(16.0), if pick.hovered() { ink } else { muted });
     } else {
-    ui.painter().text(c, egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), fr::lucide(14.0), if pick.hovered() { fr::TEXT } else { fr::MUTED });
+    ui.painter().text(c, egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), fr::lucide(14.0), if pick.hovered() { ink } else { muted });
     }
     if pick.clicked() {
         if let Some(file) = crate::render::media::pick_files().and_then(|v| v.into_iter().next()) {
@@ -239,7 +246,7 @@ fn asset_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
     use super::ff_rows::{self as fr, FIELD};
     let id = ctx.id;
     let cap = f.line();
-    fr::label(ui, f.x, cap, "Asset Image", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Asset Image"), color(ui, Role::FormTextMuted));
     let top = cap + 19.0;
     if ctx.assets.contains(ctx.props.image_path()) {
         let names: Vec<String> = ctx.assets.iter().map(|a| crate::render::media::name(a)).collect();
@@ -250,12 +257,13 @@ fn asset_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
     }
     let button = Rect::from_min_size(pos2(f.x, top), vec2(140.0, FIELD - 1.0));
     let response = ui.interact(button, Id::new(("img-upload", id)), egui::Sense::click());
-    ui.painter().rect(button, 8, if response.hovered() { egui::Color32::from_rgb(0x1B, 0x1E, 0x22) } else { egui::Color32::TRANSPARENT }, egui::Stroke::new(1.0, fr::EDGE), egui::StrokeKind::Inside);
-    ui.painter().text(pos2(button.left() + 22.0, button.center().y), egui::Align2::CENTER_CENTER, '\u{e19e}'.to_string(), fr::lucide(14.0), fr::TEXT);
-    ui.painter().text(pos2(button.left() + 38.0, button.center().y), egui::Align2::LEFT_CENTER, "Upload image", fr::font(13.0), fr::TEXT);
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
+    ui.painter().rect(button, 8, if response.hovered() { color(ui, Role::BuildPanelImageUploadHover) } else { egui::Color32::TRANSPARENT }, egui::Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), egui::StrokeKind::Inside);
+    ui.painter().text(pos2(button.left() + 22.0, button.center().y), egui::Align2::CENTER_CENTER, '\u{e19e}'.to_string(), fr::lucide(14.0), ink);
+    ui.painter().text(pos2(button.left() + 38.0, button.center().y), egui::Align2::LEFT_CENTER, t!("build-panel-image-upload"), fr::font(13.0), ink);
     let c = pos2(f.x + f.w - 15.5, button.center().y);
     let other = ui.interact(Rect::from_center_size(c, vec2(24.0, 24.0)), Id::new(("img-upload-icon", id)), egui::Sense::click());
-    ui.painter().text(c, egui::Align2::CENTER_CENTER, '\u{e19e}'.to_string(), fr::lucide(14.0), if other.hovered() { fr::TEXT } else { fr::MUTED });
+    ui.painter().text(c, egui::Align2::CENTER_CENTER, '\u{e19e}'.to_string(), fr::lucide(14.0), if other.hovered() { ink } else { muted });
     if response.clicked() || other.clicked() {
         if let Some(file) = crate::render::media::pick_files().and_then(|v| v.into_iter().next()) {
             let imported = crate::render::media::import_file(&file, ctx.media_directory);
@@ -269,11 +277,11 @@ fn dark_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) {
     if !ctx.props.spec.get("dark_mode").is_some_and(|v| v == "true") { return; }
     let id = ctx.id;
     let cap = f.line();
-    fr::label(ui, f.x, cap, "Dark Mode Image", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Dark Mode Image"), color(ui, Role::FormTextMuted));
     let current = ctx.props.spec.get("dark_path").cloned().unwrap_or_default();
     let mut choices: Vec<String> = ctx.assets.to_vec();
     if !current.is_empty() && !choices.contains(&current) { choices.push(current.clone()); }
-    let names: Vec<String> = std::iter::once("None".to_string()).chain(choices.iter().map(|a| crate::render::media::name(a))).collect();
+    let names: Vec<String> = std::iter::once(ff("None")).chain(choices.iter().map(|a| crate::render::media::name(a))).collect();
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     let at = choices.iter().position(|a| *a == current).map_or(0, |i| i + 1);
     if let Some(i) = fr::dropdown(ui, Id::new(("img-dark", id)), f.full(cap + 19.0), &refs, at) {
@@ -284,14 +292,15 @@ fn uploaded_rows(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) 
     use super::ff_rows::{self as fr};
     let id = ctx.id;
     let cap = f.line();
-    fr::label(ui, f.x, cap, "Uploaded File", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Uploaded File"), color(ui, Role::FormTextMuted));
     let cell = f.full(cap + 19.0);
     if fr::bound_chip(ui, cell, "uploaded_file", VarType::UploadedFile, ctx.bindings) { return; }
     let response = ui.interact(cell, Id::new(("img-uploaded", id)), egui::Sense::click());
     fr::frame(ui, cell, egui::Color32::TRANSPARENT, false);
-    ui.painter().text(pos2(cell.left() + 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e0c9}'.to_string(), fr::lucide(13.0), fr::MUTED);
-    ui.painter().text(pos2(cell.left() + 32.0, cell.center().y), egui::Align2::LEFT_CENTER, "UNSET", fullapp_ui::control::semibold(13.0), super::fine::ORANGE);
-    ui.painter().text(pos2(cell.right() - 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), fr::lucide(14.0), if response.hovered() { fr::TEXT } else { fr::MUTED });
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
+    ui.painter().text(pos2(cell.left() + 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e0c9}'.to_string(), fr::lucide(13.0), muted);
+    ui.painter().text(pos2(cell.left() + 32.0, cell.center().y), egui::Align2::LEFT_CENTER, t!("build-panel-image-unset"), fullapp_ui::control::semibold(13.0), color(ui, Role::BuildPanelWarm));
+    ui.painter().text(pos2(cell.right() - 16.0, cell.center().y), egui::Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), fr::lucide(14.0), if response.hovered() { ink } else { muted });
     if ui.data_mut(|d| d.remove_temp::<bool>(Id::new(("img-uploaded-open", id)))).unwrap_or(false) {
         egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&response));
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("variable_search_autofocus"), true));
@@ -303,7 +312,7 @@ fn load_error_at(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut super::ff_rows::Form) 
     if path.is_empty() { return; }
     if let crate::render::media::ImageState::Error(e) = crate::render::media::load(ui.ctx(), &path) {
         let cap = f.custom(12.0, 14.0, 10.0);
-        ui.painter().text(pos2(f.x, cap - 3.0), egui::Align2::LEFT_TOP, e, egui::FontId::proportional(11.5), RED);
+        ui.painter().text(pos2(f.x, cap - 3.0), egui::Align2::LEFT_TOP, e, egui::FontId::proportional(11.5), color(ui, Role::BuildEditorRed));
     }
 }
 pub(crate) struct ImageBox {

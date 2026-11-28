@@ -1,0 +1,26 @@
+use egui::Color32;
+
+pub const BUILDER_PLACEHOLDER_BLUE: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
+pub const BUILDER_PLACEHOLDER_BACKGROUND: Color32 = Color32::from_rgb(0xF1, 0xF4, 0xF8);
+pub const PLATFORM_121418: Color32 = Color32::from_rgb(0x12, 0x14, 0x18);
+pub const PLATFORM_428EF4: Color32 = Color32::from_rgb(0x42, 0x8E, 0xF4);
+pub const PLATFORM_BLACK_120: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 120);
+pub const PLATFORM_BLACK_140: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 140);
+pub const PLATFORM_BLACK_70: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 70);
+pub const PLATFORM_BLACK_90: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 90);
+pub const PLATFORM_E53935: Color32 = Color32::from_rgb(0xE5, 0x39, 0x35);
+pub const PLATFORM_E62B1E: Color32 = Color32::from_rgb(0xE6, 0x2B, 0x1E);
+pub const PLATFORM_GRAY_14: Color32 = Color32::from_gray(0x14);
+pub const PLATFORM_GRAY_3C: Color32 = Color32::from_gray(60);
+pub const PLATFORM_GRAY_52: Color32 = Color32::from_gray(0x52);
+pub const PLATFORM_GRAY_5A: Color32 = Color32::from_gray(90);
+pub const PLATFORM_GRAY_9E: Color32 = Color32::from_gray(0x9E);
+pub const PLATFORM_GRAY_D2: Color32 = Color32::from_gray(210);
+pub const PLATFORM_WHITE_230: Color32 = Color32::from_rgba_premultiplied(230, 230, 230, 230);
+pub const PLATFORM_WHITE_50: Color32 = Color32::from_rgba_premultiplied(50, 50, 50, 50);
+pub const PLATFORM_WHITE_60: Color32 = Color32::from_rgba_premultiplied(60, 60, 60, 60);
+pub const PLATFORM_WHITE_90: Color32 = Color32::from_rgba_premultiplied(90, 90, 90, 90);
+pub const MISSING_COMPONENT: &str = "Missing component";
+pub const CHILD_WIDGET: &str = "Child Widget";
+pub const LIVE: &str = "● LIVE";
+pub const READY: &str = "● Ready";

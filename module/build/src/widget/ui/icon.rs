@@ -12,13 +12,13 @@ fn icon_rows(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     let id = ctx.id;
     let mut f = Form::begin(ui);
     let cap = f.custom(12.0, 21.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    fr::label(ui, f.x, cap, &crate::editor::tone::ff("Icon"), fullapp_theme::color(ui, fullapp_theme::Role::FormTextMuted));
     let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), egui::vec2(132.0, FIELD));
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
     crate::editor::property::icon_picker::button(&mut c, ("icon", id), ctx.props.icon_mut(), ctx.custom_icons);
     let cap = f.custom(14.0, 19.0 + FIELD, 10.0);
-    fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
-    fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &crate::editor::tone::ff("Icon Size"), Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, &crate::editor::tone::ff("Icon Color"), Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
         let v = ctx.props.icon_size();

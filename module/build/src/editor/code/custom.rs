@@ -1,6 +1,9 @@
 pub use fullapp_build_core::editor::code::custom::*;
 use crate::{studio::*, core::model::*, editor::data::sources::SourceFile};
 use egui::{RichText, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use crate::editor::tone::ff;
 use std::collections::BTreeMap;
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
@@ -18,7 +21,7 @@ pub fn arguments_ui(
         ui.push_id(&p.name, |ui| {
             ui.label(
                 RichText::new(format!("{} · {}", p.name, ty(&p.ty, p.is_list, p.nullable)))
-                    .color(MUTED)
+                    .color(color(ui, Role::TextMuted))
                     .size(12.0),
             );
             let key = format!("{prefix}{}", p.name);
@@ -26,38 +29,41 @@ pub fn arguments_ui(
             let mut owned = stored.clone().unwrap_or_default();
             let value = &mut owned;
             if p.ty == "Action" {
+                let not_connected = t!("build-code-not-connected");
                 egui::ComboBox::from_id_salt("callback_trigger")
                     .selected_text(if value.is_empty() {
-                        "Not connected"
+                        not_connected.clone()
                     } else {
-                        value.as_str()
+                        ff(value.as_str())
                     })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(value, String::new(), "Not connected");
+                        ui.selectable_value(value, String::new(), not_connected.as_str());
                         let imported = args.values().any(|v| matches!(Trigger::from_label(v), Some(Trigger::Callback(_))));
                         let callbacks = if imported { file.parameters.iter().filter(|p| p.ty == "Action").count() } else { 0 };
                         for trigger in Trigger::ALL.into_iter().filter(|t| *t != Trigger::OnAccept).chain(Trigger::callbacks(callbacks)) {
-                            ui.selectable_value(value, trigger.label().into(), trigger.label());
+                            ui.selectable_value(value, trigger.label().into(), ff(trigger.label()));
                         }
                     });
             } else if prefix == "arg:" && p.ty == "bool" && !p.is_list && !value.starts_with("{{") {
                 ui.horizontal(|ui| {
                     let mut on = value.trim() == "true";
                     if crate::editor::property::toggle(ui, &mut on).changed() { *value = on.to_string(); }
-                    ui.label(RichText::new(if on { "True" } else { "False" }).color(TEXT).size(12.5));
+                    let text = color(ui, Role::Text);
+                    ui.label(RichText::new(if on { t!("build-code-true") } else { t!("build-code-false") }).color(text).size(12.5));
                 });
             } else if crate::core::bindings::bound(value).is_some() || value.starts_with("{{block:") {
                 ui.horizontal(|ui| {
-                    let shown = match value.strip_prefix("{{block:").and_then(|b| b.strip_suffix("}}")) { Some(block) => format!("Action block {block}"), None => crate::core::bindings::shown_value(value) };
-                    ui.label(RichText::new(shown).color(ACCENT).size(12.5).monospace());
-                    if ui.small_button("×").on_hover_text("Clear and type a value").clicked() { value.clear(); }
+                    let shown = match value.strip_prefix("{{block:").and_then(|b| b.strip_suffix("}}")) { Some(block) => t!("build-code-action-block", block = block.to_string()), None => crate::core::bindings::shown_value(value) };
+                    let accent = color(ui, Role::Accent);
+                    ui.label(RichText::new(shown).color(accent).size(12.5).monospace());
+                    if ui.small_button("×").on_hover_text(t!("build-code-clear-and-type-a-value")).clicked() { value.clear(); }
                 });
             } else {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(value)
                             .desired_width((ui.available_width() - 48.0).max(80.0))
-                            .hint_text(if p.nullable { "Optional" } else { "Value" }),
+                            .hint_text(if p.nullable { t!("build-code-optional") } else { t!("build-code-value") }),
                     );
                     ui.menu_button("{x}", |ui| {
                         for var in vars {
@@ -91,7 +97,7 @@ pub fn function_value_ui(
     }
     let mut open = None;
     let mut binding = decode(value);
-    ui.menu_button("ƒ Custom Function", |ui| {
+    ui.menu_button(t!("build-code-custom-function"), |ui| {
         for file in &funcs {
             if ui.button(&file.name).clicked() {
                 binding = Some(FunctionValue {
@@ -107,17 +113,17 @@ pub fn function_value_ui(
         ui.group(|ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("ƒ {}", b.name)).strong());
-                clear = ui.small_button("Remove function").clicked();
+                clear = ui.small_button(t!("build-code-remove-function")).clicked();
             });
             if let Some(file) = funcs.iter().find(|f| f.name == b.name) {
-                if ui.small_button("</> Open function code").clicked() {
+                if ui.small_button(t!("build-code-open-function-code")).clicked() {
                     open = sources
                         .iter()
                         .position(|f| f.category == "Functions" && f.name == b.name);
                 }
                 arguments_ui(ui, file, &mut b.args, "", vars);
             } else {
-                ui.colored_label(RED, "This function no longer exists.");
+                ui.colored_label(color(ui, Role::BuildEditorRed), t!("build-code-this-function-no-longer-exists"));
             }
         });
         *value = if clear { String::new() } else { encode(&b) };
@@ -133,7 +139,7 @@ pub fn insert_named_widget(schema: &mut SchemaUi, editor: &mut Editor, name: &st
     if let Some(file) = find(&editor.project, "Widgets", name).cloned() {
         insert_widget_at(schema, editor, &file, target);
     } else {
-        editor.toast("This custom widget is no longer in the project");
+        editor.toast(&t!("build-code-this-custom-widget-is-no-longer-in-the-project"));
     }
 }
 
@@ -198,7 +204,7 @@ pub fn usages(project: &Project, file: &SourceFile) -> Vec<Usage> {
                         idx,
                     });
                     out.push(Usage {
-                        label: format!("{name} · {} · Action {}", trigger.label(), idx + 1),
+                        label: t!("build-code-usage-action", name = name.to_string(), trigger = ff(trigger.label()), number = (idx + 1).to_string()),
                         editing,
                         node: match target {
                             FlowTarget::Widget(id) => Some(id),
@@ -273,24 +279,28 @@ pub fn usages(project: &Project, file: &SourceFile) -> Vec<Usage> {
         });
     }
     if file.category=="Actions" && crate::editor::code::file_editor::uses_action(project,&file.name) {
-        out.push(Usage{label:"main.dart · Startup actions".into(),editing:Editing::Page(project.initial_page),node:None,flow:None});
+        out.push(Usage{label:startup_label(),editing:Editing::Page(project.initial_page),node:None,flow:None});
     }
     out
 }
 pub fn editor_usages(editor: &Editor, file: &SourceFile) -> Vec<Usage> {
     let mut uses = usages(&editor.project, file);
     if file.category == "Actions" && crate::editor::code::file_editor::uses_action_in_editor(editor, &file.name)
-        && !uses.iter().any(|usage| usage.label == "main.dart · Startup actions")
+        && !uses.iter().any(|usage| usage.label == startup_label())
     {
-        uses.push(Usage { label: "main.dart · Startup actions".into(),
+        uses.push(Usage { label: startup_label(),
             editing: Editing::Page(editor.project.initial_page), node: None, flow: None });
     }
     uses
 }
 
+pub fn startup_label() -> String {
+    t!("build-code-startup-actions")
+}
+
 pub fn open_usage(schema: &mut SchemaUi, editor: &mut Editor, usage: Usage) {
     crate::editor::code::file_editor::close(editor);
-    if usage.label=="main.dart · Startup actions" {
+    if usage.label == startup_label() {
         crate::editor::code::file_editor::open(schema, editor,crate::editor::code::file_editor::MAIN);
         return;
     }
@@ -307,32 +317,33 @@ pub fn open_usage(schema: &mut SchemaUi, editor: &mut Editor, usage: Usage) {
 }
 
 pub fn definition_ui(ui: &mut Ui, file: &mut SourceFile) {
-    egui::CollapsingHeader::new("Arguments & return value").default_open(true).show(ui, |ui| {
+    egui::CollapsingHeader::new(t!("build-code-arguments-return-value")).default_open(true).show(ui, |ui| {
         if file.category != "Widgets" {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Return type");
+                ui.label(t!("build-code-return-type"));
                 egui::ComboBox::from_id_salt("ret").selected_text(&file.return_type).show_ui(ui, |ui| { for t in TYPES.iter().copied().chain(crate::editor::data::sources::is_server(file).then_some("JSON")).chain(std::iter::once("void")) { ui.selectable_value(&mut file.return_type, t.into(), t); } });
-                ui.checkbox(&mut file.return_list, "Is List"); ui.checkbox(&mut file.return_nullable, "Nullable");
+                ui.checkbox(&mut file.return_list, t!("build-code-is-list")); ui.checkbox(&mut file.return_nullable, t!("build-code-nullable"));
             });
         }
-        if file.category == "Actions" { ui.checkbox(&mut file.include_context, "Include BuildContext"); }
+        if file.category == "Actions" { ui.checkbox(&mut file.include_context, t!("build-code-include-build-context")); }
         let mut remove = None;
         for (i, p) in file.parameters.iter_mut().enumerate() {
             ui.push_id(i, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut p.name).desired_width(130.0));
                     egui::ComboBox::from_id_salt("arg_type").selected_text(&p.ty).width(90.0).show_ui(ui, |ui| { for t in TYPES.iter().copied().chain((file.category == "Widgets").then_some("Action")) { ui.selectable_value(&mut p.ty, t.to_string(), t); } });
-                    ui.checkbox(&mut p.is_list, "List"); ui.checkbox(&mut p.nullable, "Nullable");
+                    ui.checkbox(&mut p.is_list, t!("build-code-list")); ui.checkbox(&mut p.nullable, t!("build-code-nullable"));
                     if ui.small_button("×").clicked() { remove = Some(i); }
                 });
             });
         }
         if let Some(i) = remove { file.parameters.remove(i); }
-        if ui.small_button("+ Add Argument").clicked() { let name = (1..).map(|i| format!("argument{i}")).find(|n| !file.parameters.iter().any(|p| p.name == *n)).unwrap(); file.parameters.push(Parameter { name, ..Default::default() }); }
-        if let Some(error) = definition_error(file) { ui.colored_label(RED, error); }
+        if ui.small_button(t!("build-code-add-argument")).clicked() { let name = (1..).map(|i| format!("argument{i}")).find(|n| !file.parameters.iter().any(|p| p.name == *n)).unwrap(); file.parameters.push(Parameter { name, ..Default::default() }); }
+        if let Some(error) = definition_error(file) { ui.colored_label(color(ui, Role::BuildEditorRed), error); }
         let managed = file.source.contains(BEGIN) && file.source.contains(END);
-        if ui.add_enabled(managed && definition_error(file).is_none(), egui::Button::new("Apply definition to code")).clicked() { update_signature(file); }
-        ui.label(RichText::new(if managed { "Apply updates the signature and keeps the code between the CUSTOM CODE markers." } else { "For existing source, keep its signature in sync manually. Your source is preserved." }).color(MUTED).size(11.5));
+        if ui.add_enabled(managed && definition_error(file).is_none(), egui::Button::new(t!("build-code-apply-definition-to-code"))).clicked() { update_signature(file); }
+        let muted = color(ui, Role::TextMuted);
+        ui.label(RichText::new(if managed { t!("build-code-apply-updates-the-signature") } else { t!("build-code-keep-the-signature-in-sync") }).color(muted).size(11.5));
     });
 }
 

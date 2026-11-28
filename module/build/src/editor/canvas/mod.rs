@@ -4,6 +4,8 @@ use crate::core::model::*;
 use crate::render::{Renderer, Runtime};
 use crate::editor::canvas::screen::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, colors, Role};
 use crate::ai::builder::AiBuilder;
 use crate::run::dart_preview::DartPreview;
 use crate::editor::Editor;
@@ -637,9 +639,9 @@ pub(crate) fn save_capture(image: &egui::ColorImage, rect: Rect, scale: f32, pat
     let min_y = (rect.top() * scale).max(0.0).round().min(height as f32) as u32;
     let max_x = (rect.right() * scale).max(0.0).round().min(width as f32) as u32;
     let max_y = (rect.bottom() * scale).max(0.0).round().min(height as f32) as u32;
-    if max_x <= min_x || max_y <= min_y { return Err("Canvas is outside the captured window".into()); }
+    if max_x <= min_x || max_y <= min_y { return Err(t!("build-canvas-outside-captured-window")); }
     let bytes: Vec<u8> = image.pixels.iter().flat_map(|pixel| pixel.to_srgba_unmultiplied()).collect();
-    let full = image::RgbaImage::from_raw(width, height, bytes).ok_or("Invalid window pixels")?;
+    let full = image::RgbaImage::from_raw(width, height, bytes).ok_or_else(|| t!("build-canvas-invalid-window-pixels"))?;
     image::imageops::crop_imm(&full, min_x, min_y, max_x-min_x, max_y-min_y).to_image()
         .save(path).map_err(|error| error.to_string())
 }
@@ -652,13 +654,18 @@ pub fn finish_capture(canvas: &mut CanvasView, editor: &mut Editor, ctx: &egui::
     if let Some(image) = captured {
         let (path, rect, scale) = canvas.capture.take().unwrap();
         match save_capture(&image, rect, scale, &path) {
-            Ok(()) => editor.toast("Screenshot downloaded"),
-            Err(error) => editor.toast(format!("Couldn't save the screenshot: {error}")),
+            Ok(()) => editor.toast(t!("build-canvas-screenshot-downloaded")),
+            Err(error) => editor.toast(t!("build-canvas-could-not-save-screenshot", error = error)),
         }
     }
 }
 
 pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
+    crate::editor::tone::region(ui, |ui| editor_body(ai, schema, canvas, preview, editor, ui))
+}
+
+fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
+    let [bg, text, muted, panel, panel2, border, accent_hi, accent_text, teal, hover_edge, drop_edge] = colors(ui, [Role::BgWindow, Role::Text, Role::TextMuted, Role::SurfacePanel, Role::SurfaceRaised, Role::Line, Role::AccentHover, Role::AccentText, Role::BuildCanvasSelectionTeal, Role::BuildCanvasHover, Role::BuildCanvasDropTarget]);
     let full = ui.max_rect();
     let dev = &canvas.current_device();
     let dsize = device_size(dev, canvas.landscape);
@@ -668,7 +675,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     let s = canvas.zoom.unwrap_or(fit);
 
     let painter = ui.painter().clone();
-    painter.rect_filled(full, CornerRadius::ZERO, canvas.settings.canvas_color.unwrap_or(BG));
+    painter.rect_filled(full, CornerRadius::ZERO, canvas.settings.canvas_color.unwrap_or(bg));
 
     let component_size = if let Editing::Component(_) = editor.editing {
         editor.root().cloned().map(|root| {
@@ -682,7 +689,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
 
     let center = pos2(canvas_area.center().x, canvas_area.top() + 50.0 + (canvas_area.height() - 110.0) / 2.0 + 10.0);
     let screen_size = component_size.unwrap_or(dsize) * s;
-    let screen_rect = if canvas.frame && component_size.is_none() { draw_frame(&painter, center, screen_size, dev, s) }
+    let screen_rect = if canvas.frame && component_size.is_none() { draw_frame_on(&painter, &*ui, center, screen_size, dev, s) }
         else { Rect::from_center_size(center, screen_size) };
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("canvas_capture_rect"), screen_rect));
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::studio::light_editor::KEEP_RECT), screen_rect));
@@ -811,7 +818,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
             if let Some(id) = at.and_then(slot_hit) { editor.select_canvas_widget(ui.ctx(), id); crate::editor::property::select_page_element(ui.ctx(), page.as_ref().map(|p| p.id).unwrap_or(0), None); }
         }
         if let Some(r) = resp.hover_pos().and_then(slot_hit).and_then(|id| slots.iter().find(|p| p.id == id)).map(|p| p.rect) {
-            painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
+            painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, hover_edge), StrokeKind::Outside);
         }
     }
     if let Some(sel) = editor.selected.and_then(|id| slots.iter().find(|p| p.id == id)) {
@@ -822,28 +829,28 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
     let body_clip = painter.with_clip_rect(out.body.expand(2.0));
     if let Some(h) = editor.hovered_tree.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
-        body_clip.rect_stroke(h.rect, CornerRadius::same(2), Stroke::new(1.0, ACCENT_HI), StrokeKind::Outside);
+        body_clip.rect_stroke(h.rect, CornerRadius::same(2), Stroke::new(1.0, accent_hi), StrokeKind::Outside);
     }
     editor.hovered_tree = None;
     if let Some((_, r)) = hovered {
-        body_clip.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
+        body_clip.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, hover_edge), StrokeKind::Outside);
     }
     let outlined = editor.selected.map(|id| match editor.root().and_then(|r| r.find(id)) {
         Some(n) if matches!(n.kind, crate::core::model::Kind::RichTextSpan | crate::core::model::Kind::Tab | crate::core::model::Kind::PlaceholderWidget | crate::core::model::Kind::SlidableActionWidget) => editor.root().and_then(|r| r.parent_of(id)).map(|(p, _)| p).unwrap_or(id),
         _ => id,
     });
     if let Some(sel) = outlined.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
-        if sel.rect.width() >= 1.0 && sel.rect.height() >= 1.0 { body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside); }
+        if sel.rect.width() >= 1.0 && sel.rect.height() >= 1.0 { body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, teal), StrokeKind::Outside); }
         let node = editor.root().and_then(|r| r.find(editor.selected.unwrap_or(sel.id)));
         if let Some(node) = node {
             let label = node.display_name();
-            let g = painter.layout_no_wrap(label, FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
+            let g = painter.layout_no_wrap(label, FontId::new(12.0, crate::render::bold_family()), accent_text);
             let tag_h = 17.5;
             let mut tag = Rect::from_min_size(pos2(sel.rect.left() - 1.0, sel.rect.top() - 1.0 - tag_h), vec2(g.size().x + 14.0, tag_h));
             if tag.top() < screen_rect.top() { tag = tag.translate(vec2(0.0, tag_h + 1.0)); }
             let tag_clip = painter.with_clip_rect(screen_rect.intersect(painter.clip_rect()));
-            tag_clip.rect_filled(tag, CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, SELECTION_TEAL);
-            tag_clip.galley(pos2(tag.left() + 7.0, tag.center().y - g.size().y / 2.0), g, Color32::WHITE);
+            tag_clip.rect_filled(tag, CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, teal);
+            tag_clip.galley(pos2(tag.left() + 7.0, tag.center().y - g.size().y / 2.0), g, accent_text);
         }
     }
     let _ = outline;
@@ -855,19 +862,20 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         let pointer = ui.input(|i| i.pointer.hover_pos());
         if let Some(pos) = pointer {
             let (icon, label) = match &*item {
-                DragItem::New(k) => (Some(k.icon()), k.label().to_string()),
+                DragItem::New(k) => (Some(k.icon()), crate::editor::tone::ff(k.label())),
                 DragItem::Component(c) => (Some(crate::render::widget_icons::COMPONENT), editor.project.component(*c).map(|c| c.name.clone()).unwrap_or_default()),
                 DragItem::CustomWidget(name) => (Some(crate::render::widget_icons::CUSTOM), name.clone()),
                 DragItem::Move(id) => editor.root().and_then(|r| r.find(*id)).map(|n| (Some(n.kind.icon()), n.display_name())).unwrap_or_default(),
                 DragItem::PageElement(key) => (crate::render::widget_icons::page_element(key), key.to_string()),
             };
             let fg = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("drag_ghost")));
-            let job = icon.map(|icon| icon.text(&label, 13.0, Color32::WHITE))
-                .unwrap_or_else(|| egui::text::LayoutJob::simple(label, FontId::proportional(13.0), Color32::WHITE, f32::INFINITY));
+            let [ghost, ghost_text] = colors(&true, [Role::Accent, Role::AccentText]);
+            let job = icon.map(|icon| icon.text(&label, 13.0, ghost_text))
+                .unwrap_or_else(|| egui::text::LayoutJob::simple(label, FontId::proportional(13.0), ghost_text, f32::INFINITY));
             let g = fg.layout_job(job);
             let r = Rect::from_min_size(pos + vec2(12.0, 8.0), g.size() + vec2(16.0, 8.0));
-            fg.rect_filled(r, CornerRadius::same(6), ACCENT);
-            fg.galley(r.min + vec2(8.0, 4.0), g, Color32::WHITE);
+            fg.rect_filled(r, CornerRadius::same(6), ghost);
+            fg.galley(r.min + vec2(8.0, 4.0), g, ghost_text);
 
             if out.body.contains(pos) {
                 let moving = match &*item { DragItem::Move(id) => root.find(*id), _ => None };
@@ -914,7 +922,7 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
                     (t, _, _) => t,
                 };
                 if let Some((_, _, r)) = target {
-                    body_clip.rect_stroke(r, CornerRadius::same(3), Stroke::new(2.0, Color32::from_rgb(0x3C, 0xD6, 0xC0)), StrokeKind::Outside);
+                    body_clip.rect_stroke(r, CornerRadius::same(3), Stroke::new(2.0, drop_edge), StrokeKind::Outside);
                 }
                 if ui.input(|i| i.pointer.any_released()) {
                     if let (Some(item), Some((parent, idx, _))) = (egui::DragAndDrop::take_payload::<DragItem>(ui.ctx()), target) {
@@ -939,17 +947,17 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         *x += w + 2.0;
         let resp = ui.interact(r, ui.id().with(("tb", text)), Sense::click());
         if resp.hovered() {
-            ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
+            ui.painter().rect_filled(r, CornerRadius::same(6), panel2);
         }
         let font = if text == "\u{e257}" { FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())) } else { FontId::new(14.0, crate::render::bold_family()) };
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, font, TEXT);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, font, color(ui, Role::Text));
         let resp = if tip.is_empty() { resp } else { resp.on_hover_text(tip) };
         resp.clicked()
     };
     if btn(ui, &mut x, 28.0, "−", "") {
         canvas.zoom = Some(zoom_step(s, false));
     }
-    let zl = if canvas.zoom.is_none() { "Fit".to_string() } else { format!("{:.0}%", s * 100.0) };
+    let zl = if canvas.zoom.is_none() { t!("build-canvas-fit") } else { format!("{:.0}%", s * 100.0) };
     let _ = btn(ui, &mut x, 50.0, &zl, "");
     if btn(ui, &mut x, 28.0, "+", "") {
         canvas.zoom = Some(zoom_step(s, true));
@@ -959,34 +967,34 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     }
 
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
-    let name_w = ui.painter().layout_no_wrap(dev.name.to_string(), FontId::new(13.5, crate::render::bold_family()), TEXT).size().x;
+    let name_w = ui.painter().layout_no_wrap(dev.name.to_string(), FontId::new(13.5, crate::render::bold_family()), text).size().x;
     let db = Rect::from_min_size(if compact_toolbar { pos2(tb.left(), tb.bottom() + 6.0) } else { pos2(tb.right() + 10.0, tb.top()) }, vec2(name_w + 112.0, 36.0));
     pill(ui, db);
     let dresp = ui.interact(Rect::from_min_size(db.min, vec2(db.width() - 44.0, 36.0)), ui.id().with("devsel"), Sense::click());
-    ui.painter().text(db.left_center() + vec2(20.0, 0.0), Align2::CENTER_CENTER, '\u{e163}'.to_string(), lucide(17.0), TEXT);
-    ui.painter().text(db.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::new(13.5, crate::render::bold_family()), TEXT);
-    ui.painter().text(db.left_center() + vec2(48.0 + name_w, 0.0), Align2::CENTER_CENTER, crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), TEXT);
-    ui.painter().line_segment([pos2(db.right() - 44.0, db.top() + 8.0), pos2(db.right() - 44.0, db.bottom() - 8.0)], Stroke::new(1.0, BORDER));
+    ui.painter().text(db.left_center() + vec2(20.0, 0.0), Align2::CENTER_CENTER, '\u{e163}'.to_string(), lucide(17.0), text);
+    ui.painter().text(db.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::new(13.5, crate::render::bold_family()), text);
+    ui.painter().text(db.left_center() + vec2(48.0 + name_w, 0.0), Align2::CENTER_CENTER, crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), text);
+    ui.painter().line_segment([pos2(db.right() - 44.0, db.top() + 8.0), pos2(db.right() - 44.0, db.bottom() - 8.0)], Stroke::new(1.0, border));
     egui::Popup::menu(&dresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| device_menu(canvas, ui));
     let cs = Rect::from_center_size(pos2(full.right() - 31.0, tb.center().y), vec2(36.0, 36.0));
-    ui.painter().circle(cs.center(), 18.0, PANEL, Stroke::new(1.0, BORDER));
+    ui.painter().circle(cs.center(), 18.0, panel, Stroke::new(1.0, border));
     let cresp = ui.interact(cs, egui::Id::new("canvas_settings_button"), Sense::click());
-    ui.painter().text(cs.center(), Align2::CENTER_CENTER, LUCIDE_SLIDERS_HORIZONTAL.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), if cresp.hovered() { Color32::WHITE } else { TEXT });
-    let cresp = cresp.on_hover_text("Canvas Settings");
+    ui.painter().text(cs.center(), Align2::CENTER_CENTER, LUCIDE_SLIDERS_HORIZONTAL.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), if cresp.hovered() { color(ui, Role::BuildCanvasIconHover) } else { text });
+    let cresp = cresp.on_hover_text(t!("build-canvas-canvas-settings"));
     egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut canvas.settings, editor.project.scope()));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), canvas.settings.keep_collapsed));
     let rot = Rect::from_center_size(pos2(db.right() - 20.0, db.center().y), vec2(28.0, 28.0));
     let rresp = ui.interact(rot, ui.id().with("rotate"), Sense::click());
-    ui.painter().text(rot.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("screen_rotation"), crate::render::nav_icons::font(18.0), TEXT);
-    if rresp.on_hover_text("Rotate").clicked() {
+    ui.painter().text(rot.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("screen_rotation"), crate::render::nav_icons::font(18.0), text);
+    if rresp.on_hover_text(t!("build-canvas-rotate")).clicked() {
         canvas.landscape = !canvas.landscape;
         canvas.zoom = None;
     }
 
     if let Editing::Component(_) = editor.editing {
         let r = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(260.0, 30.0));
-        ui.painter().rect_filled(r.translate(vec2(160.0, 0.0)), CornerRadius::same(8), Color32::from_rgb(0x26, 0x22, 0x4A));
-        ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, format!("Editing component  ◇ {}", editor.editing_name()), FontId::proportional(13.0), TEXT);
+        ui.painter().rect_filled(r.translate(vec2(160.0, 0.0)), CornerRadius::same(8), color(ui, Role::BuildCanvasComponentChip));
+        ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, t!("build-canvas-editing-component", name = editor.editing_name()), FontId::proportional(13.0), text);
     }
 
     let buttons = if canvas.frame { 6.0 } else { 5.0 };
@@ -999,8 +1007,8 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
         let r = Rect::from_min_size(pos2(*bx, bb.top() + 4.0), vec2(30.0, 28.0));
         *bx += 32.0;
         let resp = ui.interact(r, egui::Id::new(("canvas_preview_control", key)), Sense::click());
-        if on { ui.painter().rect_filled(r, 6, PANEL2); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, if on { Color32::WHITE } else { MUTED });
+        if on { ui.painter().rect_filled(r, 6, color(ui, Role::SurfaceRaised)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, color(ui, if on { Role::BuildCanvasIconHover } else { Role::TextMuted }));
         resp.widget_info(|| match toggle {
             Some(on) => egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tip),
             None => egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip),
@@ -1009,35 +1017,35 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
     };
     let divider = |ui: &mut Ui, bx: &mut f32| {
         let x = *bx + 3.0;
-        ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, BORDER));
+        ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, border));
         *bx += 9.0;
     };
     if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), Some(canvas.frame),
-        if canvas.frame { "Hide device frame" } else { "Show device frame" }) {
+        &if canvas.frame { t!("build-canvas-hide-device-frame") } else { t!("build-canvas-show-device-frame") }) {
         canvas.frame = !canvas.frame;
     }
     if canvas.frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), Some(canvas.status_bar),
-        if canvas.status_bar { "Hide system UI" } else { "Show system UI" }) {
+        &if canvas.status_bar { t!("build-canvas-hide-system-ui") } else { t!("build-canvas-show-system-ui") }) {
         canvas.status_bar = !canvas.status_bar;
     }
     if bottom_btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), Some(canvas.safe_area),
-        if canvas.safe_area { "Disable safe area" } else { "Enable safe area" }) {
+        &if canvas.safe_area { t!("build-canvas-disable-safe-area") } else { t!("build-canvas-enable-safe-area") }) {
         canvas.safe_area = !canvas.safe_area;
     }
     divider(ui, &mut bx);
     if bottom_btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), Some(canvas.keyboard),
-        if canvas.keyboard { "Hide keyboard" } else { "Show keyboard" }) {
+        &if canvas.keyboard { t!("build-canvas-hide-keyboard") } else { t!("build-canvas-show-keyboard") }) {
         canvas.keyboard = !canvas.keyboard;
     }
     divider(ui, &mut bx);
     if bottom_btn(ui, &mut bx, "dark", lucide(if canvas.dark { '\u{e178}' } else { '\u{e11e}' }), Some(canvas.dark),
-        if canvas.dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+        &if canvas.dark { t!("build-canvas-switch-to-light-mode") } else { t!("build-canvas-switch-to-dark-mode") }) {
         canvas.dark = !canvas.dark;
     }
     divider(ui, &mut bx);
-    if bottom_btn(ui, &mut bx, "screenshot", (crate::render::nav_icons::glyph("photo_camera").to_string(), crate::render::nav_icons::font(18.0)), None, "Download screenshot") {
+    if bottom_btn(ui, &mut bx, "screenshot", (crate::render::nav_icons::glyph("photo_camera").to_string(), crate::render::nav_icons::font(18.0)), None, &t!("build-canvas-download-screenshot")) {
         if let Some(path) = crate::studio::file_dialog::FileDialog::new().set_file_name(format!("{}.png", editor.editing_name()))
-            .add_filter("PNG image", &["png"]).save_file() {
+            .add_filter(t!("build-canvas-png-image"), &["png"]).save_file() {
             canvas.capture = Some((path, screen_rect, ui.ctx().pixels_per_point()));
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
@@ -1045,17 +1053,17 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
 
     let sb = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.top() + 14.0), vec2(30.0, 30.0));
     let resp = ui.interact(sb, ui.id().with("sidebtn1"), Sense::click());
-    ui.painter().circle(sb.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
-    ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("web_asset"), crate::render::nav_icons::font(17.0), MUTED);
-    if resp.on_hover_text("Page settings").clicked() {
+    ui.painter().circle(sb.center(), 15.0, panel, Stroke::new(1.0, border));
+    ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("web_asset"), crate::render::nav_icons::font(17.0), muted);
+    if resp.on_hover_text(t!("build-canvas-page-settings")).clicked() {
         editor.selected = None;
         editor.right = RightTab::Properties;
     }
     let sb2 = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.bottom() - 14.0), vec2(30.0, 30.0));
     let resp2 = ui.interact(sb2, ui.id().with("sidebtn2"), Sense::click());
-    ui.painter().circle(sb2.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
-    ui.painter().text(sb2.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("call_to_action"), crate::render::nav_icons::font(17.0), MUTED);
-    if resp2.on_hover_text("Preview").clicked() {
+    ui.painter().circle(sb2.center(), 15.0, panel, Stroke::new(1.0, border));
+    ui.painter().text(sb2.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("call_to_action"), crate::render::nav_icons::font(17.0), muted);
+    if resp2.on_hover_text(t!("build-canvas-preview")).clicked() {
         preview.start(editor, canvas.dark);
     }
 }
@@ -1135,8 +1143,6 @@ pub const OVERFLOW_STRIPE_END: f32 = 10.0;
 pub static OVERFLOW_LABEL_OFFSET: f64 = 8.5;
 pub const OVERFLOW_LABEL_SIZE: f32 = 7.5;
 
-pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x3C, 0x87, 0x7E);
-
 pub const SNAP_DEFAULT: f32 = 1.0;
 
 impl CanvasSettings {
@@ -1152,25 +1158,26 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
     let mut query = ui.data(|d| d.get_temp::<String>(search_id).unwrap_or_default());
     let current = canvas.current_device().name.to_string();
     let mut recent: Vec<String> = ui.data(|d| d.get_temp(recent_id)).unwrap_or_else(|| vec![current.clone()]);
+    let [text, muted, panel2, accent_hi] = colors(ui, [Role::Text, Role::TextMuted, Role::SurfaceRaised, Role::AccentHover]);
     ui.set_width(300.0);
-    let field = ui.add_sized([300.0, 32.0], egui::TextEdit::singleline(&mut query).hint_text("Search devices...")
+    let field = ui.add_sized([300.0, 32.0], egui::TextEdit::singleline(&mut query).hint_text(t!("build-canvas-search-devices"))
         .vertical_align(egui::Align::Center).margin(egui::Margin { left: 30, right: 8, top: 0, bottom: 0 }));
-    ui.painter().text(field.rect.left_center() + vec2(15.0, 0.0), Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(13.0), MUTED);
+    ui.painter().text(field.rect.left_center() + vec2(15.0, 0.0), Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(13.0), muted);
     let needle = query.trim().to_lowercase();
     let mut chosen: Option<usize> = None;
     let mut forget: Option<String> = None;
     let item = |ui: &mut egui::Ui, group: &str, name: &str, detail: &str, selected: bool, removable: bool, chosen: &mut Option<usize>, forget: &mut Option<String>| {
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
-        if response.hovered() || selected { ui.painter().rect_filled(rect, 6, PANEL2); }
+        if response.hovered() || selected { ui.painter().rect_filled(rect, 6, panel2); }
         let glyph = match group { "Foldables" => '\u{e05f}', "Tablets" => '\u{e17e}', "Desktop" => '\u{e11d}', _ => '\u{e163}' };
-        ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), TEXT);
-        ui.painter().text(rect.left_center() + vec2(30.0, -8.0), Align2::LEFT_CENTER, name, FontId::new(13.0, crate::render::bold_family()), TEXT);
-        ui.painter().text(rect.left_center() + vec2(30.0, 9.0), Align2::LEFT_CENTER, detail, FontId::proportional(12.0), MUTED);
-        if selected { ui.painter().text(rect.right_center() - vec2(if removable { 40.0 } else { 16.0 }, 0.0), Align2::CENTER_CENTER, '\u{e06c}'.to_string(), lucide(13.0), ACCENT_HI); }
+        ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), text);
+        ui.painter().text(rect.left_center() + vec2(30.0, -8.0), Align2::LEFT_CENTER, name, FontId::new(13.0, crate::render::bold_family()), text);
+        ui.painter().text(rect.left_center() + vec2(30.0, 9.0), Align2::LEFT_CENTER, detail, FontId::proportional(12.0), muted);
+        if selected { ui.painter().text(rect.right_center() - vec2(if removable { 40.0 } else { 16.0 }, 0.0), Align2::CENTER_CENTER, '\u{e06c}'.to_string(), lucide(13.0), accent_hi); }
         let mut removed = false;
         if removable {
             let x = Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(18.0, 18.0));
-            ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::studio::LUCIDE_X.to_string(), lucide(11.0), MUTED);
+            ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::studio::LUCIDE_X.to_string(), lucide(11.0), muted);
             if ui.interact(x, ui.id().with(("forget-device", name)), Sense::click()).clicked() { *forget = Some(name.to_string()); removed = true; }
         }
         if response.clicked() && !removed { *chosen = crate::editor::canvas::screen::device_index(name); }
@@ -1187,22 +1194,22 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
         ui.spacing_mut().item_spacing.y = 0.0;
         if needle.is_empty() && !recent.is_empty() {
             ui.add_space(8.0);
-            ui.label(RichText::new("Frequently used").size(12.0).color(MUTED));
+            ui.label(RichText::new(t!("build-canvas-frequently-used")).size(12.0).color(muted));
             ui.add_space(4.0);
             for name in recent.clone() {
-                let (group, text) = detail(&name);
-                ui.push_id(("recent", &name), |ui| item(ui, &group, &name, &text, name == current, true, &mut chosen, &mut forget));
+                let (group, line) = detail(&name);
+                ui.push_id(("recent", &name), |ui| item(ui, &group, &name, &line, name == current, true, &mut chosen, &mut forget));
             }
         }
         for (group, list) in crate::editor::canvas::screen::DEVICE_MENU {
             let shown: Vec<_> = list.iter().filter(|(n, ..)| needle.is_empty() || n.to_lowercase().contains(&needle)).collect();
             if shown.is_empty() { continue; }
             ui.add_space(10.0);
-            ui.label(RichText::new(*group).size(12.0).color(MUTED));
+            ui.label(RichText::new(crate::editor::tone::ff(group)).size(12.0).color(muted));
             ui.add_space(4.0);
             for (name, year, w, h) in shown {
-                let text = if *year == 0 { format!("{w} × {h}") } else { format!("{year} · {w} × {h}") };
-                ui.push_id((group, name), |ui| item(ui, group, name, &text, *name == current, false, &mut chosen, &mut forget));
+                let line = if *year == 0 { format!("{w} × {h}") } else { format!("{year} · {w} × {h}") };
+                ui.push_id((group, name), |ui| item(ui, group, name, &line, *name == current, false, &mut chosen, &mut forget));
             }
         }
     });
@@ -1213,11 +1220,11 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
     let mut size: [f32; 2] = ui.data(|d| d.get_temp(size_id)).unwrap_or([dev.w, dev.h]);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        ui.label(RichText::new("Custom\nsize (px)").size(12.0).color(TEXT));
+        ui.label(RichText::new(t!("build-canvas-custom-size-px")).size(12.0).color(text));
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[0]).range(200.0..=4000.0).max_decimals(0));
-        ui.label(RichText::new("×").color(MUTED));
+        ui.label(RichText::new("×").color(muted));
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[1]).range(200.0..=4000.0).max_decimals(0));
-        if fullapp_ui::control::filled_button(ui, None, "Apply").clicked() {
+        if fullapp_ui::control::filled_button(ui, None, &t!("apply")).clicked() {
             canvas.custom_device = Some(size);
             canvas.zoom = None;
             ui.close();
@@ -1240,43 +1247,44 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
 
 fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crate::core::model::Project) {
     ui.set_min_width(300.0);
-    let header = |ui: &mut Ui, text: &str| {
+    let [text, muted] = colors(ui, [Role::Text, Role::TextMuted]);
+    let header = |ui: &mut Ui, title: String| {
         ui.add_space(6.0);
-        ui.label(RichText::new(text).size(12.0).color(MUTED).strong());
+        ui.label(RichText::new(title).size(12.0).color(muted).strong());
     };
-    let toggle = |ui: &mut Ui, value: &mut bool, label: &str, help: &str| {
+    let toggle = |ui: &mut Ui, value: &mut bool, label: String, help: String| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(label).size(13.0).color(TEXT)).on_hover_text(help);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::editor::property::toggle(ui, value).on_hover_text(help); });
+            ui.label(RichText::new(label).size(13.0).color(text)).on_hover_text(&help);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::editor::property::toggle(ui, value).on_hover_text(&help); });
         });
     };
-    header(ui, "CANVAS");
-    toggle(ui, &mut cs.snapping, "Enable Snapping", "Widget width/height will be snapped to multiples of the value specified below.");
+    header(ui, t!("build-canvas-canvas-header"));
+    toggle(ui, &mut cs.snapping, crate::editor::tone::ff("Enable Snapping"), t!("build-canvas-enable-snapping-help"));
     if cs.snapping {
-        for (label, slot) in [("↳  Width", 0usize), ("↳  Height", 1)] {
+        for (label, slot) in [(t!("build-canvas-snap-width"), 0usize), (t!("build-canvas-snap-height"), 1)] {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(label).size(13.0).color(TEXT));
+                ui.label(RichText::new(label).size(13.0).color(text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_sized([130.0, 28.0], egui::DragValue::new(&mut cs.snap[slot]).range(0.1..=500.0).speed(0.5).min_decimals(1));
                 });
             });
         }
     }
-    toggle(ui, &mut cs.resize_bars, "Show Resize Bars", "Enables the handlebars allowing you to resize the preview screen to any custom size.");
+    toggle(ui, &mut cs.resize_bars, crate::editor::tone::ff("Show Resize Bars"), t!("build-canvas-show-resize-bars-help"));
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Set Canvas Color").size(13.0).color(TEXT)).on_hover_text("Change the background color of the canvas.");
+        ui.label(RichText::new(crate::editor::tone::ff("Set Canvas Color")).size(13.0).color(text)).on_hover_text(t!("build-canvas-set-canvas-color-help"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let mut colour = cs.canvas_color.unwrap_or(BG);
+            let mut colour = cs.canvas_color.unwrap_or(color(ui, Role::BgWindow));
             if ui.color_edit_button_srgba(&mut colour).changed() { cs.canvas_color = Some(colour); }
         });
     });
     ui.separator();
-    header(ui, "PREVIEW");
-    toggle(ui, &mut cs.show_overflows, "Show Overflows", "Whether to show overflow errors as they will appear in Test Mode.");
-    toggle(ui, &mut cs.adjust_text, "Adjust Text Sizing", "Preview the app with different text scale settings.");
+    header(ui, t!("build-canvas-preview-header"));
+    toggle(ui, &mut cs.show_overflows, crate::editor::tone::ff("Show Overflows"), t!("build-canvas-show-overflows-help"));
+    toggle(ui, &mut cs.adjust_text, crate::editor::tone::ff("Adjust Text Sizing"), t!("build-canvas-adjust-text-sizing-help"));
     if cs.adjust_text {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Scale: {}", TEXT_STEPS[cs.text_step.min(6)].0)).size(12.5).color(TEXT));
+            ui.label(RichText::new(t!("build-canvas-scale", step = crate::editor::tone::ff(TEXT_STEPS[cs.text_step.min(6)].0))).size(12.5).color(text));
             ui.spacing_mut().slider_width = 116.0;
             ui.add(egui::Slider::new(&mut cs.text_step, 0..=TEXT_STEPS.len() - 1).show_value(false));
         });
@@ -1286,7 +1294,7 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
     let display = crate::core::project_setting::lang::PREVIEW.or(project, &primary);
     let name = |code: &str| crate::localization::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.to_string());
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Display Language").size(13.0).color(TEXT)).on_hover_text("Language displayed in the app builder canvas.");
+        ui.label(RichText::new(crate::editor::tone::ff("Display Language")).size(13.0).color(text)).on_hover_text(t!("build-canvas-display-language-help"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             egui::ComboBox::from_id_salt("canvas-display-language").width(110.0).selected_text(name(&display)).show_ui(ui, |ui| {
                 for code in &languages {
@@ -1296,8 +1304,8 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
         });
     });
     ui.separator();
-    header(ui, "PROPERTIES PANEL");
-    toggle(ui, &mut cs.keep_collapsed, "Keep Common Properties Collapsed", "When enabled, the Visibility, Padding, and Alignment sections in the property panel will remain collapsed by default.");
+    header(ui, t!("build-canvas-properties-panel-header"));
+    toggle(ui, &mut cs.keep_collapsed, crate::editor::tone::ff("Keep Common Properties Collapsed"), t!("build-canvas-keep-collapsed-help"));
 }
 
 fn widget_resize_handles(canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui, placed: &[crate::render::Placed], body: Rect, s: f32) {
@@ -1325,7 +1333,7 @@ fn widget_resize_handles(canvas: &mut CanvasView, editor: &mut Editor, ui: &mut 
         if !body.contains(center) { continue; }
         let response = ui.interact(handle.expand(4.0).intersect(body.expand(2.0)), egui::Id::new(("widget-resize-handle", id, axis)), Sense::drag());
         let response = response.on_hover_cursor(if axis == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
-        ui.painter().with_clip_rect(body.expand(2.0)).rect(handle, CornerRadius::same(4), Color32::from_rgb(0xC8, 0xE5, 0xE2), Stroke::new(1.0, Color32::from_rgb(0x32, 0x4E, 0x4B)), StrokeKind::Inside);
+        ui.painter().with_clip_rect(body.expand(2.0)).rect(handle, CornerRadius::same(4), color(ui, Role::BuildCanvasHandleFill), Stroke::new(1.0, color(ui, Role::BuildCanvasHandleEdge)), StrokeKind::Inside);
         let start_id = egui::Id::new(("widget-resize-start", id, axis));
         let Some(mut node_part) = editor.selected_node_mut() else { return };
         let node = &mut *node_part;
@@ -1343,7 +1351,7 @@ fn widget_resize_handles(canvas: &mut CanvasView, editor: &mut Editor, ui: &mut 
 }
 
 fn screen_resize_bars(canvas: &mut CanvasView, ui: &mut Ui, screen: Rect, dsize: egui::Vec2, s: f32) {
-    let grip = Color32::from_rgb(0x63, 0x6A, 0x72);
+    let [grip, accent_hi] = colors(ui, [Role::BuildCanvasGrip, Role::AccentHover]);
     let bars = [
         (0usize, Rect::from_center_size(screen.right_center() + vec2(9.0, 0.0), vec2(4.0, 20.0)), egui::CursorIcon::ResizeHorizontal),
         (1, Rect::from_center_size(screen.center_bottom() + vec2(0.0, 9.0), vec2(20.0, 4.0)), egui::CursorIcon::ResizeVertical),
@@ -1351,7 +1359,7 @@ fn screen_resize_bars(canvas: &mut CanvasView, ui: &mut Ui, screen: Rect, dsize:
     ];
     for (which, rect, cursor) in bars {
         let response = ui.interact(rect.expand(5.0), egui::Id::new(("screen-resize-bar", which)), Sense::drag()).on_hover_cursor(cursor);
-        let colour = if response.hovered() || response.dragged() { ACCENT_HI } else { grip };
+        let colour = if response.hovered() || response.dragged() { accent_hi } else { grip };
         if which == 2 {
             for k in [0.0, 4.0] {
                 ui.painter().line_segment([rect.right_top() + vec2(-k, 2.0 + k), rect.left_bottom() + vec2(2.0 + k, -k)], Stroke::new(1.5, colour));
@@ -1384,9 +1392,13 @@ fn mouse_cursor(name: &str) -> Option<egui::CursorIcon> {
     })
 }
 
-pub fn preview(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) { preview_with_header(canvas, preview, dart_preview, editor, ui, true); }
+pub fn preview(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) {
+    crate::editor::tone::region(ui, |ui| preview_with_header(canvas, preview, dart_preview, editor, ui, true))
+}
 
-pub fn preview_body(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) { preview_with_header(canvas, preview, dart_preview, editor, ui, false); }
+pub fn preview_body(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui) {
+    crate::editor::tone::region(ui, |ui| preview_with_header(canvas, preview, dart_preview, editor, ui, false))
+}
 
 pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: Rect) {
     let buttons = if canvas.frame { 6.0 } else { 5.0 };
@@ -1398,37 +1410,38 @@ pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: 
         let r = Rect::from_min_size(pos2(*bx, bb.top() + 3.0), vec2(30.0, 28.0));
         *bx += 32.0;
         let resp = ui.interact(r, ui.id().with(("preview_quick", key)), Sense::click());
-        if on { ui.painter().rect_filled(r, 6, PANEL2); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, if on { Color32::WHITE } else { MUTED });
+        if on { ui.painter().rect_filled(r, 6, color(ui, Role::SurfaceRaised)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, color(ui, if on { Role::BuildCanvasIconHover } else { Role::TextMuted }));
         resp.on_hover_text(tip).clicked()
     };
     let divider = |ui: &mut Ui, bx: &mut f32| {
         let x = *bx + 3.0;
-        ui.painter().line_segment([pos2(x, bb.top() + 9.0), pos2(x, bb.bottom() - 9.0)], Stroke::new(1.0, BORDER));
+        ui.painter().line_segment([pos2(x, bb.top() + 9.0), pos2(x, bb.bottom() - 9.0)], Stroke::new(1.0, color(ui, Role::Line)));
         *bx += 9.0;
     };
-    if btn(ui, &mut bx, "frame", lucide('\u{e163}'), canvas.frame, if canvas.frame { "Hide device frame" } else { "Show device frame" }) {
+    if btn(ui, &mut bx, "frame", lucide('\u{e163}'), canvas.frame, &if canvas.frame { t!("build-canvas-hide-device-frame") } else { t!("build-canvas-show-device-frame") }) {
         canvas.frame = !canvas.frame;
     }
-    if canvas.frame && btn(ui, &mut bx, "status", lucide('\u{e435}'), canvas.status_bar, if canvas.status_bar { "Hide system UI" } else { "Show system UI" }) {
+    if canvas.frame && btn(ui, &mut bx, "status", lucide('\u{e435}'), canvas.status_bar, &if canvas.status_bar { t!("build-canvas-hide-system-ui") } else { t!("build-canvas-show-system-ui") }) {
         canvas.status_bar = !canvas.status_bar;
     }
-    if btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), canvas.safe_area, if canvas.safe_area { "Disable safe area" } else { "Enable safe area" }) {
+    if btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), canvas.safe_area, &if canvas.safe_area { t!("build-canvas-disable-safe-area") } else { t!("build-canvas-enable-safe-area") }) {
         canvas.safe_area = !canvas.safe_area;
     }
     divider(ui, &mut bx);
-    if btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), canvas.keyboard, if canvas.keyboard { "Hide keyboard" } else { "Show keyboard" }) {
+    if btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), canvas.keyboard, &if canvas.keyboard { t!("build-canvas-hide-keyboard") } else { t!("build-canvas-show-keyboard") }) {
         canvas.keyboard = !canvas.keyboard;
     }
     divider(ui, &mut bx);
-    if btn(ui, &mut bx, "dark", lucide(if canvas.dark { '\u{e178}' } else { '\u{e11e}' }), canvas.dark, if canvas.dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+    if btn(ui, &mut bx, "dark", lucide(if canvas.dark { '\u{e178}' } else { '\u{e11e}' }), canvas.dark, &if canvas.dark { t!("build-canvas-switch-to-light-mode") } else { t!("build-canvas-switch-to-dark-mode") }) {
         canvas.dark = !canvas.dark;
     }
 }
 
 fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut Ui, header: bool) {
     let full = ui.max_rect();
-    ui.painter().rect_filled(full, CornerRadius::ZERO, Color32::from_rgb(0x10, 0x11, 0x14));
+    let [bg, text_color, muted, panel2, border, icon_on] = colors(ui, [Role::BgWindow, Role::Text, Role::TextMuted, Role::SurfaceRaised, Role::Line, Role::BuildCanvasIconHover]);
+    ui.painter().rect_filled(full, CornerRadius::ZERO, color(ui, Role::BuildCanvasPreviewBg));
     let area = Rect::from_min_max(
         pos2(full.left(), if header { if preview.screenshot_mode { full.top() + 8.0 } else { full.top() + 110.0 } } else { full.top() }),
         pos2(full.right(), full.bottom() - 52.0),
@@ -1439,17 +1452,17 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
 
     if header && !preview.screenshot_mode {
         let bar = Rect::from_min_size(full.min, vec2(full.width(), 98.0));
-        ui.painter().rect_filled(bar, 0.0, BG);
+        ui.painter().rect_filled(bar, 0.0, bg);
         let icon = |ui: &mut Ui, r: Rect, glyph: char, tip: &str, active: bool| -> bool {
             let resp = ui.interact(r, ui.id().with(("preview-chrome", tip)), Sense::click());
-            if active || resp.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), crate::render::nav_icons::font(17.0), if active { Color32::WHITE } else { MUTED });
+            if active || resp.hovered() { ui.painter().rect_filled(r, 6, panel2); }
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), crate::render::nav_icons::font(17.0), if active { icon_on } else { muted });
             resp.on_hover_text(tip).clicked()
         };
         let row1 = Rect::from_min_size(full.min, vec2(full.width(), 52.0));
         let back = Rect::from_center_size(pos2(full.left() + 30.0, row1.center().y), vec2(28.0, 28.0));
-        ui.painter().text(back.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("arrow_back").to_string(), crate::render::nav_icons::font(17.0), MUTED);
-        if ui.interact(back, ui.id().with("preview-back"), Sense::click()).on_hover_text("Back to the builder").clicked() {
+        ui.painter().text(back.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("arrow_back").to_string(), crate::render::nav_icons::font(17.0), muted);
+        if ui.interact(back, ui.id().with("preview-back"), Sense::click()).on_hover_text(t!("build-canvas-back-to-the-builder")).clicked() {
             preview.running = None;
             preview.kind = crate::editor::preview::PreviewKind::Preview;
             return;
@@ -1459,35 +1472,36 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         let text = |ui: &Ui, at: f32, s: String, color: Color32, size: f32| {
             ui.painter().text(pos2(at, row1.center().y), Align2::LEFT_CENTER, &s, FontId::proportional(size), color);
         };
-        text(ui, cx, editor.project.name.clone(), TEXT, 13.0);
+        text(ui, cx, editor.project.name.clone(), text_color, 13.0);
         cx += 12.0 + editor.project.name.len() as f32 * 7.0;
-        text(ui, cx, "›".into(), MUTED, 14.0);
+        text(ui, cx, "›".into(), muted, 14.0);
         cx += 18.0;
-        ui.painter().text(pos2(cx + 6.0, row1.center().y), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("visibility").to_string(), crate::render::nav_icons::font(15.0), MUTED);
-        text(ui, cx + 18.0, "Preview".into(), TEXT, 13.0);
+        ui.painter().text(pos2(cx + 6.0, row1.center().y), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("visibility").to_string(), crate::render::nav_icons::font(15.0), muted);
+        text(ui, cx + 18.0, t!("build-canvas-preview"), text_color, 13.0);
         let dr = Rect::from_center_size(pos2(full.center().x, row1.center().y), vec2(196.0, 32.0));
-        ui.painter().rect(dr, CornerRadius::same(16), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        ui.painter().rect(dr, CornerRadius::same(16), panel2, Stroke::new(1.0, border), egui::StrokeKind::Inside);
         ui.painter().text(dr.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER,
-            crate::render::nav_icons::glyph("phone_iphone").to_string(), crate::render::nav_icons::font(15.0), TEXT);
-        ui.painter().text(dr.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::proportional(12.5), TEXT);
-        ui.painter().text(dr.right_center() - vec2(13.0, 0.0), Align2::RIGHT_CENTER, "⏷", FontId::proportional(11.0), MUTED);
+            crate::render::nav_icons::glyph("phone_iphone").to_string(), crate::render::nav_icons::font(15.0), text_color);
+        ui.painter().text(dr.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::proportional(12.5), text_color);
+        ui.painter().text(dr.right_center() - vec2(13.0, 0.0), Align2::RIGHT_CENTER, "⏷", FontId::proportional(11.0), muted);
         let dr = ui.interact(dr, ui.id().with("preview-device"), Sense::click());
         egui::Popup::menu(&dr).show(|ui| device_menu(canvas, ui));
         let bezel = Rect::from_center_size(pos2(dr.rect.right() + 24.0, row1.center().y), vec2(28.0, 28.0));
-        if icon(ui, bezel, crate::render::nav_icons::glyph("stay_current_portrait"), if canvas.frame { "Hide device frame" } else { "Show device frame" }, canvas.frame) {
+        if icon(ui, bezel, crate::render::nav_icons::glyph("stay_current_portrait"), &if canvas.frame { t!("build-canvas-hide-device-frame") } else { t!("build-canvas-show-device-frame") }, canvas.frame) {
             canvas.frame = !canvas.frame;
         }
         let share = Rect::from_min_size(pos2(full.right() - 100.0, row1.center().y - 15.0), vec2(86.0, 30.0));
-        ui.painter().rect(share, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-        ui.painter().text(share.center(), Align2::CENTER_CENTER, "Share", FontId::proportional(12.5), TEXT);
+        ui.painter().rect(share, CornerRadius::same(8), panel2, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+        ui.painter().text(share.center(), Align2::CENTER_CENTER, t!("build-canvas-share"), FontId::proportional(12.5), text_color);
         let share = ui.interact(share, ui.id().with("preview-share"), Sense::click());
         egui::Popup::menu(&share).show(|ui| {
             ui.set_min_width(280.0);
-            ui.label(RichText::new("Share Preview").strong().color(TEXT));
-            ui.label(RichText::new("Preview links are local. Use the Run Mode link to open the compiled app.").size(11.5).color(MUTED));
+            let [text, muted, accent_hi] = colors(ui, [Role::Text, Role::TextMuted, Role::AccentHover]);
+            ui.label(RichText::new(t!("build-canvas-share-preview")).strong().color(text));
+            ui.label(RichText::new(t!("build-canvas-preview-links-are-local")).size(11.5).color(muted));
             if let Some(link) = dart_preview.share_link() {
-                ui.label(RichText::new(&link).size(11.5).color(ACCENT_HI));
-                if ui.button("Copy link").clicked() { ui.ctx().copy_text(link); ui.close(); }
+                ui.label(RichText::new(&link).size(11.5).color(accent_hi));
+                if ui.button(t!("build-canvas-copy-link")).clicked() { ui.ctx().copy_text(link); ui.close(); }
             }
         });
         let row2 = Rect::from_min_size(pos2(full.left(), full.top() + 52.0), vec2(full.width(), 42.0));
@@ -1495,16 +1509,17 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         let errors = issues.iter().filter(|(s, _, _)| *s == 2).count();
         let warnings = issues.iter().filter(|(s, _, _)| *s == 1).count();
         let known = Rect::from_min_size(pos2(full.left() + 56.0, row2.center().y - 15.0), vec2(190.0, 30.0));
-        ui.painter().rect(known, CornerRadius::same(15), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-        ui.painter().text(known.left_center() + vec2(13.0, 0.0), Align2::LEFT_CENTER, crate::render::nav_icons::glyph("info_outline").to_string(), crate::render::nav_icons::font(14.0), MUTED);
-        ui.painter().text(known.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, "Known Issues", FontId::proportional(12.0), TEXT);
-        ui.painter().text(known.right_center() - vec2(16.0, 0.0), Align2::RIGHT_CENTER, format!("{}  {}   {}", warnings, errors, "›"), FontId::proportional(11.5), MUTED);
+        ui.painter().rect(known, CornerRadius::same(15), panel2, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+        ui.painter().text(known.left_center() + vec2(13.0, 0.0), Align2::LEFT_CENTER, crate::render::nav_icons::glyph("info_outline").to_string(), crate::render::nav_icons::font(14.0), muted);
+        ui.painter().text(known.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, t!("build-canvas-known-issues"), FontId::proportional(12.0), text_color);
+        ui.painter().text(known.right_center() - vec2(16.0, 0.0), Align2::RIGHT_CENTER, format!("{}  {}   {}", warnings, errors, "›"), FontId::proportional(11.5), muted);
         let known = ui.interact(known, ui.id().with("preview-known"), Sense::click());
         egui::Popup::menu(&known).show(|ui| {
             ui.set_min_width(340.0);
-            if issues.is_empty() { ui.label(RichText::new("No issues in this project.").color(GREEN).size(12.0)); }
+            let [green, red, yellow, muted] = colors(ui, [Role::BuildEditorGreen, Role::BuildEditorRed, Role::BuildEditorYellow, Role::TextMuted]);
+            if issues.is_empty() { ui.label(RichText::new(t!("build-canvas-no-issues-in-this-project")).color(green).size(12.0)); }
             for (severity, message, _) in issues.iter().take(20) {
-                let color = match severity { 2 => RED, 1 => YELLOW, _ => MUTED };
+                let color = match severity { 2 => red, 1 => yellow, _ => muted };
                 ui.label(RichText::new(message).size(11.5).color(color));
             }
         });
@@ -1512,54 +1527,54 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         let settings = Rect::from_center_size(pos2(rx - 14.0, row2.center().y), vec2(28.0, 28.0));
         let settings = ui.interact(settings, ui.id().with("preview-settings"), Sense::click());
         let settings_rect = settings.rect;
-        if settings.hovered() { ui.painter().rect_filled(settings.rect, 6, PANEL2); }
-        ui.painter().text(settings.rect.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("settings").to_string(), crate::render::nav_icons::font(17.0), MUTED);
-        egui::Popup::menu(&settings.on_hover_text("Preview settings")).show(|ui| {
+        if settings.hovered() { ui.painter().rect_filled(settings.rect, 6, panel2); }
+        ui.painter().text(settings.rect.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("settings").to_string(), crate::render::nav_icons::font(17.0), muted);
+        egui::Popup::menu(&settings.on_hover_text(t!("build-canvas-preview-settings"))).show(|ui| {
             ui.set_min_width(240.0);
-            ui.checkbox(&mut canvas.frame, "Device frame");
-            ui.checkbox(&mut canvas.status_bar, "System UI");
-            ui.checkbox(&mut canvas.safe_area, "Safe area");
-            ui.checkbox(&mut canvas.keyboard, "Keyboard");
-            ui.checkbox(&mut canvas.dark, "Dark mode");
-            if ui.button("Restart preview").clicked() { preview.start(editor, canvas.dark); ui.close(); }
+            ui.checkbox(&mut canvas.frame, t!("build-canvas-device-frame"));
+            ui.checkbox(&mut canvas.status_bar, t!("build-canvas-system-ui"));
+            ui.checkbox(&mut canvas.safe_area, t!("build-canvas-safe-area"));
+            ui.checkbox(&mut canvas.keyboard, t!("build-canvas-keyboard"));
+            ui.checkbox(&mut canvas.dark, t!("build-canvas-dark-mode"));
+            if ui.button(t!("build-canvas-restart-preview")).clicked() { preview.start(editor, canvas.dark); ui.close(); }
         });
         rx = settings_rect.left() - 10.0;
         let fullscreen = Rect::from_center_size(pos2(rx - 14.0, row2.center().y), vec2(28.0, 28.0));
-        if icon(ui, fullscreen, crate::render::nav_icons::glyph("fullscreen"), "Full screen", preview.fullscreen) {
+        if icon(ui, fullscreen, crate::render::nav_icons::glyph("fullscreen"), &t!("build-canvas-full-screen"), preview.fullscreen) {
             preview.fullscreen = !preview.fullscreen;
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(preview.fullscreen));
         }
         rx = fullscreen.left() - 10.0;
         let zoom_in = Rect::from_center_size(pos2(rx - 12.0, row2.center().y), vec2(26.0, 26.0));
-        if icon(ui, zoom_in, crate::render::nav_icons::glyph("add"), "Zoom in", false) { preview.zoom = (preview.zoom + 0.25).min(2.0); }
+        if icon(ui, zoom_in, crate::render::nav_icons::glyph("add"), &t!("build-canvas-zoom-in"), false) { preview.zoom = (preview.zoom + 0.25).min(2.0); }
         rx = zoom_in.left() - 2.0;
         let fit = Rect::from_center_size(pos2(rx - 20.0, row2.center().y), vec2(38.0, 26.0));
-        ui.painter().text(fit.center(), Align2::CENTER_CENTER, "Fit", FontId::proportional(12.0), TEXT);
+        ui.painter().text(fit.center(), Align2::CENTER_CENTER, t!("build-canvas-fit"), FontId::proportional(12.0), text_color);
         if ui.interact(fit, ui.id().with("preview-fit"), Sense::click()).clicked() { preview.zoom = 1.0; }
         rx = fit.left() - 2.0;
         let zoom_out = Rect::from_center_size(pos2(rx - 12.0, row2.center().y), vec2(26.0, 26.0));
-        if icon(ui, zoom_out, crate::render::nav_icons::glyph("remove"), "Zoom out", false) { preview.zoom = (preview.zoom - 0.25).max(0.25); }
+        if icon(ui, zoom_out, crate::render::nav_icons::glyph("remove"), &t!("build-canvas-zoom-out"), false) { preview.zoom = (preview.zoom - 0.25).max(0.25); }
         rx = zoom_out.left() - 14.0;
         let shot = Rect::from_min_size(pos2(rx - 136.0, row2.center().y - 14.0), vec2(136.0, 28.0));
-        ui.painter().text(shot.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "▣", FontId::proportional(13.0), MUTED);
-        ui.painter().text(shot.left_center() + vec2(28.0, 0.0), Align2::LEFT_CENTER, "Screenshot Mode", FontId::proportional(12.0), TEXT);
+        ui.painter().text(shot.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "▣", FontId::proportional(13.0), muted);
+        ui.painter().text(shot.left_center() + vec2(28.0, 0.0), Align2::LEFT_CENTER, t!("build-canvas-screenshot-mode"), FontId::proportional(12.0), text_color);
         if ui.interact(shot, ui.id().with("preview-screenshot-mode"), Sense::click()).clicked() {
             preview.screenshot_mode = true;
         }
         let rail = [
-            ("file_download", "Save the preview"), ("view_list", "Pages"), ("visibility", "Preview"),
-            ("edit", "Inspect"), ("build", "Tools"), ("layers", "Widgets"), ("style", "Theme"),
-            ("bug_report", "Debug"), ("check_circle", "Tests"), ("sync", "Refresh"),
-            ("auto_fix_high", "Designer"), ("description", "Logs"), ("grid_view", "Layout"),
+            ("file_download", "build-canvas-rail-save-the-preview"), ("view_list", "build-canvas-pages"), ("visibility", "build-canvas-preview"),
+            ("edit", "build-canvas-rail-inspect"), ("build", "build-canvas-rail-tools"), ("layers", "build-canvas-rail-widgets"), ("style", "build-canvas-rail-theme"),
+            ("bug_report", "build-canvas-rail-debug"), ("check_circle", "build-canvas-rail-tests"), ("sync", "build-canvas-rail-refresh"),
+            ("auto_fix_high", "build-canvas-rail-designer"), ("description", "build-canvas-rail-logs"), ("grid_view", "build-canvas-rail-layout"),
         ];
         for (i, (glyph, tip)) in rail.iter().enumerate() {
             let r = Rect::from_center_size(pos2(full.left() + 22.0, full.top() + 120.0 + 34.0 * i as f32), vec2(28.0, 28.0));
-            let _ = icon(ui, r, crate::render::nav_icons::glyph(glyph), tip, false);
+            let _ = icon(ui, r, crate::render::nav_icons::glyph(glyph), &fullapp_i18n::tr(&crate::LOCALE, tip), false);
         }
     } else if header && preview.screenshot_mode {
         let done = Rect::from_min_size(pos2(full.left() + 16.0, full.top() + 16.0), vec2(150.0, 30.0));
-        ui.painter().rect(done, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-        ui.painter().text(done.center(), Align2::CENTER_CENTER, "Exit screenshot mode", FontId::proportional(12.0), TEXT);
+        ui.painter().rect(done, CornerRadius::same(8), panel2, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+        ui.painter().text(done.center(), Align2::CENTER_CENTER, t!("build-canvas-exit-screenshot-mode"), FontId::proportional(12.0), text_color);
         if ui.interact(done, ui.id().with("preview-exit-shot"), Sense::click()).clicked() { preview.screenshot_mode = false; }
     }
 
@@ -1569,7 +1584,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
 
     let center = area.center();
     let painter = ui.painter().clone();
-    let screen_rect = draw_frame(&painter, center, dsize * s, &dev, s);
+    let screen_rect = draw_frame_on(&painter, &*ui, center, dsize * s, &dev, s);
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::studio::light_editor::KEEP_RECT), screen_rect));
 
     let Some(mut pv) = preview.running.take() else { return };
@@ -1640,7 +1655,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         let num = |k: &str, d: f32| get(k).trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(d);
         let always = get("always") == "true";
         let thumb = editor.project.theme.colors.iter().find(|c| c.name == get("thumb")).map(|c| crate::render::c32(if pv.dark { c.dark } else { c.light }))
-            .unwrap_or(if pv.dark { Color32::from_white_alpha(120) } else { Color32::from_black_alpha(110) });
+            .unwrap_or(if pv.dark { content::SCROLLBAR_ON_DARK } else { content::SCROLLBAR_ON_LIGHT });
         let (thick, radius, min_len, main_m, cross_m) = (num("thickness", 4.0) * s, num("radius", 8.0) * s, num("min_thumb", 18.0) * s, num("main_margin", 0.0) * s, num("cross_margin", 2.0) * s);
         let moving = wheel != 0.0;
         let mut bars: Vec<(Rect, f32, f32)> = Vec::new();
@@ -2204,7 +2219,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 let menu = Rect::from_min_size(anchor.left_bottom() + vec2(0.0, 4.0 * s) + offset, vec2(anchor.width(), natural.min(max_h).min(room).max(item_h * 0.5)));
                 let clip = painter.with_clip_rect(screen_rect);
                 if elevation > 0.0 {
-                    let shadow = egui::epaint::Shadow { offset: [0, (elevation * s).round().min(40.0) as i8], blur: (elevation * 3.0 * s).min(60.0) as u8, spread: 0, color: Color32::from_black_alpha(if pv.dark { 90 } else { 40 }) };
+                    let shadow = egui::epaint::Shadow { offset: [0, (elevation * s).round().min(40.0) as i8], blur: (elevation * 3.0 * s).min(60.0) as u8, spread: 0, color: if pv.dark { content::POPUP_SHADOW_ON_DARK } else { content::POPUP_SHADOW } };
                     clip.add(shadow.as_shape(menu, CornerRadius::same((8.0 * s) as u8)));
                 }
                 clip.rect_filled(menu, CornerRadius::same((8.0 * s) as u8), fill);
@@ -2283,7 +2298,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
                 let radius = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
                 let elevation = ws::num(p, k, "elevation");
                 if elevation > 0.0 {
-                    let shadow = egui::epaint::Shadow { offset: [0, (elevation * s).round().min(40.0) as i8], blur: (elevation * 3.0 * s).min(60.0) as u8, spread: 0, color: Color32::from_black_alpha(40) };
+                    let shadow = egui::epaint::Shadow { offset: [0, (elevation * s).round().min(40.0) as i8], blur: (elevation * 3.0 * s).min(60.0) as u8, spread: 0, color: content::POPUP_SHADOW };
                     clip.add(shadow.as_shape(bubble, radius));
                 }
                 clip.rect_filled(bubble, radius, background);
@@ -2381,7 +2396,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
 
     let clip = painter.with_clip_rect(screen_rect);
     if let Some(end) = pv.drawer {
-        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), content::BARRIER);
         let w = crate::editor::left::page_elements::drawer_width(if end { &page.end_drawer_options } else { &page.drawer_options }, screen_rect.width(), s);
         let panel = if end { Rect::from_min_max(pos2(screen_rect.right() - w, screen_rect.top()), screen_rect.max) } else { Rect::from_min_size(screen_rect.min, vec2(w, screen_rect.height())) };
         let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
@@ -2424,11 +2439,11 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     }
     if let Some((msg, _)) = &pv.snack {
         let r = Rect::from_min_max(pos2(out.body.left() + 12.0 * s, out.body.bottom() - 62.0 * s), pos2(out.body.right() - 12.0 * s, out.body.bottom() - 12.0 * s));
-        clip.rect_filled(r, CornerRadius::same((6.0 * s) as u8), Color32::from_rgb(0x32, 0x33, 0x38));
+        clip.rect_filled(r, CornerRadius::same((6.0 * s) as u8), content::SNACKBAR);
         clip.text(r.left_center() + vec2(14.0 * s, 0.0), Align2::LEFT_CENTER, msg, FontId::proportional(14.0 * s), Color32::WHITE);
     }
     if let Some((title, msg)) = pv.dialog.clone() {
-        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), content::DIALOG_BARRIER);
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.78, 170.0 * s));
         let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
         let fg = crate::render::c32(editor.project.theme.color("Primary Text", pv.dark));
@@ -2436,7 +2451,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
         clip.text(r.left_top() + vec2(22.0 * s, 26.0 * s), Align2::LEFT_TOP, &title, FontId::new(20.0 * s, crate::render::bold_family()), fg);
         clip.text(r.left_top() + vec2(22.0 * s, 64.0 * s), Align2::LEFT_TOP, &msg, FontId::proportional(14.0 * s), fg);
         let ok = Rect::from_min_size(r.right_bottom() - vec2(70.0 * s, 46.0 * s), vec2(50.0 * s, 30.0 * s));
-        clip.text(ok.center(), Align2::CENTER_CENTER, "Ok", FontId::new(15.0 * s, crate::render::bold_family()), crate::render::c32(editor.project.theme.color("Primary", pv.dark)));
+        clip.text(ok.center(), Align2::CENTER_CENTER, crate::editor::canvas::content::DIALOG_OK, FontId::new(15.0 * s, crate::render::bold_family()), crate::render::c32(editor.project.theme.color("Primary", pv.dark)));
         let block = ui.interact(screen_rect, ui.id().with("pvdialog"), Sense::click());
         if block.clicked() && pointer.map(|q| ok.expand(10.0).contains(q) || !r.contains(q)).unwrap_or(false) {
             pv.dialog = None;
@@ -2444,7 +2459,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     }
 
     if let Some(cf) = pv.confirm.clone() {
-        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(120));
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), content::DIALOG_BARRIER);
         let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.8, 180.0 * s));
         let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
         let fg = crate::render::c32(editor.project.theme.color("Primary Text", pv.dark));
@@ -2476,7 +2491,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     }
     if let Some((cid, centred, dismissible)) = pv.sheet {
         if let Some(comp) = editor.project.component(cid) {
-            clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), Color32::from_black_alpha(110));
+            clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(&dev, s) as u8), content::BARRIER);
             let bg = crate::render::c32(editor.project.theme.color("Secondary Background", pv.dark));
             let rt_copy = pv.rt.clone();
             let mut rd = Renderer::new(&editor.project, &rt_copy, clip.clone(), pv.dark, s, true, editor.time);
@@ -2490,7 +2505,7 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
             };
             clip.rect_filled(panel, CornerRadius::same((20.0 * s) as u8), bg);
             if !centred {
-                clip.rect_filled(Rect::from_center_size(pos2(panel.center().x, panel.top() + 10.0 * s), vec2(40.0 * s, 4.0 * s)), CornerRadius::same(2), Color32::from_gray(160));
+                clip.rect_filled(Rect::from_center_size(pos2(panel.center().x, panel.top() + 10.0 * s), vec2(40.0 * s, 4.0 * s)), CornerRadius::same(2), content::SHEET_HANDLE);
             }
             rd.draw(&comp.root, Rect::from_min_size(panel.min + vec2(16.0 * s, if centred { 20.0 } else { 28.0 } * s), sz), 0);
             let block = ui.interact(screen_rect, ui.id().with("pvsheet"), Sense::click());
@@ -2834,6 +2849,7 @@ fn slot_taps(ui: &Ui, project: &crate::core::model::Project, placed: &[crate::re
     }
 }
 
+pub mod content;
 pub mod page_capture;
 pub mod page_overview;
 pub mod screen;

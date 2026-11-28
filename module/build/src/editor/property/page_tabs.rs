@@ -1,28 +1,21 @@
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Role};
 
-const TEXT: Color32 = fullapp_ui::control::TEXT;
-const MUTED: Color32 = fullapp_ui::control::MUTED;
-const BAR: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
-const CHOSEN: Color32 = Color32::from_rgb(0x15, 0x18, 0x1C);
-const CARD_EDGE: Color32 = Color32::from_rgb(0x2A, 0x2E, 0x34);
-const CARD_HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2F);
-const WARN_FILL: Color32 = Color32::from_rgb(0x21, 0x1E, 0x19);
-const WARN_EDGE: Color32 = Color32::from_rgb(0x46, 0x33, 0x18);
-const WARN: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
+const LUCIDE: &str = "lucide-light";
 
 fn family(name: &str) -> egui::FontFamily { egui::FontFamily::Name(name.into()) }
 
 pub fn seg(ui: &mut Ui, id: impl std::hash::Hash, labels: [(Option<(char, &str)>, &str); 2], selected: usize) -> usize {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::hover());
-    ui.painter().rect_filled(r, 8, BAR);
+    ui.painter().rect_filled(r, 8, color(ui, Role::BuildPanelSegmentWell));
     let half = r.width() / 2.0;
     let mut out = selected;
     for (i, (glyph, text)) in labels.iter().enumerate() {
         let cell = Rect::from_min_size(pos2(r.left() + half * i as f32, r.top()), vec2(half, r.height()));
         let resp = ui.interact(cell, Id::new(("page-tabs-seg", &id, i)), Sense::click());
         let on = i == selected;
-        if on { ui.painter().rect(cell.shrink(3.0), 6, CHOSEN, Stroke::new(1.0, Color32::from_rgb(0x1E, 0x22, 0x27)), StrokeKind::Inside); }
-        let color = if on || resp.hovered() { TEXT } else { MUTED };
+        if on { ui.painter().rect(cell.shrink(3.0), 6, color(ui, Role::BuildPropsSegmentChosen), Stroke::new(1.0, color(ui, Role::BuildPropsSegmentChosenEdge)), StrokeKind::Inside); }
+        let color = color(ui, if on || resp.hovered() { Role::FormText } else { Role::FormTextMuted });
         let font = FontId::new(13.0, crate::render::bold_family());
         let w = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color).size().x;
         let icon_w = if glyph.is_some() { 22.0 } else { 0.0 };
@@ -39,46 +32,47 @@ pub fn seg(ui: &mut Ui, id: impl std::hash::Hash, labels: [(Option<(char, &str)>
 pub fn flow_card(ui: &mut Ui, id: impl std::hash::Hash, title: &str, sub: &str) -> Response {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 57.0), Sense::hover());
     let resp = ui.interact(r, Id::new(("page-tabs-card", id)), Sense::click());
-    ui.painter().rect(r, 10, if resp.hovered() { CARD_HOVER } else { Color32::TRANSPARENT }, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 13.0, r.top() + 19.5), Align2::LEFT_CENTER, title, FontId::new(13.0, crate::render::bold_family()), TEXT);
-    ui.painter().text(pos2(r.left() + 13.0, r.top() + 39.5), Align2::LEFT_CENTER, sub, FontId::proportional(12.0), MUTED);
-    ui.painter().text(pos2(r.right() - 20.0, r.center().y), Align2::CENTER_CENTER, '\u{e04d}'.to_string(), FontId::new(12.0, family("lucide-light")), MUTED);
+    ui.painter().rect(r, 10, if resp.hovered() { color(ui, Role::BuildPropsCardHover) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::BuildPropsCardEdge)), StrokeKind::Inside);
+    ui.painter().text(pos2(r.left() + 13.0, r.top() + 19.5), Align2::LEFT_CENTER, title, FontId::new(13.0, crate::render::bold_family()), color(ui, Role::FormText));
+    ui.painter().text(pos2(r.left() + 13.0, r.top() + 39.5), Align2::LEFT_CENTER, sub, FontId::proportional(12.0), color(ui, Role::FormTextMuted));
+    ui.painter().text(pos2(r.right() - 20.0, r.center().y), Align2::CENTER_CENTER, '\u{e04d}'.to_string(), FontId::new(12.0, family(LUCIDE)), color(ui, Role::FormTextMuted));
     resp
 }
 
 pub fn accent(ui: &mut Ui, id: impl std::hash::Hash, glyph: Option<(char, &str)>, label: &str) -> Response {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let resp = ui.interact(r, Id::new(("page-tabs-accent", id)), Sense::click());
-    let fill = if resp.hovered() { fullapp_ui::control::ACCENT_HOVER } else { crate::studio::ACCENT };
+    let fill = color(ui, if resp.hovered() { Role::FormAccentHover } else { Role::Accent });
+    let white = color(ui, Role::AccentText);
     ui.painter().rect_filled(r, 8, fill);
     let font = FontId::proportional(13.5);
-    let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), Color32::WHITE).size().x;
+    let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), white).size().x;
     let icon_w = if glyph.is_some() { 20.0 } else { 0.0 };
     let left = r.center().x - (w + icon_w) / 2.0;
     if let Some((g, fam)) = glyph {
-        ui.painter().text(pos2(left + 6.0, r.center().y), Align2::CENTER_CENTER, g.to_string(), FontId::new(14.0, family(fam)), Color32::WHITE);
+        ui.painter().text(pos2(left + 6.0, r.center().y), Align2::CENTER_CENTER, g.to_string(), FontId::new(14.0, family(fam)), white);
     }
-    ui.painter().text(pos2(left + icon_w, r.center().y), Align2::LEFT_CENTER, label, font, Color32::WHITE);
+    ui.painter().text(pos2(left + icon_w, r.center().y), Align2::LEFT_CENTER, label, font, white);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
 }
 
 pub fn banner(ui: &mut Ui, text: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
-    ui.painter().rect(r, 8, WARN_FILL, Stroke::new(1.0, WARN_EDGE), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 20.0, r.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_TRIANGLE_ALERT.to_string(), FontId::new(15.0, family("lucide-light")), WARN);
-    ui.painter().text(pos2(r.left() + 39.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(13.0), TEXT);
+    ui.painter().rect(r, 8, color(ui, Role::BuildPropsWarningFill), Stroke::new(1.0, color(ui, Role::BuildPropsWarningEdge)), StrokeKind::Inside);
+    ui.painter().text(pos2(r.left() + 20.0, r.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_TRIANGLE_ALERT.to_string(), FontId::new(15.0, family(LUCIDE)), color(ui, Role::Warning));
+    ui.painter().text(pos2(r.left() + 39.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(13.0), color(ui, Role::FormText));
 }
 
 pub fn button(ui: &mut Ui, id: impl std::hash::Hash, label: &str, primary: bool, width: f32) -> Response {
     let (r, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
     let resp = ui.interact(r, Id::new(("page-tabs-button", id)), Sense::click());
     if primary {
-        ui.painter().rect_filled(r, 8, if resp.hovered() { fullapp_ui::control::ACCENT_HOVER } else { crate::studio::ACCENT });
+        ui.painter().rect_filled(r, 8, color(ui, if resp.hovered() { Role::FormAccentHover } else { Role::Accent }));
     } else {
-        ui.painter().rect(r, 8, if resp.hovered() { CARD_HOVER } else { Color32::TRANSPARENT }, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
+        ui.painter().rect(r, 8, if resp.hovered() { color(ui, Role::BuildPropsCardHover) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::BuildPropsCardEdge)), StrokeKind::Inside);
     }
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.5), if primary { Color32::WHITE } else { TEXT });
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.5), color(ui, if primary { Role::AccentText } else { Role::FormText }));
     resp
 }
 

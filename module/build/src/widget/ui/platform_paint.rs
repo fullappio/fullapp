@@ -1,6 +1,7 @@
 pub(crate) use crate::widget::platform_paint::*;
 use crate::core::model::*;
 use crate::render::{Renderer, bold_family, hsv};
+use super::content_a;
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 
 pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
@@ -16,27 +17,28 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
     let _ = (&rt, primary, text_col, sub, alt, card_bg);
     match n.kind {
         Kind::CustomWidget => {
-            painter.rect_filled(rect, 0.0, BUILDER_PLACEHOLDER_BACKGROUND);
+            painter.rect_filled(rect, 0.0, content_a::BUILDER_PLACEHOLDER_BACKGROUND);
             let text = format!("Placeholder for {}. Compile & Preview in the code editor to preview it.", p.custom_name());
-            let mut job = egui::text::LayoutJob::simple(text, FontId::new(13.0 * s, bold_family()), BUILDER_PLACEHOLDER_BLUE, (rect.width() - 16.0 * s).max(10.0));
+            let mut job = egui::text::LayoutJob::simple(text, FontId::new(13.0 * s, bold_family()), content_a::BUILDER_PLACEHOLDER_BLUE, (rect.width() - 16.0 * s).max(10.0));
             job.halign = egui::Align::Center;
             let g = painter.layout_job(job);
             painter.with_clip_rect(rect.intersect(painter.clip_rect())).galley(pos2(rect.center().x, rect.center().y - g.size().y / 2.0), g, Color32::WHITE);
         }
         Kind::ComponentRef => {
-            painter.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, r.tc("Error")), StrokeKind::Inside);
-            painter.text(rect.center(), Align2::CENTER_CENTER, "Missing component", FontId::proportional(12.0 * s), r.tc("Error"));
+            let error = r.tc("Error");
+            painter.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, error), StrokeKind::Inside);
+            painter.text(rect.center(), Align2::CENTER_CENTER, content_a::MISSING_COMPONENT, FontId::proportional(12.0 * s), error);
         }
         Kind::ChildSlot => {
             let col = r.tc("Secondary Text");
             dashed_rect(&painter, rect, col, s);
-            painter.text(rect.center(), Align2::CENTER_CENTER, "Child Widget", FontId::proportional(13.0 * s), col);
+            painter.text(rect.center(), Align2::CENTER_CENTER, content_a::CHILD_WIDGET, FontId::proportional(13.0 * s), col);
         }
         Kind::ConditionalBuilder => {
             let last = n.children.len().saturating_sub(1);
             let idx = part as usize;
             let name = if idx == 0 { "If" } else if idx == last { "Else" } else { "Else If" };
-            painter.text(pos2(rect.center().x, rect.top() + 20.0 * s), Align2::CENTER_CENTER, name, FontId::proportional(12.0 * s), Color32::from_gray(0x9E));
+            painter.text(pos2(rect.center().x, rect.top() + 20.0 * s), Align2::CENTER_CENTER, name, FontId::proportional(12.0 * s), content_a::PLATFORM_GRAY_9E);
         }
         Kind::LottieAnimation | Kind::RiveAnimation => {
             let auto = crate::editor::property::widget_specs::on(p, n.kind, "auto");
@@ -75,11 +77,11 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let video = if p.spec.contains_key("view") { matches!(ws::text(p, k, "view").as_str(), "Video" | "Video Player") } else { path.ends_with(".mp4") };
             let hue = (seed.wrapping_mul(2654435761) >> 8) % 360;
             if video {
-                painter.rect_filled(rect, rr(r, radius), Color32::from_rgb(0x12, 0x14, 0x18));
+                painter.rect_filled(rect, rr(r, radius), content_a::PLATFORM_121418);
                 let playing = r.preview && rt.on.unwrap_or(ws::on(p, k, "autoplay"));
                 let played = (r.time - r.anim_t0) * 0.05;
                 let prog = if !playing { 0.0 } else if ws::on(p, k, "loop") { (played % 1.0) as f32 } else { played.min(1.0) as f32 };
-                if playing { painter.ctx().request_repaint(); } else { play_button(r, rect.center(), 22.0, Color32::from_white_alpha(50)); }
+                if playing { painter.ctx().request_repaint(); } else { play_button(r, rect.center(), 22.0, content_a::PLATFORM_WHITE_50); }
                 if ws::on(p, k, "controls") { video_controls(r, rect, playing, prog, ws::on(p, k, "speed"), ws::on(p, k, "fullscreen"), primary); }
             } else if !path.trim().is_empty() {
                 let _ = hue;
@@ -115,7 +117,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             painter.rect_filled(rect, CornerRadius::ZERO, Color32::WHITE);
         }
         Kind::VideoPlayer if !r.preview && crate::editor::property::widget_specs::on(p, Kind::VideoPlayer, "autoplay") => {
-            let primary = BUILDER_PLACEHOLDER_BLUE;
+            let primary = content_a::BUILDER_PLACEHOLDER_BLUE;
             let clip = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
             clip.line_segment([rect.left_top(), rect.right_bottom()], Stroke::new(1.5 * s, primary));
             clip.line_segment([rect.right_top(), rect.left_bottom()], Stroke::new(1.5 * s, primary));
@@ -140,8 +142,8 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let pic = Rect::from_center_size(rect.center(), fit);
             painter.with_clip_rect(rect.intersect(painter.clip_rect())).image(texture.id(), pic, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             if ws::on(p, k, "controls") && !playing {
-                painter.rect_filled(rect, rr(r, p.radius()), Color32::from_black_alpha(70));
-                painter.circle_filled(rect.center(), 27.0 * s, Color32::from_black_alpha(120));
+                painter.rect_filled(rect, rr(r, p.radius()), content_a::PLATFORM_BLACK_70);
+                painter.circle_filled(rect.center(), 27.0 * s, content_a::PLATFORM_BLACK_120);
                 painter.text(rect.center(), Align2::CENTER_CENTER, crate::render::icon_glyph("play_arrow"), crate::render::nav_icons::font(30.0 * s), Color32::WHITE);
             }
             if ws::on(p, k, "controls") {
@@ -149,10 +151,10 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                 let bar_y = rect.bottom() - 58.0 * s;
                 let (l, rgt) = (rect.left() + 12.0 * s, rect.right() - 12.0 * s);
                 let track = Rect::from_min_max(pos2(l, bar_y - 5.0 * s), pos2(rgt, bar_y + 5.0 * s));
-                painter.rect_filled(track, CornerRadius::same((5.0 * s) as u8), Color32::from_white_alpha(90));
+                painter.rect_filled(track, CornerRadius::same((5.0 * s) as u8), content_a::PLATFORM_WHITE_90);
                 let progress = if poster.duration > 0.0 { (played / poster.duration).clamp(0.0, 1.0) } else { 0.0 };
                 let knob = pos2(l + 6.0 * s + (rgt - l - 12.0 * s) * progress, bar_y);
-                painter.circle_filled(knob, 6.0 * s, Color32::from_rgb(0x42, 0x8E, 0xF4));
+                painter.circle_filled(knob, 6.0 * s, content_a::PLATFORM_428EF4);
                 let row_y = rect.bottom() - 28.0 * s;
                 let icon = |x: f32, name: &str, size: f32| { painter.text(pos2(x, row_y), Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::render::nav_icons::font(size * s), white); };
                 icon(rect.left() + 31.0 * s, if playing { "pause" } else { "play_arrow" }, 24.0);
@@ -166,7 +168,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             use crate::editor::property::widget_specs as ws;
             let k = n.kind;
             if k == Kind::VideoPlayer { let _ = crate::render::video::poster(painter.ctx(), &video_source(p)); }
-            painter.rect_filled(rect, rr(r, p.radius()), Color32::from_rgb(0x12, 0x14, 0x18));
+            painter.rect_filled(rect, rr(r, p.radius()), content_a::PLATFORM_121418);
             let auto = k == Kind::VideoPlayer && ws::on(p, k, "autoplay");
             let playing = rt.on.unwrap_or(auto) && r.preview;
             let looping = k != Kind::VideoPlayer || ws::on(p, k, "loop");
@@ -175,15 +177,15 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             if playing && prog < 1.0 { painter.ctx().request_repaint(); }
             if n.kind == Kind::YoutubePlayer {
                 let b = Rect::from_center_size(rect.center(), vec2(64.0 * s, 44.0 * s));
-                painter.rect_filled(b, rr(r, 12.0), Color32::from_rgb(0xE6, 0x2B, 0x1E));
+                painter.rect_filled(b, rr(r, 12.0), content_a::PLATFORM_E62B1E);
                 let t = 11.0 * s;
                 let c = b.center();
                 painter.add(Shape::convex_polygon(vec![c + vec2(-t * 0.6, -t), c + vec2(t, 0.0), c + vec2(-t * 0.6, t)], Color32::WHITE, Stroke::NONE));
                 if ws::on(p, k, "controls") {
                     let bar_y = rect.bottom() - 14.0 * s;
-                    painter.line_segment([pos2(rect.left() + 12.0 * s, bar_y - 12.0 * s), pos2(rect.right() - 12.0 * s, bar_y - 12.0 * s)], Stroke::new(3.0 * s, Color32::from_white_alpha(60)));
-                    painter.line_segment([pos2(rect.left() + 12.0 * s, bar_y - 12.0 * s), pos2(rect.left() + 12.0 * s + (rect.width() - 24.0 * s) * prog, bar_y - 12.0 * s)], Stroke::new(3.0 * s, Color32::from_rgb(0xE6, 0x2B, 0x1E)));
-                    let white = Color32::from_white_alpha(230);
+                    painter.line_segment([pos2(rect.left() + 12.0 * s, bar_y - 12.0 * s), pos2(rect.right() - 12.0 * s, bar_y - 12.0 * s)], Stroke::new(3.0 * s, content_a::PLATFORM_WHITE_60));
+                    painter.line_segment([pos2(rect.left() + 12.0 * s, bar_y - 12.0 * s), pos2(rect.left() + 12.0 * s + (rect.width() - 24.0 * s) * prog, bar_y - 12.0 * s)], Stroke::new(3.0 * s, content_a::PLATFORM_E62B1E));
+                    let white = content_a::PLATFORM_WHITE_230;
                     painter.text(pos2(rect.left() + 20.0 * s, bar_y), Align2::CENTER_CENTER, "▶", FontId::proportional(11.0 * s), white);
                     let speaker = if ws::on(p, k, "mute") { "volume_off" } else { "volume_up" };
                     painter.text(pos2(rect.left() + 42.0 * s, bar_y), Align2::CENTER_CENTER, crate::render::icon_glyph(speaker), crate::editor::property::icon_picker::font(speaker, 14.0 * s), white);
@@ -191,7 +193,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                 }
             } else if k == Kind::VideoPlayer {
                 if ws::on(p, k, "controls") && !playing {
-                    painter.circle_filled(rect.center(), 27.0 * s, Color32::from_black_alpha(120));
+                    painter.circle_filled(rect.center(), 27.0 * s, content_a::PLATFORM_BLACK_120);
                     painter.text(rect.center(), Align2::CENTER_CENTER, crate::render::icon_glyph("play_arrow"), crate::render::nav_icons::font(30.0 * s), Color32::WHITE);
                 }
                 if ws::on(p, k, "controls") {
@@ -199,8 +201,8 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     let bar_y = rect.bottom() - 58.0 * s;
                     let (l, rgt) = (rect.left() + 12.0 * s, rect.right() - 12.0 * s);
                     let track = Rect::from_min_max(pos2(l, bar_y - 5.0 * s), pos2(rgt, bar_y + 5.0 * s));
-                    painter.rect_filled(track, CornerRadius::same((5.0 * s) as u8), Color32::from_white_alpha(90));
-                    painter.circle_filled(pos2(l + 6.0 * s + (rgt - l - 12.0 * s) * prog, bar_y), 6.0 * s, Color32::from_rgb(0x42, 0x8E, 0xF4));
+                    painter.rect_filled(track, CornerRadius::same((5.0 * s) as u8), content_a::PLATFORM_WHITE_90);
+                    painter.circle_filled(pos2(l + 6.0 * s + (rgt - l - 12.0 * s) * prog, bar_y), 6.0 * s, content_a::PLATFORM_428EF4);
                     let row_y = rect.bottom() - 28.0 * s;
                     let icon = |x: f32, name: &str, size: f32| { painter.text(pos2(x, row_y), Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::render::nav_icons::font(size * s), white); };
                     icon(rect.left() + 31.0 * s, if playing { "pause" } else { "play_arrow" }, 24.0);
@@ -209,7 +211,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     icon(rect.right() - 18.0 * s, "settings", 22.0);
                 }
             } else {
-                if !playing { play_button(r, rect.center(), 26.0, Color32::from_white_alpha(50)); }
+                if !playing { play_button(r, rect.center(), 26.0, content_a::PLATFORM_WHITE_50); }
                 if k == Kind::MuxBroadcast || ws::on(p, k, "controls") {
                     let (speed, full) = if k == Kind::VideoPlayer { (ws::on(p, k, "speed"), ws::on(p, k, "fullscreen")) } else { (false, true) };
                     video_controls(r, rect, playing, prog, speed, full, primary);
@@ -217,12 +219,12 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             }
             if n.kind == Kind::MuxBroadcast {
                 let badge = Rect::from_min_size(rect.min + vec2(12.0 * s, 12.0 * s), vec2(62.0 * s, 24.0 * s));
-                painter.rect_filled(badge, rr(r, 6.0), Color32::from_rgb(0xE5, 0x39, 0x35));
-                painter.text(badge.center(), Align2::CENTER_CENTER, if playing { "● LIVE" } else { "● Ready" }, FontId::new(11.0 * s, bold_family()), Color32::WHITE);
+                painter.rect_filled(badge, rr(r, 6.0), content_a::PLATFORM_E53935);
+                painter.text(badge.center(), Align2::CENTER_CENTER, if playing { content_a::LIVE } else { content_a::READY }, FontId::new(11.0 * s, bold_family()), Color32::WHITE);
             }
         }
         Kind::WebView if !r.preview => {
-            let primary = BUILDER_PLACEHOLDER_BLUE;
+            let primary = content_a::BUILDER_PLACEHOLDER_BLUE;
             let g = painter.layout_no_wrap("WebView Placeholder".into(), FontId::proportional(14.0 * s), primary);
             let b = Rect::from_min_size(rect.min, g.size() + vec2(24.0 * s, 24.0 * s)).intersect(rect);
             let clip = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
@@ -266,7 +268,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             }
         }
         Kind::PdfViewer => {
-            painter.rect_filled(rect, CornerRadius::ZERO, Color32::from_gray(0x52));
+            painter.rect_filled(rect, CornerRadius::ZERO, content_a::PLATFORM_GRAY_52);
             let page = Rect::from_center_size(rect.center(), vec2(rect.width() * 0.7, rect.height() * 0.86));
             let horizontal = crate::editor::property::widget_specs::on(p, Kind::PdfViewer, "horizontal");
             let page = if horizontal { page.translate(vec2(-rect.width() * 0.12, 0.0)) } else { page };
@@ -274,21 +276,21 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             for i in 0..if horizontal { 2 } else { 1 } {
                 let at = page.translate(vec2((page.width() + 12.0 * s) * i as f32, 0.0));
                 clip.rect_filled(at, CornerRadius::ZERO, Color32::WHITE);
-                skeleton(&clip, at.shrink(14.0 * s), Color32::from_gray(210), s);
+                skeleton(&clip, at.shrink(14.0 * s), content_a::PLATFORM_GRAY_D2, s);
             }
             let tag = Rect::from_center_size(pos2(rect.center().x, rect.bottom() - 14.0 * s), vec2(50.0 * s, 18.0 * s));
-            painter.rect_filled(tag, rr(r, 9.0), Color32::from_black_alpha(140));
+            painter.rect_filled(tag, rr(r, 9.0), content_a::PLATFORM_BLACK_140);
             painter.text(tag.center(), Align2::CENTER_CENTER, format!("{} / 3", rt.sel.unwrap_or(0) + 1), FontId::proportional(11.0 * s), Color32::WHITE);
         }
         Kind::GoogleMap if !r.preview => {
-            let g = painter.layout("TargetPlatform.macOS is not yet supported by the maps plugin".into(), FontId::proportional(14.0 * s), Color32::from_gray(0x14), rect.width());
-            painter.with_clip_rect(rect.intersect(painter.clip_rect())).galley(rect.min, g, Color32::from_gray(0x14));
+            let g = painter.layout("TargetPlatform.macOS is not yet supported by the maps plugin".into(), FontId::proportional(14.0 * s), content_a::PLATFORM_GRAY_14, rect.width());
+            painter.with_clip_rect(rect.intersect(painter.clip_rect())).galley(rect.min, g, content_a::PLATFORM_GRAY_14);
         }
         Kind::StaticMap if !r.preview && crate::editor::property::widget_specs::text(p, Kind::StaticMap, "key").trim().is_empty() => {
-            let mut job = egui::text::LayoutJob::simple("Please\nenter\na valid\nAPI Key".into(), FontId::proportional(14.0 * s), Color32::from_gray(0x14), f32::INFINITY);
+            let mut job = egui::text::LayoutJob::simple("Please\nenter\na valid\nAPI Key".into(), FontId::proportional(14.0 * s), content_a::PLATFORM_GRAY_14, f32::INFINITY);
             job.halign = egui::Align::Center;
             let g = painter.layout_job(job);
-            painter.galley(pos2(rect.center().x, rect.center().y - g.size().y / 2.0), g, Color32::from_gray(0x14));
+            painter.galley(pos2(rect.center().x, rect.center().y - g.size().y / 2.0), g, content_a::PLATFORM_GRAY_14);
         }
         Kind::GoogleMap | Kind::StaticMap => {
             use crate::editor::property::widget_specs as ws;
@@ -373,22 +375,20 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     for (i, g) in ["+", "−"].iter().enumerate() {
                         let b = Rect::from_min_size(pos2(rect.right() - 44.0 * s, rect.bottom() - 84.0 * s + i as f32 * 36.0 * s), vec2(32.0 * s, 32.0 * s));
                         clip.rect_filled(b, rr(r, 4.0), Color32::WHITE);
-                        clip.text(b.center(), Align2::CENTER_CENTER, *g, FontId::proportional(18.0 * s), Color32::from_gray(60));
+                        clip.text(b.center(), Align2::CENTER_CENTER, *g, FontId::proportional(18.0 * s), content_a::PLATFORM_GRAY_3C);
                     }
                 }
                 if ws::on(p, k, "user_location") {
                     let b = Rect::from_min_size(pos2(rect.right() - 44.0 * s, rect.top() + 12.0 * s), vec2(32.0 * s, 32.0 * s));
                     clip.rect_filled(b, rr(r, 4.0), Color32::WHITE);
-                    clip.circle_stroke(b.center(), 6.0 * s, Stroke::new(2.0 * s, Color32::from_gray(90)));
-                    clip.circle_filled(b.center(), 2.5 * s, Color32::from_gray(90));
+                    clip.circle_stroke(b.center(), 6.0 * s, Stroke::new(2.0 * s, content_a::PLATFORM_GRAY_5A));
+                    clip.circle_filled(b.center(), 2.5 * s, content_a::PLATFORM_GRAY_5A);
                 }
             }
         }
         _ => {}
     }
 }
-const BUILDER_PLACEHOLDER_BLUE: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
-const BUILDER_PLACEHOLDER_BACKGROUND: Color32 = Color32::from_rgb(0xF1, 0xF4, 0xF8);
 fn rr(r: &Renderer, v: f32) -> CornerRadius {
     CornerRadius::same((v * r.s).clamp(0.0, 255.0) as u8)
 }
@@ -403,8 +403,8 @@ fn video_controls(r: &Renderer, rect: Rect, playing: bool, progress: f32, speed:
     let s = r.s;
     let painter = &r.painter;
     let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - 34.0 * s), rect.max);
-    painter.rect_filled(bar, CornerRadius::ZERO, Color32::from_black_alpha(90));
-    let white = Color32::from_white_alpha(230);
+    painter.rect_filled(bar, CornerRadius::ZERO, content_a::PLATFORM_BLACK_90);
+    let white = content_a::PLATFORM_WHITE_230;
     painter.text(pos2(bar.left() + 16.0 * s, bar.center().y), Align2::CENTER_CENTER, if playing { "❚❚" } else { "▶" }, FontId::proportional(12.0 * s), white);
     let mut right = bar.right() - 10.0 * s;
     if fullscreen {
@@ -420,7 +420,7 @@ fn video_controls(r: &Renderer, rect: Rect, playing: bool, progress: f32, speed:
     painter.galley(pos2(bar.left() + 32.0 * s, bar.center().y - time.size().y / 2.0), time, white);
     let (l, rgt) = (bar.left() + 40.0 * s + tw, right - 6.0 * s);
     if rgt > l {
-        painter.line_segment([pos2(l, bar.center().y), pos2(rgt, bar.center().y)], Stroke::new(3.0 * s, Color32::from_white_alpha(60)));
+        painter.line_segment([pos2(l, bar.center().y), pos2(rgt, bar.center().y)], Stroke::new(3.0 * s, content_a::PLATFORM_WHITE_60));
         painter.line_segment([pos2(l, bar.center().y), pos2(l + (rgt - l) * progress, bar.center().y)], Stroke::new(3.0 * s, accent));
     }
 }

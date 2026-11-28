@@ -2,6 +2,8 @@ pub(crate) use crate::widget::calendar::*;
 use crate::core::model::{Kind, Node, VarType};
 use crate::editor::property::widget_specs::R;
 use super::panel::{Editor, Row};
+use crate::editor::tone::ff;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Calendar, panel: &PANEL, sections: &[], build: Some(build) };
 
@@ -16,16 +18,17 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     let mut f = Form::begin(ui);
     fr::rows_in(ui, ctx, &mut f, &pick(&["style", "selection"]));
     let date_box = |ui: &mut egui::Ui, r: egui::Rect, text: &str, dim: bool| {
-        ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2C)), egui::StrokeKind::Inside);
-        ui.painter().text(egui::pos2(r.left() + 17.0, r.center().y), egui::Align2::CENTER_CENTER, crate::render::icon_glyph("calendar_month"), crate::render::nav_icons::font(15.0), fr::MUTED);
-        let color = if text != "Unset" { fr::TEXT } else if dim { egui::Color32::from_rgb(0x5D, 0x63, 0x6A) } else { fr::MUTED };
+        ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, color(ui, Role::FormChipEdge)), egui::StrokeKind::Inside);
+        ui.painter().text(egui::pos2(r.left() + 17.0, r.center().y), egui::Align2::CENTER_CENTER, crate::render::icon_glyph("calendar_month"), crate::render::nav_icons::font(15.0), color(ui, Role::FormTextMuted));
+        let color = if text != "Unset" { color(ui, Role::FormText) } else if dim { color(ui, Role::BuildPanelCalendarDim) } else { color(ui, Role::FormTextMuted) };
+        let shown = if text == "Unset" { ff(text) } else { text.to_string() };
         let mut job = egui::text::LayoutJob::default();
-        job.append(text, 0.0, egui::TextFormat { font_id: fr::font(13.0), color, italics: text == "Unset" && !dim, ..Default::default() });
+        job.append(&shown, 0.0, egui::TextFormat { font_id: fr::font(13.0), color, italics: text == "Unset" && !dim, ..Default::default() });
         let galley = ui.fonts_mut(|f| f.layout_job(job));
         ui.painter().galley(egui::pos2(r.left() + 33.0, r.center().y - galley.size().y / 2.0), galley, color);
     };
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Initial Date", Some(("initial", VarType::DateTime)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Initial Date"), Some(("initial", VarType::DateTime)), id, ctx.bindings, ctx.choices);
     let cell = f.full(cap + 19.0);
     if !fr::bound_chip(ui, cell, "initial", VarType::DateTime, ctx.bindings) {
         let mut text = ws::text(ctx.props, k, "initial");
@@ -40,7 +43,7 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     let cap = f.line();
     for (c, (label, key)) in [("Color", "color"), ("Icon Colors", "icon_color")].into_iter().enumerate() {
         let x = if c == 0 { f.x } else { f.right_x() };
-        fr::label_var(ui, x, cap, label, Some((key, VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, x, cap, &ff(label), Some((key, VarType::Color)), id, ctx.bindings, ctx.choices);
         let cell = if c == 0 { f.left(cap + 19.0) } else { f.right(cap + 19.0) };
         if fr::bound_chip(ui, cell, key, VarType::Color, ctx.bindings) { continue; }
         let mut color = ws::color(ctx.props, k, key);
@@ -50,7 +53,7 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     }
     fr::rows_in(ui, ctx, &mut f, &pick(&["week", "monday"]));
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Row Height", Some(("row_h", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Row Height"), Some(("row_h", VarType::Double)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "row_h", VarType::Double, ctx.bindings) {
         let shown = fr::decimal(ws::num(ctx.props, k, "row_h") as f64);
@@ -58,16 +61,17 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     }
     fr::rows_in(ui, ctx, &mut f, &pick(&["header", "months", "cell_radius", "outside", "fixed", "week_numbers", "nav"]));
     let cap = f.custom(12.0, 19.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Booked Dates", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Booked Dates"), color(ui, Role::FormTextMuted));
     let cell = f.full(cap + 19.0);
     if !fr::bound_chip(ui, cell, "booked", VarType::DateTime, ctx.bindings) {
         date_box(ui, cell, "Unset", true);
     }
     for (title, key) in STYLE_SECTIONS {
-        let hid = egui::Id::new(("ff-head", id, title));
+        let shown = ff(title);
+        let hid = egui::Id::new(("ff-head", id, shown.as_str()));
         if ui.data(|d| d.get_temp::<bool>(hid)).is_none() { ui.data_mut(|d| d.insert_temp(hid, false)); }
         f.end -= 1.0;
-        if !fr::head(ui, &mut f, id, title) { continue; }
+        if !fr::head(ui, &mut f, id, &shown) { continue; }
         f.end -= 6.0 - 5.0;
         let t = f.end + 12.0 + 19.0;
         let mut q = crate::editor::property::widget_specs::spec_style(ctx.props, k, key);
@@ -82,7 +86,7 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         let mut bottom = super::text_rows::draw(ui, f.x, f.w, t, id, salt, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows);
         if selected {
             let rcap = bottom + 12.0;
-            fr::label_var(ui, f.x, rcap, "Border Radius", Some(("selected_radius", VarType::Double)), id, ctx.bindings, ctx.choices);
+            fr::label_var(ui, f.x, rcap, &ff("Border Radius"), Some(("selected_radius", VarType::Double)), id, ctx.bindings, ctx.choices);
             let cell = f.left(rcap + 19.0);
             if !fr::bound_chip(ui, cell, "selected_radius", VarType::Double, ctx.bindings) {
                 let shown = ctx.props.spec.get("selected_radius").cloned().unwrap_or_default();
@@ -91,7 +95,7 @@ fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
                 }
             }
             let acap = cell.bottom() + 12.0;
-            fr::label(ui, f.x, acap, "Text Align", fr::MUTED);
+            fr::label(ui, f.x, acap, &ff("Text Align"), fullapp_theme::color(ui, Role::FormTextMuted));
             crate::editor::property::text_panel::text_align(ui, egui::Rect::from_min_size(egui::pos2(f.x, acap + 19.0), egui::vec2(super::ff_rows::HALF, FIELD)), super::text_rows::block_id(id, salt), &mut q);
             bottom = acap + 19.0 + FIELD;
         }

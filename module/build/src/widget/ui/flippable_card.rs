@@ -1,4 +1,5 @@
 use crate::core::model::{Node, VarType};
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 use super::strip::{HALF, Strip};
@@ -12,16 +13,16 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 13.0);
     let mut back = ws::on(p, k, "back");
-    if s.switch(ui, "Edit Back of Card", None, "", &mut back) { p.spec.insert("back".into(), back.to_string()); }
+    if s.switch(ui, &ff("Edit Back of Card"), None, "", &mut back) { p.spec.insert("back".into(), back.to_string()); }
     s.ink += 40.0;
     let mut tap = ws::on(p, k, "flip_tap");
-    if s.switch(ui, "Flip on Tap", Some(("flip_tap", VarType::Boolean)), "", &mut tap) { p.spec.insert("flip_tap".into(), tap.to_string()); }
+    if s.switch(ui, &ff("Flip on Tap"), Some(("flip_tap", VarType::Boolean)), "", &mut tap) { p.spec.insert("flip_tap".into(), tap.to_string()); }
     s.ink += 33.0;
-    s.label(ui, s.x, "Flip Direction", None, "");
+    s.label(ui, s.x, &ff("Flip Direction"), None, "");
     let vertical = ws::text(p, k, "direction") == "Vertical";
-    if let Some(i) = s.select(ui, "direction", &["Vertical", "Horizontal"], usize::from(!vertical)) { p.spec.insert("direction".into(), if i == 0 { "Vertical" } else { "Horizontal" }.into()); }
+    if let Some(i) = s.select(ui, "direction", &[ff("Vertical").as_str(), ff("Horizontal").as_str()], usize::from(!vertical)) { p.spec.insert("direction".into(), if i == 0 { "Vertical" } else { "Horizontal" }.into()); }
     s.ink += 63.0;
-    s.label(ui, s.x, "Flip Animation Duration (ms)", Some(("duration", VarType::Integer)), "");
+    s.label(ui, s.x, &ff("Flip Animation Duration (ms)"), Some(("duration", VarType::Integer)), "");
     let mut ms = ws::num(p, k, "duration").max(0.0).round() as u32;
     if s.integer(ui, s.x, HALF, Some("duration"), "duration", &mut ms) { p.spec.insert("duration".into(), ms.to_string()); }
     s.finish(ui, 60.0);

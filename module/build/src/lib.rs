@@ -12,6 +12,11 @@ mod verified {
     pub const PALETTE_TILE_ASPECT: f32 = 1.15;
 }
 
+static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::Catalog::new(
+    "build",
+    [include_str!(concat!(env!("OUT_DIR"), "/locale/en.ftl")), include_str!(concat!(env!("OUT_DIR"), "/locale/fr.ftl"))],
+);
+
 pub(crate) fn interface_scale(value: Option<&str>) -> f32 {
     let requested = value.and_then(|v| v.parse::<f64>().ok())
         .unwrap_or(DEFAULT_INTERFACE_SCALE);

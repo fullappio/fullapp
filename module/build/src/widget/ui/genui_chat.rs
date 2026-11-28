@@ -3,6 +3,9 @@ use crate::core::model::{Node, VarType};
 use crate::editor::property::widget_specs as ws;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::GenUIChat, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -54,14 +57,14 @@ fn system_prompt(ui: &mut Ui, ctx: &mut PanelCtx) {
     use super::fine::{self, UNDER};
     use egui::{pos2, vec2, Id, Rect};
     fine::body(ui, |ui, lay| {
-        fine::label(ui, ctx, lay.x, lay.y, "Custom System Prompt", Some(("prompt", VarType::String)));
+        fine::label(ui, ctx, lay.x, lay.y, &ff("Custom System Prompt"), Some(("prompt", VarType::String)));
         let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, 92.0));
         if !crate::editor::property::text_panel::bound_chip(ui, Rect::from_min_size(r.min, vec2(lay.w, fine::FIELD)), (ctx.id, "prompt"), ctx.bindings, "prompt") {
-            if let Some(t) = fine::text_box(ui, r, Id::new(("genui-prompt", ctx.id)), &ws::text(ctx.props, K, "prompt"), "You are a helpful AI assistant that...") { ctx.props.spec.insert("prompt".into(), t); }
+            if let Some(t) = fine::text_box(ui, r, Id::new(("genui-prompt", ctx.id)), &ws::text(ctx.props, K, "prompt"), &t!("build-panel-genui-chat-prompt-hint")) { ctx.props.spec.insert("prompt".into(), t); }
         }
         lay.y = r.bottom() + 25.0;
         lay.first = false;
-        note(ui, lay, "Note: This will be augmented with GenUI surface management instructions.");
+        note(ui, lay, &t!("build-panel-genui-chat-note-augmented"));
         lay.space(15.0);
         text_row(ui, lay, ctx, "thinking", 16.0);
         text_row(ui, lay, ctx, "building", 0.0);
@@ -71,7 +74,7 @@ fn system_prompt(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn component_catalog(ui: &mut Ui, ctx: &mut PanelCtx) {
     super::fine::body(ui, |ui, lay| {
         lay.y -= 1.0;
-        note(ui, lay, "No serializable components available. Components with action parameters cannot be used in the catalog.");
+        note(ui, lay, &t!("build-panel-genui-chat-no-components"));
         lay.y -= 2.0;
         let _ = ctx;
     });
@@ -79,9 +82,9 @@ fn component_catalog(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn functions_catalog(ui: &mut Ui, ctx: &mut PanelCtx) {
     super::fine::body(ui, |ui, lay| {
         lay.y -= 1.0;
-        note(ui, lay, "Expose action blocks as functions the AI can call to retrieve data. Selected action blocks must have a return value.");
+        note(ui, lay, &t!("build-panel-genui-chat-expose-action-blocks"));
         lay.space(19.0);
-        note(ui, lay, "No action blocks with return values available. Create action blocks with return parameters to expose them as AI functions.");
+        note(ui, lay, &t!("build-panel-genui-chat-no-action-blocks"));
         lay.y -= 2.0;
         let _ = ctx;
     });
@@ -89,15 +92,15 @@ fn functions_catalog(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn app_events(ui: &mut Ui, ctx: &mut PanelCtx) {
     super::fine::body(ui, |ui, lay| {
         lay.y -= 1.0;
-        note(ui, lay, "When a listened app event fires, a context message is injected into the AI conversation. The AI can then react proactively or use it as background context.");
+        note(ui, lay, &t!("build-panel-genui-chat-app-event-fires"));
         lay.space(19.0);
-        note(ui, lay, "No LOCAL app events available. Create an app event with LOCAL scope to use as a listener.");
+        note(ui, lay, &t!("build-panel-genui-chat-no-local-events"));
         lay.y -= 2.0;
         let _ = ctx;
     });
 }
 fn note(ui: &mut Ui, lay: &mut super::fine::Lay, text: &str) {
-    let bottom = fullapp_ui::control::text_block(ui, lay.x, lay.y, lay.w, text, 11.5, egui::Color32::from_rgb(0x6A, 0x6A, 0x6A), 14.0);
+    let bottom = fullapp_ui::control::text_block(ui, lay.x, lay.y, lay.w, text, 11.5, color(ui, Role::BuildPanelNote), 14.0);
     let h = bottom - lay.y;
     lay.next(h);
 }
@@ -111,7 +114,7 @@ fn radius(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &'st
 fn padding(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &'static str, uniform: bool) {
     let mut p = ws::pad(ctx.props, K, key);
     let before = p;
-    super::fine::padding_row(ui, lay, ctx, "Padding", key, &mut p, uniform);
+    super::fine::padding_row(ui, lay, ctx, &ff("Padding"), key, &mut p, uniform);
     if p != before { ctx.props.spec.insert(key.into(), format!("{},{},{},{}", p[0], p[1], p[2], p[3])); }
 }
 fn styling(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -125,7 +128,7 @@ fn styling(ui: &mut Ui, ctx: &mut PanelCtx) {
         let mut value = if raw.trim() == "inf" { Some(f32::INFINITY) } else { raw.trim().parse::<f32>().ok() };
         let mut percent = ctx.props.spec.get("max_width_unit").is_some_and(|u| u == "%");
         let (x, w, y) = (lay.x, lay.w, lay.y);
-        if fine::size_cell(ui, ctx, x, w, y, "Max Message Width", Some(("max_width", VarType::Double)), &mut value, &mut percent, true) {
+        if fine::size_cell(ui, ctx, x, w, y, &ff("Max Message Width"), Some(("max_width", VarType::Double)), &mut value, &mut percent, true) {
             ctx.props.spec.insert("max_width".into(), match value { Some(v) if v.is_infinite() => "inf".into(), Some(v) => v.to_string(), None => String::new() });
             if percent { ctx.props.spec.insert("max_width_unit".into(), "%".into()); } else { ctx.props.spec.remove("max_width_unit"); }
         }
@@ -164,11 +167,13 @@ fn icon_select(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key:
     use super::fine::{FIELD, ROW, UNDER};
     use egui::{pos2, vec2, Id, Rect};
     if !ws::visible(ctx.props, K, &row(key)) { return; }
-    crate::editor::property::text_panel::label(ui, lay.x, lay.y, "Icon");
+    crate::editor::property::text_panel::label(ui, lay.x, lay.y, &ff("Icon"));
     let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER + 4.0), vec2(lay.w, FIELD));
     let labels: Vec<&str> = icons.iter().map(|(l, _)| *l).collect();
-    let color = if ctx.props.spec.contains_key(key) { super::fine::TEXT } else { super::fine::MUTED };
-    if let Some(i) = super::fine::plain_select_in(ui, r, Id::new(("genui-icon", ctx.id, key)), &ws::text(ctx.props, K, key), &labels, color) { ctx.props.spec.insert(key.into(), labels[i].into()); }
+    let names: Vec<String> = labels.iter().map(|l| ff(l)).collect();
+    let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+    let tint = color(ui, if ctx.props.spec.contains_key(key) { Role::FormText } else { Role::FormTextMuted });
+    if let Some(i) = super::fine::plain_select_in(ui, r, Id::new(("genui-icon", ctx.id, key)), &ff(&ws::text(ctx.props, K, key)), &shown, tint) { ctx.props.spec.insert(key.into(), labels[i].into()); }
     lay.next(ROW + 4.0);
 }
 fn lead_switch(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &'static str) {
@@ -194,17 +199,17 @@ fn starter_prompts(ui: &mut Ui, ctx: &mut PanelCtx) {
         lay.y -= 4.0;
         for (i, prompt) in list.clone().iter().enumerate() {
             let r = Rect::from_min_size(pos2(lay.x, lay.y), vec2(lay.w - 30.0, FIELD));
-            if let Some(t) = fine::text_field(ui, r, Id::new(("genui-prompt-line", ctx.id, i)), prompt, "Prompt") { list[i] = t.replace('\n', " "); }
+            if let Some(t) = fine::text_field(ui, r, Id::new(("genui-prompt-line", ctx.id, i)), prompt, &ff("Prompt")) { list[i] = t.replace('\n', " "); }
             let x = Rect::from_center_size(pos2(lay.x + lay.w - 12.0, r.center().y), vec2(22.0, 22.0));
-            ui.painter().text(x.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::control::lucide(14.0), fine::MUTED);
+            ui.painter().text(x.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::control::lucide(14.0), color(ui, Role::FormTextMuted));
             if ui.interact(x, Id::new(("genui-prompt-x", ctx.id, i)), Sense::click()).clicked() { remove = Some(i); }
             lay.y += FIELD + 8.0;
         }
         if let Some(i) = remove { list.remove(i); }
         let add = Rect::from_min_size(pos2(lay.x, lay.y + 2.0), vec2(96.0, 28.0));
         let resp = ui.interact(add, Id::new(("genui-add-prompt", ctx.id)), Sense::click());
-        if resp.hovered() { ui.painter().rect_filled(add, 6, egui::Color32::from_rgb(0x24, 0x28, 0x2D)); }
-        ui.painter().text(pos2(add.left() + 8.0, add.center().y), Align2::LEFT_CENTER, "Add Prompt", fullapp_ui::control::semibold(14.0), fine::ORANGE);
+        if resp.hovered() { ui.painter().rect_filled(add, 6, color(ui, Role::BuildPanelAddHover)); }
+        ui.painter().text(pos2(add.left() + 8.0, add.center().y), Align2::LEFT_CENTER, ff("Add Prompt"), fullapp_ui::control::semibold(14.0), color(ui, Role::BuildPanelWarm));
         if resp.clicked() { list.push(String::new()); }
         lay.y = add.bottom() + fine::AFTER - 1.0;
         lay.first = false;
@@ -240,15 +245,17 @@ fn avatars(ui: &mut Ui, ctx: &mut PanelCtx) {
         fine::spec_rows(ui, lay, ctx, &rows(&["avatar_size"]));
         for (title, kind_key, path_key) in [("User Avatar", "user_avatar_type", "user_avatar"), ("AI Avatar", "ai_avatar_type", "ai_avatar")] {
             lay.space(17.0);
-            ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, fullapp_ui::control::regular(13.0), fine::MUTED);
+            ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, ff(title), fullapp_ui::control::regular(13.0), color(ui, Role::FormTextMuted));
             lay.y += 31.0;
             let r = row(kind_key);
             let current = ws::text(ctx.props, K, kind_key);
-            crate::editor::property::text_panel::label(ui, lay.x, lay.y, r.label);
+            crate::editor::property::text_panel::label(ui, lay.x, lay.y, &ff(r.label));
             let field = egui::Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), egui::vec2(lay.w, fine::FIELD));
-            if let Some(i) = fine::select(ui, field, egui::Id::new(("genui-avatar-type", ctx.id, kind_key)), &current, &IMAGE_TYPES) { ctx.props.spec.insert(kind_key.into(), IMAGE_TYPES[i].into()); }
+            let names: Vec<String> = IMAGE_TYPES.iter().map(|name| ff(name)).collect();
+            let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+            if let Some(i) = fine::select(ui, field, egui::Id::new(("genui-avatar-type", ctx.id, kind_key)), &ff(&current), &shown) { ctx.props.spec.insert(kind_key.into(), IMAGE_TYPES[i].into()); }
             lay.next(fine::ROW);
-            fine::label(ui, ctx, lay.x, lay.y, "Path", Some((path_key, VarType::String)));
+            fine::label(ui, ctx, lay.x, lay.y, &ff("Path"), Some((path_key, VarType::String)));
             let field = egui::Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), egui::vec2(lay.w, fine::FIELD));
             if !crate::editor::property::text_panel::bound_chip(ui, field, (ctx.id, path_key), ctx.bindings, path_key) {
                 if let Some(t) = fine::text_field(ui, field, egui::Id::new(("genui-avatar-path", ctx.id, path_key)), &ws::text(ctx.props, K, path_key), "") { ctx.props.spec.insert(path_key.into(), t); }

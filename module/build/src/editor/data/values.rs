@@ -1,6 +1,8 @@
-use crate::studio::*;
 use crate::core::model::*;
 use egui::{vec2, RichText, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use crate::editor::tone::ff;
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
 
@@ -8,15 +10,15 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(if schema.values_tab == 2 {
-                "App Constants"
+                t!("build-data-app-constants")
             } else {
-                "App State"
+                t!("build-data-app-state")
             })
             .strong()
             .size(20.0),
         );
         let mut tab = usize::from(schema.values_tab == 2);
-        crate::editor::canvas::workspace::segmented(ui, &mut tab, &["App State", "Constants"]);
+        crate::editor::canvas::workspace::segmented(ui, &mut tab, &[t!("build-data-app-state").as_str(), t!("build-data-constants").as_str()]);
         if schema.values_tab != 1 {
             schema.values_tab = if tab == 1 { 2 } else { 0 };
         }
@@ -30,11 +32,11 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let constant = schema.values_tab == 2;
     ui.label(
         RichText::new(if constant {
-            "Add app-wide constant values that can be used throughout your project."
+            t!("build-data-constants-help")
         } else {
-            "Set up your elements that you want to keep stored in your local device."
+            t!("build-data-app-state-help")
         })
-        .color(MUTED),
+        .color(color(ui, Role::TextMuted)),
     );
     if !constant {
         let interact = ui.spacing().interact_size.y;
@@ -44,14 +46,14 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             if crate::editor::property::toggle(ui, &mut secure).changed() {
                 crate::core::project_setting::state::SECURE_PERSISTED.set(editor.project.scope(), secure);
             }
-            ui.label("Secure persisted fields");
-            ui.label(RichText::new("⚠").color(crate::studio::YELLOW)).on_hover_ui(|ui| {
+            ui.label(t!("build-data-secure-persisted-fields"));
+            ui.label(RichText::new("⚠").color(color(ui, Role::BuildEditorYellow))).on_hover_ui(|ui| {
                 ui.set_max_width(334.0);
-                ui.label(RichText::new("Enable encrypted local storage for persisted app\nstate fields.").size(13.0));
+                ui.label(RichText::new(t!("build-data-secure-persisted-help")).size(13.0));
                 ui.add_space(6.0);
-                ui.label(RichText::new("⚠ Warning: This only secures storage - values are\nexposed during network requests and should\nnot contain API keys or secrets. This does not\napply to Custom Authentication session data -\nsee \"Store Auth Session Securely\" in\nAuthentication settings.").size(13.0));
-                ui.style_mut().visuals.hyperlink_color = egui::Color32::from_rgb(0xD6, 0x8A, 0x4A);
-                ui.hyperlink_to("Learn more about secure API practices.",
+                ui.label(RichText::new(t!("build-data-secure-persisted-warning")).size(13.0));
+                ui.style_mut().visuals.hyperlink_color = color(ui, Role::BuildDataLinkWarm);
+                ui.hyperlink_to(t!("build-data-secure-api-practices"),
                     "https://docs.flutterflow.io/resources/backend-logic/security-best-practices/");
             });
         });
@@ -63,21 +65,21 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         let search_width = (ui.available_width() - button_width - 12.0).max(80.0);
         ui.allocate_ui_with_layout(vec2(search_width, 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_width(search_width);
-            crate::editor::left::search_box(ui, &mut schema.values_search, if constant {
-                "Search for app constant..."
+            crate::editor::left::search_box(ui, &mut schema.values_search, &if constant {
+                t!("build-data-search-app-constant")
             } else {
-                "Search for app state variable..."
+                t!("build-data-search-app-state")
             });
         });
         if ui
             .add_sized(
                 [button_width, 32.0],
                 egui::Button::new(if constant {
-                    "+ Add Constant"
+                    t!("build-data-add-constant")
                 } else {
-                    "+ Add Variable"
+                    t!("build-data-add-variable")
                 })
-                .fill(ACCENT),
+                .fill(color(ui, Role::Accent)),
             )
             .clicked()
         {
@@ -114,9 +116,9 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             let (rect, _) = ui.allocate_exact_size(vec2(240.0, 195.0), egui::Sense::hover());
             crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
             ui.add_space(15.0);
-            ui.label(RichText::new("No App Constants").strong().size(15.0));
+            ui.label(RichText::new(t!("build-data-no-app-constants")).strong().size(15.0));
             ui.add_space(2.0);
-            ui.label(RichText::new("Add a constant to use across your app.").color(MUTED));
+            ui.label(RichText::new(t!("build-data-add-constant-help")).color(color(ui, Role::TextMuted)));
         });
         return;
     }
@@ -145,18 +147,18 @@ fn default_cell(ui: &mut Ui, value: &mut Variable, width: f32) {
     let compound = value.is_list || value.ty == VarType::DataType;
     let editing = ui.data(|d| d.get_temp::<bool>(editing_id)).unwrap_or(false);
     let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), egui::Sense::click());
-    ui.painter().rect(rect, 6, PANEL, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    ui.painter().rect(rect, 6, color(ui, Role::SurfacePanel), egui::Stroke::new(1.0, color(ui, Role::Line)), egui::StrokeKind::Inside);
     let lucide = |_: char| egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into()));
-    let icon = |ui: &Ui, glyph: &str, font: egui::FontId| { ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, glyph, font, MUTED); };
+    let icon = |ui: &Ui, glyph: &str, font: egui::FontId| { ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, glyph, font, color(ui, Role::TextMuted)); };
     if compound && !editing {
         if value.is_list {
             let c = rect.left_center() + vec2(14.0, 0.0);
-            for dy in [-4.0, 0.0, 4.0] { ui.painter().line_segment([c + vec2(-5.0, dy), c + vec2(5.0, dy)], egui::Stroke::new(1.2, MUTED)); }
-            ui.painter().text(rect.right_center() - vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06f}'.to_string(), lucide('\u{e06f}'), MUTED);
-            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, type_label(value), egui::FontId::proportional(13.0), TEXT);
+            for dy in [-4.0, 0.0, 4.0] { ui.painter().line_segment([c + vec2(-5.0, dy), c + vec2(5.0, dy)], egui::Stroke::new(1.2, color(ui, Role::TextMuted))); }
+            ui.painter().text(rect.right_center() - vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06f}'.to_string(), lucide('\u{e06f}'), color(ui, Role::TextMuted));
+            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, type_label(value), egui::FontId::proportional(13.0), color(ui, Role::Text));
         } else {
             icon(ui, "+", egui::FontId::proportional(15.0));
-            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, "Tap to Edit Fields", egui::FontId::proportional(13.0), TEXT);
+            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, t!("build-data-tap-to-edit-fields"), egui::FontId::proportional(13.0), color(ui, Role::Text));
         }
         if response.clicked() { ui.data_mut(|d| d.insert_temp(editing_id, true)); }
         return;
@@ -164,20 +166,20 @@ fn default_cell(ui: &mut Ui, value: &mut Variable, width: f32) {
     let glyph = match value.ty { VarType::Integer | VarType::Double => "#", VarType::DateTime => "▦", _ => "T" };
     icon(ui, glyph, egui::FontId::proportional(13.0));
     let inner = egui::Rect::from_min_max(rect.min + vec2(26.0, 0.0), rect.max - vec2(8.0, 0.0));
-    let hint = RichText::new(if compound { "JSON".to_string() } else { type_label(value) }).color(MUTED);
+    let hint = RichText::new(if compound { "JSON".to_string() } else { type_label(value) }).color(color(ui, Role::TextMuted));
     let edit = ui.put(inner, egui::TextEdit::singleline(&mut value.default).frame(false).hint_text(hint).vertical_align(egui::Align::Center));
     if compound && edit.lost_focus() { ui.data_mut(|d| d.insert_temp(editing_id, false)); }
 }
 
 pub(crate) fn type_label(value: &Variable) -> String {
     let base = match value.ty {
-        VarType::DataType => format!("Data ({})", value.data_type),
-        VarType::Enum => format!("Enum ({})", value.data_type),
-        VarType::ImagePath => "Image Path".into(),
-        _ => value.ty.label().into(),
+        VarType::DataType => format!("{} ({})", ff("Data"), value.data_type),
+        VarType::Enum => format!("{} ({})", ff("Enum"), value.data_type),
+        VarType::ImagePath => t!("build-data-image-path"),
+        _ => ff(value.ty.label()),
     };
     if value.is_list {
-        format!("List < {base} >")
+        format!("{} < {base} >", ff("List"))
     } else {
         base
     }
@@ -217,15 +219,16 @@ pub(crate) fn field_table(
                 .min_row_height(if persisted { 32.0 } else { 36.0 })
                 .spacing(vec2(8.0, 8.0))
                 .show(ui, |ui| {
-                    let name_label = table_header(ui, name_width, "Field Name", duplicate, false);
-                    if duplicate { name_label.on_hover_text("Double click the field name to rename it."); }
-                    table_label(ui, type_width, RichText::new("Data Type").color(MUTED));
+                    let muted = color(ui, Role::TextMuted);
+                    let name_label = table_header(ui, name_width, &t!("build-data-field-name"), duplicate, false);
+                    if duplicate { name_label.on_hover_text(t!("build-data-rename-field-help")); }
+                    table_label(ui, type_width, RichText::new(t!("build-data-data-type")).color(muted));
                     if persisted {
-                        table_label(ui, persisted_width, RichText::new("Persisted").color(MUTED));
+                        table_label(ui, persisted_width, RichText::new(t!("build-data-persisted")).color(muted));
                     }
-                    let default_label = table_header(ui, default_width, "Default Value", duplicate, false);
-                    if duplicate { default_label.on_hover_text("The default value returned when you try to read\na field that does not exist in the data.\n\nNote: This does not actually set the field when a\ndata type item is created."); }
-                    table_header(ui, actions_width, "Actions", false, true);
+                    let default_label = table_header(ui, default_width, &t!("build-data-default-value"), duplicate, false);
+                    if duplicate { default_label.on_hover_text(t!("build-data-default-value-help")); }
+                    table_header(ui, actions_width, &t!("build-data-actions"), false, true);
                     ui.end_row();
                     for (i, value) in values.iter_mut().enumerate() {
                         if !value.name.to_lowercase().contains(&query) {
@@ -234,20 +237,20 @@ pub(crate) fn field_table(
                         ui.push_id(i, |ui| {
                             let (rect, _) = ui.allocate_exact_size(vec2(name_width, 32.0), egui::Sense::hover());
                             ui.painter().text(rect.left_center() + vec2(6.0, 0.0), egui::Align2::CENTER_CENTER,
-                                "\u{eff6}", egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
+                                '\u{eff6}', egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), color(ui, Role::TextMuted));
                             ui.painter().text(rect.left_center() + vec2(21.0, 0.0), egui::Align2::LEFT_CENTER,
-                                &value.name, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), TEXT);
+                                &value.name, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), color(ui, Role::Text));
                         });
                         table_label(
                             ui,
                             type_width,
-                            RichText::new(type_label(value)).color(MUTED),
+                            RichText::new(type_label(value)).color(muted),
                         );
                         if persisted {
                             table_label(
                                 ui,
                                 persisted_width,
-                                RichText::new(value.persisted.to_string()).color(MUTED),
+                                RichText::new(value.persisted.to_string()).color(muted),
                             );
                         }
                         ui.push_id(("default", i), |ui| {
@@ -270,7 +273,7 @@ pub(crate) fn field_table(
                                     && ui
                                         .add(
                                             egui::Button::new(
-                                                RichText::new("\u{ef7f}")
+                                                RichText::new('\u{ef7f}'.to_string())
                                                     .family(egui::FontFamily::Name(
                                                         "material".into(),
                                                     ))
@@ -279,7 +282,7 @@ pub(crate) fn field_table(
                                             .small()
                                             .frame(false),
                                         )
-                                        .on_hover_text("Duplicate this field")
+                                        .on_hover_text(t!("build-data-duplicate-field"))
                                         .clicked()
                                 {
                                     copy = Some(i);
@@ -287,28 +290,28 @@ pub(crate) fn field_table(
                                 let edit = ui
                                     .add(
                                         egui::Button::new(
-                                            RichText::new("\u{f00d}")
+                                            RichText::new('\u{f00d}'.to_string())
                                                 .family(egui::FontFamily::Name("material".into()))
                                                 .size(15.0),
                                         )
                                         .small()
                                         .frame(false),
                                     )
-                                    .on_hover_text(if duplicate { "Edit the field properties" } else { "Edit this variable's properties" });
+                                    .on_hover_text(if duplicate { t!("build-data-edit-field-properties") } else { t!("build-data-edit-variable-properties") });
                                 if edit.clicked() {
                                     editing = Some(i);
                                 }
                                 if ui
                                     .add(
                                         egui::Button::new(
-                                            RichText::new("\u{efaa}")
+                                            RichText::new('\u{efaa}'.to_string())
                                                 .family(egui::FontFamily::Name("material".into()))
                                                 .size(15.0),
                                         )
                                         .small()
                                         .frame(false),
                                     )
-                                    .on_hover_text(if duplicate { "Delete this field" } else { "Delete this variable" })
+                                    .on_hover_text(if duplicate { t!("build-data-delete-field") } else { t!("build-data-delete-variable") })
                                     .clicked()
                                 {
                                     remove = Some(i);
@@ -320,7 +323,7 @@ pub(crate) fn field_table(
                         ui.painter().hline(
                             table_x,
                             y,
-                            egui::Stroke::new(1.0, egui::Color32::from_rgb(0x24, 0x27, 0x2C)),
+                            egui::Stroke::new(1.0, color(ui, Role::BuildDataRule)),
                         );
                     }
                 });
@@ -330,7 +333,7 @@ pub(crate) fn field_table(
         let mut open = true;
         let mut done = false;
         let mut error: Option<String> = None;
-        egui::Window::new("Edit Field")
+        egui::Window::new(t!("build-data-edit-field"))
             .id(editor_id.with("window"))
             .open(&mut open)
             .collapsible(false)
@@ -341,7 +344,7 @@ pub(crate) fn field_table(
                 ui.set_width(300.0);
                 if ui.add(
                     egui::TextEdit::singleline(&mut value.name)
-                        .hint_text("Field Name")
+                        .hint_text(t!("build-data-field-name"))
                         .desired_width(f32::INFINITY),
                 ).changed() {
                     value.name = crate::editor::property::inspector::variable_name_text(&value.name);
@@ -359,17 +362,17 @@ pub(crate) fn field_table(
                             }
                         });
                 }
-                ui.checkbox(&mut value.is_list, "Is List");
+                ui.checkbox(&mut value.is_list, t!("build-data-is-list"));
                 if persisted {
-                    ui.checkbox(&mut value.persisted, "Persisted");
+                    ui.checkbox(&mut value.persisted, t!("build-data-persisted"));
                 }
                 let others: Vec<&str> = other_names.iter().map(String::as_str)
                     .chain(names.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n.as_str())).collect();
                 error = crate::editor::property::inspector::variable_name_error(&value.name, &others);
                 if let Some(error) = &error {
-                    ui.colored_label(RED, error.as_str());
+                    ui.colored_label(color(ui, Role::BuildEditorRed), error.as_str());
                 }
-                if ui.add_enabled(error.is_none(), egui::Button::new("Done")).clicked() {
+                if ui.add_enabled(error.is_none(), egui::Button::new(t!("done"))).clicked() {
                     done = true;
                 }
             });
@@ -408,7 +411,7 @@ pub(crate) fn field_table(
         }
     });
     if values.is_empty() {
-        ui.label(RichText::new("No fields created").color(MUTED));
+        ui.label(RichText::new(t!("build-data-no-fields-created")).color(color(ui, Role::TextMuted)));
     }
 }
 
@@ -427,15 +430,15 @@ fn table_label(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
 fn table_header(ui: &mut Ui, width: f32, text: &str, info: bool, centre: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), egui::Sense::hover());
     let font = egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
-    let left = if text == "Field Name" { 22.0 } else { 0.0 };
-    let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), MUTED);
+    let left = if text == t!("build-data-field-name") { 22.0 } else { 0.0 };
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color(ui, Role::TextMuted));
     let x = if centre { rect.center().x - galley.size().x / 2.0 } else { rect.left() + left };
     let at = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
     let text_rect = egui::Rect::from_min_size(at, galley.size());
-    ui.painter().galley(at, galley, MUTED);
+    ui.painter().galley(at, galley, color(ui, Role::TextMuted));
     if info {
         ui.painter().text(egui::pos2(text_rect.right() + 6.0, rect.center().y), egui::Align2::LEFT_CENTER,
-            "\u{e33d}", egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
+            "\u{e33d}", egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), color(ui, Role::TextMuted));
     }
     response
 }

@@ -15,6 +15,7 @@ Un espace de travail Cargo (`Cargo.toml` à la racine) ; le binaire est `target/
 | Composants d'interface : barre de titre, polices, contrôles des pages de réglages (`control/`), fonds de fenêtre, rastériseur ; couleurs prises au thème, textes `t!()` | `lib/ui/` |
 | Thèmes de couleur : rôles (`Role`), préréglages `preset/dark.toml` et `light.toml`, `color(ui, Role::…)`, choix Sombre / Clair / Système, zones exemptées de la recoloration de Build, anciennes constantes (`legacy`) pour Build, pas encore converti | `lib/theme/` |
 | Langues de l'interface : Fluent, catalogue par crate (`locale/<langue>/<nom>.ftl`, `catalog!`, `t!`), textes communs, contrôles des clés et des libellés en dur | `lib/i18n/` |
+| Build aux thèmes et aux langues : catalogue fait de tous les `module/build/locale/<langue>/*.ftl` (rassemblés par `build.rs`, un fichier par zone), éditeur et panneaux des widgets au thème (`editor::tone::region`, rôles `build.*`), noms FlutterFlow traduits à l'affichage (`editor::tone::ff`) | `module/build/locale/`, `module/build/src/editor/tone.rs` |
 | Liens avec l'ordinateur : fenêtre native, son, presse-papiers, pipette, ouvrir avec, HTTP, outils lancés depuis le Dock | `lib/platform/` |
 | Agents de code (Claude, Codex, Gemini) et protocole MCP | `lib/agent/` |
 | Écriture sûre, historique annuler/rétablir, fichier des préférences | `lib/store/` |

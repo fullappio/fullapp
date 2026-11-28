@@ -146,6 +146,12 @@ pub fn device_size(d: &Device, landscape: bool) -> Vec2 {
 }
 
 pub fn draw_frame(painter: &Painter, center: egui::Pos2, screen: Vec2, d: &Device, s: f32) -> Rect {
+    draw_frame_on(painter, &true, center, screen, d, s)
+}
+
+pub fn draw_frame_on(painter: &Painter, on: &(impl fullapp_theme::Surface + ?Sized), center: egui::Pos2, screen: Vec2, d: &Device, s: f32) -> Rect {
+    use fullapp_theme::Role;
+    let [desktop, rim, bezel_fill, side] = fullapp_theme::colors(on, [Role::BuildCanvasFrameDesktop, Role::BuildCanvasFrameRim, Role::BuildCanvasFrameBezel, Role::BuildCanvasFrameButton]);
     let bezel = match d.kind {
         DeviceKind::Phone => 12.0,
         DeviceKind::Tablet => 18.0,
@@ -153,15 +159,14 @@ pub fn draw_frame(painter: &Painter, center: egui::Pos2, screen: Vec2, d: &Devic
     } * s;
     let screen_r = Rect::from_center_size(center, screen);
     if d.kind == DeviceKind::Desktop {
-        painter.rect_filled(screen_r.expand(1.0), CornerRadius::same(8), Color32::from_gray(40));
+        painter.rect_filled(screen_r.expand(1.0), CornerRadius::same(8), desktop);
         return screen_r;
     }
     let outer = screen_r.expand(bezel);
     let rad = if d.kind == DeviceKind::Phone { 56.0 * s } else { 36.0 * s };
-    painter.rect_filled(outer.expand(2.0 * s), CornerRadius::same((rad + 2.0 * s).min(255.0) as u8), Color32::from_gray(70));
-    painter.rect_filled(outer, CornerRadius::same(rad.min(255.0) as u8), Color32::from_gray(8));
+    painter.rect_filled(outer.expand(2.0 * s), CornerRadius::same((rad + 2.0 * s).min(255.0) as u8), rim);
+    painter.rect_filled(outer, CornerRadius::same(rad.min(255.0) as u8), bezel_fill);
     if d.kind == DeviceKind::Phone {
-        let side = Color32::from_gray(50);
         for (y, h) in [(0.17, 0.035), (0.24, 0.07), (0.33, 0.07)] {
             painter.rect_filled(
                 Rect::from_min_size(pos2(outer.left() - 5.0 * s, outer.top() + outer.height() * y), vec2(4.0 * s, outer.height() * h)),
@@ -308,7 +313,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             r.nw = rad.min(255.0) as u8;
             r.ne = rad.min(255.0) as u8;
             if ab.elevation > 0.0 {
-                let sh = egui::epaint::Shadow { offset: [0, (ab.elevation * s) as i8], blur: (ab.elevation * 3.0 * s) as u8, spread: 0, color: Color32::from_black_alpha(40) };
+                let sh = egui::epaint::Shadow { offset: [0, (ab.elevation * s) as i8], blur: (ab.elevation * 3.0 * s) as u8, spread: 0, color: super::content::APP_BAR_SHADOW };
                 clip.add(sh.as_shape(bar, r));
             }
             clip.rect_filled(bar, r, fill);
@@ -388,7 +393,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
 
     if a.page.is_some() && show_status && status_h > 0.0 {
         let clip = &system_clip;
-        let sc = if status_on_dark || (a.dark && a.page.map(|p| p.app_bar.is_none()).unwrap_or(false)) { Color32::WHITE } else { Color32::from_gray(20) };
+        let sc = if status_on_dark || (a.dark && a.page.map(|p| p.app_bar.is_none()).unwrap_or(false)) { Color32::WHITE } else { super::content::STATUS_TEXT };
         let sy = screen.top() + status_h * 0.55;
         let sf = FontId::new(15.0 * s, bold_family());
         clip.text(pos2(screen.left() + 34.0 * s, sy), Align2::LEFT_CENTER, "5:13", sf, sc);
@@ -398,7 +403,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         clip.rect_filled(bat, CornerRadius::same((4.0 * s) as u8), sc.gamma_multiply(0.4));
         clip.rect_filled(Rect::from_min_size(bat.min, vec2(bat.width() * level, bat.height())), CornerRadius { nw: (4.0 * s) as u8, sw: (4.0 * s) as u8, ne: 0, se: 0 }, sc);
         clip.rect_filled(Rect::from_center_size(pos2(bat.right() + 2.0 * s, sy), vec2(2.0 * s, 5.0 * s)), CornerRadius::same(1), sc.gamma_multiply(0.4));
-        let digits = if sc == Color32::WHITE { Color32::from_gray(20) } else { Color32::WHITE };
+        let digits = if sc == Color32::WHITE { super::content::STATUS_TEXT } else { Color32::WHITE };
         clip.text(bat.center(), Align2::CENTER_CENTER, "76", FontId::new(10.0 * s, bold_family()), digits);
         for i in 0..4 {
             let h = (4.0 + i as f32 * 2.5) * s;
@@ -519,7 +524,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
 
     if framed && phone && a.page.is_some() {
         let ind = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 9.0 * s), vec2(130.0 * s, 5.0 * s));
-        system_clip.rect_filled(ind, CornerRadius::same(3), if a.dark { Color32::from_gray(220) } else { Color32::from_gray(25) });
+        system_clip.rect_filled(ind, CornerRadius::same(3), if a.dark { super::content::HOME_INDICATOR_ON_DARK } else { super::content::HOME_INDICATOR_ON_LIGHT });
     }
     if framed && a.device.island && phone {
         let isl = Rect::from_center_size(pos2(screen.center().x, screen.top() + 22.0 * s), vec2(118.0 * s, 34.0 * s));

@@ -1,8 +1,9 @@
-use crate::studio::{MUTED, PANEL2, TEXT};
+use crate::editor::tone::ff;
+use fullapp_theme::{color, Role};
 use crate::core::bindings::{Bindings, Choice};
 use crate::core::model::{ColorRef, Kind, TextAlignment, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::editor::property::{align_grid_keyed, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
-use egui::{Align2, Color32, FontId, RichText, Sense, Ui, vec2};
+use egui::{Align2, FontId, RichText, Sense, Ui, vec2};
 
 pub struct PanelCtx<'a> {
     pub kind: Kind,
@@ -135,9 +136,9 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
                 crate::core::bindings::row(ui, label, kind, id, bindings, choices, |ui| edit(ui, editor, kind, id, &mut rest));
             }
             Row::Labeled(label, help, editor) => {
-                let response = ui.label(RichText::new(*label).color(MUTED).size(12.5));
+                let response = ui.label(RichText::new(ff(label)).color(color(ui, Role::TextMuted)).size(12.5));
                 if !help.is_empty() {
-                    response.on_hover_text(*help);
+                    response.on_hover_text(ff(help));
                 }
                 edit_ctx(ui, editor, ctx);
             }
@@ -159,10 +160,11 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
                                 let (kind, id, choices) = (ctx.kind, ctx.id, ctx.choices);
                                 let bindings = &mut *ctx.bindings;
                                 let mut rest = PanelRest { props: &mut *ctx.props, theme: ctx.theme };
-                                crate::core::bindings::row_keyed(col, cell.label, id, key, ty, bindings, choices, |ui| edit(ui, &cell.editor, kind, id, &mut rest));
+                                crate::core::bindings::row_keyed(col, &ff(cell.label), id, key, ty, bindings, choices, |ui| edit(ui, &cell.editor, kind, id, &mut rest));
                             }
                             None => {
-                                col.label(RichText::new(cell.label).color(MUTED).size(12.5));
+                                let tint = color(col, Role::TextMuted);
+                                col.label(RichText::new(ff(cell.label)).color(tint).size(12.5));
                                 edit_ctx(col, &cell.editor, ctx);
                             }
                         }
@@ -171,26 +173,26 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
             }
             Row::Switch(prop, label, help) => {
                 let mut on = get(ctx.kind, ctx.props, prop).as_bool().unwrap_or(false);
-                let response = switch_line(ui, label, false, &mut on);
+                let response = switch_line(ui, &ff(label), false, &mut on);
                 if !help.is_empty() {
-                    response.on_hover_text(*help);
+                    response.on_hover_text(ff(help));
                 }
                 set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(on));
             }
             Row::BoldSwitch(prop, label) => {
                 let mut on = get(ctx.kind, ctx.props, prop).as_bool().unwrap_or(false);
-                switch_line(ui, label, true, &mut on);
+                switch_line(ui, &ff(label), true, &mut on);
                 set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(on));
             }
             Row::BoundSwitch(label, key, ty, prop) => {
                 let mut on = get(ctx.kind, ctx.props, prop).as_bool().unwrap_or(false);
-                crate::core::bindings::row_inline(ui, label, ctx.id, key, *ty, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut on); });
+                crate::core::bindings::row_inline(ui, &ff(label), ctx.id, key, *ty, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut on); });
                 set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(on));
             }
             Row::TitleBinding(label, key, ty) => {
                 if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("section_head"))) {
                     let at = egui::Rect::from_min_size(egui::pos2(r.left() + w + 4.0, r.top() + 1.0), vec2(22.0, r.height() - 2.0));
-                    crate::core::bindings::variable_button_at(ui, at, label, ctx.id, key, *ty, ctx.bindings, ctx.choices);
+                    crate::core::bindings::variable_button_at(ui, at, &ff(label), ctx.id, key, *ty, ctx.bindings, ctx.choices);
                 }
             }
             Row::When(test, rows) => {
@@ -200,7 +202,7 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
             }
             Row::Editor(editor) => edit_ctx(ui, editor, ctx),
             Row::Note(text) => {
-                ui.label(RichText::new(*text).color(MUTED).size(11.0));
+                ui.label(RichText::new(ff(text)).color(color(ui, Role::TextMuted)).size(11.0));
             }
             Row::Separator => {
                 ui.separator();
@@ -278,9 +280,10 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         Editor::ThemeStyle => style_combo(ui, ("st", id), p.style_mut(), theme),
         Editor::FontFamily => {
             let b = p.button_mut();
-            let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
+            let primary = ff("Primary Family");
+            let family = if b.font_family.is_empty() { primary.clone() } else { b.font_family.clone() };
             dropdown(ui, &family, |ui| {
-                if ui.selectable_label(b.font_family.is_empty(), "Primary Family").clicked() { b.font_family.clear(); ui.close(); }
+                if ui.selectable_label(b.font_family.is_empty(), primary.as_str()).clicked() { b.font_family.clear(); ui.close(); }
                 for name in crate::editor::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
             });
         }
@@ -299,15 +302,15 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             }
         }
         Editor::Styling => {
-            egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
+            egui::Frame::new().fill(color(ui, Role::SurfaceRaised)).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 ui.horizontal(|ui| {
                     let (mut italic, mut underline, mut strikethrough) = (p.italic(), p.underline(), p.button().strikethrough);
-                    for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut italic), ('\u{e19a}', "Underline", &mut underline), ('\u{e177}', "Strikethrough", &mut strikethrough)] {
+                    for (glyph, tip, value) in [('\u{e0fb}', ff("Italic"), &mut italic), ('\u{e19a}', ff("Underline"), &mut underline), ('\u{e177}', ff("Strikethrough"), &mut strikethrough)] {
                         let on = *value;
                         let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
-                        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
+                        if on { ui.painter().rect_filled(r, 5, color(ui, Role::SegmentChipPlain)); }
+                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
                         if resp.on_hover_text(tip).clicked() { *value = !on; }
                     }
                     if italic != p.italic() { *p.italic_mut() = italic; }
@@ -336,14 +339,14 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             if color != before { set_if_changed(kind, p, prop, crate::widget::color_value(&color)); }
         }
         Editor::TextAlign => {
-            egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
+            egui::Frame::new().fill(color(ui, Role::SurfaceRaised)).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    for (a, glyph, tip) in [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")] {
+                    for (a, glyph, tip) in [(TextAlignment::Start, '\u{e185}', ff("Left")), (TextAlignment::Center, '\u{e182}', ff("Center")), (TextAlignment::End, '\u{e183}', ff("Right")), (TextAlignment::Justify, '\u{e184}', ff("Justify"))] {
                         let on = p.text_align() == a;
                         let (r, resp) = ui.allocate_exact_size(vec2(28.0, 24.0), Sense::click());
-                        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
+                        if on { ui.painter().rect_filled(r, 5, color(ui, Role::BuildPanelAlignOn)); }
+                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
                         if resp.on_hover_text(tip).clicked() { *p.text_align_mut() = a; }
                     }
                 });
@@ -351,36 +354,37 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         }
         Editor::Shadows => {
             let b = p.button_mut();
-            ui.label(RichText::new("Shadows").strong().size(13.0));
+            ui.label(RichText::new(ff("Shadows")).strong().size(13.0));
             let mut remove = None;
             for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
                     for (k, label) in ["x", "y", "blur"].iter().enumerate() {
-                        ui.label(RichText::new(*label).color(MUTED).size(11.0));
+                        ui.label(RichText::new(ff(label)).color(color(ui, Role::TextMuted)).size(11.0));
                         ui.add(egui::DragValue::new(&mut shadow[k]).range(if k == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
                     }
                     if ui.small_button("×").clicked() { remove = Some(i); }
                 });
             }
             if let Some(i) = remove { b.text_shadows.remove(i); }
-            if fullapp_ui::control::outlined_button(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
+            if fullapp_ui::control::outlined_button(ui, Some('\u{e13d}'), &ff("Add Shadow"), 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
         }
         Editor::OptionalNumber(prop, salt) => {
             let key = egui::Id::new((*salt, id));
             let current = get(kind, p, prop).as_f64();
             let mut text = ui.data_mut(|d| d.get_temp::<String>(key)).unwrap_or_else(|| current.map(crate::render::shaders::dart_double).unwrap_or_default());
-            if ui.add(egui::TextEdit::singleline(&mut text).hint_text("Unset").desired_width(80.0)).changed() {
+            if ui.add(egui::TextEdit::singleline(&mut text).hint_text(ff("Unset")).desired_width(80.0)).changed() {
                 let value = text.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0);
                 set_if_changed(kind, p, prop, serde_json::json!(value));
             }
             ui.data_mut(|d| d.insert_temp(key, text));
         }
         Editor::Overflow => {
-            let shown = p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified");
-            dropdown(ui, shown, |ui| {
-                if ui.selectable_label(p.text_overflow().is_none(), "Unspecified").clicked() { *p.text_overflow_mut() = None; ui.close(); }
+            let unspecified = ff("Unspecified");
+            let shown = p.text_overflow().map(|m| ff(m.label())).unwrap_or_else(|| unspecified.clone());
+            dropdown(ui, &shown, |ui| {
+                if ui.selectable_label(p.text_overflow().is_none(), unspecified.as_str()).clicked() { *p.text_overflow_mut() = None; ui.close(); }
                 for mode in TextOverflowMode::ALL {
-                    if ui.selectable_label(p.text_overflow() == Some(mode), mode.label()).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); }
+                    if ui.selectable_label(p.text_overflow() == Some(mode), ff(mode.label())).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); }
                 }
             });
         }
@@ -395,10 +399,10 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         }
         Editor::Choice(prop, choices) => {
             let current = get(kind, p, prop).as_str().unwrap_or_default().to_string();
-            let shown = choices.iter().find(|(_, value)| *value == current).map_or(current.as_str(), |(label, _)| *label);
+            let shown = choices.iter().find(|(_, value)| *value == current).map_or(current.clone(), |(label, _)| ff(label));
             let mut picked = None;
-            dropdown(ui, shown, |ui| {
-                for (label, value) in choices.iter() { if ui.selectable_label(current == *value, *label).clicked() { picked = Some(*value); ui.close(); } }
+            dropdown(ui, &shown, |ui| {
+                for (label, value) in choices.iter() { if ui.selectable_label(current == *value, ff(label)).clicked() { picked = Some(*value); ui.close(); } }
             });
             if let Some(value) = picked { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }

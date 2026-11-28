@@ -3,6 +3,9 @@ use crate::{studio::*, core::{bindings::{Choice, Input, Source}, model::*}};
 use egui::{RichText, Ui};
 use crate::core::project_setting as setting;
 use std::collections::BTreeMap;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 use crate::editor::canvas::CanvasView;
 use crate::editor::Editor;
 use crate::editor::preview::PreviewState;
@@ -24,18 +27,24 @@ fn target(editor: &Editor) -> Option<&Node> { if editor.selected.is_some() { edi
 fn target_mut(editor: &mut Editor) -> Option<crate::core::edit::Part<'_, Node>> { if editor.selected.is_some() { editor.selected_node_mut() } else { editor.root_part() } }
 pub fn heading(ui: &mut Ui, text: &str, help: &str) {
     ui.label(RichText::new(text).strong().size(14.0));
-    if !help.is_empty() { ui.label(RichText::new(help).color(MUTED).size(12.0)); }
+    if !help.is_empty() { ui.label(RichText::new(help).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0)); }
     ui.add_space(8.0);
 }
 fn field(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui)) {
-    ui.vertical(|ui| { ui.label(RichText::new(name).color(MUTED).size(12.0)); add(ui); });
+    ui.vertical(|ui| { ui.label(RichText::new(name).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0)); add(ui); });
 }
 fn text(ui: &mut Ui, name: &str, value: &mut String) {
     field(ui, name, |ui| { ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY)); });
 }
 fn select(ui: &mut Ui, name: &str, value: &mut String, options: &[&str]) {
-    let split = |o: &str| -> (String, String) { match o.split_once('|') { Some((v, l)) => (v.into(), l.into()), None => (o.into(), o.into()) } };
-    let shown = options.iter().map(|o| split(o)).find(|(v, _)| v == value).map(|(_, l)| l).unwrap_or_else(|| if value.is_empty() { "Select…".into() } else { value.clone() });
+    select_with(ui, name, value, options, false);
+}
+fn select_named(ui: &mut Ui, name: &str, value: &mut String, options: &[&str]) {
+    select_with(ui, name, value, options, true);
+}
+fn select_with(ui: &mut Ui, name: &str, value: &mut String, options: &[&str], named: bool) {
+    let split = |o: &str| -> (String, String) { let (v, l) = match o.split_once('|') { Some((v, l)) => (v.to_string(), l.to_string()), None => (o.to_string(), o.to_string()) }; (v, if named { ff(&l) } else { l }) };
+    let shown = options.iter().map(|o| split(o)).find(|(v, _)| v == value).map(|(_, l)| l).unwrap_or_else(|| if value.is_empty() { t!("build-property-select") } else { value.clone() });
     field(ui, name, |ui| { egui::ComboBox::from_id_salt(name).width(ui.available_width() - 8.0)
         .selected_text(shown).show_ui(ui, |ui| {
             for option in options { let (v, l) = split(option); ui.selectable_value(value, v, l); }
@@ -43,13 +52,13 @@ fn select(ui: &mut Ui, name: &str, value: &mut String, options: &[&str]) {
 }
 pub(crate) fn toggle(ui: &mut Ui, text: &str, value: &mut bool) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(text).color(crate::studio::MUTED).size(12.5));
+        ui.label(RichText::new(ff(text)).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::editor::property::toggle(ui, value); });
     });
 }
 fn fold(ui: &mut Ui, name: &str, open: bool, add: impl FnOnce(&mut Ui)) {
     ui.add_space(6.0);
-    egui::CollapsingHeader::new(RichText::new(name).strong()).default_open(open).show(ui, add);
+    egui::CollapsingHeader::new(RichText::new(ff(name)).strong()).id_salt(name).default_open(open).show(ui, add);
     ui.separator();
 }
 
@@ -64,8 +73,8 @@ fn input_ui_list_named(ui: &mut Ui, key: &str, label: &str, input: &mut Input, c
         field(ui, label, |ui| {
             if let Some(binding) = input.variable.clone() {
                 ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(ACCENT_HI, format!("{} · {}", binding.source.label(), binding.name));
-                    if ui.small_button("×").on_hover_text("Remove variable").clicked() { input.variable = None; }
+                    ui.colored_label(fullapp_theme::color(ui, Role::AccentHover), format!("{} · {}", binding.source.label(), binding.name));
+                    if ui.small_button("×").on_hover_text(t!("build-property-remove-variable")).clicked() { input.variable = None; }
                 });
             } else if input.ty == VarType::Boolean && !list {
                 let mut value = input.value == "true";
@@ -74,10 +83,10 @@ fn input_ui_list_named(ui: &mut Ui, key: &str, label: &str, input: &mut Input, c
                 let response = ui.add(egui::TextEdit::singleline(&mut input.value).hint_text(hint).desired_width(f32::INFINITY));
                 ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("inspector_input_rect",key)),response.rect));
             }
-            ui.menu_button(RichText::new("Set from Variable").color(ACCENT_HI).size(11.5), |ui| {
+            ui.menu_button(RichText::new(t!("build-property-set-from-variable")).color(fullapp_theme::color(ui, Role::AccentHover)).size(11.5), |ui| {
                 let matching: Vec<_> = choices.iter().filter(|choice| choice.is_list == list && choice.available &&
                     (choice.ty == input.ty || matches!((choice.ty, input.ty), (VarType::Integer, VarType::Double)))).collect();
-                if matching.is_empty() { ui.label("No compatible variables in this scope."); }
+                if matching.is_empty() { ui.label(t!("build-property-no-compatible-variables-in-this-scope")); }
                 for choice in matching {
                     if ui.button(format!("{} · {}", choice.binding.source.label(), choice.label)).clicked() {
                         input.variable = Some(Box::new(choice.binding.clone())); ui.close();
@@ -89,24 +98,24 @@ fn input_ui_list_named(ui: &mut Ui, key: &str, label: &str, input: &mut Input, c
 }
 
 pub fn parameter_title(ui: &mut Ui, salt: &str, variable: &Variable, input: &mut Input, choices: &[Choice]) {
-    let ty = if variable.ty == VarType::ImagePath { "Image Path".to_string() } else if variable.ty == VarType::Json { "Json".to_string() } else { variable.ty.label().to_string() };
-    let ty = if variable.is_list { format!("List < {ty} >") } else { ty };
+    let ty = if variable.ty == VarType::ImagePath { ff("Image Path") } else if variable.ty == VarType::Json { ff("Json") } else { ff(variable.ty.label()) };
+    let ty = if variable.is_list { t!("build-property-list-of-type", kind = ty) } else { ty };
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let mut job = egui::text::LayoutJob::default();
         let font = egui::FontId::proportional(12.5);
-        job.append(&variable.name, 0.0, egui::TextFormat { font_id: font.clone(), color: MUTED, ..Default::default() });
-        job.append(&format!("  [{ty}]"), 0.0, egui::TextFormat { font_id: font.clone(), color: MUTED, ..Default::default() });
-        if variable.required { job.append(" *", 0.0, egui::TextFormat { font_id: font, color: crate::studio::RED, ..Default::default() }); }
+        job.append(&variable.name, 0.0, egui::TextFormat { font_id: font.clone(), color: fullapp_theme::color(ui, Role::TextMuted), ..Default::default() });
+        job.append(&format!("  [{ty}]"), 0.0, egui::TextFormat { font_id: font.clone(), color: fullapp_theme::color(ui, Role::TextMuted), ..Default::default() });
+        if variable.required { job.append(" *", 0.0, egui::TextFormat { font_id: font, color: fullapp_theme::color(ui, Role::BuildEditorRed), ..Default::default() }); }
         ui.label(job);
         let (rect, _) = ui.allocate_exact_size(egui::vec2(22.0, 20.0), egui::Sense::hover());
         let response = ui.interact(rect, ui.id().with(("parameter_variable", salt)), egui::Sense::click());
-        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Color32::from_rgb(221, 151, 109));
-        let response = response.on_hover_text("Set from variable");
+        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), fullapp_theme::color(ui, Role::Variable));
+        let response = response.on_hover_text(t!("build-property-set-from-variable-lower"));
         egui::Popup::menu(&response).show(|ui| {
             let matching: Vec<_> = choices.iter().filter(|choice| choice.is_list == variable.is_list && choice.available &&
                 (choice.ty == variable.ty || matches!((choice.ty, variable.ty), (VarType::Integer, VarType::Double)))).collect();
-            if matching.is_empty() { ui.label("No compatible variables in this scope."); }
+            if matching.is_empty() { ui.label(t!("build-property-no-compatible-variables-in-this-scope")); }
             for choice in matching {
                 if ui.button(format!("{} · {}", choice.binding.source.label(), choice.label)).clicked() {
                     input.variable = Some(Box::new(choice.binding.clone())); ui.close();
@@ -121,7 +130,7 @@ pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut 
         .unwrap_or_else(|| Input::literal(variable.ty, imported.unwrap_or(&variable.default)));
     let before = input.clone();
     let literal_string = variable.ty == VarType::String && !variable.is_list && input.variable.is_none();
-    let hint = if !literal_string { "" } else if arguments.contains_key(&variable.name) { "[Empty String]" } else { "Unset" };
+    let hint = if !literal_string { String::new() } else if arguments.contains_key(&variable.name) { t!("build-property-empty-string") } else { ff("Unset") };
     ui.push_id(("component_parameter", variable.name.as_str()), |ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
         parameter_title(ui, &variable.name, variable, &mut input, choices);
@@ -132,13 +141,13 @@ pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut 
             let mut value = input.value == "true";
             if toggle_response(ui, &mut value) { input.value = value.to_string(); }
         } else {
-            let response = ui.add(egui::TextEdit::singleline(&mut input.value).hint_text(hint).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center));
+            let response = ui.add(egui::TextEdit::singleline(&mut input.value).hint_text(&hint).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center));
             ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("inspector_input_rect",variable.name.as_str())),response.rect));
         }
     });
     if input != before { arguments.insert(variable.name.clone(), input); }
     if literal_string && arguments.contains_key(&variable.name) {
-        let clear = ui.push_id(("component_parameter_clear", &variable.name), |ui| ui.small_button("Clear value")).inner;
+        let clear = ui.push_id(("component_parameter_clear", &variable.name), |ui| ui.small_button(t!("build-property-clear-value"))).inner;
         ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("component_parameter_clear_rect",variable.name.as_str())),clear.rect));
         if clear.clicked() { arguments.remove(&variable.name); }
     }
@@ -214,11 +223,11 @@ fn query_illustration(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 160.0), egui::Sense::hover());
     let p = ui.painter();
     let frame = egui::Rect::from_center_size(rect.center(), egui::vec2(250.0, 160.0));
-    p.rect(frame, 6, egui::Color32::from_rgb(0x2B, 0x2F, 0x36), egui::Stroke::NONE, egui::StrokeKind::Inside);
-    for i in 0..3 { p.circle_filled(frame.left_top() + egui::vec2(10.0 + i as f32 * 7.0, 8.0), 2.0, egui::Color32::from_rgb(0x8A, 0x90, 0x99)); }
+    p.rect(frame, 6, fullapp_theme::color(ui, Role::BuildPropertyQueryArtFrame), egui::Stroke::NONE, egui::StrokeKind::Inside);
+    for i in 0..3 { p.circle_filled(frame.left_top() + egui::vec2(10.0 + i as f32 * 7.0, 8.0), 2.0, fullapp_theme::color(ui, Role::BuildPropertyQueryArtDot)); }
     let inner = egui::Rect::from_min_max(frame.left_top() + egui::vec2(8.0, 18.0), frame.right_bottom() - egui::vec2(8.0, 8.0));
-    p.rect_filled(inner, 4, egui::Color32::from_rgb(0x1E, 0x21, 0x26));
-    let green = egui::Color32::from_rgb(0x3C, 0xC8, 0xA8);
+    p.rect_filled(inner, 4, fullapp_theme::color(ui, Role::BuildPropertyQueryArtInner));
+    let green = fullapp_theme::color(ui, Role::BuildPropertyQueryArtGreen);
     for (k, y) in [(0, inner.top() + 26.0), (1, inner.bottom() - 30.0)] {
         let c = egui::pos2(inner.left() + 34.0, y);
         for (dx, dy) in [(0.0, -7.0), (-7.0, 5.0), (7.0, 5.0)] {
@@ -226,23 +235,23 @@ fn query_illustration(ui: &mut Ui) {
             p.add(egui::Shape::closed_line(hex, egui::Stroke::new(1.6, green)));
         }
         let start = c + egui::vec2(22.0, 0.0);
-        p.circle_stroke(start, 4.0, egui::Stroke::new(1.4, egui::Color32::from_rgb(0xB0, 0xB6, 0xBE)));
+        p.circle_stroke(start, 4.0, egui::Stroke::new(1.4, fullapp_theme::color(ui, Role::BuildPropertyQueryArtLine)));
         let end = egui::pos2(inner.left() + 145.0, inner.center().y + if k == 0 { -14.0 } else { 6.0 });
         let mid = egui::pos2((start.x + end.x) / 2.0, if k == 0 { start.y } else { start.y });
         let pts: Vec<egui::Pos2> = (0..=16).map(|i| { let s = i as f32 / 16.0; let a = start.lerp(mid, s); let b = mid.lerp(end, s); a.lerp(b, s) }).collect();
-        p.add(egui::Shape::line(pts, egui::Stroke::new(1.4, egui::Color32::from_rgb(0xB0, 0xB6, 0xBE))));
-        p.add(egui::Shape::convex_polygon(vec![end, end + egui::vec2(-7.0, -4.0), end + egui::vec2(-7.0, 4.0)], egui::Color32::from_rgb(0xB0, 0xB6, 0xBE), egui::Stroke::NONE));
+        p.add(egui::Shape::line(pts, egui::Stroke::new(1.4, fullapp_theme::color(ui, Role::BuildPropertyQueryArtLine))));
+        p.add(egui::Shape::convex_polygon(vec![end, end + egui::vec2(-7.0, -4.0), end + egui::vec2(-7.0, 4.0)], fullapp_theme::color(ui, Role::BuildPropertyQueryArtLine), egui::Stroke::NONE));
         for (j, w) in [52.0, 40.0, 46.0].iter().enumerate() {
-            p.rect_filled(egui::Rect::from_min_size(egui::pos2(inner.left() + 14.0, y + 22.0 + j as f32 * 7.0), egui::vec2(*w, 3.0)), 1, egui::Color32::from_rgb(0x46, 0x4A, 0x52));
+            p.rect_filled(egui::Rect::from_min_size(egui::pos2(inner.left() + 14.0, y + 22.0 + j as f32 * 7.0), egui::vec2(*w, 3.0)), 1, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtLine));
         }
     }
     let logo = egui::pos2(inner.right() - 50.0, inner.top() + 36.0);
-    let purple = egui::Color32::from_rgb(0x6E, 0x4B, 0xF2);
+    let purple = fullapp_theme::color(ui, Role::BuildPropertyQueryArtPurple);
     for (dx, dy) in [(0.0, 0.0), (-6.0, 10.0), (-12.0, 20.0)] {
         let o = logo + egui::vec2(dx, dy);
         p.add(egui::Shape::closed_line(vec![o, o + egui::vec2(18.0, 0.0), o + egui::vec2(12.0, 8.0), o + egui::vec2(-6.0, 8.0)], egui::Stroke::new(1.8, purple)));
     }
-    for j in 0..4 { p.rect_filled(egui::Rect::from_min_size(egui::pos2(inner.right() - 70.0, inner.center().y + 10.0 + j as f32 * 7.0), egui::vec2(56.0 - (j % 2) as f32 * 12.0, 3.0)), 1, egui::Color32::from_rgb(0x46, 0x4A, 0x52)); }
+    for j in 0..4 { p.rect_filled(egui::Rect::from_min_size(egui::pos2(inner.right() - 70.0, inner.center().y + 10.0 + j as f32 * 7.0), egui::vec2(56.0 - (j % 2) as f32 * 12.0, 3.0)), 1, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtLine)); }
 }
 
 fn query_menu(ui: &mut Ui, items: &[&str], selected: Option<usize>) -> Option<usize> {
@@ -251,8 +260,8 @@ fn query_menu(ui: &mut Ui, items: &[&str], selected: Option<usize>) -> Option<us
     ui.add_space(2.0);
     for (i, label) in items.iter().enumerate() {
         let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
-        if hit.hovered() || selected == Some(i) { ui.painter().rect_filled(row.shrink2(egui::vec2(4.0, 1.0)), 6, egui::Color32::from_rgb(0x2E, 0x33, 0x3B)); }
-        ui.painter().text(row.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER, *label, egui::FontId::proportional(13.0), TEXT);
+        if hit.hovered() || selected == Some(i) { ui.painter().rect_filled(row.shrink2(egui::vec2(4.0, 1.0)), 6, fullapp_theme::color(ui, Role::BuildPropertyMenuHover)); }
+        ui.painter().text(row.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER, *label, egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::Text));
         if hit.clicked() { picked = Some(i); }
     }
     ui.add_space(4.0);
@@ -264,12 +273,12 @@ fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, op
     let menu_open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&hit)) || open;
     let focused = focused || menu_open;
     crate::editor::property::text_panel::frame(ui, row, egui::Color32::TRANSPARENT, focused);
-    let g = ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, shown, egui::FontId::proportional(13.0), if placeholder { MUTED } else { TEXT });
-    if menu_open { ui.painter().vline(g.right() + 0.5, (row.center().y - 8.0)..=(row.center().y + 8.0), egui::Stroke::new(1.0, TEXT)); }
-    ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    let g = ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, shown, egui::FontId::proportional(13.0), if placeholder { fullapp_theme::color(ui, Role::TextMuted) } else { fullapp_theme::color(ui, Role::Text) });
+    if menu_open { ui.painter().vline(g.right() + 0.5, (row.center().y - 8.0)..=(row.center().y + 8.0), egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::Text))); }
+    ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     let menu_id = egui::Popup::default_response_id(&hit);
     if open { egui::Popup::open_id(ui.ctx(), menu_id); }
-    let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1F, 0x23, 0x29)).stroke(egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER)).corner_radius(6);
+    let frame = egui::Frame::new().fill(fullapp_theme::color(ui.ctx(), Role::BuildPropertyMenuFill)).stroke(egui::Stroke::new(1.0, fullapp_theme::color(ui.ctx(), Role::PanelFieldEdge))).corner_radius(6);
     egui::Popup::menu(&hit).width(row.width()).gap(8.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| { let picked = query_menu(ui, items, selected); if picked.is_some() { ui.close(); } picked }).and_then(|r| r.inner)
 }
@@ -283,7 +292,7 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
     let pos = egui::pos2((anchor.left() - 315.0).max(8.0), (anchor.top() - 49.0).max(8.0));
     let menu_open = std::mem::take(&mut w.menu);
     egui::Area::new(egui::Id::new("backend_query_area")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
-        let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1A, 0x1D, 0x22)).stroke(egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER))
+        let frame = egui::Frame::new().fill(fullapp_theme::color(ui, Role::BuildPropertyQueryWindow)).stroke(egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)))
             .corner_radius(10).shadow(ui.style().visuals.popup_shadow).inner_margin(egui::Margin { left: 17, right: 11, top: 14, bottom: 13 });
         frame.show(ui, |ui| {
             ui.set_width(281.0);
@@ -292,49 +301,50 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
             let (left, right) = (ui.max_rect().left() - 17.0, ui.max_rect().right() + 11.0);
             ui.horizontal(|ui| {
                 ui.set_height(20.0);
-                ui.label(RichText::new("Backend Query").font(fullapp_ui::control::bold(14.0)).color(TEXT));
+                ui.label(RichText::new(ff("Backend Query")).font(fullapp_ui::control::bold(14.0)).color(fullapp_theme::color(ui, Role::Text)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(4.0);
-                    if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(MUTED)).frame(false)).clicked() { w.open = false; }
+                    if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).clicked() { w.open = false; }
                 });
             });
             ui.add_space(10.0);
-            let labels: Vec<&str> = kinds.iter().map(|k| k.0).collect();
-            let shown = w.kind.and_then(|i| kinds.get(i)).map(|k| k.0).unwrap_or("");
-            if let Some(i) = query_dropdown(ui, shown, false, false, menu_open, &labels, w.kind) { w.kind = Some(i); w.source.clear(); }
+            let label_names: Vec<String> = kinds.iter().map(|k| ff(k.0)).collect();
+            let labels: Vec<&str> = label_names.iter().map(String::as_str).collect();
+            let shown = ff(w.kind.and_then(|i| kinds.get(i)).map(|k| k.0).unwrap_or(""));
+            if let Some(i) = query_dropdown(ui, &shown, false, false, menu_open, &labels, w.kind) { w.kind = Some(i); w.source.clear(); }
             let mut ready = false;
             ui.add_space(12.0);
             let y = ui.cursor().min.y;
-            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER));
+            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)));
             if let Some((_, kind)) = w.kind.and_then(|i| kinds.get(i)).copied() {
                 let sources = kind.map(|k| query_sources(&editor.project, k)).unwrap_or_default();
                 if sources.is_empty() {
                     ui.add_space(38.0);
                     query_illustration(ui);
                     let (title, text) = match kind {
-                        Some(QueryKind::Collection | QueryKind::Document) => ("No collections added", "Go to the Firestore tab on the left to create your first Firestore collection. Then, come back to query the collection."),
-                        Some(QueryKind::Api) => ("No API calls defined", "Go to the API tab on the left to create your first API call. Then, come back to query the call."),
-                        Some(QueryKind::Sqlite) => ("No SQLite queries defined", "Go to the SQLite settings page on the left to create your first query!"),
-                        Some(QueryKind::Algolia) => ("No Algolia indexed\ncollections configured", "Learn more about using Algolia in your project in the Algolia tab under Integrations in Project Settings."),
-                        Some(QueryKind::Supabase) => ("No tables imported", "Import your tables in Supabase settings first."),
-                        None => ("No custom classes", "Define a custom class with a method that returns Future<T> or Stream<T> to use this query type."),
+                        Some(QueryKind::Collection | QueryKind::Document) => (t!("build-property-no-collections-added"), t!("build-property-go-to-the-firestore-tab-on-the-left-to-create-your-first-fir")),
+                        Some(QueryKind::Api) => (t!("build-property-no-api-calls-defined"), t!("build-property-go-to-the-api-tab-on-the-left-to-create-your-first-api-call")),
+                        Some(QueryKind::Sqlite) => (t!("build-property-no-sqlite-queries-defined"), t!("build-property-go-to-the-sqlite-settings-page-on-the-left-to-create-your-fi")),
+                        Some(QueryKind::Algolia) => (t!("build-property-no-algolia-indexed-collections-configured"), t!("build-property-learn-more-about-using-algolia-in-your-project-in-the-algoli")),
+                        Some(QueryKind::Supabase) => (t!("build-property-no-tables-imported"), t!("build-property-import-your-tables-in-supabase-settings-first")),
+                        None => (t!("build-property-no-custom-classes"), t!("build-property-define-a-custom-class-with-a-method-that-returns-future-t-or")),
                     };
                     ui.vertical_centered(|ui| {
                         ui.add_space(32.0);
-                        ui.label(RichText::new(title).font(fullapp_ui::control::bold(14.0)).color(TEXT));
+                        ui.label(RichText::new(title).font(fullapp_ui::control::bold(14.0)).color(fullapp_theme::color(ui, Role::Text)));
                         ui.add_space(10.0);
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.add(egui::Label::new(RichText::new(text).size(13.0).color(MUTED).line_height(Some(19.0))).wrap());
+                        ui.add(egui::Label::new(RichText::new(text).size(13.0).color(fullapp_theme::color(ui, Role::TextMuted)).line_height(Some(19.0))).wrap());
                     });
                     ready = kind == Some(QueryKind::Sqlite);
                 } else if let Some(kind) = kind {
                     ui.add_space(16.0);
                     let label = match kind { QueryKind::Api => "API Call Name", QueryKind::Supabase => "Table", QueryKind::Sqlite => "Query Name", QueryKind::Algolia => "Index", _ => "Collection" };
-                    ui.label(RichText::new(label).size(12.5).color(MUTED));
+                    ui.label(RichText::new(ff(label)).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
                     ui.add_space(6.0);
                     let items: Vec<&str> = sources.iter().map(|s| s.as_str()).collect();
                     let selected = sources.iter().position(|s| *s == w.source);
-                    let shown = if w.source.is_empty() { "Select…".to_string() } else { w.source.clone() };
+                    let shown = if w.source.is_empty() { t!("build-property-select") } else { w.source.clone() };
                     if let Some(i) = query_dropdown(ui, &shown, w.source.is_empty(), false, false, &items, selected) { w.source = sources[i].clone(); }
                     ready = !w.source.is_empty();
                 }
@@ -342,21 +352,21 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
             let rest = (599.0 - 14.0 - 59.0 - (ui.cursor().min.y - top)).max(0.0);
             ui.add_space(rest);
             let y = ui.cursor().min.y;
-            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER));
+            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 9.0;
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(5.0);
-                    let confirm = egui::Button::new(RichText::new("Confirm").size(13.5).color(if ready { egui::Color32::WHITE } else { egui::Color32::from_rgb(0x9A, 0x93, 0xD8) }))
-                        .fill(if ready { crate::studio::ACCENT } else { egui::Color32::from_rgb(0x3A, 0x33, 0x8C) }).corner_radius(6).min_size(egui::vec2(81.0, 32.0));
+                    let confirm = egui::Button::new(RichText::new(t!("build-property-confirm")).size(13.5).color(if ready { fullapp_theme::color(ui, Role::AccentText) } else { fullapp_theme::color(ui, Role::BuildPropertyConfirmDisabledText) }))
+                        .fill(if ready { fullapp_theme::color(ui, Role::Accent) } else { fullapp_theme::color(ui, Role::BuildPropertyConfirmDisabled) }).corner_radius(6).min_size(egui::vec2(81.0, 32.0));
                     if ui.add(confirm).clicked() && ready {
                         if let Some((_, Some(kind))) = w.kind.and_then(|i| kinds.get(i)).copied() {
                             confirmed = Some(BackendQuery { kind, source: w.source.clone(), ..Default::default() });
                         }
                         w.open = false;
                     }
-                    if ui.add(egui::Button::new(RichText::new("Cancel").size(13.5).color(TEXT)).fill(egui::Color32::TRANSPARENT).corner_radius(6).min_size(egui::vec2(75.0, 32.0)).stroke(egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER))).clicked() { w.open = false; }
+                    if ui.add(egui::Button::new(RichText::new(t!("cancel")).size(13.5).color(fullapp_theme::color(ui, Role::Text))).fill(egui::Color32::TRANSPARENT).corner_radius(6).min_size(egui::vec2(75.0, 32.0)).stroke(egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)))).clicked() { w.open = false; }
                 });
             });
         });
@@ -372,13 +382,13 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
     let has_query = target(editor).is_some_and(|n| n.inspector.backend.is_some());
     if !has_query {
         if editor.selected.is_some() { ui.add_space(4.0); }
-        let add = crate::editor::property::page_tabs::accent(ui, "add-query", Some(('\u{e0ad}', "lucide-light")), "Add Query");
+        let add = crate::editor::property::page_tabs::accent(ui, "add-query", Some(('\u{e0ad}', "lucide-light")), &t!("build-property-add-query"));
         if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: false, ..Default::default() })); }
         if let Some(query) = query_window(editor, ui, add.rect) {
             if let Some(mut node) = target_mut(editor) { node.inspector.backend = Some(query); }
         }
         if let Some(query) = ui.ctx().data(|data| data.get_temp::<BackendQuery>(clipboard)) {
-            if ui.button("Paste Backend Query").clicked() {
+            if ui.button(t!("build-property-paste-backend-query")).clicked() {
                 if let Some(mut node) = target_mut(editor) { node.inspector.backend = Some(query); }
             }
         }
@@ -393,37 +403,37 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
     let node = &mut *node_part;
     let query = node.inspector.backend.as_mut().unwrap();
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Copy Query").clicked() { ui.ctx().data_mut(|data| data.insert_temp(clipboard, query.clone())); }
-        if ui.add_enabled(can_move, egui::Button::new("Move to Parent")).clicked() { move_up = true; }
-        if ui.button("Remove Query").clicked() { remove = true; }
+        if ui.button(t!("build-property-copy-query")).clicked() { ui.ctx().data_mut(|data| data.insert_temp(clipboard, query.clone())); }
+        if ui.add_enabled(can_move, egui::Button::new(t!("build-property-move-to-parent"))).clicked() { move_up = true; }
+        if ui.button(t!("build-property-remove-query")).clicked() { remove = true; }
     });
-    field(ui, "Query Type", |ui| {
+    field(ui, &ff("Query Type"), |ui| {
         let before = query.kind;
         egui::ComboBox::from_id_salt("backend_query_type").width(ui.available_width() - 8.0)
-            .selected_text(query.kind.label()).show_ui(ui, |ui| {
-                for kind in QueryKind::ALL { ui.selectable_value(&mut query.kind, kind, kind.label()); }
+            .selected_text(ff(query.kind.label())).show_ui(ui, |ui| {
+                for kind in QueryKind::ALL { ui.selectable_value(&mut query.kind, kind, ff(kind.label())); }
             });
         if before != query.kind { *query = BackendQuery { kind: query.kind, ..Default::default() }; }
     });
     let sources = query_sources(&project, query.kind);
     let source_label = match query.kind { QueryKind::Api => "API Call Name", QueryKind::Supabase => "Table", QueryKind::Sqlite => "Query Name", _ => "Collection" };
     let before = query.source.clone();
-    select(ui, source_label, &mut query.source, &sources.iter().map(String::as_str).collect::<Vec<_>>());
+    select(ui, &ff(source_label), &mut query.source, &sources.iter().map(String::as_str).collect::<Vec<_>>());
     if before != query.source { query.filters.clear(); query.orders.clear(); query.arguments.clear(); }
-    if sources.is_empty() { ui.colored_label(YELLOW, match query.kind {
-        QueryKind::Api => "Add an API call in API Calls first.", QueryKind::Supabase => "Import your tables in Supabase settings first.",
-        QueryKind::Sqlite => "Add a Read Query in SQLite settings first.", _ => "Create a collection in Firestore first.",
+    if sources.is_empty() { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), match query.kind {
+        QueryKind::Api => t!("build-property-add-an-api-call-in-api-calls-first"), QueryKind::Supabase => t!("build-property-import-your-tables-in-supabase-settings-first"),
+        QueryKind::Sqlite => t!("build-property-add-a-read-query-in-sqlite-settings-first"), _ => t!("build-property-create-a-collection-in-firestore-first"),
     }); }
     if matches!(query.kind, QueryKind::Collection | QueryKind::Supabase) {
-        field(ui, "Query Result", |ui| {
+        field(ui, &ff("Query Result"), |ui| {
             egui::ComboBox::from_id_salt("backend_result").selected_text(if query.single {
-                if query.kind == QueryKind::Supabase { "Single Row" } else { "Single Document" }
-            } else if query.kind == QueryKind::Supabase { "List of Rows" } else { "List of Documents" }).show_ui(ui, |ui| {
-                ui.selectable_value(&mut query.single, false, if query.kind == QueryKind::Supabase { "List of Rows" } else { "List of Documents" });
-                ui.selectable_value(&mut query.single, true, if query.kind == QueryKind::Supabase { "Single Row" } else { "Single Document" });
+                if query.kind == QueryKind::Supabase { ff("Single Row") } else { ff("Single Document") }
+            } else if query.kind == QueryKind::Supabase { ff("List of Rows") } else { ff("List of Documents") }).show_ui(ui, |ui| {
+                ui.selectable_value(&mut query.single, false, if query.kind == QueryKind::Supabase { ff("List of Rows") } else { ff("List of Documents") });
+                ui.selectable_value(&mut query.single, true, if query.kind == QueryKind::Supabase { ff("Single Row") } else { ff("Single Document") });
             });
         });
-        if !query.single { field(ui, "Limit (0 = no limit)", |ui| { ui.add(egui::DragValue::new(&mut query.limit).range(0..=100000)); }); }
+        if !query.single { field(ui, &ff("Limit (0 = no limit)"), |ui| { ui.add(egui::DragValue::new(&mut query.limit).range(0..=100000)); }); }
         let fields = query_fields(&project, query);
         fold(ui, "Filters", true, |ui| {
             if query.kind == QueryKind::Collection {
@@ -432,41 +442,41 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
             let mut remove = None;
             for (i, filter) in query.filters.iter_mut().enumerate() {
                 ui.push_id(("filter", i), |ui| {
-                    ui.horizontal(|ui| { ui.strong(format!("Filter {}", i + 1)); if ui.small_button("×").clicked() { remove = Some(i); } });
+                    ui.horizontal(|ui| { ui.strong(t!("build-property-filter-n", number = (i + 1).to_string())); if ui.small_button("×").clicked() { remove = Some(i); } });
                     let before = filter.field.clone();
-                    select(ui, "Field", &mut filter.field, &fields.iter().map(|v| v.name.as_str()).collect::<Vec<_>>());
+                    select(ui, &ff("Field"), &mut filter.field, &fields.iter().map(|v| v.name.as_str()).collect::<Vec<_>>());
                     if before != filter.field { if let Some(variable) = fields.iter().find(|v| v.name == filter.field) {
                         filter.value = Input::literal(variable.ty, "");
                     } }
                     let mut relations = vec!["Equal To", "Not Equal To", "Less Than", "Less Than Or Equal To", "Greater Than", "Greater Than Or Equal To", "In", "Not In"];
                     if query.kind == QueryKind::Collection { relations.extend(["Array Contains", "Array Contains Any"]); }
                     else { relations.extend(["Is", "Like", "ILike", "Contains", "Search (Full-Text)"]); }
-                    select(ui, "Relation", &mut filter.relation, &relations);
+                    select_named(ui, &ff("Relation"), &mut filter.relation, &relations);
                     if filter.relation == "Search (Full-Text)" {
-                        select(ui, "Search Type", &mut filter.search_type, &["Websearch", "All Words", "Phrase", "Raw tsquery"]);
-                        text(ui, "Language", &mut filter.language);
+                        select_named(ui, &ff("Search Type"), &mut filter.search_type, &["Websearch", "All Words", "Phrase", "Raw tsquery"]);
+                        text(ui, &ff("Language"), &mut filter.language);
                     }
-                    input_ui_list(ui, "Value", &mut filter.value, &choices, ["In", "Not In", "Array Contains Any", "Contains"].contains(&filter.relation.as_str()));
+                    input_ui_list(ui, &ff("Value"), &mut filter.value, &choices, ["In", "Not In", "Array Contains Any", "Contains"].contains(&filter.relation.as_str()));
                     ui.separator();
                 });
             }
             if let Some(index) = remove { query.filters.remove(index); }
-            if ui.button("+ Add Filter").clicked() { query.filters.push(QueryFilter::default()); }
+            if ui.button(t!("build-property-add-filter")).clicked() { query.filters.push(QueryFilter::default()); }
         });
         fold(ui, "Ordering", true, |ui| {
             let mut remove = None;
             for (i, order) in query.orders.iter_mut().enumerate() {
                 ui.push_id(("order", i), |ui| {
-                    select(ui, "Order By", &mut order.field, &fields.iter().map(|v| v.name.as_str()).collect::<Vec<_>>());
+                    select(ui, &ff("Order By"), &mut order.field, &fields.iter().map(|v| v.name.as_str()).collect::<Vec<_>>());
                     ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut order.descending, false, "Increasing");
-                        ui.selectable_value(&mut order.descending, true, "Decreasing");
+                        ui.selectable_value(&mut order.descending, false, ff("Increasing"));
+                        ui.selectable_value(&mut order.descending, true, ff("Decreasing"));
                         if ui.small_button("×").clicked() { remove = Some(i); }
                     });
                 });
             }
             if let Some(index) = remove { query.orders.remove(index); }
-            if ui.button("+ Add Order").clicked() { query.orders.push(QueryOrder::default()); }
+            if ui.button(t!("build-property-add-order")).clicked() { query.orders.push(QueryOrder::default()); }
         });
         if query.kind == QueryKind::Collection {
             toggle(ui, "Single Time Query", &mut query.single_time);
@@ -478,18 +488,18 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
             toggle(ui, "Enable Infinite Scroll", &mut query.infinite_scroll);
             if query.infinite_scroll {
                 let mut page_size=query.effective_page_size();
-                field(ui, "Page Size", |ui| { if ui.add(egui::DragValue::new(&mut page_size).range(1..=1000)).changed() { query.page_size=page_size; } });
+                field(ui, &ff("Page Size"), |ui| { if ui.add(egui::DragValue::new(&mut page_size).range(1..=1000)).changed() { query.page_size=page_size; } });
             }
             if query.kind==QueryKind::Supabase || (query.kind==QueryKind::Collection && query.infinite_scroll) {
                 toggle(ui,"Listen For Changes",&mut query.listen_for_changes);
                 if query.kind==QueryKind::Collection {
-                    ui.label(RichText::new("Keep loaded documents up to date. New or deleted items do not change the list.").size(11.0).color(MUTED));
+                    ui.label(RichText::new(t!("build-property-keep-loaded-documents-up-to-date-new-or-deleted-items-do-not")).size(11.0).color(fullapp_theme::color(ui, Role::TextMuted)));
                 }
             }
         }
     }
-    if query.kind == QueryKind::Document { input_ui(ui, "Document Reference", &mut query.reference, &choices); toggle(ui, "Single Time Query", &mut query.single_time); }
-    if query.kind == QueryKind::Algolia { input_ui(ui, "Search Term", &mut query.search, &choices); field(ui, "Max Results", |ui| { ui.add(egui::DragValue::new(&mut query.limit).range(0..=10000)); }); }
+    if query.kind == QueryKind::Document { input_ui(ui, &ff("Document Reference"), &mut query.reference, &choices); toggle(ui, "Single Time Query", &mut query.single_time); }
+    if query.kind == QueryKind::Algolia { input_ui(ui, &ff("Search Term"), &mut query.search, &choices); field(ui, &ff("Max Results"), |ui| { ui.add(egui::DragValue::new(&mut query.limit).range(0..=10000)); }); }
     if query.kind == QueryKind::Api {
         if let Some(call) = project.api_calls.iter().find(|call| call.name == query.source) {
             fold(ui, "Variables", true, |ui| {
@@ -497,7 +507,7 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
                     let input = query.arguments.entry(variable.name.clone()).or_insert_with(|| Input::literal(variable.ty, &variable.default));
                     input_ui_list(ui, &variable.name, input, &choices, variable.is_list);
                 }
-                if call.variables.is_empty() { ui.label(RichText::new("This API call has no variables.").color(MUTED)); }
+                if call.variables.is_empty() { ui.label(RichText::new(t!("build-property-this-api-call-has-no-variables")).color(fullapp_theme::color(ui, Role::TextMuted))); }
             });
         }
     }
@@ -522,14 +532,14 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
     fold(ui, "Query Cache Settings", false, |ui| {
         toggle(ui, "Enable Query Caching", &mut query.cache.enabled);
         if query.cache.enabled {
-            select(ui, "Scope", &mut query.cache.scope, &["App Level", "Page Level"]);
-            text(ui, "Query Name", &mut query.cache.name);
-            input_ui(ui, "Unique Key", &mut query.cache.unique_key, &choices);
-            input_ui(ui, "Should Override Cache", &mut query.cache.override_cache, &choices);
+            select_named(ui, &ff("Scope"), &mut query.cache.scope, &["App Level", "Page Level"]);
+            text(ui, &ff("Query Name"), &mut query.cache.name);
+            input_ui(ui, &ff("Unique Key"), &mut query.cache.unique_key, &choices);
+            input_ui(ui, &ff("Should Override Cache"), &mut query.cache.override_cache, &choices);
         }
     });
-    for issue in query_errors(&project, query) { ui.colored_label(YELLOW, issue); }
-    ui.hyperlink_to("Backend Query documentation", "https://docs.flutterflow.io/resources/backend-query/");
+    for issue in query_errors(&project, query) { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), issue); }
+    ui.hyperlink_to(t!("build-property-backend-query-documentation"), "https://docs.flutterflow.io/resources/backend-query/");
     if remove { node.inspector.backend = None; }
     if move_up {
         let old_id=node.id;
@@ -549,23 +559,23 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
 }
 
 fn query_widget_ui(ui: &mut Ui, widget: &mut QueryWidget, project: &Project) {
-    select(ui, "Loading Widget Type", &mut widget.kind, &["Default", "Image", "Component"]);
+    select_named(ui, &ff("Loading Widget Type"), &mut widget.kind, &["Default", "Image", "Component"]);
     if widget.kind == "Default" { return; }
     toggle(ui, "View in UI Builder", &mut widget.view_in_builder);
     if widget.kind == "Image" {
-        select(ui, "Image Type", &mut widget.image_type, &["Network", "Asset"]);
-        if widget.image_type == "Asset" { select(ui, "Image", &mut widget.image, &project.assets.iter().map(String::as_str).collect::<Vec<_>>()); }
-        else { text(ui, "Image URL", &mut widget.image); }
+        select_named(ui, &ff("Image Type"), &mut widget.image_type, &["Network", "Asset"]);
+        if widget.image_type == "Asset" { select(ui, &ff("Image"), &mut widget.image, &project.assets.iter().map(String::as_str).collect::<Vec<_>>()); }
+        else { text(ui, &ff("Image URL"), &mut widget.image); }
     } else {
-        field(ui, "Component", |ui| {
-            let selected = project.component(widget.component).map(|c| c.name.as_str()).unwrap_or("Select component…");
+        field(ui, &ff("Component"), |ui| {
+            let selected = project.component(widget.component).map(|c| c.name.clone()).unwrap_or_else(|| t!("build-property-select-component"));
             egui::ComboBox::from_id_salt("query_widget_component").selected_text(selected).show_ui(ui, |ui| {
                 for component in &project.components { ui.selectable_value(&mut widget.component, component.id, &component.name); }
             });
         });
     }
-    field(ui, "Width", |ui| { ui.add(egui::DragValue::new(&mut widget.width).range(1.0..=4000.0).suffix(" px")); });
-    field(ui, "Padding", |ui| { ui.add(egui::DragValue::new(&mut widget.padding).range(0.0..=200.0).suffix(" px")); });
+    field(ui, &ff("Width"), |ui| { ui.add(egui::DragValue::new(&mut widget.width).range(1.0..=4000.0).suffix(" px")); });
+    field(ui, &ff("Padding"), |ui| { ui.add(egui::DragValue::new(&mut widget.padding).range(0.0..=200.0).suffix(" px")); });
     toggle(ui, "Center Image", &mut widget.center);
 }
 
@@ -615,13 +625,13 @@ fn lucide(glyph: char, size: f32, color: egui::Color32) -> RichText {
 }
 
 fn glyph_button(ui: &mut Ui, glyph: char, tip: &str) -> egui::Response {
-    ui.add(egui::Button::new(lucide(glyph, 14.0, MUTED)).frame(false)).on_hover_text(tip)
+    ui.add(egui::Button::new(lucide(glyph, 14.0, fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(tip)
 }
 
 pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
     let component = matches!(editor.editing, Editing::Component(_));
     ui.add_space(5.0);
-    ui.label(RichText::new(if component { "Local Component State Variables" } else { "Local Page State Variables" }).font(fullapp_ui::control::bold(13.5)).color(TEXT));
+    ui.label(RichText::new(if component { t!("build-property-local-component-state-variables") } else { t!("build-property-local-page-state-variables") }).font(fullapp_ui::control::bold(13.5)).color(fullapp_theme::color(ui, Role::Text)));
     ui.add_space(4.0);
     fullapp_ui::control::toasts(ui.ctx());
     let mut types = crate::editor::data::values::type_names(&editor.project);
@@ -633,7 +643,7 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
     let dirty = draft.fields.iter().map(|f| (&f.var, f.typed)).ne(committed.iter().map(|f| (&f.var, f.typed)));
     if draft.fields.is_empty() {
         ui.add_space(7.0);
-        ui.add(egui::Label::new(RichText::new(if component { "No state variables yet. Add a field to store values in this component." } else { "No state variables yet. Add a field to store values on this page." }).size(12.5).color(MUTED).line_height(Some(18.0))).wrap());
+        ui.add(egui::Label::new(RichText::new(if component { t!("build-property-no-state-variables-yet-add-a-field-to-store-values-in-this-c") } else { t!("build-property-no-state-variables-yet-add-a-field-to-store-values-on-this-p") }).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)).line_height(Some(18.0))).wrap());
         ui.add_space(4.0);
     }
     let names: Vec<String> = draft.fields.iter().map(|f| f.var.name.clone()).collect();
@@ -642,51 +652,51 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
     let focus = draft.focus.take();
     for (i, field) in draft.fields.iter_mut().enumerate() {
         ui.push_id(("state_field", i), |ui| {
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER)).corner_radius(10).show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge))).corner_radius(10).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         if field.open {
-                            ui.label(RichText::new("State Field").font(fullapp_ui::control::bold(13.0)).color(TEXT));
+                            ui.label(RichText::new(ff("State Field")).font(fullapp_ui::control::bold(13.0)).color(fullapp_theme::color(ui, Role::Text)));
                         } else {
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                ui.label(RichText::new(&field.var.name).font(fullapp_ui::control::bold(13.0)).color(TEXT));
+                                ui.label(RichText::new(&field.var.name).font(fullapp_ui::control::bold(13.0)).color(fullapp_theme::color(ui, Role::Text)));
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
-                                    ui.label(lucide(field.var.ty.state_icon(), 12.0, MUTED));
-                                    ui.label(RichText::new(state_type_label(&field.var)).size(12.0).color(MUTED));
+                                    ui.label(lucide(field.var.ty.state_icon(), 12.0, fullapp_theme::color(ui, Role::TextMuted)));
+                                    ui.label(RichText::new(state_type_label(&field.var)).size(12.0).color(fullapp_theme::color(ui, Role::TextMuted)));
                                 });
                             });
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if glyph_button(ui, if field.open { '\u{e06d}' } else { '\u{e06f}' }, if field.open { "Collapse" } else { "Expand" }).clicked() { field.open = !field.open; }
-                            if glyph_button(ui, '\u{e18e}', "Delete").clicked() { remove = Some(i); }
+                            if glyph_button(ui, if field.open { '\u{e06d}' } else { '\u{e06f}' }, &if field.open { t!("build-property-collapse") } else { t!("build-property-expand") }).clicked() { field.open = !field.open; }
+                            if glyph_button(ui, '\u{e18e}', &t!("delete")).clicked() { remove = Some(i); }
                         });
                     });
                 });
                 if !field.open { return; }
                 let rule = ui.min_rect().bottom();
-                ui.painter().hline(ui.min_rect().x_range(), rule, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER));
+                ui.painter().hline(ui.min_rect().x_range(), rule, egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)));
                 egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 14 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    ui.label(RichText::new("Field Name").size(12.5).color(MUTED));
+                    ui.label(RichText::new(ff("Field Name")).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
                     let name_edit = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut field.var.name).vertical_align(egui::Align::Center));
                     if focus == Some(i) { name_edit.request_focus(); }
                     ui.add_space(8.0);
-                    ui.label(RichText::new("Description").size(12.5).color(MUTED));
+                    ui.label(RichText::new(ff("Description")).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
                     ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut field.var.description).vertical_align(egui::Align::Center));
                     ui.add_space(8.0);
-                    ui.label(RichText::new("Type").size(12.5).color(MUTED));
+                    ui.label(RichText::new(ff("Type")).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
                     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
-                    ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), egui::StrokeKind::Inside);
                     if field.typed {
-                        ui.painter().text(rect.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, field.var.ty.state_icon().to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
-                        ui.painter().text(rect.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, field.var.ty.label(), egui::FontId::proportional(13.0), TEXT);
+                        ui.painter().text(rect.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, field.var.ty.state_icon().to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::Text));
+                        ui.painter().text(rect.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, ff(field.var.ty.label()), egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::Text));
                     } else {
-                        ui.painter().text(rect.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, "Select type", egui::FontId::proportional(13.0), MUTED);
+                        ui.painter().text(rect.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, t!("build-property-select-type"), egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::TextMuted));
                     }
-                    ui.painter().text(rect.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+                    ui.painter().text(rect.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
                     let popup_id = egui::Popup::default_response_id(&response);
                     if type_menu == Some(i) { egui::Popup::open_id(ui.ctx(), popup_id); }
                     egui::Popup::menu(&response).width(rect.width()).gap(7.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
@@ -694,9 +704,9 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for (ty, glyph) in VarType::STATE_TYPES {
                                 let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
-                                if hit.hovered() || (field.typed && field.var.ty == ty) { ui.painter().rect_filled(row, 6, crate::studio::PANEL2); }
-                                ui.painter().text(row.left_center() + egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-                                ui.painter().text(row.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, ty.label(), egui::FontId::proportional(13.0), TEXT);
+                                if hit.hovered() || (field.typed && field.var.ty == ty) { ui.painter().rect_filled(row, 6, fullapp_theme::color(ui, Role::SurfaceRaised)); }
+                                ui.painter().text(row.left_center() + egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
+                                ui.painter().text(row.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, ff(ty.label()), egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::Text));
                                 if hit.clicked() {
                                     if !field.typed || field.var.ty != ty { field.var.default.clear(); }
                                     field.var.ty = ty; field.typed = true; ui.close();
@@ -706,33 +716,33 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                     });
                     if matches!(field.var.ty, VarType::DataType | VarType::Enum) && field.typed {
                         let is_enum = field.var.ty == VarType::Enum;
-                        select(ui, if is_enum { "Enum" } else { "Data Type Name" }, &mut field.var.data_type,
+                        select(ui, &if is_enum { ff("Enum") } else { ff("Data Type Name") }, &mut field.var.data_type,
                             &types.iter().filter(|name| name.starts_with("enum:") == is_enum && !name.starts_with("class:")).map(|name| name.trim_start_matches("enum:")).collect::<Vec<_>>());
                     }
                     if field.var.ty == VarType::CustomClass && field.typed {
-                        select(ui, "Class", &mut field.var.data_type, &types.iter().filter_map(|name| name.strip_prefix("class:")).collect::<Vec<_>>());
+                        select(ui, &ff("Class"), &mut field.var.data_type, &types.iter().filter_map(|name| name.strip_prefix("class:")).collect::<Vec<_>>());
                     }
                     ui.columns(2, |cols| {
                         let before = field.var.is_list;
-                        crate::editor::property::square_check(&mut cols[0], &mut field.var.is_list, "Is List", MUTED);
+                        crate::editor::property::square_check(&mut cols[0], &mut field.var.is_list, &ff("Is List"), Role::TextMuted);
                         if field.var.is_list != before { field.var.default.clear(); }
                         if field.typed && !field.var.is_list {
                             let mut nullable = !field.var.required;
-                            if crate::editor::property::square_check(&mut cols[1], &mut nullable, "Nullable", MUTED).changed() { field.var.required = !nullable; }
+                            if crate::editor::property::square_check(&mut cols[1], &mut nullable, &ff("Nullable"), Role::TextMuted).changed() { field.var.required = !nullable; }
                         }
                     });
                     if !field.typed { return; }
                     ui.add_space(4.0);
                     let required = field.var.required && !field.var.is_list;
                     ui.add_space(12.0);
-                    ui.label(RichText::new(if required { "Initial Field Value (Required)" } else { "Initial Field Value (Optional)" }).size(12.5).color(MUTED));
+                    ui.label(RichText::new(if required { ff("Initial Field Value (Required)") } else { ff("Initial Field Value (Optional)") }).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
                     let icon = field.var.ty.state_icon();
                     if field.var.is_list {
                         let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
-                        ui.painter().rect_stroke(row, 8, egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
-                        ui.painter().text(row.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e106}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-                        ui.painter().text(row.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, state_type_label(&field.var), egui::FontId::proportional(13.0), TEXT);
-                        ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, if field.list_open { "\u{e06d}" } else { "\u{e06f}" }, egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+                        ui.painter().rect_stroke(row, 8, egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), egui::StrokeKind::Inside);
+                        ui.painter().text(row.left_center() + egui::vec2(16.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e106}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
+                        ui.painter().text(row.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, state_type_label(&field.var), egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::Text));
+                        ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, if field.list_open { "\u{e06d}" } else { "\u{e06f}" }, egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
                         if hit.clicked() { field.list_open = !field.list_open; }
                         if field.list_open {
                             ui.add_space(4.0);
@@ -743,22 +753,22 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                             for (n, item) in items.iter_mut().enumerate() {
                                 ui.horizontal(|ui| {
                                     ui.add_space(12.0);
-                                    ui.label(RichText::new((n + 1).to_string()).size(12.5).color(MUTED));
+                                    ui.label(RichText::new((n + 1).to_string()).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
                                     ui.add_space(8.0);
-                                    egui::Frame::new().stroke(egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
+                                    egui::Frame::new().stroke(egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge))).corner_radius(8).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
                                         ui.horizontal(|ui| {
-                                            ui.label(lucide(icon, 13.0, MUTED));
+                                            ui.label(lucide(icon, 13.0, fullapp_theme::color(ui, Role::TextMuted)));
                                             ui.add_sized([ui.available_width() - 34.0, 30.0], egui::TextEdit::singleline(item).frame(false).vertical_align(egui::Align::Center));
                                         });
                                     });
-                                    if glyph_button(ui, '\u{e18e}', "Delete item").clicked() { drop = Some(n); }
+                                    if glyph_button(ui, '\u{e18e}', &t!("build-property-delete-item")).clicked() { drop = Some(n); }
                                 });
                             }
                             if let Some(n) = drop { items.remove(n); }
                             ui.add_space(12.0);
                             ui.horizontal(|ui| {
                                 ui.add_space(24.0);
-                                if ui.add(egui::Button::new(RichText::new("+   Add Item").size(13.0).color(TEXT)).frame(false)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(t!("build-property-add-item")).size(13.0).color(fullapp_theme::color(ui, Role::Text))).frame(false)).clicked() {
                                     items.push(match field.var.ty { VarType::String => "Hello World".into(), VarType::Integer | VarType::Double => "0".into(), VarType::Boolean => "false".into(), _ => String::new() });
                                 }
                             });
@@ -766,22 +776,22 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
                             ui.add_space(8.0);
                         }
                     } else {
-                        egui::Frame::new().stroke(egui::Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 0)).show(ui, |ui| {
+                        egui::Frame::new().stroke(egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge))).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 0)).show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                ui.label(lucide(icon, 13.0, MUTED));
-                                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut field.var.default).frame(false).hint_text(field.var.ty.label()).vertical_align(egui::Align::Center));
+                                ui.label(lucide(icon, 13.0, fullapp_theme::color(ui, Role::TextMuted)));
+                                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut field.var.default).frame(false).hint_text(ff(field.var.ty.label())).vertical_align(egui::Align::Center));
                             });
                         });
                     }
-                    if !field.var.name.is_empty() && !valid_identifier(&field.var.name) { ui.colored_label(YELLOW, "Enter a valid field name."); }
-                    if names.iter().filter(|name| **name == field.var.name).count() > 1 { ui.colored_label(YELLOW, "This field name is already in use."); }
+                    if !field.var.name.is_empty() && !valid_identifier(&field.var.name) { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-enter-a-valid-field-name")); }
+                    if names.iter().filter(|name| **name == field.var.name).count() > 1 { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-this-field-name-is-already-in-use")); }
                 });
             });
             ui.add_space(4.0);
         });
     }
     if let Some(i) = remove { draft.fields.remove(i); }
-    if crate::editor::property::page_tabs::accent(ui, "add-state-field", Some(('\u{e13d}', "lucide-light")), "Add Field").clicked() {
+    if crate::editor::property::page_tabs::accent(ui, "add-state-field", Some(('\u{e13d}', "lucide-light")), &t!("build-property-add-field")).clicked() {
         draft.fields.push(DraftField { var: Variable::new("", VarType::String, ""), typed: false, open: true, list_open: false });
         draft.focus = Some(draft.fields.len() - 1);
     }
@@ -790,14 +800,16 @@ pub fn local_state_panel(editor: &mut Editor, ui: &mut Ui) {
         let mut confirm = false; let mut cancel = false;
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                confirm = crate::editor::property::page_tabs::button(ui, "state-confirm", "Confirm", true, 81.0).clicked();
+                let confirm_id = "state-confirm";
+                confirm = crate::editor::property::page_tabs::button(ui, confirm_id, &t!("build-property-confirm"), true, 81.0).clicked();
                 ui.add_space(8.0);
-                cancel = crate::editor::property::page_tabs::button(ui, "state-cancel", "Cancel", false, 76.0).clicked();
+                let cancel_id = "state-cancel";
+                cancel = crate::editor::property::page_tabs::button(ui, cancel_id, &t!("cancel"), false, 76.0).clicked();
             });
         });
         let valid = draft.fields.iter().all(|f| f.typed && valid_identifier(&f.var.name))
             && draft.fields.iter().all(|f| draft.fields.iter().filter(|g| g.var.name == f.var.name).count() == 1);
-        if confirm && !valid { fullapp_ui::control::show_toast_kind(ui.ctx(), "Current state variable fields not properly set.", true); }
+        if confirm && !valid { fullapp_ui::control::show_toast_kind(ui.ctx(), &t!("build-property-current-state-variable-fields-not-properly-set"), true); }
         if confirm && valid {
             *state = draft.fields.iter().map(|f| f.var.clone()).collect();
             for f in &mut draft.fields { f.open = false; }
@@ -818,23 +830,23 @@ pub fn variables_ui_with(ui: &mut Ui, variables: &mut Vec<Variable>, types: &[St
         ui.push_id(i, |ui| {
             crate::studio::card(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("Field {}", i + 1)).color(MUTED));
-                    if ui.small_button("Delete").clicked() { remove = Some(i); }
+                    ui.label(RichText::new(t!("build-property-field-n", number = (i + 1).to_string())).color(fullapp_theme::color(ui, Role::TextMuted)));
+                    if ui.small_button(t!("delete")).clicked() { remove = Some(i); }
                 });
-                text(ui, "Field Name", &mut variable.name);
-                field(ui, "Data Type", |ui| {
-                    egui::ComboBox::from_id_salt("local_field_type").selected_text(variable.ty.label()).show_ui(ui, |ui| {
-                        for ty in VarType::ALL { ui.selectable_value(&mut variable.ty, ty, ty.label()); }
-                        if child_widget { ui.selectable_value(&mut variable.ty, VarType::ChildWidget, VarType::ChildWidget.label()); }
+                text(ui, &ff("Field Name"), &mut variable.name);
+                field(ui, &ff("Data Type"), |ui| {
+                    egui::ComboBox::from_id_salt("local_field_type").selected_text(ff(variable.ty.label())).show_ui(ui, |ui| {
+                        for ty in VarType::ALL { ui.selectable_value(&mut variable.ty, ty, ff(ty.label())); }
+                        if child_widget { ui.selectable_value(&mut variable.ty, VarType::ChildWidget, ff(VarType::ChildWidget.label())); }
                     });
                 });
                 if matches!(variable.ty, VarType::DataType | VarType::Enum) {
                     let is_enum = variable.ty == VarType::Enum;
-                    select(ui, if is_enum { "Enum" } else { "Data Type Name" }, &mut variable.data_type,
+                    select(ui, &if is_enum { ff("Enum") } else { ff("Data Type Name") }, &mut variable.data_type,
                         &types.iter().filter(|name| name.starts_with("enum:") == is_enum && !name.starts_with("class:")).map(|name| name.trim_start_matches("enum:")).collect::<Vec<_>>());
                 }
                 if variable.ty == VarType::CustomClass {
-                    select(ui, "Class", &mut variable.data_type,
+                    select(ui, &ff("Class"), &mut variable.data_type,
                         &types.iter().filter_map(|name| name.strip_prefix("class:")).collect::<Vec<_>>());
                 }
                 if variable.ty == VarType::ChildWidget {
@@ -845,29 +857,29 @@ pub fn variables_ui_with(ui: &mut Ui, variables: &mut Vec<Variable>, types: &[St
                 if variable.ty == VarType::Boolean && !variable.is_list {
                     let mut value = variable.default == "true";
                     if toggle_response(ui, &mut value) { variable.default = value.to_string(); }
-                    ui.label(RichText::new("Default Value").size(11.5).color(MUTED));
-                } else { text(ui, if variable.is_list { "Default Value (JSON list)" } else { "Default Value" }, &mut variable.default); }
+                    ui.label(RichText::new(ff("Default Value")).size(11.5).color(fullapp_theme::color(ui, Role::TextMuted)));
+                } else { text(ui, &if variable.is_list { ff("Default Value (JSON list)") } else { ff("Default Value") }, &mut variable.default); }
                 if variable.is_list && !variable.default.is_empty() && serde_json::from_str::<Vec<serde_json::Value>>(&variable.default).is_err() {
-                    ui.colored_label(YELLOW, "Enter a JSON list, for example [\"first\", \"second\"].");
+                    ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-enter-a-json-list"));
                 }
-                if !valid_identifier(&variable.name) { ui.colored_label(YELLOW, "Enter a valid field name."); }
-                if names.iter().filter(|name| **name == variable.name).count() > 1 { ui.colored_label(YELLOW, "This field name is already in use."); }
+                if !valid_identifier(&variable.name) { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-enter-a-valid-field-name")); }
+                if names.iter().filter(|name| **name == variable.name).count() > 1 { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-this-field-name-is-already-in-use")); }
             });
         });
     }
     if let Some(index) = remove { variables.remove(index); }
-    if ui.button("+ Add Field").clicked() {
+    if ui.button(t!("build-property-plus-add-field")).clicked() {
         let index = (1..).find(|i| !names.contains(&format!("{base}{i}"))).unwrap();
         variables.push(Variable::new(&format!("{base}{index}"), VarType::String, ""));
     }
 }
 
 fn docs_label(ui: &mut Ui, row: egui::Rect, text: &str, info: Option<&str>, owner: u64, key: &'static str, ty: VarType, bindings: &mut crate::core::bindings::Bindings, choices: &[Choice]) {
-    let t = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
+    let t = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, ff(text), egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::BuildPropertyDocsLabel));
     let mut x = t.right() + 6.0;
     if let Some(info) = info {
         let r = egui::Rect::from_center_size(egui::pos2(x + 7.0, row.center().y), egui::vec2(14.0, 14.0));
-        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "\u{e0f9}", egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "\u{e0f9}", egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
         ui.interact(r, ui.id().with(("docs-info", text)), egui::Sense::hover()).on_hover_text(info);
         x += 20.0;
     }
@@ -886,43 +898,43 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
                 docs_label(ui, row, "Exclude Focus", None, id, "exclude_focus", VarType::Boolean, &mut node.props.bindings, &choices);
                 let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
                 crate::editor::property::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), &mut node.inspector.exclude_focus)
-                    .on_hover_text("When this condition is true, the widget will be excluded from keyboard focus traversal and the focus border will not appear. Use this when your widget is conditionally disabled.");
+                    .on_hover_text(t!("build-property-exclude-focus-tip"));
                 let password = password_icon_focusable(node);
                 let is_radio = node.kind == Kind::RadioButton;
                 let focus = node.inspector.focus_border.get_or_insert_with(FocusBorder::default);
                 let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::hover());
-                let t = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, if password { "Show Border on Focus (Password Visibility Icon)" } else { "Show Border on Focus" }, egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
+                let t = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, if password { ff("Show Border on Focus (Password Visibility Icon)") } else { ff("Show Border on Focus") }, egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::BuildPropertyDocsLabel));
                 ui.interact(t, ui.id().with("focus-border-tip"), egui::Sense::hover()).on_hover_text(if password {
-                    "If true, the password visibility icon will show a border when it is focused. This is useful for accessibility to indicate which widget is focused."
+                    t!("build-property-focus-border-password-tip")
                 } else {
-                    "If true, the widget will show a border when it is focused. This is useful for accessibility to indicate which widget is focused."
+                    t!("build-property-focus-border-tip")
                 });
                 let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
                 crate::editor::property::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), &mut focus.show);
                 if focus.show && is_radio {
                     ui.horizontal(|ui| {
-                        ui.label("Add border to text");
-                        crate::editor::property::toggle(ui, &mut focus.border_text).on_hover_text("If true, the focus border will wrap both the radio button and its text label.");
+                        ui.label(ff("Add border to text"));
+                        crate::editor::property::toggle(ui, &mut focus.border_text).on_hover_text(t!("build-property-focus-border-text-tip"));
                     });
                 }
                 if focus.show {
                     ui.horizontal(|ui| {
-                        ui.label("Border Width");
+                        ui.label(ff("Border Width"));
                         let mut set = focus.width.is_some();
                         if ui.checkbox(&mut set, "").changed() { focus.width = set.then_some(1.0); }
                         if let Some(w) = focus.width.as_mut() { ui.add(egui::DragValue::new(w).range(0.0..=20.0)); }
-                    }).response.on_hover_text("The thickness of the focus border, important for ensuring the focus indicator is clearly visible for keyboard navigation.");
+                    }).response.on_hover_text(t!("build-property-focus-border-width-tip"));
                     ui.horizontal(|ui| {
-                        ui.label("Border Color");
+                        ui.label(ff("Border Color"));
                         crate::editor::property::color_field(ui, ("focus-border-color", id), &mut focus.color, &theme, true);
-                    }).response.on_hover_text("The color of the focus border, which should provide sufficient contrast to indicate keyboard focus state clearly.");
-                    ui.horizontal(|ui| { ui.label("Border Radius"); ui.add(egui::DragValue::new(&mut focus.radius).range(0.0..=200.0)); });
+                    }).response.on_hover_text(t!("build-property-focus-border-color-tip"));
+                    ui.horizontal(|ui| { ui.label(ff("Border Radius")); ui.add(egui::DragValue::new(&mut focus.radius).range(0.0..=200.0)); });
                     ui.horizontal(|ui| {
-                        ui.label("Border Style");
+                        ui.label(ff("Border Style"));
                         let before = focus.style;
-                        egui::ComboBox::from_id_salt(("focus-border-style", id)).selected_text(focus.style.label()).show_ui(ui, |ui| {
-                            for style in FocusBorderStyle::ALL { ui.selectable_value(&mut focus.style, style, style.label()); }
-                        }).response.on_hover_text("The style of the focus border line: solid (default), dotted, dashed, or dash-dotted.");
+                        egui::ComboBox::from_id_salt(("focus-border-style", id)).selected_text(ff(focus.style.label())).show_ui(ui, |ui| {
+                            for style in FocusBorderStyle::ALL { ui.selectable_value(&mut focus.style, style, ff(style.label())); }
+                        }).response.on_hover_text(t!("build-property-focus-border-style-tip"));
                         if focus.style != before && focus.style.styled() {
                             focus.dash_length.get_or_insert(FOCUS_DASH_LENGTH);
                             focus.dash_gap.get_or_insert(FOCUS_DASH_GAP);
@@ -931,17 +943,17 @@ pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, cho
                     if focus.style.styled() {
                         if focus.style != FocusBorderStyle::Dotted {
                             if let Some(v) = focus.dash_length.as_mut() {
-                                ui.horizontal(|ui| { ui.label("Dash Length"); ui.add(egui::DragValue::new(v).range(0.0..=100.0)); })
-                                    .response.on_hover_text("The length of each dash when the focus border style is dashed or dash-dotted.");
+                                ui.horizontal(|ui| { ui.label(ff("Dash Length")); ui.add(egui::DragValue::new(v).range(0.0..=100.0)); })
+                                    .response.on_hover_text(t!("build-property-focus-dash-length-tip"));
                             }
                         }
                         if let Some(v) = focus.dash_gap.as_mut() {
-                            let label = if focus.style == FocusBorderStyle::Dotted { "Dot Spacing" } else { "Dash Gap" };
+                            let label = if focus.style == FocusBorderStyle::Dotted { ff("Dot Spacing") } else { ff("Dash Gap") };
                             ui.horizontal(|ui| { ui.label(label); ui.add(egui::DragValue::new(v).range(0.0..=100.0)); })
-                                .response.on_hover_text("The gap between dashes/dots when the focus border style is not solid.");
+                                .response.on_hover_text(t!("build-property-focus-dash-gap-tip"));
                         }
                     }
-                    ui.horizontal(|ui| { ui.label("Padding"); ui.add(egui::DragValue::new(&mut focus.padding).range(0.0..=200.0)); });
+                    ui.horizontal(|ui| { ui.label(ff("Padding")); ui.add(egui::DragValue::new(&mut focus.padding).range(0.0..=200.0)); });
                 }
 }
 
@@ -949,10 +961,10 @@ pub(crate) fn target_node(editor: &mut Editor) -> Option<crate::core::edit::Part
 pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
     let fields=advanced_fields(node.kind);if fields.is_empty(){return;}
     if node.kind==Kind::TextField { return; }
-    crate::editor::property::section(ui,q,"Additional Properties","keyboard input scroll axis overflow",|ui| {
+    crate::editor::property::property_section(ui,q,"Additional Properties","keyboard input scroll axis overflow",|ui| {
         for f in fields {
             let (key,label,ty,default,options)=(f.key,f.label,f.ty,f.default,f.options);
-            if key=="autofillHints" && !crate::widget::field::of(node).get("autocomplete").is_some_and(|i| i.value=="true") { ui.add_enabled_ui(false, |ui| select(ui,label,&mut String::new(),options)); continue; }
+            if key=="autofillHints" && !crate::widget::field::of(node).get("autocomplete").is_some_and(|i| i.value=="true") { ui.add_enabled_ui(false, |ui| select(ui,&ff(label),&mut String::new(),options)); continue; }
             if ty==crate::core::model::VarType::Boolean && options.is_empty() {
                 let mut on = crate::widget::field::of(node).get(key).map(|i| i.value=="true").unwrap_or(default=="true");
                 let before = on;
@@ -963,7 +975,7 @@ pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
             ui.push_id(key,|ui| {
                 let mut input=crate::widget::field::of(node).get(key).unwrap_or_else(||Input::literal(ty,default));
                 let before=input.clone();
-                if !options.is_empty(){select(ui,label,&mut input.value,options);}else{input_ui(ui,label,&mut input,choices);}
+                if !options.is_empty(){select(ui,&ff(label),&mut input.value,options);}else{input_ui(ui,&ff(label),&mut input,choices);}
                 if input!=before{crate::widget::field::write(&mut node.props, key, input);}
             });
         }
@@ -972,14 +984,14 @@ pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
 
 pub fn additional_ui(ui: &mut Ui, q: &str, node: &mut Node) {
     if !additional_supported(node.kind) && node.inspector.additional_properties.is_empty() { return; }
-    crate::editor::property::section(ui, q, "Additional Flutter Properties", "flutter", |ui| {
+    crate::editor::property::property_section(ui, q, "Additional Flutter Properties", "flutter", |ui| {
         use egui::{vec2, Color32, FontId, Stroke};
         const PITCH: f32 = 17.5;
         const GUTTER: f32 = 36.0;
         let mono = FontId::monospace(12.0);
-        let grey = Color32::from_rgb(0x8A, 0x8B, 0x8C);
+        let grey = fullapp_theme::color(ui, Role::BuildPropertyCodeGrey);
         let lines = node.inspector.additional_properties.split('\n').count().max(1);
-        egui::Frame::new().fill(Color32::from_rgb(0x14, 0x18, 0x1A)).stroke(Stroke::new(1.0, Color32::from_rgb(0x26, 0x2B, 0x32)))
+        egui::Frame::new().fill(fullapp_theme::color(ui, Role::BuildPropertyCodeFill)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyCodeEdge)))
             .corner_radius(8).inner_margin(egui::Margin { left: 0, right: 0, top: 5, bottom: 5 }).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -988,7 +1000,8 @@ pub fn additional_ui(ui: &mut Ui, q: &str, node: &mut Node) {
                 ui.painter().text(r.left_center() + vec2(GUTTER + indent, 0.0), egui::Align2::LEFT_CENTER, text, mono.clone(), colour);
                 r
             };
-            line(ui, &format!("{}(", node.kind.dart_name()), Color32::from_rgb(0x2E, 0x81, 0x72), 0.0);
+            let dart_type = fullapp_theme::color(ui, Role::BuildPropertyCodeType);
+            line(ui, &format!("{}(", node.kind.dart_name()), dart_type, 0.0);
             let dots = line(ui, "...", grey, 14.0);
             let band = ui.painter().add(egui::Shape::Noop);
             let numbers = ui.painter().add(egui::Shape::Noop);
@@ -998,19 +1011,19 @@ pub fn additional_ui(ui: &mut Ui, q: &str, node: &mut Node) {
                     .margin(egui::Margin::ZERO).desired_rows(lines).desired_width(f32::INFINITY))
             }).inner;
             let rows = egui::Rect::from_min_max(egui::pos2(dots.left() + GUTTER - 2.0, edit.rect.top()), egui::pos2(dots.right(), edit.rect.top() + PITCH * lines as f32));
-            ui.painter().set(band, egui::Shape::rect_filled(rows, 0, Color32::from_rgb(0x1F, 0x22, 0x24)));
+            ui.painter().set(band, egui::Shape::rect_filled(rows, 0, fullapp_theme::color(ui, Role::BuildPropertyCodeBand)));
             let mut digits = vec![];
             for i in 0..lines {
                 let y = rows.top() + PITCH * (i as f32 + 0.5);
-                digits.push(ui.ctx().fonts_mut(|f| egui::Shape::text(f, egui::pos2(dots.left() + GUTTER - 10.0, y), egui::Align2::RIGHT_CENTER, (i + 1).to_string(), mono.clone(), Color32::from_rgb(0xC6, 0xC6, 0xC6))));
+                digits.push(ui.ctx().fonts_mut(|f| egui::Shape::text(f, egui::pos2(dots.left() + GUTTER - 10.0, y), egui::Align2::RIGHT_CENTER, (i + 1).to_string(), mono.clone(), fullapp_theme::color(ui, Role::BuildPropertyCodeDigits))));
             }
             ui.painter().set(numbers, egui::Shape::Vec(digits));
-            ui.painter().line_segment([egui::pos2(dots.left() + GUTTER + 2.0, dots.top() + 2.0), egui::pos2(dots.left() + GUTTER + 2.0, rows.bottom())], Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3E, 0x44)));
+            ui.painter().line_segment([egui::pos2(dots.left() + GUTTER + 2.0, dots.top() + 2.0), egui::pos2(dots.left() + GUTTER + 2.0, rows.bottom())], Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyCodeGutter)));
             line(ui, ")", grey, 0.0);
         });
-        for error in additional_errors(node.kind, &node.inspector.additional_properties) { ui.colored_label(RED, error); }
+        for error in additional_errors(node.kind, &node.inspector.additional_properties) { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorRed), error); }
         ui.add_space(4.0);
-        ui.label(RichText::new("... stands for the properties set in FullApp. Add extra properties on the highlighted lines.").color(MUTED).size(11.5));
+        ui.label(RichText::new(t!("build-property-additional-properties-help")).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.5));
     });
 }
 
@@ -1054,8 +1067,8 @@ pub fn expand_dynamic(node: &Node, project: &Project, runtime: &crate::render::R
 
 pub fn animations_panel(canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
     if editor.selected.is_none() {
-        let text = if matches!(editor.editing, Editing::Component(_)) { "Animations not allowed for Component" } else { "Animations not allowed for Scaffold" };
-        crate::editor::property::page_tabs::banner(ui, text);
+        let text = if matches!(editor.editing, Editing::Component(_)) { t!("build-property-animations-not-allowed-for-component") } else { t!("build-property-animations-not-allowed-for-scaffold") };
+        crate::editor::property::page_tabs::banner(ui, &text);
         return;
     }
     crate::editor::property::animation::panel(canvas, preview, editor, ui);

@@ -1,6 +1,7 @@
 pub(crate) use crate::widget::checkbox_group::*;
 use crate::export::codegen::Gen;
 use crate::core::model::{Kind, Node, VarType};
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::options;
 use super::panel::{Editor, PanelCtx, Row, Section};
@@ -27,7 +28,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             lay.y += 4.0;
         }
         if let Some(i) = remove { ctx.props.options_mut().remove(i); }
-        if super::form_b::link(ui, lay.x + 8.0, lay.y + 1.0, egui::Id::new(("cbg-add-option", id)), "Add Option") { options::add_option(ctx.props); }
+        if super::form_b::link(ui, lay.x + 8.0, lay.y + 1.0, egui::Id::new(("cbg-add-option", id)), &ff("Add Option")) { options::add_option(ctx.props); }
         lay.next(22.0);
     });
 }
@@ -49,7 +50,7 @@ fn initially_selected(ui: &mut Ui, ctx: &mut PanelCtx) {
             lay.next(32.0);
         }
         if let Some(i) = drop { picked.remove(i); }
-        if b::link(ui, lay.x + 8.0, lay.y, egui::Id::new(("cbg-add-selected", id)), "Add Selected") {
+        if b::link(ui, lay.x + 8.0, lay.y, egui::Id::new(("cbg-add-selected", id)), &ff("Add Selected")) {
             if let Some(first) = options.iter().find(|o| !picked.contains(o)) { picked.push(first.clone()); }
         }
         if picked != before { ctx.props.spec.insert("initial".into(), picked.join("\n")); }
@@ -60,14 +61,14 @@ fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
     let k = Kind::CheckboxGroup;
     let mut on = crate::editor::property::widget_specs::on(ctx.props, k, "disabled");
     let before = on;
-    super::form_b::switch_section(ui, ctx, "Disable", "disabled", &mut on, |_, _, _| 0.0);
+    super::form_b::switch_section(ui, ctx, &ff("Disable"), "disabled", &mut on, |_, _, _| 0.0);
     if on != before { ctx.props.spec.insert("disabled".into(), on.to_string()); }
 }
 fn item_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut pad = crate::editor::property::widget_specs::pad(ctx.props, Kind::CheckboxGroup, "item_pad");
     super::form_b::untitled(ui, |ui, lay| {
         lay.y -= 12.0;
-        if super::form_b::padding(ui, lay, ctx, &["Item", "Padding"], "cbg-item-padding", &mut pad) {
+        if super::form_b::padding(ui, lay, ctx, &[ff("Item").as_str(), ff("Padding").as_str()], "cbg-item-padding", &mut pad) {
             ctx.props.spec.insert("item_pad".into(), pad.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
         }
         lay.space(-9.0);
@@ -81,11 +82,11 @@ fn checkbox_style(ui: &mut Ui, ctx: &mut PanelCtx) {
         let r = lay.x + super::fine::HALF;
         for (x, label, key) in [(lay.x, "Checked Color", "checked"), (r, "Check Border Color", "border")] {
             let mut c = ws::color(ctx.props, k, key);
-            if b::color(ui, lay, ctx, x, label, Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), ws::encode_color(&c)); }
+            if b::color(ui, lay, ctx, x, &ff(label), Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), ws::encode_color(&c)); }
         }
         lay.next(super::fine::ROW);
         let mut c = ws::color(ctx.props, k, "check");
-        if b::color(ui, lay, ctx, lay.x, "Check Color", Some(("check", VarType::Color)), &mut c) { ctx.props.spec.insert("check".into(), ws::encode_color(&c)); }
+        if b::color(ui, lay, ctx, lay.x, &ff("Check Color"), Some(("check", VarType::Color)), &mut c) { ctx.props.spec.insert("check".into(), ws::encode_color(&c)); }
         lay.next(super::fine::ROW);
         b::radius_spec(ui, lay, ctx, "radius");
         lay.space(-3.0);
@@ -94,7 +95,7 @@ fn checkbox_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn label_style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut pad = crate::editor::property::widget_specs::pad(ctx.props, Kind::CheckboxGroup, "label_pad");
     super::fine::body(ui, |ui, lay| {
-        if super::form_b::padding(ui, lay, ctx, &["Label", "Padding"], "cbg-label-padding", &mut pad) {
+        if super::form_b::padding(ui, lay, ctx, &[ff("Label").as_str(), ff("Padding").as_str()], "cbg-label-padding", &mut pad) {
             ctx.props.spec.insert("label_pad".into(), pad.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
         }
         lay.space(-14.0);

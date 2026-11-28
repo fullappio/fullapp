@@ -3,6 +3,7 @@ use crate::core::model::{Node, VarType};
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 use super::strip::{HALF, Strip};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::SwipeableStack, panel: &PANEL, sections: &[], build: Some(build) };
 
@@ -14,15 +15,17 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 14.0);
     let (left, right) = (s.x, s.right());
     let mut looping = ws::on(p, k, "loop");
-    if s.switch(ui, "Loop", Some(("loop", VarType::Boolean)), "", &mut looping) { p.spec.insert("loop".into(), looping.to_string()); }
+    if s.switch(ui, &ff("Loop"), Some(("loop", VarType::Boolean)), "", &mut looping) { p.spec.insert("loop".into(), looping.to_string()); }
     s.ink += 33.0;
-    s.label(ui, s.x, "Allowed Swipe Direction", None, "");
+    s.label(ui, s.x, &ff("Allowed Swipe Direction"), None, "");
     let names: Vec<&str> = DIRECTIONS.iter().map(|(l, _)| *l).collect();
     let at = names.iter().position(|l| *l == ws::text(p, k, "direction")).unwrap_or(0);
-    if let Some(i) = s.select(ui, "direction", &names, at) { p.spec.insert("direction".into(), names[i].into()); }
+    let translated: Vec<String> = names.iter().map(|l| ff(l)).collect();
+    let shown: Vec<&str> = translated.iter().map(String::as_str).collect();
+    if let Some(i) = s.select(ui, "direction", &shown, at) { p.spec.insert("direction".into(), names[i].into()); }
     s.ink += 63.0;
-    s.label(ui, s.x, "Card Display Count", Some(("count", VarType::Integer)), "");
-    s.label(ui, right, "Next Card Scale", Some(("scale", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Card Display Count"), Some(("count", VarType::Integer)), "");
+    s.label(ui, right, &ff("Next Card Scale"), Some(("scale", VarType::Double)), "");
     let mut count = ws::num(p, k, "count").round().max(0.0) as u32;
     if s.integer(ui, s.x, HALF, Some("count"), "count", &mut count) { p.spec.insert("count".into(), count.max(1).to_string()); }
     let mut scale = ws::num(p, k, "scale");
@@ -34,26 +37,26 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
             match v { Some(v) => { p.spec.insert(key.into(), v.to_string()); } None => { p.spec.remove(key); } }
         }
     };
-    s.label(ui, s.x, "Swipe Threshold", Some(("threshold", VarType::Double)), "");
-    s.label(ui, right, "Max Angle", Some(("max_angle", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Swipe Threshold"), Some(("threshold", VarType::Double)), "");
+    s.label(ui, right, &ff("Max Angle"), Some(("max_angle", VarType::Double)), "");
     optional(ui, &mut s, left, "threshold", p);
     optional(ui, &mut s, right, "max_angle", p);
     s.ink += 67.0;
-    let title = s.label(ui, s.x, "Back Card Offset", None, "");
-    if super::strip::reset(ui, egui::Id::new(("swipe-offset-reset", s.node)), egui::pos2(title.right() + 14.0, s.ink + 5.0), "Reset") {
+    let title = s.label(ui, s.x, &ff("Back Card Offset"), None, "");
+    if super::strip::reset(ui, egui::Id::new(("swipe-offset-reset", s.node)), egui::pos2(title.right() + 14.0, s.ink + 5.0), &ff("Reset")) {
         p.spec.remove("offset_x");
         p.spec.remove("offset_y");
     }
     s.ink += 25.0;
-    s.label(ui, s.x, "Horizontal", Some(("offset_x", VarType::Double)), "");
-    s.label(ui, right, "Vertical", Some(("offset_y", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Horizontal"), Some(("offset_x", VarType::Double)), "");
+    s.label(ui, right, &ff("Vertical"), Some(("offset_y", VarType::Double)), "");
     optional(ui, &mut s, left, "offset_x", p);
     optional(ui, &mut s, right, "offset_y", p);
     s.ink += 67.0;
     let mut pad = ws::pad(p, k, "card_pad");
     let before = pad;
     let bar_x = s.x + 70.0;
-    let bottom = s.padding(ui, &["Card", "Padding"], "card-padding", bar_x, 38.0, &mut pad, tokens);
+    let bottom = s.padding(ui, &[ff("Card").as_str(), ff("Padding").as_str()], "card-padding", bar_x, 38.0, &mut pad, tokens);
     if pad != before { p.spec.insert("card_pad".into(), format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
     s.ink = bottom;
     s.finish(ui, 10.0);

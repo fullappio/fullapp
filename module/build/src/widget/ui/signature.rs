@@ -1,6 +1,8 @@
 pub(crate) use crate::widget::signature::*;
 use crate::export::codegen::Gen;
 use crate::core::model::{Node, VarType};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 
@@ -13,19 +15,19 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     fine::body(ui, |ui, lay| {
         b::size_pair(ui, lay, ctx);
         let mut pen = ctx.props.color().clone();
-        if b::color(ui, lay, ctx, lay.x, "Pen Color", Some(("color", VarType::Color)), &mut pen) { *ctx.props.color_mut() = pen; }
+        if b::color(ui, lay, ctx, lay.x, &ff("Pen Color"), Some(("color", VarType::Color)), &mut pen) { *ctx.props.color_mut() = pen; }
         let w = ctx.props.pen_stroke_width();
         let r = b::right(lay);
-        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Pen Stroke Width", Some(("pen_stroke_width", VarType::Double)), Some(w), false) { *ctx.props.pen_stroke_width_mut() = v; }
-        tip(ui, lay, STATIC);
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, &ff("Pen Stroke Width"), Some(("pen_stroke_width", VarType::Double)), Some(w), false) { *ctx.props.pen_stroke_width_mut() = v; }
+        tip(ui, lay, &t!("build-panel-signature-static-tip"));
         lay.next(ROW);
         let mut fill = ctx.props.fill().clone();
-        if b::color(ui, lay, ctx, lay.x, "Background Color", Some(("fill", VarType::Color)), &mut fill) { *ctx.props.fill_mut() = fill; }
-        tip(ui, lay, STATIC);
+        if b::color(ui, lay, ctx, lay.x, &ff("Background Color"), Some(("fill", VarType::Color)), &mut fill) { *ctx.props.fill_mut() = fill; }
+        tip(ui, lay, &t!("build-panel-signature-static-tip"));
         lay.next(ROW);
         let mut export = ctx.props.export_background().clone();
-        if b::color(ui, lay, ctx, lay.x, "Export Background Color", Some(("export_background", VarType::Color)), &mut export) { *ctx.props.export_background_mut() = export; }
-        tip(ui, lay, EXPORT_TIP);
+        if b::color(ui, lay, ctx, lay.x, &ff("Export Background Color"), Some(("export_background", VarType::Color)), &mut export) { *ctx.props.export_background_mut() = export; }
+        tip(ui, lay, &t!("build-panel-signature-export-tip"));
         lay.next(ROW);
     });
 }

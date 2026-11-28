@@ -1,4 +1,4 @@
-use crate::{studio::*, core::model::*};
+use crate::core::model::*;
 use egui::{RichText, Ui};
 use serde::{Deserialize, Serialize};
 use std::{io, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
@@ -6,6 +6,8 @@ use crate::studio::dialogs::Dialogs;
 use crate::editor::Editor;
 use crate::editor::preview::PreviewState;
 use crate::editor::data::schema::SchemaUi;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 const AUTO_INTERVAL_MS: u64 = 5 * 60 * 1000;
 
@@ -87,7 +89,8 @@ fn reload(state: &mut VersionsUi, path: &Path) {
 
 fn contents(ui: &mut Ui, state: &mut VersionsUi, width: f32, height: f32) -> Option<Snapshot> {
     let before = state.tab;
-    crate::editor::data::schema::tabs(ui, &mut state.tab, &["Saved versions", "Automatic snapshots"]);
+    let names = [t!("build-editor-saved-versions"), t!("build-editor-automatic-snapshots")];
+    crate::editor::data::schema::tabs(ui, &mut state.tab, &[names[0].as_str(), names[1].as_str()]);
     if before != state.tab { state.selected = state.entries.iter().position(|s| s.automatic == (state.tab == 1)).unwrap_or(0); }
     let mut restore = None;
     ui.horizontal_top(|ui| {
@@ -99,7 +102,7 @@ fn contents(ui: &mut Ui, state: &mut VersionsUi, width: f32, height: f32) -> Opt
                     any = true;
                     if ui.add_sized([ui.available_width(), 46.0], egui::Button::new(format!("{}\n{}", snapshot.label, crate::studio::ago(snapshot.created_ms / 1000))).selected(state.selected == i)).clicked() { state.selected = i; }
                 }
-                if !any { ui.label(RichText::new("No saved versions yet.").color(MUTED)); }
+                if !any { ui.label(RichText::new(t!("build-editor-no-saved-versions")).color(fullapp_theme::color(ui, Role::TextMuted))); }
             });
         });
         ui.separator();
@@ -107,14 +110,14 @@ fn contents(ui: &mut Ui, state: &mut VersionsUi, width: f32, height: f32) -> Opt
             ui.set_width(width * 0.46);
             if let Some(snapshot) = state.entries.get(state.selected).filter(|s| s.automatic == (state.tab == 1)) {
                 ui.label(RichText::new(&snapshot.label).strong().size(17.0));
-                ui.label(RichText::new(crate::studio::ago(snapshot.created_ms / 1000)).color(MUTED));
+                ui.label(RichText::new(crate::studio::ago(snapshot.created_ms / 1000)).color(fullapp_theme::color(ui, Role::TextMuted)));
                 ui.add_space(12.0);
-                ui.label(format!("Project: {}", snapshot.project.name));
-                ui.label(format!("{} pages · {} components", snapshot.project.pages.len(), snapshot.project.components.len()));
-                ui.label(format!("{} widget themes", snapshot.project.theme.widgets.len()));
+                ui.label(t!("build-editor-snapshot-project", name = snapshot.project.name.clone()));
+                ui.label(t!("build-editor-snapshot-contents", pages = snapshot.project.pages.len(), components = snapshot.project.components.len()));
+                ui.label(t!("build-editor-snapshot-themes", count = snapshot.project.theme.widgets.len()));
                 ui.add_space(16.0);
-                if ui.button("Restore version").clicked() { restore = Some(snapshot.clone()); }
-                ui.label(RichText::new("Your current project is backed up before restoring. You can also undo the restore.").size(12.0).color(MUTED));
+                if ui.button(t!("build-editor-restore-version")).clicked() { restore = Some(snapshot.clone()); }
+                ui.label(RichText::new(t!("build-editor-restore-help")).size(12.0).color(fullapp_theme::color(ui, Role::TextMuted)));
             }
         });
     });
@@ -125,7 +128,7 @@ pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut D
     if !versions.open { return; }
     let Some(path) = editor.path.clone() else {
         versions.open = false;
-        editor.toast("Save this project before opening its version history.");
+        editor.toast(t!("build-editor-save-before-history"));
         return;
     };
     if versions.loaded.as_ref() != Some(&path) { reload(versions, &path); }
@@ -137,18 +140,18 @@ pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut D
     egui::Modal::new(egui::Id::new("version_history")).show(ctx, |ui| {
         ui.set_width(w);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Version history").size(22.0).strong());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if ui.button("Close").clicked() { close = true; });
+            ui.label(RichText::new(t!("build-editor-version-history")).size(22.0).strong());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if ui.button(t!("close")).clicked() { close = true; });
         });
-        ui.label(RichText::new("Local versions are stored with this project. Automatic snapshots keep the previous saved state, at most once every five minutes.").size(12.0).color(MUTED));
+        ui.label(RichText::new(t!("build-editor-version-history-help")).size(12.0).color(fullapp_theme::color(ui, Role::TextMuted)));
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut versions.label).hint_text("Version description").desired_width(w - 160.0));
-            if ui.add_enabled(!versions.label.trim().is_empty(), egui::Button::new("Save version").fill(ACCENT)).clicked() { save = true; }
+            ui.add(egui::TextEdit::singleline(&mut versions.label).hint_text(t!("build-editor-version-description")).desired_width(w - 160.0));
+            if ui.add_enabled(!versions.label.trim().is_empty(), egui::Button::new(t!("build-editor-save-version")).fill(fullapp_theme::color(ui, Role::Accent))).clicked() { save = true; }
         });
         ui.add_space(12.0);
         restore = contents(ui, versions, w, h);
-        if !versions.error.is_empty() { ui.label(RichText::new(&versions.error).color(RED)); }
+        if !versions.error.is_empty() { ui.label(RichText::new(&versions.error).color(fullapp_theme::color(ui, Role::BuildEditorRed))); }
     });
     if save {
         match capture(&path, &editor.project, &versions.label, false) {
@@ -170,7 +173,7 @@ pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut D
                 schema.theme_editor = None;
                 editor.dirty_at = Some(editor.time);
                 reload(versions, &path);
-                editor.toast("Version restored. Your previous project is saved in history.");
+                editor.toast(t!("build-editor-version-restored"));
             }
             Err(error) => versions.error = error.to_string(),
         }
@@ -181,6 +184,7 @@ pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut D
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::studio::*;
     #[test]
     fn snapshots_preserve_previous_data_and_can_restore_after_reopening() {
         let dir = std::env::temp_dir().join(format!("fullapp-history-{}-{}", std::process::id(), new_id()));

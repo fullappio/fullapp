@@ -3,6 +3,7 @@ use crate::core::model::*;
 use crate::core::diagnostics::DocDiagnostics;
 use crate::editor::property::inspector::Fresh;
 use fullapp_module::ModuleResult;
+use fullapp_i18n::t;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -199,17 +200,17 @@ impl Editor {
     pub fn insert_node(&mut self, node: Node, target: Option<(u64, usize)>) {
         let target = target.or_else(|| self.insert_target());
         let Some((parent, idx)) = target else {
-            self.toast("Select a widget that can hold children first");
+            self.toast(t!("build-editor-select-container-first"));
             return;
         };
         let id = node.id;
         let mut refused = None;
         if self.root().is_some_and(|root| crate::core::model::nests_tab_bar(root, parent, &node)) {
-            refused = Some("Cannot place a Tab Bar inside another Tab Bar".to_string());
+            refused = Some(t!("build-editor-tab-bar-in-tab-bar"));
         }
         if let Editing::Component(editing) = self.editing {
             if crate::core::model::reaches_component(&self.project, &node, editing) {
-                refused = Some("A component can't contain itself".to_string());
+                refused = Some(t!("build-editor-component-contains-itself"));
             }
         }
         if let Some(root) = self.root_mut().filter(|_| refused.is_none()) {
@@ -239,7 +240,7 @@ impl Editor {
 
     pub fn add_component(&mut self, comp: u64, target: Option<(u64, usize)>) {
         if self.editing == Editing::Component(comp) {
-            self.toast("A component can't contain itself");
+            self.toast(t!("build-editor-component-contains-itself"));
             return;
         }
         let mut n = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = comp);
@@ -258,11 +259,11 @@ impl Editor {
         let (parent, _) = root.parent_of(id)?;
         let p = root.find(parent)?;
         match p.kind {
-            Kind::PageView | Kind::Carousel if p.children.len() == 1 => Some("Cannot delete the only page".into()),
-            Kind::ComponentRef => Some("Can only delete child widgets by navigating inside the component".into()),
-            Kind::SlidableListTile if p.children.len() <= 1 => Some("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"".into()),
-            Kind::PaginatedDataTable => Some("Cannot delete header or cell data widgets. You are free, however, to modify their contents.".into()),
-            Kind::TabBar => Some("Add a tab in the \"Active Tab\" selector".into()),
+            Kind::PageView | Kind::Carousel if p.children.len() == 1 => Some(t!("build-editor-delete-only-page")),
+            Kind::ComponentRef => Some(t!("build-editor-delete-inside-component")),
+            Kind::SlidableListTile if p.children.len() <= 1 => Some(t!("build-editor-delete-only-slidable-action")),
+            Kind::PaginatedDataTable => Some(t!("build-editor-delete-table-cells")),
+            Kind::TabBar => Some(t!("build-editor-add-tab-first")),
             _ => None,
         }
     }
@@ -271,7 +272,7 @@ impl Editor {
         let Some(id) = self.selected else { return };
         let is_root = self.root().map(|r| r.id == id).unwrap_or(false);
         if is_root {
-            self.toast("The page's top widget can't be deleted");
+            self.toast(t!("build-editor-delete-top-widget"));
             return;
         }
         if self.root().is_some_and(|r| r.find(id).is_none()) {
@@ -281,29 +282,29 @@ impl Editor {
         }
         let parent = self.root().and_then(|r| r.parent_of(id));
         if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| matches!(n.kind, Kind::PageView | Kind::Carousel) && n.children.len() == 1)) {
-            self.toast("Cannot delete the only page");
+            self.toast(t!("build-editor-delete-only-page"));
             return;
         }
         if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::ComponentRef)) {
-            self.toast("Can only delete child widgets by navigating inside the component");
+            self.toast(t!("build-editor-delete-inside-component"));
             return;
         }
         if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::SlidableListTile && n.children.len() <= 1)) {
-            self.toast("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"");
+            self.toast(t!("build-editor-delete-only-slidable-action"));
             return;
         }
         if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::PaginatedDataTable)) {
-            self.toast("Cannot delete header or cell data widgets. You are free, however, to modify their contents.");
+            self.toast(t!("build-editor-delete-table-cells"));
             return;
         }
         if let Some((bar, index)) = parent.filter(|(p, _)| self.root().and_then(|r| r.find(*p)).is_some_and(|n| n.kind == Kind::TabBar)) {
             let count = self.root().and_then(|r| r.find(bar)).map(|n| n.children.len()).unwrap_or(0);
             if count <= 2 {
-                self.toast("Cannot delete the only tab");
+                self.toast(t!("build-editor-delete-only-tab"));
                 return;
             }
             if index % 2 == 1 {
-                self.toast("Cannot delete a tab view, only tabs.");
+                self.toast(t!("build-editor-delete-tab-view"));
                 return;
             }
             if let Some(n) = self.root_mut().and_then(|r| r.find_mut(bar)) {
@@ -396,7 +397,7 @@ impl Editor {
             let node = root.find(id)?;
             let mut p = root.find(parent)?.clone();
             p.children.retain(|c| c.id != id);
-            p.refusal(kind).or_else(|| Node::new(kind).refusal(node.kind)).or_else(|| crate::core::model::nests_tab_bar(root, parent, &Node::new(kind).kids(vec![node.clone()])).then(|| "Cannot place a Tab Bar inside another Tab Bar".to_string()))
+            p.refusal(kind).or_else(|| Node::new(kind).refusal(node.kind)).or_else(|| crate::core::model::nests_tab_bar(root, parent, &Node::new(kind).kids(vec![node.clone()])).then(|| t!("build-editor-tab-bar-in-tab-bar")))
         });
         if let Some(why) = refusal {
             self.toast(why);
@@ -441,13 +442,13 @@ impl Editor {
                 self.selected = Some(iid);
             }
         }
-        self.toast("Converted to a component");
+        self.toast(t!("build-editor-converted-to-component"));
     }
 
     pub fn copy_selected(&mut self) {
         if let Some(n) = self.selected_node().cloned() {
             self.clipboard = Some(n);
-            self.toast("Widget copied");
+            self.toast(t!("build-editor-widget-copied"));
         }
     }
 
@@ -457,7 +458,7 @@ impl Editor {
         let (id, name) = (style.id, style.name.clone());
         self.project.edit(|p| p.theme.widgets.push(style));
         if let Some(n) = self.selected_node_mut().as_deref_mut() { n.props.widget_theme = id; }
-        self.toast(format!("Saved theme widget {name}"));
+        self.toast(t!("build-editor-saved-theme-widget", name = name));
     }
 
     pub fn paste(&mut self) {
@@ -505,7 +506,7 @@ impl Editor {
 
     pub fn delete_page(&mut self, id: u64) {
         if self.project.pages.len() <= 1 {
-            self.toast("A project needs at least one page");
+            self.toast(t!("build-editor-project-needs-page"));
             return;
         }
         if let Err(error) = self.project.apply(crate::core::commands::Command::DeletePage { page: id.to_string() }) {
@@ -595,8 +596,8 @@ impl Editor {
         let dir = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Downloads")).unwrap_or_else(std::env::temp_dir);
         let path = dir.join(crate::export::project_yaml::archive_name(&self.project));
         match std::fs::write(&path, crate::export::project_yaml::zip(&crate::export::project_yaml::files(&self.project))) {
-            Ok(()) => self.toast("YAMLs downloaded!"),
-            Err(e) => self.toast(format!("Couldn't save the YAMLs: {e}")),
+            Ok(()) => self.toast(t!("build-editor-yamls-downloaded")),
+            Err(e) => self.toast(t!("build-editor-yamls-failed", error = e.to_string())),
         }
     }
 
@@ -607,9 +608,9 @@ impl Editor {
             Ok((_, kept)) => {
                 let opened = fullapp_platform::open_with::open_in_ide("Visual Studio Code", &dir);
                 if let Some(error) = crate::export::codegen::hand_edit_errors(&kept).first() { self.toast(error.clone()); }
-                else { match opened { Ok(()) => self.toast(format!("Opened {} in VS Code", dir.display())), Err(e) => self.toast(e) } }
+                else { match opened { Ok(()) => self.toast(t!("build-editor-opened-in-vscode", path = dir.display().to_string())), Err(e) => self.toast(e) } }
             }
-            Err(e) => self.toast(format!("Couldn't export the code: {e}")),
+            Err(e) => self.toast(t!("build-editor-export-failed", error = e.to_string())),
         }
     }
 }
@@ -641,4 +642,8 @@ pub mod property;
 pub mod refactor;
 pub mod test_pilot;
 pub mod theme;
+pub mod tone;
 pub mod versions;
+
+#[cfg(test)]
+mod tests;

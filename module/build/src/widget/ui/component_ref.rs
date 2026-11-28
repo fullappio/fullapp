@@ -2,6 +2,9 @@ pub(crate) use crate::widget::component_ref::*;
 use crate::core::model::{Kind, Node, VarType};
 use egui::{RichText, Ui};
 use super::panel::{Editor, PanelCtx, Row};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::ComponentRef, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -11,11 +14,12 @@ static PARAMETERS: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     for (key, label) in [(UPDATE_PAGE, "Update Page on Changes"), (HERO, "Use Hero Animation")] {
         let mut on = ctx.field(key).is_some_and(|input| input.value == "true");
-        if crate::editor::property::switch_line(ui, label, false, &mut on).changed() {
+        if crate::editor::property::switch_line(ui, &ff(label), false, &mut on).changed() {
             if on { ctx.set_field(key, crate::core::bindings::Input::literal(VarType::Boolean, "true")); } else { ctx.remove_field(key); }
         }
     }
-    ui.label(RichText::new("Unique Key (Optional)").color(crate::studio::MUTED).size(12.5));
+    let tint = color(ui, Role::TextMuted);
+    ui.label(RichText::new(ff("Unique Key (Optional)")).color(tint).size(12.5));
     let mut input = ctx.field(UNIQUE_KEY).unwrap_or_else(|| crate::core::bindings::Input::literal(VarType::String, ""));
     let before = input.clone();
     match input.variable.clone() {
@@ -41,20 +45,23 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             crate::editor::property::inspector::component_parameter_ui(ui, variable, ctx.component_arguments, ctx.choices, p.custom_args().get(&variable.name).map(String::as_str));
         }
     } else {
-        ui.colored_label(crate::studio::RED, "Missing component");
+        let tint = color(ui, Role::BuildEditorRed);
+        ui.colored_label(tint, t!("build-panel-component-ref-missing-component"));
     }
 }
 fn action_parameter_ui(ui: &mut Ui, id: u64, variable: &crate::core::model::Variable, arguments: &mut std::collections::BTreeMap<String, crate::core::bindings::Input>, imported: Option<&str>) {
     use crate::core::model::Trigger;
-    ui.label(RichText::new(crate::editor::property::inspector::component_parameter_title(variable)).color(crate::studio::MUTED).size(12.5));
+    let tint = color(ui, Role::TextMuted);
+    ui.label(RichText::new(crate::editor::property::inspector::component_parameter_title(variable)).color(tint).size(12.5));
     let current = arguments.get(&variable.name).map(|input| input.value.clone()).or_else(|| imported.map(str::to_string)).unwrap_or_default();
     let shown = Trigger::from_label(&current).map(|t| t.label()).unwrap_or("Not connected");
     let mut chosen = shown.to_string();
-    egui::ComboBox::from_id_salt(("cr_action", id, variable.name.as_str())).selected_text(shown).show_ui(ui, |ui| {
-        ui.selectable_value(&mut chosen, "Not connected".to_string(), "Not connected");
+    egui::ComboBox::from_id_salt(("cr_action", id, variable.name.as_str())).selected_text(ff(shown)).show_ui(ui, |ui| {
+        let unconnected = "Not connected";
+        ui.selectable_value(&mut chosen, unconnected.to_string(), ff(unconnected));
         let imported = arguments.values().any(|input| matches!(Trigger::from_label(&input.value), Some(Trigger::Callback(_))));
         let callbacks = if imported { arguments.values().filter(|input| input.ty == VarType::Action).count() } else { 0 };
-        for trigger in Trigger::ALL.into_iter().chain(Trigger::callbacks(callbacks)) { ui.selectable_value(&mut chosen, trigger.label().to_string(), trigger.label()); }
+        for trigger in Trigger::ALL.into_iter().chain(Trigger::callbacks(callbacks)) { ui.selectable_value(&mut chosen, trigger.label().to_string(), ff(&trigger.label())); }
     });
     if chosen != shown {
         let value = if chosen == "Not connected" { String::new() } else { chosen };

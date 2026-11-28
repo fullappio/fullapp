@@ -5,6 +5,9 @@ use crate::core::model::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::canvas::CanvasView;
 use crate::editor::Editor;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 pub use crate::core::model::page_options::{DrawerOptions, FabOptions};
 
@@ -16,25 +19,25 @@ pub fn new_fab_icon() -> Node {
     icon
 }
 
-pub fn add(editor: &mut Editor, key: &str) -> Option<&'static str> {
+pub fn add(editor: &mut Editor, key: &str) -> Option<String> {
     let page = editor.page_mut()?;
     match key {
         "AppBar" => {
-            if page.app_bar.is_some() { return Some("AppBar already exists in the Scaffold."); }
+            if page.app_bar.is_some() { return Some(t!("build-left-app-bar-exists")); }
             page.app_bar = Some(AppBar { title: page.name.clone(), ..AppBar::default() });
         }
         "FloatingActionButton" => {
-            if page.fab.is_some() { return Some("FloatingActionButton already exists in the Scaffold."); }
+            if page.fab.is_some() { return Some(t!("build-left-fab-exists")); }
             page.fab = Some("add".into());
             page.fab_options = FabOptions { child: Some(new_fab_icon()), ..FabOptions::default() };
         }
         "Drawer" => {
-            if page.drawer { return Some("Drawer already exists in the Scaffold."); }
+            if page.drawer { return Some(t!("build-left-drawer-exists")); }
             page.drawer = true;
             page.drawer_options = DrawerOptions::default();
         }
         _ => {
-            if page.end_drawer { return Some("EndDrawer already exists in the Scaffold."); }
+            if page.end_drawer { return Some(t!("build-left-end-drawer-exists")); }
             page.end_drawer = true;
             page.end_drawer_options = DrawerOptions::default();
         }
@@ -90,7 +93,6 @@ pub const END_DRAWER_WIDTH: &str = "end_drawer.width";
 pub const END_DRAWER_ELEVATION: &str = "end_drawer.elevation";
 
 const LABEL: f32 = 13.0;
-const DRAWER_BUTTON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
 
 fn hidden_id(page: u64, key: &str) -> egui::Id { egui::Id::new(("drawer_hidden", page, key.to_string())) }
 pub fn drawer_hidden(ctx: &egui::Context, page: u64, key: &str) -> bool { ctx.data(|d| d.get_temp::<bool>(hidden_id(page, key)).unwrap_or(false)) }
@@ -98,7 +100,7 @@ pub fn drawer_hidden(ctx: &egui::Context, page: u64, key: &str) -> bool { ctx.da
 fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType, &mut crate::core::bindings::Bindings, &[Choice])>) {
     fullapp_ui::control::horizontal(ui, 21.0, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        ui.add(egui::Label::new(RichText::new(text).color(MUTED).font(FontId::proportional(LABEL))).selectable(false));
+        ui.add(egui::Label::new(RichText::new(text).color(fullapp_theme::color(ui, Role::TextMuted)).font(FontId::proportional(LABEL))).selectable(false));
         if let Some((id, key, ty, bindings, choices)) = var {
             crate::core::bindings::variable_button(ui, text, id, key, ty, bindings, choices);
         }
@@ -116,7 +118,7 @@ fn switch_row(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, &mut crat
     let mut changed = false;
     fullapp_ui::control::horizontal(ui, 34.0, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        let l = ui.add(egui::Label::new(RichText::new(text).color(MUTED).font(FontId::proportional(LABEL))).selectable(false).sense(Sense::click()));
+        let l = ui.add(egui::Label::new(RichText::new(text).color(fullapp_theme::color(ui, Role::TextMuted)).font(FontId::proportional(LABEL))).selectable(false).sense(Sense::click()));
         let bound = match var {
             Some((id, key, bindings, choices)) => {
                 crate::core::bindings::variable_button(ui, text, id, key, VarType::Boolean, bindings, choices);
@@ -126,7 +128,7 @@ fn switch_row(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, &mut crat
         };
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if let Some(b) = bound {
-                ui.label(RichText::new(crate::core::bindings::describe(&b)).color(ACCENT_HI).size(12.0));
+                ui.label(RichText::new(crate::core::bindings::describe(&b)).color(fullapp_theme::color(ui, Role::AccentHover)).size(12.0));
             } else {
                 let r = crate::editor::property::toggle(ui, on);
                 r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, text));
@@ -142,7 +144,7 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
     let key = ui.make_persistent_id(("page-element-number", salt));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::render::shaders::dart_double(*value as f64));
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(6.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center).id(key.with("edit")));
@@ -155,13 +157,14 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
 
 fn additional_editor(ui: &mut Ui, dart: &str, text: &mut String) {
     let mono = FontId::monospace(12.0);
-    egui::Frame::new().fill(Color32::from_rgb(0x14, 0x18, 0x1A)).stroke(Stroke::new(1.0, Color32::from_rgb(0x26, 0x2B, 0x32)))
+    let [fill, edge, name, muted] = fullapp_theme::colors(ui, [Role::BuildLeftCodeFill, Role::BuildLeftCodeEdge, Role::BuildLeftCodeName, Role::BuildLeftCodeMuted]);
+    egui::Frame::new().fill(fill).stroke(Stroke::new(1.0, edge))
         .corner_radius(8).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 5 }).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(format!("{dart}(")).font(mono.clone()).color(Color32::from_rgb(0x2E, 0x81, 0x72)));
-        ui.label(RichText::new("  ...").font(mono.clone()).color(Color32::from_rgb(0x8A, 0x8B, 0x8C)));
+        ui.label(RichText::new(format!("{dart}(")).font(mono.clone()).color(name));
+        ui.label(RichText::new("  ...").font(mono.clone()).color(muted));
         ui.add(egui::TextEdit::multiline(text).frame(false).font(mono.clone()).desired_rows(1).desired_width(f32::INFINITY));
-        ui.label(RichText::new(")").font(mono).color(Color32::from_rgb(0x2E, 0x81, 0x72)));
+        ui.label(RichText::new(")").font(mono).color(name));
     });
 }
 
@@ -179,9 +182,9 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
     if key == "FloatingActionButton" {
         let bindings = &mut pg.bindings;
         let o = &mut pg.fab_options;
-        crate::editor::property::section(ui, &q, "Visibility", "opacity animated hidden conditional", |ui| {
+        crate::editor::property::section(ui, &q, &ff("Visibility"), "opacity animated hidden conditional", |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            if crate::editor::property::toggle_row(ui, "Conditional", &mut o.conditional).changed() && !o.conditional { bindings.remove(FAB_VISIBLE); }
+            if crate::editor::property::toggle_row(ui, &ff("Conditional"), &mut o.conditional).changed() && !o.conditional { bindings.remove(FAB_VISIBLE); }
             if o.conditional {
                 ui.add_space(8.0);
                 crate::core::bindings::condition_box(ui, page, FAB_VISIBLE, bindings, &choices);
@@ -190,43 +193,43 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
             crate::editor::property::opacity::ui(ui, &mut o.opacity, &choices);
             ui.add_space(9.0);
         });
-        crate::editor::property::section(ui, &q, "Padding", "padding spacing", |ui| {
+        crate::editor::property::section(ui, &q, &ff("Padding"), "padding spacing", |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             crate::editor::property::common_props::padding(ui, ("fab", page), &mut o.padding, &spacing_tokens);
         });
-        crate::editor::property::section(ui, &q, "Alignment", "alignment position", |ui| {
+        crate::editor::property::section(ui, &q, &ff("Alignment"), "alignment position", |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             crate::editor::property::common_props::alignment(ui, ("fab", page), &mut o.alignment);
         });
-        crate::editor::property::section(ui, &q, "Value Key", "testing key identifier", |ui| {
+        crate::editor::property::section(ui, &q, &ff("Value Key"), "testing key identifier", |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             crate::editor::property::common_props::value_key(ui, ("fab", page), &mut o.value_key);
         });
-        crate::editor::property::section(ui, &q, "FAB Properties", "extended color elevation autofocus", |ui| {
+        crate::editor::property::section(ui, &q, &ff("FAB Properties"), "extended color elevation autofocus", |ui| {
             ui.add_space(-1.0);
-            switch_row(ui, "Extended", None, &mut o.extended);
+            switch_row(ui, &ff("Extended"), None, &mut o.extended);
             ui.add_space(2.0);
-            field_label(ui, "Color", Some((page, FAB_COLOR, VarType::Color, bindings, &choices)));
+            field_label(ui, &ff("Color"), Some((page, FAB_COLOR, VarType::Color, bindings, &choices)));
             if !bound_chip(ui, FAB_COLOR, VarType::Color, bindings) {
                 ui.add_space(-1.0);
                 ui.allocate_ui(vec2(131.0, 30.0), |ui| crate::editor::property::color_chip(ui, ("fab-color", page), &mut o.color, &theme, ColorRef::theme("Primary")));
             }
-            field_label(ui, "Elevation", Some((page, FAB_ELEVATION, VarType::Double, bindings, &choices)));
+            field_label(ui, &ff("Elevation"), Some((page, FAB_ELEVATION, VarType::Double, bindings, &choices)));
             if !bound_chip(ui, FAB_ELEVATION, VarType::Double, bindings) {
                 ui.add_space(-3.0);
                 number_field(ui, ("fab-elevation", page), 131.0, &mut o.elevation);
             }
             ui.add_space(1.0);
-            switch_row(ui, "Autofocus", Some((page, FAB_AUTOFOCUS, bindings, &choices)), &mut o.autofocus);
+            switch_row(ui, &ff("Autofocus"), Some((page, FAB_AUTOFOCUS, bindings, &choices)), &mut o.autofocus);
             ui.add_space(1.0);
         });
         if o.extended {
-            crate::editor::property::section(ui, &q, "Icon", "icon", |ui| {
+            crate::editor::property::section(ui, &q, &ff("Icon"), "icon", |ui| {
                 ui.add_space(-1.0);
                 crate::editor::property::icon_picker::button_clearable(ui, ("fab-extended-icon", page), &mut o.extended_icon, &custom_icons);
             });
         }
-        crate::editor::property::section(ui, &q, "Additional Flutter Properties", "flutter", |ui| additional_editor(ui, "FloatingActionButton", &mut o.additional));
+        crate::editor::property::section(ui, &q, &ff("Additional Flutter Properties"), "flutter", |ui| additional_editor(ui, "FloatingActionButton", &mut o.additional));
         return;
     }
     let end = key == "End Drawer";
@@ -239,45 +242,45 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui, key: &str) {
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
         let button = Rect::from_min_size(row.min, vec2(150.0, 36.0));
         let response = ui.interact(button, ui.id().with(("drawer_hide", key)), Sense::click());
-        ui.painter().rect_filled(button, 8, if response.hovered() { fullapp_ui::control::ACCENT_HOVER } else { DRAWER_BUTTON });
-        let text = if hidden { "Edit Drawer" } else { "Hide Drawer" };
-        ui.painter().text(button.center(), Align2::CENTER_CENTER, text, fullapp_ui::control::semibold(13.0), Color32::WHITE);
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+        ui.painter().rect_filled(button, 8, fullapp_theme::color(ui, if response.hovered() { Role::FormAccentHover } else { Role::FormAccent }));
+        let text = if hidden { t!("build-left-edit-drawer") } else { t!("build-left-hide-drawer") };
+        ui.painter().text(button.center(), Align2::CENTER_CENTER, &text, fullapp_ui::control::semibold(13.0), fullapp_theme::color(ui, Role::AccentText));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
         if response.clicked() { ctx.data_mut(|d| d.insert_temp(hidden_id(page, key), !hidden)); }
         ui.add_space(-3.0);
         crate::editor::property::section_rule(ui);
     }
-    crate::editor::property::section(ui, &q, "Visibility", "opacity animated hidden", |ui| {
+    crate::editor::property::section(ui, &q, &ff("Visibility"), "opacity animated hidden", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(4.0);
         crate::editor::property::opacity::ui(ui, &mut o.opacity, &choices);
         ui.add_space(10.0);
     });
-    crate::editor::property::section(ui, &q, "Drawer Properties", "width elevation", |ui| {
+    crate::editor::property::section(ui, &q, &ff("Drawer Properties"), "width elevation", |ui| {
         ui.add_space(1.0);
         width_cell(ui, page, key, o, width_key, bindings, &choices);
-        field_label(ui, "Elevation", Some((page, elevation_key, VarType::Double, bindings, &choices)));
+        field_label(ui, &ff("Elevation"), Some((page, elevation_key, VarType::Double, bindings, &choices)));
         if !bound_chip(ui, elevation_key, VarType::Double, bindings) {
             number_field(ui, ("drawer-elevation", page, end), 82.0, &mut o.elevation);
         }
         ui.add_space(-3.0);
     });
-    crate::editor::property::section(ui, &q, "Additional Flutter Properties", "flutter", |ui| additional_editor(ui, "Drawer", &mut o.additional));
+    crate::editor::property::section(ui, &q, &ff("Additional Flutter Properties"), "flutter", |ui| additional_editor(ui, "Drawer", &mut o.additional));
 }
 
 fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding: &'static str, bindings: &mut crate::core::bindings::Bindings, choices: &[Choice]) {
     let top = ui.cursor().min;
     let width = ui.available_width();
-    field_label(ui, "Width", Some((page, binding, VarType::Double, bindings, choices)));
+    field_label(ui, &ff("Width"), Some((page, binding, VarType::Double, bindings, choices)));
     let seg = Rect::from_min_size(pos2(top.x + width - 49.0, top.y), vec2(49.0, 21.0));
-    ui.painter().rect_filled(seg, 6, PANEL2);
+    ui.painter().rect_filled(seg, 6, fullapp_theme::color(ui, Role::SurfaceRaised));
     for (i, (unit, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
         let r = Rect::from_min_size(seg.min + vec2(2.0 + i as f32 * 23.0, 2.0), vec2(22.0, 17.0));
         let on = o.width_percent == pct;
-        if on { ui.painter().rect_filled(r, 4, Color32::from_rgb(0x11, 0x12, 0x15)); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, unit, FontId::new(10.5, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(r, 4, fullapp_theme::color(ui, Role::BuildPanelChosen)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, unit, FontId::new(10.5, crate::render::bold_family()), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
         let resp = ui.interact(r, ui.make_persistent_id(("drawer-unit", page, key.to_string(), i)), Sense::click());
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, format!("Width {unit}")));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, t!("build-left-width-unit", unit = unit)));
         if resp.clicked() { o.width_percent = pct; }
     }
     if bound_chip(ui, binding, VarType::Double, bindings) { return; }
@@ -285,7 +288,7 @@ fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding:
     let shown = o.width.map(|v| crate::render::shaders::dart_double(v as f64)).unwrap_or_default();
     let mut text: String = ui.data(|d| d.get_temp(edit_key)).unwrap_or(shown);
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(30.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center).id(edit_key.with("edit")));
@@ -297,8 +300,8 @@ fn width_cell(ui: &mut Ui, page: u64, key: &str, o: &mut DrawerOptions, binding:
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(edit_key, text)); } else { ui.data_mut(|d| d.remove::<String>(edit_key)); }
     let r = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(22.0, 22.0));
     let resp = ui.interact(r, ui.make_persistent_id(("drawer-infinity", page, key.to_string())), Sense::click());
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if o.width_infinite { TEXT } else { MUTED });
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, o.width_infinite, "Width ∞"));
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if o.width_infinite { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, o.width_infinite, t!("build-left-width-unit", unit = "∞")));
     if resp.clicked() { o.width_infinite = !o.width_infinite; if o.width_infinite { o.width = None; } }
 }
 
@@ -338,14 +341,13 @@ pub fn drawer_width(o: &DrawerOptions, screen_w: f32, s: f32) -> f32 {
     match o.width { Some(v) if o.width_percent => screen_w * (v / 100.0).clamp(0.0, 1.0), Some(v) => (v * s).min(screen_w), None => (304.0 * s).min(screen_w) }
 }
 
-const SCRIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 149);
 
 pub fn paint_drawer(painter: &egui::Painter, screen: Rect, s: f32, page: &Page, project: &Project, dark: bool, end: bool) -> Rect {
     let o = if end { &page.end_drawer_options } else { &page.drawer_options };
     let w = drawer_width(o, screen.width(), s);
-    painter.rect_filled(screen, 0, SCRIM);
+    painter.rect_filled(screen, 0, crate::editor::left::content::DRAWER_SCRIM);
     let rect = if end { Rect::from_min_max(pos2(screen.right() - w, screen.top()), screen.max) } else { Rect::from_min_size(screen.min, vec2(w, screen.height())) };
-    let shadow = egui::epaint::Shadow { offset: [0, 0], blur: (o.elevation.max(0.0) * s).min(255.0) as u8, spread: 0, color: Color32::from_black_alpha(60) };
+    let shadow = egui::epaint::Shadow { offset: [0, 0], blur: (o.elevation.max(0.0) * s).min(255.0) as u8, spread: 0, color: crate::editor::left::content::DRAWER_SHADOW };
     painter.add(shadow.as_shape(rect, 0));
     let alpha = o.opacity.value.value.parse::<f32>().unwrap_or(1.0).clamp(0.0, 1.0);
     painter.rect_filled(rect, 0, crate::render::c32(project.theme.color("Secondary Background", dark)).gamma_multiply(alpha));
@@ -353,12 +355,12 @@ pub fn paint_drawer(painter: &egui::Painter, screen: Rect, s: f32, page: &Page, 
 }
 
 pub fn paint_fab_selection(painter: &egui::Painter, rect: Rect, name: &str) {
-    let teal = crate::editor::canvas::SELECTION_TEAL;
+    let [teal, label] = fullapp_theme::colors(painter.ctx(), [Role::BuildCanvasSelectionTeal, Role::BuildEditorSelectionLabel]);
     painter.rect_stroke(rect, CornerRadius::same(2), Stroke::new(1.0, teal), StrokeKind::Inside);
-    let g = painter.layout_no_wrap(name.to_string(), FontId::new(11.5, crate::render::bold_family()), Color32::WHITE);
+    let g = painter.layout_no_wrap(name.to_string(), FontId::new(11.5, crate::render::bold_family()), label);
     let tag = Rect::from_min_max(pos2(rect.right() + 1.0 - g.size().x - 12.0, rect.top() - 18.0), pos2(rect.right() + 1.0, rect.top() - 1.0));
     painter.rect_filled(tag, CornerRadius { nw: 2, ne: 2, sw: 0, se: 0 }, teal);
-    painter.galley(pos2(tag.left() + 6.0, tag.center().y - g.size().y / 2.0), g, Color32::WHITE);
+    painter.galley(pos2(tag.left() + 6.0, tag.center().y - g.size().y / 2.0), g, label);
 }
 
 pub fn open_drawer(editor: &Editor, ctx: &egui::Context) -> Option<&'static str> {
@@ -421,7 +423,7 @@ mod tests {
         assert_eq!(icon.kind, Kind::Icon);
         assert_eq!(icon.props.icon(), "add");
         let id = icon.id;
-        assert_eq!(add(&mut app, "FloatingActionButton"), Some("FloatingActionButton already exists in the Scaffold."));
+        assert_eq!(add(&mut app, "FloatingActionButton").as_deref(), Some("FloatingActionButton already exists in the Scaffold."));
         assert!(app.find_widget(id).is_some(), "the FAB's Icon is a widget of the page");
     }
 
@@ -429,7 +431,7 @@ mod tests {
     fn a_second_app_bar_is_refused_as_the_original_does() {
         let (_, mut app) = app();
         if app.page().unwrap().app_bar.is_none() { assert_eq!(add(&mut app, "AppBar"), None); }
-        assert_eq!(add(&mut app, "AppBar"), Some("AppBar already exists in the Scaffold."));
+        assert_eq!(add(&mut app, "AppBar").as_deref(), Some("AppBar already exists in the Scaffold."));
     }
 
     #[test]

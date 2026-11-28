@@ -1,6 +1,7 @@
 use crate::core::model::{Kind, Node, VarType};
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Markdown, panel: &PANEL, sections: &[], build: Some(build) };
 pub(crate) static HTML: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::HtmlView, panel: &HTML_PANEL, sections: &[], build: Some(build) };
@@ -12,7 +13,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     use egui::{pos2, vec2, Id, Rect};
     let id = ctx.id;
     fine::body(ui, |ui, lay| {
-        fine::label(ui, ctx, lay.x, lay.y, "Data", Some(("text", VarType::String)));
+        fine::label(ui, ctx, lay.x, lay.y, &ff("Data"), Some(("text", VarType::String)));
         let r = Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), vec2(lay.w, 104.0));
         if !crate::editor::property::text_panel::bound_chip(ui, Rect::from_min_size(r.min, vec2(lay.w, fine::FIELD)), (id, "text"), ctx.bindings, "text") {
             let edit = Id::new(("markdown-data", id));
@@ -22,14 +23,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(inner.intersect(ui.clip_rect()));
             egui::ScrollArea::vertical().id_salt(("markdown-scroll", id)).max_height(inner.height()).auto_shrink([false, false]).show(&mut child, |ui| {
-                ui.add(egui::TextEdit::multiline(ctx.props.text_mut()).id(edit).frame(false).font(fullapp_ui::control::regular(13.0)).text_color(fine::TEXT)
+                ui.add(egui::TextEdit::multiline(ctx.props.text_mut()).id(edit).frame(false).font(fullapp_ui::control::regular(13.0)).text_color(fullapp_theme::color(ui, fullapp_theme::Role::FormText))
                     .margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 4 }).desired_width(f32::INFINITY));
             });
         }
         lay.next(fine::UNDER + 104.0);
         lay.y += 3.0;
         let mut on = ctx.props.form().selectable;
-        if fine::switch_row(ui, lay, ctx, "Selectable", Some(("selectable", VarType::Boolean)), &mut on, true) { ctx.props.form_mut().selectable = on; }
+        if fine::switch_row(ui, lay, ctx, &ff("Selectable"), Some(("selectable", VarType::Boolean)), &mut on, true) { ctx.props.form_mut().selectable = on; }
     });
 }
 fn html_panel(ui: &mut Ui, ctx: &mut PanelCtx) {

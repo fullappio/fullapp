@@ -1,6 +1,9 @@
 pub(crate) use crate::widget::audio_player::*;
 use crate::core::model::{Kind, Node, VarType};
 use super::panel::{Editor, Row};
+use crate::editor::tone::ff;
+use fullapp_theme::{color, Role};
+use fullapp_i18n::t;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::AudioPlayer, panel: &PANEL, sections: &[], build: Some(build) };
 
@@ -14,10 +17,10 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     ui.add_space(-6.0);
     let mut f = Form::begin(ui);
     f.end = f.end - 10.0 + 5.0 - 2.0;
-    let open = fr::head(ui, &mut f, id, "Audio Options");
+    let open = fr::head(ui, &mut f, id, &ff("Audio Options"));
     let reset = egui::pos2(f.x + f.w - 30.0, f.end - 1.0 - 6.0 - 12.0 + 1.0 + 5.0);
-    let rr = ui.interact(egui::Rect::from_center_size(reset, egui::vec2(20.0, 20.0)), egui::Id::new(("audio-reset", id)), egui::Sense::click()).on_hover_text("Reset");
-    ui.painter().text(reset, egui::Align2::CENTER_CENTER, '\u{e148}'.to_string(), fr::lucide(14.0), if rr.hovered() { fr::TEXT } else { fr::MUTED });
+    let rr = ui.interact(egui::Rect::from_center_size(reset, egui::vec2(20.0, 20.0)), egui::Id::new(("audio-reset", id)), egui::Sense::click()).on_hover_text(t!("build-panel-ff-rows-reset"));
+    ui.painter().text(reset, egui::Align2::CENTER_CENTER, '\u{e148}'.to_string(), fr::lucide(14.0), color(ui, if rr.hovered() { Role::FormText } else { Role::FormTextMuted }));
     if rr.clicked() { for key in ["title", "source", "path", "pause_nav", "background"] { ctx.props.spec.remove(key); } }
     if open {
         let row = |key: &str| ws::rows(k).iter().find(|r| r.key == key).cloned();
@@ -25,10 +28,10 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         fr::rows_in(ui, ctx, &mut f, &rows);
     }
     f.end -= 1.0;
-    if fr::head(ui, &mut f, id, "Audio Player Properties") {
+    if fr::head(ui, &mut f, id, &ff("Audio Player Properties")) {
         for (label, key) in [("Fill Color", "fill"), ("Playback Button Color", "button"), ("Active Track Color", "active"), ("Inactive Track Color", "inactive")] {
             let cap = f.line();
-            fr::label_var(ui, f.x, cap, label, Some((key, VarType::Color)), id, ctx.bindings, ctx.choices);
+            fr::label_var(ui, f.x, cap, &ff(label), Some((key, VarType::Color)), id, ctx.bindings, ctx.choices);
             let cell = f.left(cap + 19.0);
             if fr::bound_chip(ui, cell, key, VarType::Color, ctx.bindings) { continue; }
             let mut c = ws::color(ctx.props, k, key);
@@ -37,7 +40,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
             }
         }
         let cap = f.line();
-        fr::label_var(ui, f.x, cap, "Elevation", Some(("elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, f.x, cap, &ff("Elevation"), Some(("elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
         let cell = f.left(cap + 19.0);
         if !fr::bound_chip(ui, cell, "elevation", VarType::Double, ctx.bindings) {
             if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("audio-elevation", id)), &fr::decimal(ws::num(ctx.props, k, "elevation") as f64), 0.0) {
@@ -47,7 +50,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     }
     let rows = |color: &'static str, keys: [Option<&'static str>; 5]| Rows { styling: false, align: true, max_lines: false, shadows: true, overflow: true, color, keys };
     f.end -= 1.0;
-    if fr::head(ui, &mut f, id, "Title Text Style") {
+    if fr::head(ui, &mut f, id, &ff("Title Text Style")) {
         let t = f.end + 12.0 + 19.0;
         let mut q = ctx.props.clone();
         if q.style().is_empty() { *q.style_mut() = "Title Large".into(); }
@@ -57,7 +60,7 @@ fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
         f.end = bottom;
     }
     f.end -= 1.0;
-    if fr::head(ui, &mut f, id, "Playback Duration Text Style") {
+    if fr::head(ui, &mut f, id, &ff("Playback Duration Text Style")) {
         let t = f.end + 12.0 + 19.0;
         let before = crate::editor::property::widget_specs::spec_style(ctx.props, k, "duration");
         let mut q = before.clone();

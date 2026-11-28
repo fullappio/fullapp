@@ -1,8 +1,11 @@
 pub use fullapp_build_core::editor::property::icon_picker::*;
-use crate::studio::{ACCENT, MUTED, PANEL2, TEXT};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::project_setting as setting;
 use egui::{vec2, Align2, Color32, FontFamily, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 const POPUP: egui::Vec2 = vec2(400.0, 440.0);
+const LUCIDE: &str = "lucide-light";
 
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
@@ -110,8 +113,8 @@ pub fn button_clearable(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Strin
     ui.data_mut(|d| d.remove::<bool>(egui::Id::new("icon_picker_none")));
     if !value.is_empty() {
         let x = Rect::from_center_size(egui::pos2(start.x + width - 14.0, start.y + 15.0), vec2(20.0, 20.0));
-        ui.painter().text(x.center(), Align2::CENTER_CENTER, "\u{e1b2}", FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-        if ui.interact(x, ui.make_persistent_id(("icon-clear", start.x as i32, start.y as i32)), Sense::click()).on_hover_text("Remove icon").clicked() { value.clear(); changed = true; }
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, "\u{e1b2}", FontId::new(13.0, egui::FontFamily::Name(LUCIDE.into())), color(ui, Role::TextMuted));
+        if ui.interact(x, ui.make_persistent_id(("icon-clear", start.x as i32, start.y as i32)), Sense::click()).on_hover_text(t!("build-props-remove-icon")).clicked() { value.clear(); changed = true; }
     }
     changed
 }
@@ -129,24 +132,24 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_wide"))).unwrap_or(false);
     let (rect, response) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { 132.0_f32.min(ui.available_width()) }, 30.0), Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, if response.hovered() && !state.open { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    painter.rect(rect, 8, if response.hovered() && !state.open { color(ui, Role::SurfaceRaised) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     if value.is_empty() {
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
-        painter.text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, if none { "None" } else { "Select icon" }, FontId::proportional(13.0), MUTED);
+        painter.text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, if none { t!("build-props-none") } else { t!("build-props-select-icon") }, FontId::proportional(13.0), color(ui, Role::TextMuted));
     } else {
-        painter.text(rect.left_center() + vec2(18.0, 0.0), Align2::CENTER_CENTER, glyph(value), font(value, 16.0), TEXT);
+        painter.text(rect.left_center() + vec2(18.0, 0.0), Align2::CENTER_CENTER, glyph(value), font(value, 16.0), color(ui, Role::Text));
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
         let clip = Rect::from_min_max(rect.min, rect.max - vec2(if none { 28.0 } else { 8.0 }, 0.0));
         let mut name = label(value);
         let room = clip.right() - rect.left() - 35.0 - if none { 2.4 } else { 0.0 };
-        if painter.layout_no_wrap(name.clone(), FontId::proportional(13.0), TEXT).size().x > room {
-            while name.chars().count() > 1 && painter.layout_no_wrap(format!("{name}..."), FontId::proportional(13.0), TEXT).size().x > room { name.pop(); }
+        if painter.layout_no_wrap(name.clone(), FontId::proportional(13.0), color(ui, Role::Text)).size().x > room {
+            while name.chars().count() > 1 && painter.layout_no_wrap(format!("{name}..."), FontId::proportional(13.0), color(ui, Role::Text)).size().x > room { name.pop(); }
             name = format!("{}...", name.trim_end());
         }
-        let galley = painter.layout_no_wrap(name, FontId::proportional(13.0), TEXT);
-        ui.painter().with_clip_rect(clip).galley(egui::pos2(rect.left() + 35.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
+        let galley = painter.layout_no_wrap(name, FontId::proportional(13.0), color(ui, Role::Text));
+        ui.painter().with_clip_rect(clip).galley(egui::pos2(rect.left() + 35.0, rect.center().y - galley.size().y / 2.0), galley, color(ui, Role::Text));
     }
-    let response = response.on_hover_text("Choose an icon");
+    let response = response.on_hover_text(t!("build-props-choose-an-icon"));
     if let Some(tab) = ui.ctx().data_mut(|d| d.remove_temp::<String>(egui::Id::new(REVIEW_OPEN))) {
         state.open = true;
         state.tab = match tab.as_str() { "Font Awesome" => Tab::FontAwesome, "Custom" => Tab::Custom, _ => Tab::Material };
@@ -162,29 +165,29 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
         let screen = ui.ctx().content_rect();
         let at = egui::pos2(at.x.max(screen.left() + 8.0), at.y.min(screen.bottom() - POPUP.y - 8.0).max(screen.top() + 8.0));
         let area = egui::Area::new(key.with("popup")).order(egui::Order::Foreground).fixed_pos(at).show(ui.ctx(), |ui| {
-            egui::Frame::new().fill(POPUP_FILL).stroke(Stroke::new(1.0, EDGE)).corner_radius(12).inner_margin(12).show(ui, |ui| {
+            egui::Frame::new().fill(color(ui, Role::BuildPropsIconPopup)).stroke(Stroke::new(1.0, color(ui, Role::BuildPropsIconEdge))).corner_radius(12).inner_margin(12).show(ui, |ui| {
                 ui.set_width(POPUP.x - 24.0);
                 ui.set_height(POPUP.y - 24.0);
                 ui.spacing_mut().item_spacing = vec2(0.0, 8.0);
                 let (search, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(search.shrink2(vec2(34.0, 1.0))));
                 let edit = child.add_sized(vec2(search.width() - 44.0, 30.0), egui::TextEdit::singleline(&mut state.query)
-                    .hint_text("Search icons").frame(false).vertical_align(egui::Align::Center).id_salt(key.with("search")));
+                    .hint_text(t!("build-props-search-icons")).frame(false).vertical_align(egui::Align::Center).id_salt(key.with("search")));
                 if state.just_opened { edit.request_focus(); state.just_opened = false; }
                 let p = ui.painter();
-                p.rect_stroke(search, 8, Stroke::new(if edit.has_focus() { 1.5 } else { 1.0 }, if edit.has_focus() { ACCENT } else { EDGE }), StrokeKind::Inside);
-                p.text(search.left_center() + vec2(17.0, 0.0), Align2::CENTER_CENTER, '\u{e151}', FontId::new(15.0, FontFamily::Name("lucide-light".into())), MUTED);
+                p.rect_stroke(search, 8, Stroke::new(if edit.has_focus() { 1.5 } else { 1.0 }, if edit.has_focus() { color(ui, Role::Accent) } else { color(ui, Role::BuildPropsIconEdge) }), StrokeKind::Inside);
+                p.text(search.left_center() + vec2(17.0, 0.0), Align2::CENTER_CENTER, '\u{e151}', FontId::new(15.0, FontFamily::Name(LUCIDE.into())), color(ui, Role::TextMuted));
                 let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-                ui.painter().rect(bar, 8, TAB_BAR, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+                ui.painter().rect(bar, 8, color(ui, Role::BuildPropsIconTabs), Stroke::new(1.0, color(ui, Role::BuildPropsIconEdge)), StrokeKind::Inside);
                 let tab_w = (bar.width() - 6.0) / 3.0;
                 for (i, (tab, name)) in [(Tab::Material, "Material"), (Tab::FontAwesome, "Font Awesome"), (Tab::Custom, "Custom")].into_iter().enumerate() {
                     let r = Rect::from_min_size(bar.min + vec2(3.0 + i as f32 * tab_w, 3.0), vec2(tab_w, 26.0));
                     let resp = ui.interact(r, key.with(("tab", i)), Sense::click());
                     if resp.clicked() { state.tab = tab; state.just_opened = true; }
                     let on = state.tab == tab;
-                    if on { ui.painter().rect(r, 6, DARK, Stroke::new(1.0, EDGE), StrokeKind::Inside); }
+                    if on { ui.painter().rect(r, 6, color(ui, Role::BuildPanelChosen), Stroke::new(1.0, color(ui, Role::BuildPropsIconEdge)), StrokeKind::Inside); }
                     let font = if on { FontId::new(13.0, crate::render::bold_family()) } else { FontId::proportional(13.0) };
-                    ui.painter().text(r.center(), Align2::CENTER_CENTER, name, font, if on || resp.hovered() { TEXT } else { MUTED });
+                    ui.painter().text(r.center(), Align2::CENTER_CENTER, ff(name), font, if on || resp.hovered() { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
                 }
                 let query = state.query.trim().to_lowercase().replace(' ', "_");
                 let cells: Vec<String> = match state.tab {
@@ -204,7 +207,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                         if empty_custom(ui) { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(OPEN_CUSTOM_ICONS), true)); }
                     } else {
                         ui.add_space(40.0);
-                        ui.vertical_centered(|ui| ui.label(egui::RichText::new("No icons found").size(13.0).color(MUTED)));
+                        ui.vertical_centered(|ui| ui.label(egui::RichText::new(t!("build-props-no-icons-found")).size(13.0).color(color(ui, Role::TextMuted))));
                     }
                     return;
                 }
@@ -217,10 +220,10 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                                 for cell in cells.iter().skip(row * 8).take(8) {
                                     let (r, resp) = ui.allocate_exact_size(vec2(CELL, CELL), Sense::click());
                                     let on = cell == value;
-                                    let fill = if resp.hovered() { PANEL2 } else { POPUP_FILL };
-                                    let edge = if on { Stroke::new(1.5, Color32::from_rgb(0xE6, 0xE9, 0xEC)) } else { Stroke::new(1.0, EDGE) };
+                                    let fill = if resp.hovered() { color(ui, Role::SurfaceRaised) } else { color(ui, Role::BuildPropsIconPopup) };
+                                    let edge = if on { Stroke::new(1.5, color(ui, Role::BuildPropsIconSelected)) } else { Stroke::new(1.0, color(ui, Role::BuildPropsIconEdge)) };
                                     ui.painter().rect(r, 8, fill, edge, StrokeKind::Inside);
-                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph(cell), font(cell, 20.0), if on || resp.hovered() { TEXT } else { ICON });
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph(cell), font(cell, 20.0), if on || resp.hovered() { color(ui, Role::Text) } else { color(ui, Role::BuildPropsIconGlyph) });
                                     if resp.on_hover_text(label(cell)).clicked() { *value = cell.clone(); changed = true; state.open = false; }
                                 }
                             });
@@ -239,15 +242,15 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
 fn empty_custom(ui: &mut Ui) -> bool {
     ui.add_space(110.0);
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e4b3}', FontId::new(20.0, FontFamily::Name("lucide-light".into())), MUTED);
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e4b3}', FontId::new(20.0, FontFamily::Name(LUCIDE.into())), color(ui, Role::TextMuted));
     ui.add_space(6.0);
     let mut clicked = false;
     ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.label(egui::RichText::new("No custom icons yet").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-        ui.label(egui::RichText::new("Upload an icon font and its Dart file to use your own icons.").size(12.0).color(MUTED));
+        ui.label(egui::RichText::new(t!("build-props-no-custom-icons-yet")).font(FontId::new(13.0, crate::render::bold_family())).color(color(ui, Role::Text)));
+        ui.label(egui::RichText::new(t!("build-props-upload-an-icon-font")).size(12.0).color(color(ui, Role::TextMuted)));
         ui.add_space(14.0);
-        clicked = fullapp_ui::control::add_animated(ui, "Add icons", true).clicked();
+        clicked = fullapp_ui::control::add_animated(ui, &t!("build-props-add-icons"), true).clicked();
     });
     clicked
 }

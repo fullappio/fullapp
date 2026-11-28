@@ -2,6 +2,7 @@ pub(crate) use crate::widget::chat::*;
 use crate::export::codegen::style;
 use crate::core::model::{Kind, Node, Project, VarType};
 use crate::editor::property::color_field;
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 
@@ -13,27 +14,27 @@ static PREVIEW_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(preview_panel))];
 fn chat_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let p = &mut *ctx.props;
-    crate::core::bindings::row_keyed(ui, "Input hint", id, "hint", VarType::String, ctx.bindings, choices, |ui| {
+    crate::core::bindings::row_keyed(ui, &ff("Input hint"), id, "hint", VarType::String, ctx.bindings, choices, |ui| {
         ui.text_edit_singleline(p.hint_mut());
     });
-    crate::core::bindings::row_keyed(ui, "Bubble Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("ch", id), p.fill_mut(), theme, false));
+    crate::core::bindings::row_keyed(ui, &ff("Bubble Color"), id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("ch", id), p.fill_mut(), theme, false));
 }
 fn preview_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let p = &mut *ctx.props;
-    crate::core::bindings::row_keyed(ui, "Name", id, "text", VarType::String, ctx.bindings, choices, |ui| {
+    crate::core::bindings::row_keyed(ui, &ff("Name"), id, "text", VarType::String, ctx.bindings, choices, |ui| {
         ui.text_edit_singleline(p.text_mut());
     });
-    crate::core::bindings::row_keyed(ui, "Last message", id, "label", VarType::String, ctx.bindings, choices, |ui| {
+    crate::core::bindings::row_keyed(ui, &ff("Last message"), id, "label", VarType::String, ctx.bindings, choices, |ui| {
         ui.text_edit_singleline(p.label_mut());
     });
-    crate::core::bindings::row_keyed(ui, "Time", id, "chat_time", VarType::DateTime, ctx.bindings, choices, |ui| {
+    crate::core::bindings::row_keyed(ui, &ff("Time"), id, "chat_time", VarType::DateTime, ctx.bindings, choices, |ui| {
         let mut time = time(p).to_string();
         if ui.text_edit_singleline(&mut time).changed() {
             p.spec.insert("time".into(), time);
         }
     });
-    crate::core::bindings::row_keyed(ui, "Tile Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("cp", id), p.fill_mut(), theme, false));
+    crate::core::bindings::row_keyed(ui, &ff("Tile Color"), id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("cp", id), p.fill_mut(), theme, false));
 }
 pub fn build_chat(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::geom::{Alignment, Axis, Constraints, Edges};

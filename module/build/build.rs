@@ -10,4 +10,25 @@ fn main() {
     build.compile("rive_yoga");
     println!("cargo:rerun-if-changed=../../third_party/rive_yoga");
     println!("cargo:rerun-if-changed=build.rs");
+    locale();
+}
+
+fn locale() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locale");
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("locale");
+    std::fs::create_dir_all(&out).expect("locale output");
+    println!("cargo:rerun-if-changed=locale");
+    for language in ["en", "fr"] {
+        let dir = root.join(language);
+        println!("cargo:rerun-if-changed={}", dir.display());
+        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|ext| ext == "ftl")).collect()).unwrap_or_default();
+        files.sort();
+        let mut text = String::new();
+        for file in files {
+            println!("cargo:rerun-if-changed={}", file.display());
+            text.push_str(&std::fs::read_to_string(&file).expect("locale file"));
+            text.push('\n');
+        }
+        std::fs::write(out.join(format!("{language}.ftl")), text).expect("locale output");
+    }
 }

@@ -1,21 +1,17 @@
-use crate::studio::{ACCENT, MUTED, TEXT};
-use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, FontFamily, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
-const TRACK: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
-const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-const GRID: Color32 = Color32::from_rgb(0x22, 0x27, 0x2C);
-const HOVER: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
-const VARIABLE: Color32 = Color32::from_rgb(0xF0, 0x9A, 0x6A);
 const UNIFORM_MAX: f32 = 24.0;
 
-fn ff(size: f32) -> FontId { FontId::new(size, FontFamily::Name("flutterflow-icons".into())) }
+fn icons(size: f32) -> FontId { FontId::new(size, FontFamily::Name("flutterflow-icons".into())) }
 fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
 
 pub(crate) fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, font: FontId, id: egui::Id, tip: &str) -> egui::Response {
     let rect = Rect::from_center_size(center, vec2(28.0, 28.0));
     let response = ui.interact(rect, id, Sense::click());
-    if response.hovered() { ui.painter().rect_filled(rect, 6, HOVER); }
-    ui.painter().text(center, Align2::CENTER_CENTER, glyph, font, if response.hovered() { TEXT } else { MUTED });
+    if response.hovered() { ui.painter().rect_filled(rect, 6, color(ui, Role::BuildPropsIconHover)); }
+    ui.painter().text(center, Align2::CENTER_CENTER, glyph, font, if response.hovered() { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
     crate::editor::property::panel_tip(ui, &response, tip);
     response
 }
@@ -23,15 +19,15 @@ pub(crate) fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, font: Fo
 pub(crate) fn value_field(ui: &mut Ui, rect: Rect, id: egui::Id, shown: &str, hint: &str, variable: bool) -> (egui::Response, Option<String>) {
     let edit_id = id.with("text");
     let focused = ui.memory(|m| m.has_focus(edit_id));
-    ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, if focused { ACCENT } else { EDGE }), StrokeKind::Inside);
+    ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, if focused { color(ui, Role::Accent) } else { color(ui, Role::BuildPanelEdge) }), StrokeKind::Inside);
     let mut text: String = if focused { ui.data(|d| d.get_temp(id)).unwrap_or_else(|| shown.to_string()) } else { shown.to_string() };
     let inner = Rect::from_min_max(pos2(rect.left() + 11.0, rect.top()), pos2(rect.right() - if variable { 30.0 } else { 10.0 }, rect.bottom()));
     let response = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
-        ui.visuals_mut().override_text_color = Some(TEXT);
+        ui.visuals_mut().override_text_color = Some(color(ui, Role::Text));
         ui.add(egui::TextEdit::singleline(&mut text).id(edit_id).frame(false).margin(egui::Margin::ZERO).font(FontId::proportional(13.0))
-            .desired_width(inner.width()).hint_text(egui::RichText::new(hint).color(MUTED).size(13.0)))
+            .desired_width(inner.width()).hint_text(egui::RichText::new(hint).color(color(ui, Role::TextMuted)).size(13.0)))
     }).inner;
-    if variable { ui.painter().text(pos2(rect.right() - 16.0, rect.center().y), Align2::CENTER_CENTER, '\u{e986}', ff(14.0), VARIABLE); }
+    if variable { ui.painter().text(pos2(rect.right() - 16.0, rect.center().y), Align2::CENTER_CENTER, '\u{e986}', icons(14.0), color(ui, Role::BuildPropsBindGlyph)); }
     let edited = response.changed().then(|| text.clone());
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(id, text)); } else { ui.data_mut(|d| d.remove::<String>(id)); }
     (response, edited)
@@ -53,8 +49,8 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
         padding_frame(ui, id, frame, p);
     }
     ui.add_space(8.0);
-    let button = fullapp_ui::control::add_animated(ui, "Add Animated Padding", false);
-    crate::editor::property::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only padding values set from variables can be animated", 400.0, false);
+    let button = fullapp_ui::control::add_animated(ui, &t!("build-props-add-animated-padding"), false);
+    crate::editor::property::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), &t!("build-props-only-variable-padding-animates"), 400.0, false);
     ui.add_space(9.0);
 }
 
@@ -62,30 +58,30 @@ pub(crate) fn padding_bar(ui: &mut Ui, id: egui::Id, row: Rect, left: f32, p: &m
     let mode_id = id.with("uniform");
     let mut uniform = ui.data(|d| d.get_temp::<bool>(mode_id)).unwrap_or(false);
     let track = Rect::from_min_size(pos2(left, row.top()), vec2(80.0, 24.0));
-    ui.painter().rect_filled(track, 6, TRACK);
-    for (i, (glyph, tip, value)) in [('\u{e9df}', "Independent Padding", false), ('\u{e9dd}', "Uniform Padding", true)].into_iter().enumerate() {
+    ui.painter().rect_filled(track, 6, color(ui, Role::BuildPropsTrack));
+    for (i, (glyph, tip, value)) in [('\u{e9df}', t!("build-props-independent-padding"), false), ('\u{e9dd}', t!("build-props-uniform-padding"), true)].into_iter().enumerate() {
         let cell = Rect::from_min_size(track.min + vec2(2.0 + 40.0 * i as f32, 2.0), vec2(36.0, 20.0));
         let response = ui.interact(cell, id.with(("mode", i)), Sense::click());
         let on = uniform == value;
-        if on { ui.painter().rect_filled(cell, 5, crate::editor::left::CARD_FILL); }
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph, ff(15.0), if on || response.hovered() { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(cell, 5, color(ui, Role::FormSurface)); }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph, icons(15.0), if on || response.hovered() { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
         if response.hovered() && ui.input(|i| i.pointer.time_since_last_movement()) >= 1.5 {
-            crate::editor::property::panel_tip_wrapped(ui, response.id, cell, true, tip, 270.0, true);
+            crate::editor::property::panel_tip_wrapped(ui, response.id, cell, true, &tip, 270.0, true);
         } else if response.hovered() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(100)); }
         if response.clicked() { uniform = value; }
     }
-    if icon_button(ui, pos2(row.right() - 16.0, row.center().y), '\u{e148}', lucide(14.0), id.with("reset"), "Reset Padding").clicked() {
+    if icon_button(ui, pos2(row.right() - 16.0, row.center().y), '\u{e148}', lucide(14.0), id.with("reset"), &t!("build-props-reset-padding")).clicked() {
         *p = [0.0; 4];
         ui.data_mut(|d| d.remove::<String>(id.with("uniform-field")));
     }
-    let token = icon_button(ui, pos2(row.right() - 46.0, row.center().y), '\u{e0f3}', lucide(14.0), id.with("token"), "Set from spacing design token");
+    let token = icon_button(ui, pos2(row.right() - 46.0, row.center().y), '\u{e0f3}', lucide(14.0), id.with("token"), &t!("build-props-set-from-spacing-token"));
     egui::Popup::menu(&token).show(|ui| {
-        ui.label(egui::RichText::new("Spacing").strong());
+        ui.label(egui::RichText::new(t!("build-props-spacing")).strong());
         for (name, value) in tokens {
             if ui.button(format!("{name} · {}", number(*value))).clicked() { *p = [*value; 4]; ui.close(); }
         }
     });
-    if p.iter().any(|v| *v != 0.0) && icon_button(ui, pos2(row.right() - 76.0, row.center().y), '\u{e09e}', lucide(14.0), id.with("copy"), "Copy").clicked() {
+    if p.iter().any(|v| *v != 0.0) && icon_button(ui, pos2(row.right() - 76.0, row.center().y), '\u{e09e}', lucide(14.0), id.with("copy"), &t!("copy")).clicked() {
         ui.ctx().copy_text(format!("EdgeInsetsDirectional.fromSTEB({}, {}, {}, {})", number(p[0]), number(p[1]), number(p[2]), number(p[3])));
     }
     ui.data_mut(|d| d.insert_temp(mode_id, uniform));
@@ -103,9 +99,9 @@ pub(crate) fn padding_uniform(ui: &mut Ui, id: egui::Id, row: Rect, p: &mut [f32
             if v != all { *p = [v; 4]; }
         }
         let knob = track.left() + track.width() * (p[0] / UNIFORM_MAX).clamp(0.0, 1.0);
-        ui.painter().rect_filled(track, 1, Color32::from_rgb(0x2F, 0x34, 0x3B));
-        ui.painter().rect_filled(Rect::from_min_max(pos2(track.left(), track.center().y - 2.0), pos2(knob, track.center().y + 2.0)), 2, ACCENT);
-        ui.painter().circle_filled(pos2(knob, track.center().y), 7.0, Color32::WHITE);
+        ui.painter().rect_filled(track, 1, color(ui, Role::BuildPropsRail));
+        ui.painter().rect_filled(Rect::from_min_max(pos2(track.left(), track.center().y - 2.0), pos2(knob, track.center().y + 2.0)), 2, color(ui, Role::Accent));
+        ui.painter().circle_filled(pos2(knob, track.center().y), 7.0, color(ui, Role::Knob));
         slider.widget_info(|| egui::WidgetInfo::slider(true, p[0] as f64, "Uniform Padding"));
         let shown = if all == 0.0 { String::new() } else { number(all) };
         if let (_, Some(text)) = value_field(ui, field, id.with("uniform-field"), &shown, "", true) {
@@ -117,8 +113,8 @@ pub(crate) fn padding_uniform(ui: &mut Ui, id: egui::Id, row: Rect, p: &mut [f32
 
 pub(crate) fn padding_frame(ui: &mut Ui, id: egui::Id, frame: Rect, p: &mut [f32; 4]) {
     {
-        ui.painter().rect_stroke(frame, 8, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-        let handle = Color32::from_rgb(0x90, 0x99, 0xA3);
+        ui.painter().rect_stroke(frame, 8, Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
+        let handle = color(ui, Role::BuildPropsHandle);
         for (c, horizontal) in [(frame.center_top() + vec2(0.0, 7.0), true), (frame.center_bottom() - vec2(0.0, 7.0), true), (frame.left_center() + vec2(7.0, 0.0), false), (frame.right_center() - vec2(7.0, 0.0), false)] {
             for d in [-1.5f32, 1.5] {
                 let (a, b) = if horizontal { (c + vec2(-6.0, d), c + vec2(6.0, d)) } else { (c + vec2(d, -6.0), c + vec2(d, 6.0)) };
@@ -134,9 +130,9 @@ pub(crate) fn padding_frame(ui: &mut Ui, id: egui::Id, frame: Rect, p: &mut [f32
             let focused = ui.memory(|m| m.has_focus(edit_id));
             let mut text: String = if focused { ui.data(|d| d.get_temp(cell_id)).unwrap_or_default() } else if *value == 0.0 { String::new() } else { number(*value) };
             let response = ui.new_child(egui::UiBuilder::new().max_rect(cell)).scope(|ui| {
-                ui.visuals_mut().override_text_color = Some(TEXT);
+                ui.visuals_mut().override_text_color = Some(color(ui, Role::Text));
                 ui.add_sized(cell.size(), egui::TextEdit::singleline(&mut text).id(edit_id).frame(false).margin(egui::Margin::ZERO).horizontal_align(egui::Align::Center).vertical_align(egui::Align::Center)
-                    .font(FontId::proportional(13.0)).hint_text(egui::RichText::new(hint).font(FontId::new(13.0, crate::render::bold_family())).color(Color32::from_rgb(0x8A, 0x94, 0x9C))))
+                    .font(FontId::proportional(13.0)).hint_text(egui::RichText::new(hint).font(FontId::new(13.0, crate::render::bold_family())).color(color(ui, Role::BuildPropsSideHint))))
             }).inner;
             if response.changed() { *value = text.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 999.0)).unwrap_or(0.0); }
             if response.has_focus() { ui.data_mut(|d| d.insert_temp(cell_id, text)); } else { ui.data_mut(|d| d.remove::<String>(cell_id)); }
@@ -150,8 +146,8 @@ pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f3
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 122.0), Sense::hover());
     alignment_area(ui, id, area, value);
     ui.add_space(8.0);
-    let button = fullapp_ui::control::add_animated(ui, "Add Animated Alignment", false);
-    crate::editor::property::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only alignment values set from variables can be animated", 400.0, false);
+    let button = fullapp_ui::control::add_animated(ui, &t!("build-props-add-animated-alignment"), false);
+    crate::editor::property::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), &t!("build-props-only-variable-alignment-animates"), 400.0, false);
     ui.add_space(9.0);
 }
 
@@ -162,8 +158,8 @@ pub(crate) fn alignment_area(ui: &mut Ui, id: egui::Id, area: Rect, value: &mut 
     let grid = Rect::from_min_size(pos2(area.right() - 95.0, top + 27.0), vec2(95.0, 95.0));
     for (i, axis) in ["X", "Y"].into_iter().enumerate() {
         let label_y = top + 13.0 + 63.0 * i as f32;
-        let text = ui.painter().text(pos2(left, label_y), Align2::LEFT_CENTER, axis, FontId::proportional(crate::editor::property::ROW_LABEL), MUTED);
-        ui.painter().text(pos2(text.right() + 9.0, label_y), Align2::CENTER_CENTER, '\u{e986}', ff(13.0), VARIABLE);
+        let text = ui.painter().text(pos2(left, label_y), Align2::LEFT_CENTER, axis, FontId::proportional(crate::editor::property::ROW_LABEL), color(ui, Role::TextMuted));
+        ui.painter().text(pos2(text.right() + 9.0, label_y), Align2::CENTER_CENTER, '\u{e986}', icons(13.0), color(ui, Role::BuildPropsBindGlyph));
         let field = Rect::from_min_size(pos2(left, top + 27.0 + 63.0 * i as f32), vec2(field_w, 32.0));
         let shown = value.map(|(x, y)| format!("{:.1}", if i == 0 { x } else { y })).unwrap_or_default();
         if let (_, Some(text)) = value_field(ui, field, id.with(axis), &shown, "", false) {
@@ -178,11 +174,11 @@ pub(crate) fn alignment_area(ui: &mut Ui, id: egui::Id, area: Rect, value: &mut 
             }
         }
     }
-    if icon_button(ui, pos2(area.right() - 12.0, top + 16.0), '\u{e148}', lucide(14.0), id.with("reset"), "Reset Alignment").clicked() {
+    if icon_button(ui, pos2(area.right() - 12.0, top + 16.0), '\u{e148}', lucide(14.0), id.with("reset"), &t!("build-props-reset-alignment")).clicked() {
         *value = None;
         ui.data_mut(|d| { d.remove::<String>(id.with("X")); d.remove::<String>(id.with("Y")); });
     }
-    ui.painter().rect_filled(grid, 8, GRID);
+    ui.painter().rect_filled(grid, 8, color(ui, Role::BuildPropsGrid));
     for dy in -1i8..=1 {
         for dx in -1i8..=1 {
             let c = grid.center() + vec2(dx as f32 * 29.0, dy as f32 * 29.0);
@@ -190,12 +186,12 @@ pub(crate) fn alignment_area(ui: &mut Ui, id: egui::Id, area: Rect, value: &mut 
             let response = ui.interact(hit, id.with(("point", dx, dy)), Sense::click());
             let on = *value == Some((dx as f32, dy as f32));
             if on {
-                ui.painter().rect_filled(Rect::from_center_size(c, vec2(12.0, 4.0)), 2, ACCENT);
+                ui.painter().rect_filled(Rect::from_center_size(c, vec2(12.0, 4.0)), 2, color(ui, Role::Accent));
             } else if response.hovered() {
-                ui.painter().rect_filled(hit.shrink(1.0), 5, crate::editor::left::CARD_FILL);
-                ui.painter().circle_filled(c, 2.0, TEXT);
+                ui.painter().rect_filled(hit.shrink(1.0), 5, color(ui, Role::FormSurface));
+                ui.painter().circle_filled(c, 2.0, color(ui, Role::Text));
             } else {
-                ui.painter().circle_filled(c, 1.5, MUTED.gamma_multiply(0.6));
+                ui.painter().circle_filled(c, 1.5, color(ui, Role::TextMuted).gamma_multiply(0.6));
             }
             if response.clicked() { *value = Some((dx as f32, dy as f32)); }
         }
@@ -220,7 +216,7 @@ pub fn value_key(ui: &mut Ui, salt: impl std::hash::Hash, key: &mut String) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let field = Rect::from_min_max(row.min, pos2(row.right() - 29.0, row.bottom()));
     let shown = key.clone();
-    if let (_, Some(text)) = value_field(ui, field, id, &shown, "Unset", false) { *key = text; }
-    ui.painter().text(pos2(row.right() - 11.0, row.center().y), Align2::CENTER_CENTER, '\u{e986}', ff(14.0), VARIABLE);
+    if let (_, Some(text)) = value_field(ui, field, id, &shown, &t!("build-props-unset"), false) { *key = text; }
+    ui.painter().text(pos2(row.right() - 11.0, row.center().y), Align2::CENTER_CENTER, '\u{e986}', icons(14.0), color(ui, Role::BuildPropsBindGlyph));
     ui.add_space(11.0);
 }

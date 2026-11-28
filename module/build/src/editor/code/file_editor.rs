@@ -1,6 +1,9 @@
 pub use fullapp_build_core::editor::code::file_editor::*;
 use crate::{studio::*, core::model::Project};
 use egui::{RichText, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use crate::editor::tone::ff;
 use crate::editor::code::check::Checker;
 use crate::run::dart_preview::DartPreview;
 use crate::editor::Editor;
@@ -61,22 +64,28 @@ pub fn uses_action_in_editor(editor: &Editor, name: &str) -> bool {
         draft.settings.initial_actions.iter().chain(&draft.settings.final_actions).any(|n| n == name))
 }
 
-fn heading(ui: &mut Ui, title: &str, tip: &str) -> egui::Response {
+pub(crate) fn references_tip() -> String {
+    format!("{}\n\n{}\n\n{}", t!("build-code-references-tip"), t!("build-code-references-tip-highlight"), t!("build-code-references-tip-loading"))
+}
+
+fn heading(ui: &mut Ui, id: &str, title: &str, tip: &str) -> egui::Response {
     ui.add_space(20.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).color(FILE_TEXT).size(14.0));
+        let (text, surface, border) = (color(ui, Role::FormText), color(ui, Role::FormSurface), color(ui, Role::BuildCodeBorder));
+        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).color(text).size(14.0));
         let response=ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-            ui.add_sized([32.0,32.0],egui::Button::new(RichText::new("+").size(18.0).color(FILE_TEXT))
-                .fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0,FILE_BORDER)).corner_radius(8)).on_hover_text(tip)
+            ui.add_sized([32.0,32.0],egui::Button::new(RichText::new("+").size(18.0).color(text))
+                .fill(surface).stroke(egui::Stroke::new(1.0,border)).corner_radius(8)).on_hover_text(tip)
         }).inner;
-        ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_heading",title)),response.rect));
+        ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_heading",id)),response.rect));
         response
     }).inner
 }
 
 fn action_settings(ui: &mut Ui, project: &Project, names: &mut Vec<String>, initial: bool, query: &mut String, open: bool) {
     let title=if initial {"Initial actions"} else {"Final actions"};
-    let add=heading(ui,title,"Add custom action");
+    let shown_title=if initial {t!("build-code-initial-actions")} else {t!("build-code-final-actions")};
+    let add=heading(ui,title,&shown_title,&t!("build-code-add-custom-action"));
     if add.clicked() || open { query.clear(); }
     let popup_id=egui::Popup::default_response_id(&add);
     if open { egui::Popup::open_id(ui.ctx(), popup_id); }
@@ -84,20 +93,21 @@ fn action_settings(ui: &mut Ui, project: &Project, names: &mut Vec<String>, init
         ui.set_min_width(290.0);
         ui.set_max_width(290.0);
         ui.set_min_height(450.0);
+        let (text, muted, soft) = (color(ui, Role::FormText), color(ui, Role::BuildCodeMuted), color(ui, Role::TextMuted));
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Choose custom action").family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(FILE_TEXT));
+            ui.label(RichText::new(t!("build-code-choose-custom-action")).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(FILE_MUTED)).frame(false)).on_hover_text("Close").clicked() { ui.close(); }
+                if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(muted)).frame(false)).on_hover_text(t!("close")).clicked() { ui.close(); }
             });
         });
-        let search=ui.add(egui::TextEdit::singleline(query).hint_text("Search custom actions...").desired_width(270.0));
+        let search=ui.add(egui::TextEdit::singleline(query).hint_text(t!("build-code-search-custom-actions")).desired_width(270.0));
         ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("search_box_rect","Search custom actions...")),search.rect));
         let available=crate::editor::left::palette_search::action_items(
             project.custom_code.iter().filter(|f|eligible_action(project,&f.name)&&!names.contains(&f.name)),
             |file|file.name.as_str(),query);
         if available.is_empty() {
-            ui.label("No matching actions");
-            ui.label(RichText::new("Create one from \"+ Add\" in the top left, then \"Action\".").size(12.0).color(MUTED));
+            ui.label(t!("build-code-no-matching-actions"));
+            ui.label(RichText::new(t!("build-code-create-one-from-add")).size(12.0).color(soft));
         }
         let mut visible=Vec::new();
         egui::ScrollArea::vertical().max_height(240.0).show(ui,|ui| {
@@ -107,63 +117,67 @@ fn action_settings(ui: &mut Ui, project: &Project, names: &mut Vec<String>, init
                 if choice.clicked() {names.push(file.name.clone());ui.close();break;}
             }
         });
-        info_box(ui, "Only actions without arguments are listed");
-        ui.label(RichText::new("Actions that take BuildContext count as having arguments.").size(12.0).color(MUTED));
+        info_box(ui, &t!("build-code-only-actions-without-arguments-are-listed"));
+        ui.label(RichText::new(t!("build-code-build-context-counts-as-arguments")).size(12.0).color(soft));
         ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new("file_action_picker"),(popup_id,initial,query.clone(),visible)));
     });
-    if names.is_empty() {ui.label(RichText::new("No actions").color(FILE_MUTED).size(12.0));}
+    let (muted, text, red) = (color(ui, Role::BuildCodeMuted), color(ui, Role::Text), color(ui, Role::BuildEditorRed));
+    if names.is_empty() {ui.label(RichText::new(t!("build-code-no-actions")).color(muted).size(12.0));}
     let mut remove=None;let mut reorder=None;
     for (i,name) in names.iter().enumerate() {
         ui.push_id((title,i),|ui|ui.horizontal(|ui| {
-            ui.label(RichText::new(name).color(if eligible_action(project,name) {TEXT}else{RED}));
-            if ui.small_button("×").on_hover_text("Remove action").clicked(){remove=Some(i);}
+            ui.label(RichText::new(name).color(if eligible_action(project,name) {text}else{red}));
+            if ui.small_button("×").on_hover_text(t!("build-code-remove-action")).clicked(){remove=Some(i);}
             if ui.add_enabled(i>0,egui::Button::new("↑").small()).clicked(){reorder=Some((i,i-1));}
             if ui.add_enabled(i+1<names.len(),egui::Button::new("↓").small()).clicked(){reorder=Some((i,i+2));}
         }));
     }
     if let Some(i)=remove {names.remove(i);} if let Some((a,b))=reorder {reorder_action(names,a,b);}
-    ui.add(egui::Label::new(RichText::new(if initial {"Custom actions added here run at the start of main()."}else{"Custom actions added here run at the end of main()."}).color(FILE_MUTED).size(12.0)).wrap());
+    ui.add(egui::Label::new(RichText::new(if initial {t!("build-code-run-at-the-start-of-main")}else{t!("build-code-run-at-the-end-of-main")}).color(muted).size(12.0)).wrap());
 }
 fn info_box(ui: &mut Ui, text: &str) {
-    egui::Frame::new().fill(egui::Color32::from_rgb(28,30,40)).stroke(egui::Stroke::new(1.0,egui::Color32::from_rgb(60,55,98))).corner_radius(8).inner_margin(12).show(ui,|ui|{
+    let [fill, edge, icon, ink] = fullapp_theme::colors(ui, [Role::BuildCodeInfoFill, Role::BuildCodeInfoEdge, Role::BuildCodeInfoIcon, Role::FormText]);
+    egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0,edge)).corner_radius(8).inner_margin(12).show(ui,|ui|{
         ui.horizontal_top(|ui|{
-            ui.label(RichText::new(crate::render::icon_glyph("info_outline").to_string()).family(egui::FontFamily::Name("material".into())).size(16.0).color(egui::Color32::from_rgb(148,129,255)));
-            ui.add(egui::Label::new(RichText::new(text).size(13.0).color(FILE_TEXT)).wrap());
+            ui.label(RichText::new(crate::render::icon_glyph("info_outline").to_string()).family(egui::FontFamily::Name("material".into())).size(16.0).color(icon));
+            ui.add(egui::Label::new(RichText::new(text).size(13.0).color(ink)).wrap());
         });
     });
 }
 
 fn trash(ui: &mut Ui, tip: &str) -> egui::Response {
-    ui.add(egui::Button::new(RichText::new("\u{e18e}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(FILE_MUTED)).frame(false)).on_hover_text(tip)
+    let muted = color(ui, Role::BuildCodeMuted);
+    ui.add(egui::Button::new(RichText::new("\u{e18e}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(muted)).frame(false)).on_hover_text(tip)
 }
 
 fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSettings, state: &mut EditorState) {
-    ui.label(RichText::new("File settings").family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(FILE_TEXT));
+    let (text, muted) = (color(ui, Role::FormText), color(ui, Role::BuildCodeMuted));
+    ui.label(RichText::new(t!("build-code-file-settings")).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(text));
     ui.add_space(8.0);
     let open_picker = state.open_picker.take();
     if path==MAIN && !settings.unlocked {
-        ui.add(egui::Label::new(RichText::new("Add and organize custom actions that you want to use in your main() function.").size(12.0).color(FILE_MUTED)).wrap());
+        ui.add(egui::Label::new(RichText::new(t!("build-code-organize-main-actions")).size(12.0).color(muted)).wrap());
         ui.add_space(8.0);
-        info_box(ui, "Only actions without arguments can be added");
-        ui.add(egui::Label::new(RichText::new("Actions that take BuildContext count as having arguments.").size(12.0).color(FILE_MUTED)).wrap());
+        info_box(ui, &t!("build-code-only-actions-without-arguments-can-be-added"));
+        ui.add(egui::Label::new(RichText::new(t!("build-code-build-context-counts-as-arguments")).size(12.0).color(muted)).wrap());
         action_settings(ui,project,&mut settings.initial_actions,true,&mut state.action_search[0],open_picker==Some(true));
         action_settings(ui,project,&mut settings.final_actions,false,&mut state.action_search[1],open_picker==Some(false));
         ui.add_space(14.0);ui.separator();
     } else if path!=MAIN {
         let description=match path.rsplit('/').next().unwrap_or(path) {
-            "AndroidManifest.xml"=>"Add and organize custom tags and variables that you want to use in your AndroidManifest.xml file.",
-            "Info.plist"=>"Add and organize custom properties and variables that you want to use in your Info.plist file.",
-            "Runner.entitlements"=>"Add and organize custom entitlements and variables that you want to use in your Runner.entitlements file.",
-            "proguard-rules.pro"=>"Add and organize custom rules and variables that you want to use in your proguard-rules.pro file.",
-            "build.gradle"=>"Add and organize custom dependencies and variables that you want to use in your build.gradle file.",
-            "AppDelegate.swift"=>"Add and organize custom hooks and variables that you want to use in your AppDelegate.swift file.",
-            "MainActivity.kt"=>"Add and organize custom variables that you want to use in your MainActivity.kt file, the entry point of your Android app.",
-            "Podfile"=>"Add and organize custom variables that you want to use in your Podfile, which declares the CocoaPods dependencies of your iOS app.",
-            _=>"",
+            "AndroidManifest.xml"=>t!("build-code-describe-android-manifest"),
+            "Info.plist"=>t!("build-code-describe-info-plist"),
+            "Runner.entitlements"=>t!("build-code-describe-entitlements"),
+            "proguard-rules.pro"=>t!("build-code-describe-proguard"),
+            "build.gradle"=>t!("build-code-describe-gradle"),
+            "AppDelegate.swift"=>t!("build-code-describe-app-delegate"),
+            "MainActivity.kt"=>t!("build-code-describe-main-activity"),
+            "Podfile"=>t!("build-code-describe-podfile"),
+            _=>String::new(),
         };
-        ui.add(egui::Label::new(RichText::new(description).color(FILE_MUTED).size(12.0)).wrap());
+        ui.add(egui::Label::new(RichText::new(description).color(muted).size(12.0)).wrap());
         for section in sections(path) {
-            if heading(ui, section.title, section.dialog).clicked() {
+            if heading(ui, section.title, &ff(section.title), &ff(section.dialog)).clicked() {
                 state.dialog = Some((path.into(), section.kind.into(), String::new(), String::new()));
             }
             let mut remove = None;
@@ -173,35 +187,36 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
                 any = true;
                 ui.push_id(("entry", i), |ui| ui.horizontal(|ui| {
                     let shown = if entry.name.trim().is_empty() { entry.value.lines().next().unwrap_or("").trim().to_string() } else { entry.name.clone() };
-                    ui.add(egui::Label::new(RichText::new(shown).color(FILE_TEXT).size(13.0)).truncate());
+                    ui.add(egui::Label::new(RichText::new(shown).color(text).size(13.0)).truncate());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if trash(ui, "Delete").clicked() { remove = Some(i); }
-                        if ui.add(egui::Button::new(RichText::new("\u{e1f9}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(FILE_MUTED)).frame(false)).on_hover_text("Edit").clicked() { edit = Some(i); }
+                        if trash(ui, &t!("delete")).clicked() { remove = Some(i); }
+                        if ui.add(egui::Button::new(RichText::new("\u{e1f9}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(muted)).frame(false)).on_hover_text(t!("edit")).clicked() { edit = Some(i); }
                     });
                 }));
             }
             if let Some(i) = edit { let e = &settings.entries[i]; state.dialog = Some((path.into(), format!("{}#{i}", e.kind), e.name.clone(), e.value.clone())); }
             if let Some(i) = remove { settings.entries.remove(i); }
-            if !any { ui.label(RichText::new(section.empty).color(FILE_MUTED).size(12.0)); }
-            ui.add(egui::Label::new(RichText::new(section.help).color(FILE_MUTED).size(12.0)).wrap());
+            if !any { ui.label(RichText::new(ff(section.empty)).color(muted).size(12.0)); }
+            ui.add(egui::Label::new(RichText::new(ff(section.help)).color(muted).size(12.0)).wrap());
             ui.add_space(13.0);
         }
         let mut remove = None;
         for (i, entry) in settings.entries.iter_mut().enumerate().filter(|(_, e)| !sections(path).iter().any(|s| s.kind == e.kind)) {
             ui.push_id(("legacy", i), |ui| ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("{} · {}", entry.kind, entry.name)).color(FILE_MUTED).size(12.0));
-                if trash(ui, "Delete").clicked() { remove = Some(i); }
+                ui.label(RichText::new(format!("{} · {}", entry.kind, entry.name)).color(muted).size(12.0));
+                if trash(ui, &t!("delete")).clicked() { remove = Some(i); }
             }));
         }
         if let Some(i) = remove { settings.entries.remove(i); }
         if !sections(path).is_empty() { ui.add_space(6.0); ui.separator(); }
     }
-    if heading(ui,"Variables","Add variable").clicked(){
+    let salt = "Variables";
+    if heading(ui,salt,&t!("build-code-variables"),&t!("build-code-add-variable")).clicked(){
         settings.variables.push(FileVariable{name:String::new(),ty:"String".into(),value:String::new()});
     }
     if settings.variables.is_empty(){
-        ui.label(RichText::new("No variables").size(12.0).color(FILE_MUTED));
-        ui.add(egui::Label::new(RichText::new("Add variables to customize your file configuration.").size(12.0).color(FILE_MUTED)).wrap());
+        ui.label(RichText::new(t!("build-code-no-variables")).size(12.0).color(muted));
+        ui.add(egui::Label::new(RichText::new(t!("build-code-add-variables-to-customize")).size(12.0).color(muted)).wrap());
     }
     let open_variable = state.open_variable_picker.take();
     let choices: Vec<(String, &'static str, crate::core::model::VarType)> = project.constants.iter().map(|c| (c.name.clone(), "Constant", c.ty))
@@ -210,41 +225,43 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
     for (i,v) in settings.variables.iter_mut().enumerate(){ui.push_id(("file_variable",i),|ui|{
         let fold_id = ui.make_persistent_id("folded");
         let mut folded = ui.data(|d| d.get_temp::<bool>(fold_id)).unwrap_or(false);
-        egui::Frame::new().stroke(egui::Stroke::new(1.0,FILE_BORDER)).corner_radius(8).show(ui,|ui|{
+        let border = color(ui, Role::BuildCodeBorder);
+        egui::Frame::new().stroke(egui::Stroke::new(1.0,border)).corner_radius(8).show(ui,|ui|{
             ui.set_width(ui.available_width());
             egui::Frame::new().inner_margin(egui::Margin::symmetric(12,8)).show(ui,|ui|{
                 ui.horizontal(|ui|{
-                    ui.label(RichText::new(if v.name.is_empty() {"New variable"} else {v.name.as_str()}).color(FILE_TEXT).size(13.0));
+                    ui.label(RichText::new(if v.name.is_empty() {t!("build-code-new-variable")} else {v.name.clone()}).color(text).size(13.0));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                         let chevron = if folded {"\u{e06f}"} else {"\u{e06d}"};
-                        if ui.add(egui::Button::new(RichText::new(chevron).family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(FILE_MUTED)).frame(false)).clicked() { folded = !folded; }
-                        if trash(ui, "Delete variable").clicked(){remove=Some(i);}
+                        if ui.add(egui::Button::new(RichText::new(chevron).family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(muted)).frame(false)).clicked() { folded = !folded; }
+                        if trash(ui, &t!("build-code-delete-variable")).clicked(){remove=Some(i);}
                     });
                 });
             });
             if folded { return; }
             ui.separator();
             egui::Frame::new().inner_margin(12).show(ui,|ui|{
-                ui.label(RichText::new("Name").size(12.5).color(FILE_MUTED));
+                ui.label(RichText::new(t!("build-code-name")).size(12.5).color(muted));
                 ui.add_sized([ui.available_width(),30.0],egui::TextEdit::singleline(&mut v.name).id(egui::Id::new(("file_variable_name",path,i))).vertical_align(egui::Align::Center));
                 ui.add_space(4.0);
                 let gear = ui.horizontal(|ui|{
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    ui.label(RichText::new("Value").size(12.5).color(FILE_MUTED));
+                    ui.label(RichText::new(t!("build-code-value")).size(12.5).color(muted));
                     let (rect, response) = ui.allocate_exact_size(egui::vec2(20.0, 21.0), egui::Sense::click());
-                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Color32::from_rgb(221, 151, 109));
-                    response.on_hover_text("Set from variable")
+                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), color(ui, Role::Variable));
+                    response.on_hover_text(t!("build-code-set-from-variable"))
                 }).inner;
                 let bound = matches!(v.ty.as_str(), "Constant" | "Environment");
                 if bound {
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
-                    ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, FILE_BORDER), egui::StrokeKind::Inside);
-                    ui.painter().text(rect.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, format!("{} · {}", if v.ty == "Constant" {"Constants"} else {"Environment Values"}, v.value), egui::FontId::proportional(13.0), crate::studio::ACCENT_HI);
+                    ui.painter().rect_stroke(rect, 8, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
+                    let constant = v.ty == "Constant";
+                    ui.painter().text(rect.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, format!("{} · {}", if constant {t!("build-code-constants")} else {t!("build-code-environment-values")}, v.value), egui::FontId::proportional(13.0), color(ui, Role::AccentHover));
                     let x = egui::Rect::from_min_size(egui::pos2(rect.right() - 26.0, rect.top() + 4.0), egui::vec2(22.0, 22.0));
-                    ui.painter().text(x.center(), egui::Align2::CENTER_CENTER, "\u{e1b2}", egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), FILE_MUTED);
-                    if ui.interact(x, ui.make_persistent_id("unbind"), egui::Sense::click()).on_hover_text("Remove Variable").clicked() { v.ty = "String".into(); v.value.clear(); }
+                    ui.painter().text(x.center(), egui::Align2::CENTER_CENTER, "\u{e1b2}", egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), muted);
+                    if ui.interact(x, ui.make_persistent_id("unbind"), egui::Sense::click()).on_hover_text(t!("build-code-remove-variable")).clicked() { v.ty = "String".into(); v.value.clear(); }
                 } else {
-                    ui.add_sized([ui.available_width(),30.0],egui::TextEdit::singleline(&mut v.value).id(egui::Id::new(("file_variable_value",path,i))).hint_text("Unset").vertical_align(egui::Align::Center));
+                    ui.add_sized([ui.available_width(),30.0],egui::TextEdit::singleline(&mut v.value).id(egui::Id::new(("file_variable_value",path,i))).hint_text(t!("build-code-unset")).vertical_align(egui::Align::Center));
                 }
                 let popup_id = egui::Popup::default_response_id(&gear);
                 if open_variable == Some(i) { egui::Popup::open_id(ui.ctx(), popup_id); }
@@ -254,24 +271,26 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
                     ui.set_min_height(400.0);
                     let query_id = ui.make_persistent_id("variable_query");
                     let mut query: String = ui.data(|d| d.get_temp(query_id)).unwrap_or_default();
+                    let (text, muted) = (color(ui, Role::FormText), color(ui, Role::BuildCodeMuted));
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            ui.label(RichText::new("Set Variable").family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(FILE_TEXT));
-                            ui.label(RichText::new("Type: String").size(12.0).color(FILE_MUTED));
+                            ui.label(RichText::new(t!("build-code-set-variable")).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(text));
+                            ui.label(RichText::new(t!("build-code-type-string")).size(12.0).color(muted));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                            if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(FILE_MUTED)).frame(false)).clicked() { ui.close(); }
+                            if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(muted)).frame(false)).clicked() { ui.close(); }
                         });
                     });
-                    ui.add(egui::TextEdit::singleline(&mut query).hint_text("Search variables").desired_width(276.0));
+                    ui.add(egui::TextEdit::singleline(&mut query).hint_text(t!("build-code-search-variables")).desired_width(276.0));
                     ui.data_mut(|d| d.insert_temp(query_id, query.clone()));
                     ui.separator();
-                    ui.label(RichText::new("SOURCE").size(11.5).strong().color(FILE_MUTED));
+                    ui.label(RichText::new(t!("build-code-source-heading")).size(11.5).strong().color(muted));
                     let q = query.to_lowercase();
                     let shown: Vec<_> = choices.iter().filter(|(n, _, _)| n.to_lowercase().contains(&q)).collect();
-                    if shown.is_empty() { ui.label(RichText::new("No variables available").size(12.5).color(FILE_TEXT)); }
+                    if shown.is_empty() { ui.label(RichText::new(t!("build-code-no-variables-available")).size(12.5).color(text)); }
                     for (name, source, ty) in shown {
-                        if ui.add(egui::Button::selectable(false, RichText::new(format!("{name}  ·  {}  ·  {}", if *source == "Constant" {"Constants"} else {"Environment Values"}, ty.label()))).truncate()).clicked() {
+                        let choice = format!("{name}  ·  {}  ·  {}", if *source == "Constant" {t!("build-code-constants")} else {t!("build-code-environment-values")}, ff(ty.label()));
+                        if ui.add(egui::Button::selectable(false, RichText::new(choice)).truncate()).clicked() {
                             v.ty = (*source).into(); v.value = name.clone(); ui.close();
                         }
                     }
@@ -284,18 +303,20 @@ fn settings_ui(ui: &mut Ui, project: &Project, path: &str, settings: &mut FileSe
     if let Some(i)=remove{settings.variables.remove(i);}
 }
 
-pub(crate) fn source_highlight(source: &str) -> egui::text::LayoutJob {
+pub(crate) fn source_highlight(on: &egui::Visuals, source: &str) -> egui::text::LayoutJob {
     let mut job=crate::studio::dialogs::highlight_editable(source);
+    let keyword=crate::studio::dialogs::highlight_editable("class").sections.first().map(|section|section.format.color);
+    let [string, comment, word, plain] = fullapp_theme::colors(on, [Role::BuildCodeSyntaxString, Role::BuildCodeSyntaxComment, Role::BuildCodeSyntaxKeyword, Role::BuildCodeSyntaxPlain]);
     for section in &mut job.sections {
         let token=&source[section.byte_range.clone()];
         section.format.color=if token.starts_with(['\'', '"']) {
-            egui::Color32::from_rgb(185,134,110)
+            string
         } else if token.trim_start().starts_with("//") {
-            egui::Color32::from_rgb(106,153,85)
-        } else if section.format.color==egui::Color32::from_rgb(0xC6,0x92,0xF5) {
-            egui::Color32::from_rgb(98,146,206)
+            comment
+        } else if Some(section.format.color)==keyword {
+            word
         } else {
-            egui::Color32::from_rgb(206,206,206)
+            plain
         };
         section.format.font_id=egui::FontId::monospace(12.0);
         section.format.line_height=Some(18.0);
@@ -311,7 +332,7 @@ fn save_draft(editor: &mut Editor, path: &str, draft: &mut Draft) -> bool {
     store(editor.project.scope(), &configuration);
     if editor.save() {
         draft.baseline = draft.settings.clone();
-        editor.toast("File settings updated");
+        editor.toast(t!("build-code-file-settings-updated"));
         true
     } else {
         if let Some(previous) = previous {
@@ -345,29 +366,32 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
     let errors=errors_for(&editor.project,&path,&draft.settings);
     let mut save=false;let mut discard=false;let mut closing=false;
     let mut reset=false;let mut open_dependencies=false;let mut vs_code=false;
+    let [surface, border, text, muted] = fullapp_theme::colors(ui, [Role::FormSurface, Role::BuildCodeBorder, Role::FormText, Role::BuildCodeMuted]);
     if !editor.file_editor.settings_hidden {ui.scope_builder(egui::UiBuilder::new().id_salt(("file_settings",&path)).max_rect(right),|ui|{
         ui.set_clip_rect(right);
-        egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0,FILE_BORDER)).corner_radius(12).show(ui,|ui|{
+        egui::Frame::new().fill(surface).stroke(egui::Stroke::new(1.0,border)).corner_radius(12).show(ui,|ui|{
             ui.spacing_mut().item_spacing.y=0.0;
             ui.set_min_height((right.height()-2.0).max(0.0));ui.set_width((right.width()-2.0).max(0.0));
             egui::Frame::new().inner_margin(egui::Margin::symmetric(12,8)).show(ui,|ui|{
                 ui.horizontal(|ui|{
-                let icon=|ui:&mut Ui,glyph:&str,on:bool,tip:&str|ui.add_sized([26.0,32.0],egui::Button::new(RichText::new(glyph).family(egui::FontFamily::Name("lucide-light".into())).size(15.0).color(if on {FILE_TEXT} else {FILE_MUTED})).frame(on).fill(egui::Color32::from_rgb(40,44,50))).on_hover_text(tip);
-                if icon(ui,"\u{e0cb}",editor.file_editor.references,"Turn on references to custom code in your project.\n\nThis will highlight any functions, widgets or actions that are not used in your project, and show you where they are used if they are.\n\nTurning this on may increase loading time of the custom code editor.").clicked(){editor.file_editor.references=!editor.file_editor.references;}
-                if icon(ui,"\u{e129}",false,"Manage Project Dependencies").clicked(){open_dependencies=true;}
+                let icon_fill=color(ui,Role::BuildCodeIconFill);
+                let icon=|ui:&mut Ui,glyph:&str,on:bool,tip:&str|ui.add_sized([26.0,32.0],egui::Button::new(RichText::new(glyph).family(egui::FontFamily::Name("lucide-light".into())).size(15.0).color(if on {text} else {muted})).frame(on).fill(icon_fill)).on_hover_text(tip);
+                if icon(ui,"\u{e0cb}",editor.file_editor.references,&references_tip()).clicked(){editor.file_editor.references=!editor.file_editor.references;}
+                if icon(ui,"\u{e129}",false,&t!("build-code-manage-project-dependencies")).clicked(){open_dependencies=true;}
                 let (rect,vs)=ui.allocate_exact_size(egui::vec2(26.0,32.0),egui::Sense::click());
-                let c=rect.center();let stroke=egui::Stroke::new(1.6,if vs.hovered(){FILE_TEXT}else{FILE_MUTED});
+                let c=rect.center();let stroke=egui::Stroke::new(1.6,if vs.hovered(){text}else{muted});
                 for (a,b) in [((5.0,-7.0),(5.0,7.0)),((5.0,-7.0),(-4.0,1.5)),((5.0,7.0),(-4.0,-1.5)),((-6.5,-3.5),(-4.0,-1.5)),((-6.5,3.5),(-4.0,1.5))] {
                     ui.painter().line_segment([c+egui::vec2(a.0,a.1),c+egui::vec2(b.0,b.1)],stroke);
                 }
-                if vs.on_hover_text("Open in VS Code").clicked(){vs_code=true;}
+                if vs.on_hover_text(t!("build-code-open-in-vs-code")).clicked(){vs_code=true;}
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                     let enabled=saved!=draft.settings;
-                    let button=ui.add_enabled(enabled,egui::Button::new("Save").fill(ACCENT).min_size(egui::vec2(62.0,32.0)));
+                    let accent=color(ui,Role::Accent);
+                    let button=ui.add_enabled(enabled,egui::Button::new(t!("save")).fill(accent).min_size(egui::vec2(62.0,32.0)));
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new("file_save_enabled"),enabled));
                     if button.clicked(){save=true;if !errors.is_empty(){editor.file_editor.save_attempted=Some(path.clone());}}
-                    button.on_hover_text(if saved==draft.settings {"Saved"}else{"Unsaved changes"});
-                    if saved!=draft.settings && ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,32.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){editor.file_editor.discard_prompt=true;}
+                    button.on_hover_text(if saved==draft.settings {t!("build-code-saved")}else{t!("build-code-unsaved-changes")});
+                    if saved!=draft.settings && ui.add(egui::Button::new(t!("cancel")).min_size(egui::vec2(62.0,32.0)).stroke(egui::Stroke::new(1.0,border))).clicked(){editor.file_editor.discard_prompt=true;}
                 });
                 });
             });
@@ -378,29 +402,29 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
                 ui.style_mut().wrap_mode=Some(egui::TextWrapMode::Wrap);
                 egui::ScrollArea::vertical().id_salt("settings_scroll").auto_shrink([false,false]).max_height(ui.available_height().max(100.0)).show(ui,|ui|{
                     settings_ui(ui,&editor.project,&path,&mut draft.settings,&mut editor.file_editor);
-                    if editor.file_editor.save_attempted.as_deref()==Some(path.as_str()) {for error in &errors {ui.colored_label(RED,RichText::new(error).size(12.0));}}
+                    if editor.file_editor.save_attempted.as_deref()==Some(path.as_str()) {let red=color(ui,Role::BuildEditorRed);for error in &errors {ui.colored_label(red,RichText::new(error).size(12.0));}}
                 });
             });
         });
     });}
     ui.scope_builder(egui::UiBuilder::new().id_salt(("project_source",&path)).max_rect(left),|ui|{
         ui.set_clip_rect(left);
-        egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0,FILE_BORDER)).corner_radius(12).show(ui,|ui|{
+        egui::Frame::new().fill(surface).stroke(egui::Stroke::new(1.0,border)).corner_radius(12).show(ui,|ui|{
             ui.spacing_mut().item_spacing.y=0.0;
             ui.set_min_height((left.height()-2.0).max(0.0));ui.set_width((left.width()-2.0).max(0.0));
             let toolbar=egui::Frame::new().inner_margin(egui::Margin::symmetric(12,8)).show(ui,|ui|{
                 ui.horizontal(|ui|{
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                    let lock=RichText::new(crate::render::icon_glyph(if draft.settings.unlocked {"lock_open_outlined"}else{"lock_outline"}).to_string()).family(egui::FontFamily::Name("material".into())).size(16.0).color(FILE_MUTED);
-                    let button=ui.add_sized([24.0,32.0],egui::Button::new(lock).frame(false)).on_hover_text(if draft.settings.unlocked {"Lock file"}else{"Unlock editing"});
+                    let lock=RichText::new(crate::render::icon_glyph(if draft.settings.unlocked {"lock_open_outlined"}else{"lock_outline"}).to_string()).family(egui::FontFamily::Name("material".into())).size(16.0).color(muted);
+                    let button=ui.add_sized([24.0,32.0],egui::Button::new(lock).frame(false)).on_hover_text(if draft.settings.unlocked {t!("build-code-lock-file")}else{t!("build-code-unlock-editing")});
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_toolbar","Lock")),button.rect));
                     if button.clicked(){editor.file_editor.lock_confirmation=Some(path.clone());}
-                    let label=if editor.file_editor.settings_hidden {"Show Settings"} else {"Hide Settings"};
+                    let label=if editor.file_editor.settings_hidden {t!("build-code-show-settings")} else {t!("build-code-hide-settings")};
                     let glyph=if editor.file_editor.settings_hidden {'\u{e0ba}'} else {'\u{e0bb}'};
                     let button=ui.add_sized([24.0,32.0],egui::Button::new(RichText::new(glyph.to_string())
-                        .family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(FILE_MUTED)).frame(false))
-                        .on_hover_text(label);
-                    button.widget_info(||egui::WidgetInfo::labeled(egui::WidgetType::Button,true,label));
+                        .family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(muted)).frame(false))
+                        .on_hover_text(&label);
+                    button.widget_info(||egui::WidgetInfo::labeled(egui::WidgetType::Button,true,&label));
                     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_toolbar","Settings")),button.rect));
                     if button.clicked(){editor.file_editor.settings_hidden=!editor.file_editor.settings_hidden;}
                 });
@@ -410,26 +434,26 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
             let menu_rect=egui::Rect::from_min_max(toolbar.response.rect.min,
                 egui::pos2((toolbar.response.rect.right()-88.0).max(toolbar.response.rect.left()),toolbar.response.rect.bottom()));
             ui.interact(menu_rect,ui.id().with("source_commands"),egui::Sense::click()).context_menu(|ui|{
-                if ui.button("Copy").clicked(){ui.ctx().copy_text(render(&editor.project,&path,&draft.settings));ui.close();}
-                if ui.button("Discard changes").clicked(){discard=true;ui.close();}
-                if ui.button("Reset file settings").clicked(){reset=true;ui.close();}
-                if ui.button("Close file").clicked(){closing=true;ui.close();}
+                if ui.button(t!("copy")).clicked(){ui.ctx().copy_text(render(&editor.project,&path,&draft.settings));ui.close();}
+                if ui.button(t!("build-code-discard-changes")).clicked(){discard=true;ui.close();}
+                if ui.button(t!("build-code-reset-file-settings")).clicked(){reset=true;ui.close();}
+                if ui.button(t!("build-code-close-file")).clicked(){closing=true;ui.close();}
             });
             ui.separator();
-            if draft.settings.unlocked {ui.label(RichText::new(if path==MAIN {"Edit main(). Imports and app classes are generated separately."}else{"Edit the source template. File entries and variables are applied on export."}).size(11.0).color(MUTED));}
+            if draft.settings.unlocked {let soft=color(ui,Role::TextMuted);ui.label(RichText::new(if path==MAIN {t!("build-code-edit-main")}else{t!("build-code-edit-the-source-template")}).size(11.0).color(soft));}
             let mut source=if draft.settings.unlocked {editable_source(&editor.project,&path,&draft.settings)}else{render(&editor.project,&path,&draft.settings)};
             egui::Frame::new().inner_margin(egui::Margin::symmetric(30,0)).show(ui,|ui|{
             egui::ScrollArea::both().id_salt("source_scroll").auto_shrink([false,false]).max_height(ui.available_height().max(100.0)).show(ui,|ui|{
                 ui.horizontal_top(|ui|{
                     let numbers=(1..=source.lines().count().max(1)).map(|n|n.to_string()).collect::<Vec<_>>().join("\n");
-                    let mut number_job=egui::text::LayoutJob::simple(numbers,egui::FontId::monospace(12.0),FILE_MUTED,f32::INFINITY);
+                    let mut number_job=egui::text::LayoutJob::simple(numbers,egui::FontId::monospace(12.0),muted,f32::INFINITY);
                     number_job.sections[0].format.line_height=Some(18.0);
                     ui.label(number_job);
                     ui.add_space(6.0);
                     if draft.settings.unlocked {
-                        let mut layouter=|ui:&egui::Ui,text:&dyn egui::TextBuffer,_width:f32|ui.fonts_mut(|fonts|fonts.layout_job(source_highlight(text.as_str())));
+                        let mut layouter=|ui:&egui::Ui,text:&dyn egui::TextBuffer,_width:f32|{let job=source_highlight(ui.visuals(),text.as_str());ui.fonts_mut(|fonts|fonts.layout_job(job))};
                         if ui.add(egui::TextEdit::multiline(&mut source).id(egui::Id::new(("file_source",&path))).code_editor().font(egui::FontId::monospace(13.0)).layouter(&mut layouter).desired_width((left.width()-65.0).max(240.0)).desired_rows(35)).changed(){draft.settings.source=Some(source);}
-                    } else {ui.add(egui::Label::new(source_highlight(&source)).extend());}
+                    } else {let job=source_highlight(ui.visuals(),&source);ui.add(egui::Label::new(job).extend());}
                 });
             });
             });
@@ -438,18 +462,18 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
     if editor.file_editor.lock_confirmation.as_deref()==Some(path.as_str()) {
         let locking=draft.settings.unlocked;
         let filename=path.rsplit('/').next().unwrap_or(&path);
-        let verb=if locking {"Lock"}else{"Unlock"};
+        let verb=if locking {t!("build-code-lock")}else{t!("build-code-unlock")};
         egui::Modal::new(egui::Id::new("file_lock_confirmation")).show(ui.ctx(),|ui|{
             ui.set_max_width(420.0);
-            ui.heading(format!("{verb} {filename}?"));
+            ui.heading(if locking {t!("build-code-lock-file-question", file = filename.to_string())}else{t!("build-code-unlock-file-question", file = filename.to_string())});
             ui.add(egui::Label::new(if locking {
-                format!("This will overwrite {filename} to the version generated by FullApp.")
+                t!("build-code-lock-overwrites", file = filename.to_string())
             }else{
-                format!("You will have to fully manage {filename} yourself, which could diverge when adding new integrations.")
+                t!("build-code-unlock-manage-yourself", file = filename.to_string())
             }).wrap());
             ui.horizontal(|ui|{
-                if ui.button("Cancel").clicked(){editor.file_editor.lock_confirmation=None;}
-                if ui.button(verb).clicked(){
+                if ui.button(t!("cancel")).clicked(){editor.file_editor.lock_confirmation=None;}
+                if ui.button(&verb).clicked(){
                     toggle_lock(&editor.project,&path,&mut draft.settings);
                     editor.file_editor.lock_confirmation=None;
                     save=true;
@@ -461,34 +485,36 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
         let (base,index)=match kind.split_once('#') {Some((k,i))=>(k.to_string(),i.parse::<usize>().ok()),None=>(kind.clone(),None)};
         if let Some(section)=sections(&path).iter().find(|s|s.kind==base) {
             let mut keep=true;let mut add=false;
-            egui::Modal::new(egui::Id::new(("file_entry_dialog",&path))).backdrop_color(egui::Color32::from_black_alpha(150)).frame(egui::Frame::popup(&ui.ctx().style()).fill(FILE_SURFACE).corner_radius(14).inner_margin(28)).show(ui.ctx(),|ui|{
+            let backdrop=color(ui,Role::BuildCodeBackdrop);
+            egui::Modal::new(egui::Id::new(("file_entry_dialog",&path))).backdrop_color(backdrop).frame(egui::Frame::popup(&ui.ctx().style()).fill(surface).corner_radius(14).inner_margin(28)).show(ui.ctx(),|ui|{
                 ui.set_width(560.0);
+                let [text, muted, border, fill, gutter, hint, accent, on_accent] = fullapp_theme::colors(ui, [Role::FormText, Role::BuildCodeMuted, Role::BuildCodeBorder, Role::BuildCodeDialogFill, Role::BuildCodeDialogGutter, Role::BuildCodeDialogHint, Role::Accent, Role::AccentText]);
                 ui.horizontal(|ui|{
-                    ui.label(RichText::new(section.dialog).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0).color(FILE_TEXT));
+                    ui.label(RichText::new(ff(section.dialog)).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0).color(text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(FILE_MUTED)).frame(false)).clicked(){keep=false;}
+                        if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(muted)).frame(false)).clicked(){keep=false;}
                     });
                 });
                 ui.add_space(14.0);
-                ui.add_sized([560.0,32.0],egui::TextEdit::singleline(&mut name).hint_text("Property name (added as a comment in the file)").vertical_align(egui::Align::Center));
+                ui.add_sized([560.0,32.0],egui::TextEdit::singleline(&mut name).hint_text(t!("build-code-property-name-hint")).vertical_align(egui::Align::Center));
                 ui.add_space(14.0);
-                egui::Frame::new().fill(egui::Color32::from_rgb(18,20,23)).stroke(egui::Stroke::new(1.0,FILE_BORDER)).corner_radius(8).show(ui,|ui|{
+                egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0,border)).corner_radius(8).show(ui,|ui|{
                     ui.horizontal_top(|ui|{
                         let lines=body.lines().count().max(section.example.lines().count()).max(6);
-                        egui::Frame::new().fill(egui::Color32::from_rgb(30,33,38)).inner_margin(egui::Margin{left:12,right:12,top:10,bottom:10}).show(ui,|ui|{
+                        egui::Frame::new().fill(gutter).inner_margin(egui::Margin{left:12,right:12,top:10,bottom:10}).show(ui,|ui|{
                             let numbers=(1..=lines).map(|n|n.to_string()).collect::<Vec<_>>().join("\n");
-                            let mut job=egui::text::LayoutJob::simple(numbers,egui::FontId::monospace(12.5),FILE_TEXT,f32::INFINITY);
+                            let mut job=egui::text::LayoutJob::simple(numbers,egui::FontId::monospace(12.5),text,f32::INFINITY);
                             job.sections[0].format.line_height=Some(21.0);
                             ui.label(job);
                         });
-                        ui.add(egui::TextEdit::multiline(&mut body).hint_text(RichText::new(section.example).monospace().color(egui::Color32::from_rgb(80,86,94))).font(egui::FontId::monospace(13.0)).frame(false).desired_rows(lines.max(6)).desired_width(480.0).margin(egui::Margin::symmetric(8,10)));
+                        ui.add(egui::TextEdit::multiline(&mut body).hint_text(RichText::new(section.example).monospace().color(hint)).font(egui::FontId::monospace(13.0)).frame(false).desired_rows(lines.max(6)).desired_width(480.0).margin(egui::Margin::symmetric(8,10)));
                     });
                 });
                 ui.add_space(18.0);
                 ui.horizontal(|ui|{
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if ui.add_enabled(!body.trim().is_empty(),egui::Button::new(RichText::new("Save").color(egui::Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(62.0,34.0))).clicked(){add=true;}
-                        if ui.add(egui::Button::new("Cancel").min_size(egui::vec2(72.0,34.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){keep=false;}
+                        if ui.add_enabled(!body.trim().is_empty(),egui::Button::new(RichText::new(t!("save")).color(on_accent)).fill(accent).min_size(egui::vec2(62.0,34.0))).clicked(){add=true;}
+                        if ui.add(egui::Button::new(t!("cancel")).min_size(egui::vec2(72.0,34.0)).stroke(egui::Stroke::new(1.0,border))).clicked(){keep=false;}
                     });
                 });
             });
@@ -500,20 +526,21 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
         } else { editor.file_editor.dialog=None; }
     }
     if editor.file_editor.discard_prompt {
-        egui::Modal::new(egui::Id::new("file_discard_prompt")).frame(egui::Frame::popup(&ui.ctx().style()).fill(FILE_SURFACE).corner_radius(12).inner_margin(20)).show(ui.ctx(),|ui|{
+        egui::Modal::new(egui::Id::new("file_discard_prompt")).frame(egui::Frame::popup(&ui.ctx().style()).fill(surface).corner_radius(12).inner_margin(20)).show(ui.ctx(),|ui|{
             ui.set_width(330.0);
-            ui.label(RichText::new("Discard current changes to custom code?").family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(FILE_TEXT));
+            let [text, border, accent, on_accent] = fullapp_theme::colors(ui, [Role::FormText, Role::BuildCodeBorder, Role::Accent, Role::AccentText]);
+            ui.label(RichText::new(t!("build-code-discard-current-changes")).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0).color(text));
             ui.add_space(16.0);
             ui.horizontal(|ui|{
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                    if ui.add(egui::Button::new(RichText::new("Yes").color(egui::Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(48.0,30.0))).clicked(){discard=true;editor.file_editor.discard_prompt=false;}
-                    if ui.add(egui::Button::new("Cancel").min_size(egui::vec2(62.0,30.0)).stroke(egui::Stroke::new(1.0,FILE_BORDER))).clicked(){editor.file_editor.discard_prompt=false;}
+                    if ui.add(egui::Button::new(RichText::new(t!("yes")).color(on_accent)).fill(accent).min_size(egui::vec2(48.0,30.0))).clicked(){discard=true;editor.file_editor.discard_prompt=false;}
+                    if ui.add(egui::Button::new(t!("cancel")).min_size(egui::vec2(62.0,30.0)).stroke(egui::Stroke::new(1.0,border))).clicked(){editor.file_editor.discard_prompt=false;}
                 });
             });
         });
     }
-    if open_dependencies { editor.toast("Project dependencies are in Settings › Project Dependencies."); }
-    if vs_code { editor.toast("Open in VS Code needs FlutterFlow's VS Code extension, which isn't part of this app."); }
+    if open_dependencies { editor.toast(t!("build-code-dependencies-are-in-settings")); }
+    if vs_code { editor.toast(t!("build-code-vs-code-needs-extension")); }
     if reset {draft.settings=FileSettings::default();}
     if discard {draft.settings=saved.clone();draft.baseline=saved;}
     if save && errors_for(&editor.project,&path,&draft.settings).is_empty() {

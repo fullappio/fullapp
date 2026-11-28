@@ -1,6 +1,7 @@
 pub(crate) use crate::widget::mux_panel::*;
 use crate::core::model::{Node, VarType};
 use crate::editor::property::widget_specs as ws;
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row, Section};
 
@@ -48,7 +49,7 @@ fn start_style(ui: &mut Ui, ctx: &mut PanelCtx) {
             let unit_key = format!("{key}_unit");
             let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
             let var = Some((key, VarType::Double));
-            if fine::size_cell(ui, ctx, lay.col(col), HALF, lay.y, text, var, &mut value, &mut percent, true) {
+            if fine::size_cell(ui, ctx, lay.col(col), HALF, lay.y, &ff(text), var, &mut value, &mut percent, true) {
                 ctx.props.spec.insert(key.into(), match value { Some(v) if v.is_infinite() => "inf".into(), Some(v) => v.to_string(), None => String::new() });
                 if percent { ctx.props.spec.insert(unit_key, "%".into()); } else { ctx.props.spec.remove(&unit_key); }
             }
@@ -85,9 +86,9 @@ fn icon_head(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &
     let open_id = id.with("open");
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
     let top = lay.y + 6.0;
-    let l = super::fine::label(ui, ctx, lay.x, top, "Icon", Some((key, VarType::String)));
+    let l = super::fine::label(ui, ctx, lay.x, top, &ff("Icon"), Some((key, VarType::String)));
     let chevron = pos2(lay.x + lay.w - 7.0, l.center().y);
-    ui.painter().text(chevron, Align2::CENTER_CENTER, if open { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT }.to_string(), fullapp_ui::control::lucide(13.0), super::fine::MUTED);
+    ui.painter().text(chevron, Align2::CENTER_CENTER, if open { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT }.to_string(), fullapp_ui::control::lucide(13.0), fullapp_theme::color(ui, fullapp_theme::Role::FormTextMuted));
     if ui.interact(Rect::from_center_size(chevron, vec2(24.0, 24.0)), id, Sense::click()).clicked() { open = !open; ui.data_mut(|d| d.insert_temp(open_id, open)); }
     lay.y = top + 30.0;
     lay.first = false;
@@ -163,7 +164,8 @@ pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render
         let dot_color = argb(cx, p, "live_icon_color");
         let dot = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(10.0), height: Some(10.0), decoration: Some(Decoration { color: Some(dot_color), shape: BoxShape::Circle, ..Decoration::default() }), ..Default::default() });
         let gap = compose::sized_box(&mut cx.tree, Some(8.0), None, None);
-        let live = text(cx, "Live".into(), "live_text");
+        let live_default = "Live";
+        let live = text(cx, live_default.into(), "live_text");
         let row = compose::flex(&mut cx.tree, FlexSpec { main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() }, &[dot, gap, live]);
         let tag = |cx: &mut crate::render::layout::BuildCx, key: &str, child| { let fill = argb(cx, p, key); compose::container(&mut cx.tree, compose::ContainerSpec { padding: Some(Edges::symmetric(16.0, 8.0)), decoration: Some(Decoration { color: Some(fill), border_radius: Some([8.0; 4]), ..Decoration::default() }), child: Some(child), ..Default::default() }) };
         let live = tag(cx, "live_bg", row);

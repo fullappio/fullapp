@@ -5,6 +5,7 @@ use crate::core::model::{ColorRef, Kind, Node, VarType};
 use egui::Ui;
 use super::options;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::RadioButton, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -30,9 +31,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let (_, remove) = kit::options(ui, x, w, top + kit::FIRST, id, "rb", &mut opts, true, bindings, choices);
             if let Some(i) = remove { opts.remove(i); }
         }
-        if !from_variable && kit::link(ui, x + 8.0, top + add, egui::Id::new(("rb-add", id)), "Add Option") { opts.push(format!("Option {}", opts.len() + 1)); }
+        if !from_variable && kit::link(ui, x + 8.0, top + add, egui::Id::new(("rb-add", id)), &ff("Add Option")) { opts.push(format!("Option {}", opts.len() + 1)); }
         if opts != *p.options() { *p.options_mut() = opts; }
-        kit::labelled(ui, x, top + initial, "Initial Option", Some((id, "initial_option", VarType::String)), bindings, choices);
+        kit::labelled(ui, x, top + initial, &ff("Initial Option"), Some((id, "initial_option", VarType::String)), bindings, choices);
         let r = kit::field(x, top + initial, w);
         if !kit::bound(ui, r, id, "initial_option", bindings) { kit::text_field(ui, r, egui::Id::new(("rb-initial", id)), &mut p.form_mut().initial_option, ""); }
     });
@@ -58,11 +59,11 @@ fn selected_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
         let mut value = on;
         let mut none = crate::core::bindings::Bindings::new();
-        if kit::switch(ui, x, w, top + switch, (id, "rb-selected"), "Change Selected Text Style", None, &mut none, choices, &mut value) {
+        if kit::switch(ui, x, w, top + switch, (id, "rb-selected"), &ff("Change Selected Text Style"), None, &mut none, choices, &mut value) {
             ctx.props.spec.insert("selected.custom".into(), value.to_string());
         }
         if !on { return; }
-        kit::sub_head(ui, x, w, top + head, egui::Id::new(("rb-selected-head", id)), "Radio Button Selected Text Style");
+        kit::sub_head(ui, x, w, top + head, egui::Id::new(("rb-selected-head", id)), &ff("Radio Button Selected Text Style"));
         let before = crate::editor::property::widget_specs::spec_style(ctx.props, Kind::RadioButton, "selected");
         let mut after = before.clone();
         kit::style_group_with(ui, x, w, top + t, id, 6, &mut after, theme, ctx.bindings, choices, crate::editor::property::widget_specs::prefixed("selected"), true, false);
@@ -86,21 +87,21 @@ fn property_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         let k = Kind::RadioButton;
         let mut height = crate::editor::property::widget_specs::opt(p, k, "height").or(Some(32.0));
         let mut no_unit = false;
-        kit::labelled(ui, x, top + sizes, "Option Height", Some((id, "height", VarType::Double)), bindings, choices);
+        kit::labelled(ui, x, top + sizes, &ff("Option Height"), Some((id, "height", VarType::Double)), bindings, choices);
         let r = kit::field(x, top + sizes, kit::HALF);
         if !kit::bound(ui, r, id, "height", bindings) {
             if let Some(v) = kit::number(ui, r, egui::Id::new(("rb-height", id)), height) { height = v; p.spec.insert("height".into(), height.map(|v| v.to_string()).unwrap_or_default()); }
         }
         let mut width = crate::editor::property::widget_specs::opt(p, k, "width");
-        if kit::size_cell(ui, x + kit::RIGHT, kit::HALF, top + sizes, id, "Option Width", "width", &mut width, &mut no_unit, true, bindings, choices) {
+        if kit::size_cell(ui, x + kit::RIGHT, kit::HALF, top + sizes, id, &ff("Option Width"), "width", &mut width, &mut no_unit, true, bindings, choices) {
             p.spec.insert("width".into(), width.map(|v| v.to_string()).unwrap_or_default());
         }
-        kit::labelled(ui, x, top + spacing, "Option Spacing", Some((id, "spacing", VarType::Double)), bindings, choices);
+        kit::labelled(ui, x, top + spacing, &ff("Option Spacing"), Some((id, "spacing", VarType::Double)), bindings, choices);
         let r = kit::field(x, top + spacing, kit::HALF);
         if !kit::bound(ui, r, id, "spacing", bindings) {
             if let Some(v) = kit::number(ui, r, egui::Id::new(("rb-spacing", id)), crate::editor::property::widget_specs::opt(p, k, "spacing")) { p.spec.insert("spacing".into(), v.map(|v| v.to_string()).unwrap_or_default()); }
         }
-        kit::label(ui, x, top + margin, "Margin");
+        kit::label(ui, x, top + margin, &ff("Margin"));
         let mut pad = crate::editor::property::widget_specs::pad(p, k, "margin");
         let before = pad;
         let pid = egui::Id::new(("rb-margin", id));
@@ -110,15 +111,17 @@ fn property_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         if pad != before { p.spec.insert("margin".into(), format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
         for (i, (name, key, list)) in [("Axis", "axis", &["Vertical", "Horizontal"][..]), ("Alignment", "align", &["Start", "Center", "End"][..]), ("Button Position", "position", &["Left", "Right"][..])].into_iter().enumerate() {
             let ink = top + axis + i as f32 * kit::PITCH;
-            kit::label(ui, x, ink, name);
+            kit::label(ui, x, ink, &ff(name));
             let value = crate::editor::property::widget_specs::text(p, k, key);
             let current = list.iter().position(|v| *v == value);
-            if let Some(j) = kit::select(ui, kit::field(x, ink, w), egui::Id::new(("rb-list", id, key)), &value, list, current, list.len()) { p.spec.insert(key.into(), list[j].into()); }
+            let names: Vec<String> = list.iter().map(|v| ff(v)).collect();
+            let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+            if let Some(j) = kit::select(ui, kit::field(x, ink, w), egui::Id::new(("rb-list", id, key)), &ff(&value), &shown, current, list.len()) { p.spec.insert(key.into(), list[j].into()); }
         }
         for (i, (name, key)) in [("Selected Color", "selected_color"), ("Unselected Color", "unselected_color")].into_iter().enumerate() {
             let ink = top + colors + i as f32 * kit::PITCH;
             let static_key: &'static str = if i == 0 { "selected_color" } else { "unselected_color" };
-            kit::labelled(ui, x, ink, name, Some((id, static_key, VarType::Color)), bindings, choices);
+            kit::labelled(ui, x, ink, &ff(name), Some((id, static_key, VarType::Color)), bindings, choices);
             let r = kit::field(x, ink, kit::HALF);
             if kit::bound(ui, r, id, key, bindings) { continue; }
             let mut c = crate::editor::property::widget_specs::color(p, k, key);
@@ -127,7 +130,7 @@ fn property_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
             if c != before { p.spec.insert(key.into(), crate::editor::property::widget_specs::encode_color(&c)); }
         }
         let mut on = crate::editor::property::widget_specs::on(p, k, "allow_unselected");
-        if kit::switch(ui, x, w, top + allow, (id, "rb-allow"), "Allow Unselected", Some((id, "allow_unselected", VarType::Boolean)), bindings, choices, &mut on) { p.spec.insert("allow_unselected".into(), on.to_string()); }
+        if kit::switch(ui, x, w, top + allow, (id, "rb-allow"), &ff("Allow Unselected"), Some((id, "allow_unselected", VarType::Boolean)), bindings, choices, &mut on) { p.spec.insert("allow_unselected".into(), on.to_string()); }
     });
 }
 fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -135,7 +138,7 @@ fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     let was_on = crate::editor::property::widget_specs::on(ctx.props, Kind::RadioButton, "disable");
     kit::body(ui, if was_on { 51.0 + kit::FIELD + 10.0 } else { 51.0 }, |ui, x, w, top| {
         let mut on = was_on;
-        if kit::title_switch(ui, x, w, top + 21.0, (ctx.id, "rb-disable"), "Disable", &mut on) { ctx.props.spec.insert("disable".into(), on.to_string()); }
+        if kit::title_switch(ui, x, w, top + 21.0, (ctx.id, "rb-disable"), &ff("Disable"), &mut on) { ctx.props.spec.insert("disable".into(), on.to_string()); }
         if !was_on { return; }
         let r = egui::Rect::from_min_size(egui::pos2(x, top + 21.0 + 32.0), egui::vec2(w, kit::FIELD));
         if !kit::bound(ui, r, ctx.id, "disable", ctx.bindings) {

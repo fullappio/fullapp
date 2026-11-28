@@ -3,6 +3,7 @@ use crate::export::codegen::Gen;
 use crate::core::model::{ColorRef, Kind, Node, VarType};
 use egui::{Ui, vec2};
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::ListTile, panel: &PANEL, sections: &LIST_TILE_SECTIONS, build: Some(build) };
 
@@ -21,7 +22,7 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let mut f = Form::begin(ui);
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Color"), Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "fill", VarType::Color, ctx.bindings) {
         let mut c = ctx.props.fill().clone();
@@ -46,7 +47,7 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let _ = corners;
     if next != shown { ctx.props.list_tile_mut().radius = Some(next); *ctx.props.radius_mut() = next[0]; }
     let cap = f.switch();
-    fr::label_var(ui, f.x, cap, "Dense", Some(("dense", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Dense"), Some(("dense", VarType::Boolean)), id, ctx.bindings, ctx.choices);
     let mut on = ctx.props.list_tile().dense;
     if fr::switch(ui, egui::Id::new(("lt-dense", id)), f.x + f.w, cap + 4.5, &mut on).changed() { ctx.props.list_tile_mut().dense = on; }
     f.space(1.0);
@@ -62,11 +63,12 @@ fn look_section(ui: &mut Ui, ctx: &mut PanelCtx, title: bool) {
     let (x, w) = (ui.max_rect().left(), ui.available_width());
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 3000.0))));
     let field = egui::Rect::from_min_size(egui::pos2(x, top + 25.0), vec2(w, 32.0));
-    let l = tp::label(&child, x, field.top() - 22.0, "Text");
-    tp::variable(&mut child, l, "Text", id, key, VarType::String, ctx.bindings, ctx.choices);
+    let name = ff("Text");
+    let l = tp::label(&child, x, field.top() - 22.0, &name);
+    tp::variable(&mut child, l, &name, id, key, VarType::String, ctx.bindings, ctx.choices);
     if !tp::bound_chip(&mut child, field, (id, key), ctx.bindings, key) {
         let mut text = if title { ctx.props.text().clone() } else { ctx.props.label().clone() };
-        if tp::line(&mut child, field, egui::Id::new(("lt-text", id, key)), &mut text, "Type something...").changed() {
+        if tp::line(&mut child, field, egui::Id::new(("lt-text", id, key)), &mut text, &fullapp_i18n::t!("build-panel-list-tile-type-something")).changed() {
             if title { *ctx.props.text_mut() = text; } else { *ctx.props.label_mut() = text; }
         }
     }
@@ -88,7 +90,7 @@ fn leading_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !super::button::icon_head(ui, ctx, "Leading Icon Properties", ("leading_icon", VarType::String)) { crate::editor::property::section_rule(ui); return; }
     let mut f = Form::begin(ui);
     let cap = f.custom(12.0, 21.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Icon"), fullapp_theme::color(ui, fullapp_theme::Role::FormTextMuted));
     let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), vec2(132.0, FIELD));
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
     let mut icon = ctx.props.spec.get("leading_icon").cloned().unwrap_or_default();
@@ -104,7 +106,7 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !super::button::icon_head(ui, ctx, "Trailing Icon Properties", ("trailing_icon", VarType::String)) { crate::editor::property::section_rule(ui); return; }
     let mut f = Form::begin(ui);
     let cap = f.custom(12.0, 21.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Icon"), fullapp_theme::color(ui, fullapp_theme::Role::FormTextMuted));
     let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), vec2(132.0, FIELD));
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
     crate::editor::property::icon_picker::button_clearable(&mut c, ("lt-icon", id), ctx.props.icon_mut(), ctx.custom_icons);
@@ -114,8 +116,8 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
         return;
     }
     let cap = f.custom(14.0, 19.0 + FIELD, 10.0);
-    fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
-    fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Icon Size"), Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, &ff("Icon Color"), Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
         let v = ctx.props.icon_size();
@@ -167,11 +169,12 @@ pub(crate) fn tile_build(cx: &mut crate::render::layout::BuildCx, n: &Node, call
     let m2 = f::canvas_m2(cx);
     let line = |i: crate::render::layout::style::Inherited| if m2 { crate::render::layout::style::Inherited { height: None, leading_distribution: None, ..i } } else { i };
     let (body_large, body_medium) = (line(BODY_LARGE), line(BODY_MEDIUM));
-    let title = match text(cx, "title", p.text(), body_large) {
+    let (title_key, subtitle_key) = ("title", "subtitle");
+    let title = match text(cx, title_key, p.text(), body_large) {
         Some(b) => b,
         None => crate::render::layout::compose::sized_box_shrink(&mut cx.tree, None),
     };
-    let subtitle = text(cx, "subtitle", p.label(), body_medium);
+    let subtitle = text(cx, subtitle_key, p.label(), body_medium);
     let icon = |cx: &mut crate::render::layout::BuildCx, arg: &str, part: u8| {
         let i = Dart::parse(d.get(arg)?)?;
         let size = i.num("size").unwrap_or(24.0);
@@ -200,7 +203,7 @@ pub(crate) fn tile_build(cx: &mut crate::render::layout::BuildCx, n: &Node, call
 pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
     let p = &n.props;
     let (name, color) = match part {
-        1 => (p.spec.get("leading_icon").cloned().unwrap_or_default(), egui::Color32::from_rgb(0x49, 0x45, 0x4F)),
+        1 => (p.spec.get("leading_icon").cloned().unwrap_or_default(), super::content_b::LIST_TILE_LEADING_ICON),
         _ => (p.icon().clone(), if *p.color() == ColorRef::None { r.tc("Secondary Text") } else { r.color(p.color()) }),
     };
     paint_icon(r, &name, rect, color);

@@ -4,6 +4,7 @@ use crate::core::model::{ColorRef, Node, VarType};
 use egui::Ui;
 use super::options;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::ChoiceChips, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -32,7 +33,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             lay.next(29.0);
         }
         if let Some(i) = remove { ctx.props.options_mut().remove(i); if i < icons.len() { icons.remove(i); } }
-        if super::form_b::link(ui, lay.x + 8.0, lay.y + 2.0, egui::Id::new(("chip-add-option", id)), "Add Option") { options::add_option(ctx.props); }
+        if super::form_b::link(ui, lay.x + 8.0, lay.y + 2.0, egui::Id::new(("chip-add-option", id)), &ff("Add Option")) { options::add_option(ctx.props); }
         lay.next(16.0);
     });
     let p = &mut *ctx.props;
@@ -48,7 +49,7 @@ fn selection(ui: &mut Ui, ctx: &mut PanelCtx) {
         let multiselect = ctx.props.chips().multiselect;
         if multiselect {
             lay.y += 6.0;
-            b::bold_head(ui, lay, ctx, "Initially Selected", Some(("initial_option", VarType::String)));
+            b::bold_head(ui, lay, ctx, &ff("Initially Selected"), Some(("initial_option", VarType::String)));
             lay.next(25.0);
             let mut picked: Vec<String> = ctx.props.spec.get("initial").map(|s| s.split('\n').filter(|s| !s.is_empty()).map(String::from).collect()).unwrap_or_default();
             let before = picked.clone();
@@ -63,13 +64,13 @@ fn selection(ui: &mut Ui, ctx: &mut PanelCtx) {
                 lay.next(32.0);
             }
             if let Some(i) = drop { picked.remove(i); }
-            if b::link(ui, lay.x + 8.0, lay.y, egui::Id::new(("chip-add-selected", id)), "Add Selected") {
+            if b::link(ui, lay.x + 8.0, lay.y, egui::Id::new(("chip-add-selected", id)), &ff("Add Selected")) {
                 if let Some(first) = options.iter().find(|o| !picked.contains(o)) { picked.push(first.clone()); }
             }
             if picked != before { ctx.props.spec.insert("initial".into(), picked.join("\n")); }
             lay.next(24.0);
         } else {
-            super::fine::label(ui, ctx, lay.x, lay.y, "Initial Option", Some(("initial_option", VarType::String)));
+            super::fine::label(ui, ctx, lay.x, lay.y, &ff("Initial Option"), Some(("initial_option", VarType::String)));
             let r = b::field(lay, lay.x, lay.w);
             if !crate::editor::property::text_panel::bound_chip(ui, r, (id, "initial_option"), ctx.bindings, "initial_option") {
                 let current = ctx.props.chips().initial_option.clone();
@@ -78,11 +79,11 @@ fn selection(ui: &mut Ui, ctx: &mut PanelCtx) {
             lay.next(ROW);
         }
         let mut on = ctx.props.chips().multiselect;
-        if b::switch(ui, lay, ctx, "Allow Multiselect", None, &mut on) { ctx.props.chips_mut().multiselect = on; }
+        if b::switch(ui, lay, ctx, &ff("Allow Multiselect"), None, &mut on) { ctx.props.chips_mut().multiselect = on; }
         lay.space(2.0);
         if !multiselect {
             let mut on = ctx.props.chips().require_selection;
-            if b::switch(ui, lay, ctx, "Require Selection", Some(("require_selection", VarType::Boolean)), &mut on) { ctx.props.chips_mut().require_selection = on; }
+            if b::switch(ui, lay, ctx, &ff("Require Selection"), Some(("require_selection", VarType::Boolean)), &mut on) { ctx.props.chips_mut().require_selection = on; }
         } else {
             lay.space(10.0);
         }
@@ -93,28 +94,30 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
     use super::form_b as b;
     super::fine::body(ui, |ui, lay| {
         let row = ctx.props.spec.get("layout_type").is_some_and(|t| t == "Row");
-        if let Some(i) = b::list_row(ui, lay, ctx, "Layout Type", None, &["Wrap", "Row"], usize::from(row)) {
+        if let Some(i) = b::list_row(ui, lay, ctx, &ff("Layout Type"), None, &[ff("Wrap").as_str(), ff("Row").as_str()], usize::from(row)) {
             if i == 1 { ctx.props.spec.insert("layout_type".into(), "Row".into()); } else { ctx.props.spec.remove("layout_type"); }
         }
         let r = b::right(lay);
         let spacing = ctx.props.spacing();
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Chip Spacing", Some(("spacing", VarType::Double)), Some(spacing), false) { *ctx.props.spacing_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Chip Spacing"), Some(("spacing", VarType::Double)), Some(spacing), false) { *ctx.props.spacing_mut() = v; }
         let rs = ctx.props.chips().row_spacing;
-        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Row Spacing", Some(("row_spacing", VarType::Double)), rs, false) { ctx.props.chips_mut().row_spacing = v; }
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, &ff("Row Spacing"), Some(("row_spacing", VarType::Double)), rs, false) { ctx.props.chips_mut().row_spacing = v; }
         lay.next(ROW);
         let current = ctx.props.chips().alignment.clone();
         let labels: Vec<&str> = ALIGNMENTS.iter().map(|(l, _)| *l).collect();
         let at = labels.iter().position(|l| *l == current).unwrap_or(0);
-        if let Some(i) = b::list_row(ui, lay, ctx, "Alignment", None, &labels, at) { ctx.props.chips_mut().alignment = labels[i].into(); }
+        let names: Vec<String> = labels.iter().map(|l| ff(l)).collect();
+        let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+        if let Some(i) = b::list_row(ui, lay, ctx, &ff("Alignment"), None, &shown, at) { ctx.props.chips_mut().alignment = labels[i].into(); }
     });
 }
 fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut on = ctx.props.chips().disabled;
-    super::form_b::switch_section(ui, ctx, "Disable", "disabled", &mut on, |ui, ctx, top| {
+    super::form_b::switch_section(ui, ctx, &ff("Disable"), "disabled", &mut on, |ui, ctx, top| {
         let mut lay = super::fine::Lay::new(ui);
         lay.y = top + 2.0;
         let mut c = crate::editor::property::widget_specs::spec_color(ctx.props, "disabled_color", ColorRef::None);
-        if super::form_b::color(ui, &lay, ctx, lay.x, "Disabled Color", Some(("disabled_color", VarType::Color)), &mut c) { crate::editor::property::widget_specs::set_spec_color(ctx.props, "disabled_color", &c); }
+        if super::form_b::color(ui, &lay, ctx, lay.x, &ff("Disabled Color"), Some(("disabled_color", VarType::Color)), &mut c) { crate::editor::property::widget_specs::set_spec_color(ctx.props, "disabled_color", &c); }
         lay.next(super::fine::ROW);
         lay.y - top + 1.0
     });
@@ -129,15 +132,15 @@ fn chip_style(ui: &mut Ui, ctx: &mut PanelCtx, selected: bool) {
         let mut chips = ctx.props.chips().clone();
         let mut fill = ctx.props.fill().clone();
         let look = if selected { &mut chips.selected } else { &mut chips.unselected };
-        if selected { b::color(ui, lay, ctx, lay.x, "Color", Some((kc, VarType::Color)), &mut fill); }
-        else { b::color(ui, lay, ctx, lay.x, "Color", Some((kc, VarType::Color)), &mut look.color); }
-        b::color(ui, lay, ctx, r, "Icon Color", Some((ki, VarType::Color)), &mut look.icon_color);
+        if selected { b::color(ui, lay, ctx, lay.x, &ff("Color"), Some((kc, VarType::Color)), &mut fill); }
+        else { b::color(ui, lay, ctx, lay.x, &ff("Color"), Some((kc, VarType::Color)), &mut look.color); }
+        b::color(ui, lay, ctx, r, &ff("Icon Color"), Some((ki, VarType::Color)), &mut look.icon_color);
         lay.next(ROW);
-        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Icon Size", Some((ks, VarType::Double)), look.icon_size, false) { look.icon_size = v; }
-        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Elevation", Some((ke, VarType::Double)), Some(look.elevation), false) { look.elevation = v.unwrap_or(0.0); }
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Icon Size"), Some((ks, VarType::Double)), look.icon_size, false) { look.icon_size = v; }
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, &ff("Elevation"), Some((ke, VarType::Double)), Some(look.elevation), false) { look.elevation = v.unwrap_or(0.0); }
         lay.next(ROW);
-        b::color(ui, lay, ctx, lay.x, "Border Color", Some((kb, VarType::Color)), &mut look.border_color);
-        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Border Width", Some((kw, VarType::Double)), look.border_width, false) { look.border_width = v; }
+        b::color(ui, lay, ctx, lay.x, &ff("Border Color"), Some((kb, VarType::Color)), &mut look.border_color);
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, &ff("Border Width"), Some((kw, VarType::Double)), look.border_width, false) { look.border_width = v; }
         lay.next(ROW);
         let mut tmp = crate::core::model::WidgetProps::default();
         *tmp.radius_mut() = look.radius;
@@ -145,7 +148,7 @@ fn chip_style(ui: &mut Ui, ctx: &mut PanelCtx, selected: bool) {
         b::apart(ui, ctx, if selected { 5 } else { 6 }, &mut tmp, &mut none, |ui, ctx| b::radius(ui, lay, ctx));
         look.radius = tmp.radius();
         let mut pad = look.padding;
-        if b::padding(ui, lay, ctx, &["Label", "Padding"], if selected { "chip-pad-sel" } else { "chip-pad-unsel" }, &mut pad) { look.padding = pad; }
+        if b::padding(ui, lay, ctx, &[ff("Label").as_str(), ff("Padding").as_str()], if selected { "chip-pad-sel" } else { "chip-pad-unsel" }, &mut pad) { look.padding = pad; }
         lay.space(-10.0);
         if selected && fill != *ctx.props.fill() { *ctx.props.fill_mut() = fill; }
         if chips != *ctx.props.chips() { *ctx.props.chips_mut() = chips; }

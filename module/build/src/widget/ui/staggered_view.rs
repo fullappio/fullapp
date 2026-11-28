@@ -1,4 +1,6 @@
 use crate::core::model::{Node, VarType};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 use super::strip::{HALF, Strip};
@@ -10,31 +12,31 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
     let right = s.x + 140.0;
-    s.label(ui, s.x, "Cross Axis Count", Some(("cross_axis_count", VarType::Integer)), "");
-    s.label(ui, right, "Cross Axis Spacing", Some(("cross_axis_spacing", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Cross Axis Count"), Some(("cross_axis_count", VarType::Integer)), "");
+    s.label(ui, right, &ff("Cross Axis Spacing"), Some(("cross_axis_spacing", VarType::Double)), "");
     let mut count = p.columns().max(1) as u32;
     if s.integer(ui, s.x, HALF, Some("cross_axis_count"), "count", &mut count) { *p.columns_mut() = count.max(1) as _; }
     let mut cross = p.spacing();
     if s.double(ui, right, HALF, Some("cross_axis_spacing"), "cross", &mut cross) { *p.spacing_mut() = cross.max(0.0); }
     s.ink += 63.0;
-    s.label(ui, s.x, "Main Axis Spacing", Some(("main_axis_spacing", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Main Axis Spacing"), Some(("main_axis_spacing", VarType::Double)), "");
     let mut main = p.form().main_spacing.unwrap_or(p.spacing());
     if s.double(ui, s.x, HALF, Some("main_axis_spacing"), "main", &mut main) { p.form_mut().main_spacing = Some(main.max(0.0)); }
     s.ink += 63.0;
     let end = s.right();
-    s.label(ui, s.x, "Start Spacing", Some(("start_spacing", VarType::Double)), crate::editor::property::column_props::START_TIP);
-    s.label(ui, end, "End Spacing", Some(("end_spacing", VarType::Double)), crate::editor::property::column_props::END_TIP);
+    s.label(ui, s.x, &ff("Start Spacing"), Some(("start_spacing", VarType::Double)), &t!("build-panel-flex-panel-start-tip"));
+    s.label(ui, end, &ff("End Spacing"), Some(("end_spacing", VarType::Double)), &t!("build-panel-flex-panel-end-tip"));
     let lv = p.list_view_mut();
     s.optional(ui, s.x, HALF, Some("start_spacing"), "start", "", &mut lv.start_spacing);
     s.optional(ui, end, HALF, Some("end_spacing"), "end", "", &mut lv.end_spacing);
     s.ink += 70.0;
     let mut shrink = p.spec.get("shrink_wrap").map(|v| v == "true").unwrap_or(false);
-    if s.switch(ui, "Shrink Wrap", None, "", &mut shrink) { p.spec.insert("shrink_wrap".into(), shrink.to_string()); }
+    if s.switch(ui, &ff("Shrink Wrap"), None, "", &mut shrink) { p.spec.insert("shrink_wrap".into(), shrink.to_string()); }
     s.ink += 33.0;
-    s.label(ui, s.x, "Scrollable", None, "");
+    s.label(ui, s.x, &ff("Scrollable"), None, "");
     let scroll = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
     let bar = egui::Rect::from_min_size(egui::pos2(s.x, s.ink + 23.0), egui::vec2(s.w, 32.0));
-    if let Some(i) = super::strip::icon_bar(ui, egui::Id::new(("sv-scroll", s.node)), bar, &['\u{e175}', '\u{e1c7}'], &["Not scrollable", "Scroll vertically"], usize::from(scroll), false) {
+    if let Some(i) = super::strip::icon_bar(ui, egui::Id::new(("sv-scroll", s.node)), bar, &['\u{e175}', '\u{e1c7}'], &[t!("build-panel-staggered-view-not-scrollable").as_str(), t!("build-panel-staggered-view-scroll-vertically").as_str()], usize::from(scroll), false) {
         p.spec.insert("scrollable".into(), (i == 1).to_string());
     }
     s.finish(ui, 63.0);
