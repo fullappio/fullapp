@@ -118,7 +118,8 @@ Noms sans suffixe redondant (`setting/integration/github.rs`, pas `github_page.r
    déclarés par chaque studio (`Module::mcp_tools`), un seul serveur (`fullapp --mcp-server`), noms préfixés.
 5. **Couleurs et polices en jetons.** `lib/theme` : rôles (`bg.window`, `surface.panel`, `surface.header`, `line`,
    `field.edge`, `text`, `text.muted`, `selection`, `danger`, `accent`, accents des studios…). Sombre = valeurs
-   actuelles, clair = table de `light_editor.rs` ; Système suit l'OS. Suppression de la recoloration après coup. Une
+   actuelles, clair = l'ancienne table de recoloration (`fullapp_theme::recolour`, qui ne sert plus qu'à dériver les
+   visuels egui clairs) ; Système suit l'OS. Recoloration après coup supprimée à la vague 5 (`light_editor.rs`). Une
    seule série de polices (MaterialIcons en double supprimé).
 6. **FlowApp découpé en états de fonctionnalité.** Chaque fonctionnalité reçoit son état et l'édition, pas `&mut
    FlowApp`. Constructeur de test explicite (plus de chemin de capture qui sert d'interrupteur « hors ligne » ; un test
@@ -149,3 +150,42 @@ Noms sans suffixe redondant (`setting/integration/github.rs`, pas `github_page.r
 | 4a | Fondations : lib/theme, lib/i18n, lib/ui, préférences, tests de garde |
 | 4b | Conversion (composants, jetons, textes en/fr) par zones : réglages + dashboard + marketplace · éditeur + actions + IA + run · Design + Screens |
 | 5 | Validation finale : toutes les portes, thème clair, interface en français, ménage |
+
+## 6. État au 28/11/2026 (fin de la refonte)
+
+| Vague | État |
+|---|---|
+| 1 (A, B, D) | faite : modèle sans egui, widgets déclarés dans leur fichier ; `lib/agent`, `lib/platform`, MCP et ligne de commande par studio ; module d'édition et `lib/store` |
+| 2 (C, E) | faite : réglages du projet typés, registre des sections, un seul kit de contrôles ; `FlowApp` découpé en états de fonctionnalité |
+| 3 | faite : espace de travail `app/`, `module/`, `lib/`, dossiers au singulier, `doc/`, `CONTEXT.md`, commentaires retirés ; cœur de Build en crate sans egui (3c) |
+| 4a | faite : `lib/theme`, `lib/i18n`, `lib/ui`, Préférences (Apparence, Langue, Agents, Studios), gardes |
+| 4b, 4c | faites : Design, Screen, puis les trois zones de Build aux thèmes et aux langues |
+| 5 | faite : recoloration après coup supprimée (`light_editor.rs`, marquages `themed`/`plain`/`exempt`, constantes `legacy` hors des tests) ; en clair, tout le studio est dessiné aux visuels egui clairs et aux rôles ; validation complète |
+
+Validation finale (base `main` b8226b72, compilée dans son propre worktree) :
+
+| Porte | Base | Refonte |
+|---|---|---|
+| `cargo build --workspace --all-targets` | — | 0 avertissement |
+| `cargo test --workspace --no-fail-fast` | — | 1 967 réussis, 0 échec, 42 ignorés |
+| T5 `golden/export.sh` (avec analyse Flutter) | identique | identique |
+| T6 `golden/canvas/run.sh --compare` | 93,2 % (949/1018) | 93,2 % après correction du chemin des images des cas (relatif au dossier courant depuis la vague 3) |
+| Parité des réglages, 2 888 états, sombre/anglais | 14 échecs | les mêmes 14 ; 84 images diffèrent de la base, toutes déjà à `bd5259cd` (vagues 1 à 4) et expliquées, aucune due à la vague 5 |
+| Banc des 629 modèles | 16 erreurs, 601 avertissements, 3 valeurs non lues, 0 échec | identique (rapport JSON identique octet pour octet) |
+| `--export` / `--generate` sur `--custom-sample` | — | identiques |
+| MCP `tools/list`, `tools/call` | 18 outils | les mêmes, préfixés `build_`, plus `design_list_frames` ; `build_get_page_dart` écrit `mainAxisSize` dans `spec` (format 9 du lot A) |
+| Captures sombre/anglais (tableau de bord, éditeur, réglages) | — | identiques octet pour octet |
+
+Ce qui reste :
+
+- **Banc des pages** (`golden/page/run.sh --compare`) : 88,8 % des boîtes (2 657/2 992) au lieu du 100 % de la base sur
+  20 pages ; identique à `bd5259cd`, donc venu des vagues 1 à 4. Causes vues : le libellé d'un TextField dessiné avec
+  la police de repli (hauteur 48 au lieu de 53 ; ai_small, tasks, rendez_vous, et en cascade travel_app, sample),
+  des nœuds absents du canevas (ComponentRef, ConditionalBuilder, colonnes racines : online_actions, vocostar,
+  custom_sample), 20 dp de plus sur des pages vocostar, une ListView de 40 dp devenue 382. À reprendre avant de
+  regarder `baseline.tsv` (voir `.agents/feedback/2026-11-28-banc-pages-regressions.md`).
+- **Questions ouvertes du lot C, gardées telles quelles** : les défauts contradictoires de `platform.web` (faux dans
+  sa déclaration, vrai ailleurs) et de `navbar.unselected_border` / `navbar.safe_area` (déclarés vrais, lus faux à un
+  autre endroit). Le comportement n'a pas changé ; trancher demande de savoir ce que fait FlutterFlow.
+- Textes encore en anglais dans l'interface française : « Synced », « Analyzer ready » (états de `render::status_rules`).
+

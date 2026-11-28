@@ -100,7 +100,7 @@ REPO=/home/mabza/.t3/projects/uncode/app
 # emulate.dev
 mkdir -p ~/tools/emulate && cd ~/tools/emulate
 npm init -y && npm install emulate
-cp "$REPO/scripts/emulate.fullapp.yaml" fullapp.yaml
+cp "$REPO/script/emulate.fullapp.yaml" fullapp.yaml
 
 # Firebase Emulator Suite + JDK 21
 mkdir -p ~/tools/firebase && cd ~/tools/firebase
@@ -123,7 +123,7 @@ RULES
 # Supabase (pleaseai/emulate)
 mkdir -p ~/tools/pleaseai && cd ~/tools/pleaseai
 npm init -y && npm install @pleaseai/emulate
-cp "$REPO/scripts/supabase.emulate.yaml" supabase.config.yaml
+cp "$REPO/script/supabase.emulate.yaml" supabase.config.yaml
 
 # App Store Connect
 mkdir -p ~/tools/appstore && cd ~/tools/appstore
@@ -133,7 +133,7 @@ npm init -y && npm install @emulates/app-store-connect jose
 mkdir -p ~/tools/wiremock/mappings
 cd ~/tools/wiremock
 curl -fsSL https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/3.13.2/wiremock-standalone-3.13.2.jar -o wiremock-standalone-3.13.2.jar
-cp "$REPO"/scripts/wiremock/*.json mappings/
+cp "$REPO"/script/wiremock/*.json mappings/
 ```
 
 ### Démarrage
@@ -307,7 +307,7 @@ dossier d'archives `<id>.zip` avec le cache des médias en `<zips>/../template-a
 source ~/.cargo/env
 export CARGO_INCREMENTAL=0
 cargo build --workspace                                # binaire target/debug/fullapp
-cargo test --workspace --no-fail-fast                  # suite complète (1 931 tests au 27/11)
+cargo test --workspace --no-fail-fast                  # suite complète (1 967 tests au 28/11)
 cargo test -p fullapp-build settings_parity            # porte des états de parité
 
 # Mac : porte T5 (code Flutter exporté) et page de suivi
@@ -318,6 +318,23 @@ python3 script/suivi_parite.py   # → evidence/suivi-parite.html
 Les états de parité sont dans `golden/settings_parity/` ; les preuves (captures FlutterFlow, rendus FullApp, écarts)
 sont hors git dans `evidence/` (lien symbolique dans les worktrees). Les commits restent en français et sans
 attribution à une IA.
+
+### Comparer au pixel avec une base (sombre/anglais)
+
+- **Binaire de la base** : un worktree de la base (`git worktree add --detach <dossier> <commit>`) avec son propre
+  dossier `target` (jamais `CARGO_TARGET_DIR` partagé : les artefacts des crates du workspace s'écrasent) et le lien
+  `evidence` (la base `main` en lit à la compilation). `cargo build` seul, des deux côtés : un binaire compilé après
+  `--all-targets` active `test-support` du cœur et tire d'autres photos d'exemple. Copier les deux binaires à part avant
+  de lancer les tests.
+- **Captures de l'app** sous Xvfb : `Xvfb :91 &`, puis `DISPLAY=:91 LD_LIBRARY_PATH=<libs> fullapp --screenshot
+  <fichier.png> --window-size 1600x1000 [--dashboard | --left settings --settings-section 0 | --studio design|screen |
+  --preferences appearance] [--builder-light] [--language fr]` ; `<libs>` contient `libxkbcommon-x11.so.0` et
+  `libxcb-xkb.so.1` (paquets `libxkbcommon-x11-0` et `libxcb-xkb1` extraits par `apt-get download` + `dpkg-deb -x`,
+  absents de mabzawork). Deux binaires du même code donnent des captures identiques octet pour octet.
+- **Parité des réglages** : `fullapp --audit <dossier> --settings-parity [--only <fichier d'états>]`, lancé depuis la
+  racine de son dépôt ; ≈ 3 s par état, donc un processus par fichier d'états en parallèle (6 à la fois) pour les
+  2 888 états. `--only` filtre par sous-chaîne : ne pas lui passer `project` (le dossier des projets des états), qui
+  prendrait presque tous les états.
 
 ## Test Live (marketplace locale)
 
