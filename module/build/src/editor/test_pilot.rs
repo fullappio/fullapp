@@ -1,6 +1,8 @@
-use crate::{studio::*, core::model::Project, editor::data::schema::{KeyValue, PilotTest, TestGroup}};
+pub use fullapp_build_core::editor::test_pilot::*;
+use crate::{studio::*, editor::data::schema::{KeyValue, PilotTest, TestGroup}};
+#[cfg(test)]
+use crate::core::model::Project;
 use egui::{RichText, Ui};
-use std::collections::BTreeMap;
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
 
@@ -13,24 +15,6 @@ pub(crate) fn group_name_error(name: &str) -> Option<&'static str> {
     } else {
         None
     }
-}
-
-pub fn instructions(project: &Project, test: &PilotTest) -> String {
-    let values: BTreeMap<_, _> = project.test_parameters.iter().chain(&test.params)
-        .map(|p| (p.key.as_str(), p.value.as_str())).collect();
-    let mut rest = test.description.as_str();
-    let mut out = String::new();
-    while let Some(start) = rest.find("{{") {
-        out.push_str(&rest[..start]);
-        let token = &rest[start + 2..];
-        let Some(end) = token.find("}}") else { out.push_str(&rest[start..]); return out };
-        let name = &token[..end];
-        if let Some(value) = values.get(name) { out.push_str(value); }
-        else { out.push_str(&rest[start..start + end + 4]); }
-        rest = &token[end + 2..];
-    }
-    out.push_str(rest);
-    out
 }
 
 fn errors(params: &[KeyValue]) -> Vec<String> {

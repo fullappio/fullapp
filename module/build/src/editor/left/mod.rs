@@ -1,3 +1,4 @@
+pub use fullapp_build_core::editor::left::*;
 use crate::editor::property::inspector::Fresh;
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
@@ -2563,7 +2564,6 @@ pub fn folder_dialog(editor: &mut Editor, ctx: &egui::Context) {
 
 pub mod page_elements;
 pub mod palette;
-pub mod palette_search;
 pub mod palette_templates;
 pub mod palette_view;
 pub mod widget_templates;

@@ -3,13 +3,7 @@ use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui}
 use fullapp_i18n::t;
 use fullapp_theme::{color, Role};
 
-pub fn parse_hex(v: &str) -> Option<Color32> {
-    let h = v.trim().trim_start_matches('#');
-    if !(h.len() == 6 || h.len() == 8) || !h.chars().all(|c| c.is_ascii_hexdigit()) { return None; }
-    let n = u32::from_str_radix(h, 16).ok()?;
-    let a = if h.len() == 8 { (n >> 24) as u8 } else { 255 };
-    Some(Color32::from_rgba_unmultiplied((n >> 16) as u8, (n >> 8) as u8, n as u8, a))
-}
+pub use fullapp_module::color::{named_color, parse_hex};
 
 pub fn hex8(c: Color32) -> String {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
@@ -17,14 +11,6 @@ pub fn hex8(c: Color32) -> String {
 }
 
 fn theme_rgba(bytes: [u8; 4]) -> Color32 { Color32::from_rgba_unmultiplied(bytes[0], bytes[1], bytes[2], bytes[3]) }
-
-pub fn named_color(theme: &[(String, [u8; 4])], value: &str) -> Option<Color32> {
-    let v = value.trim();
-    if v.is_empty() { return None; }
-    if v == "Transparent" { return Some(Color32::TRANSPARENT); }
-    if let Some((_, bytes)) = theme.iter().find(|(n, _)| n == v) { return Some(theme_rgba(*bytes)); }
-    parse_hex(v)
-}
 
 pub fn color_label(theme: &[(String, [u8; 4])], value: &str, unset: &str) -> String {
     let v = value.trim();

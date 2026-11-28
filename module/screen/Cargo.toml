@@ -12,9 +12,9 @@ base64 = "0.22"
 cosmic-text = "0.14"
 directories = "6"
 egui = { workspace = true, features = ["default_fonts"] }
-fullapp-module.workspace = true
+fullapp-module = { workspace = true, features = ["ui"] }
 fullapp-ui.workspace = true
-fullapp-platform.workspace = true
+fullapp-platform = { workspace = true, features = ["ui"] }
 fullapp-store.workspace = true
 fullapp-theme.workspace = true
 fullapp-i18n.workspace = true

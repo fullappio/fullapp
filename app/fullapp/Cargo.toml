@@ -16,9 +16,9 @@ egui.workspace = true
 fullapp-build.workspace = true
 fullapp-design.workspace = true
 fullapp-screen.workspace = true
-fullapp-module.workspace = true
+fullapp-module = { workspace = true, features = ["ui"] }
 fullapp-ui.workspace = true
-fullapp-platform.workspace = true
+fullapp-platform = { workspace = true, features = ["ui"] }
 fullapp-agent.workspace = true
 fullapp-store.workspace = true
 fullapp-theme.workspace = true

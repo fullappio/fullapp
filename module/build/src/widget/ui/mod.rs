@@ -84,6 +84,8 @@ pub mod video_player;
 pub mod web_view;
 pub mod wrap;
 pub mod youtube_player;
+#[cfg(test)]
+mod drawing_tests;
 
 use crate::core::model::{Kind, Node};
 

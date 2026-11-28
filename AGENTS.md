@@ -230,7 +230,7 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 ## Marketplace locale : import des modèles (Rust)
 
 FullApp lit elle-même le dossier `marketplace-local` : le catalogue brut `catalog.json` (instantané des fiches publiées)
-et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans `module/build/src/marketplace/import/` :
+et les sources `templates/<id>.pbtxt`. Tout le chemin est en Rust, dans le cœur de Build, `module/build/core/src/marketplace/import/` :
 
 1. `proto` décode la source (proto FlutterFlow sérialisé) en JSON proto3, comme l’écrivaient les classes Dart de
    FlutterFlow, avec le schéma appris `schema.json` (numéro de champ → nom, type, valeurs d’enum, par contexte) ;

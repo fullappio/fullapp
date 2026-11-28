@@ -1,8 +1,11 @@
 #[cfg(target_os = "macos")]
 pub mod clipboard;
+#[cfg(feature = "ui")]
 pub mod color_sampler;
 pub mod http;
+#[cfg(feature = "ui")]
 pub mod native_window;
 pub mod open_with;
+#[cfg(feature = "ui")]
 pub mod sound;
 pub mod tools;

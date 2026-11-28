@@ -1,3 +1,4 @@
+pub use fullapp_build_core::ai::mcp_tools::*;
 use crate::core::commands::{self, find_mut, root_mut, Command};
 use crate::core::model::{DataType, Node, Project, VarType, Variable};
 use serde_json::{json, Value};
@@ -87,14 +88,6 @@ fn widget(v: &Value, page_root: bool) -> Result<Node, String> {
         return Err(format!("Nothing was changed:\n{}", unknown.iter().map(|u| format!("- {}", u.trim_start_matches("W › "))).collect::<Vec<_>>().join("\n")));
     }
     Ok(p.pages[0].root.clone())
-}
-
-pub(crate) fn outline(n: &Node, depth: usize, out: &mut String) {
-    let label = if n.props.text().is_empty() { String::new() } else { format!(" \"{}\"", n.props.text().chars().take(40).collect::<String>()) };
-    out.push_str(&format!("{}- {:?} #{}{}{}\n", "  ".repeat(depth), n.kind, n.id, if n.name.is_empty() { String::new() } else { format!(" ({})", n.name) }, label));
-    for c in &n.children {
-        outline(c, depth + 1, out);
-    }
 }
 
 fn id(a: &Value, k: &str) -> Result<u64, String> {

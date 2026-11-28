@@ -1,3 +1,4 @@
+pub use fullapp_build_core::marketplace::*;
 use crate::editor::property::inspector::Fresh;
 use crate::core::model::*;
 use serde::{Deserialize, Serialize};
@@ -371,7 +372,5 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-
-pub mod import;
 pub mod template_page;
 pub mod test_live;

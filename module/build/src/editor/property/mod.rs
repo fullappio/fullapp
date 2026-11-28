@@ -1,3 +1,5 @@
+pub use fullapp_build_core::editor::property::*;
+pub use fullapp_build_core::editor::property::{default_name};
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::editor::left::icon_combo;
@@ -100,11 +102,6 @@ fn document_draft(ui: &mut Ui, id: egui::Id, current: &str, width: f32, framed: 
     (draft, response.lost_focus() || enter)
 }
 
-pub(crate) const HEAD_FIELD_FILL: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
-pub(crate) const HEAD_FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-const HEAD_HOVER: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
-const TIP_EDGE: Color32 = Color32::from_rgb(0x28, 0x2C, 0x32);
-
 pub(crate) fn head_title(ui: &mut Ui, glyph: crate::render::widget_icons::WidgetIcon, kind: &str, id: Option<&str>) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 17.0), Sense::hover());
     let painter = ui.painter();
@@ -174,8 +171,6 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
     response
 }
 
-const TIP_SIZE: f32 = 12.0;
-
 pub(crate) fn panel_tip_wrapped(ui: &Ui, id: egui::Id, target: egui::Rect, hovered: bool, text: &str, wrap: f32, above: bool) {
     if text.is_empty() || !hovered { return; }
     if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
@@ -203,14 +198,6 @@ pub(crate) fn panel_tip(ui: &Ui, response: &egui::Response, text: &str) {
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, response.id.with("panel_tip")));
     painter.rect(tip, 6, crate::editor::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
     painter.galley(egui::pos2(tip.left() + 8.0, tip.center().y - galley.size().y / 2.0), galley, TEXT);
-}
-
-fn default_name(project: &Project, n: &Node) -> String {
-    match n.kind {
-        Kind::ComponentRef => project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or_else(|| n.kind.label().to_string()),
-        Kind::CustomWidget if !n.props.custom_name().is_empty() => n.props.custom_name().clone(),
-        _ => crate::core::model::default_name(n.kind).to_string(),
-    }
 }
 
 fn title_block(editor: &mut Editor, ui: &mut Ui) {
@@ -339,9 +326,6 @@ fn element_head(editor: &mut Editor, ui: &mut Ui, element: &str) {
     ui.add_space(2.0);
 }
 
-const TAB_BAR_FILL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
-const TAB_BAR_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
-
 fn tabs(editor: &mut Editor, ui: &mut Ui) {
     let items = if crate::editor::property::app_bar::selected(editor, ui.ctx()) { crate::editor::property::app_bar::tabs() }
         else if crate::editor::left::page_elements::selected(editor, ui.ctx()).is_some() { crate::editor::left::page_elements::tabs() } else { crate::editor::property::inspector::tabs(editor) };
@@ -366,53 +350,6 @@ fn tabs(editor: &mut Editor, ui: &mut Ui) {
             editor.right = *tab;
         }
     }
-}
-
-pub(crate) fn matches_query(q: &str, title: &str) -> bool {
-    q.is_empty() || title.to_lowercase().contains(&q.to_lowercase())
-}
-
-pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
-    if kind == "AppBar" { return crate::editor::property::app_bar::section_info(title); }
-    Some(match (kind, title) {
-        (_, "Padding") => "Sets the padding of this Widget.\nYou can set the (Left, Top, Right, Bottom) values\nindependently, or at the same time.",
-        (_, "Alignment") => "Where to position this widget within its parent.",
-        (_, "Page (Scaffold) Properties") => "Basic properties for the default scaffold of the page.",
-        (_, "Nav Bar Item Properties") => "Properties of the Nav Bar item for this page.",
-        (_, "Additional Flutter Properties") => crate::editor::property::page_panel::TIP_FLUTTER,
-        ("Text", "Text Properties") => "Appearance properties for this text.",
-        (_, "Value Key") => "A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.",
-        ("ListTile" | "SlidableListTile", "Slidable Properties") => "Toggle whether this ListTile is slidable and add slidable actions.",
-        ("ListTile" | "SlidableListTile", "Style Properties") => "Appearance properties for this ListTile.",
-        (_, "Carousel Properties") => "Appearance and behavior properties for this carousel.",
-        (_, "PageView Properties" | "Page View Properties") => "Appearance and behavior properties for this PageView.",
-        (_, "Expandable Properties") => "Appearance and behavior properties for this Expandable widget. This widget consists of a Header, Collapsed version, and Expanded version. You can edit each of these widgets as you please and toggle whether you are currently editing the collapsed or expanded section.",
-        ("CountController", "Container Properties") => "Appearance properties for the CountController container.",
-        ("CountController", _) if title.starts_with("Count") => "Appearance properties for this CountController.",
-        ("AudioPlayer", "Audio Player") => "Appearance properties for this Audio Player.",
-        ("DropDown", "DropDown Properties") => "Appearance properties for this Dropdown.",
-        ("DropDown", "DropDown Search") => "Search properties for this DropDown.",
-        ("DropDown", "DropDown Multi Select") => "Multi select properties for this DropDown.",
-        ("Container", "Container Properties") => "Appearance properties for this container.",
-        ("Card", "Card Properties") => "Layout properties for this card.",
-        ("ListView", "ListView Properties") => "Layout properties for this ListView.",
-        ("Column", "Column Properties") => "Layout properties for this column.",
-        ("Row", "Row Properties") => "Layout properties for this row.",
-        ("Flex", "Flex Properties") => "Layout properties for this flex widget.",
-        ("GridView", "GridView Properties") => "Layout properties for this grid view.",
-        ("StaggeredView", "StaggeredView Properties") => "Layout properties for this staggered view.",
-        ("SwipeableStack", "SwipeableStack Properties") => "Layout properties for this swipeable stack.",
-        ("Wrap", "Wrap Properties") => "Layout properties for this wrap.",
-        ("Image", "Image") => "Image source and layout properties for this image.",
-        ("CircleImage", "Image") => "Path and layout properties for this image.",
-        ("VideoPlayer", "Video Player") => "Video source and layout properties for this video player.",
-        ("Button", "Button Default Style") => "Style and dimension properties for this button.",
-        ("Form", _) if title.starts_with("Form") => "Validation properties for this form.",
-        ("SlidableActionWidget", _) => "Appearance properties for this Slidable Action Widget.",
-        ("Draggable", "Child When Dragging") => "A component to display in the position of the draggable widget when it is being dragged.",
-        ("Draggable", "Feedback") => "A component that appears and moves with the cursor while the item is being dragged. By default, this will show the same widget as the child.",
-        _ => return None,
-    })
 }
 
 pub(crate) fn title_info(ui: &mut Ui, row: egui::Rect, hovered: bool, title_width: f32, info: &str) {
@@ -456,7 +393,6 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
     (response, rect, galley.width())
 }
-pub(crate) const UNSET_RED: Color32 = Color32::from_rgb(0xCB, 0x4D, 0x3B);
 
 pub(crate) fn toggle_row(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
     let (row, label_response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
@@ -467,9 +403,6 @@ pub(crate) fn toggle_row(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Respo
     if label_response.clicked() { *on = !*on; response.mark_changed(); }
     response
 }
-
-pub(crate) const SECTION_TITLE: f32 = 13.0;
-pub(crate) const ROW_LABEL: f32 = 13.0;
 
 pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl FnOnce(&mut Ui)) {
     if let Some(name) = title.strip_prefix('\0') {
@@ -545,7 +478,6 @@ pub(crate) fn section_rule(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().hline((rect.left() - 12.0)..=(rect.right() + 12.0), rect.center().y, Stroke::new(1.0, SECTION_RULE));
 }
-pub(crate) const SECTION_RULE: Color32 = Color32::from_rgb(0x21, 0x25, 0x2A);
 
 pub(crate) fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.vertical(|ui| {
@@ -1259,21 +1191,6 @@ pub(crate) fn number_box<T: egui::emath::Numeric + std::str::FromStr + PartialEq
     changed
 }
 
-pub(crate) fn number_text(text: &str) -> String {
-    let mut out = String::new();
-    for c in text.chars() {
-        let ok = c.is_ascii_digit() || (c == '.' && !out.contains('.')) || (c == '-' && out.is_empty());
-        if !ok { break; }
-        out.push(c);
-    }
-    out
-}
-
-pub(crate) fn font_weight_label(weight: u16) -> String {
-    let name = match weight { 100 => "Thin", 200 => "Extra Light", 300 => "Light", 400 => "Normal", 500 => "Medium", 600 => "Semi Bold", 700 => "Bold", 800 => "Extra Bold", 900 => "Black", _ => "Normal" };
-    format!("{weight} - {name}")
-}
-
 pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
     let mut del = None;
     for (i, o) in opts.iter_mut().enumerate() {
@@ -1290,11 +1207,6 @@ pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
     if ui.small_button("+ Add option").clicked() {
         opts.push(format!("Option {}", opts.len() + 1));
     }
-}
-
-pub(crate) fn outer_padding(p: &WidgetProps) -> [f32; 4] {
-    let v: Vec<f32> = p.spec.get("outer_padding").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
-    if v.len() == 4 { [v[0], v[1], v[2], v[3]] } else { [0.0; 4] }
 }
 
 pub(crate) fn align_grid_keyed(ui: &mut Ui, key: &'static str, a: &mut Align9) {
@@ -1346,8 +1258,6 @@ fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -
     changed
 }
 
-pub(crate) use crate::widget::code::look_keys;
-
 pub(crate) fn corner_radius_editor(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>) {
     corner_radius_editor_bound(ui, salt, radius, None);
 }
@@ -1368,8 +1278,6 @@ pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Widge
         }
     }
 }
-
-pub(crate) use crate::widget::RADIUS_KEYS;
 
 pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>,
     mut bound: Option<(u64, &mut crate::core::bindings::Bindings, &[crate::core::bindings::Choice])>) {
@@ -2350,10 +2258,8 @@ pub mod form_kit;
 pub mod form_validation;
 pub mod icon_picker;
 pub mod inspector;
-pub mod inspector_export;
 pub mod layout_props;
 pub mod opacity;
 pub mod page_panel;
 pub mod page_tabs;
 pub mod text_panel;
-pub mod widget_specs;
