@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use fullapp_platform::native_window::{self, DEFAULT_INTERFACE_SCALE};
 
+pub(crate) static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!("build", ["build-studio"]);
+
 mod verified {
 #[cfg(target_os = "macos")]
     pub const SYNTHETIC_PASTE_INTERVAL: f64 = 0.3;

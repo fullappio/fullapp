@@ -1,3 +1,5 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::render::Runtime;
@@ -52,25 +54,29 @@ pub(crate) fn thumbnail(painter: &egui::Painter, area: Rect, p: &Project, time: 
 }
 
 pub fn new_project(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || new_project_now(app, ctx));
+}
+
+fn new_project_now(app: &mut FlowApp, ctx: &egui::Context) {
     let Some(d) = app.dialogs.new_project.as_mut() else { return };
     let mut create = false;
     let mut cancel = false;
     egui::Modal::new(egui::Id::new("newproj")).show(ctx, |ui| {
         ui.set_width(560.0);
-        ui.label(RichText::new("Create a new project").size(20.0).strong());
+        ui.label(RichText::new(t!("build-studio-create-a-new-project")).size(20.0).strong());
         ui.add_space(10.0);
-        ui.label("Project name");
+        ui.label(t!("build-studio-project-name"));
         ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY));
         ui.add_space(10.0);
-        ui.label("Start from");
+        ui.label(t!("build-studio-start-from"));
         ui.horizontal(|ui| {
             for (i, t) in PROJECT_TEMPLATES.iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(126.0, 96.0), Sense::click());
                 let on = d.template == i;
-                ui.painter().rect(r, CornerRadius::same(10), if on { Color32::from_rgb(0x26, 0x22, 0x4A) } else { PANEL2 }, Stroke::new(if on { 2.0 } else { 1.0 }, if on { ACCENT_HI } else { BORDER }), StrokeKind::Inside);
+                ui.painter().rect(r, CornerRadius::same(10), if on { hue(ui, Role::BuildStudioSelectedFill) } else { hue(ui, Role::SurfaceRaised) }, Stroke::new(if on { 2.0 } else { 1.0 }, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) }), StrokeKind::Inside);
                 let glyph = ["＋", "✈", "☑", "🛒"][i.min(3)];
-                ui.painter().text(r.center() - vec2(0.0, 12.0), Align2::CENTER_CENTER, glyph, FontId::proportional(24.0), TEXT);
-                ui.painter().text(r.center() + vec2(0.0, 24.0), Align2::CENTER_CENTER, *t, FontId::proportional(13.0), TEXT);
+                ui.painter().text(r.center() - vec2(0.0, 12.0), Align2::CENTER_CENTER, glyph, FontId::proportional(24.0), hue(ui, Role::Text));
+                ui.painter().text(r.center() + vec2(0.0, 24.0), Align2::CENTER_CENTER, *t, FontId::proportional(13.0), hue(ui, Role::Text));
                 if resp.clicked() {
                     d.template = i;
                 }
@@ -78,10 +84,10 @@ pub fn new_project(app: &mut FlowApp, ctx: &egui::Context) {
         });
         ui.add_space(14.0);
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(RichText::new("Create").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(90.0, 32.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new(t!("build-studio-create")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent)).min_size(vec2(90.0, 32.0))).clicked() {
                 create = true;
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(t!("cancel")).clicked() {
                 cancel = true;
             }
         });
@@ -116,45 +122,47 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
     let insert_mode = tab == 3 || ctx.data(|m| m.get_temp::<bool>(insert_id).unwrap_or(false));
     ctx.data_mut(|m| m.insert_temp(insert_id, insert_mode));
     let mut insert_kind = None;
-    let frame = egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(16));
+    let frame = egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).stroke(egui::Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(16));
     egui::Modal::new(egui::Id::new("template_gallery")).frame(frame).show(ctx, |ui| {
         ui.set_width((ctx.content_rect().width() - 260.0).clamp(560.0, 1000.0));
         ui.horizontal(|ui| {
-            let tabs: Vec<(usize, &str)> = if insert_mode { vec![(3, "Insert"), (0, "New Page"), (1, "New Component"), (2, "Flows")] } else { vec![(0, "New Page"), (1, "New Component"), (2, "Flows")] };
+            let tabs: Vec<(usize, String)> = if insert_mode { vec![(3, t!("build-studio-insert")), (0, t!("build-studio-new-page-2")), (1, t!("build-studio-new-component")), (2, t!("build-studio-flows"))] } else { vec![(0, t!("build-studio-new-page-2")), (1, t!("build-studio-new-component")), (2, t!("build-studio-flows"))] };
             for (i, label) in tabs {
-                let text = RichText::new(label).color(if tab == i { TEXT } else { MUTED }).font(egui::FontId::new(13.0, if tab == i { crate::render::bold_family() } else { egui::FontFamily::Proportional }));
+                let text = RichText::new(label.as_str()).color(if tab == i { hue(ui, Role::Text) } else { hue(ui, Role::TextMuted) }).font(egui::FontId::new(13.0, if tab == i { crate::render::bold_family() } else { egui::FontFamily::Proportional }));
                 if ui.add(egui::Button::new(text).selected(tab == i).frame(tab == i)).clicked() && tab != i { tab = i; chip = 0; query.clear(); }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("✕").size(16.0).color(TEXT)).frame(false)).clicked() { close = true; }
+                if ui.add(egui::Button::new(RichText::new("✕").size(16.0).color(hue(ui, Role::Text))).frame(false)).clicked() { close = true; }
             });
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             let hint = match tab {
-                0 => "Create new page or search for page template...",
-                1 => "Create new component or search for component template...",
-                3 => "Search for widget...",
-                _ => "Search for flows...",
+                0 => t!("build-studio-create-new-page-or-search"),
+                1 => t!("build-studio-create-new-component-or-search"),
+                3 => t!("build-studio-search-for-widget"),
+                _ => t!("build-studio-search-for-flows"),
             };
             let width = if tab < 2 { ui.available_width() - 360.0 } else { ui.available_width() };
             ui.add_sized([width, 36.0], egui::TextEdit::singleline(&mut query).hint_text(hint).vertical_align(egui::Align::Center));
             if tab < 2 {
-                let tip = if tab == 0 { "Generate a page with FlutterFlow Designer from a prompt" } else { "Generate a component with FlutterFlow Designer from a prompt" };
-                ui.add_enabled(false, egui::Button::new("Generate with Designer").corner_radius(8).min_size(vec2(186.0, 36.0))).on_disabled_hover_text(tip);
-                if ui.add(egui::Button::new(RichText::new("+  Create Blank").color(Color32::WHITE)).fill(ACCENT).corner_radius(8).min_size(vec2(146.0, 36.0))).clicked() { blank = true; }
+                let tip = if tab == 0 { t!("build-studio-generate-a-page-with-flutterflow") } else { t!("build-studio-generate-a-component-with-flutterflow") };
+                ui.add_enabled(false, egui::Button::new(t!("build-studio-generate-with-designer")).corner_radius(8).min_size(vec2(186.0, 36.0))).on_disabled_hover_text(tip);
+                if ui.add(egui::Button::new(RichText::new(t!("build-studio-create-blank")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent)).corner_radius(8).min_size(vec2(146.0, 36.0))).clicked() { blank = true; }
             }
         });
         ui.add_space(8.0);
         let sources = crate::marketplace::sources();
+        let flows = [t!("build-studio-all"), t!("build-studio-content"), t!("build-studio-e-commerce"), t!("build-studio-list"), t!("build-studio-auth"), t!("build-studio-settings")];
+        let flows: Vec<&str> = flows.iter().map(String::as_str).collect();
         let chips: &[&str] = match tab {
             0 | 1 => &sources,
-            _ => &["All", "Content", "E-Commerce", "List", "Auth", "Settings"],
+            _ => &flows,
         };
         if tab != 3 { ui.horizontal(|ui| {
             if tab == 0 {
-                if ui.selectable_label(!desktop, "📱").on_hover_text("Mobile").clicked() { desktop = false; }
-                if ui.selectable_label(desktop, "🖥").on_hover_text("Desktop").clicked() { desktop = true; }
+                if ui.selectable_label(!desktop, "📱").on_hover_text(t!("build-studio-mobile")).clicked() { desktop = false; }
+                if ui.selectable_label(desktop, "🖥").on_hover_text(t!("build-studio-desktop")).clicked() { desktop = true; }
                 ui.add_space(8.0);
             }
             for (i, name) in chips.iter().enumerate() {
@@ -170,7 +178,7 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
                 for category in PALETTE {
                     let kinds: Vec<Kind> = category.kinds.iter().copied().filter(|k| palette_label(*k).to_lowercase().contains(&q)).collect();
                     if kinds.is_empty() { continue; }
-                    ui.label(RichText::new(category.name.to_uppercase()).size(11.5).color(MUTED));
+                    ui.label(RichText::new(category.name.to_uppercase()).size(11.5).color(hue(ui, Role::TextMuted)));
                     ui.add_space(4.0);
                     let width = 92.0;
                     let columns = ((ui.available_width() + 8.0) / (width + 8.0)).floor().max(1.0) as usize;
@@ -179,9 +187,9 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
                             ui.spacing_mut().item_spacing.x = 8.0;
                             for kind in row {
                                 let (rect, response) = ui.allocate_exact_size(vec2(width, 84.0), egui::Sense::click());
-                                ui.painter().rect(rect, 6, if response.hovered() { PANEL2 } else { BG }, egui::Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), egui::StrokeKind::Inside);
-                                kind.icon().paint(ui.painter(), rect.center() - vec2(0.0, 10.0), 22.0, MUTED);
-                                ui.painter().text(egui::pos2(rect.center().x, rect.center().y + 18.0), egui::Align2::CENTER_CENTER, palette_label(*kind), egui::FontId::proportional(12.0), MUTED);
+                                ui.painter().rect(rect, 6, if response.hovered() { hue(ui, Role::SurfaceRaised) } else { hue(ui, Role::BgWindow) }, egui::Stroke::new(1.0, if response.hovered() { hue(ui, Role::Accent) } else { hue(ui, Role::Line) }), egui::StrokeKind::Inside);
+                                kind.icon().paint(ui.painter(), rect.center() - vec2(0.0, 10.0), 22.0, hue(ui, Role::TextMuted));
+                                ui.painter().text(egui::pos2(rect.center().x, rect.center().y + 18.0), egui::Align2::CENTER_CENTER, palette_label(*kind), egui::FontId::proportional(12.0), hue(ui, Role::TextMuted));
                                 if response.clicked() { insert_kind = Some(*kind); }
                             }
                         });
@@ -198,8 +206,8 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
             if items.is_empty() {
                 ui.add_space(24.0);
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new(if tab == 0 { "No page templates here yet." } else { "No component templates here yet." }).color(TEXT));
-                    ui.label(RichText::new("Import a project you exported from FlutterFlow (Download Project YAMLs) from the Templates page of the home screen, or save your own pages and components as templates.").color(MUTED).size(12.5));
+                    ui.label(RichText::new(if tab == 0 { t!("build-studio-no-page-templates-here-yet") } else { t!("build-studio-no-component-templates-here-yet") }).color(hue(ui, Role::Text)));
+                    ui.label(RichText::new(t!("build-studio-import-a-project-you-exported")).color(hue(ui, Role::TextMuted)).size(12.5));
                 });
                 return;
             }
@@ -210,9 +218,9 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
                     ui.spacing_mut().item_spacing.x = 12.0;
                     for item in row {
                         let (rect, response) = ui.allocate_exact_size(vec2(width, width * 1.45), egui::Sense::click());
-                        ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { BG }, egui::Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), egui::StrokeKind::Inside);
-                        ui.painter().text(rect.left_top() + vec2(10.0, 10.0), egui::Align2::LEFT_TOP, &item.name, egui::FontId::new(15.0, crate::render::bold_family()), TEXT);
-                        ui.painter().text(rect.left_top() + vec2(10.0, 30.0), egui::Align2::LEFT_TOP, &item.group, egui::FontId::proportional(11.5), MUTED);
+                        ui.painter().rect(rect, 8, if response.hovered() { hue(ui, Role::SurfaceRaised) } else { hue(ui, Role::BgWindow) }, egui::Stroke::new(1.0, if response.hovered() { hue(ui, Role::Accent) } else { hue(ui, Role::Line) }), egui::StrokeKind::Inside);
+                        ui.painter().text(rect.left_top() + vec2(10.0, 10.0), egui::Align2::LEFT_TOP, &item.name, egui::FontId::new(15.0, crate::render::bold_family()), hue(ui, Role::Text));
+                        ui.painter().text(rect.left_top() + vec2(10.0, 30.0), egui::Align2::LEFT_TOP, &item.group, egui::FontId::proportional(11.5), hue(ui, Role::TextMuted));
                         let preview = egui::Rect::from_min_max(rect.min + vec2(10.0, 50.0), rect.max - vec2(10.0, 10.0));
                         crate::marketplace::draw_preview(ui.painter(), preview, item, &editor.project.theme, editor.time);
                         let response = response.on_hover_text(&item.description);
@@ -248,6 +256,10 @@ fn template_gallery(editor: &mut Editor, ctx: &egui::Context) {
 }
 
 pub fn new_page(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || new_page_now(story, editor, ctx));
+}
+
+fn new_page_now(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
     if editor.new_page.as_ref().is_some_and(|d| d.templates) {
         template_gallery(editor, ctx);
         return;
@@ -256,26 +268,26 @@ pub fn new_page(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
     let mut create = false;
     let mut cancel = false;
     let comp = d.component;
-    let frame = egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(16));
+    let frame = egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).stroke(egui::Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(16));
     egui::Modal::new(egui::Id::new("newpage")).frame(frame).show(ctx, |ui| {
         ui.set_width(506.0);
         ui.spacing_mut().item_spacing.y = 10.0;
-        ui.label(RichText::new(if comp { "New Component" } else { "New Page" }).font(egui::FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+        ui.label(RichText::new(if comp { t!("build-studio-new-component") } else { t!("build-studio-new-page-2") }).font(egui::FontId::new(13.5, crate::render::bold_family())).color(hue(ui, Role::Text)));
         let r = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut d.name).id(egui::Id::new("new_document_name"))
-            .hint_text(if comp { "Component Name (required)" } else { "Page Name (required)" }).vertical_align(egui::Align::Center));
+            .hint_text(if comp { t!("build-studio-component-name-required") } else { t!("build-studio-page-name-required") }).vertical_align(egui::Align::Center));
         if ui.memory(|m| m.focused().is_none()) { r.request_focus(); }
         ui.add_sized([ui.available_width(), 52.0], egui::TextEdit::multiline(&mut d.description).desired_rows(2)
-            .hint_text(if comp { "Component Description (optional)" } else { "Page Description (optional)" }));
+            .hint_text(if comp { t!("build-studio-component-description-optional") } else { t!("build-studio-page-description-optional") }));
         let valid = !d.name.trim().is_empty();
         if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && valid {
             create = true;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let label = if comp { "Create Component" } else { "Create Page" };
-            if ui.add_enabled(valid, egui::Button::new(RichText::new(label).color(Color32::WHITE).strong()).fill(ACCENT).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked() {
+            let label = if comp { t!("build-studio-create-component") } else { t!("build-studio-create-page") };
+            if ui.add_enabled(valid, egui::Button::new(RichText::new(label).color(hue(ui, Role::AccentText)).strong()).fill(hue(ui, Role::Accent)).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked() {
                 create = true;
             }
-            if ui.add(egui::Button::new(RichText::new("Cancel").strong()).fill(Color32::TRANSPARENT).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new(t!("cancel")).strong()).fill(Color32::TRANSPARENT).stroke(egui::Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked() {
                 cancel = true;
             }
         });
@@ -330,17 +342,21 @@ pub fn new_page(story: &mut StoryUi, editor: &mut Editor, ctx: &egui::Context) {
 }
 
 pub fn rename_project(dialogs: &mut Dialogs, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || rename_project_now(dialogs, editor, ctx));
+}
+
+fn rename_project_now(dialogs: &mut Dialogs, editor: &mut Editor, ctx: &egui::Context) {
     let Some(name) = dialogs.rename_project.as_mut() else { return };
     let mut done = None;
     egui::Modal::new(egui::Id::new("rename")).show(ctx, |ui| {
         ui.set_width(360.0);
-        ui.label(RichText::new("Rename project").size(18.0).strong());
+        ui.label(RichText::new(t!("build-studio-rename-project-2")).size(18.0).strong());
         ui.text_edit_singleline(name);
         ui.horizontal(|ui| {
-            if ui.button("Save").clicked() {
+            if ui.button(t!("save")).clicked() {
                 done = Some(true);
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(t!("cancel")).clicked() {
                 done = Some(false);
             }
         });
@@ -355,12 +371,16 @@ pub fn rename_project(dialogs: &mut Dialogs, editor: &mut Editor, ctx: &egui::Co
 }
 
 pub fn logs(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || logs_now(local, dialogs, ctx));
+}
+
+fn logs_now(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
     if !dialogs.logs {
         return;
     }
     let mut open = true;
-    egui::Window::new("Logs").open(&mut open).default_pos([380.0, 480.0]).default_size(vec2(720.0, 340.0)).resizable(true).show(ctx, |ui| {
-        ui.add(egui::TextEdit::singleline(&mut local.log_filter).hint_text("Filter logs…").desired_width(f32::INFINITY));
+    egui::Window::new(t!("build-studio-logs")).id(egui::Id::new("Logs")).open(&mut open).default_pos([380.0, 480.0]).default_size(vec2(720.0, 340.0)).resizable(true).show(ctx, |ui| {
+        ui.add(egui::TextEdit::singleline(&mut local.log_filter).hint_text(t!("build-studio-filter-logs")).desired_width(f32::INFINITY));
         let q = local.log_filter.to_lowercase();
         let lines: Vec<String> = local.sessions.iter()
             .flat_map(|s| s.log.lock().map(|l| l.clone()).unwrap_or_default())
@@ -369,7 +389,7 @@ pub fn logs(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
         ui.separator();
         egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
             if lines.is_empty() {
-                ui.label(RichText::new("No local run logs yet. Start a run in Test Mode or Local Run.").color(MUTED));
+                ui.label(RichText::new(t!("build-studio-no-local-run-logs-yet")).color(hue(ui, Role::TextMuted)));
             } else {
                 for line in lines { ui.monospace(line); }
             }
@@ -378,30 +398,33 @@ pub fn logs(local: &mut LocalRun, dialogs: &mut Dialogs, ctx: &egui::Context) {
     dialogs.logs = open;
 }
 pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || code_rewrites_now(app, ctx));
+}
+
+fn code_rewrites_now(app: &mut FlowApp, ctx: &egui::Context) {
     if app.dialogs.code_rewrites.is_empty() || app.view != View::Editor {
         return;
     }
     let (mut keep, mut undo) = (false, false);
     egui::Modal::new(egui::Id::new("code-rewrites")).show(ctx, |ui| {
         ui.set_width(620.0);
-        ui.label(RichText::new("Custom code updated to the standard names").size(18.0).strong());
+        ui.label(RichText::new(t!("build-studio-custom-code-updated-to-the")).size(18.0).strong());
         ui.add_space(6.0);
         let n = app.dialogs.code_rewrites.len();
-        ui.label(format!("{n} custom code file{} used FlutterFlow's names. {} now standard Flutter: AppState.instance, context.appColors, context.appTextStyles, AppLocalizations, /core/ imports. Strings and comments are unchanged. A call that couldn't be rewritten for certain is listed in the diagnostics with what to write.",
-            if n == 1 { "" } else { "s" }, if n == 1 { "It is" } else { "They are" }));
+        ui.label(t!("build-studio-code-rewritten", count = n));
         ui.add_space(8.0);
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
             for r in &app.dialogs.code_rewrites {
                 ui.label(RichText::new(format!("{} ({})", r.name, r.category)).strong());
                 for change in &r.changes {
-                    ui.label(RichText::new(format!("    {change}")).monospace().color(MUTED));
+                    ui.label(RichText::new(format!("    {change}")).monospace().color(hue(ui, Role::TextMuted)));
                 }
             }
         });
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            if ui.button("Keep the new names").clicked() { keep = true; }
-            if app.dialogs.code_rewrite_undo && ui.button("Undo (restore the old code)").on_hover_text("Puts the custom code back as it was. Edit › Undo does the same.").clicked() { undo = true; }
+            if ui.button(t!("build-studio-keep-the-new-names")).clicked() { keep = true; }
+            if app.dialogs.code_rewrite_undo && ui.button(t!("build-studio-undo-restore-the-old-code")).on_hover_text(t!("build-studio-puts-the-custom-code-back")).clicked() { undo = true; }
         });
     });
     if undo { app.do_undo(); }
@@ -412,23 +435,23 @@ const KEYWORDS: &[&str] = &[
     "import", "class", "extends", "return", "final", "const", "late", "static", "void", "async", "await", "if", "else", "true", "false", "null", "super", "this", "new", "get", "set", "abstract", "override", "Future", "Widget", "State", "BuildContext", "String", "int", "double", "bool",
 ];
 
-fn highlight(text: &str) -> egui::text::LayoutJob {
-    syntax_highlight(text, true)
+fn highlight(text: &str, dark: bool) -> egui::text::LayoutJob {
+    syntax_highlight(text, true, dark)
 }
 
 pub(crate) fn highlight_editable(text: &str) -> egui::text::LayoutJob {
-    syntax_highlight(text, false)
+    syntax_highlight(text, false, true)
 }
 
-fn syntax_highlight(text: &str, line_numbers: bool) -> egui::text::LayoutJob {
+fn syntax_highlight(text: &str, line_numbers: bool, dark: bool) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
     let font = FontId::monospace(12.5);
-    let plain = Color32::from_rgb(0xD4, 0xD6, 0xDC);
-    let kw = Color32::from_rgb(0xC6, 0x92, 0xF5);
-    let string = Color32::from_rgb(0x9C, 0xD6, 0x8A);
-    let num = Color32::from_rgb(0xF2, 0xB8, 0x6B);
-    let comment = Color32::from_rgb(0x6B, 0x70, 0x78);
-    let ty = Color32::from_rgb(0x6C, 0xC6, 0xF0);
+    let plain = hue(&dark, Role::BuildStudioCodePlain);
+    let kw = hue(&dark, Role::BuildStudioCodeKeyword);
+    let string = hue(&dark, Role::BuildStudioCodeString);
+    let num = hue(&dark, Role::BuildStudioCodeNumber);
+    let comment = hue(&dark, Role::BuildStudioCodeComment);
+    let ty = hue(&dark, Role::BuildStudioCodeType);
     for (ln, line) in text.split_inclusive('\n').enumerate() {
         if line_numbers { job.append(&format!("{:>4}  ", ln + 1), 0.0, egui::TextFormat::simple(font.clone(), comment)); }
         if line.trim_start().starts_with("//") {
@@ -483,6 +506,10 @@ fn syntax_highlight(text: &str, line_numbers: bool) -> egui::text::LayoutJob {
 }
 
 pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || code_view_now(app, ctx));
+}
+
+fn code_view_now(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.dialogs.code_open {
         return;
     }
@@ -490,20 +517,20 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
     let mut close = false;
     let mut download = false;
     let screen = ctx.content_rect();
-    egui::Modal::new(egui::Id::new("code")).frame(egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("code")).frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(14))).show(ctx, |ui| {
         ui.set_width((screen.width() - 160.0).min(1200.0));
         ui.set_height((screen.height() - 140.0).min(800.0));
         ui.horizontal(|ui| {
-            ui.label(RichText::new("</>  Code").size(18.0).strong());
-            ui.label(RichText::new("Flutter source generated from your project").color(MUTED));
+            ui.label(RichText::new(t!("build-studio-code")).size(18.0).strong());
+            ui.label(RichText::new(t!("build-studio-flutter-source-generated-from-your")).color(hue(ui, Role::TextMuted)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button("✕").clicked() {
                     close = true;
                 }
-                if ui.add(egui::Button::new(RichText::new("⬇ Download Code").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("build-studio-download-code-3")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
                     download = true;
                 }
-                if ui.button("Copy file").clicked() {
+                if ui.button(t!("build-studio-copy-file")).clicked() {
                     if let Some(f) = files.get(app.dialogs.code_file) {
                         ui.ctx().copy_text(f.text.clone());
                     }
@@ -525,9 +552,9 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
             ui.separator();
             ui.vertical(|ui| {
                 if let Some(f) = files.get(app.dialogs.code_file.min(files.len().saturating_sub(1))) {
-                    egui::Frame::new().fill(Color32::from_rgb(0x12, 0x13, 0x16)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+                    egui::Frame::new().fill(hue(ui, Role::BuildStudioWell)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                         egui::ScrollArea::both().id_salt("codetext").auto_shrink([false, false]).show(ui, |ui| {
-                            ui.add(egui::Label::new(highlight(&f.text)).extend());
+                            ui.add(egui::Label::new(highlight(&f.text, ui.visuals().dark_mode)).extend());
                         });
                     });
                 }
@@ -558,81 +585,87 @@ enum Cmd {
     Dashboard,
     Download,
     LocalRun,
+    Preferences,
 }
 
 pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || command_palette_now(app, ctx));
+}
+
+fn command_palette_now(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.dialogs.command_open {
         return;
     }
     let mut items: Vec<(String, Cmd)> = vec![
-        ("</>  View Code".into(), Cmd::Code),
-        ("App Settings: AI Skills".into(), Cmd::Tab(LeftTab::Settings)),
-        ("App Settings: App Details".into(), Cmd::Tab(LeftTab::Settings)),
-        ("App Settings: Gemini".into(), Cmd::Tab(LeftTab::Settings)),
-        (if app.dashboard.light { "☾  Dark Mode".into() } else { "☀  Light Mode".into() }, Cmd::BuilderTheme),
-        ("Tabs: Custom Code".into(), Cmd::Tab(LeftTab::CustomCode)),
-        ("Tabs: Theme Settings".into(), Cmd::Tab(LeftTab::Theme)),
-        ("Theme Settings: Design Tokens".into(), Cmd::Tab(LeftTab::Theme)),
-        ("+  Add: Component".into(), Cmd::NewPage),
-        ("+  Add: Component from Figma".into(), Cmd::NewPage),
-        ("+  Add: Component with Designer".into(), Cmd::NewPage),
-        ("+  Add: Custom Action".into(), Cmd::Tab(LeftTab::CustomCode)),
-        ("+  Add: Custom Code File".into(), Cmd::Tab(LeftTab::CustomCode)),
-        ("+  Add: Custom Function".into(), Cmd::Tab(LeftTab::CustomCode)),
+        (t!("build-studio-view-code-3").into(), Cmd::Code),
+        (t!("build-studio-app-settings-ai-skills").into(), Cmd::Tab(LeftTab::Settings)),
+        (t!("build-studio-app-settings-app-details").into(), Cmd::Tab(LeftTab::Settings)),
+        (t!("build-studio-app-settings-gemini").into(), Cmd::Tab(LeftTab::Settings)),
+        (if app.dashboard.light { t!("build-studio-dark-mode").into() } else { t!("build-studio-light-mode").into() }, Cmd::BuilderTheme),
+        (t!("build-studio-tabs-custom-code").into(), Cmd::Tab(LeftTab::CustomCode)),
+        (t!("build-studio-tabs-theme-settings").into(), Cmd::Tab(LeftTab::Theme)),
+        (t!("build-studio-theme-settings-design-tokens").into(), Cmd::Tab(LeftTab::Theme)),
+        (t!("build-studio-add-component").into(), Cmd::NewPage),
+        (t!("build-studio-add-component-from-figma").into(), Cmd::NewPage),
+        (t!("build-studio-add-component-with-designer").into(), Cmd::NewPage),
+        (t!("build-studio-add-custom-action").into(), Cmd::Tab(LeftTab::CustomCode)),
+        (t!("build-studio-add-custom-code-file").into(), Cmd::Tab(LeftTab::CustomCode)),
+        (t!("build-studio-add-custom-function").into(), Cmd::Tab(LeftTab::CustomCode)),
     ];
     let q = app.dialogs.command_query.to_lowercase();
     if !q.is_empty() {
         for p in &app.project.pages {
-            items.push((format!("▤  Go to page  {}", p.name), Cmd::Page(p.id)));
+            items.push((t!("build-studio-go-to-page", name = p.name.as_str()), Cmd::Page(p.id)));
         }
         for c in &app.project.components {
-            items.push((format!("Edit component  {}", c.name), Cmd::Comp(c.id)));
+            items.push((t!("build-studio-edit-component", name = c.name.as_str()), Cmd::Comp(c.id)));
         }
         let mut seen = std::collections::HashSet::new();
         for cat in PALETTE {
             for k in cat.kinds {
                 if seen.insert(*k) {
-                    items.push((format!("Add {}", k.label()), Cmd::Add(*k)));
+                    items.push((t!("build-studio-add-widget", name = k.label()), Cmd::Add(*k)));
                 }
             }
         }
         for (t, name) in [
-            (LeftTab::Theme, "Theme Settings"),
-            (LeftTab::AppState, "App State"),
-            (LeftTab::DataTypes, "Data Schema"),
-            (LeftTab::Firestore, "Firestore Collections"),
-            (LeftTab::CloudFunctions, "Cloud Functions"),
-            (LeftTab::CustomCode, "Custom Code"),
-            (LeftTab::ApiCalls, "API Calls"),
-            (LeftTab::AppEvents, "App Events"),
-            (LeftTab::AiAgents, "AI Agents"),
-            (LeftTab::TestPilot, "Test Pilot"),
-            (LeftTab::Storyboard, "Storyboard"),
-            (LeftTab::TestMode, "Test Mode"),
-            (LeftTab::Settings, "Settings and Integrations"),
-            (LeftTab::Palette, "Widget Palette"),
-            (LeftTab::Pages, "Widget Tree"),
+            (LeftTab::Theme, "build-studio-tab-theme-settings"),
+            (LeftTab::AppState, "build-studio-tab-app-state"),
+            (LeftTab::DataTypes, "build-studio-tab-data-schema"),
+            (LeftTab::Firestore, "build-studio-tab-firestore-collections"),
+            (LeftTab::CloudFunctions, "build-studio-tab-cloud-functions"),
+            (LeftTab::CustomCode, "build-studio-tab-custom-code"),
+            (LeftTab::ApiCalls, "build-studio-tab-api-calls"),
+            (LeftTab::AppEvents, "build-studio-tab-app-events"),
+            (LeftTab::AiAgents, "build-studio-tab-ai-agents"),
+            (LeftTab::TestPilot, "build-studio-tab-test-pilot"),
+            (LeftTab::Storyboard, "build-studio-tab-storyboard"),
+            (LeftTab::TestMode, "build-studio-tab-test-mode-tab"),
+            (LeftTab::Settings, "build-studio-tab-settings-and-integrations"),
+            (LeftTab::Palette, "build-studio-tab-widget-palette"),
+            (LeftTab::Pages, "build-studio-tab-widget-tree"),
         ] {
-            items.push((format!("☰  Open {name}"), Cmd::Tab(t)));
+            items.push((t!("build-studio-open-tab", name = fullapp_i18n::tr(&crate::LOCALE, name)), Cmd::Tab(t)));
         }
-        items.push(("▶  Preview the app".into(), Cmd::Preview));
-        items.push(("⚡  Local Run (Flutter on your devices)".into(), Cmd::LocalRun));
-        items.push(("</>  View code".into(), Cmd::Code));
-        items.push(("⬇  Download code".into(), Cmd::Download));
-        items.push(("+  New page".into(), Cmd::NewPage));
-        items.push(("View All Pages".into(), Cmd::ViewAllPages));
-        items.push(("↶  Undo".into(), Cmd::Undo));
-        items.push(("↷  Redo".into(), Cmd::Redo));
-        items.push(("☾  Toggle dark canvas".into(), Cmd::Dark));
-        items.push((if app.dashboard.light { "☾  Dark Mode".into() } else { "☀  Light Mode".into() }, Cmd::BuilderTheme));
-        items.push(("⌂  Back to dashboard".into(), Cmd::Dashboard));
+        items.push((t!("build-studio-preview-the-app").into(), Cmd::Preview));
+        items.push((t!("build-studio-local-run-flutter-on-your").into(), Cmd::LocalRun));
+        items.push((t!("build-studio-view-code-2").into(), Cmd::Code));
+        items.push((t!("build-studio-download-code-4").into(), Cmd::Download));
+        items.push((t!("build-studio-new-page").into(), Cmd::NewPage));
+        items.push((t!("build-studio-view-all-pages").into(), Cmd::ViewAllPages));
+        items.push((t!("build-studio-undo").into(), Cmd::Undo));
+        items.push((t!("build-studio-redo-2").into(), Cmd::Redo));
+        items.push((t!("build-studio-toggle-dark-canvas").into(), Cmd::Dark));
+        items.push((if app.dashboard.light { t!("build-studio-dark-mode").into() } else { t!("build-studio-light-mode").into() }, Cmd::BuilderTheme));
+        items.push((t!("build-studio-back-to-dashboard-2").into(), Cmd::Dashboard));
+        items.push((t!("build-studio-preferences"), Cmd::Preferences));
     }
     let filtered: Vec<usize> = items.iter().enumerate().filter(|(_, (t, _))| q.is_empty() || t.to_lowercase().contains(&q)).map(|(i, _)| i).take(15).collect();
     let mut chosen: Option<usize> = None;
     let mut close = false;
-    egui::Modal::new(egui::Id::new("cmd")).frame(egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("cmd")).frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
         ui.set_width(520.0);
-        let r = ui.add(egui::TextEdit::singleline(&mut app.dialogs.command_query).hint_text("Search or run a command…").desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
+        let r = ui.add(egui::TextEdit::singleline(&mut app.dialogs.command_query).hint_text(t!("build-studio-search-or-run-a-command-2")).desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
         r.request_focus();
         if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             chosen = filtered.first().copied();
@@ -641,8 +674,8 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
         for i in &filtered {
             let (label, command) = &items[*i];
             let text = match command {
-                Cmd::Add(kind) => egui::WidgetText::from(kind.icon().text(label, 13.0, TEXT)),
-                Cmd::Comp(_) => egui::WidgetText::from(crate::render::widget_icons::COMPONENT.text(label, 13.0, TEXT)),
+                Cmd::Add(kind) => egui::WidgetText::from(kind.icon().text(label, 13.0, hue(ui, Role::Text))),
+                Cmd::Comp(_) => egui::WidgetText::from(crate::render::widget_icons::COMPONENT.text(label, 13.0, hue(ui, Role::Text))),
                 _ => egui::WidgetText::from(label.as_str()),
             };
             if ui.selectable_label(false, text).clicked() {
@@ -650,10 +683,10 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
             }
         }
         if filtered.is_empty() {
-            ui.label(RichText::new("No matches").color(MUTED));
+            ui.label(RichText::new(t!("build-studio-no-matches")).color(hue(ui, Role::TextMuted)));
         }
         ui.add_space(4.0);
-        ui.label(RichText::new("TAB  or  ↑↓  to navigate     ENTER  to select     ESC  to close").size(11.0).color(MUTED));
+        ui.label(RichText::new(t!("build-studio-tab-or-to-navigate-enter")).size(11.0).color(hue(ui, Role::TextMuted)));
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             close = true;
         }
@@ -681,6 +714,7 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
             Cmd::Redo => app.do_redo(),
             Cmd::Dark => app.canvas.dark = !app.canvas.dark,
             Cmd::BuilderTheme => app.dashboard.light = !app.dashboard.light,
+            Cmd::Preferences => app.open_preferences = true,
             Cmd::Dashboard => {
                 app.save();
                 app.reload_projects();
@@ -694,6 +728,34 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
 
 pub fn _unused(_: &mut Ui) {}
 
+
+pub fn download_warning(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || download_warning_now(app, ctx));
+}
+
+fn download_warning_now(app: &mut FlowApp, ctx: &egui::Context) {
+    let Some(errors) = app.dialogs.download_warning else { return };
+    let mut answer = None;
+    egui::Modal::new(egui::Id::new("download-code-warning")).show(ctx, |ui| {
+        ui.set_width(400.0);
+        ui.label(egui::RichText::new(t!("build-studio-download-code-question")).strong().size(15.0).color(hue(ui, Role::Text)));
+        ui.add_space(8.0);
+        ui.add(egui::Label::new(egui::RichText::new(t!("build-studio-download-errors", count = errors)).color(hue(ui, Role::TextMuted)).size(13.0)).wrap());
+        ui.add_space(14.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(egui::Button::new(egui::RichText::new(t!("build-studio-download-anyway")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() { answer = Some(true); }
+            if ui.button(t!("cancel")).clicked() { answer = Some(false); }
+        });
+    });
+    if ui_escape(ctx) { answer = Some(false); }
+    if let Some(go) = answer {
+        app.dialogs.download_warning = None;
+        if go { app.download_code_now(); }
+    }
+}
+
+fn ui_escape(ctx: &egui::Context) -> bool { ctx.input(|i| i.key_pressed(egui::Key::Escape)) }
+
 #[cfg(test)]
 mod syntax_tests {
     #[test]
@@ -705,26 +767,3 @@ mod syntax_tests {
         }
     }
 }
-
-pub fn download_warning(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(errors) = app.dialogs.download_warning else { return };
-    let mut answer = None;
-    egui::Modal::new(egui::Id::new("download-code-warning")).show(ctx, |ui| {
-        ui.set_width(400.0);
-        ui.label(egui::RichText::new("Download code?").strong().size(15.0).color(TEXT));
-        ui.add_space(8.0);
-        ui.add(egui::Label::new(egui::RichText::new(format!("Your project has {errors} errors. The download may fail or contain code that does not build.")).color(MUTED).size(13.0)).wrap());
-        ui.add_space(14.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(egui::RichText::new("Download anyway").color(egui::Color32::WHITE)).fill(ACCENT)).clicked() { answer = Some(true); }
-            if ui.button("Cancel").clicked() { answer = Some(false); }
-        });
-    });
-    if ui_escape(ctx) { answer = Some(false); }
-    if let Some(go) = answer {
-        app.dialogs.download_warning = None;
-        if go { app.download_code_now(); }
-    }
-}
-
-fn ui_escape(ctx: &egui::Context) -> bool { ctx.input(|i| i.key_pressed(egui::Key::Escape)) }

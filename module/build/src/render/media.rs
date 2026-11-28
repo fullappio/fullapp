@@ -1,3 +1,6 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
+const PLAY_ICON: &str = "play_arrow";
 pub use fullapp_build_core::render::media::*;
 use crate::{studio::*, core::model::*};
 use crate::core::project_setting as setting;
@@ -342,7 +345,7 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
                     let status = response.status();
                     set_http_status(&source, (!status.is_success()).then_some(status.as_u16()));
                     if !status.is_success() {
-                        return Err("Could not download image. Check the URL and try again.".into());
+                        return Err(t!("build-media-could-not-download-image-check").into());
                     }
                     fullapp_platform::http::read_limited(response, MAX_BYTES as usize).map_err(|error| error.to_string())
                 });
@@ -476,19 +479,19 @@ pub fn paint(
         painter.rect_filled(
             rect,
             egui::CornerRadius::same(radius.min(255.0) as u8),
-            PANEL2,
+            hue(painter.ctx(), Role::SurfaceRaised),
         );
         let text = if matches!(state, ImageState::Loading) {
-            "Loading image…"
+            t!("build-media-loading-image")
         } else {
-            "Image unavailable"
+            t!("build-media-image-unavailable")
         };
         painter.text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
             text,
             egui::FontId::proportional(12.0),
-            MUTED,
+            hue(painter.ctx(), Role::TextMuted),
         );
     }
     state
@@ -518,7 +521,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
     let mut team = ui.ctx().data_mut(|data| data.get_temp::<bool>(tab_id).unwrap_or(false));
     let mut filter = ui.ctx().data_mut(|data| data.get_temp::<usize>(filter_id).unwrap_or(0));
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Media Assets").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+        ui.label(RichText::new(t!("build-media-media-assets")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
         let mut scope = usize::from(team);
         crate::editor::canvas::workspace::segmented(ui, &mut scope, &["Project", "Team"]);
         team = scope == 1;
@@ -526,22 +529,22 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
     ui.ctx().data_mut(|data| data.insert_temp(tab_id, team));
     if team {
         ui.add_space(60.0);
-        ui.label(RichText::new("Images, videos and files shared across every project in your team.").color(MUTED));
+        ui.label(RichText::new(t!("build-media-images-videos-and-files-shared")).color(hue(ui, Role::TextMuted)));
         ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new("Team Media Assets").strong().size(15.0));
-            ui.label(RichText::new("You don't have any team media assets.").color(MUTED));
+            ui.label(RichText::new(t!("build-media-team-media-assets")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-media-you-don-t-have-any-2")).color(hue(ui, Role::TextMuted)));
             ui.add_space(6.0);
-            ui.label(RichText::new("Navigate to the Team Media Assets page underneath My Team in\nyour dashboard to add assets that you can use across any team\nprojects.").color(MUTED));
+            ui.label(RichText::new(t!("build-media-navigate-to-the-team-media")).color(hue(ui, Role::TextMuted)));
         });
         return;
     }
-    ui.label(RichText::new("Upload images, videos, audio and other files to use throughout your project.").color(MUTED));
+    ui.label(RichText::new(t!("build-media-upload-images-videos-audio-and")).color(hue(ui, Role::TextMuted)));
     ui.add_space(10.0);
     let has_media = !editor.project.assets.is_empty();
     ui.horizontal_wrapped(|ui| {
-        if has_media { ui.add(egui::TextEdit::singleline(&mut left_panel.media_query).hint_text("Search media assets...").desired_width(280.0)); }
-        for (index, label) in ["All", "Images", "Videos", "Audio", "Other"].iter().enumerate().filter(|_| has_media) {
+        if has_media { ui.add(egui::TextEdit::singleline(&mut left_panel.media_query).hint_text(t!("build-media-search-media-assets")).desired_width(280.0)); }
+        for (index, label) in [t!("build-media-filter-all"), t!("build-media-filter-images"), t!("build-media-filter-videos"), t!("build-media-filter-audio"), t!("build-media-filter-other")].iter().enumerate().filter(|_| has_media) {
             let count = editor.project.assets.iter().filter(|source| match index {
                 1 => asset_kind(source) == AssetKind::Image,
                 2 => asset_kind(source) == AssetKind::Video,
@@ -552,7 +555,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
             ui.selectable_value(&mut filter, index, format!("{label} {count}"));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(RichText::new("⇪  Upload Media").color(egui::Color32::WHITE)).fill(ACCENT)).on_hover_text("Upload Media").clicked() {
+            if ui.add(egui::Button::new(RichText::new(t!("build-media-upload-media-2")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).on_hover_text(t!("build-media-upload-media")).clicked() {
                 if let Some(files) = crate::studio::file_dialog::FileDialog::new().pick_files() {
                     let directory = storage_dir(editor.path.as_deref());
                     let mut added = 0;
@@ -568,7 +571,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                         }
                     }
                     if added > 0 {
-                        editor.toast(format!("Imported {added} assets"));
+                        editor.toast(t!("build-media-imported-assets", count = added));
                     }
                 }
             }
@@ -578,8 +581,8 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
             }
             if selecting && !selected.is_empty() {
                 let can_remove = selected.iter().all(|source| references(&editor.project, source) == 0);
-                if ui.add_enabled(can_remove, egui::Button::new(format!("Delete selected ({})", selected.len())))
-                    .on_disabled_hover_text("Remove existing uses before deleting these assets.").clicked() {
+                if ui.add_enabled(can_remove, egui::Button::new(t!("build-media-delete-selected", count = selected.len())))
+                    .on_disabled_hover_text(t!("build-media-remove-existing-uses-before-deleting")).clicked() {
                     pending_delete = Some((true, selected.clone()));
                 }
             }
@@ -606,14 +609,14 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         if editor.project.assets.is_empty() {
             ui.add_space((ui.available_height() / 2.0 - 100.0).max(20.0));
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Project Media").strong().size(15.0));
-                ui.label(RichText::new("You don't have any media associated with this project.").color(MUTED));
+                ui.label(RichText::new(t!("build-media-project-media")).strong().size(15.0));
+                ui.label(RichText::new(t!("build-media-you-don-t-have-any")).color(hue(ui, Role::TextMuted)));
                 ui.add_space(6.0);
-                ui.label(RichText::new("Use the Upload Media button in the top right or Drag & Drop to add\nassets that you can use throughout your project.").color(MUTED));
+                ui.label(RichText::new(t!("build-media-use-the-upload-media-button")).color(hue(ui, Role::TextMuted)));
             });
         } else {
             ui.add_space(40.0);
-            ui.vertical_centered(|ui| { ui.label(RichText::new("No matching assets").size(18.0)); });
+            ui.vertical_centered(|ui| { ui.label(RichText::new(t!("build-media-no-matching-assets")).size(18.0)); });
         }
     }
     let columns = ((ui.available_width() + 16.0) / 234.0).floor().max(1.0) as usize;
@@ -626,8 +629,8 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         .show(ui, |ui| {
             for (index, source) in sources.iter().enumerate() {
                 egui::Frame::new()
-                    .fill(PANEL)
-                    .stroke(egui::Stroke::new(1.0, BORDER))
+                    .fill(hue(ui, Role::SurfacePanel))
+                    .stroke(egui::Stroke::new(1.0, hue(ui, Role::Line)))
                     .corner_radius(10)
                     .inner_margin(0)
                     .show(ui, |ui| {
@@ -635,7 +638,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                             ui.set_width(218.0);
                             let (rect, response) =
                                 ui.allocate_exact_size(vec2(218.0, thumbnail_height), egui::Sense::click());
-                            ui.painter().rect_filled(rect, 8, PANEL2);
+                            ui.painter().rect_filled(rect, 8, hue(ui, Role::SurfaceRaised));
                             let is_image = asset_kind(source) == AssetKind::Image;
                             let state = if is_image {
                                 paint(ui.painter(), source, rect, ImageFit::Contain, 6.0)
@@ -650,10 +653,10 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                                         Rect::from_min_max(pos2((1.0 - w) / 2.0, 0.0), pos2((1.0 + w) / 2.0, 1.0))
                                     };
                                     ui.painter().with_clip_rect(rect).image(poster.texture.id(), rect, uv, egui::Color32::WHITE);
-                                    ui.painter().circle_filled(rect.center(), 18.0, egui::Color32::from_black_alpha(150));
-                                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph("play_arrow"), crate::render::nav_icons::font(22.0), egui::Color32::WHITE);
+                                    ui.painter().circle_filled(rect.center(), 18.0, hue(ui, Role::BuildMediaVeil));
+                                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(PLAY_ICON), crate::render::nav_icons::font(22.0), hue(ui, Role::AccentText));
                                 } else {
-                                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Video", egui::FontId::proportional(20.0), MUTED);
+                                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, t!("build-media-video"), egui::FontId::proportional(20.0), hue(ui, Role::TextMuted));
                                 }
                                 ImageState::Loading
                             } else {
@@ -662,7 +665,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                                     AssetKind::Audio => "Audio",
                                     _ => "File",
                                 };
-                                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(20.0), MUTED);
+                                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(20.0), hue(ui, Role::TextMuted));
                                 ImageState::Loading
                             };
                             if response.double_clicked() && is_image && !selecting {
@@ -687,35 +690,33 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                                 ImageState::Ready(_, size) => {
                                     ui.label(
                                         RichText::new(format!("{} × {} px", size[0], size[1]))
-                                            .color(MUTED)
+                                            .color(hue(ui, Role::TextMuted))
                                             .size(11.0),
                                     );
                                 }
                                 ImageState::Error(e) => {
-                                    ui.label(RichText::new("Unable to load").color(RED).size(11.0))
+                                    ui.label(RichText::new(t!("build-media-unable-to-load")).color(hue(ui, Role::BuildStudioRed)).size(11.0))
                                         .on_hover_text(e);
-                                    if ui.small_button("Retry").clicked() {
+                                    if ui.small_button(t!("retry")).clicked() {
                                         forget(ui.ctx(), source);
                                     }
                                 }
                                 _ if is_image => {
-                                    ui.label(RichText::new("Loading…").color(MUTED).size(11.0));
+                                    ui.label(RichText::new(t!("build-media-loading")).color(hue(ui, Role::TextMuted)).size(11.0));
                                 }
                                 _ => {
-                                    let size = std::fs::metadata(source).map(|metadata| format!("{} KB", metadata.len().div_ceil(1024))).unwrap_or_else(|_| "File unavailable".into());
-                                    ui.label(RichText::new(size).color(MUTED).size(11.0));
+                                    let size = std::fs::metadata(source).map(|metadata| format!("{} KB", metadata.len().div_ceil(1024))).unwrap_or_else(|_| t!("build-media-file-unavailable").into());
+                                    ui.label(RichText::new(size).color(hue(ui, Role::TextMuted)).size(11.0));
                                 }
                             }
                             let used = references(&editor.project, source);
                             ui.horizontal(|ui| {
-                                if is_image && ui.small_button("Use image").clicked() {
+                                if is_image && ui.small_button(t!("build-media-use-image")).clicked() {
                                     use_source = Some(source.clone());
                                 }
                                 if ui
-                                    .add_enabled(used == 0, egui::Button::new("Remove").small())
-                                    .on_disabled_hover_text(format!(
-                                        "Used by {used} widgets. Replace their images first."
-                                    ))
+                                    .add_enabled(used == 0, egui::Button::new(t!("remove")).small())
+                                    .on_disabled_hover_text(t!("build-media-used-by-widgets", count = used))
                                     .clicked()
                                 {
                                     remove = Some(source.clone());
@@ -733,19 +734,19 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         pending_delete = Some((false, BTreeSet::from([source])));
     }
     if let Some((bulk, sources)) = &pending_delete {
-        let title = if *bulk { format!("Delete {} assets?", sources.len()) } else { "Delete asset?".into() };
+        let title = if *bulk { t!("build-media-delete-assets", count = sources.len()) } else { t!("build-media-delete-asset") };
         let mut open = true;
         let mut accepted = false;
         let mut cancelled = false;
         egui::Window::new(title).id(delete_id.with("window")).open(&mut open)
             .collapsible(false).resizable(false).default_width(360.0).show(ui.ctx(), |ui| {
-                ui.label(if *bulk { "The selected assets will be removed from this project.".into() }
+                ui.label(if *bulk { t!("build-media-the-selected-assets-will-be").into() }
                     else { format!("\"{}\" will be removed from this project.", name(sources.first().unwrap())) });
                 let can_remove = sources.iter().all(|source| references(&editor.project, source) == 0);
-                if !can_remove { ui.colored_label(YELLOW, "Remove existing uses before deleting these assets."); }
+                if !can_remove { ui.colored_label(hue(ui, Role::BuildStudioYellow), t!("build-media-remove-existing-uses-before-deleting")); }
                 ui.horizontal(|ui| {
-                    if ui.button("Cancel").clicked() { cancelled = true; }
-                    if ui.add_enabled(can_remove, egui::Button::new("Delete").fill(RED)).clicked() { accepted = true; }
+                    if ui.button(t!("cancel")).clicked() { cancelled = true; }
+                    if ui.add_enabled(can_remove, egui::Button::new(t!("delete")).fill(hue(ui, Role::BuildStudioRed))).clicked() { accepted = true; }
                 });
             });
         if accepted {

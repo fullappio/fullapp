@@ -944,7 +944,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     "Home-AI-Content" => crate::ai::home::Generation::Content,
                     _ => crate::ai::home::Generation::App,
                 };
-                app.home_ai.prompt = app.home_ai.kind.examples()[0].into();
+                app.home_ai.prompt = app.home_ai.kind.examples()[0].clone();
                 app.home_ai.setup = name == "Home-AI-Setup" || name == "Home-AI-Sound";
                 if name == "Home-AI-Sound" {
                     app.home_ai.settings.insert(setting::ai::CHIME.name().into(), "true".into());
@@ -954,7 +954,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                 if name.starts_with("Home-AI-Creating") || name == "Home-AI-Ready" || name == "Home-AI-Failed" {
                     app.home_ai.creation = Some(crate::ai::home::progress::Creation::new(
                         crate::ai::home::Generation::App, "My fitness app".into(),
-                        crate::ai::home::Generation::App.examples()[0].into(), vec![]));
+                        crate::ai::home::Generation::App.examples()[0].clone(), vec![]));
                     app.home_ai.creation.as_mut().unwrap().imported = name == "Home-AI-Ready" || name == "Home-AI-Creating-Live";
                     if name == "Home-AI-Creating-Stalled" {
                         *app.ai.activity.lock().unwrap() = Some(std::time::Instant::now() - std::time::Duration::from_secs(50));

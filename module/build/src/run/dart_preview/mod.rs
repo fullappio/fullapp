@@ -1,3 +1,7 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
+const PHONE_ICON: &str = "phone_iphone";
+const TIMER_ICON: &str = "timer";
 use crate::{studio::*, run::localrun::Sdk, core::model::Project, editor::preview::PreviewKind};
 use egui::{vec2, Color32, RichText};
 use crate::ai::builder::AiBuilder;
@@ -41,7 +45,7 @@ fn renderer_page_zoom(requested: f64) -> f64 {
 fn zoom_control(ui: &mut egui::Ui, zoom: &mut f64) -> bool {
     let before = *zoom;
     ui.horizontal_wrapped(|ui| {
-        ui.label("Zoom");
+        ui.label(t!("build-run-zoom"));
         ui.add(egui::DragValue::new(zoom)
             .speed(0.01).max_decimals(3).suffix("×"));
         if ui.button("100%").clicked() {
@@ -214,7 +218,7 @@ impl DartPreview {
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "Just now".into());
+            .unwrap_or_else(|| t!("build-run-just-now").into());
         self.versions.insert(0, RunVersion { at, url, share_url });
         self.versions.truncate(8);
     }
@@ -309,7 +313,7 @@ impl DartPreview {
                 PreviewServer::start(&web)
             } {
                 Err(error) => {
-                    self.error = Some(format!("Could not start preview: {error}"));
+                    self.error = Some(t!("build-run-could-not-start-preview", error = error.to_string()));
                     let _ = std::fs::remove_dir_all(web.parent().and_then(Path::parent).unwrap());
                 }
                 Ok(server) => {
@@ -391,6 +395,10 @@ impl Drop for DartPreview {
 }
 
 pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, preview: &mut PreviewState, test_mode: &mut TestMode, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui) {
+    crate::studio::look::zone(ui, |ui| test_mode_page_now(local, ai, canvas, preview, test_mode, dart_preview, editor, ui));
+}
+
+fn test_mode_page_now(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, preview: &mut PreviewState, test_mode: &mut TestMode, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui) {
     dart_preview.tick();
     if dart_preview.zoom == 0.0 { dart_preview.zoom = DEFAULT_PAGE_ZOOM; }
     if dart_preview.sdks.is_empty() {
@@ -419,12 +427,12 @@ pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut Can
     let mut start = false;
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(RichText::new("New Session").color(Color32::WHITE).size(13.0)).fill(ACCENT)
+            if ui.add(egui::Button::new(RichText::new(t!("build-run-new-session")).color(hue(ui, Role::AccentText)).size(13.0)).fill(hue(ui, Role::Accent))
                 .corner_radius(7).min_size(vec2(118.0, 30.0))).clicked() {
                 start = true;
             }
             if (dart_preview.url.is_some() || dart_preview.building())
-                && ui.add(egui::Button::new(RichText::new("Resume session").size(12.5))
+                && ui.add(egui::Button::new(RichText::new(t!("build-run-resume-session")).size(12.5))
                     .corner_radius(7).min_size(vec2(126.0, 30.0))).clicked() {
                 preview.start_test(editor, canvas.dark);
             }
@@ -433,14 +441,14 @@ pub fn test_mode_page(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut Can
     let area = ui.available_rect_before_wrap();
     let cy = area.top() + (area.height() * 0.38).max(70.0);
     let font = |size: f32, bold: bool| egui::FontId::new(size, egui::FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into()));
-    ui.painter().text(egui::pos2(area.center().x, cy), egui::Align2::CENTER_CENTER, "No active session", font(15.0, true), TEXT);
+    ui.painter().text(egui::pos2(area.center().x, cy), egui::Align2::CENTER_CENTER, t!("build-run-no-active-session"), font(15.0, true), hue(ui, Role::Text));
     ui.painter().text(egui::pos2(area.center().x, cy + 25.0), egui::Align2::CENTER_CENTER,
-        "Click \"New Session\" to start a fresh test mode session", font(13.0, false), MUTED);
+        t!("build-run-click-new-session-to-start"), font(13.0, false), hue(ui, Role::TextMuted));
     if dart_preview.sdks.is_empty() {
         ui.add_space((cy - ui.cursor().min.y).max(0.0) + 52.0);
         ui.vertical_centered(|ui| {
-            ui.colored_label(YELLOW, "A Flutter SDK is required.");
-            if ui.button("Set up Flutter in Local Run").clicked() {
+            ui.colored_label(hue(ui, Role::BuildStudioYellow), t!("build-run-a-flutter-sdk-is-required"));
+            if ui.button(t!("build-run-set-up-flutter-in-local")).clicked() {
                 local.open = true;
                 local.step = 0;
             }
@@ -463,86 +471,86 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     let bar = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), 52.0));
     let cy = bar.center().y;
     let panel = ui.painter().clone();
-    panel.rect_filled(bar, 0.0, BG);
-    panel.line_segment([egui::pos2(full.left(), bar.bottom()), egui::pos2(full.right(), bar.bottom())], egui::Stroke::new(1.0, BORDER));
+    panel.rect_filled(bar, 0.0, hue(ui, Role::BgWindow));
+    panel.line_segment([egui::pos2(full.left(), bar.bottom()), egui::pos2(full.right(), bar.bottom())], egui::Stroke::new(1.0, hue(ui, Role::Line)));
 
     let pause = egui::Rect::from_min_size(egui::pos2(full.left() + 12.0, cy - 15.0), egui::vec2(136.0, 30.0));
-    panel.rect(pause, egui::CornerRadius::same(15), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    panel.rect(pause, egui::CornerRadius::same(15), hue(ui, Role::SurfaceRaised), egui::Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
     panel.text(pause.left_center() + egui::vec2(13.0, 0.0), egui::Align2::LEFT_CENTER,
-        crate::render::nav_icons::glyph("timer").to_string(), crate::render::nav_icons::font(14.0), MUTED);
+        crate::render::nav_icons::glyph(TIMER_ICON).to_string(), crate::render::nav_icons::font(14.0), hue(ui, Role::TextMuted));
     panel.text(pause.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER,
-        "Pauses in ∞", egui::FontId::proportional(12.5), TEXT);
+        t!("build-run-pauses-in"), egui::FontId::proportional(12.5), hue(ui, Role::Text));
     panel.text(pause.right_center() - egui::vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER,
-        crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted));
     let pause_resp = ui.interact(pause, egui::Id::new("test-session-pauses"), egui::Sense::click());
     egui::Popup::menu(&pause_resp).show(|ui| {
         ui.set_min_width(250.0);
-        ui.label(RichText::new("Test session").strong().color(TEXT));
-        ui.label(RichText::new("Paying users' sessions don't expire while in use.").size(12.0).color(MUTED));
+        ui.label(RichText::new(t!("build-run-test-session")).strong().color(hue(ui, Role::Text)));
+        ui.label(RichText::new(t!("build-run-paying-users-sessions-don-t")).size(12.0).color(hue(ui, Role::TextMuted)));
     });
-    if session_icon(ui, egui::pos2(pause.right() + 26.0, cy), crate::render::nav_icons::glyph("desktop_windows"), "Open the running app in a floating window", false) {
+    if session_icon(ui, egui::pos2(pause.right() + 26.0, cy), crate::render::nav_icons::glyph("desktop_windows"), &t!("build-run-open-the-running-app-in"), false) {
         if dart_preview.url.is_some() {
             #[cfg(target_os = "macos")]
             dart_preview.open_floating();
             #[cfg(not(target_os = "macos"))]
             if let Some(url) = dart_preview.url.clone() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         } else {
-            editor.toast("Start a session first: the compiled app is not ready yet.");
+            editor.toast(t!("build-run-start-a-session-first-the"));
         }
     }
 
     let dev = canvas.current_device();
     let devrect = egui::Rect::from_center_size(egui::pos2(full.center().x, cy), egui::vec2(196.0, 30.0));
-    panel.rect(devrect, egui::CornerRadius::same(15), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    panel.rect(devrect, egui::CornerRadius::same(15), hue(ui, Role::SurfaceRaised), egui::Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
     panel.text(devrect.left_center() + egui::vec2(14.0, 0.0), egui::Align2::LEFT_CENTER,
-        crate::render::nav_icons::glyph("phone_iphone").to_string(), crate::render::nav_icons::font(15.0), TEXT);
+        crate::render::nav_icons::glyph(PHONE_ICON).to_string(), crate::render::nav_icons::font(15.0), hue(ui, Role::Text));
     panel.text(devrect.left_center() + egui::vec2(34.0, 0.0), egui::Align2::LEFT_CENTER,
-        dev.name, egui::FontId::proportional(12.5), TEXT);
+        dev.name, egui::FontId::proportional(12.5), hue(ui, Role::Text));
     panel.text(devrect.right_center() - egui::vec2(13.0, 0.0), egui::Align2::RIGHT_CENTER,
-        crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted));
     let dev_resp = ui.interact(devrect, egui::Id::new("test-session-device"), egui::Sense::click());
-    egui::Popup::menu(&dev_resp).show(|ui| crate::editor::canvas::device_menu(canvas, ui));
+    egui::Popup::menu(&dev_resp).show(|ui| crate::studio::look::legacy(ui, |ui| crate::editor::canvas::device_menu(canvas, ui)));
 
     let mut right = full.right() - 12.0;
     let end = egui::Rect::from_min_size(egui::pos2(right - 128.0, cy - 15.0), egui::vec2(128.0, 30.0));
-    panel.rect(end, egui::CornerRadius::same(15), RED, egui::Stroke::NONE, egui::StrokeKind::Inside);
+    panel.rect(end, egui::CornerRadius::same(15), hue(ui, Role::BuildStudioRed), egui::Stroke::NONE, egui::StrokeKind::Inside);
     panel.text(end.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER,
-        crate::studio::LUCIDE_X.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), Color32::WHITE);
+        crate::studio::LUCIDE_X.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::AccentText));
     panel.text(end.left_center() + egui::vec2(35.0, 0.0), egui::Align2::LEFT_CENTER,
-        "End session", egui::FontId::proportional(12.5), Color32::WHITE);
-    if ui.interact(end, egui::Id::new("test-session-end"), egui::Sense::click()).on_hover_text("End session").clicked() {
+        t!("build-run-end-session"), egui::FontId::proportional(12.5), hue(ui, Role::AccentText));
+    if ui.interact(end, egui::Id::new("test-session-end"), egui::Sense::click()).on_hover_text(t!("build-run-end-session")).clicked() {
         test_mode.confirm_end = true;
     }
     right = end.left() - 14.0;
     let zoom_out = egui::Rect::from_center_size(egui::pos2(right - 12.0, cy), egui::vec2(24.0, 26.0));
-    panel.text(zoom_out.center(), egui::Align2::CENTER_CENTER, "−", egui::FontId::proportional(15.0), TEXT);
-    if ui.interact(zoom_out, egui::Id::new("test-session-zoom-out"), egui::Sense::click()).on_hover_text("Zoom out").clicked() {
+    panel.text(zoom_out.center(), egui::Align2::CENTER_CENTER, "−", egui::FontId::proportional(15.0), hue(ui, Role::Text));
+    if ui.interact(zoom_out, egui::Id::new("test-session-zoom-out"), egui::Sense::click()).on_hover_text(t!("build-run-zoom-out")).clicked() {
         preview.zoom = (preview.zoom - 0.25).max(0.25);
     }
     right -= 26.0;
     let fit = egui::Rect::from_center_size(egui::pos2(right - 20.0, cy), egui::vec2(40.0, 26.0));
-    panel.text(fit.center(), egui::Align2::CENTER_CENTER, "Fit", egui::FontId::proportional(12.0), TEXT);
+    panel.text(fit.center(), egui::Align2::CENTER_CENTER, t!("build-run-fit"), egui::FontId::proportional(12.0), hue(ui, Role::Text));
     if ui.interact(fit, egui::Id::new("test-session-fit"), egui::Sense::click()).clicked() { preview.zoom = 1.0; }
     right -= 40.0;
     let zoom_in = egui::Rect::from_center_size(egui::pos2(right - 12.0, cy), egui::vec2(24.0, 26.0));
-    panel.text(zoom_in.center(), egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(15.0), TEXT);
-    if ui.interact(zoom_in, egui::Id::new("test-session-zoom-in"), egui::Sense::click()).on_hover_text("Zoom in").clicked() {
+    panel.text(zoom_in.center(), egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(15.0), hue(ui, Role::Text));
+    if ui.interact(zoom_in, egui::Id::new("test-session-zoom-in"), egui::Sense::click()).on_hover_text(t!("build-run-zoom-in")).clicked() {
         preview.zoom = (preview.zoom + 0.25).min(2.0);
     }
     right -= 34.0;
-    if session_icon(ui, egui::pos2(right - 14.0, cy), if canvas.dark { crate::studio::LUCIDE_SUN } else { crate::studio::LUCIDE_MOON }, if canvas.dark { "Switch to light mode" } else { "Switch to dark mode" }, canvas.dark) {
+    if session_icon(ui, egui::pos2(right - 14.0, cy), if canvas.dark { crate::studio::LUCIDE_SUN } else { crate::studio::LUCIDE_MOON }, &if canvas.dark { t!("build-run-switch-to-light-mode") } else { t!("build-run-switch-to-dark-mode") }, canvas.dark) {
         canvas.dark = !canvas.dark;
     }
     right -= 34.0;
-    if session_icon(ui, egui::pos2(right - 14.0, cy), crate::studio::LUCIDE_ROTATE_CW, "Hot restart", false) {
+    if session_icon(ui, egui::pos2(right - 14.0, cy), crate::studio::LUCIDE_ROTATE_CW, &t!("build-run-hot-restart"), false) {
         preview.start_test(editor, canvas.dark);
         dart_preview.begin(&editor.project, ui.ctx(), &local.custom_sdk, OpenWhenBuilt::None);
     }
     right -= 34.0;
     let hot = running;
-    if session_icon(ui, egui::pos2(right - 14.0, cy), crate::studio::LUCIDE_ZAP, if hot { "Building…" } else { "Hot reload" }, hot) && !hot {
+    if session_icon(ui, egui::pos2(right - 14.0, cy), crate::studio::LUCIDE_ZAP, &if hot { t!("build-run-building-ellipsis") } else { t!("build-run-hot-reload") }, hot) && !hot {
         dart_preview.begin(&editor.project, ui.ctx(), &local.custom_sdk, OpenWhenBuilt::None);
-        editor.toast("Hot reload: rebuilding the local session…");
+        editor.toast(t!("build-run-hot-reload-rebuilding-the-local"));
     }
 
     let body = egui::Rect::from_min_max(egui::pos2(full.left(), bar.bottom() + 1.0), full.max);
@@ -558,16 +566,16 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
             preview.kind = PreviewKind::Preview;
             editor.left = LeftTab::Pages;
             test_mode.inspect = false;
-            editor.toast("Widget selected in the UI Builder.");
+            editor.toast(t!("build-run-widget-selected-in-the-ui"));
             return;
         }
     }
-    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::editor::canvas::preview_body(canvas, preview, dart_preview, editor, ui));
-    crate::editor::canvas::preview_quick_toggles(canvas, ui, full);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::studio::look::legacy(ui, |ui| crate::editor::canvas::preview_body(canvas, preview, dart_preview, editor, ui)));
+    crate::studio::look::legacy(ui, |ui| crate::editor::canvas::preview_quick_toggles(canvas, ui, full));
     let tools_width = 7.0 * 31.0 + 16.0;
     let tools_y = bar.bottom() + 22.0;
     let tools_bg = egui::Rect::from_center_size(egui::pos2(full.left() + 12.0 + tools_width / 2.0, tools_y), egui::vec2(tools_width, 34.0));
-    panel.rect(tools_bg, egui::CornerRadius::same(17), PANEL2, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    panel.rect(tools_bg, egui::CornerRadius::same(17), hue(ui, Role::SurfaceRaised), egui::Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
     let mut tx = tools_bg.left() + 15.0;
     let mut tool = |ui: &mut egui::Ui, glyph: &str, tip: &str, active: bool| -> bool {
         let ch = crate::render::nav_icons::glyph(glyph);
@@ -575,25 +583,25 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
         tx += 31.0;
         hit
     };
-    if tool(ui, "account_tree", "Widget Tree", test_mode.panel == TestPanel::Tree) {
+    if tool(ui, "account_tree", &t!("build-run-widget-tree"), test_mode.panel == TestPanel::Tree) {
         test_mode.panel = if test_mode.panel == TestPanel::Tree { TestPanel::None } else { TestPanel::Tree };
     }
-    if tool(ui, "my_location", "Inspect Mode", test_mode.inspect) {
+    if tool(ui, "my_location", &t!("build-run-inspect-mode"), test_mode.inspect) {
         test_mode.inspect = !test_mode.inspect;
     }
-    if tool(ui, "bug_report", "Debug Info", test_mode.panel == TestPanel::Debug) {
+    if tool(ui, "bug_report", &t!("build-run-debug-info"), test_mode.panel == TestPanel::Debug) {
         test_mode.panel = if test_mode.panel == TestPanel::Debug { TestPanel::None } else { TestPanel::Debug };
     }
-    if tool(ui, "warning_amber", "Errors", test_mode.panel == TestPanel::Errors) {
+    if tool(ui, "warning_amber", &t!("build-run-errors"), test_mode.panel == TestPanel::Errors) {
         test_mode.panel = if test_mode.panel == TestPanel::Errors { TestPanel::None } else { TestPanel::Errors };
     }
-    if tool(ui, "info_outline", "Session info", test_mode.panel == TestPanel::Info) {
+    if tool(ui, "info_outline", &t!("build-run-session-info-2"), test_mode.panel == TestPanel::Info) {
         test_mode.panel = if test_mode.panel == TestPanel::Info { TestPanel::None } else { TestPanel::Info };
     }
-    if tool(ui, "settings", "Session settings", test_mode.panel == TestPanel::Settings) {
+    if tool(ui, "settings", &t!("build-run-session-settings-2"), test_mode.panel == TestPanel::Settings) {
         test_mode.panel = if test_mode.panel == TestPanel::Settings { TestPanel::None } else { TestPanel::Settings };
     }
-    if tool(ui, "qr_code_2", "Test Mode on your phone", test_mode.panel == TestPanel::Qr) {
+    if tool(ui, "qr_code_2", &t!("build-run-test-mode-on-your-phone"), test_mode.panel == TestPanel::Qr) {
         test_mode.panel = if test_mode.panel == TestPanel::Qr { TestPanel::None } else { TestPanel::Qr };
     }
 
@@ -601,7 +609,7 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
         let rect = ui.ctx().data(|d| d.get_temp::<Vec<crate::render::Placed>>(egui::Id::new("canvas_placed")))
             .and_then(|placed| placed.into_iter().filter(|p| p.id == id).max_by_key(|p| p.depth).map(|p| p.rect));
         if let Some(rect) = rect {
-            ui.painter().rect_stroke(rect.expand(1.0), egui::CornerRadius::same(2), egui::Stroke::new(2.0, ACCENT_HI), egui::StrokeKind::Outside);
+            ui.painter().rect_stroke(rect.expand(1.0), egui::CornerRadius::same(2), egui::Stroke::new(2.0, hue(ui, Role::AccentHover)), egui::StrokeKind::Outside);
         }
     }
 
@@ -612,17 +620,17 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     if test_mode.confirm_end {
         let mut keep = false;
         let mut end_now = false;
-        egui::Modal::new(egui::Id::new("test-mode-end")).frame(egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(20))).show(ui.ctx(), |ui| {
+        egui::Modal::new(egui::Id::new("test-mode-end")).frame(egui::Frame::new().fill(hue(ui, Role::SurfacePanel)).stroke(egui::Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(20))).show(ui.ctx(), |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new("End this test session?").size(15.0).strong().color(TEXT));
+            ui.label(RichText::new(t!("build-run-end-this-test-session")).size(15.0).strong().color(hue(ui, Role::Text)));
             ui.add_space(6.0);
-            ui.label(RichText::new("The running app stops, and its phone link stops working.").size(12.5).color(MUTED));
+            ui.label(RichText::new(t!("build-run-the-running-app-stops-and")).size(12.5).color(hue(ui, Role::TextMuted)));
             ui.add_space(14.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("End session").color(Color32::WHITE)).fill(RED).corner_radius(7)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("build-run-end-session")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::BuildStudioRed)).corner_radius(7)).clicked() {
                     end_now = true;
                 }
-                if ui.button("Keep testing").clicked() {
+                if ui.button(t!("build-run-keep-testing")).clicked() {
                     keep = true;
                 }
             });
@@ -648,31 +656,31 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
 fn session_icon(ui: &mut egui::Ui, center: egui::Pos2, ch: char, tip: &str, active: bool) -> bool {
     let r = egui::Rect::from_center_size(center, egui::vec2(28.0, 28.0));
     let resp = ui.interact(r, egui::Id::new(("test-session-icon", center.x as i32, tip)), egui::Sense::click());
-    if active { ui.painter().rect_filled(r, 6, ACCENT); } else if resp.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
-    ui.painter().text(center, egui::Align2::CENTER_CENTER, ch.to_string(), crate::render::nav_icons::font(17.0), if active { Color32::WHITE } else { TEXT });
+    if active { ui.painter().rect_filled(r, 6, hue(ui, Role::Accent)); } else if resp.hovered() { ui.painter().rect_filled(r, 6, hue(ui, Role::SurfaceRaised)); }
+    ui.painter().text(center, egui::Align2::CENTER_CENTER, ch.to_string(), crate::render::nav_icons::font(17.0), if active { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) });
     resp.on_hover_text(tip).clicked()
 }
 
 fn test_panel(ai: &mut AiBuilder, canvas: &mut CanvasView, preview: &mut PreviewState, test_mode: &mut TestMode, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui, full: egui::Rect, top: f32) {
     let rect = egui::Rect::from_min_max(egui::pos2(full.left() + 12.0, top), egui::pos2(full.left() + 332.0, full.bottom() - 62.0));
-    ui.painter().rect(rect, egui::CornerRadius::same(10), PANEL, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    ui.painter().rect(rect, egui::CornerRadius::same(10), hue(ui, Role::SurfacePanel), egui::Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
     let inner = rect.shrink(12.0);
     let title = match test_mode.panel {
-        TestPanel::Tree => "Widget Tree",
-        TestPanel::Debug => "Debug Info",
-        TestPanel::Errors => "Errors & Logs",
-        TestPanel::Info => "Session Info",
-        TestPanel::Settings => "Session Settings",
-        TestPanel::Qr => "Test Mode on Mobile",
+        TestPanel::Tree => t!("build-run-widget-tree"),
+        TestPanel::Debug => t!("build-run-debug-info"),
+        TestPanel::Errors => t!("build-run-errors-logs"),
+        TestPanel::Info => t!("build-run-session-info"),
+        TestPanel::Settings => t!("build-run-session-settings"),
+        TestPanel::Qr => t!("build-run-test-mode-on-mobile"),
         TestPanel::None => return,
     };
     let mut close = false;
     ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
         ui.set_clip_rect(inner);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(title).size(13.5).strong().color(TEXT));
+            ui.label(RichText::new(title).size(13.5).strong().color(hue(ui, Role::Text)));
             if test_mode.panel == TestPanel::Tree {
-                if ui.small_button("Open in UI Builder").clicked() {
+                if ui.small_button(t!("build-run-open-in-ui-builder")).clicked() {
                     preview.running = None;
                     preview.kind = PreviewKind::Preview;
                     editor.left = LeftTab::Pages;
@@ -707,7 +715,7 @@ fn tree_rows(node: &crate::core::model::Node, depth: usize, query: &str, out: &m
 fn tree_panel(ai: &mut AiBuilder, preview: &mut PreviewState, test_mode: &mut TestMode, editor: &mut Editor, ui: &mut egui::Ui) {
     let page = preview.running.as_ref().and_then(|p| p.stack.last().copied()).unwrap_or(editor.project.initial_page);
     let Some((page_name, root)) = editor.project.page(page).map(|p| (p.name.clone(), p.root.clone())) else { return };
-    ui.add(egui::TextEdit::singleline(&mut test_mode.tree_query).hint_text("Search widgets…").desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::singleline(&mut test_mode.tree_query).hint_text(t!("build-run-search-widgets")).desired_width(f32::INFINITY));
     let query = test_mode.tree_query.trim().to_lowercase();
     let page_row = u64::MAX;
     let mut rows = vec![(page_row, 0, page_name)];
@@ -717,15 +725,15 @@ fn tree_panel(ai: &mut AiBuilder, preview: &mut PreviewState, test_mode: &mut Te
             let target = if id == page_row { root.id } else { id };
             let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::click());
             if resp.hovered() || test_mode.highlight == Some(target) {
-                ui.painter().rect_filled(rect, 5, PANEL2);
+                ui.painter().rect_filled(rect, 5, hue(ui, Role::SurfaceRaised));
             }
-            if editor.selected == Some(target) { ui.painter().rect_filled(rect, 5, ACCENT.gamma_multiply(0.18)); }
+            if editor.selected == Some(target) { ui.painter().rect_filled(rect, 5, hue(ui, Role::Accent).gamma_multiply(0.18)); }
             ui.painter().text(rect.left_center() + egui::vec2(6.0 + 13.0 * depth as f32, 0.0), egui::Align2::LEFT_CENTER,
-                &name, egui::FontId::proportional(12.5), TEXT);
+                &name, egui::FontId::proportional(12.5), hue(ui, Role::Text));
             if resp.hovered() { test_mode.highlight = Some(target); }
             if resp.clicked() { editor.selected = Some(target); test_mode.highlight = Some(target); }
             resp.context_menu(|ui| {
-                if ui.button("Open in UI Builder").clicked() {
+                if ui.button(t!("build-run-open-in-ui-builder")).clicked() {
                     editor.selected = Some(target);
                     preview.running = None;
                     preview.kind = PreviewKind::Preview;
@@ -733,12 +741,12 @@ fn tree_panel(ai: &mut AiBuilder, preview: &mut PreviewState, test_mode: &mut Te
                     test_mode.panel = TestPanel::None;
                     ui.close();
                 }
-                if ui.button("Add to Agent Chat").clicked() {
+                if ui.button(t!("build-run-add-to-agent-chat")).clicked() {
                     ai.open = true;
                     ai.prompt = format!("Look at the widget \"{name}\" (id {target}) in this project.");
                     ui.close();
                 }
-                if ui.button("Ask Agent").clicked() {
+                if ui.button(t!("build-run-ask-agent")).clicked() {
                     ai.open = true;
                     ai.prompt = format!("Explain the widget \"{name}\" (id {target}) and what I should change about it.");
                     ui.close();
@@ -749,17 +757,17 @@ fn tree_panel(ai: &mut AiBuilder, preview: &mut PreviewState, test_mode: &mut Te
 }
 
 fn debug_panel(preview: &mut PreviewState, test_mode: &mut TestMode, editor: &mut Editor, ui: &mut egui::Ui) {
-    ui.add(egui::TextEdit::singleline(&mut test_mode.debug_query).hint_text("Search variables…").desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::singleline(&mut test_mode.debug_query).hint_text(t!("build-run-search-variables")).desired_width(f32::INFINITY));
     let query = test_mode.debug_query.trim().to_lowercase();
     let page = preview.running.as_ref().and_then(|p| p.stack.last().copied()).unwrap_or(editor.project.initial_page);
     let mut rows: Vec<(String, String, String)> = vec![];
     if let Some(pv) = preview.running.as_ref() {
         for v in &editor.project.app_state {
-            rows.push(("App State".into(), format!("{} · {}", v.name, v.ty.label()), pv.rt.app_state.get(&v.name).cloned().unwrap_or_default()));
+            rows.push((t!("build-run-app-state").into(), format!("{} · {}", v.name, v.ty.label()), pv.rt.app_state.get(&v.name).cloned().unwrap_or_default()));
         }
         if let Some(p) = editor.project.page(page) {
             for v in &p.state {
-                rows.push(("Page State".into(), format!("{} · {}", v.name, v.ty.label()), pv.rt.page_state.get(&v.name).cloned().unwrap_or_default()));
+                rows.push((t!("build-run-page-state").into(), format!("{} · {}", v.name, v.ty.label()), pv.rt.page_state.get(&v.name).cloned().unwrap_or_default()));
             }
         }
         for (id, _) in pv.rt.vals.iter() {
@@ -770,14 +778,14 @@ fn debug_panel(preview: &mut PreviewState, test_mode: &mut TestMode, editor: &mu
     }
     egui::ScrollArea::vertical().id_salt("test-debug-info").auto_shrink([false, false]).show(ui, |ui| {
         if rows.is_empty() {
-            ui.label(RichText::new("No variables in this session yet.").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-run-no-variables-in-this-session")).color(hue(ui, Role::TextMuted)).size(12.0));
         }
         for (kind, name, value) in rows {
             if !query.is_empty() && !format!("{kind} {name}").to_lowercase().contains(&query) { continue; }
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(kind).size(10.5).color(MUTED));
-                ui.label(RichText::new(name).size(12.0).color(TEXT));
-                ui.label(RichText::new(value).size(12.0).color(ACCENT_HI).monospace());
+                ui.label(RichText::new(kind).size(10.5).color(hue(ui, Role::TextMuted)));
+                ui.label(RichText::new(name).size(12.0).color(hue(ui, Role::Text)));
+                ui.label(RichText::new(value).size(12.0).color(hue(ui, Role::AccentHover)).monospace());
             });
         }
     });
@@ -787,67 +795,67 @@ fn errors_panel(ai: &mut AiBuilder, preview: &mut PreviewState, editor: &mut Edi
     let issues = editor.issues();
     let messages: Vec<String> = issues.iter().map(|(_, m, _)| m.clone()).collect();
     if issues.is_empty() {
-        ui.label(RichText::new("No project errors or warnings.").color(GREEN).size(12.5));
+        ui.label(RichText::new(t!("build-run-no-project-errors-or-warnings")).color(hue(ui, Role::Success)).size(12.5));
     }
     for (severity, message, _) in issues.iter().take(80) {
-        let color = match severity { 2 => RED, 1 => YELLOW, _ => MUTED };
+        let color = match severity { 2 => hue(ui, Role::BuildStudioRed), 1 => hue(ui, Role::BuildStudioYellow), _ => hue(ui, Role::TextMuted) };
         ui.label(RichText::new(message).size(12.0).color(color));
     }
-    if !messages.is_empty() && ui.button("✧ Fix with AI").clicked() {
+    if !messages.is_empty() && ui.button(t!("build-run-fix-with-ai")).clicked() {
         ai.open = true;
         ai.prompt = format!("Fix these Test Mode errors in the project:\n\n{}", messages.join("\n"));
     }
     if let Some(pv) = preview.running.as_ref() {
         ui.add_space(8.0);
-        ui.label(RichText::new("Runtime activity").strong().size(12.5).color(TEXT));
+        ui.label(RichText::new(t!("build-run-runtime-activity")).strong().size(12.5).color(hue(ui, Role::Text)));
         egui::ScrollArea::vertical().id_salt("test-runtime-log").max_height(280.0).show(ui, |ui| {
-            for line in pv.log.iter().rev() { ui.label(RichText::new(line).size(11.5).color(MUTED)); }
+            for line in pv.log.iter().rev() { ui.label(RichText::new(line).size(11.5).color(hue(ui, Role::TextMuted))); }
         });
     }
 }
 
 fn info_panel(dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui) {
     let running = dart_preview.state.lock().unwrap().running;
-    ui.label(RichText::new(format!("Project: {}", editor.project.name)).size(12.5).color(TEXT));
-    ui.label(RichText::new(format!("Session: {}", if running { "building" } else if dart_preview.url.is_some() { "running" } else { "starting" })).size(12.5).color(if running { YELLOW } else { GREEN }));
-    ui.label(RichText::new(format!("Synced: {}", if dart_preview.is_synced(&editor.project) { "yes" } else { "changes pending" })).size(12.5).color(MUTED));
+    ui.label(RichText::new(t!("build-run-session-project", project = editor.project.name.as_str())).size(12.5).color(hue(ui, Role::Text)));
+    ui.label(RichText::new(t!("build-run-session-state", state = if running { t!("build-run-building") } else if dart_preview.url.is_some() { t!("build-run-running") } else { t!("build-run-starting") })).size(12.5).color(if running { hue(ui, Role::BuildStudioYellow) } else { hue(ui, Role::Success) }));
+    ui.label(RichText::new(t!("build-run-session-synced", state = if dart_preview.is_synced(&editor.project) { t!("build-run-yes") } else { t!("build-run-changes-pending") })).size(12.5).color(hue(ui, Role::TextMuted)));
     let link = dart_preview.share_link().unwrap_or_default();
     if !link.is_empty() {
         ui.add_space(6.0);
-        ui.label(RichText::new("Phone link (local network)").size(12.0).color(MUTED));
+        ui.label(RichText::new(t!("build-run-phone-link-local-network")).size(12.0).color(hue(ui, Role::TextMuted)));
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&link).size(11.5).color(ACCENT_HI));
-            if ui.small_button("Copy").clicked() { ui.ctx().copy_text(link.clone()); }
+            ui.label(RichText::new(&link).size(11.5).color(hue(ui, Role::AccentHover)));
+            if ui.small_button(t!("copy")).clicked() { ui.ctx().copy_text(link.clone()); }
         });
     }
     if dart_preview.url.is_some() {
         ui.add_space(6.0);
-        if ui.button("Open the compiled app").clicked() {
+        if ui.button(t!("build-run-open-the-compiled-app")).clicked() {
             if let Some(url) = dart_preview.url.clone() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         }
     }
 }
 
 fn settings_panel(canvas: &mut CanvasView, test_mode: &mut TestMode, ui: &mut egui::Ui) {
-    ui.checkbox(&mut test_mode.auto_sync, "Sync changes automatically")
-        .on_hover_text("Rebuild the local web session after edits (FlutterFlow's Hot Reload equivalent here).");
-    ui.checkbox(&mut canvas.settings.show_overflows, "Show overflows");
-    ui.checkbox(&mut canvas.frame, "Show device frame");
-    ui.checkbox(&mut canvas.status_bar, "Show system UI");
-    ui.checkbox(&mut canvas.safe_area, "Safe area");
-    ui.checkbox(&mut canvas.keyboard, "Show keyboard");
-    ui.checkbox(&mut canvas.dark, "Dark mode");
+    ui.checkbox(&mut test_mode.auto_sync, t!("build-run-sync-changes-automatically"))
+        .on_hover_text(t!("build-run-rebuild-the-local-web-session"));
+    ui.checkbox(&mut canvas.settings.show_overflows, t!("build-run-show-overflows"));
+    ui.checkbox(&mut canvas.frame, t!("build-run-show-device-frame"));
+    ui.checkbox(&mut canvas.status_bar, t!("build-run-show-system-ui"));
+    ui.checkbox(&mut canvas.safe_area, t!("build-run-safe-area"));
+    ui.checkbox(&mut canvas.keyboard, t!("build-run-show-keyboard"));
+    ui.checkbox(&mut canvas.dark, t!("build-run-dark-mode"));
 }
 
 fn qr_panel(dart_preview: &mut DartPreview, ui: &mut egui::Ui) {
     let Some(link) = dart_preview.share_link() else {
-        ui.label(RichText::new("Start a session to get a phone link.").color(MUTED).size(12.5));
+        ui.label(RichText::new(t!("build-run-start-a-session-to-get")).color(hue(ui, Role::TextMuted)).size(12.5));
         return;
     };
-    ui.label(RichText::new("Scan to open this session on your phone.").size(12.5).color(MUTED));
+    ui.label(RichText::new(t!("build-run-scan-to-open-this-session")).size(12.5).color(hue(ui, Role::TextMuted)));
     ui.add_space(8.0);
     let Ok(code) = qrcode::QrCode::new(link.as_bytes()) else {
-        ui.label(RichText::new("Could not build the QR code.").color(RED).size(12.0));
+        ui.label(RichText::new(t!("build-run-could-not-build-the-qr")).color(hue(ui, Role::BuildStudioRed)).size(12.0));
         return;
     };
     let modules = code.to_colors();
@@ -866,16 +874,16 @@ fn qr_panel(dart_preview: &mut DartPreview, ui: &mut egui::Ui) {
         }
     }
     ui.add_space(8.0);
-    ui.label(RichText::new(&link).size(11.0).color(ACCENT_HI));
-    if ui.button("Copy link").clicked() { ui.ctx().copy_text(link); }
+    ui.label(RichText::new(&link).size(11.0).color(hue(ui, Role::AccentHover)));
+    if ui.button(t!("build-run-copy-link")).clicked() { ui.ctx().copy_text(link); }
 }
 
 fn build_error_page(local: &mut LocalRun, ai: &mut AiBuilder, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui, error: &str) {
     let mut stop = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new("▣").size(20.0).color(MUTED));
+        ui.label(RichText::new("▣").size(20.0).color(hue(ui, Role::TextMuted)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            stop = ui.add(egui::Button::new("⊗ End session").fill(RED).corner_radius(18)).clicked();
+            stop = ui.add(egui::Button::new(t!("build-run-end-session-2")).fill(hue(ui, Role::BuildStudioRed)).corner_radius(18)).clicked();
         });
     });
     let width = ui.available_width().min(570.0);
@@ -891,29 +899,29 @@ fn build_error_page(local: &mut LocalRun, ai: &mut AiBuilder, dart_preview: &mut
             crate::render::media::paint(ui.painter(), &*crate::repo::root().join("asset/buildFailed.svg").to_string_lossy().into_owned(), rect, crate::core::model::ImageFit::Contain, 0.0);
             ui.add_space(8.0);
             let packages = error.to_lowercase().contains("pub get") || error.to_lowercase().contains("package");
-            ui.label(RichText::new(if packages { "Error Getting Packages" } else { "Build Failed" }).size(26.0).strong());
-            ui.label(RichText::new("Please make sure there are no errors in your project.").color(MUTED));
+            ui.label(RichText::new(if packages { t!("build-run-error-getting-packages") } else { t!("build-run-build-failed") }).size(26.0).strong());
+            ui.label(RichText::new(t!("build-run-please-make-sure-there-are")).color(hue(ui, Role::TextMuted)));
             if packages {
-                ui.label(RichText::new("•  Check your custom dependencies for version conflicts.").color(MUTED));
+                ui.label(RichText::new(t!("build-run-check-your-custom-dependencies-for")).color(hue(ui, Role::TextMuted)));
                 let version = dart_preview.sdks.get(dart_preview.sdk).map(|sdk| format!(" ({})", sdk.version)).unwrap_or_default();
-                ui.label(RichText::new(format!("•  Ensure all packages are compatible with the current Flutter SDK{version}.")).color(MUTED));
+                ui.label(RichText::new(t!("build-run-ensure-packages-compatible", version = version)).color(hue(ui, Role::TextMuted)));
             }
             ui.add_space(12.0);
-            egui::Frame::new().fill(egui::Color32::from_rgb(35, 24, 25)).stroke(egui::Stroke::new(1.0, RED.gamma_multiply(0.3))).corner_radius(8).inner_margin(12).show(ui, |ui| {
+            egui::Frame::new().fill(hue(ui, Role::BuildRunErrorFill)).stroke(egui::Stroke::new(1.0, hue(ui, Role::BuildStudioRed).gamma_multiply(0.3))).corner_radius(8).inner_margin(12).show(ui, |ui| {
                 ui.set_width(width - 26.0);
-                ui.label(RichText::new("Error Details").strong());
-                ui.label(RichText::new(error).color(MUTED).size(12.0));
+                ui.label(RichText::new(t!("build-run-error-details")).strong());
+                ui.label(RichText::new(error).color(hue(ui, Role::TextMuted)).size(12.0));
             });
             ui.add_space(12.0);
-            ui.label(RichText::new("Build Output").strong());
+            ui.label(RichText::new(t!("build-run-build-output")).strong());
             let lines = dart_preview.state.lock().unwrap().lines.join("\n");
             egui::ScrollArea::vertical().id_salt("test_mode_error_output").max_height(180.0).show(ui, |ui| {
-                ui.label(RichText::new(&lines).color(MUTED).size(12.0));
+                ui.label(RichText::new(&lines).color(hue(ui, Role::TextMuted)).size(12.0));
             });
             ui.add_space(32.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                retry = ui.add_sized([120.0, 36.0], egui::Button::new("Retry").fill(ACCENT)).clicked();
-                fix = ui.add_sized([144.0, 36.0], egui::Button::new("✧ Fix with AI")).clicked();
+                retry = ui.add_sized([120.0, 36.0], egui::Button::new("Retry").fill(hue(ui, Role::Accent))).clicked();
+                fix = ui.add_sized([144.0, 36.0], egui::Button::new(t!("build-run-fix-with-ai"))).clicked();
             });
         });
     });
@@ -929,6 +937,10 @@ fn build_error_page(local: &mut LocalRun, ai: &mut AiBuilder, dart_preview: &mut
 }
 
 pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || window_now(local, dart_preview, editor, ctx));
+}
+
+fn window_now(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut Editor, ctx: &egui::Context) {
     dart_preview.tick();
     if !dart_preview.open {
         return;
@@ -938,14 +950,14 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
     let mut setup = false;
     let p = &mut *dart_preview;
     let running = p.state.lock().unwrap().running;
-    egui::Window::new("Dart Preview")
+    egui::Window::new(t!("build-run-dart-preview"))
         .open(&mut open)
         .default_width(700.0)
         .show(ctx, |ui| {
-            ui.label("Run your app with its custom functions, actions and widgets.");
+            ui.label(t!("build-run-run-your-app-with-its"));
             if p.sdks.is_empty() {
-                ui.colored_label(YELLOW, "A Flutter SDK is needed to build this preview.");
-                setup = ui.button("Set up Flutter in Local Run").clicked();
+                ui.colored_label(hue(ui, Role::BuildStudioYellow), t!("build-run-a-flutter-sdk-is-needed"));
+                setup = ui.button(t!("build-run-set-up-flutter-in-local")).clicked();
             } else {
                 egui::ComboBox::from_id_salt("dart_preview_sdk")
                     .selected_text(format!("Flutter {}", p.sdks[p.sdk].version))
@@ -963,24 +975,24 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
                 build_now = ui
                     .add_enabled(
                         !running && !p.sdks.is_empty(),
-                        egui::Button::new("Build & Open Preview"),
+                        egui::Button::new(t!("build-run-build-open-preview")),
                     )
                     .clicked();
                 if running {
                     ui.spinner();
-                    if ui.button("Cancel build").clicked() {
+                    if ui.button(t!("build-run-cancel-build")).clicked() {
                         p.cancel.store(true, Ordering::Relaxed);
                     }
                 }
                 if let Some(url) = p.url.clone() {
                     #[cfg(target_os = "macos")]
-                    if ui.button("Open native window").clicked() {
+                    if ui.button(t!("build-run-open-native-window")).clicked() {
                         p.open_native();
                     }
-                    if ui.button("Open in browser").clicked() {
+                    if ui.button(t!("build-run-open-in-browser")).clicked() {
                         ctx.open_url(egui::OpenUrl::new_tab(&url));
                     }
-                    if ui.button("Stop preview").clicked() {
+                    if ui.button(t!("build-run-stop-preview")).clicked() {
                         p.stop();
                     }
                 }
@@ -988,11 +1000,11 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
             if p.url.is_some() {
                 if p.snapshot != serde_json::to_string(&editor.project).unwrap_or_default() {
                     ui.colored_label(
-                        YELLOW,
-                        "The project has changed. Build again to update the preview.",
+                        hue(ui, Role::BuildStudioYellow),
+                        t!("build-run-the-project-has-changed-build"),
                     );
                 } else if !running && p.error.is_none() {
-                    ui.colored_label(GREEN, "Build succeeded. The preview is ready.");
+                    ui.colored_label(hue(ui, Role::Success), t!("build-run-build-succeeded-the-preview-is"));
                 }
             }
             #[cfg(target_os = "macos")]
@@ -1002,12 +1014,12 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
                 }
             }
             if let Some(error) = &p.error {
-                ui.colored_label(RED, error);
+                ui.colored_label(hue(ui, Role::BuildStudioRed), error);
                 if p.url.is_some() {
-                    ui.label("The last successful build remains available in the browser.");
+                    ui.label(t!("build-run-the-last-successful-build-remains"));
                 }
             }
-            egui::CollapsingHeader::new("Build output")
+            egui::CollapsingHeader::new(t!("build-run-build-output-2"))
                 .default_open(true)
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()

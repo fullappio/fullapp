@@ -1,5 +1,6 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 pub use fullapp_build_core::run::localrun::*;
-use crate::studio::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Write};
@@ -64,6 +65,11 @@ pub struct Session {
 
 pub const STEPS: [&str; 5] = ["Setup Flutter", "Flutter Doctor", "Code Export", "Configure IDE", "Run on devices"];
 const MODES: [&str; 3] = ["Debug", "Profile", "Release"];
+const MODE_KEYS: [&str; 3] = ["build-run-mode-debug", "build-run-mode-profile", "build-run-mode-release"];
+const BRIGHTNESS_KEYS: [&str; 3] = ["build-run-brightness-system", "build-run-brightness-light", "build-run-brightness-dark"];
+const STEP_KEYS: [&str; 5] = ["build-run-step-setup", "build-run-step-doctor", "build-run-step-export", "build-run-step-ide", "build-run-step-run"];
+const FILTER_KEYS: [&str; 5] = ["build-run-filter-all", "build-run-filter-ios", "build-run-filter-android", "build-run-filter-macos", "build-run-filter-web"];
+const LEVEL_KEYS: [&str; 4] = ["build-run-level-all", "build-run-level-errors", "build-run-level-warnings", "build-run-level-local-run"];
 const BRIGHTNESS: [&str; 3] = ["System", "Light", "Dark"];
 
 pub struct LocalRun {
@@ -270,16 +276,16 @@ fn parse_ver(v: &str) -> Vec<u32> {
     v.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).take(3).filter_map(|x| x.parse().ok()).collect()
 }
 
-pub fn version_status(v: &str) -> (&'static str, Color32, bool) {
+pub fn version_status(v: &str) -> (String, Role, bool) {
     let (a, b) = (parse_ver(v), parse_ver(REQUIRED_FLUTTER));
     if a.is_empty() {
-        ("Flutter SDK version unknown", YELLOW, true)
+        (t!("build-run-sdk-version-unknown"), Role::BuildStudioYellow, true)
     } else if a == b {
-        ("Flutter SDK is ready to use", GREEN, true)
+        (t!("build-run-sdk-ready"), Role::Success, true)
     } else if a < b {
-        ("Flutter SDK is outdated", YELLOW, true)
+        (t!("build-run-sdk-outdated"), Role::BuildStudioYellow, true)
     } else {
-        ("Flutter SDK is newer than the tested version", YELLOW, true)
+        (t!("build-run-sdk-newer"), Role::BuildStudioYellow, true)
     }
 }
 
@@ -289,11 +295,11 @@ fn prereqs() -> Vec<(String, bool, String)> {
     let pod = ["/opt/homebrew/bin/pod", "/usr/local/bin/pod", "/usr/bin/pod"].iter().any(|p| exists(p)) || h.join(".gem/bin/pod").exists();
     let android = std::env::var("ANDROID_HOME").map(|p| Path::new(&p).exists()).unwrap_or(false) || h.join("Library/Android/sdk").exists();
     vec![
-        ("Git".into(), exists("/usr/bin/git") && (exists("/Library/Developer/CommandLineTools") || exists("/Applications/Xcode.app")), "Flutter needs Git, which comes with the Xcode command-line tools.".into()),
-        ("Xcode".into(), exists("/Applications/Xcode.app"), "Needed for iOS and macOS devices. Download Xcode: https://developer.apple.com/xcode".into()),
-        ("CocoaPods".into(), pod, "CocoaPods is required for running apps on iOS and macOS devices.".into()),
-        ("Android SDK".into(), android, "Needed for Android devices and emulators (Android Studio installs it).".into()),
-        ("Google Chrome".into(), exists("/Applications/Google Chrome.app"), "Needed to run the web version.".into()),
+        ("Git".into(), exists("/usr/bin/git") && (exists("/Library/Developer/CommandLineTools") || exists("/Applications/Xcode.app")), t!("build-run-needs-git")),
+        ("Xcode".into(), exists("/Applications/Xcode.app"), t!("build-run-needs-xcode")),
+        ("CocoaPods".into(), pod, t!("build-run-needs-cocoapods")),
+        ("Android SDK".into(), android, t!("build-run-needs-android")),
+        ("Google Chrome".into(), exists("/Applications/Google Chrome.app"), t!("build-run-needs-chrome")),
     ]
 }
 
@@ -420,14 +426,14 @@ pub fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
     std::thread::spawn(move || {
         let emu = android_sdk().map(|s| s.join("emulator/emulator")).filter(|e| e.exists());
         let t = match emu {
-            None => Task { running: false, lines: vec!["The Android SDK emulator was not found.".into()], code: Some(1) },
+            None => Task { running: false, lines: vec![t!("build-run-emulator-not-found")], code: Some(1) },
             Some(e) => match Command::new(e).arg("-list-avds").output() {
                 Ok(o) if o.status.success() => Task {
                     running: false,
                     lines: String::from_utf8_lossy(&o.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with("INFO")).collect(),
                     code: Some(0),
                 },
-                _ => Task { running: false, lines: vec!["The Android SDK emulator was not found.".into()], code: Some(1) },
+                _ => Task { running: false, lines: vec![t!("build-run-emulator-not-found")], code: Some(1) },
             },
         };
         *task.lock().unwrap() = t;
@@ -437,11 +443,11 @@ pub fn list_android_emulators(task: &Shared<Task>, ctx: &egui::Context) {
 
 pub fn start_android_emulator(task: &Shared<Task>, ctx: &egui::Context, avd: String) {
     let shown = format_android_emulator_name(&avd);
-    *task.lock().unwrap() = Task { running: true, lines: vec![format!("Starting {shown}...")], code: None };
+    *task.lock().unwrap() = Task { running: true, lines: vec![t!("build-run-starting-device", name = shown.as_str())], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
     std::thread::spawn(move || {
         let fail = |task: &Shared<Task>| {
-            *task.lock().unwrap() = Task { running: false, lines: vec!["Could not start the Android Emulator.".into()], code: Some(1) };
+            *task.lock().unwrap() = Task { running: false, lines: vec![t!("build-run-emulator-start-failed")], code: Some(1) };
             ctx.request_repaint();
         };
         let Some(sdk) = android_sdk() else { return fail(&task) };
@@ -459,7 +465,7 @@ pub fn start_android_emulator(task: &Shared<Task>, ctx: &egui::Context, avd: Str
                 return fail(&task);
             }
             if adb_serials(&sdk).iter().any(|s| !before.contains(s)) {
-                *task.lock().unwrap() = Task { running: false, lines: vec![format!("{shown} is running. Refresh devices to run on it.")], code: Some(0) };
+                *task.lock().unwrap() = Task { running: false, lines: vec![t!("build-run-device-running", name = shown.as_str())], code: Some(0) };
                 ctx.request_repaint();
                 return;
             }
@@ -478,7 +484,7 @@ fn close_android_emulator(task: &Shared<Task>, ctx: &egui::Context, serial: Stri
             .unwrap_or(false);
         *task.lock().unwrap() = Task {
             running: false,
-            lines: vec![if ok { format!("{serial} closed. Refresh devices to run on it.") } else { "Could not close the emulator.".into() }],
+            lines: vec![if ok { t!("build-run-device-closed", name = serial.as_str()) } else { t!("build-run-emulator-close-failed") }],
             code: Some(if ok { 0 } else { 1 }),
         };
         ctx.request_repaint();
@@ -488,7 +494,7 @@ fn close_android_emulator(task: &Shared<Task>, ctx: &egui::Context, serial: Stri
 pub const NO_SIMULATOR: &str = "No iPhone simulator found. Add one in Xcode, or check that Xcode is installed.";
 
 pub fn start_ios_simulator(task: &Shared<Task>, ctx: &egui::Context, sdk: String) {
-    *task.lock().unwrap() = Task { running: true, lines: vec!["Launching iOS Simulator...".into()], code: None };
+    *task.lock().unwrap() = Task { running: true, lines: vec![t!("build-run-launching-simulator")], code: None };
     let (task, ctx) = (task.clone(), ctx.clone());
     std::thread::spawn(move || {
         let push = |l: String, code: Option<i32>| {
@@ -508,12 +514,12 @@ pub fn start_ios_simulator(task: &Shared<Task>, ctx: &egui::Context, sdk: String
         if !sim.booted {
             let ok = Command::new("/usr/bin/xcrun").args(["simctl", "boot", &sim.udid]).output().map(|o| o.status.success()).unwrap_or(false);
             if !ok {
-                push("Could not boot the iOS Simulator.".into(), Some(1));
+                push(t!("build-run-simulator-boot-failed"), Some(1));
                 return;
             }
         }
         let _ = Command::new("open").arg("-a").arg("Simulator").spawn();
-        push(format!("{} is running. Refresh devices to run on it.", sim.name), Some(0));
+        push(t!("build-run-device-running", name = sim.name.as_str()), Some(0));
     });
 }
 
@@ -525,13 +531,13 @@ fn shutdown_ios_simulators(task: &Shared<Task>, ctx: &egui::Context) {
         let mut lines = vec![];
         for s in list_sims().into_iter().filter(|s| s.booted) {
             let ok = Command::new("/usr/bin/xcrun").args(["simctl", "shutdown", &s.udid]).output().map(|o| o.status.success()).unwrap_or(false);
-            lines.push(if ok { format!("{} shut down", s.name) } else { "Could not shut down the simulator.".to_string() });
+            lines.push(if ok { t!("build-run-simulator-shut-down", name = s.name.as_str()) } else { t!("build-run-simulator-shutdown-failed") });
             if !ok {
                 code = 1;
             }
         }
         if lines.is_empty() {
-            lines.push("No simulator is running.".into());
+            lines.push(t!("build-run-no-simulator-running"));
         }
         *task.lock().unwrap() = Task { running: false, lines, code: Some(code) };
         ctx.request_repaint();
@@ -599,97 +605,95 @@ pub fn diagnose(lines: &[String], xc: &XcodeInfo) -> Vec<Issue> {
             .map(String::from)
             .unwrap_or_else(|| xc.sim_sdk.clone());
         v.push(Issue {
-            title: format!("The iOS {ver} platform isn't installed in Xcode"),
-            detail: format!(
-                "{} builds for iOS {ver}, but that platform isn't installed (installed: {}). Install it once and iOS runs will work. It is a large download.",
-                if xc.version.is_empty() { "Xcode".into() } else { xc.version.clone() },
-                if xc.runtimes.is_empty() { "none".into() } else { xc.runtimes.join(", ") }
-            ),
+            title: t!("build-run-ios-platform-missing-title", version = ver.as_str()),
+            detail: t!("build-run-ios-platform-missing-detail", version = ver.as_str(),
+                xcode = if xc.version.is_empty() { "Xcode".to_string() } else { xc.version.clone() },
+                installed = if xc.runtimes.is_empty() { t!("build-run-none") } else { xc.runtimes.join(", ") }),
             fixes: vec![
-                ("⬇ Install iOS platform".into(), Fix::InstallIosPlatform),
-                ("Open Xcode (Settings › Components)".into(), Fix::OpenXcode),
+                (t!("build-run-fix-install-ios-platform"), Fix::InstallIosPlatform),
+                (t!("build-run-fix-open-xcode-settings-components"), Fix::OpenXcode),
             ],
         });
     } else if has("No Xcode build settings have been found") {
         v.push(Issue {
-            title: "Xcode couldn't read the iOS project".into(),
-            detail: "Clean the build and run again: that fixes most of these. If it comes back, open the project in Xcode: it shows the exact problem (missing platform, licence or signing).".into(),
-            fixes: vec![("🧹 Clean and run again".into(), Fix::CleanRun), ("Open in Xcode".into(), Fix::OpenXcode), ("Run Flutter Doctor".into(), Fix::Doctor)],
+            title: t!("build-run-issue-xcode-couldn-t-read-the-ios"),
+            detail: t!("build-run-issue-clean-the-build-and-run-again"),
+            fixes: vec![(t!("build-run-fix-clean-and-run-again"), Fix::CleanRun), (t!("build-run-fix-open-in-xcode"), Fix::OpenXcode), (t!("build-run-fix-run-flutter-doctor"), Fix::Doctor)],
         });
     }
     if has("agreed to the Xcode license") || has("Xcode license") {
         v.push(Issue {
-            title: "The Xcode licence hasn't been accepted".into(),
-            detail: "Accept it once in Terminal with the command below (it asks for your Mac password).".into(),
-            fixes: vec![("Copy: sudo xcodebuild -license accept".into(), Fix::Copy("sudo xcodebuild -license accept".into()))],
+            title: t!("build-run-issue-the-xcode-licence-hasn-t-been"),
+            detail: t!("build-run-issue-accept-it-once-in-terminal-with"),
+            fixes: vec![(t!("build-run-fix-copy-sudo-xcodebuild-license-accept"), Fix::Copy("sudo xcodebuild -license accept".into()))],
         });
     }
     if has("requires a development team") || has("No profiles for") || has("Signing for \"Runner\"") || has("No valid code signing") {
         v.push(Issue {
-            title: "iOS signing needs your Apple team".into(),
-            detail: "Running on a real iPhone needs a signing team. In Xcode, select Runner › Signing & Capabilities and choose your team.".into(),
-            fixes: vec![("Open in Xcode".into(), Fix::OpenXcode)],
+            title: t!("build-run-issue-ios-signing-needs-your-apple-team"),
+            detail: t!("build-run-issue-running-on-a-real-iphone-needs"),
+            fixes: vec![(t!("build-run-fix-open-in-xcode"), Fix::OpenXcode)],
         });
     }
     if has("CocoaPods not installed") || has("pod: command not found") || has("CocoaPods not found") {
         v.push(Issue {
-            title: "CocoaPods is missing".into(),
-            detail: "CocoaPods is required for running apps on iOS and macOS devices. Install it with Homebrew.".into(),
-            fixes: vec![("Copy: brew install cocoapods".into(), Fix::Copy("brew install cocoapods".into()))],
+            title: t!("build-run-issue-cocoapods-is-missing"),
+            detail: t!("build-run-issue-cocoapods-is-required-for-running-apps"),
+            fixes: vec![(t!("build-run-fix-copy-brew-install-cocoapods"), Fix::Copy("brew install cocoapods".into()))],
         });
     }
     if has("CocoaPods's specs repository is too out-of-date") {
         v.push(Issue {
-            title: "CocoaPods needs an update of its package list".into(),
-            detail: "Run the command below in Terminal, then run again.".into(),
-            fixes: vec![("Copy: pod repo update".into(), Fix::Copy("pod repo update".into()))],
+            title: t!("build-run-issue-cocoapods-needs-an-update-of-its"),
+            detail: t!("build-run-issue-run-the-command-below-in-terminal"),
+            fixes: vec![(t!("build-run-fix-copy-pod-repo-update"), Fix::Copy("pod repo update".into()))],
         });
     }
     if has("Unable to boot") || has("Unable to launch") && has("Simulator") {
-        v.push(Issue { title: "The simulator didn't start".into(), detail: "Open the Simulator app, wait for the phone to start, then run again.".into(), fixes: vec![("Open Simulator".into(), Fix::OpenSimulator)] });
+        v.push(Issue { title: t!("build-run-issue-the-simulator-didn-t-start"), detail: t!("build-run-issue-open-the-simulator-app-wait-for"), fixes: vec![(t!("build-run-fix-open-simulator"), Fix::OpenSimulator)] });
     }
     if has("Android license status unknown") || has("android-licenses") {
         v.push(Issue {
-            title: "Android licences aren't accepted".into(),
-            detail: "Accept them once in Terminal.".into(),
-            fixes: vec![("Copy: flutter doctor --android-licenses".into(), Fix::Copy("flutter doctor --android-licenses".into()))],
+            title: t!("build-run-issue-android-licences-aren-t-accepted"),
+            detail: t!("build-run-issue-accept-them-once-in-terminal"),
+            fixes: vec![(t!("build-run-fix-copy-flutter-doctor-android-licenses"), Fix::Copy("flutter doctor --android-licenses".into()))],
         });
     }
     if has("No supported devices found with name or id matching") || has("No devices found with name or id matching") || has("is not connected") {
         v.push(Issue {
-            title: "This device isn't available anymore".into(),
-            detail: "It was turned off or disconnected since the list was made. Start it again (or reconnect it), refresh the devices, then run.".into(),
-            fixes: vec![("⟳ Refresh devices".into(), Fix::RefreshDevices), ("Open Simulator".into(), Fix::OpenSimulator)],
+            title: t!("build-run-issue-this-device-isn-t-available-anymore"),
+            detail: t!("build-run-issue-it-was-turned-off-or-disconnected"),
+            fixes: vec![(t!("build-run-fix-refresh-devices"), Fix::RefreshDevices), (t!("build-run-fix-open-simulator"), Fix::OpenSimulator)],
         });
     }
     if has("Waiting for another flutter command to release the startup lock") {
         v.push(Issue {
-            title: "Another Flutter command is still running".into(),
-            detail: "Flutter runs one command at a time per SDK. This run waits for the other one (a run, Flutter Doctor or a terminal) to finish. Stop the other runs if it doesn't move.".into(),
-            fixes: vec![("■ Stop all runs".into(), Fix::StopAll)],
+            title: t!("build-run-issue-another-flutter-command-is-still-running"),
+            detail: t!("build-run-issue-flutter-runs-one-command-at-a"),
+            fixes: vec![(t!("build-run-fix-stop-all-runs"), Fix::StopAll)],
         });
     }
     if has("Error running pod install") || has("pod install` failed") || has("CocoaPods could not find compatible versions") {
         v.push(Issue {
-            title: "CocoaPods couldn't install the iOS libraries".into(),
-            detail: "Cleaning the build makes CocoaPods start over, which usually fixes it. If it keeps failing, update its package list.".into(),
-            fixes: vec![("🧹 Clean and run again".into(), Fix::CleanRun), ("Copy: pod repo update".into(), Fix::Copy("pod repo update".into()))],
+            title: t!("build-run-issue-cocoapods-couldn-t-install-the-ios"),
+            detail: t!("build-run-issue-cleaning-the-build-makes-cocoapods-start"),
+            fixes: vec![(t!("build-run-fix-clean-and-run-again"), Fix::CleanRun), (t!("build-run-fix-copy-pod-repo-update"), Fix::Copy("pod repo update".into()))],
         });
     }
     if has("Unicode Normalization not appropriate for ASCII-8BIT") || has("requires your terminal to be using UTF-8") {
         v.push(Issue {
-            title: "CocoaPods needed UTF-8 text".into(),
-            detail: "Runs now always use UTF-8. Run again.".into(),
-            fixes: vec![("↻ Try again".into(), Fix::Retry)],
+            title: t!("build-run-issue-cocoapods-needed-utf-8-text"),
+            detail: t!("build-run-issue-runs-now-always-use-utf-8"),
+            fixes: vec![(t!("build-run-fix-try-again"), Fix::Retry)],
         });
     }
     if has("Unsupported class file major version") || has("requires Java") || has("Could not determine java version") || has("Unable to locate a Java Runtime") {
         v.push(Issue {
-            title: "Android builds need a newer Java".into(),
-            detail: "Point Flutter at the Java that comes with Android Studio (copy the command below, run it in Terminal), then run again.".into(),
+            title: t!("build-run-issue-android-builds-need-a-newer-java"),
+            detail: t!("build-run-issue-point-flutter-at-the-java-that"),
             fixes: vec![
-                ("Copy: flutter config --jdk-dir …".into(), Fix::Copy("flutter config --jdk-dir \"/Applications/Android Studio.app/Contents/jbr/Contents/Home\"".into())),
-                ("Run Flutter Doctor".into(), Fix::Doctor),
+                (t!("build-run-fix-copy-flutter-config-jdk-dir"), Fix::Copy("flutter config --jdk-dir \"/Applications/Android Studio.app/Contents/jbr/Contents/Home\"".into())),
+                (t!("build-run-fix-run-flutter-doctor"), Fix::Doctor),
             ],
         });
     }
@@ -697,34 +701,34 @@ pub fn diagnose(lines: &[String], xc: &XcodeInfo) -> Vec<Issue> {
     if let Some(line) = namespace {
         let package = line.split("pub.dev/").nth(1).and_then(|rest| rest.split('/').next())
             .map(|folder| folder.rsplit_once('-').map(|(name, version)| format!("{name} {version}")).unwrap_or_else(|| folder.to_string()));
-        let package = package.unwrap_or_else(|| "A package".into());
+        let package = package.unwrap_or_else(|| t!("build-run-a-package"));
         v.push(Issue {
-            title: format!("{package} is too old for this Android build"),
-            detail: format!("{package} declares no namespace, which the Android Gradle Plugin 8 requires. Export the code again and run: android/build.gradle.kts then gives such packages one, as FlutterFlow's build.gradle does. A newer version of the package (Custom Code › dependencies) fixes it too."),
-            fixes: vec![("↻ Export and run again".into(), Fix::Retry)],
+            title: t!("build-run-package-too-old-title", package = package.as_str()),
+            detail: t!("build-run-package-too-old-detail", package = package.as_str()),
+            fixes: vec![(t!("build-run-fix-export-and-run-again"), Fix::Retry)],
         });
     }
     if namespace.is_none() && (has("Gradle task assembleDebug failed") || has("Gradle build failed")) {
-        v.push(Issue { title: "The Android build failed".into(), detail: "Flutter Doctor usually shows what's missing in the Android setup.".into(), fixes: vec![("Run Flutter Doctor".into(), Fix::Doctor)] });
+        v.push(Issue { title: t!("build-run-issue-the-android-build-failed"), detail: t!("build-run-issue-flutter-doctor-usually-shows-what-s"), fixes: vec![(t!("build-run-fix-run-flutter-doctor"), Fix::Doctor)] });
     }
     if let Some(l) = lines.iter().find(|l| l.contains("lib/") && l.contains(".dart:") && l.contains("Error")) {
         v.push(Issue {
-            title: "The generated code has an error".into(),
-            detail: format!("{l}\nThis is a problem in the exported code; please report it. Removing the widget or action named in the file usually avoids it."),
+            title: t!("build-run-issue-the-generated-code-has-an-error"),
+            detail: t!("build-run-generated-code-error-detail", line = l.as_str()),
             fixes: vec![],
         });
     }
     if v.is_empty() && (has("Error launching application") || has("Could not build the application") || has("BUILD FAILED") || has("Error: Unable to") || has("Failed to build")) {
         v.push(Issue {
-            title: "The app couldn't be built or started".into(),
-            detail: "Most of the time an old build is in the way: clean it and run again. If that doesn't help, Flutter Doctor shows what's missing.".into(),
-            fixes: vec![("🧹 Clean and run again".into(), Fix::CleanRun), ("↻ Try again".into(), Fix::Retry), ("Run Flutter Doctor".into(), Fix::Doctor)],
+            title: t!("build-run-issue-the-app-couldn-t-be-built"),
+            detail: t!("build-run-issue-most-of-the-time-an-old"),
+            fixes: vec![(t!("build-run-fix-clean-and-run-again"), Fix::CleanRun), (t!("build-run-fix-try-again"), Fix::Retry), (t!("build-run-fix-run-flutter-doctor"), Fix::Doctor)],
         });
     }
     if has("Developer Mode") && has("disabled") {
         v.push(Issue {
-            title: "Developer Mode is off on the device".into(),
-            detail: "On the iPhone: Settings › Privacy & Security › Developer Mode, turn it on and restart the phone.".into(),
+            title: t!("build-run-issue-developer-mode-is-off-on-the"),
+            detail: t!("build-run-issue-on-the-iphone-settings-privacy-security"),
             fixes: vec![],
         });
     }
@@ -779,15 +783,15 @@ fn apply_fix(lr: &mut LocalRun, ctx: &egui::Context, fix: &Fix, macos: bool) {
 }
 
 fn issue_card(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, issue: &Issue, macos: bool) {
-    egui::Frame::new().fill(Color32::from_rgb(0x2A, 0x1E, 0x14)).stroke(Stroke::new(1.0, YELLOW)).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+    egui::Frame::new().fill(hue(ui, Role::BuildRunWarningFill)).stroke(Stroke::new(1.0, hue(ui, Role::BuildStudioYellow))).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(format!("⚠  {}", issue.title)).strong().size(14.5).color(YELLOW));
-        ui.label(RichText::new(&issue.detail).color(TEXT));
+        ui.label(RichText::new(format!("⚠  {}", issue.title)).strong().size(14.5).color(hue(ui, Role::BuildStudioYellow)));
+        ui.label(RichText::new(&issue.detail).color(hue(ui, Role::Text)));
         if !issue.fixes.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for (label, fix) in &issue.fixes {
                     let primary = matches!(fix, Fix::InstallIosPlatform | Fix::CleanRun | Fix::Retry | Fix::RefreshDevices);
-                    let b = if primary { egui::Button::new(RichText::new(label).color(Color32::WHITE)).fill(ACCENT) } else { egui::Button::new(label.as_str()) };
+                    let b = if primary { egui::Button::new(RichText::new(label).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent)) } else { egui::Button::new(label.as_str()) };
                     let busy = (matches!(fix, Fix::InstallIosPlatform) && lr.platform_task.lock().unwrap().running)
                         || (matches!(fix, Fix::CleanRun | Fix::Retry) && (lr.clean_task.lock().unwrap().running || lr.pending_run.is_some()));
                     if ui.add_enabled(!busy, b).clicked() {
@@ -804,14 +808,14 @@ fn issue_card(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, issue: &Issue
             if running {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new("Installing the iOS platform with Xcode… this can take a while.").color(MUTED));
+                    ui.label(RichText::new(t!("build-run-installing-the-ios-platform-with")).color(hue(ui, Role::TextMuted)));
                 });
             }
             if !lines.is_empty() {
                 task_log(ui, "platform_log", &lines, 120.0);
             }
             if code == Some(0) {
-                ui.label(RichText::new("✔ iOS platform installed. Run again.").color(GREEN));
+                ui.label(RichText::new(t!("build-run-ios-platform-installed-run-again")).color(hue(ui, Role::Success)));
             }
         }
     });
@@ -963,7 +967,7 @@ fn run_into(task: &Shared<Task>, ctx: &egui::Context, program: &Path, args: &[St
     }
     match cmd.spawn() {
         Err(e) => {
-            task.lock().unwrap().lines.push(format!("Could not start: {e}"));
+            task.lock().unwrap().lines.push(t!("build-run-could-not-start", error = e.to_string()));
             -1
         }
         Ok(mut child) => {
@@ -1599,40 +1603,44 @@ fn pill(ui: &mut Ui, text: &str, col: Color32) {
 }
 
 fn task_log(ui: &mut Ui, id: &str, lines: &[String], height: f32) {
-    egui::Frame::new().fill(Color32::from_rgb(0x0B, 0x0C, 0x0E)).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+    egui::Frame::new().fill(hue(ui, Role::BuildRunConsole)).stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         egui::ScrollArea::vertical().id_salt(id).max_height(height).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
             for l in lines {
                 let col = if l.contains("[✓]") || l.contains("finished") {
-                    GREEN
+                    hue(ui, Role::Success)
                 } else if l.contains("[✗]") || l.to_lowercase().contains("error") || l.contains("failed") {
-                    RED
+                    hue(ui, Role::BuildStudioRed)
                 } else if l.contains("[!]") || l.contains("Warning") {
-                    YELLOW
+                    hue(ui, Role::BuildStudioYellow)
                 } else if l.starts_with("$ ") {
-                    ACCENT_HI
+                    hue(ui, Role::AccentHover)
                 } else {
-                    Color32::from_rgb(0xC8, 0xCA, 0xD0)
+                    hue(ui, Role::BuildRunConsoleText)
                 };
                 ui.label(RichText::new(l).monospace().size(11.5).color(col));
             }
             if lines.is_empty() {
-                ui.label(RichText::new("No output yet.").color(MUTED).size(12.0));
+                ui.label(RichText::new(t!("build-run-no-output-yet")).color(hue(ui, Role::TextMuted)).size(12.0));
             }
         });
     });
 }
 
-fn status_color(s: &str) -> Color32 {
+fn status_color(on: &egui::Ui, s: &str) -> Color32 {
     match s {
-        "Running" => GREEN,
-        "Building" | "Reloading" | "Restarting" => YELLOW,
-        "Failed" => RED,
-        _ => MUTED,
+        "Running" => hue(on, Role::Success),
+        "Building" | "Reloading" | "Restarting" => hue(on, Role::BuildStudioYellow),
+        "Failed" => hue(on, Role::BuildStudioRed),
+        _ => hue(on, Role::TextMuted),
     }
 }
 
 pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || window_now(local, editor, ctx));
+}
+
+fn window_now(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     if local.open {
         local.open = false;
         local.panel = true;
@@ -1646,7 +1654,7 @@ pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
         local.refresh_detection();
     }
     ensure_folder(local, editor);
-    let title = format!("Local Run — {}", editor.project.name);
+    let title = t!("build-run-window-title", project = editor.project.name.as_str());
     if local.embed {
         let mut open = true;
         egui::Window::new(RichText::new(format!("⚡ {title}")).strong())
@@ -1654,7 +1662,7 @@ pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
             .open(&mut open)
             .fixed_size(vec2(760.0, 860.0))
             .collapsible(false)
-            .frame(egui::Frame::window(&ctx.style()).fill(BG).stroke(Stroke::new(1.0, BORDER)).corner_radius(14).inner_margin(egui::Margin::same(12)))
+            .frame(egui::Frame::window(&ctx.style()).fill(hue(ctx, Role::BgWindow)).stroke(Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(14).inner_margin(egui::Margin::same(12)))
             .show(ctx, |ui| contents(local, editor, ui));
         local.panel = open;
         return;
@@ -1663,10 +1671,10 @@ pub fn window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("local_run_window"), builder, |vctx, class| {
         if class == egui::ViewportClass::Embedded {
             let mut open = true;
-            egui::Window::new(RichText::new("⚡ Local Run").strong()).open(&mut open).fixed_size(vec2(760.0, 860.0)).show(vctx, |ui| contents(local, editor, ui));
+            egui::Window::new(RichText::new(t!("build-run-local-run-2")).strong()).open(&mut open).fixed_size(vec2(760.0, 860.0)).show(vctx, |ui| contents(local, editor, ui));
             local.panel = open;
         } else {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| contents(local, editor, ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin::same(12))).show(vctx, |ui| contents(local, editor, ui));
             if vctx.input(|i| i.viewport().close_requested()) {
                 local.panel = false;
             }
@@ -1680,11 +1688,11 @@ fn contents(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     ui.add_space(8.0);
     let ready = local.current_sdk().is_some();
     ui.horizontal(|ui| {
-        for (i, name) in ["▶  Run", "⚙  Setup"].iter().enumerate() {
+        for (i, name) in [t!("build-run-tab-run"), t!("build-run-tab-setup")].iter().enumerate() {
             let on = local.tab == i;
-            let b = egui::Button::new(RichText::new(*name).strong().color(if on { Color32::WHITE } else { TEXT }))
-                .fill(if on { ACCENT } else { PANEL2 })
-                .stroke(Stroke::new(1.0, if on { ACCENT } else { BORDER }))
+            let b = egui::Button::new(RichText::new(name.as_str()).strong().color(if on { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) }))
+                .fill(if on { hue(ui, Role::Accent) } else { hue(ui, Role::SurfaceRaised) })
+                .stroke(Stroke::new(1.0, if on { hue(ui, Role::Accent) } else { hue(ui, Role::Line) }))
                 .corner_radius(8.0)
                 .min_size(vec2(110.0, 30.0));
             if ui.add(b).clicked() {
@@ -1692,7 +1700,7 @@ fn contents(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             }
         }
         if !ready {
-            ui.label(RichText::new("Finish the setup to run on devices").color(YELLOW).size(12.0));
+            ui.label(RichText::new(t!("build-run-finish-the-setup-to-run")).color(hue(ui, Role::BuildStudioYellow)).size(12.0));
         }
     });
     ui.add_space(6.0);
@@ -1709,19 +1717,19 @@ fn setup_tab(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui:
     }
     let done = step_done(local);
     ui.horizontal_wrapped(|ui| {
-        for (i, s) in STEPS.iter().take(4).enumerate() {
+        for (i, s) in STEP_KEYS.iter().map(|key| fullapp_i18n::tr(&crate::LOCALE, key)).take(4).enumerate() {
             let on = local.step == i;
             let mark = if done[i] { "✔" } else { "○" };
-            let b = egui::Button::new(RichText::new(format!("{mark} {}. {s}", i + 1)).size(12.5).color(if on { Color32::WHITE } else if done[i] { GREEN } else { TEXT }))
-                .fill(if on { Color32::from_rgb(0x2A, 0x26, 0x55) } else { PANEL })
-                .stroke(Stroke::new(1.0, if on { ACCENT_HI } else { BORDER }))
+            let b = egui::Button::new(RichText::new(format!("{mark} {}. {s}", i + 1)).size(12.5).color(if on { hue(ui, Role::AccentText) } else if done[i] { hue(ui, Role::Success) } else { hue(ui, Role::Text) }))
+                .fill(if on { hue(ui, Role::BuildAiUser) } else { hue(ui, Role::SurfacePanel) })
+                .stroke(Stroke::new(1.0, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) }))
                 .corner_radius(8.0)
                 .min_size(vec2(0.0, 28.0));
             if ui.add(b).clicked() {
                 local.step = i;
             }
             if i < 3 {
-                ui.label(RichText::new("›").color(MUTED));
+                ui.label(RichText::new("›").color(hue(ui, Role::TextMuted)));
             }
         }
     });
@@ -1736,15 +1744,15 @@ fn setup_tab(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui:
     ui.separator();
     ui.horizontal(|ui| {
         let step = local.step;
-        if step > 0 && ui.button("‹ Back").clicked() {
+        if step > 0 && ui.button(t!("build-run-back")).clicked() {
             local.step -= 1;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if step < 3 {
-                if ui.add(egui::Button::new(RichText::new("Next ›").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("build-run-next")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
                     local.step += 1;
                 }
-            } else if ui.add_enabled(local.current_sdk().is_some(), egui::Button::new(RichText::new("Done: run on devices ▶").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+            } else if ui.add_enabled(local.current_sdk().is_some(), egui::Button::new(RichText::new(t!("build-run-done-run-on-devices")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
                 local.tab = 0;
             }
         });
@@ -1755,43 +1763,43 @@ fn header_bar(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let lr = &mut *local;
     let dir = lr.project_dir();
     let exported = dir.join("pubspec.yaml").exists();
-    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
+    egui::Frame::new().fill(hue(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(10).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             match lr.current_sdk() {
                 Some(s) => {
                     let (_, col, _) = version_status(&s.version);
-                    pill(ui, &format!("Flutter {}", s.version), col);
+                    pill(ui, &format!("Flutter {}", s.version), hue(ui, col));
                 }
-                None => pill(ui, "No Flutter SDK", RED),
+                None => pill(ui, &t!("build-run-no-flutter-sdk"), hue(ui, Role::BuildStudioRed)),
             }
             let xc = lr.xcode.lock().unwrap().clone();
             if xc.checked {
                 if !xc.installed {
-                    pill(ui, "Xcode not installed", YELLOW);
+                    pill(ui, &t!("build-run-xcode-not-installed"), hue(ui, Role::BuildStudioYellow));
                 } else if xc.missing_ios() {
-                    pill(ui, &format!("iOS {} platform missing", xc.sim_sdk), YELLOW);
+                    pill(ui, &t!("build-run-ios-platform-missing", version = xc.sim_sdk.as_str()), hue(ui, Role::BuildStudioYellow));
                 } else {
-                    pill(ui, &format!("iOS {} ready", xc.sim_sdk), GREEN);
+                    pill(ui, &t!("build-run-ios-ready", version = xc.sim_sdk.as_str()), hue(ui, Role::Success));
                 }
             }
-            ui.label(RichText::new(format!("📁 {}", dir.display())).color(MUTED).size(12.0)).on_hover_text("Project folder (Code Export)");
+            ui.label(RichText::new(format!("📁 {}", dir.display())).color(hue(ui, Role::TextMuted)).size(12.0)).on_hover_text(t!("build-run-project-folder-code-export"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(exported, egui::Button::new("📂 Finder")).on_hover_text("Access Exported Project").clicked() {
+                if ui.add_enabled(exported, egui::Button::new("📂 Finder")).on_hover_text(t!("build-run-access-exported-project")).clicked() {
                     if let Err(e) = fullapp_platform::open_with::open_folder(&dir) { editor.toasts.push((e, editor.time + 3.0)); }
                 }
                 if !lr.ide.is_empty() && lr.ide != "Xcode" {
                     let app_path = lr.ides.iter().find(|i| i.0 == lr.ide).map(|i| i.1.clone());
-                    if ui.add_enabled(exported && app_path.is_some(), egui::Button::new(format!("Open in {}", lr.ide))).clicked() {
+                    if ui.add_enabled(exported && app_path.is_some(), egui::Button::new(t!("build-run-open-in-ide", ide = lr.ide.as_str()))).clicked() {
                         if let Some(a) = app_path {
                             if let Err(e) = fullapp_platform::open_with::open_in_ide(&a.display().to_string(), &dir) { editor.toasts.push((e, editor.time + 3.0)); }
                         }
                     }
                 }
-                let xb = egui::Button::new(RichText::new("🔨 Open in Xcode").color(Color32::WHITE)).fill(Color32::from_rgb(0x1C, 0x6E, 0xD8));
+                let xb = egui::Button::new(RichText::new(t!("build-run-open-in-xcode-2")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::BuildRunXcode));
                 if ui
                     .add_enabled(exported && Path::new("/Applications/Xcode.app").exists(), xb)
-                    .on_hover_text("Open ios/Runner.xcworkspace to set signing, see build errors or run from Xcode. Export the code first.")
+                    .on_hover_text(t!("build-run-open-ios-runner-xcworkspace-to"))
                     .clicked()
                 {
                     open_in_xcode(&dir, false);
@@ -1799,7 +1807,7 @@ fn header_bar(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                 }
                 if let Some(t) = lr.xcode_opened {
                     if ui.input(|i| i.time) - t < 3.0 {
-                        ui.label(RichText::new("Opening in Xcode...").color(MUTED));
+                        ui.label(RichText::new(t!("build-run-opening-in-xcode")).color(hue(ui, Role::TextMuted)));
                         ui.ctx().request_repaint();
                     }
                 }
@@ -1815,18 +1823,18 @@ fn step_done(lr: &LocalRun) -> [bool; 5] {
 
 fn heading(ui: &mut Ui, title: &str, sub: &str) {
     ui.label(RichText::new(title).strong().size(18.0));
-    ui.label(RichText::new(sub).color(MUTED));
+    ui.label(RichText::new(sub).color(hue(ui, Role::TextMuted)));
     ui.add_space(8.0);
 }
 
 fn setup_step(local: &mut LocalRun, ui: &mut Ui) {
-    heading(ui, "Set up the Flutter SDK", "Local Run needs the Flutter SDK. Choose which one to use; the generated code targets Flutter 3.47.8.");
+    heading(ui, &t!("build-run-set-up-the-flutter-sdk"), &t!("build-run-local-run-needs-the-flutter"));
     let lr = &mut *local;
     if lr.sdks.is_empty() {
-        egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, YELLOW)).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
-            ui.label(RichText::new("No Flutter SDK found").strong().color(YELLOW));
-            ui.label("Flutter SDK is required to run apps. Download it, or enter the folder where it is installed below.");
-            if ui.link("flutter.dev — install Flutter").clicked() {
+        egui::Frame::new().fill(hue(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ui, Role::BuildStudioYellow))).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+            ui.label(RichText::new(t!("build-run-no-flutter-sdk-found")).strong().color(hue(ui, Role::BuildStudioYellow)));
+            ui.label(t!("build-run-flutter-sdk-is-required-to"));
+            if ui.link(t!("build-run-install-flutter-link")).clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutter.dev/get-started/install/macos"));
             }
         });
@@ -1834,22 +1842,23 @@ fn setup_step(local: &mut LocalRun, ui: &mut Ui) {
     let mut pick = None;
     for (i, s) in lr.sdks.iter().enumerate() {
         let (label, col, _) = version_status(&s.version);
+        let col = hue(ui, col);
         let on = lr.sdk == i;
-        egui::Frame::new().fill(PANEL).stroke(Stroke::new(if on { 2.0 } else { 1.0 }, if on { ACCENT_HI } else { BORDER })).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+        egui::Frame::new().fill(hue(ui, Role::SurfacePanel)).stroke(Stroke::new(if on { 2.0 } else { 1.0 }, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) })).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 if ui.radio(on, "").clicked() {
                     pick = Some(i);
                 }
                 ui.label(RichText::new(format!("Flutter {}", s.version)).strong().size(15.0));
-                pill(ui, label, col);
+                pill(ui, &label, col);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Copy path").on_hover_text("Flutter SDK path copied!").clicked() {
+                    if ui.small_button(t!("build-run-copy-path")).on_hover_text(t!("build-run-flutter-sdk-path-copied")).clicked() {
                         ui.ctx().copy_text(s.path.display().to_string());
                     }
                 });
             });
-            ui.label(RichText::new(format!("{}  ·  {}", s.source, s.path.display())).color(MUTED).size(12.0));
+            ui.label(RichText::new(format!("{}  ·  {}", s.source, s.path.display())).color(hue(ui, Role::TextMuted)).size(12.0));
         });
         ui.add_space(4.0);
     }
@@ -1858,60 +1867,60 @@ fn setup_step(local: &mut LocalRun, ui: &mut Ui) {
     }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label("Custom Flutter SDK folder");
-        ui.add(egui::TextEdit::singleline(&mut lr.custom_sdk).hint_text("/path/to/flutter").desired_width(300.0));
-        if ui.button("Browse…").clicked() {
-            if let Some(d) = crate::studio::file_dialog::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
+        ui.label(t!("build-run-custom-flutter-sdk-folder"));
+        ui.add(egui::TextEdit::singleline(&mut lr.custom_sdk).hint_text(t!("build-run-path-to-flutter")).desired_width(300.0));
+        if ui.button(t!("build-run-browse")).clicked() {
+            if let Some(d) = crate::studio::file_dialog::FileDialog::new().set_title(t!("build-run-choose-sdk-folder")).pick_folder() {
                 lr.custom_sdk = d.display().to_string();
                 lr.refresh_detection();
             }
         }
-        if ui.button("⟳ Detect again").clicked() {
+        if ui.button(t!("build-run-detect-again")).clicked() {
             lr.refresh_detection();
         }
     });
     ui.add_space(12.0);
-    ui.label(RichText::new("Prerequisites").strong().size(15.0));
+    ui.label(RichText::new(t!("build-run-prerequisites")).strong().size(15.0));
     let git_ok = lr.prereqs.first().map(|p| p.1).unwrap_or(false);
     for (name, ok, help) in &lr.prereqs {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if *ok { "✔" } else { "✗" }).color(if *ok { GREEN } else { YELLOW }).strong());
+            ui.label(RichText::new(if *ok { "✔" } else { "✗" }).color(if *ok { hue(ui, Role::Success) } else { hue(ui, Role::BuildStudioYellow) }).strong());
             ui.label(RichText::new(name).strong());
-            ui.label(RichText::new(help).color(MUTED).size(12.0));
+            ui.label(RichText::new(help).color(hue(ui, Role::TextMuted)).size(12.0));
         });
     }
     ui.add_space(12.0);
-    ui.label(RichText::new("Xcode and iOS").strong().size(15.0));
+    ui.label(RichText::new(t!("build-run-xcode-and-ios")).strong().size(15.0));
     let xc = lr.xcode.lock().unwrap().clone();
     if !xc.checked {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new("Checking Xcode…").color(MUTED));
+            ui.label(RichText::new(t!("build-run-checking-xcode")).color(hue(ui, Role::TextMuted)));
         });
     } else if !xc.installed {
-        ui.label(RichText::new("Xcode isn't installed: iOS and macOS runs need it (Mac App Store).").color(YELLOW));
+        ui.label(RichText::new(t!("build-run-xcode-isn-t-installed-ios")).color(hue(ui, Role::BuildStudioYellow)));
     } else {
-        ui.label(RichText::new(format!("{}  ·  iOS SDK {}  ·  iOS simulators installed: {}", xc.version, xc.sim_sdk, if xc.runtimes.is_empty() { "none".into() } else { xc.runtimes.join(", ") })).color(MUTED).size(12.5));
+        ui.label(RichText::new(t!("build-run-xcode-summary", xcode = xc.version.as_str(), sdk = xc.sim_sdk.as_str(), runtimes = if xc.runtimes.is_empty() { t!("build-run-none") } else { xc.runtimes.join(", ") })).color(hue(ui, Role::TextMuted)).size(12.5));
         if xc.missing_ios() {
             let issue = diagnose(&["is not installed. Please download and install the platform".to_string()], &xc).remove(0);
             let ctx2 = ui.ctx().clone();
             issue_card(lr, ui, &ctx2, &issue, false);
         } else {
-            ui.label(RichText::new(format!("✔ iOS {} platform installed", xc.sim_sdk)).color(GREEN));
+            ui.label(RichText::new(t!("build-run-ios-platform-installed", version = xc.sim_sdk.as_str())).color(hue(ui, Role::Success)));
         }
     }
     ui.add_space(12.0);
-    ui.label(RichText::new("Download a Flutter SDK").strong().size(15.0));
-    ui.label(RichText::new(format!("Get the version the generated code targets ({REQUIRED_FLUTTER}) or another stable version. It is kept in {}.", managed_sdk_dir().display())).color(MUTED).size(12.0));
+    ui.label(RichText::new(t!("build-run-download-a-flutter-sdk")).strong().size(15.0));
+    ui.label(RichText::new(t!("build-run-get-sdk-version", version = REQUIRED_FLUTTER, folder = managed_sdk_dir().display().to_string())).color(hue(ui, Role::TextMuted)).size(12.0));
     let (dl_running, dl_lines, dl_code) = {
         let t = lr.download_task.lock().unwrap();
         (t.running, t.lines.clone(), t.code)
     };
     ui.horizontal(|ui| {
-        ui.label("Version");
+        ui.label(t!("build-run-version"));
         ui.add(egui::TextEdit::singleline(&mut lr.download_version).desired_width(90.0));
         let can = git_ok && !dl_running && !lr.download_version.trim().is_empty();
-        if ui.add_enabled(can, egui::Button::new("⬇ Download Flutter SDK")).clicked() {
+        if ui.add_enabled(can, egui::Button::new(t!("build-run-download-flutter-sdk"))).clicked() {
             start_download(lr, ui.ctx());
         }
         if dl_running {
@@ -1919,7 +1928,7 @@ fn setup_step(local: &mut LocalRun, ui: &mut Ui) {
         }
     });
     if !git_ok {
-        ui.label(RichText::new("Please check the above prerequisites to continue downloading the Flutter SDK.").color(YELLOW).size(12.0));
+        ui.label(RichText::new(t!("build-run-please-check-the-above-prerequisites")).color(hue(ui, Role::BuildStudioYellow)).size(12.0));
     }
     if !dl_lines.is_empty() {
         task_log(ui, "download_log", &dl_lines, 140.0);
@@ -1928,30 +1937,30 @@ fn setup_step(local: &mut LocalRun, ui: &mut Ui) {
         lr.refresh_detection();
     }
     ui.add_space(10.0);
-    if lr.current_sdk().is_some() && ui.add(egui::Button::new(RichText::new("Next: Flutter Doctor →").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+    if lr.current_sdk().is_some() && ui.add(egui::Button::new(RichText::new(t!("build-run-next-flutter-doctor")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
         lr.step = 1;
     }
 }
 
 fn doctor_step(local: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context) {
-    heading(ui, "Flutter Doctor", "Flutter Doctor checks your Flutter installation and the tools it depends on.");
+    heading(ui, &t!("build-run-flutter-doctor-2"), &t!("build-run-flutter-doctor-checks-your-flutter"));
     let lr = &mut *local;
     let (running, lines, code) = {
         let t = lr.doctor.lock().unwrap();
         (t.running, t.lines.clone(), t.code)
     };
     ui.horizontal(|ui| {
-        let label = if code.is_some() { "⟳ Run Flutter Doctor again" } else { "▶ Run Flutter Doctor" };
-        if ui.add_enabled(!running && lr.flutter().is_some(), egui::Button::new(RichText::new(label).color(Color32::WHITE)).fill(ACCENT)).clicked() {
+        let label = if code.is_some() { t!("build-run-doctor-again") } else { t!("build-run-doctor-run") };
+        if ui.add_enabled(!running && lr.flutter().is_some(), egui::Button::new(RichText::new(label).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
             if let (Some(f), Some(s)) = (lr.flutter(), lr.current_sdk()) {
                 spawn_task(&lr.doctor, ctx, f, vec!["doctor".into(), "-v".into()], None, path_env(&s.path));
             }
         }
         if running {
             ui.spinner();
-            ui.label(RichText::new("Checking…").color(MUTED));
+            ui.label(RichText::new(t!("build-run-checking")).color(hue(ui, Role::TextMuted)));
         }
-        if ui.add_enabled(!lines.is_empty(), egui::Button::new("Copy Flutter Doctor output")).clicked() {
+        if ui.add_enabled(!lines.is_empty(), egui::Button::new(t!("build-run-copy-doctor-output"))).clicked() {
             ui.ctx().copy_text(lines.join("\n"));
         }
     });
@@ -1959,34 +1968,34 @@ fn doctor_step(local: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context) {
     let summary: Vec<&String> = lines.iter().filter(|l| l.starts_with('[')).collect();
     if !summary.is_empty() {
         for l in summary {
-            let col = if l.starts_with("[✓]") { GREEN } else if l.starts_with("[!]") { YELLOW } else if l.starts_with("[✗]") { RED } else { TEXT };
+            let col = if l.starts_with("[✓]") { hue(ui, Role::Success) } else if l.starts_with("[!]") { hue(ui, Role::BuildStudioYellow) } else if l.starts_with("[✗]") { hue(ui, Role::BuildStudioRed) } else { hue(ui, Role::Text) };
             ui.label(RichText::new(l).color(col));
         }
         ui.add_space(6.0);
     }
     task_log(ui, "doctor_log", &lines, 360.0);
-    if code.is_some() && ui.add(egui::Button::new(RichText::new("Next: Code Export →").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+    if code.is_some() && ui.add(egui::Button::new(RichText::new(t!("build-run-next-code-export")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
         lr.step = 2;
     }
 }
 
 fn export_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egui::Context) {
-    heading(ui, "Code Export", "Choose how Local Run exports your project code. The first export creates the Flutter project (iOS, Android, macOS and web).");
+    heading(ui, &t!("build-run-code-export"), &t!("build-run-choose-how-local-run-exports"));
     {
         let lr = &mut *local;
         ui.horizontal(|ui| {
-            ui.label("Project folder");
+            ui.label(t!("build-run-project-folder"));
             ui.add(egui::TextEdit::singleline(&mut lr.export_dir).desired_width(420.0));
-            if ui.button("Browse…").clicked() {
-                if let Some(d) = crate::studio::file_dialog::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
+            if ui.button(t!("build-run-browse")).clicked() {
+                if let Some(d) = crate::studio::file_dialog::FileDialog::new().set_title(t!("build-run-choose-export-folder")).pick_folder() {
                     lr.export_dir = d.display().to_string();
                 }
             }
         });
         ui.horizontal(|ui| {
-            crate::editor::property::toggle(ui, &mut lr.format_code);
-            ui.label("Format exported code");
-            ui.label(RichText::new("Disabling code formatting improves code export speed which helps in faster iteration.").color(MUTED).size(12.0));
+            crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut lr.format_code));
+            ui.label(t!("build-run-format-exported-code"));
+            ui.label(RichText::new(t!("build-run-disabling-code-formatting-improves-code")).color(hue(ui, Role::TextMuted)).size(12.0));
         });
     }
     ui.add_space(6.0);
@@ -1995,20 +2004,20 @@ fn export_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egu
         (t.running, t.lines.clone(), t.code)
     };
     ui.horizontal(|ui| {
-        if ui.add_enabled(!running && local.current_sdk().is_some(), egui::Button::new(RichText::new("⬇ Export code").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+        if ui.add_enabled(!running && local.current_sdk().is_some(), egui::Button::new(RichText::new(t!("build-run-export-code")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
             start_export(local, editor, ctx);
         }
         if running {
             ui.spinner();
-            ui.label(RichText::new("Exporting the generated code…").color(MUTED));
+            ui.label(RichText::new(t!("build-run-exporting-the-generated-code")).color(hue(ui, Role::TextMuted)));
         }
-        if ui.add_enabled(local.project_dir().exists(), egui::Button::new("📂 Access Exported Project")).clicked() {
+        if ui.add_enabled(local.project_dir().exists(), egui::Button::new(t!("build-run-access-exported-project-button"))).clicked() {
             if let Err(e) = fullapp_platform::open_with::open_folder(&local.project_dir()) { editor.toast(e); }
         }
     });
     ui.add_space(6.0);
     task_log(ui, "export_log", &lines, 360.0);
-    if code == Some(0) && ui.add(egui::Button::new(RichText::new("Next: Configure IDE →").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+    if code == Some(0) && ui.add(egui::Button::new(RichText::new(t!("build-run-next-configure-ide")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
         local.step = 3;
     }
 }
@@ -2016,21 +2025,22 @@ fn export_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egu
 fn ide_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     heading(
         ui,
-        "Configure IDE",
-        "Set an IDE to open and debug your project locally. Changes made in the IDE do not sync back and are overwritten when you edit the project here.",
+        &t!("build-run-configure-ide"),
+        &t!("build-run-set-an-ide-to-open"),
     );
     let lr = &mut *local;
     let dir = lr.project_dir();
     let exported = dir.join("pubspec.yaml").exists();
     if !exported {
-        ui.label(RichText::new("Export the code first (step 3).").color(YELLOW));
+        ui.label(RichText::new(t!("build-run-export-the-code-first-step")).color(hue(ui, Role::BuildStudioYellow)));
     }
-    crate::editor::left::search_box(ui, &mut lr.ide_query, "Search IDEs");
+    let hint = t!("build-run-search-ides");
+    crate::studio::look::legacy(ui, |ui| crate::editor::left::search_box(ui, &mut lr.ide_query, &hint));
     ui.add_space(4.0);
-    ui.label(RichText::new("Installed IDEs").size(11.5).color(MUTED).strong());
+    ui.label(RichText::new(t!("build-run-installed-ides")).size(11.5).color(hue(ui, Role::TextMuted)).strong());
     let q = lr.ide_query.to_lowercase();
     if lr.ides.is_empty() {
-        ui.label(RichText::new(if fullapp_platform::open_with::Os::current() == fullapp_platform::open_with::Os::MacOs { "No known IDE found in Applications." } else { "No known IDE found in the PATH." }).color(MUTED));
+        ui.label(RichText::new(if fullapp_platform::open_with::Os::current() == fullapp_platform::open_with::Os::MacOs { t!("build-run-no-known-ide-found-in-2") } else { t!("build-run-no-known-ide-found-in") }).color(hue(ui, Role::TextMuted)));
     }
     let mut open_with: Option<PathBuf> = None;
     let mut failed: Option<String> = None;
@@ -2042,9 +2052,9 @@ fn ide_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             if ui.radio(lr.ide == name, RichText::new(&name).strong()).clicked() {
                 lr.ide = name.clone();
             }
-            ui.label(RichText::new(path.display().to_string()).color(MUTED).size(11.5));
+            ui.label(RichText::new(path.display().to_string()).color(hue(ui, Role::TextMuted)).size(11.5));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(exported, egui::Button::new(format!("Open in {name}"))).clicked() {
+                if ui.add_enabled(exported, egui::Button::new(t!("build-run-open-in-ide", ide = name.as_str()))).clicked() {
                     lr.ide = name.clone();
                     open_with = Some(path.clone());
                 }
@@ -2052,8 +2062,8 @@ fn ide_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         });
     }
     ui.horizontal(|ui| {
-        ui.label("Or enter a custom IDE name");
-        ui.add(egui::TextEdit::singleline(&mut lr.custom_ide).hint_text("e.g. Nova").desired_width(180.0));
+        ui.label(t!("build-run-or-enter-a-custom-ide"));
+        ui.add(egui::TextEdit::singleline(&mut lr.custom_ide).hint_text(t!("build-run-e-g-nova")).desired_width(180.0));
         if ui.add_enabled(exported && !lr.custom_ide.trim().is_empty(), egui::Button::new("Open")).clicked() {
             lr.ide = lr.custom_ide.trim().to_string();
             if let Err(e) = fullapp_platform::open_with::open_in_ide(lr.custom_ide.trim(), &dir) { failed = Some(e); }
@@ -2070,10 +2080,10 @@ fn ide_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     if let Some(e) = failed { editor.toasts.push((e, editor.time + 3.0)); }
     ui.add_space(8.0);
     if let Some(s) = lr.current_sdk() {
-        ui.label(RichText::new(format!("Point your IDE at the Flutter SDK: {}  (written to .vscode/settings.json on export)", s.path.display())).color(MUTED).size(12.0));
+        ui.label(RichText::new(t!("build-run-point-ide", folder = s.path.display().to_string())).color(hue(ui, Role::TextMuted)).size(12.0));
     }
     ui.add_space(8.0);
-    if ui.add(egui::Button::new(RichText::new("Next: Run on devices →").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+    if ui.add(egui::Button::new(RichText::new(t!("build-run-next-run-on-devices")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
         lr.step = 4;
     }
 }
@@ -2095,6 +2105,8 @@ fn platform_icon(platform: &str) -> (&'static str, &'static str) {
         ("▣", "Other")
     }
 }
+
+const PHASE_KEYS: [&str; 5] = ["build-run-status-exporting", "build-run-phase-packages", "build-run-status-building", "build-run-phase-install", "build-run-phase-running"];
 
 pub const PHASES: [(&str, &str); 5] = [
     ("Export", "Exporting project..."),
@@ -2125,11 +2137,11 @@ pub fn phase(lines: &[String], status: &str) -> usize {
     ph
 }
 
-fn status_text(st: &str) -> &str {
+fn status_text(st: &str) -> String {
     match st {
-        "Reloading" => "Reloading your app",
-        "Restarting" => "Restarting...",
-        other => other,
+        "Reloading" => t!("build-run-reloading-your-app"),
+        "Restarting" => t!("build-run-restarting"),
+        other => other.to_string(),
     }
 }
 
@@ -2180,25 +2192,25 @@ fn alive(st: &str) -> bool {
     matches!(st, "Running" | "Building" | "Reloading" | "Restarting")
 }
 
-pub fn status_line(lr: &LocalRun) -> (String, Color32) {
+pub fn status_line(lr: &LocalRun) -> (String, Role, bool) {
     let sts: Vec<String> = lr.sessions.iter().map(|s| s.status.lock().unwrap().clone()).collect();
     let running = sts.iter().filter(|s| matches!(s.as_str(), "Running" | "Reloading" | "Restarting")).count();
     if lr.clean_task.lock().unwrap().running {
-        ("Cleaning the build...".into(), YELLOW)
+        (t!("build-run-status-cleaning"), Role::BuildStudioYellow, false)
     } else if lr.export_task.lock().unwrap().running || lr.run_after_export || lr.pending_run.is_some() {
-        ("Exporting project...".into(), YELLOW)
+        (t!("build-run-status-exporting"), Role::BuildStudioYellow, false)
     } else if sts.iter().any(|s| s == "Reloading") {
-        ("Hot Reloading App...".into(), YELLOW)
+        (t!("build-run-status-reloading"), Role::BuildStudioYellow, false)
     } else if sts.iter().any(|s| s == "Building") {
-        ("Building the app".into(), YELLOW)
+        (t!("build-run-status-building"), Role::BuildStudioYellow, false)
     } else if running > 0 {
-        (format!("Running on {running} device{}", if running == 1 { "" } else { "s" }), GREEN)
+        (t!("build-run-status-running", count = running), Role::Success, false)
     } else if sts.iter().any(|s| s == "Failed") {
-        ("App is not running".into(), RED)
+        (t!("build-run-status-not-running"), Role::BuildStudioRed, false)
     } else if lr.current_sdk().is_none() {
-        ("Set up local run".into(), YELLOW)
+        (t!("build-run-status-set-up"), Role::BuildStudioYellow, true)
     } else {
-        ("Not running on devices".into(), MUTED)
+        (t!("build-run-status-idle"), Role::TextMuted, true)
     }
 }
 
@@ -2316,7 +2328,7 @@ fn push_and_send(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context,
 }
 
 fn icon_button(ui: &mut Ui, enabled: bool, icon: &str, tip: &str, fill: Option<Color32>) -> bool {
-    let mut b = egui::Button::new(RichText::new(icon).size(14.0).color(if fill.is_some() { Color32::WHITE } else { TEXT })).min_size(vec2(28.0, 26.0)).corner_radius(6.0);
+    let mut b = egui::Button::new(RichText::new(icon).size(14.0).color(if fill.is_some() { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) })).min_size(vec2(28.0, 26.0)).corner_radius(6.0);
     b = match fill {
         Some(f) => b.fill(f),
         None => b.frame(false),
@@ -2327,25 +2339,26 @@ fn icon_button(ui: &mut Ui, enabled: bool, icon: &str, tip: &str, fill: Option<C
 pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let lr = &mut *local;
-    let (status, col) = status_line(lr);
+    let (status, col, _) = status_line(lr);
+    let col = hue(ui, col);
     let any_alive = lr.sessions.iter().any(|s| alive(&s.status.lock().unwrap()));
     let any_running = lr.sessions.iter().any(|s| s.status.lock().unwrap().as_str() == "Running");
     let busy = lr.export_task.lock().unwrap().running || lr.run_after_export || lr.pending_run.is_some() || lr.clean_task.lock().unwrap().running;
     let selected: Vec<String> = lr.devices.iter().filter(|d| lr.selected.contains(&d.id)).map(|d| d.id.clone()).collect();
     let mut action: Option<&str> = None;
-    egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, if lr.panel { ACCENT_HI } else { BORDER })).corner_radius(8).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
+    egui::Frame::new().fill(hue(ui, Role::SurfaceRaised)).stroke(Stroke::new(1.0, if lr.panel { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) })).corner_radius(8).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let ready = lr.detected && lr.current_sdk().is_some();
             if !ready {
-                if ui.add(egui::Button::new(RichText::new("Local Run").size(12.5).color(TEXT)).frame(false)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("build-run-local-run")).size(12.5).color(hue(ui, Role::Text))).frame(false)).clicked() {
                     lr.panel = true;
                 }
             } else {
-                if icon_button(ui, any_running, "↻", "Hot restart", None) {
+                if icon_button(ui, any_running, "↻", &t!("build-run-hot-restart"), None) {
                     action = Some("restart");
                 }
-                if icon_button(ui, any_running, "⚡", "Hot Reload (fast)", None) {
+                if icon_button(ui, any_running, "⚡", &t!("build-run-hot-reload-fast"), None) {
                     action = Some("reload");
                 }
                 if busy {
@@ -2354,20 +2367,20 @@ pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) 
                     if icon_button(ui, true, "■", "Stop", None) {
                         action = Some("stop");
                     }
-                } else if icon_button(ui, !selected.is_empty(), "▶", "Run App", Some(ACCENT)) {
+                } else if icon_button(ui, !selected.is_empty(), "▶", &t!("build-run-run-app"), Some(hue(ui, Role::Accent))) {
                     action = Some("run");
                 }
                 let label = match selected.len() {
-                    0 => "Select devices".to_string(),
+                    0 => t!("build-run-select-devices"),
                     1 => lr.devices.iter().find(|d| d.id == selected[0]).map(|d| format!("{} {}", platform_icon(&d.platform).0, d.name)).unwrap_or_default(),
-                    n => format!("{n} devices"),
+                    n => t!("build-run-devices-count", count = n),
                 };
-                let r = ui.add(egui::Button::new(RichText::new(format!("{}  ⏷", label.chars().take(22).collect::<String>())).size(12.5).color(TEXT)).frame(false)).on_hover_text("Selected Devices");
+                let r = ui.add(egui::Button::new(RichText::new(format!("{}  ⏷", label.chars().take(22).collect::<String>())).size(12.5).color(hue(ui, Role::Text))).frame(false)).on_hover_text(t!("build-run-selected-devices"));
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_min_width(240.0);
-                    ui.label(RichText::new("Selected Devices").strong().color(MUTED).size(12.0));
+                    ui.label(RichText::new(t!("build-run-selected-devices")).strong().color(hue(ui, Role::TextMuted)).size(12.0));
                     if lr.devices.is_empty() {
-                        ui.label(RichText::new("No devices found. Connect a device or start a simulator, then refresh.").color(MUTED).size(12.0));
+                        ui.label(RichText::new(t!("build-run-no-devices-found-connect-a")).color(hue(ui, Role::TextMuted)).size(12.0));
                     }
                     for d in lr.devices.clone() {
                         if !d.supported && !lr.show_unavailable {
@@ -2383,15 +2396,15 @@ pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) 
                         }
                     }
                     ui.separator();
-                    if ui.button("⟳  Refresh devices").clicked() {
+                    if ui.button(t!("build-run-refresh-devices-2")).clicked() {
                         action = Some("refresh");
                     }
-                    if ui.button("▤  Open the Local Run window").clicked() {
+                    if ui.button(t!("build-run-open-the-local-run-window")).clicked() {
                         lr.panel = true;
                     }
                 });
             }
-            let r = ui.add(egui::Button::new(RichText::new("⚡").color(col).size(14.0)).frame(false)).on_hover_text(format!("Local Run Status: {status}\nClick to open or close the Local Run window"));
+            let r = ui.add(egui::Button::new(RichText::new("⚡").color(col).size(14.0)).frame(false)).on_hover_text(t!("build-run-status-tip", status = status.as_str()));
             if r.clicked() {
                 lr.panel = !lr.panel;
             }
@@ -2412,7 +2425,7 @@ pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) 
 
 fn section(ui: &mut Ui, title: &str) {
     ui.add_space(8.0);
-    ui.label(RichText::new(title).strong().size(13.0).color(TEXT));
+    ui.label(RichText::new(title).strong().size(13.0).color(hue(ui, Role::Text)));
     ui.add_space(2.0);
 }
 
@@ -2431,7 +2444,8 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             spawn_task(&local.devices_task, &ctx, f, vec!["devices".into(), "--machine".into()], None, p);
         }
     }
-    let (status, scol) = status_line(local);
+    let (status, scol, _) = status_line(local);
+    let scol = hue(ui, scol);
     let mut action: Option<(&str, Option<usize>)> = None;
     let mut run_on: Option<Vec<String>> = None;
 
@@ -2439,43 +2453,43 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         let lr = &mut *local;
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Local Run Status:").color(MUTED).size(12.5));
+            ui.label(RichText::new(t!("build-run-local-run-status")).color(hue(ui, Role::TextMuted)).size(12.5));
             ui.label(RichText::new(&status).color(scol).size(12.5).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let r = ui.add(egui::Button::new(RichText::new("⋯").size(16.0)).frame(false)).on_hover_text("More");
+                let r = ui.add(egui::Button::new(RichText::new("⋯").size(16.0)).frame(false)).on_hover_text(t!("build-run-more"));
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_min_width(230.0);
                     let exported = lr.project_dir().join("pubspec.yaml").exists();
-                    if ui.add_enabled(exported, egui::Button::new("📂  Open Project Folder")).clicked() {
+                    if ui.add_enabled(exported, egui::Button::new(t!("build-run-open-project-folder"))).clicked() {
                         if let Err(e) = fullapp_platform::open_with::open_folder(&lr.project_dir()) { editor.toasts.push((e, editor.time + 3.0)); }
                     }
-                    if ui.add_enabled(exported && xc.installed, egui::Button::new("🔨  Open in Xcode")).clicked() {
+                    if ui.add_enabled(exported && xc.installed, egui::Button::new(t!("build-run-open-in-xcode-button"))).clicked() {
                         open_in_xcode(&lr.project_dir(), false);
                     }
                     if !lr.ide.is_empty() && lr.ide != "Xcode" {
                         if let Some(a) = lr.ides.iter().find(|i| i.0 == lr.ide).map(|i| i.1.clone()) {
-                            if ui.add_enabled(exported, egui::Button::new(format!("</>  Open in {}", lr.ide))).clicked() {
+                            if ui.add_enabled(exported, egui::Button::new(t!("build-run-open-in-ide-code", ide = lr.ide.as_str()))).clicked() {
                                 if let Err(e) = fullapp_platform::open_with::open_in_ide(&a.display().to_string(), &lr.project_dir()) { editor.toasts.push((e, editor.time + 3.0)); }
                             }
                         }
                     }
                     ui.separator();
-                    ui.checkbox(&mut lr.format_code, "Format exported code").on_hover_text(
-                        "Whether the code exported by Local Run should be formatted.\n\nDisabling code formatting improves code export speed which helps in faster iteration.",
+                    ui.checkbox(&mut lr.format_code, t!("build-run-format-exported-code")).on_hover_text(
+                        t!("build-run-whether-the-code-exported-by"),
                     );
                     ui.separator();
-                    if ui.button("⚙  Set up local run").clicked() {
+                    if ui.button(t!("build-run-set-up-local-run-2")).clicked() {
                         lr.tab = 1;
                         lr.step = 0;
                     }
-                    if ui.button("🩺  Flutter Doctor").clicked() {
+                    if ui.button(t!("build-run-flutter-doctor")).clicked() {
                         lr.tab = 1;
                         lr.step = 1;
                     }
-                    if ui.button("?  Local Run docs").clicked() {
+                    if ui.button(t!("build-run-local-run-docs")).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io"));
                     }
-                    if lr.running_count() > 0 && ui.button("■  Stop all").clicked() {
+                    if lr.running_count() > 0 && ui.button(t!("build-run-stop-all")).clicked() {
                         lr.stop_all();
                     }
                 });
@@ -2483,11 +2497,11 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         });
         ui.separator();
         if lr.current_sdk().is_none() {
-            egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+            egui::Frame::new().fill(hue(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Set up local run").strong());
-                ui.label(RichText::new("Local Run runs your app on your own devices with the Flutter SDK installed on this computer.").color(MUTED));
-                if ui.add(egui::Button::new(RichText::new("Setup Local Run").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                ui.label(RichText::new(t!("build-run-set-up-local-run")).strong());
+                ui.label(RichText::new(t!("build-run-local-run-runs-your-app")).color(hue(ui, Role::TextMuted)));
+                if ui.add(egui::Button::new(RichText::new(t!("build-run-setup-local-run")).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))).clicked() {
                     lr.tab = 1;
                     lr.step = 0;
                 }
@@ -2501,35 +2515,35 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     egui::ScrollArea::vertical().id_salt("lr_panel").max_height((avail - logs_h - 30.0).max(120.0)).auto_shrink([false, true]).show(ui, |ui| {
         let lr = &mut *local;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Selected Devices").strong().size(13.0));
+            ui.label(RichText::new(t!("build-run-selected-devices")).strong().size(13.0));
             if dev_running {
                 ui.add(egui::Spinner::new().size(12.0));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(!dev_running, egui::Button::new("⟳").frame(false)).on_hover_text("Refresh devices").clicked() {
+                if ui.add_enabled(!dev_running, egui::Button::new("⟳").frame(false)).on_hover_text(t!("build-run-refresh-devices")).clicked() {
                     action = Some(("refresh", None));
                 }
-                let r = ui.add(egui::Button::new(RichText::new(format!("{} ⏷", DEVICE_FILTERS[lr.device_filter])).size(12.0)).frame(false)).on_hover_text("Filter devices");
+                let r = ui.add(egui::Button::new(RichText::new(format!("{} ⏷", fullapp_i18n::tr(&crate::LOCALE, FILTER_KEYS[lr.device_filter]))).size(12.0)).frame(false)).on_hover_text(t!("build-run-filter-devices"));
                 egui::Popup::menu(&r).show(|ui| {
-                    for (i, f) in DEVICE_FILTERS.iter().enumerate() {
-                        ui.radio_value(&mut lr.device_filter, i, *f);
+                    for (i, f) in FILTER_KEYS.iter().enumerate() {
+                        ui.radio_value(&mut lr.device_filter, i, fullapp_i18n::tr(&crate::LOCALE, f));
                     }
                     ui.separator();
-                    ui.checkbox(&mut lr.show_unavailable, "Show unavailable devices");
+                    ui.checkbox(&mut lr.show_unavailable, t!("build-studio-show-unavailable-devices"));
                 });
             });
         });
         let devs: Vec<FDevice> = lr.devices.iter().filter(|d| (d.supported || lr.show_unavailable) && device_matches(lr.device_filter, d)).cloned().collect();
         if devs.is_empty() && !dev_running {
-            ui.label(RichText::new("No devices found. Connect a device or start a simulator, then refresh.").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-run-no-devices-found-connect-a")).color(hue(ui, Role::TextMuted)).size(12.0));
         }
         for d in &devs {
             let on = lr.selected.contains(&d.id);
             let st = lr.sessions.iter().rev().find(|s| s.device.id == d.id).map(|s| s.status.lock().unwrap().clone());
             let ios_blocked = d.platform.starts_with("ios") && xc.missing_ios();
             egui::Frame::new()
-                .fill(if on { Color32::from_rgb(0x22, 0x20, 0x3A) } else { PANEL })
-                .stroke(Stroke::new(1.0, if on { ACCENT_HI } else { BORDER }))
+                .fill(if on { hue(ui, Role::BuildStudioChipOn) } else { hue(ui, Role::SurfacePanel) })
+                .stroke(Stroke::new(1.0, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) }))
                 .corner_radius(8)
                 .inner_margin(egui::Margin::symmetric(8, 5))
                 .show(ui, |ui| {
@@ -2547,22 +2561,22 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                         ui.vertical(|ui| {
                             ui.label(RichText::new(&d.name).strong().size(13.0));
                             let cap = if d.emulator { format!("{} · {}", platform_icon(&d.platform).1, if d.platform.starts_with("ios") { "simulator" } else { "emulator" }) } else { platform_icon(&d.platform).1.to_string() };
-                            ui.label(RichText::new(cap).color(MUTED).size(11.0));
+                            ui.label(RichText::new(cap).color(hue(ui, Role::TextMuted)).size(11.0));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add_enabled(d.supported, egui::Button::new(RichText::new("▶").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(26.0, 22.0))).on_hover_text("Run App on this device").clicked() {
+                            if ui.add_enabled(d.supported, egui::Button::new(RichText::new("▶").color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent)).min_size(vec2(26.0, 22.0))).on_hover_text(t!("build-run-run-app-on-this-device")).clicked() {
                                 run_on = Some(vec![d.id.clone()]);
                             }
-                            if d.id.starts_with("emulator-") && ui.small_button("Close").on_hover_text("Close emulator").clicked() {
+                            if d.id.starts_with("emulator-") && ui.small_button(t!("close")).on_hover_text(t!("build-run-close-emulator")).clicked() {
                                 close_android_emulator(&lr.sim_task, &ctx, d.id.clone());
                             }
                             if let Some(st) = &st {
-                                ui.label(RichText::new(format!("● {}", status_text(st))).color(status_color(st)).size(11.5));
+                                ui.label(RichText::new(format!("● {}", status_text(st))).color(status_color(ui, st)).size(11.5));
                             }
                         });
                     });
                     if ios_blocked {
-                        ui.label(RichText::new(format!("⚠ iOS {} platform missing in Xcode", xc.sim_sdk)).color(YELLOW).size(11.0));
+                        ui.label(RichText::new(t!("build-run-ios-platform-missing-xcode", version = xc.sim_sdk.as_str())).color(hue(ui, Role::BuildStudioYellow)).size(11.0));
                     }
                 });
             ui.add_space(3.0);
@@ -2573,10 +2587,10 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             (t.running, t.code, t.lines.clone())
         };
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(!sim_busy && xc.installed, egui::Button::new(RichText::new("📱 Start iOS Simulator").size(12.0))).on_hover_text("Launch iOS Simulator").clicked() {
+            if ui.add_enabled(!sim_busy && xc.installed, egui::Button::new(RichText::new(t!("build-run-start-ios-simulator")).size(12.0))).on_hover_text(t!("build-run-launch-ios-simulator")).clicked() {
                 start_ios_simulator(&lr.sim_task, &ctx, xc.sim_sdk.clone());
             }
-            let r = ui.add_enabled(!sim_busy, egui::Button::new(RichText::new("◉ Start Android Emulator ⏷").size(12.0)));
+            let r = ui.add_enabled(!sim_busy, egui::Button::new(RichText::new(t!("build-run-start-android-emulator")).size(12.0)));
             if r.clicked() && emu_code.is_none() && !emu_running {
                 list_android_emulators(&lr.emulators_task, &ctx);
             }
@@ -2585,9 +2599,9 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                 if emu_running {
                     ui.spinner();
                 } else if emu_code == Some(1) {
-                    ui.label(RichText::new(emu_lines.join(" ")).color(YELLOW));
+                    ui.label(RichText::new(emu_lines.join(" ")).color(hue(ui, Role::BuildStudioYellow)));
                 } else if emu_lines.is_empty() {
-                    ui.label(RichText::new("No Android emulators. Create one in Android Studio (Device Manager).").color(MUTED));
+                    ui.label(RichText::new(t!("build-run-no-android-emulators-create-one")).color(hue(ui, Role::TextMuted)));
                 }
                 if emu_code == Some(0) {
                     for avd in &emu_lines {
@@ -2597,11 +2611,11 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                     }
                 }
                 ui.separator();
-                if ui.button("⟳  Refresh list").clicked() {
+                if ui.button(t!("build-run-refresh-list")).clicked() {
                     list_android_emulators(&lr.emulators_task, &ctx);
                 }
             });
-            if ui.add_enabled(!sim_busy && xc.installed, egui::Button::new(RichText::new("Shut down").size(12.0))).on_hover_text("Shut down simulator").clicked() {
+            if ui.add_enabled(!sim_busy && xc.installed, egui::Button::new(RichText::new(t!("build-run-shut-down")).size(12.0))).on_hover_text(t!("build-run-shut-down-simulator")).clicked() {
                 shutdown_ios_simulators(&lr.sim_task, &ctx);
             }
         });
@@ -2616,7 +2630,7 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                     if running {
                         ui.add(egui::Spinner::new().size(12.0));
                     }
-                    let col = if code == Some(1) { YELLOW } else if code == Some(0) { GREEN } else { MUTED };
+                    let col = if code == Some(1) { hue(ui, Role::BuildStudioYellow) } else if code == Some(0) { hue(ui, Role::Success) } else { hue(ui, Role::TextMuted) };
                     ui.label(RichText::new(shown.join("  ·  ")).color(col).size(12.0));
                 });
             }
@@ -2626,31 +2640,31 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             }
         }
 
-        section(ui, "Run settings");
+        section(ui, &t!("build-run-run-settings"));
         egui::Grid::new("lr_opts").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-            ui.label(RichText::new("Run Mode").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-run-run-mode")).color(hue(ui, Role::TextMuted)).size(12.0));
             ui.horizontal(|ui| {
-                for (i, m) in MODES.iter().enumerate() {
-                    ui.selectable_value(&mut lr.mode, i, RichText::new(*m).size(12.0));
+                for (i, m) in MODE_KEYS.iter().enumerate() {
+                    ui.selectable_value(&mut lr.mode, i, RichText::new(fullapp_i18n::tr(&crate::LOCALE, m)).size(12.0));
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Brightness").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-run-brightness")).color(hue(ui, Role::TextMuted)).size(12.0));
             ui.horizontal(|ui| {
-                for (i, b) in BRIGHTNESS.iter().enumerate() {
-                    ui.selectable_value(&mut lr.brightness, i, RichText::new(*b).size(12.0));
+                for (i, b) in BRIGHTNESS_KEYS.iter().enumerate() {
+                    ui.selectable_value(&mut lr.brightness, i, RichText::new(fullapp_i18n::tr(&crate::LOCALE, b)).size(12.0));
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Auto Hot Reload").color(MUTED).size(12.0)).on_hover_text(
-                "When enabled, Local Run will automatically trigger a hot reload whenever you make changes to the project.\n\nThis eliminates the need to manually press the hot reload shortcut after each change.",
+            ui.label(RichText::new(t!("build-run-auto-hot-reload")).color(hue(ui, Role::TextMuted)).size(12.0)).on_hover_text(
+                t!("build-run-when-enabled-local-run-will"),
             );
-            crate::editor::property::toggle(ui, &mut lr.auto_reload);
+            crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut lr.auto_reload));
             ui.end_row();
-            ui.label(RichText::new("Auto hot restart").color(MUTED).size(12.0)).on_hover_text(
-                "Full restart (including pub get) when hot reload can't apply a change, such as new dependencies or new state fields. Disabled by default since a full restart is slower than a hot reload.",
+            ui.label(RichText::new(t!("build-run-auto-hot-restart")).color(hue(ui, Role::TextMuted)).size(12.0)).on_hover_text(
+                t!("build-run-full-restart-including-pub-get"),
             );
-            crate::editor::property::toggle(ui, &mut lr.auto_restart);
+            crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut lr.auto_restart));
             ui.end_row();
         });
         ui.add_space(10.0);
@@ -2665,39 +2679,38 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             ui.horizontal(|ui| {
                 ui.spinner();
                 let last = lr.export_task.lock().unwrap().lines.iter().rev().find(|l| !l.trim().is_empty() && !l.starts_with("$ ")).cloned().unwrap_or_default();
-                let what = if cleaning { "Cleaning the build...".to_string() } else if last.is_empty() { "Exporting project...".into() } else { last.chars().take(60).collect() };
-                ui.label(RichText::new(what).color(MUTED).size(12.0));
+                let what = if cleaning { t!("build-run-status-cleaning") } else if last.is_empty() { t!("build-run-status-exporting") } else { last.chars().take(60).collect() };
+                ui.label(RichText::new(what).color(hue(ui, Role::TextMuted)).size(12.0));
             });
         } else if !any_alive {
-            let label = if selected.len() > 1 { format!("▶  Run App on {} devices", selected.len()) } else { "▶  Run App".into() };
-            if ui.add_enabled(!selected.is_empty(), egui::Button::new(RichText::new(label).strong().color(Color32::WHITE)).fill(ACCENT).min_size(vec2(w, 36.0)).corner_radius(8.0)).clicked() {
+            let label = if selected.len() > 1 { t!("build-run-run-app-on-devices", count = selected.len()) } else { t!("build-run-run-app-button") };
+            if ui.add_enabled(!selected.is_empty(), egui::Button::new(RichText::new(label).strong().color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent)).min_size(vec2(w, 36.0)).corner_radius(8.0)).clicked() {
                 run_on = Some(selected.clone());
             }
-            let mode = MODES[lr.mode].to_lowercase();
-            ui.label(RichText::new(if selected.is_empty() { "Select at least one device.".to_string() } else { format!("Click \"Run App\" to run the app in {mode} mode on the selected devices.") }).color(MUTED).size(12.0));
+            ui.label(RichText::new(if selected.is_empty() { t!("build-run-select-at-least-one-device").to_string() } else { t!("build-run-click-run-app", mode = fullapp_i18n::tr(&crate::LOCALE, MODE_KEYS[lr.mode])) }).color(hue(ui, Role::TextMuted)).size(12.0));
         } else {
             ui.horizontal(|ui| {
                 let bw = (w - 16.0) / 3.0;
-                if ui.add_enabled(any_running, egui::Button::new(RichText::new("⚡ Hot Reload (fast)").color(Color32::WHITE).size(12.5)).fill(ACCENT).min_size(vec2(bw, 34.0))).clicked() {
+                if ui.add_enabled(any_running, egui::Button::new(RichText::new(t!("build-run-hot-reload-fast-2")).color(hue(ui, Role::AccentText)).size(12.5)).fill(hue(ui, Role::Accent)).min_size(vec2(bw, 34.0))).clicked() {
                     action = Some(("reload", None));
                 }
-                if ui.add_enabled(any_running, egui::Button::new(RichText::new("↻ Hot restart").size(12.5)).min_size(vec2(bw, 34.0))).clicked() {
+                if ui.add_enabled(any_running, egui::Button::new(RichText::new(t!("build-run-hot-restart-2")).size(12.5)).min_size(vec2(bw, 34.0))).clicked() {
                     action = Some(("restart", None));
                 }
-                if ui.add(egui::Button::new(RichText::new("■ Stop").size(12.5)).min_size(vec2(bw, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("build-run-stop-2")).size(12.5)).min_size(vec2(bw, 34.0))).clicked() {
                     action = Some(("stop", None));
                 }
             });
             let unrun: Vec<String> = selected.iter().filter(|id| !lr.sessions.iter().any(|s| &s.device.id == *id && alive(&s.status.lock().unwrap()))).cloned().collect();
-            if !unrun.is_empty() && ui.small_button(format!("▶ Also run on {} more selected device{}", unrun.len(), if unrun.len() == 1 { "" } else { "s" })).clicked() {
+            if !unrun.is_empty() && ui.small_button(t!("build-run-also-run-on", count = unrun.len())).clicked() {
                 run_on = Some(unrun);
             }
         }
         if any_running && !lr.auto_reload && project_hash(&editor.project) != lr.exported_hash {
-            egui::Frame::new().fill(Color32::from_rgb(0x1E, 0x22, 0x3A)).stroke(Stroke::new(1.0, ACCENT_HI)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+            egui::Frame::new().fill(hue(ui, Role::BuildRunNotice)).stroke(Stroke::new(1.0, hue(ui, Role::AccentHover))).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Hot reload or restart to get\nthe latest version of the project.").color(TEXT));
-                ui.label(RichText::new("Use the Hot Reload button to push changes when you're ready.").color(MUTED).size(12.0));
+                ui.label(RichText::new(t!("build-run-hot-reload-or-restart-to")).color(hue(ui, Role::Text)));
+                ui.label(RichText::new(t!("build-run-use-the-hot-reload-button")).color(hue(ui, Role::TextMuted)).size(12.0));
             });
         }
         let lr = &mut *local;
@@ -2705,10 +2718,10 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             let issue = diagnose(&["is not installed. Please download and install the platform".to_string()], &xc).remove(0);
             issue_card(lr, ui, &ctx, &issue, false);
             ui.horizontal(|ui| {
-                if ui.button("Run anyway").clicked() {
+                if ui.button(t!("build-run-run-anyway")).clicked() {
                     action = Some(("run_anyway", None));
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button(t!("cancel")).clicked() {
                     lr.confirm_ios = false;
                 }
             });
@@ -2716,7 +2729,7 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         export_problems(lr, ui, &ctx, &xc);
 
         if !lr.sessions.is_empty() {
-            section(ui, "Runs");
+            section(ui, &t!("build-run-runs"));
         }
         let n = lr.sessions.len();
         let view = lr.log_view.unwrap_or(n.saturating_sub(1)).min(n.saturating_sub(1));
@@ -2730,8 +2743,8 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             let is_alive = alive(&st);
             let macos = dev.platform.contains("darwin");
             let r = egui::Frame::new()
-                .fill(if on { PANEL2 } else { PANEL })
-                .stroke(Stroke::new(1.0, if on { ACCENT_HI } else { BORDER }))
+                .fill(if on { hue(ui, Role::SurfaceRaised) } else { hue(ui, Role::SurfacePanel) })
+                .stroke(Stroke::new(1.0, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) }))
                 .corner_radius(10)
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
@@ -2739,36 +2752,36 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(platform_icon(&dev.platform).0).size(15.0));
                         ui.label(RichText::new(&dev.name).strong());
-                        pill(ui, status_text(&st), status_color(&st));
+                        pill(ui, &status_text(&st), status_color(ui, &st));
                         if matches!(st.as_str(), "Building" | "Reloading" | "Restarting") {
-                            ui.label(RichText::new(format!("{}:{:02}", secs / 60, secs % 60)).color(MUTED).size(11.5));
+                            ui.label(RichText::new(format!("{}:{:02}", secs / 60, secs % 60)).color(hue(ui, Role::TextMuted)).size(11.5));
                             ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if !is_alive {
-                                if ui.small_button("✕").on_hover_text("Close").clicked() {
+                                if ui.small_button("✕").on_hover_text(t!("close")).clicked() {
                                     action = Some(("close", Some(i)));
                                 }
-                                if ui.small_button("↻ Run again").clicked() {
+                                if ui.small_button(t!("build-run-run-again")).clicked() {
                                     action = Some(("again", Some(i)));
                                 }
                             } else {
-                                if ui.small_button("■").on_hover_text("Stop").clicked() {
+                                if ui.small_button("■").on_hover_text(t!("build-run-stop")).clicked() {
                                     action = Some(("stop_one", Some(i)));
                                 }
-                                if ui.add_enabled(st == "Running", egui::Button::new("↻").small()).on_hover_text("Hot restart").clicked() {
+                                if ui.add_enabled(st == "Running", egui::Button::new("↻").small()).on_hover_text(t!("build-run-hot-restart")).clicked() {
                                     action = Some(("restart_one", Some(i)));
                                 }
-                                if ui.add_enabled(st == "Running", egui::Button::new("⚡").small()).on_hover_text("Hot Reload (fast)").clicked() {
+                                if ui.add_enabled(st == "Running", egui::Button::new("⚡").small()).on_hover_text(t!("build-run-hot-reload-fast")).clicked() {
                                     action = Some(("reload_one", Some(i)));
                                 }
                             }
                             if let Some(u) = devtools_url(&lines) {
-                                if ui.small_button("Open DevTools").on_hover_text(&u).clicked() {
+                                if ui.small_button(t!("build-run-open-devtools")).on_hover_text(&u).clicked() {
                                     ui.ctx().open_url(egui::OpenUrl::new_tab(u));
                                 }
                             }
-                            if (dev.platform.starts_with("ios") || macos) && ui.small_button("🔨").on_hover_text("Open in Xcode").clicked() {
+                            if (dev.platform.starts_with("ios") || macos) && ui.small_button("🔨").on_hover_text(t!("build-run-open-in-xcode")).clicked() {
                                 open_in_xcode(&lr.project_dir(), macos);
                             }
                         });
@@ -2778,19 +2791,19 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
                         for (k, (name, _)) in PHASES.iter().enumerate() {
                             let failed = st == "Failed" && k == ph;
                             let done = k < ph || (k == 4 && st == "Running");
-                            let col = if failed { RED } else if done { GREEN } else if k == ph && is_alive { YELLOW } else { MUTED };
+                            let col = if failed { hue(ui, Role::BuildStudioRed) } else if done { hue(ui, Role::Success) } else if k == ph && is_alive { hue(ui, Role::BuildStudioYellow) } else { hue(ui, Role::TextMuted) };
                             let mark = if failed { "✗" } else if done { "●" } else if k == ph && is_alive { "◐" } else { "○" };
                             ui.label(RichText::new(format!("{mark} {name}")).color(col).size(11.0));
                         }
                     });
                     if matches!(st.as_str(), "Building" | "Reloading" | "Restarting") {
-                        let text = if st == "Building" { PHASES[ph].1 } else { status_text(&st) };
+                        let text = if st == "Building" { fullapp_i18n::tr(&crate::LOCALE, PHASE_KEYS[ph]) } else { status_text(&st) };
                         ui.horizontal(|ui| {
                             ui.add(egui::Spinner::new().size(12.0));
-                            ui.label(RichText::new(text).color(MUTED).size(12.0));
+                            ui.label(RichText::new(text).color(hue(ui, Role::TextMuted)).size(12.0));
                         });
                         if ph == 2 && dev.platform.starts_with("ios") && secs > 60 {
-                            ui.label(RichText::new("The first iOS build takes a few minutes (CocoaPods and Xcode).").color(MUTED).size(11.5));
+                            ui.label(RichText::new(t!("build-run-the-first-ios-build-takes")).color(hue(ui, Role::TextMuted)).size(11.5));
                         }
                     }
                     if on {
@@ -2810,8 +2823,8 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
     if lr.logs_popped {
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Debug logs are open in a separate window.").color(MUTED).size(12.0));
-            if ui.small_button("Bring them back here").clicked() {
+            ui.label(RichText::new(t!("build-run-debug-logs-are-open-in")).color(hue(ui, Role::TextMuted)).size(12.0));
+            if ui.small_button(t!("build-run-bring-them-back-here")).clicked() {
                 lr.logs_popped = false;
             }
         });
@@ -2864,7 +2877,7 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
 
 fn logs_view(lr: &mut LocalRun, ui: &mut Ui, popped: bool) {
     if lr.sessions.is_empty() {
-        ui.label(RichText::new("No runs yet. The logs of each device show here when the app runs.").color(MUTED));
+        ui.label(RichText::new(t!("build-run-no-runs-yet-the-logs")).color(hue(ui, Role::TextMuted)));
         return;
     }
     let n = lr.sessions.len();
@@ -2872,19 +2885,19 @@ fn logs_view(lr: &mut LocalRun, ui: &mut Ui, popped: bool) {
     let lines = lr.sessions[i].log.lock().unwrap().clone();
     ui.horizontal(|ui| {
         if popped {
-            ui.label(RichText::new("Debug Logs").strong().size(13.0));
+            ui.label(RichText::new(t!("build-run-debug-logs")).strong().size(13.0));
         } else {
             let arrow = if lr.show_logs { "⏷" } else { "⏵" };
-            if ui.add(egui::Button::new(RichText::new(format!("{arrow} Logs")).strong().size(12.5)).frame(false)).on_hover_text(if lr.show_logs { "Hide logs" } else { "Show logs" }).clicked() {
+            if ui.add(egui::Button::new(RichText::new(t!("build-run-logs-toggle", arrow = arrow)).strong().size(12.5)).frame(false)).on_hover_text(if lr.show_logs { t!("build-run-hide-logs") } else { t!("build-run-show-logs") }).clicked() {
                 lr.show_logs = !lr.show_logs;
             }
         }
         for k in 0..n {
             let (name, st) = (lr.sessions[k].device.name.clone(), lr.sessions[k].status.lock().unwrap().clone());
             let on = k == i;
-            let b = egui::Button::new(RichText::new(format!("● {name}")).size(12.0).color(if on { Color32::WHITE } else { status_color(&st) }))
-                .fill(if on { PANEL2 } else { Color32::TRANSPARENT })
-                .stroke(Stroke::new(1.0, if on { ACCENT_HI } else { BORDER }))
+            let b = egui::Button::new(RichText::new(format!("● {name}")).size(12.0).color(if on { hue(ui, Role::AccentText) } else { status_color(ui, &st) }))
+                .fill(if on { hue(ui, Role::SurfaceRaised) } else { Color32::TRANSPARENT })
+                .stroke(Stroke::new(1.0, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) }))
                 .corner_radius(6.0);
             if ui.add(b).on_hover_text(status_text(&st)).clicked() {
                 lr.log_view = Some(k);
@@ -2892,34 +2905,34 @@ fn logs_view(lr: &mut LocalRun, ui: &mut Ui, popped: bool) {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if popped {
-                if ui.small_button("Back to Local Run").on_hover_text("Show the logs in the Local Run window again").clicked() {
+                if ui.small_button(t!("build-run-back-to-local-run")).on_hover_text(t!("build-run-show-the-logs-in-the")).clicked() {
                     lr.logs_popped = false;
                 }
-            } else if ui.small_button("↗").on_hover_text("Open in separate window").clicked() {
+            } else if ui.small_button("↗").on_hover_text(t!("build-run-open-in-separate-window")).clicked() {
                 lr.logs_popped = true;
             }
-            if ui.small_button("Copy").clicked() {
+            if ui.small_button(t!("copy")).clicked() {
                 ui.ctx().copy_text(lines.join("\n"));
             }
-            if ui.small_button("Clear").clicked() {
+            if ui.small_button(t!("build-run-clear")).clicked() {
                 lr.sessions[i].log.lock().unwrap().clear();
             }
-            let r = ui.small_button(format!("{} ⏷", LOG_LEVELS[lr.log_level]));
+            let r = ui.small_button(format!("{} ⏷", fullapp_i18n::tr(&crate::LOCALE, LEVEL_KEYS[lr.log_level])));
             egui::Popup::menu(&r).show(|ui| {
-                for (k, name) in LOG_LEVELS.iter().enumerate() {
-                    ui.radio_value(&mut lr.log_level, k, *name);
+                for (k, name) in LEVEL_KEYS.iter().enumerate() {
+                    ui.radio_value(&mut lr.log_level, k, fullapp_i18n::tr(&crate::LOCALE, name));
                 }
             });
         });
     });
     if lr.show_logs || popped {
-        ui.add(egui::TextEdit::singleline(&mut lr.log_filter).hint_text("Filter logs…").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(&mut lr.log_filter).hint_text(t!("build-run-filter-logs")).desired_width(f32::INFINITY));
         let q = lr.log_filter.to_lowercase();
         let shown: Vec<String> = lines.iter().filter(|l| q.is_empty() || l.to_lowercase().contains(&q)).filter(|l| keep_line(lr.log_level, l)).cloned().collect();
         task_log(ui, if popped { "popped_log" } else { "panel_log" }, &shown, (ui.available_height() - 50.0).max(100.0));
         ui.horizontal(|ui| {
-            let r = ui.add(egui::TextEdit::singleline(&mut lr.send).hint_text("Send to the app (r: reload, R: restart)").desired_width(ui.available_width() - 50.0));
-            if (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) || ui.button("Send").clicked() {
+            let r = ui.add(egui::TextEdit::singleline(&mut lr.send).hint_text(t!("build-run-send-to-the-app-r")).desired_width(ui.available_width() - 50.0));
+            if (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) || ui.button(t!("build-run-send")).clicked() {
                 let keys = std::mem::take(&mut lr.send);
                 send_keys(&lr.sessions[i], &keys);
             }
@@ -2931,7 +2944,7 @@ fn logs_window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     if !local.logs_popped {
         return;
     }
-    let title = format!("Debug Logs — {}", editor.project.name);
+    let title = t!("build-run-debug-logs-title", project = editor.project.name.as_str());
     if local.embed {
         let mut open = true;
         egui::Window::new(RichText::new(&title).strong()).id(egui::Id::new("debug_logs_embedded")).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(ctx, |ui| logs_view(local, ui, true));
@@ -2942,10 +2955,10 @@ fn logs_window(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context) {
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("debug_logs_window"), builder, |vctx, class| {
         if class == egui::ViewportClass::Embedded {
             let mut open = true;
-            egui::Window::new(RichText::new("Debug Logs").strong()).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(vctx, |ui| logs_view(local, ui, true));
+            egui::Window::new(RichText::new(t!("build-run-debug-logs")).strong()).open(&mut open).fixed_size(vec2(620.0, 520.0)).show(vctx, |ui| logs_view(local, ui, true));
             local.logs_popped = open;
         } else {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::same(12))).show(vctx, |ui| logs_view(local, ui, true));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin::same(12))).show(vctx, |ui| logs_view(local, ui, true));
             if vctx.input(|i| i.viewport().close_requested()) {
                 local.logs_popped = false;
             }
@@ -2962,9 +2975,9 @@ fn export_problems(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, xc: &Xco
         let mut issues = diagnose(&ex_lines, xc);
         if issues.is_empty() {
             issues.push(Issue {
-                title: "The project couldn't be prepared".into(),
-                detail: "Exporting the code or fetching its packages failed, so nothing was started. The end of the log is below.".into(),
-                fixes: vec![("↻ Try again".into(), Fix::Retry), ("🧹 Clean and try again".into(), Fix::CleanRun), ("Run Flutter Doctor".into(), Fix::Doctor)],
+                title: t!("build-run-issue-the-project-couldn-t-be-prepared"),
+                detail: t!("build-run-issue-exporting-the-code-or-fetching-its"),
+                fixes: vec![(t!("build-run-fix-try-again"), Fix::Retry), (t!("build-run-fix-clean-and-try-again"), Fix::CleanRun), (t!("build-run-fix-run-flutter-doctor"), Fix::Doctor)],
             });
         }
         for i in &issues {
@@ -2992,7 +3005,7 @@ mod tests {
     #[ignore = "needs a Flutter SDK with the Android toolchain, and runs it (minutes)"]
     fn local_run_exports_and_builds_the_app() {
         let ctx = egui::Context::default();
-        let mut app = FlowApp::for_test(&ctx, crate::core::model::project_from_template("Travel App", "Local Run Check"));
+        let mut app = crate::studio::FlowApp::for_test(&ctx, crate::core::model::project_from_template("Travel App", "Local Run Check"));
         app.local.sdks = detect_sdks("");
         assert!(!app.local.sdks.is_empty(), "no Flutter SDK found");
         app.local.sdk = 0;

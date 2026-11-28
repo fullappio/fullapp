@@ -1,5 +1,7 @@
+use fullapp_theme::{color as hue, Role};
+use fullapp_i18n::t;
 pub use fullapp_build_core::ai::skills::*;
-use crate::{studio::*, core::model::Project};
+use crate::core::model::Project;
 use egui::{RichText, Ui};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
@@ -43,18 +45,18 @@ pub struct SkillsUi {
 pub fn save(project: &mut Project, draft: &Draft) -> Result<(), String> {
     if let Some(error) = validation(&draft.skill) { return Err(error.into()); }
     if draft.untouched_template() {
-        return Err("Replace the starter template with your own steps before publishing.".into());
+        return Err(t!("build-ai-replace-the-starter-template-with"));
     }
     let skill = draft.skill.trimmed();
     let mut skills = load(project)?;
     if let Some(original) = &draft.original {
-        if skill.name != original.name { return Err("A skill's name can't be changed later.".into()); }
-        let current = skills.iter_mut().find(|s| s.name == original.name).ok_or("This skill no longer exists. Refresh and try again.")?;
-        if current != original { return Err("This skill has changed. Refresh and try again.".into()); }
+        if skill.name != original.name { return Err(t!("build-ai-a-skill-s-name-can").into()); }
+        let current = skills.iter_mut().find(|s| s.name == original.name).ok_or(t!("build-ai-this-skill-no-longer-exists"))?;
+        if current != original { return Err(t!("build-ai-this-skill-has-changed-refresh").into()); }
         *current = skill;
     } else {
         if skills.iter().any(|s| s.name == skill.name) {
-            return Err(format!("There is already a Project skill named \"{}\". Open it to edit it, or pick another name.", skill.name));
+            return Err(t!("build-ai-skill-exists", name = skill.name.as_str()));
         }
         skills.push(skill);
     }
@@ -64,8 +66,19 @@ pub fn save(project: &mut Project, draft: &Draft) -> Result<(), String> {
 }
 
 fn control(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
-    let mut button=egui::Button::new(if label=="New skill" {"+ New skill"} else {label});
-    if matches!(label,"New skill"|"Publish"|"Save") {button=button.fill(ACCENT);}
+    let shown = match label {
+        "New skill" => t!("build-ai-new-skill-2"),
+        "Refresh" => t!("build-ai-refresh"),
+        "Cancel" => t!("cancel"),
+        "Delete" => t!("delete"),
+        "Keep editing" => t!("build-ai-keep-editing"),
+        "Discard" => t!("build-ai-discard"),
+        "Publish" => t!("build-ai-publish"),
+        "Save" => t!("save"),
+        other => other.to_string(),
+    };
+    let mut button=egui::Button::new(shown);
+    if matches!(label,"New skill"|"Publish"|"Save") {button=button.fill(hue(ui, Role::Accent));}
     let response = ui.add_enabled(enabled, button);
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("skill_control", label)), (response.rect, response.enabled())));
     response
@@ -74,24 +87,25 @@ fn control(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
 fn input(ui: &mut Ui, label: &str, value: &mut String, multiline: bool, enabled: bool) {
     let id = egui::Id::new(("skill_input", label));
     let edit = if multiline { egui::TextEdit::multiline(value).desired_rows(if label == "Instructions" {9} else {2}) }
-        else { egui::TextEdit::singleline(value).hint_text("release-checklist") };
+        else { egui::TextEdit::singleline(value).hint_text(t!("build-ai-release-checklist")) };
     let response = ui.add_enabled(enabled, edit.id(id).desired_width(f32::INFINITY));
     ui.ctx().data_mut(|data| data.insert_temp(id.with("rect"), (response.rect.intersect(ui.clip_rect()), response.enabled())));
 }
 
 pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("AI Skills").strong().size(20.0));
-        ui.label(RichText::new("BETA").size(10.0).color(MUTED));
+        ui.label(RichText::new(t!("build-ai-ai-skills")).strong().size(20.0));
+        ui.label(RichText::new("BETA").size(10.0).color(hue(ui, Role::TextMuted)));
     });
-    ui.label(RichText::new(INTRO).color(MUTED).size(12.0));
+    let _ = INTRO;
+    ui.label(RichText::new(t!("build-ai-skills-intro")).color(hue(ui, Role::TextMuted)).size(12.0));
     ui.add_space(14.0);
     let loaded = load(&editor.project);
-    if let Err(error) = &loaded { ui.colored_label(RED, error); }
+    if let Err(error) = &loaded { ui.colored_label(hue(ui, Role::BuildStudioRed), error); }
     let skills = loaded.as_ref().cloned().unwrap_or_default();
     ui.horizontal(|ui| {
         ui.label(RichText::new(match skills.len() {
-            0 => "No skills yet".into(), 1 => "1 skill in effect".into(), count => format!("{count} skills in effect"),
+            0 => t!("build-ai-no-skills-yet").into(), 1 => t!("build-ai-1-skill-in-effect").into(), count => t!("build-ai-skills-in-effect", count = count),
         }).size(12.0));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if control(ui, "New skill", loaded.is_ok()).clicked() { schema.skills.editor = Some(Draft::new(None)); }
@@ -99,31 +113,31 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         });
     });
     ui.add_space(10.0);
-    if !schema.skills.notice.is_empty() { ui.label(RichText::new(&schema.skills.notice).color(ACCENT_HI).size(12.0)); }
+    if !schema.skills.notice.is_empty() { ui.label(RichText::new(&schema.skills.notice).color(hue(ui, Role::AccentHover)).size(12.0)); }
     egui::ScrollArea::vertical().id_salt("project_skills").show(ui, |ui| {
         if skills.is_empty() {
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(6).inner_margin(24.0).show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(6).inner_margin(24.0).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("\u{e05f}").font(egui::FontId::new(24.0, egui::FontFamily::Name("lucide-light".into()))).color(MUTED));
-                    ui.label(RichText::new("No skills yet").strong().size(13.0));
-                    ui.label(RichText::new("Write down how something should be done here, and every agent working on this project will follow it.").color(MUTED).size(12.0));
+                    ui.label(RichText::new("\u{e05f}").font(egui::FontId::new(24.0, egui::FontFamily::Name("lucide-light".into()))).color(hue(ui, Role::TextMuted)));
+                    ui.label(RichText::new(t!("build-ai-no-skills-yet")).strong().size(13.0));
+                    ui.label(RichText::new(t!("build-ai-write-down-how-something-should")).color(hue(ui, Role::TextMuted)).size(12.0));
                 });
             });
         }
         for skill in &skills {
             ui.push_id(&skill.name, |ui| {
-                egui::Frame::new().stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(6).inner_margin(12.0).show(ui, |ui| {
+                egui::Frame::new().stroke(egui::Stroke::new(1.0, hue(ui, Role::Line))).corner_radius(6).inner_margin(12.0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&skill.name).strong().size(14.0));
-                        ui.label(RichText::new("Project").color(MUTED).size(11.0));
+                        ui.label(RichText::new(t!("build-ai-project")).color(hue(ui, Role::TextMuted)).size(11.0));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Delete").clicked() { schema.skills.deleting = Some(skill.clone()); }
-                            if ui.button("Edit").clicked() { schema.skills.editor = Some(Draft::new(Some(skill.clone()))); }
+                            if ui.button(t!("delete")).clicked() { schema.skills.deleting = Some(skill.clone()); }
+                            if ui.button(t!("edit")).clicked() { schema.skills.editor = Some(Draft::new(Some(skill.clone()))); }
                         });
                     });
-                    ui.label(RichText::new(&skill.description).color(MUTED).size(12.0));
+                    ui.label(RichText::new(&skill.description).color(hue(ui, Role::TextMuted)).size(12.0));
                 });
             });
             ui.add_space(8.0);
@@ -133,12 +147,16 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
 }
 
 fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || editor_now(schema, editor, ctx));
+}
+
+fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     if let Some(skill) = schema.skills.deleting.clone() {
         let mut close = false;
         let response = egui::Modal::new(egui::Id::new("skill_delete")).show(ctx, |ui| {
             ui.set_width(460.0_f32.min(ctx.content_rect().width()-80.0));
-            ui.label(RichText::new(format!("Delete the skill \"{}\"?",skill.name)).strong());
-            ui.label("Agents working on this project stop getting it the next time their workspace syncs. This can't be undone.");
+            ui.label(RichText::new(t!("build-ai-delete-skill", name = skill.name.as_str())).strong());
+            ui.label(t!("build-ai-agents-working-on-this-project"));
             ui.horizontal(|ui| {
                 if control(ui,"Cancel",true).clicked() { close = true; }
                 if control(ui,"Delete",true).clicked() {
@@ -146,7 +164,7 @@ fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                         Ok(mut skills) => {
                             skills.retain(|s| s.name != skill.name);
                             crate::core::project_setting::ai::PROJECT_SKILLS.store(editor.project.scope(), &skills);
-                            schema.skills.notice = format!("Deleted {}.",skill.name);
+                            schema.skills.notice = t!("build-ai-skill-deleted", name = skill.name.as_str());
                         },
                         Err(error) => schema.skills.notice = error,
                     }
@@ -162,39 +180,39 @@ fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     let mut cancel = false;
     let response = egui::Modal::new(egui::Id::new("skill_editor")).show(ctx, |ui| {
         ui.set_width(640.0_f32.min(ctx.content_rect().width()-100.0));
-        ui.label(RichText::new(draft.original.as_ref().map(|s|format!("Edit {}",s.name)).unwrap_or_else(||"New skill".into())).strong().size(18.0));
+        ui.label(RichText::new(draft.original.as_ref().map(|s|t!("build-ai-edit-skill", name = s.name.as_str())).unwrap_or_else(||t!("build-ai-new-skill").into())).strong().size(18.0));
         egui::ScrollArea::vertical().id_salt("skill_editor_fields").max_height((ctx.content_rect().height()-220.0).max(160.0)).show(ui, |ui| {
-            ui.label(RichText::new("A skill is a procedure: what to check, in what order, and what \"done\" means. Keep code examples short and point at files for anything longer.").size(12.0).color(MUTED));
+            ui.label(RichText::new(t!("build-ai-a-skill-is-a-procedure")).size(12.0).color(hue(ui, Role::TextMuted)));
             ui.add_space(8.0);
-            ui.label("Name");
+            ui.label(t!("build-ai-name"));
             input(ui,"Name",&mut draft.skill.name,false,draft.original.is_none());
-            ui.label(RichText::new("Lowercase letters and digits in hyphen-separated runs, at most 64 characters. It can't be changed later.").size(11.0).color(MUTED));
+            ui.label(RichText::new(t!("build-ai-lowercase-letters-and-digits-in")).size(11.0).color(hue(ui, Role::TextMuted)));
             ui.add_space(8.0);
-            ui.label("Who gets it");
-            egui::ComboBox::from_id_salt("skill_scope").selected_text("This project: everyone who works on it").width(ui.available_width()).show_ui(ui, |ui| {
-                let _ = ui.selectable_label(true,"This project: everyone who works on it").on_hover_text("Saved with this project.");
-                for label in ["Just me: follows me to every project","My team: everyone on every team project"] {
-                    ui.add_enabled(false,egui::Button::new(label)).on_disabled_hover_text("A connected FlutterFlow account is required for this scope.");
+            ui.label(t!("build-ai-who-gets-it"));
+            egui::ComboBox::from_id_salt("skill_scope").selected_text(t!("build-ai-this-project-everyone-who-works")).width(ui.available_width()).show_ui(ui, |ui| {
+                let _ = ui.selectable_label(true,t!("build-ai-this-project-everyone-who-works")).on_hover_text(t!("build-ai-saved-with-this-project"));
+                for label in [t!("build-ai-just-me-follows-me-to"),t!("build-ai-my-team-everyone-on-every")] {
+                    ui.add_enabled(false,egui::Button::new(label)).on_disabled_hover_text(t!("build-ai-a-connected-flutterflow-account-is"));
                 }
             });
             ui.add_space(8.0);
-            ui.label("Description");
+            ui.label(t!("build-ai-description"));
             input(ui,"Description",&mut draft.skill.description,true,true);
-            ui.label(RichText::new("The only part an agent reads when deciding whether to load this. Say what it does and when to use it.").size(11.0).color(MUTED));
+            ui.label(RichText::new(t!("build-ai-the-only-part-an-agent")).size(11.0).color(hue(ui, Role::TextMuted)));
             ui.add_space(8.0);
-            ui.label("Instructions");
+            ui.label(t!("build-ai-instructions"));
             input(ui,"Instructions",&mut draft.skill.body,true,true);
             if draft.untouched_template() {
-                ui.label(RichText::new("Replace the starter template with your own steps before publishing.").color(MUTED).size(11.0));
+                ui.label(RichText::new(t!("build-ai-replace-the-starter-template-with")).color(hue(ui, Role::TextMuted)).size(11.0));
             }
         });
-        if !draft.error.is_empty() { ui.colored_label(RED,&draft.error); }
+        if !draft.error.is_empty() { ui.colored_label(hue(ui, Role::BuildStudioRed),&draft.error); }
         ui.horizontal(|ui| {
             if control(ui,"Cancel",true).clicked() { cancel = true; }
             let label = if draft.original.is_some() {"Save"} else {"Publish"};
             if control(ui,label,draft.can_save()).clicked() {
                 match save(editor.project.scope(),&draft) {
-                    Ok(()) => { schema.skills.notice = if draft.original.is_some() {format!("Saved {}.",dart_trim(&draft.skill.name))} else {"Published.".into()}; close = true; },
+                    Ok(()) => { schema.skills.notice = if draft.original.is_some() {t!("build-ai-skill-saved", name = dart_trim(&draft.skill.name))} else {t!("build-ai-published").into()}; close = true; },
                     Err(error) => draft.error = error,
                 }
             }
@@ -205,7 +223,7 @@ fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     }
     if schema.skills.discard {
         egui::Modal::new(egui::Id::new("skill_discard")).show(ctx,|ui| {
-            ui.label("Discard your changes to this skill?");
+            ui.label(t!("build-ai-discard-your-changes-to-this"));
             ui.horizontal(|ui| {
                 if control(ui,"Keep editing",true).clicked() { schema.skills.discard = false; }
                 if control(ui,"Discard",true).clicked() { schema.skills.discard = false; close = true; }

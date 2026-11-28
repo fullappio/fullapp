@@ -46,7 +46,7 @@ présent d'un seul côté est entièrement à ce côté.
 | Dossier | Contenu |
 |---|---|
 | `core/` | le modèle du projet, l'édition (une seule entrée pour modifier), le stockage, les liaisons, les diagnostics, les clés typées des réglages (cœur, sauf le dessin des liaisons et les diagnostics de mise en page) |
-| `studio/` | `FlowApp` (l'état de Build), `Build` (son `Module`), la fenêtre que l'app installe (`window.rs`), les dialogues, le thème du bureau |
+| `studio/` | `FlowApp` (l'état de Build), `Build` (son `Module`), la fenêtre que l'app installe (`window.rs`), les dialogues, le thème du bureau ; `look.rs` : zones peintes au thème (`zone`, `over`), retour au dessin recoloré pour ce qui n'est pas encore converti (`legacy`), seul point d'appel de la recoloration (`light_editor`) |
 | `dashboard/` | le tableau de bord (liste des projets) |
 | `editor/` | l'état d'édition ; `canvas/`, `left/` (palette, arbre), `data/` (schéma, valeurs, sources), `theme/`, `property/` (panneau de droite), `code/` (code personnalisé), l'aperçu |
 | `widget/` | la déclaration de chaque widget (réglages, défauts, chemin FlutterFlow, argument Dart), au cœur ; `widget/ui/` son dessin, à l'interface |

@@ -1,6 +1,10 @@
+use fullapp_theme::{color as hue, Role as Tone};
+use fullapp_i18n::t;
 use crate::{ai::{builder::Role, home::Generation}, studio::*};
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Stroke, Ui};
 use std::{path::PathBuf, time::Duration};
+
+const SAMPLE: &str = "Aa";
 
 pub struct Creation {
     kind: Generation,
@@ -35,6 +39,10 @@ fn excerpt(text: &str, limit: usize) -> String {
 }
 
 pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
+    crate::studio::look::over(ctx, || show_now(app, ctx));
+}
+
+fn show_now(app: &mut FlowApp, ctx: &egui::Context) {
     let Some(creation) = &mut app.home_ai.creation else { return };
     // Read running before chat: the worker publishes its final messages and
     // pending project before clearing running. Never hold either lock in UI.
@@ -50,25 +58,25 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     let attention = stopped || blocked || error.is_some();
     let ready = !running && creation.imported && !attention;
     let title = if running {
-        if creation.stopping { "Stopping generation…".into() }
-        else { format!("Creating your {}", creation.noun()) }
-    } else if stopped { "Generation stopped".into() }
-    else if blocked { "Your AI needs permission".into() }
-    else if error.is_some() { "Generation needs attention".into() }
-    else if ready { format!("Your {} is ready", creation.noun()) }
-    else { "Generation finished".into() };
+        if creation.stopping { t!("build-ai-stopping-generation") }
+        else { t!("build-ai-creating-your", kind = creation.noun()) }
+    } else if stopped { t!("build-ai-generation-stopped") }
+    else if blocked { t!("build-ai-your-ai-needs-permission") }
+    else if error.is_some() { t!("build-ai-generation-needs-attention") }
+    else if ready { t!("build-ai-your-kind-is-ready", kind = creation.noun()) }
+    else { t!("build-ai-generation-finished") };
     let activity = if !running && error.is_some() {
         error.map(|line| excerpt(&line.text, 200)).unwrap_or_default()
     } else if blocked {
-        "Open the AI conversation to review the permission request.".into()
+        t!("build-ai-review-permission-request")
     } else if stopped {
-        "Your project and any changes already applied are kept.".into()
+        t!("build-ai-changes-kept")
     } else if let Some(line) = chat.iter().rev().find(|line| matches!(line.role, Role::Agent | Role::Tool)) {
         excerpt(&line.text, 200)
     } else if running {
-        "Your AI is working on your idea. Its latest activity will appear here.".into()
+        t!("build-ai-working-on-your-idea")
     } else {
-        "Open the builder to review the result and the AI conversation.".into()
+        t!("build-ai-open-builder-to-review")
     };
     let elapsed = creation.finished.unwrap_or(elapsed).as_secs();
     let mut details = false;
@@ -76,9 +84,9 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     let mut open = false;
     let mut retry = false;
     egui::Modal::new(egui::Id::new("home_ai_creation"))
-        .backdrop_color(Color32::from_black_alpha(210))
-        .frame(egui::Frame::new().fill(Color32::from_rgb(25, 24, 38)).corner_radius(20)
-            .stroke(Stroke::new(1.0, Color32::from_rgb(69, 58, 104))).inner_margin(24))
+        .backdrop_color(hue(ctx, Tone::BuildAiProgressBackdrop))
+        .frame(egui::Frame::new().fill(hue(ctx, Tone::BuildAiProgressFill)).corner_radius(20)
+            .stroke(Stroke::new(1.0, hue(ctx, Tone::BuildAiProgressEdge))).inner_margin(24))
         .show(ctx, |ui| {
         ui.set_width((ctx.content_rect().width() - 100.0).clamp(240.0, 680.0));
         let height = (ctx.content_rect().height() - 110.0).clamp(180.0, 520.0);
@@ -86,24 +94,24 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
         egui::ScrollArea::vertical().id_salt("home_ai_creation_scroll")
             .max_height(height).auto_shrink([false, false]).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Build with AI").strong().color(ACCENT_HI));
+                ui.label(RichText::new(t!("build-ai-build-with-ai")).strong().color(hue(ui, Tone::AccentHover)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(format!("{} · {}:{:02}", crate::ai::builder::AGENTS[app.ai.sel].name(), elapsed / 60, elapsed % 60)).size(12.0).color(MUTED));
+                    ui.label(RichText::new(format!("{} · {}:{:02}", crate::ai::builder::AGENTS[app.ai.sel].name(), elapsed / 60, elapsed % 60)).size(12.0).color(hue(ui, Tone::TextMuted)));
                 });
             });
             illustration(ui, running, ready, attention, ctx.input(|input| input.time) as f32);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(&title).size(26.0).strong().color(TEXT));
+                ui.label(RichText::new(&title).size(26.0).strong().color(hue(ui, Tone::Text)));
                 ui.add_space(4.0);
-                ui.label(RichText::new(&creation.name).size(14.0).strong().color(ACCENT_HI));
-                ui.label(RichText::new(excerpt(&creation.description, 130)).size(13.0).color(MUTED));
+                ui.label(RichText::new(&creation.name).size(14.0).strong().color(hue(ui, Tone::AccentHover)));
+                ui.label(RichText::new(excerpt(&creation.description, 130)).size(13.0).color(hue(ui, Tone::TextMuted)));
             });
             ui.add_space(18.0);
             ui.columns(3, |columns| {
                 let step = if ready { 2 } else { 1 };
-                for (i, (ui, label)) in columns.iter_mut().zip(["Your idea", "Creating", "Ready to edit"]).enumerate() {
+                for (i, (ui, label)) in columns.iter_mut().zip([t!("build-ai-step-idea"), t!("build-ai-step-creating"), t!("build-ai-step-ready")]).enumerate() {
                     ui.vertical_centered(|ui| {
-                        let color = if i < step || ready { GREEN } else if i == step { ACCENT_HI } else { MUTED };
+                        let color = if i < step || ready { hue(ui, Tone::Success) } else if i == step { hue(ui, Tone::AccentHover) } else { hue(ui, Tone::TextMuted) };
                         ui.horizontal(|ui| {
                             if running && i == step { ui.add(egui::Spinner::new().size(14.0).color(color)); }
                             else { ui.label(RichText::new(if i < step || ready { "✓" } else { "○" }).color(color)); }
@@ -113,31 +121,31 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
                 }
             });
             ui.add_space(14.0);
-            egui::Frame::new().fill(Color32::from_rgb(33, 31, 49)).corner_radius(10).inner_margin(12).show(ui, |ui| {
+            egui::Frame::new().fill(hue(ui, Tone::BuildAiProgressCard)).corner_radius(10).inner_margin(12).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(RichText::new(if running { "LIVE ACTIVITY" } else { "LATEST ACTIVITY" }).size(10.0).strong().color(ACCENT_HI));
-                ui.label(RichText::new(&activity).size(12.5).color(TEXT));
+                ui.label(RichText::new(if running { t!("build-ai-live-activity") } else { t!("build-ai-latest-activity") }).size(10.0).strong().color(hue(ui, Tone::AccentHover)));
+                ui.label(RichText::new(&activity).size(12.5).color(hue(ui, Tone::Text)));
             });
             if !running && !creation.imported && !attention {
-                ui.label(RichText::new("No changes have been applied to the builder yet. Review the AI response for details.").size(12.0).color(YELLOW));
+                ui.label(RichText::new(t!("build-ai-no-changes-have-been-applied")).size(12.0).color(hue(ui, Tone::BuildStudioYellow)));
             }
             if running && creation.imported {
-                ui.label(RichText::new("Changes are already available in your builder. You can open it while the AI continues.").size(12.0).color(GREEN));
+                ui.label(RichText::new(t!("build-ai-changes-are-already-available-in")).size(12.0).color(hue(ui, Tone::Success)));
             }
             if running && idle >= Duration::from_secs(45) {
-                ui.label(RichText::new("The AI has not sent an update recently. You can stop and retry; changes already applied are kept.").size(12.0).color(YELLOW));
+                ui.label(RichText::new(t!("build-ai-the-ai-has-not-sent")).size(12.0).color(hue(ui, Tone::BuildStudioYellow)));
             }
             ui.add_space(16.0);
             ui.horizontal_wrapped(|ui| {
                 if running {
-                    open = ui.add_enabled(creation.imported, egui::Button::new("Open in builder").fill(ACCENT).min_size(vec2(150.0, 34.0))).clicked();
-                    stop = ui.add_enabled(!creation.stopping, egui::Button::new("Stop generation").min_size(vec2(130.0, 34.0))).clicked();
-                    details = ui.button("View AI conversation").clicked();
+                    open = ui.add_enabled(creation.imported, egui::Button::new(t!("build-ai-open-in-builder")).fill(hue(ui, Tone::Accent)).min_size(vec2(150.0, 34.0))).clicked();
+                    stop = ui.add_enabled(!creation.stopping, egui::Button::new(t!("build-ai-stop-generation")).min_size(vec2(130.0, 34.0))).clicked();
+                    details = ui.button(t!("build-ai-view-ai-conversation")).clicked();
                 } else {
-                    open = ui.add(egui::Button::new(RichText::new("Open in builder").color(Color32::WHITE).strong())
-                        .fill(ACCENT).min_size(vec2(150.0, 36.0))).clicked();
-                    if attention { retry = ui.button("Back to description").clicked(); }
-                    details = ui.button("View AI conversation").clicked();
+                    open = ui.add(egui::Button::new(RichText::new(t!("build-ai-open-in-builder")).color(hue(ui, Tone::AccentText)).strong())
+                        .fill(hue(ui, Tone::Accent)).min_size(vec2(150.0, 36.0))).clicked();
+                    if attention { retry = ui.button(t!("build-ai-back-to-description")).clicked(); }
+                    details = ui.button(t!("build-ai-view-ai-conversation")).clicked();
                 }
             });
         });
@@ -163,45 +171,47 @@ fn illustration(ui: &mut Ui, running: bool, ready: bool, attention: bool, time: 
     let center = rect.center();
     let pulse = if running { (time * 2.0).sin() * 0.5 + 0.5 } else { 0.5 };
     for (radius, alpha) in [(80.0, 9), (64.0, 14), (48.0, 20)] {
-        painter.circle_filled(center, radius + pulse * 4.0, Color32::from_rgba_unmultiplied(124, 92, 255, alpha));
+        let [r, g, b, _] = hue(ui, Tone::BuildAiProgressPulse).to_srgba_unmultiplied();
+        painter.circle_filled(center, radius + pulse * 4.0, Color32::from_rgba_unmultiplied(r, g, b, alpha));
     }
     if !running {
-        let color = if attention { YELLOW } else if ready { GREEN } else { ACCENT_HI };
+        let color = if attention { hue(ui, Tone::BuildStudioYellow) } else if ready { hue(ui, Tone::Success) } else { hue(ui, Tone::AccentHover) };
         painter.circle_stroke(center, 44.0, Stroke::new(2.0, color));
         painter.text(center, Align2::CENTER_CENTER, if attention { "!" } else { "✓" }, FontId::proportional(44.0), color);
         return;
     }
     let phone = Rect::from_center_size(center + vec2(0.0, (time * 1.7).sin() * 3.0), vec2(84.0, 144.0));
-    painter.rect_filled(phone, 14, Color32::from_rgb(37, 32, 61));
-    painter.rect_stroke(phone, 14, Stroke::new(1.5, ACCENT_HI), egui::StrokeKind::Inside);
+    painter.rect_filled(phone, 14, hue(ui, Tone::BuildAiProgressPhone));
+    painter.rect_stroke(phone, 14, Stroke::new(1.5, hue(ui, Tone::AccentHover)), egui::StrokeKind::Inside);
     let card = phone.shrink2(vec2(10.0, 20.0));
-    painter.rect_filled(Rect::from_min_size(card.min, vec2(64.0, 38.0)), 6, Color32::from_rgb(77, 53, 138));
+    painter.rect_filled(Rect::from_min_size(card.min, vec2(64.0, 38.0)), 6, hue(ui, Tone::BuildAiProgressHeader));
     for (y, width) in [(48.0, 48.0), (60.0, 64.0), (72.0, 54.0), (94.0, 64.0)] {
-        painter.rect_filled(Rect::from_min_size(card.min + vec2(0.0, y), vec2(width, 6.0)), 3, Color32::from_rgb(86, 72, 122));
+        painter.rect_filled(Rect::from_min_size(card.min + vec2(0.0, y), vec2(width, 6.0)), 3, hue(ui, Tone::BuildAiProgressLine));
     }
     let scan = phone.top() + 12.0 + (time * 35.0).rem_euclid(120.0);
     let clipped = painter.with_clip_rect(phone.shrink(3.0));
+    let ring = hue(ui, Tone::BuildAiProgressRing).to_srgba_unmultiplied();
     for offset in 0..14 {
         clipped.line_segment([pos2(phone.left(), scan - offset as f32), pos2(phone.right(), scan - offset as f32)],
-            Stroke::new(1.0, Color32::from_rgba_unmultiplied(173, 143, 255, (70 - offset * 5) as u8)));
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(ring[0], ring[1], ring[2], (70 - offset * 5) as u8)));
     }
     for (i, x) in [-100.0, 100.0].into_iter().enumerate() {
         let float = (time * 1.6 + i as f32 * 2.0).sin() * 7.0;
         let tile = Rect::from_center_size(center + vec2(x, float + if i == 0 { -22.0 } else { 24.0 }), vec2(66.0, 48.0));
-        painter.rect_filled(tile, 9, Color32::from_rgb(44, 35, 70));
-        painter.rect_stroke(tile, 9, Stroke::new(1.0, Color32::from_rgb(99, 75, 152)), egui::StrokeKind::Inside);
-        painter.text(tile.center(), Align2::CENTER_CENTER, if i == 0 { "Aa" } else { "+" }, FontId::proportional(23.0), ACCENT_HI);
+        painter.rect_filled(tile, 9, hue(ui, Tone::BuildAiProgressTile));
+        painter.rect_stroke(tile, 9, Stroke::new(1.0, hue(ui, Tone::BuildAiProgressTileEdge)), egui::StrokeKind::Inside);
+        painter.text(tile.center(), Align2::CENTER_CENTER, if i == 0 { SAMPLE } else { "+" }, FontId::proportional(23.0), hue(ui, Tone::AccentHover));
     }
     for i in 0..4 {
         let angle = time * 0.65 + i as f32 * std::f32::consts::TAU / 4.0;
         let point = center + vec2(angle.cos() * 80.0, angle.sin() * 72.0);
-        painter.circle_filled(point, 2.0 + pulse, ACCENT_HI);
+        painter.circle_filled(point, 2.0 + pulse, hue(ui, Tone::AccentHover));
     }
     let star = center + vec2(32.0, -52.0);
     let radius = 10.0 + pulse * 2.0;
     for points in [vec![star + vec2(0.0, -radius), star + vec2(3.0, 0.0), star + vec2(0.0, radius), star + vec2(-3.0, 0.0)],
         vec![star + vec2(-radius, 0.0), star + vec2(0.0, -3.0), star + vec2(radius, 0.0), star + vec2(0.0, 3.0)]] {
-        painter.add(egui::Shape::convex_polygon(points, Color32::WHITE, Stroke::NONE));
+        painter.add(egui::Shape::convex_polygon(points, hue(ui, Tone::BuildStudioTextBright), Stroke::NONE));
     }
 }
 

@@ -90,6 +90,13 @@ pub mod control {
     pub const ADD_EDGE: Color32 = Color32::from_rgb(0x21, 0x25, 0x29);
 }
 
+pub mod build {
+    use egui::Color32;
+
+    pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
+    pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);
+}
+
 pub const PAIRS: &[(&str, Color32, Role)] = &[
     ("chrome::BG", chrome::BG, Role::BgWindow),
     ("chrome::PANEL", chrome::PANEL, Role::SurfacePanel),
@@ -262,6 +269,70 @@ pub const PAIRS: &[(&str, Color32, Role)] = &[
     ("screen::translate titles", Color32::from_rgb(255, 165, 0), Role::ScreenTranslateTitles),
     ("screen::crop shade", Color32::from_black_alpha(140), Role::ScreenCropShade),
     ("screen::crop", Color32::from_rgb(10, 132, 255), Role::ScreenCrop),
+    ("legacy::build::RED", build::RED, Role::BuildStudioRed),
+    ("legacy::build::YELLOW", build::YELLOW, Role::BuildStudioYellow),
+    ("build::studio.text.bright", Color32::from_rgb(0xFF, 0xFF, 0xFF), Role::BuildStudioTextBright),
+    ("build::studio.selected.fill", Color32::from_rgb(0x26, 0x22, 0x4A), Role::BuildStudioSelectedFill),
+    ("build::studio.chip.on", Color32::from_rgb(0x22, 0x20, 0x3A), Role::BuildStudioChipOn),
+    ("build::studio.well", Color32::from_rgb(0x12, 0x13, 0x16), Role::BuildStudioWell),
+    ("build::studio.split", Color32::from_rgba_premultiplied(70, 70, 70, 70), Role::BuildStudioSplit),
+    ("build::studio.menu.fill", Color32::from_rgb(0x15, 0x18, 0x1B), Role::BuildStudioMenuFill),
+    ("build::studio.menu.edge", Color32::from_rgb(0x23, 0x26, 0x2C), Role::BuildStudioMenuEdge),
+    ("build::studio.device.on", Color32::from_rgb(0x24, 0x21, 0x4A), Role::BuildStudioDeviceOn),
+    ("build::studio.check.edge", Color32::from_rgb(0x4A, 0x4F, 0x57), Role::BuildStudioCheckEdge),
+    ("build::studio.mark", Color32::from_rgb(0xF2, 0x9B, 0x4B), Role::BuildStudioMark),
+    ("build::studio.code.plain", Color32::from_rgb(0xD4, 0xD6, 0xDC), Role::BuildStudioCodePlain),
+    ("build::studio.code.keyword", Color32::from_rgb(0xC6, 0x92, 0xF5), Role::BuildStudioCodeKeyword),
+    ("build::studio.code.string", Color32::from_rgb(0x9C, 0xD6, 0x8A), Role::BuildStudioCodeString),
+    ("build::studio.code.number", Color32::from_rgb(0xF2, 0xB8, 0x6B), Role::BuildStudioCodeNumber),
+    ("build::studio.code.comment", Color32::from_rgb(0x6B, 0x70, 0x78), Role::BuildStudioCodeComment),
+    ("build::studio.code.type", Color32::from_rgb(0x6C, 0xC6, 0xF0), Role::BuildStudioCodeType),
+    ("build::studio.toast.warning.edge", Color32::from_rgb(0x5D, 0x4A, 0x2D), Role::BuildStudioToastWarningEdge),
+    ("build::studio.toast.error.edge", Color32::from_rgb(0x2D, 0x25, 0x2A), Role::BuildStudioToastErrorEdge),
+    ("build::studio.toast.body", Color32::from_rgb(0xB9, 0xBE, 0xC4), Role::BuildStudioToastBody),
+    ("build::studio.toast.warning", Color32::from_rgb(0xEB, 0x8A, 0x22), Role::BuildStudioToastWarning),
+    ("build::studio.toast.docs", Color32::from_rgb(0x2A, 0x24, 0x19), Role::BuildStudioToastDocs),
+    ("build::studio.toast.docs.hover", Color32::from_rgb(0x3A, 0x30, 0x1E), Role::BuildStudioToastDocsHover),
+    ("build::studio.toast.docs.text", Color32::from_rgb(0xEC, 0x8B, 0x22), Role::BuildStudioToastDocsText),
+    ("build::studio.toast.error", Color32::from_rgb(0xD0, 0x4B, 0x3C), Role::BuildStudioToastError),
+    ("build::action.else", Color32::from_rgb(0xF2, 0xA6, 0x3B), Role::BuildActionElse),
+    ("build::action.card", Color32::from_rgb(0x1C, 0x1D, 0x22), Role::BuildActionCard),
+    ("build::action.card.hover", Color32::from_rgb(0x26, 0x28, 0x2E), Role::BuildActionCardHover),
+    ("build::action.card.selected", Color32::from_rgb(0x8B, 0x84, 0xF7), Role::BuildActionCardSelected),
+    ("build::action.detail", Color32::from_rgb(0xF2, 0x8C, 0x38), Role::BuildActionDetail),
+    ("build::action.line", Color32::from_rgb(0x4A, 0x4D, 0x55), Role::BuildActionLine),
+    ("build::action.loop", Color32::from_rgb(0x6A, 0x9C, 0xF6), Role::BuildActionLoop),
+    ("build::action.dot", Color32::from_rgb(0x2A, 0x2C, 0x32), Role::BuildActionDot),
+    ("build::action.trigger.edge", Color32::from_rgb(0x3A, 0x33, 0x7A), Role::BuildActionTriggerEdge),
+    ("build::ai.home.fill", Color32::from_rgb(0x20, 0x1D, 0x36), Role::BuildAiHomeFill),
+    ("build::ai.home.edge", Color32::from_rgb(0x44, 0x3A, 0x73), Role::BuildAiHomeEdge),
+    ("build::ai.progress.backdrop", Color32::from_black_alpha(210), Role::BuildAiProgressBackdrop),
+    ("build::ai.progress.fill", Color32::from_rgb(0x19, 0x18, 0x26), Role::BuildAiProgressFill),
+    ("build::ai.progress.edge", Color32::from_rgb(0x45, 0x3A, 0x68), Role::BuildAiProgressEdge),
+    ("build::ai.progress.card", Color32::from_rgb(0x21, 0x1F, 0x31), Role::BuildAiProgressCard),
+    ("build::ai.progress.pulse", Color32::from_rgb(0x7C, 0x5C, 0xFF), Role::BuildAiProgressPulse),
+    ("build::ai.progress.phone", Color32::from_rgb(0x25, 0x20, 0x3D), Role::BuildAiProgressPhone),
+    ("build::ai.progress.header", Color32::from_rgb(0x4D, 0x35, 0x8A), Role::BuildAiProgressHeader),
+    ("build::ai.progress.line", Color32::from_rgb(0x56, 0x48, 0x7A), Role::BuildAiProgressLine),
+    ("build::ai.progress.ring", Color32::from_rgb(0xAD, 0x8F, 0xFF), Role::BuildAiProgressRing),
+    ("build::ai.progress.tile", Color32::from_rgb(0x2C, 0x23, 0x46), Role::BuildAiProgressTile),
+    ("build::ai.progress.tile.edge", Color32::from_rgb(0x63, 0x4B, 0x98), Role::BuildAiProgressTileEdge),
+    ("build::ai.status.fill", Color32::from_rgb(0x20, 0x25, 0x2A), Role::BuildAiStatusFill),
+    ("build::ai.status.edge", Color32::from_rgb(0x2B, 0x32, 0x3A), Role::BuildAiStatusEdge),
+    ("build::ai.user", Color32::from_rgb(0x2A, 0x26, 0x55), Role::BuildAiUser),
+    ("build::ai.error", Color32::from_rgb(0x3A, 0x18, 0x1C), Role::BuildAiError),
+    ("build::ai.blocked", Color32::from_rgb(0x3A, 0x30, 0x14), Role::BuildAiBlocked),
+    ("build::ai.permission", Color32::from_rgb(0x2E, 0x28, 0x12), Role::BuildAiPermission),
+    ("build::run.error.fill", Color32::from_rgb(0x23, 0x18, 0x19), Role::BuildRunErrorFill),
+    ("build::run.warning.fill", Color32::from_rgb(0x2A, 0x1E, 0x14), Role::BuildRunWarningFill),
+    ("build::run.console", Color32::from_rgb(0x0B, 0x0C, 0x0E), Role::BuildRunConsole),
+    ("build::run.console.text", Color32::from_rgb(0xC8, 0xCA, 0xD0), Role::BuildRunConsoleText),
+    ("build::run.xcode", Color32::from_rgb(0x1C, 0x6E, 0xD8), Role::BuildRunXcode),
+    ("build::run.notice", Color32::from_rgb(0x1E, 0x22, 0x3A), Role::BuildRunNotice),
+    ("build::run.backend.muted", Color32::from_rgb(0x95, 0xA1, 0xAC), Role::BuildRunBackendMuted),
+    ("build::run.backend.fill", Color32::from_rgb(0x1E, 0x29, 0x3B), Role::BuildRunBackendFill),
+    ("build::run.backend.warning", Color32::from_rgb(0xF9, 0xCF, 0x58), Role::BuildRunBackendWarning),
+    ("build::media.veil", Color32::from_black_alpha(150), Role::BuildMediaVeil),
 ];
 
 pub const LIGHT_PAIRS: &[(&str, Color32, Role)] = &[
@@ -272,8 +343,11 @@ pub const LIGHT_PAIRS: &[(&str, Color32, Role)] = &[
     ("design::skeleton label light", Color32::from_gray(0xCE), Role::DesignSkeletonLabel),
     ("screen::card shadow light", Color32::from_black_alpha(38), Role::ScreenShadowCard),
     ("screen::backdrop light", Color32::from_black_alpha(102), Role::ScreenBackdrop),
+    ("build::text bright light", Color32::from_rgb(0x07, 0x0E, 0x13), Role::BuildStudioTextBright),
+    ("build::media veil light", Color32::from_black_alpha(150), Role::BuildMediaVeil),
 ];
 
 pub const LIGHT_OWN: &[Role] = &[Role::SegmentChip, Role::SegmentChipPlain, Role::Shadow, Role::ShadowTip, Role::Backdrop,
     Role::AccentLabel, Role::Checker, Role::DesignTitleMoving, Role::DesignVariantChip, Role::DesignBadge, Role::DesignSkeletonCard, Role::DesignSkeletonBlock, Role::DesignSkeletonLabel, Role::DesignRegeneratePill, Role::DesignShadowSoft, Role::DesignShadow, Role::DesignCardSkeleton, Role::DesignCardSkeletonPulse, Role::DesignFrostText, Role::DesignFrostIcon, Role::DesignFrostHover, Role::DesignFrostRow, Role::DesignAgentIdle, Role::DesignKnobEdge, Role::ScreenShadow, Role::ScreenShadowCard, Role::ScreenBackdrop, Role::ScreenCropShade,
+    Role::BuildStudioTextBright, Role::BuildMediaVeil,
 ];
