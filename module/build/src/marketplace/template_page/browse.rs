@@ -1,5 +1,8 @@
 use super::*;
 use egui::{pos2, Color32, Layout, RichText};
+use crate::dashboard::tr;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 const CATEGORIES: [&str; 9] = [
     "Business",
@@ -13,13 +16,23 @@ const CATEGORIES: [&str; 9] = [
     "Education",
 ];
 const FACETS: [(&str, &str); 6] = [
-    ("Pub Package", "PUB_PACKAGE"),
-    ("Animation", "ANIMATION"),
-    ("Firestore", "FIRESTORE"),
-    ("Auth", "AUTH"),
-    ("API", "API"),
-    ("Free", "FREE"),
+    ("build-marketplace-facet-pub-package", "PUB_PACKAGE"),
+    ("build-marketplace-facet-animation", "ANIMATION"),
+    ("build-marketplace-facet-firestore", "FIRESTORE"),
+    ("build-marketplace-facet-auth", "AUTH"),
+    ("build-marketplace-facet-api", "API"),
+    ("build-marketplace-free", "FREE"),
 ];
+
+fn section_title(section: &str) -> String {
+    match section {
+        "Starter apps" => t!("build-marketplace-starter-apps"),
+        "Premium templates" => t!("build-marketplace-premium-templates"),
+        "Free templates" => t!("build-marketplace-free-templates"),
+        "Featured" => t!("build-marketplace-featured"),
+        other => other.to_owned(),
+    }
+}
 
 pub(super) enum Destination {
     Stay,
@@ -101,10 +114,10 @@ fn rail(state: &mut State, ui: &mut Ui, catalog: &Catalog, p: Palette) -> Destin
         }
     };
     ui.spacing_mut().item_spacing.y = 5.0;
-    row(ui, "For You", "", "Picked".into());
-    row(ui, "Featured", "Featured", String::new());
+    row(ui, &t!("build-marketplace-for-you"), "", t!("build-marketplace-picked"));
+    row(ui, &t!("build-marketplace-featured"), "Featured", String::new());
     ui.add_space(19.0);
-    ui.label(RichText::new("CATEGORIES").small().strong().color(p.muted));
+    ui.label(RichText::new(t!("build-marketplace-categories-caps")).small().strong().color(p.muted));
     ui.add_space(4.0);
     for category in CATEGORIES {
         let count = catalog
@@ -115,8 +128,8 @@ fn rail(state: &mut State, ui: &mut Ui, catalog: &Catalog, p: Palette) -> Destin
         row(ui, category, category, count.to_string());
     }
     ui.add_space(17.0);
-    row(ui, "Browse the full marketplace", "All", "›".into());
-    if ui.small_button("My templates").clicked() {
+    row(ui, &t!("build-marketplace-browse-full"), "All", "›".into());
+    if ui.small_button(t!("build-marketplace-my-templates")).clicked() {
         Destination::Personal
     } else {
         Destination::Stay
@@ -129,27 +142,28 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
     let mut dest = Destination::Stay;
     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(margin,0)).show(ui,|ui| {
         ui.add_space(90.0);
-        ui.label(RichText::new("Templates").font(crate::dashboard::bold(26.0)).color(p.text));
-        ui.label(RichText::new("Start from a working app. Every template opens as a full project that is yours to change.").color(p.muted));
+        ui.label(RichText::new(t!("build-dashboard-templates")).font(crate::dashboard::bold(26.0)).color(p.text));
+        ui.label(RichText::new(t!("build-marketplace-intro")).color(p.muted));
         ui.add_space(8.0);
-        super::update::bar(state,ui,p,Some(&catalog.root),"Update marketplace");
+        super::update::bar(state,ui,p,Some(&catalog.root),&t!("build-marketplace-update"));
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             let width=(ui.available_width()-176.0).clamp(110.0,380.0);
             let response=ui.add_sized([width,32.0], egui::TextEdit::singleline(&mut state.query)
-                .margin(egui::Margin{left:34,right:6,top:6,bottom:6}).hint_text("Search templates…"));
+                .margin(egui::Margin{left:34,right:6,top:6,bottom:6}).hint_text(t!("build-marketplace-search-templates")));
             crate::dashboard::paint_glyph(ui,response.rect.left_center()+vec2(18.0,0.0),crate::dashboard::glyph::SEARCH,14.0,p.muted);
             if response.changed(){state.page=0;}
             ui.with_layout(Layout::right_to_left(egui::Align::Center),|ui|{
                 for platform in ["Web","Mobile"] {
-                    if ui.selectable_label(state.platform==platform,platform).clicked(){
+                    let label=if platform=="Web" {t!("build-marketplace-web")} else {t!("build-marketplace-mobile")};
+                    if ui.selectable_label(state.platform==platform,label).clicked(){
                         state.platform=if state.platform==platform {String::new()}else{platform.into()};state.page=0;
                     }
                 }
             });
         });
         ui.add_space(14.0);
-        if compact { ui.collapsing("Categories and collections",|ui| { dest=rail(state,ui,catalog,p); }); }
+        if compact { ui.collapsing(t!("build-marketplace-categories-and-collections"),|ui| { dest=rail(state,ui,catalog,p); }); }
         ui.horizontal_top(|ui| {
             if !compact {
                 ui.allocate_ui_with_layout(vec2(200.0,0.0),Layout::top_down(egui::Align::Min),|ui|{ui.set_width(200.0);dest=rail(state,ui,catalog,p);});
@@ -165,6 +179,7 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x=6.0;
                     for (label,key) in FACETS {
+                        let label=tr(label);
                         let count=base.iter().filter(|(_,i)|has_feature(i,key)).count();
                         let active=state.feature==key;
                         if ui.add(egui::Button::new(RichText::new(format!("{label}  {count}")).size(12.0)).fill(if active {p.selected}else{p.background}).stroke(Stroke::new(1.0,p.border)).corner_radius(14)).clicked() {
@@ -175,7 +190,8 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                 let hits:Vec<_>=base.into_iter().filter(|(_,i)|has_feature(i,&state.feature)).collect();
                 let home=state.section.is_empty() && state.feature.is_empty() && state.query.trim().is_empty() && state.kind.is_empty() && state.platform.is_empty();
                 if home {
-                    for (section,caption,limit) in [("Starter apps","Free starter projects",5),("Premium templates","From the community",6),("Free templates","From the community",6),("Featured","",8)] {
+                    for (section,caption,limit) in [("Starter apps",Some("build-marketplace-free-starter-projects"),5),("Premium templates",Some("build-marketplace-from-the-community"),6),("Free templates",Some("build-marketplace-from-the-community"),6),("Featured",None,8)] {
+                        let caption=caption.map(tr).unwrap_or_default();
                         let mut items:Vec<_>=hits.iter().copied().filter(|(_,i)|in_section(i,section)).collect();
                         if section=="Starter apps"{
                             let order=["Meal Planner","Treads.io","FinWallet","FlutterMet","UpHomes"];
@@ -183,10 +199,10 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                         }
                         ui.add_space(13.0);
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(section).strong().size(16.0));
+                            ui.label(RichText::new(section_title(section)).strong().size(16.0));
                             ui.label(RichText::new(format!("{}   {caption}",items.len())).size(12.0).color(p.muted));
                             ui.with_layout(Layout::right_to_left(egui::Align::Center),|ui|{
-                                if ui.add(egui::Button::new(RichText::new("See all").color(p.muted)).frame(false)).clicked(){state.section=section.into();state.page=0;}
+                                if ui.add(egui::Button::new(RichText::new(t!("build-marketplace-see-all")).color(p.muted)).frame(false)).clicked(){state.section=section.into();state.page=0;}
                             });
                         });
                         if let Some(i)=cards(ui,p,catalog,items.iter().copied().take(limit)){dest=Destination::Item(i);}
@@ -194,13 +210,13 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                 } else {
                     ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(format!("{} results",hits.len()));
-                        egui::ComboBox::from_id_salt("template-type").selected_text(match state.kind.as_str(){"SAMPLE_APP"=>"Apps","LIBRARY"=>"Libraries","TEMPLATE"=>"Pages & components",_=>"All types"}).show_ui(ui,|ui|{
-                            for (key,label) in [("","All types"),("SAMPLE_APP","Apps"),("LIBRARY","Libraries"),("TEMPLATE","Pages & components")] {
-                                if ui.selectable_value(&mut state.kind,key.into(),label).changed(){state.page=0;}
+                        ui.label(t!("build-marketplace-results",count=hits.len().to_string()));
+                        egui::ComboBox::from_id_salt("template-type").selected_text(tr(match state.kind.as_str(){"SAMPLE_APP"=>"build-marketplace-apps","LIBRARY"=>"build-marketplace-libraries","TEMPLATE"=>"build-marketplace-pages-components",_=>"build-marketplace-all-types"})).show_ui(ui,|ui|{
+                            for (key,label) in [("","build-marketplace-all-types"),("SAMPLE_APP","build-marketplace-apps"),("LIBRARY","build-marketplace-libraries"),("TEMPLATE","build-marketplace-pages-components")] {
+                                if ui.selectable_value(&mut state.kind,key.into(),tr(label)).changed(){state.page=0;}
                             }
                         });
-                        if ui.small_button("Clear filters").clicked(){state.query.clear();state.feature.clear();state.kind.clear();state.platform.clear();state.section="All".into();state.page=0;}
+                        if ui.small_button(t!("build-marketplace-clear-filters")).clicked(){state.query.clear();state.feature.clear();state.kind.clear();state.platform.clear();state.section="All".into();state.page=0;}
                         let pages=hits.len().div_ceil(PAGE_SIZE);
                         if ui.add_enabled(state.page>0,egui::Button::new("‹")).clicked(){state.page-=1;}
                         ui.label(format!("{} / {}",(state.page+1).min(pages),pages));
@@ -257,7 +273,7 @@ fn cards<'a>(
                     ui.painter().rect_filled(
                         egui::Rect::from_min_size(pos, badge.size() + vec2(10.0, 5.0)),
                         4,
-                        Color32::from_rgb(24, 27, 32),
+                        p.get(Role::BuildMarketplaceBadge),
                     );
                     ui.painter()
                         .galley(pos + vec2(5.0, 2.0), badge, Color32::WHITE);
@@ -272,20 +288,21 @@ fn cards<'a>(
                         p.text,
                     );
                     let mut stats = Vec::new();
-                    for (key, label) in [("PAGE", "pages"), ("COMPONENT", "components")] {
-                        if let Some(n) = item.objects.get(key) {
-                            stats.push(format!("{n} {label}"));
-                        }
+                    if let Some(n) = item.objects.get("PAGE") {
+                        stats.push(t!("build-marketplace-n-pages", n = n.to_string()));
+                    }
+                    if let Some(n) = item.objects.get("COMPONENT") {
+                        stats.push(t!("build-marketplace-n-components", n = n.to_string()));
                     }
                     if item
                         .services
                         .iter()
                         .any(|s| s == "FIRESTORE" || s.starts_with("FIREBASE_"))
                     {
-                        stats.push("Firebase backend".into());
+                        stats.push(t!("build-marketplace-firebase-backend"));
                     }
                     if stats.is_empty() {
-                        stats.push(item.kind_label().into());
+                        stats.push(item.kind_label());
                         if !item.category.is_empty() {
                             stats.push(item.category.clone());
                         }

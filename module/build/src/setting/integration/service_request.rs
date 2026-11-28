@@ -1,4 +1,6 @@
 use egui::{RichText, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
@@ -45,14 +47,15 @@ pub(crate) fn remote(
     }
     if job.running {
         ui.spinner();
-        ui.add(egui::Label::new(RichText::new("Request in progress…").color(crate::studio::MUTED).size(12.0)).wrap());
+        let muted = color(ui, Role::TextMuted);
+        ui.add(egui::Label::new(RichText::new(t!("build-setting-request-in-progress")).color(muted).size(12.0)).wrap());
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(100));
     }
     if let Some(result) = job.result.take() {
         match result {
             Ok(value) => return Some(value),
-            Err(error) => message(ui, format!("Request failed: {error}")),
+            Err(error) => message(ui, t!("build-setting-request-failed", error = error)),
         }
     }
     None
@@ -66,14 +69,14 @@ pub fn request(
     use fullapp_platform::http::{Url, client_without_redirects, read_limited};
     use std::time::Duration;
 
-    const CONNECTION_ERROR: &str = "Could not reach the server (connection error or timeout).";
     const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 
     if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("Enter an http:// or https:// URL.".into());
+        return Err(t!("build-setting-request-enter-an-http-url"));
     }
-    let url = Url::parse(url).map_err(|_| CONNECTION_ERROR.to_owned())?;
-    let client = client_without_redirects().map_err(|_| CONNECTION_ERROR.to_owned())?;
+    let connection_error = || t!("build-setting-request-could-not-reach-the-server");
+    let url = Url::parse(url).map_err(|_| connection_error())?;
+    let client = client_without_redirects().map_err(|_| connection_error())?;
     let mut request = match &body {
         Some(body) => client.post(url.clone()).json(body),
         None => client.get(url.clone()),
@@ -82,24 +85,25 @@ pub fn request(
     for (name, value) in headers {
         request = request.header(name.as_str(), value.as_str());
     }
-    let response = request.send().map_err(|_| CONNECTION_ERROR.to_owned())?;
+    let response = request.send().map_err(|_| connection_error())?;
     let status = response.status().as_u16();
     let bytes = read_limited(response, MAX_RESPONSE_BYTES).map_err(|error| {
         if error.kind() == std::io::ErrorKind::InvalidData {
-            format!("HTTP {status}: the response exceeds the download limit.")
+            t!("build-setting-request-response-exceeds-limit", status = status.to_string())
         } else {
-            CONNECTION_ERROR.to_owned()
+            connection_error()
         }
     })?;
     let value: Value = serde_json::from_str(&String::from_utf8_lossy(&bytes))
-        .map_err(|_| format!("HTTP {status}: the server did not return JSON."))?;
+        .map_err(|_| t!("build-setting-request-not-json", status = status.to_string()))?;
     if !(200..300).contains(&status) {
+        let rejected = t!("build-setting-request-rejected");
         let detail = value
             .pointer("/error/message")
             .or_else(|| value.get("message"))
             .and_then(Value::as_str)
             .filter(|detail| !mentions_credentials(detail, &url, headers, body.as_ref()))
-            .unwrap_or("Request rejected");
+            .unwrap_or(&rejected);
         return Err(format!(
             "HTTP {status}: {}",
             detail.chars().take(240).collect::<String>()

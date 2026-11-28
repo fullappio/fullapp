@@ -1,14 +1,22 @@
 use super::{get, key, normalize_hex, hex_valid, hex_char, tip, Place, STATUS_BAR_DEFAULT};
 use crate::studio::FlowApp;
 use crate::core::project_setting as setting;
-use fullapp_ui::control::{self as kit, regular, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
+use fullapp_ui::control::{self as kit, regular, bold, lucide, semibold, text, Border, BODY, NOTE};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+
+const TEXT: Role = Role::FormText;
+const MUTED: Role = Role::FormTextMuted;
+const PANEL: Role = Role::FormSurface;
+const FIELD_BORDER: Role = Role::FormFieldEdge;
+const MENU_HIGHLIGHT: Role = Role::FormHover;
 
 const IMAGE: char = '\u{e0f6}';
 const PIPETTE: char = '\u{e13b}';
 const ERASER: char = '\u{e28f}';
-const TABS: Color32 = Color32::from_rgb(0x25, 0x29, 0x2F);
-const DARK: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
+const TABS: Role = Role::BuildSettingWebTabs;
+const DARK: Role = Role::FieldFillDeep;
 
 pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::Key, scoped: bool, extensions: &[&str]) {
     let k = if scoped { key(&app.project, field) } else { field.clone() };
@@ -19,18 +27,18 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
     let resp = ui.interact(rect, id, Sense::click());
     kit::field_frame(ui, rect, false, Border::Normal);
     let p = ui.painter();
-    p.text(pos2(rect.left() + 17.5, rect.center().y), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(13.0), MUTED);
-    let shown = if current.is_empty() { "Select asset".to_string() } else { crate::render::media::name(&current) };
-    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, shown, regular(BODY), TEXT);
-    p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
+    p.text(pos2(rect.left() + 17.5, rect.center().y), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(13.0), color(ui, MUTED));
+    let shown = if current.is_empty() { t!("build-setting-web-select-asset") } else { crate::render::media::name(&current) };
+    p.with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, shown, regular(BODY), color(ui, TEXT));
+    p.text(pos2(rect.right() - 16.5, rect.center().y + 0.5), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(13.0), color(ui, MUTED));
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; }
     let mut upload = false;
     let up = Rect::from_center_size(pos2(rect.right() + 20.5, rect.center().y), vec2(28.0, 28.0));
     let ur = ui.interact(up, id.with("upload"), Sense::click());
-    if ur.hovered() { ui.painter().rect_filled(up, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    ui.painter().text(up.center(), Align2::CENTER_CENTER, kit::icon::UPLOAD.to_string(), lucide(14.0), if ur.hovered() { TEXT } else { MUTED });
-    tip(ui, id.with("upload-tip"), up, "Upload asset", Place::Below(26.0));
+    if ur.hovered() { ui.painter().rect_filled(up, 6, color(ui, MENU_HIGHLIGHT)); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    ui.painter().text(up.center(), Align2::CENTER_CENTER, kit::icon::UPLOAD.to_string(), lucide(14.0), if ur.hovered() { color(ui, TEXT) } else { color(ui, MUTED) });
+    tip(ui, id.with("upload-tip"), up, &t!("build-setting-web-upload-asset"), Place::Below(26.0));
     upload |= ur.clicked();
     let mut picked: Option<String> = None;
     if open {
@@ -40,26 +48,26 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
         let area = egui::Area::new(id.with("menu")).order(egui::Order::Foreground).fixed_pos(menu.min).show(ui.ctx(), |ui| {
             let (m, _) = ui.allocate_exact_size(menu.size(), Sense::click());
             let p = ui.painter();
-            p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(m, 8));
-            p.rect(m, 8, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+            p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: color(ui, Role::BuildSettingWebMenuShadow) }.as_shape(m, 8));
+            p.rect(m, 8, color(ui, PANEL), Stroke::new(1.0, color(ui, FIELD_BORDER)), StrokeKind::Inside);
             if images.is_empty() {
                 let cx = m.center().x;
-                p.text(pos2(cx, m.top() + 38.5), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(15.0), MUTED);
-                p.text(pos2(cx, m.top() + 63.5), Align2::CENTER_CENTER, "No assets yet", bold(BODY), TEXT);
-                p.text(pos2(cx, m.top() + 85.5), Align2::CENTER_CENTER, "Upload a file to use it here.", regular(NOTE), MUTED);
+                p.text(pos2(cx, m.top() + 38.5), Align2::CENTER_CENTER, IMAGE.to_string(), lucide(15.0), color(ui, MUTED));
+                p.text(pos2(cx, m.top() + 63.5), Align2::CENTER_CENTER, t!("build-setting-web-no-assets"), bold(BODY), color(ui, TEXT));
+                p.text(pos2(cx, m.top() + 85.5), Align2::CENTER_CENTER, t!("build-setting-web-upload-help"), regular(NOTE), color(ui, MUTED));
                 let b = Rect::from_center_size(pos2(cx, m.top() + 119.5), vec2(128.0, 28.0));
-                if kit::button_response(ui, b, kit::icon::UPLOAD, "Upload asset", id.with("menu-upload")).clicked() { upload = true; }
+                if kit::button_response(ui, b, kit::icon::UPLOAD, &t!("build-setting-web-upload-asset"), id.with("menu-upload")).clicked() { upload = true; }
             } else {
                 let mut rows: Vec<(String, String)> = vec![];
-                if !current.is_empty() { rows.push((String::new(), "None".into())); }
+                if !current.is_empty() { rows.push((String::new(), t!("build-setting-web-none"))); }
                 rows.extend(images.iter().map(|a| (a.clone(), crate::render::media::name(a))));
                 for (i, (source, name)) in rows.iter().enumerate() {
                     let item = Rect::from_min_size(pos2(m.left() + 5.0, m.top() + 5.0 + i as f32 * 32.0), vec2(m.width() - 10.0, 32.0));
                     let r = ui.interact(item, id.with(("item", i)), Sense::click());
-                    if r.hovered() || *source == current { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, MENU_HIGHLIGHT); }
-                    ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
+                    if r.hovered() || *source == current { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, color(ui, MENU_HIGHLIGHT)); }
+                    ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), color(ui, TEXT));
                     if *source == current && !current.is_empty() {
-                        ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, kit::icon::CHECK.to_string(), lucide(13.0), TEXT);
+                        ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, kit::icon::CHECK.to_string(), lucide(13.0), color(ui, TEXT));
                     }
                     if r.clicked() { picked = Some(source.clone()); }
                 }
@@ -72,7 +80,7 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, field: &setting::
     ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
     if upload {
         let exts: Vec<String> = extensions.iter().map(|e| e.to_string()).collect();
-        if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("Images", &exts).pick_file() {
+        if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter(t!("build-setting-web-images"), &exts).pick_file() {
             match crate::render::media::import_file(&path, &crate::render::media::storage_dir(app.path.as_deref())) {
                 Ok(source) => {
                     if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
@@ -99,14 +107,14 @@ fn hex_of(c: Color32) -> String {
     if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") }
 }
 fn checker(p: &egui::Painter, rect: Rect) {
-    p.rect_filled(rect, 4, Color32::from_gray(0xF4));
+    p.rect_filled(rect, 4, color(p.ctx(), Role::BuildSettingWebCheckerBase));
     let s = 4.0;
     let mut y = rect.top();
     let mut row = 0;
     while y < rect.bottom() {
         let mut x = rect.left() + if row % 2 == 0 { 0.0 } else { s };
         while x < rect.right() {
-            p.rect_filled(Rect::from_min_max(pos2(x, y), pos2((x + s).min(rect.right()), (y + s).min(rect.bottom()))), 0, Color32::from_gray(0xD6));
+            p.rect_filled(Rect::from_min_max(pos2(x, y), pos2((x + s).min(rect.right()), (y + s).min(rect.bottom()))), 0, color(p.ctx(), Role::BuildSettingWebCheckerSquare));
             x += 2.0 * s;
         }
         y += s;
@@ -119,13 +127,13 @@ fn swatch(p: &egui::Painter, rect: Rect, c: Option<Color32>) {
         Some(c) => { checker(p, rect); p.rect_filled(rect, 4, c); }
         None => checker(p, rect),
     }
-    p.rect_stroke(rect, 4, Stroke::new(1.0, Color32::from_white_alpha(18)), StrokeKind::Inside);
+    p.rect_stroke(rect, 4, Stroke::new(1.0, color(p.ctx(), Role::BuildSettingWebSwatchRim)), StrokeKind::Inside);
 }
 
 pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     let saved = get(&app.project, &setting::web::STATUS_BAR_COLOR, STATUS_BAR_DEFAULT);
     let id = Id::new(setting::web::STATUS_BAR_COLOR.name());
-    let e = super::field(ui, rect, id, &saved, "Hex value...", hex_char, super::Look { right: 34.0, select_all: true, ..Default::default() }.with_left(33.0));
+    let e = super::field(ui, rect, id, &saved, &t!("build-setting-web-hex-value"), hex_char, super::Look { right: 34.0, select_all: true, ..Default::default() }.with_left(33.0));
     if (e.left || e.enter) && hex_valid(&e.text) && normalize_hex(&e.text) != saved {
         super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, normalize_hex(&e.text));
     }
@@ -141,7 +149,7 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect) {
     }
     let x = Rect::from_center_size(pos2(rect.right() - 17.0, rect.center().y), vec2(20.0, 20.0));
     let xr = ui.interact(x, id.with("clear"), Sense::click());
-    ui.painter().text(x.center(), Align2::CENTER_CENTER, kit::icon::X.to_string(), lucide(13.0), if xr.hovered() { TEXT } else { MUTED });
+    ui.painter().text(x.center(), Align2::CENTER_CENTER, kit::icon::X.to_string(), lucide(13.0), if xr.hovered() { color(ui, TEXT) } else { color(ui, MUTED) });
     if xr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if xr.clicked() { super::put(app.project.scope(), &setting::web::STATUS_BAR_COLOR, ""); }
     if open {
@@ -196,21 +204,21 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
     let area = egui::Area::new(id.with("picker")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         let (m, _) = ui.allocate_exact_size(rect.size(), Sense::click());
         let p = ui.painter().clone();
-        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(100) }.as_shape(m, 10));
-        p.rect(m, 10, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: color(ui, Role::BuildSettingWebPickerShadow) }.as_shape(m, 10));
+        p.rect(m, 10, color(ui, PANEL), Stroke::new(1.0, color(ui, FIELD_BORDER)), StrokeKind::Inside);
         let (x, y) = (m.left(), m.top());
         let group = Rect::from_min_size(pos2(x + 12.0, y + 10.0), vec2(150.0, 31.5));
-        p.rect_filled(group, 8, TABS);
-        for (i, name) in ["Custom", "Theme"].into_iter().enumerate() {
+        p.rect_filled(group, 8, color(ui, TABS));
+        for (i, name) in [t!("build-setting-web-custom"), t!("build-setting-web-theme")].into_iter().enumerate() {
             let t = Rect::from_min_size(pos2(group.left() + 2.0 + i as f32 * 73.0, group.top() + 2.0), vec2(72.0, 27.5));
-            if tab == i as u8 { p.rect_filled(t, 6, PANEL); }
-            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { regular(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
+            if tab == i as u8 { p.rect_filled(t, 6, color(ui, PANEL)); }
+            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { regular(BODY) }, if tab == i as u8 { color(ui, TEXT) } else { color(ui, MUTED) });
             if ui.interact(t, id.with(("tab", i)), Sense::click()).clicked() { tab = i as u8; }
         }
         for (i, glyph) in [PIPETTE, ERASER, kit::icon::X].into_iter().enumerate() {
             let c = pos2(x + 202.5 + i as f32 * 32.0, y + 25.5);
             let r = ui.interact(Rect::from_center_size(c, vec2(24.0, 24.0)), id.with(("tool", i)), Sense::click());
-            p.text(c, Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if r.hovered() { TEXT } else { MUTED });
+            p.text(c, Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if r.hovered() { color(ui, TEXT) } else { color(ui, MUTED) });
             if r.clicked() {
                 match i {
                     0 => set = Some(hex_of(rgb(hsva))),
@@ -223,7 +231,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             let sv = Rect::from_min_size(pos2(x + 12.0, y + 47.0), vec2(264.0, 167.0));
             let h = hsva.h;
             gradient(&p, sv, 24, 12, |u, v| rgb(hg(h, u, 1.0 - v, 1.0)));
-            p.rect_stroke(sv, 6, Stroke::new(6.0, PANEL), StrokeKind::Outside);
+            p.rect_stroke(sv, 6, Stroke::new(6.0, color(ui, PANEL)), StrokeKind::Outside);
             let r = ui.interact(sv, id.with("sv"), Sense::click_and_drag());
             if let Some(pt) = r.interact_pointer_pos().filter(|_| r.dragged() || r.clicked()) {
                 hsva.s = ((pt.x - sv.left()) / sv.width()).clamp(0.0, 1.0);
@@ -231,7 +239,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
                 set = Some(hex_of(rgb(hsva)));
             }
             let k = pos2(sv.left() + hsva.s * sv.width(), sv.top() + (1.0 - hsva.v) * sv.height());
-            p.circle_stroke(k, 6.5, Stroke::new(2.0, Color32::WHITE));
+            p.circle_stroke(k, 6.5, Stroke::new(2.0, color(ui, Role::Knob)));
             let prev = Rect::from_min_size(pos2(x + 13.0, y + 231.0), vec2(30.0, 30.0));
             swatch(&p, prev, Some(rgb(hsva)));
             let hue = Rect::from_min_size(pos2(x + 54.0, y + 228.0), vec2(222.0, 12.0));
@@ -240,7 +248,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             checker(&p, alpha);
             let opaque: Color32 = rgb(egui::ecolor::HsvaGamma { a: 1.0, ..hsva });
             gradient(&p, alpha, 12, 1, |u, _| opaque.gamma_multiply(u));
-            for bar in [hue, alpha] { p.rect_stroke(bar.expand(4.0), 10, Stroke::new(4.0, PANEL), StrokeKind::Inside); }
+            for bar in [hue, alpha] { p.rect_stroke(bar.expand(4.0), 10, Stroke::new(4.0, color(ui, PANEL)), StrokeKind::Inside); }
             for (bar, value, hid) in [(hue, hsva.h, "hue"), (alpha, hsva.a, "alpha")] {
                 let r = ui.interact(bar.expand(4.0), id.with(hid), Sense::click_and_drag());
                 if let Some(pt) = r.interact_pointer_pos().filter(|_| r.dragged() || r.clicked()) {
@@ -249,17 +257,17 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
                     set = Some(hex_of(rgb(hsva)));
                 }
                 let k = pos2(bar.left() + value * bar.width(), bar.center().y);
-                p.circle_filled(k, 7.0, Color32::WHITE);
+                p.circle_filled(k, 7.0, color(ui, Role::Knob));
                 let inner: Color32 = if hid == "hue" { rgb(hg(hsva.h, 1.0, 1.0, 1.0)) } else { Color32::WHITE };
                 p.circle_filled(k, 5.0, inner);
             }
             let fmt = Rect::from_min_size(pos2(x + 12.5, y + 275.5), vec2(71.0, 30.0));
             let hexr = Rect::from_min_size(pos2(x + 90.5, y + 275.5), vec2(125.0, 30.0));
             let pct = Rect::from_min_size(pos2(x + 222.5, y + 275.5), vec2(53.0, 30.0));
-            for r in [fmt, hexr, pct] { p.rect(r, 6, DARK, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-            p.text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, "HEX", regular(BODY), TEXT);
-            p.text(pos2(fmt.right() - 16.0, fmt.center().y), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(12.0), MUTED);
-            let hash = text(ui, pos2(hexr.left() + 9.0, hexr.center().y), Align2::LEFT_CENTER, "#", regular(BODY), MUTED);
+            for r in [fmt, hexr, pct] { p.rect(r, 6, color(ui, DARK), Stroke::new(1.0, color(ui, FIELD_BORDER)), StrokeKind::Inside); }
+            p.text(pos2(fmt.left() + 11.0, fmt.center().y), Align2::LEFT_CENTER, "HEX", regular(BODY), color(ui, TEXT));
+            p.text(pos2(fmt.right() - 16.0, fmt.center().y), Align2::CENTER_CENTER, kit::icon::CHEVRON_DOWN.to_string(), lucide(12.0), color(ui, MUTED));
+            let hash = text(ui, pos2(hexr.left() + 9.0, hexr.center().y), Align2::LEFT_CENTER, "#", regular(BODY), color(ui, MUTED));
             let c: Color32 = rgb(hsva);
             let [r8, g8, b8, _] = c.to_srgba_unmultiplied();
             let hid = id.with("picker-hex");
@@ -268,24 +276,24 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
             if (e.left || e.enter) && hex_valid(&e.text) {
                 if let Some(c) = color_of(&e.text) { hsva = hsv_of(c); set = Some(hex_of(c)); }
             }
-            p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), regular(BODY), TEXT);
-            p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", regular(NOTE), MUTED);
+            p.text(pos2(pct.right() - 26.0, pct.center().y), Align2::RIGHT_CENTER, &format!("{}", (hsva.a * 100.0).round() as i32), regular(BODY), color(ui, TEXT));
+            p.text(pos2(pct.right() - 10.0, pct.center().y), Align2::RIGHT_CENTER, "%", regular(NOTE), color(ui, MUTED));
             let grid = |ui: &mut Ui, top: f32, colors: &[(String, Color32)], tag: &str| -> Option<Color32> {
                 let mut picked = None;
                 for (i, (name, c)) in colors.iter().take(16).enumerate() {
                     let cell = Rect::from_center_size(pos2(x + 26.5 + (i % 8) as f32 * 33.0, top + (i / 8) as f32 * 33.0), vec2(20.0, 20.0));
                     swatch(ui.painter(), cell, Some(*c));
                     let r = ui.interact(cell.expand(2.0), id.with((tag, i)), Sense::click());
-                    if r.hovered() { ui.painter().rect_stroke(cell.expand(2.0), 5, Stroke::new(1.0, MUTED), StrokeKind::Inside); }
+                    if r.hovered() { ui.painter().rect_stroke(cell.expand(2.0), 5, Stroke::new(1.0, color(ui, MUTED)), StrokeKind::Inside); }
                     if !name.is_empty() { r.clone().on_hover_text(name); }
                     if r.clicked() { picked = Some(*c); }
                 }
                 picked
             };
-            text(ui, pos2(x + 12.5, y + 326.5), Align2::LEFT_CENTER, "Recent", semibold(NOTE), MUTED);
+            text(ui, pos2(x + 12.5, y + 326.5), Align2::LEFT_CENTER, &t!("build-setting-web-recent"), semibold(NOTE), color(ui, MUTED));
             let recent: Vec<(String, Color32)> = recent.iter().filter_map(|h| color_of(h).map(|c| (String::new(), c))).collect();
             let a = grid(ui, y + 353.5, &recent, "recent");
-            text(ui, pos2(x + 12.5, y + 421.5), Align2::LEFT_CENTER, "Project colors", semibold(NOTE), MUTED);
+            text(ui, pos2(x + 12.5, y + 421.5), Align2::LEFT_CENTER, &t!("build-setting-web-project-colors"), semibold(NOTE), color(ui, MUTED));
             let b = grid(ui, y + 449.5, &project, "project");
             if let Some(c) = a.or(b) { hsva = hsv_of(c); set = Some(hex_of(c)); }
         } else {
@@ -293,9 +301,9 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
                 let item = Rect::from_min_size(pos2(x + 7.0, y + 50.0 + i as f32 * 28.0), vec2(m.width() - 14.0, 28.0));
                 if item.bottom() > m.bottom() - 6.0 { break; }
                 let r = ui.interact(item, id.with(("theme", i)), Sense::click());
-                if r.hovered() { ui.painter().rect_filled(item, 4, MENU_HIGHLIGHT); }
+                if r.hovered() { ui.painter().rect_filled(item, 4, color(ui, MENU_HIGHLIGHT)); }
                 swatch(ui.painter(), Rect::from_center_size(pos2(item.left() + 16.0, item.center().y), vec2(16.0, 16.0)), Some(*c));
-                text(ui, pos2(item.left() + 32.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
+                text(ui, pos2(item.left() + 32.0, item.center().y), Align2::LEFT_CENTER, name, regular(BODY), color(ui, TEXT));
                 if r.clicked() { hsva = hsv_of(*c); set = Some(hex_of(*c)); }
             }
         }

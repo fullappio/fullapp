@@ -3,13 +3,11 @@ use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use fullapp_ui::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 const DOCS: &str = "https://docs.flutterflow.io/concepts/localization";
 const NOT_LISTED: [&str; 5] = ["ab", "an", "av", "ae", "fy"];
-const PRIMARY_TIP: &str = "The base language of your application.";
-const DISPLAY_TIP: &str = "Select which language to view your app in the App Builder.";
-const PERSIST_TIP: &str = "Whether to store the user's language selection in local storage so that it persists when they next open the app.";
-const TRANSLATE_ALL_TIP: &str = "Translate all texts in your app to all other languages in your app (excluding locked languages, texts marked \"Fixed\" below, and messages that still use FullApp's default text).";
 
 pub fn language_name(code: &str) -> String {
     crate::localization::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.into())
@@ -104,7 +102,8 @@ fn toggle(list: &mut Vec<String>, id: &str) { if let Some(i) = list.iter().posit
 pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "languages-view");
-    k::titled_page(ui, "languages", "Languages", "Choose languages and manage translations.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| {
+    let (title, subtitle, docs) = (t!("build-localization-languages"), t!("build-localization-choose-languages"), t!("build-setting-integration-docs"));
+    k::titled_page(ui, "languages", &title, &subtitle, &[(icon::BOOK_OPEN, docs.as_str(), DOCS)], |ui, card, x| {
         content(app.project.scope(), ui, &mut v, card, x);
     });
     if let Some(code) = v.remove.clone() { remove_dialog(app.project.scope(), &ctx, &mut v, &code); }
@@ -113,10 +112,11 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
         let mut close = false;
         egui::Modal::new(Id::new("google-translate")).show(&ctx, |ui| {
             ui.set_width(480.0);
-            ui.heading(if scope == "All pages" { "Translate All" } else { "Translate" });
+            let title = if scope == "All pages" { t!("build-localization-translate-all") } else { t!("build-localization-translate") };
+            ui.heading(title);
             crate::localization::translation_editor::translate_dialog(app.project.scope(), ui, &scope);
             if let Some(status) = ctx.data_mut(|d| d.get_temp::<String>(Id::new("project-setup-message"))) { ui.label(status); }
-            if ui.button("Close").clicked() { close = true; }
+            if ui.button(t!("close")).clicked() { close = true; }
         });
         if close { ctx.data_mut(|d| d.remove::<String>(id)); }
     }
@@ -124,10 +124,11 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     k::set(&ctx, "languages-view", v);
 }
 
-fn heading(ui: &mut Ui, v: &mut View, x: f32, cy: f32, title: &str) -> bool {
+fn fold_heading(ui: &mut Ui, v: &mut View, x: f32, cy: f32, title: &str, shown: &str) -> bool {
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
     let open = !v.folded.iter().any(|f| f == title);
-    let t = k::text_at(ui, x, cy, title, k::semibold(15.0), k::TEXT);
-    let c = k::glyph(ui, pos2(t.right() + 14.0, cy + 0.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, k::MUTED);
+    let t = k::text_at(ui, x, cy, shown, k::semibold(15.0), ink);
+    let c = k::glyph(ui, pos2(t.right() + 14.0, cy + 0.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 13.0, muted);
     if ui.interact(t.union(c).expand(4.0), ui.id().with(("heading", title)), Sense::click()).clicked() { toggle(&mut v.folded, title); }
     open
 }
@@ -141,16 +142,17 @@ fn icon_button(ui: &mut Ui, center: egui::Pos2, g: char, color: Color32, id: imp
 }
 
 fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
     let ctx = ui.ctx().clone();
     let top = ui.cursor().min.y;
     let langs = languages(p);
     let primary_code = primary(p);
     let hc = top + 26.5;
     let mut y;
-    if heading(ui, v, x, hc, "App languages") {
+    if fold_heading(ui, v, x, hc, "App languages", &t!("build-localization-app-languages")) {
         let field_top;
         if langs.is_empty() {
-            k::text_at(ui, x, hc + 30.0, "Add the languages your app supports. Then pick the primary one.", k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, x, hc + 30.0, &t!("build-localization-add-the-languages"), k::regular(k::BODY), muted);
             field_top = hc + 51.0;
         } else {
             let mut cx = x;
@@ -159,20 +161,22 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
                 let name = language_name(code);
                 let is_primary = primary_code.as_deref() == Some(code.as_str());
                 let nw = k::width(ui, &name, k::regular(k::BODY));
-                let tw = if is_primary { k::width(ui, "Primary", k::regular(12.0)) + 8.0 } else { 0.0 };
+                let primary_label = t!("build-localization-primary");
+                let tw = if is_primary { k::width(ui, &primary_label, k::regular(12.0)) + 8.0 } else { 0.0 };
                 let chip = Rect::from_min_size(pos2(cx, cy - 15.5), vec2(13.0 + nw + 8.0 + tw + 22.0 + 4.0 + 22.0 + 6.0, 31.0));
-                ui.painter().rect(chip, 6, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::FIELD_BORDER), StrokeKind::Inside);
-                k::text_at(ui, chip.left() + 13.0, cy, &name, k::regular(k::BODY), k::TEXT);
-                if is_primary { k::text_at(ui, chip.left() + 13.0 + nw + 8.0, cy, "Primary", k::regular(12.0), k::MUTED); }
+                ui.painter().rect(chip, 6, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
+                k::text_at(ui, chip.left() + 13.0, cy, &name, k::regular(k::BODY), ink);
+                if is_primary { k::text_at(ui, chip.left() + 13.0 + nw + 8.0, cy, &primary_label, k::regular(12.0), muted); }
                 let lx = chip.left() + 13.0 + nw + 8.0 + tw + 11.0;
                 let locked = language_locked(p, code);
-                let lock_tip = format!("{} all {name} translations", if locked { "Unlock" } else { "Lock" });
-                if icon_button(ui, pos2(lx, cy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, k::MUTED, ("lang-lock", code), &lock_tip).clicked() { toggle_language_lock(p, code); }
+                let lock_tip = if locked { t!("build-localization-unlock-all-translations", name = name.as_str()) } else { t!("build-localization-lock-all-translations", name = name.as_str()) };
+                if icon_button(ui, pos2(lx, cy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, muted, ("lang-lock", code), &lock_tip).clicked() { toggle_language_lock(p, code); }
                 let xc = pos2(lx + 26.0, cy);
                 let hot = is_primary && ui.rect_contains_pointer(Rect::from_center_size(xc, vec2(22.0, 22.0)));
-                let xr = icon_button(ui, xc, icon::X, if hot { fullapp_ui::control::ERROR_TEXT } else { k::MUTED }, ("lang-remove", code), "Remove language");
+                let ink_x = if hot { color(ui, Role::ErrorText) } else { muted };
+                let xr = icon_button(ui, xc, icon::X, ink_x, ("lang-remove", code), &t!("build-localization-remove-language"));
                 if xr.clicked() {
-                    if is_primary { k::show_toast_kind(&ctx, "Cannot remove primary language.", true); } else { v.remove = Some(code.clone()); }
+                    if is_primary { k::show_toast_kind(&ctx, &t!("build-localization-cannot-remove-primary"), true); } else { v.remove = Some(code.clone()); }
                 }
                 cx = chip.right() + 9.0;
             }
@@ -182,39 +186,39 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         let fid = Id::new("languages-add-field");
         let open = v.list == Some("add");
         k::field_frame(ui, field, open, false);
-        k::glyph(ui, pos2(field.left() + 16.0, field.center().y), icon::SEARCH, 13.0, k::MUTED);
-        k::glyph(ui, pos2(field.right() - 16.5, field.center().y + 0.5), icon::CHEVRON_DOWN, 13.0, k::MUTED);
+        k::glyph(ui, pos2(field.left() + 16.0, field.center().y), icon::SEARCH, 13.0, muted);
+        k::glyph(ui, pos2(field.right() - 16.5, field.center().y + 0.5), icon::CHEVRON_DOWN, 13.0, muted);
         if open {
             let mut q = v.query.clone();
             ui.put(Rect::from_min_max(pos2(field.left() + 29.0, field.top() + 1.0), pos2(field.right() - 30.0, field.bottom() - 1.0)),
-                egui::TextEdit::singleline(&mut q).id(fid).frame(false).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT)
-                    .hint_text(egui::RichText::new("Add a language").color(k::MUTED).font(k::regular(k::BODY))));
+                egui::TextEdit::singleline(&mut q).id(fid).frame(false).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(ink)
+                    .hint_text(egui::RichText::new(t!("build-localization-add-a-language")).color(muted).font(k::regular(k::BODY))));
             ctx.memory_mut(|m| m.request_focus(fid));
             v.query = q;
             let options = addable(p, &v.query);
             let names: Vec<String> = options.iter().map(|o| o.1.clone()).collect();
-            match k::list_popup_search(&ctx, Id::new("languages-add-list"), field, &names, &v.query, "No language found") {
+            match k::list_popup_search(&ctx, Id::new("languages-add-list"), field, &names, &v.query, &t!("build-localization-no-language-found")) {
                 k::ListResult::Picked(i) => { add_language(p, &options[i].0); v.list = None; v.query.clear(); }
                 k::ListResult::Closed => { v.list = None; v.query.clear(); }
                 k::ListResult::Open => {}
             }
         } else {
-            k::text_at(ui, field.left() + 33.0, field.center().y, "Add a language", k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, field.left() + 33.0, field.center().y, &t!("build-localization-add-a-language"), k::regular(k::BODY), muted);
             if ui.interact(field, ui.id().with("add-language"), Sense::click()).clicked() { v.list = Some("add"); v.query.clear(); }
         }
         y = field.bottom();
         if !langs.is_empty() {
             let ly = field.bottom() + 34.0;
             let display = setting::lang::PREVIEW.raw(p).filter(|d| langs.contains(d)).cloned();
-            for (i, (label, tip, wrap, current, mode)) in [("Primary Language", PRIMARY_TIP, 365.0, primary_code.clone(), "primary"), ("Display Language", DISPLAY_TIP, 285.0, display, "display")].into_iter().enumerate() {
+            for (i, (label, tip, wrap, current, mode)) in [(t!("build-localization-primary-language"), t!("build-localization-primary-tip"), 365.0, primary_code.clone(), "primary"), (t!("build-localization-display-language"), t!("build-localization-display-tip"), 285.0, display, "display")].into_iter().enumerate() {
                 let lx = x + 324.0 * i as f32;
-                let l = k::text_at(ui, lx, ly, label, k::regular(k::BODY), k::MUTED);
+                let l = k::text_at(ui, lx, ly, &label, k::regular(k::BODY), muted);
                 let info = Rect::from_center_size(pos2(l.right() + 11.0, ly), vec2(16.0, 16.0));
-                let r = ui.interact(info, ui.id().with(("info", label)), Sense::hover());
-                k::glyph(ui, info.center(), icon::INFO, 13.0, k::MUTED);
-                k::hover_tip_rich(ui, &r, &[(tip, k::TEXT)], wrap);
+                let r = ui.interact(info, ui.id().with(("info", mode)), Sense::hover());
+                k::glyph(ui, info.center(), icon::INFO, 13.0, muted);
+                k::hover_tip_rich(ui, &r, &[(tip.as_str(), ink)], wrap);
                 let select = Rect::from_min_size(pos2(lx, ly + 14.0), vec2(300.0, 32.0));
-                let shown = current.as_deref().map(language_name).unwrap_or_else(|| "Select a language".into());
+                let shown = current.as_deref().map(language_name).unwrap_or_else(|| t!("build-localization-select-a-language"));
                 if k::select_box(ui, select, ("lang-select", mode), &shown).clicked() { v.list = if v.list == Some(mode_name(mode)) { None } else { Some(mode_name(mode)) }; }
                 if v.list == Some(mode_name(mode)) {
                     let names: Vec<String> = langs.iter().map(|c| language_name(c)).collect();
@@ -243,11 +247,11 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let several = langs.len() > 1;
     let tc = y + if several { 28.0 } else { 21.0 };
     let right = card.right() - 28.0;
-    let open = heading(ui, v, x, tc, "Translations");
+    let open = fold_heading(ui, v, x, tc, "Translations", &t!("build-localization-translations"));
     if several {
         let b = Rect::from_min_max(pos2(right - 128.0, tc - 16.0), pos2(right, tc + 16.0));
-        let response = k::primary_font(ui, b, Some(icon::LANGUAGES), "Translate All", true, "translate-all", k::regular(k::BODY));
-        k::hover_tip_rich(ui, &response, &[(TRANSLATE_ALL_TIP, k::TEXT)], 345.0);
+        let response = k::primary_font(ui, b, Some(icon::LANGUAGES), &t!("build-localization-translate-all"), true, "translate-all", k::regular(k::BODY));
+        k::hover_tip_rich(ui, &response, &[(t!("build-localization-translate-all-tip").as_str(), ink)], 345.0);
         if response.clicked() { ctx.data_mut(|d| d.insert_temp(Id::new("translate-scope"), "All pages".to_string())); }
     }
     y = tc + 21.0;
@@ -256,29 +260,31 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         if several {
             let py = tc + 44.0;
             let mut persist = setting::lang::PERSIST.on(p);
-            if k::switch_row_gap(ui, x, py, &mut persist, "Persist Selection", k::BODY, k::MUTED, 38.0) { setting::lang::PERSIST.set(p, persist); }
-            let w = k::width(ui, "Persist Selection", k::regular(k::BODY));
+            let persist_label = t!("build-localization-persist-selection");
+            if k::switch_row_gap(ui, x, py, &mut persist, &persist_label, k::BODY, muted, 38.0) { setting::lang::PERSIST.set(p, persist); }
+            let w = k::width(ui, &persist_label, k::regular(k::BODY));
             let info = Rect::from_center_size(pos2(x + 38.0 + w + 11.0, py), vec2(16.0, 16.0));
             let r = ui.interact(info, ui.id().with("persist-info"), Sense::hover());
-            k::glyph(ui, info.center(), icon::INFO, 13.0, k::MUTED);
-            k::hover_tip_rich(ui, &r, &[(PERSIST_TIP, k::TEXT)], 280.0);
+            k::glyph(ui, info.center(), icon::INFO, 13.0, muted);
+            k::hover_tip_rich(ui, &r, &[(t!("build-localization-persist-tip").as_str(), ink)], 280.0);
             cy = py + 33.0;
         }
         let sources = l10n::sources(p);
         let codes = l10n::codes(p);
         let w = right - x;
         for (title, scope, text, empty) in [
-            ("iOS Permissions Messages", "iOS Permission Messages", "Specify the messages that iOS users see when they are prompted to grant permissions to your app (such as camera or photo library access).", "Your app doesn't request any iOS permissions yet."),
-            ("Preset In-App Messages", "Preset In-App Messages", "Translations for the various in-app messages your app shows for certain actions.", "No preset messages yet. They appear once your app uses authentication, file uploads or payments."),
+            (t!("build-localization-ios-permissions-messages"), "iOS Permission Messages", t!("build-localization-ios-permissions-text"), t!("build-localization-ios-permissions-empty")),
+            (t!("build-localization-preset-in-app-messages"), "Preset In-App Messages", t!("build-localization-preset-text"), t!("build-localization-preset-empty")),
         ] {
-            cy = message_card(p, ui, v, x, cy, w, title, scope, text, empty, &sources, &codes, several) + 14.0;
+            cy = message_card(p, ui, v, x, cy, w, &title, scope, &text, &empty, &sources, &codes, several) + 14.0;
         }
         if several {
             let caps = cy + 28.0;
-            k::text_at(ui, x, caps, "PAGES AND COMPONENTS", k::semibold(11.5), k::MUTED);
+            k::text_at(ui, x, caps, &t!("build-localization-pages-and-components"), k::semibold(11.5), muted);
             cy = caps + 21.0;
-            let groups: Vec<(String, String, &str)> = p.pages.iter().map(|pg| (pg.name.clone(), pg.name.clone(), "Page"))
-                .chain(p.components.iter().map(|c| (c.name.clone(), format!("Component {}", c.name), "Component"))).collect();
+            let (page_kind, component_kind) = (t!("build-localization-page"), t!("build-localization-component"));
+            let groups: Vec<(String, String, &str)> = p.pages.iter().map(|pg| (pg.name.clone(), pg.name.clone(), page_kind.as_str()))
+                .chain(p.components.iter().map(|c| (c.name.clone(), format!("Component {}", c.name), component_kind.as_str()))).collect();
             for (name, scope, kind) in groups {
                 cy = page_card(p, ui, v, x, cy, w, &name, &scope, kind, &sources, &codes, &primary_code) + 14.0;
             }
@@ -291,10 +297,11 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
 fn mode_name(mode: &str) -> &'static str { if mode == "primary" { "primary" } else { "display" } }
 
 fn card_header(ui: &mut Ui, v: &mut View, x: f32, cy: f32, right: f32, name: &str, id: &str, kind: &str, button: Option<(&str, f32)>) -> (bool, bool) {
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
     let open = v.open.iter().any(|o| o == id);
-    let t = k::text_at(ui, x + 24.0, cy, name, k::semibold(14.0), k::TEXT);
-    let c = k::glyph(ui, pos2(t.right() + 13.0, cy + 0.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 12.0, k::MUTED);
-    if !kind.is_empty() { k::pill(ui, pos2(c.right() + 9.0, cy), true, kind, k::semibold(11.5), k::PILL, k::MUTED, 22.0, 9.0); }
+    let t = k::text_at(ui, x + 24.0, cy, name, k::semibold(14.0), ink);
+    let c = k::glyph(ui, pos2(t.right() + 13.0, cy + 0.5), if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 12.0, muted);
+    if !kind.is_empty() { k::pill(ui, pos2(c.right() + 9.0, cy), true, kind, k::semibold(11.5), color(ui, Role::FormPill), muted, 22.0, 9.0); }
     if ui.interact(t.union(c).expand(4.0), ui.id().with(("card", id)), Sense::click()).clicked() { toggle(&mut v.open, id); }
     let mut clicked = false;
     if let (true, Some((label, by))) = (open, button) {
@@ -307,48 +314,51 @@ fn card_header(ui: &mut Ui, v: &mut View, x: f32, cy: f32, right: f32, name: &st
 
 #[allow(clippy::too_many_arguments)]
 fn message_card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, w: f32, title: &str, scope: &str, text: &str, empty: &str, sources: &[SourceText], codes: &[String], several: bool) -> f32 {
+    let muted = color(ui, Role::FormTextMuted);
     let slot = ui.painter().add(egui::Shape::Noop);
     let right = x + w;
-    let (open, clicked) = card_header(ui, v, x, top + 25.0, right, title, scope, "", several.then_some(("Translate Messages", top + 37.0)));
+    let (open, clicked) = card_header(ui, v, x, top + 25.0, right, title, scope, "", several.then_some((t!("build-localization-translate-messages").as_str(), top + 37.0)));
     if clicked { ui.ctx().data_mut(|d| d.insert_temp(Id::new("translate-scope"), scope.to_string())); }
     let mut bottom = top + 50.0;
     if open {
-        k::text_at(ui, x + 24.0, top + 49.0, text, k::regular(k::BODY), k::MUTED);
+        k::text_at(ui, x + 24.0, top + 49.0, text, k::regular(k::BODY), muted);
         let entries: Vec<&SourceText> = sources.iter().filter(|s| crate::localization::translation_editor::in_scope(s, scope)).collect();
         if entries.is_empty() {
-            k::text_at(ui, x + 24.0, top + 88.0, empty, k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, x + 24.0, top + 88.0, empty, k::regular(k::BODY), muted);
             bottom = top + 121.0;
         } else {
             let y = table(p, ui, x, top + 80.0, scope, &entries, codes);
             bottom = y + 18.0;
         }
     }
-    ui.painter().set(slot, egui::epaint::RectShape::new(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, k::CARD, Stroke::new(1.0, k::CHIP_BORDER), StrokeKind::Inside));
+    ui.painter().set(slot, egui::epaint::RectShape::new(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, color(ui, Role::FormCard), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside));
     bottom
 }
 
 #[allow(clippy::too_many_arguments)]
 fn page_card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, w: f32, name: &str, scope: &str, kind: &str, sources: &[SourceText], codes: &[String], _primary: &str) -> f32 {
+    let muted = color(ui, Role::FormTextMuted);
     let slot = ui.painter().add(egui::Shape::Noop);
     let right = x + w;
     let open = v.open.iter().any(|o| o == scope);
-    let (open2, clicked) = card_header(ui, v, x, top + if open { 32.0 } else { 28.0 }, right, name, scope, kind, Some(("Translate Page", top + 32.0)));
+    let (open2, clicked) = card_header(ui, v, x, top + if open { 32.0 } else { 28.0 }, right, name, scope, kind, Some((t!("build-localization-translate-page").as_str(), top + 32.0)));
     if clicked { ui.ctx().data_mut(|d| d.insert_temp(Id::new("translate-scope"), scope.to_string())); }
     let mut bottom = top + 54.0;
     if open && open2 {
         let entries: Vec<&SourceText> = sources.iter().filter(|s| crate::localization::translation_editor::in_scope(s, scope)).collect();
         if entries.is_empty() {
-            k::text_at(ui, x + 24.0, top + 79.0, "No text to translate in this page.", k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, x + 24.0, top + 79.0, &t!("build-localization-no-text-in-this-page"), k::regular(k::BODY), muted);
             bottom = top + 108.0;
         } else {
             bottom = table(p, ui, x, top + 61.0, scope, &entries, codes) + 22.0;
         }
     }
-    ui.painter().set(slot, egui::epaint::RectShape::new(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, k::CARD, Stroke::new(1.0, k::CHIP_BORDER), StrokeKind::Inside));
+    ui.painter().set(slot, egui::epaint::RectShape::new(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, color(ui, Role::FormCard), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside));
     bottom
 }
 
 fn table(p: &mut Project, ui: &mut Ui, x: f32, top: f32, scope: &str, entries: &[&SourceText], codes: &[String]) -> f32 {
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
     let primary = primary(p).unwrap_or_default();
     let mut ordered: Vec<String> = codes.iter().filter(|c| **c == primary).cloned().collect();
     ordered.extend(codes.iter().filter(|c| **c != primary).cloned());
@@ -356,10 +366,10 @@ fn table(p: &mut Project, ui: &mut Ui, x: f32, top: f32, scope: &str, entries: &
     for (i, code) in ordered.iter().enumerate() {
         let cx = x + 60.0 + 270.0 * i as f32;
         let name = language_name(code);
-        k::text_at(ui, cx, hy, &name, k::semibold(k::BODY), k::TEXT);
+        k::text_at(ui, cx, hy, &name, k::semibold(k::BODY), ink);
         let locked = section_locked(p, scope, code);
-        let tip = format!("{} {name} for this section only", if locked { "Unlock" } else { "Lock" });
-        if icon_button(ui, pos2(cx + 238.0, hy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, k::MUTED, ("col-lock", scope, code), &tip).clicked() { toggle_section_lock(p, scope, code); }
+        let tip = if locked { t!("build-localization-unlock-section", name = name.as_str()) } else { t!("build-localization-lock-section", name = name.as_str()) };
+        if icon_button(ui, pos2(cx + 238.0, hy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, muted, ("col-lock", scope, code), &tip).clicked() { toggle_section_lock(p, scope, code); }
     }
     let mut y = hy + 21.0;
     let mut entries = entries.to_vec();
@@ -367,7 +377,7 @@ fn table(p: &mut Project, ui: &mut Ui, x: f32, top: f32, scope: &str, entries: &
     for source in entries {
         let cy = y + 16.0;
         let locked = row_locked(p, &source.key);
-        if icon_button(ui, pos2(x + 36.0, cy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, k::MUTED, ("row-lock", &source.key), if locked { "Translation locked" } else { "Translation unlocked" }).clicked() {
+        if icon_button(ui, pos2(x + 36.0, cy), if locked { icon::LOCK } else { icon::LOCK_OPEN }, muted, ("row-lock", &source.key), &if locked { t!("build-localization-translation-locked") } else { t!("build-localization-translation-unlocked") }).clicked() {
             toggle_row_lock(p, &source.key);
         }
         for (i, code) in ordered.iter().enumerate() {
@@ -379,7 +389,7 @@ fn table(p: &mut Project, ui: &mut Ui, x: f32, top: f32, scope: &str, entries: &
             if *code == primary && value.is_empty() { value = source.text.clone(); }
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(cell).layout(egui::Layout::left_to_right(egui::Align::Center)));
             let response = child.add_sized(cell.size(), egui::TextEdit::singleline(&mut value).id(id).frame(false)
-                .margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT));
+                .margin(egui::Margin { left: 10, right: 10, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(ink));
             if response.changed() { l10n::set_translation(p, &source.key, code, value.clone()); }
         }
         y += 44.0;
@@ -393,15 +403,15 @@ fn remove_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View, code: &str)
     let rect = Rect::from_center_size(pos2(screen.center().x, 490.0), vec2(400.0, 130.0));
     egui::Area::new(Id::new("languages-remove")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
-        ui.painter().rect(rect, 12, k::PANEL, Stroke::new(1.0, k::CHIP_BORDER), StrokeKind::Inside);
-        k::text_at(ui, rect.left() + 24.0, rect.top() + 34.0, "Are you sure you want to remove this language?", k::semibold(14.0), Color32::WHITE);
-        k::text_at(ui, rect.left() + 24.0, rect.top() + 55.0, "All existing translations will be deleted.", k::semibold(14.0), Color32::WHITE);
+        ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
+        k::text_at(ui, rect.left() + 24.0, rect.top() + 34.0, &t!("build-localization-are-you-sure-remove"), k::semibold(14.0), color(ui, Role::BuildSettingBright));
+        k::text_at(ui, rect.left() + 24.0, rect.top() + 55.0, &t!("build-localization-all-translations-deleted"), k::semibold(14.0), color(ui, Role::BuildSettingBright));
         let remove = Rect::from_min_size(pos2(rect.right() - 105.0, rect.bottom() - 46.0), vec2(81.0, 32.0));
         let cancel = Rect::from_min_size(pos2(remove.left() - 85.0, remove.top()), vec2(76.0, 32.0));
-        if k::secondary(ui, cancel, "Cancel", "remove-cancel").clicked() { v.remove = None; }
+        if k::secondary(ui, cancel, &t!("cancel"), "remove-cancel").clicked() { v.remove = None; }
         let response = ui.interact(remove, ui.id().with("remove-confirm"), Sense::click());
-        ui.painter().rect_filled(remove, 6, if response.hovered() { Color32::from_rgb(0xD6, 0x55, 0x45) } else { Color32::from_rgb(0xC9, 0x4B, 0x3B) });
-        ui.painter().text(remove.center(), Align2::CENTER_CENTER, "Remove", k::regular(k::BODY), Color32::WHITE);
+        ui.painter().rect_filled(remove, 6, color(ui, if response.hovered() { Role::BuildLocalizationRemoveHover } else { Role::BuildLocalizationRemove }));
+        ui.painter().text(remove.center(), Align2::CENTER_CENTER, t!("remove"), k::regular(k::BODY), color(ui, Role::AccentText));
         if response.clicked() { let _ = remove_language(p, code); v.remove = None; }
     });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.remove = None; }

@@ -1,7 +1,9 @@
 pub use fullapp_build_core::setting::control::*;
 use crate::studio::FlowApp;
 use fullapp_ui::control::{self, field_with, frame, glyph, icon, label_info, pointer_tip, regular, semibold, text, tip, tool_button, Border, Digits, Edit,
-    FieldEdit, FieldOptions, ACCENT, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL, POPUP_BORDER, TEXT};
+    FieldEdit, FieldOptions, BODY};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::project_setting::{Flag, Key};
 use egui::{pos2, vec2, Align2, Color32, FontFamily, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
@@ -17,7 +19,8 @@ pub fn labeled_field(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32, l
     if info {
         label_info(ui, x, label_cy, label, tooltip);
     } else {
-        let l = text(ui, pos2(x, label_cy), Align2::LEFT_CENTER, label, regular(BODY), MUTED);
+        let muted = color(ui, Role::FormTextMuted);
+        let l = text(ui, pos2(x, label_cy), Align2::LEFT_CENTER, label, regular(BODY), muted);
         if let Some(t) = tooltip { tip(ui, Id::new(("integration-label-tip", key.name())), l, t); }
     }
     let rect = Rect::from_min_size(pos2(x, field_top), vec2(width, 31.0));
@@ -52,12 +55,13 @@ pub fn number_field(ui: &mut Ui, project: &mut crate::core::model::Project, key:
     let was_focused = ui.data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
     let mut buffer = if was_focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| saved.clone()) } else { saved.clone() };
     let focused_now = ui.memory(|m| m.has_focus(edit_id));
+    let (text_color, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
     frame(ui, rect, focused_now, false);
-    if focused_now { ui.painter().rect_stroke(rect.shrink(1.0), 5.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), StrokeKind::Inside); }
+    if focused_now { ui.painter().rect_stroke(rect.shrink(1.0), 5.0, Stroke::new(1.0, color(ui, Role::FormAccent).gamma_multiply(0.45)), StrokeKind::Inside); }
     let inner = Rect::from_min_max(rect.min + vec2(12.0, 1.0), rect.max - vec2(if suffix.is_some() { 30.0 } else { 10.0 }, 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let edit = egui::TextEdit::singleline(&mut buffer).id(edit_id).frame(false).font(regular(13.0)).text_color(TEXT)
-        .hint_text(egui::RichText::new(hint).font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center).desired_width(inner.width());
+    let edit = egui::TextEdit::singleline(&mut buffer).id(edit_id).frame(false).font(regular(13.0)).text_color(text_color)
+        .hint_text(egui::RichText::new(hint).font(regular(13.0)).color(muted)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center).desired_width(inner.width());
     let response = child.add_sized(inner.size(), edit);
     let mut changed = false;
     if response.changed() {
@@ -79,7 +83,7 @@ pub fn number_field(ui: &mut Ui, project: &mut crate::core::model::Project, key:
     if let Some((ch, tooltip)) = suffix {
         let c = pos2(rect.right() - 15.0, rect.center().y);
         let r = ui.interact(Rect::from_center_size(c, vec2(20.0, 20.0)), id.with("suffix"), Sense::click());
-        glyph(ui, c + vec2(0.0, 1.5), ch, 11.5, if r.hovered() { TEXT } else { MUTED });
+        glyph(ui, c + vec2(0.0, 1.5), ch, 11.5, if r.hovered() { text_color } else { muted });
         pointer_tip(ui, &r, tooltip);
         if r.clicked() { suffix_clicked = true; }
     }
@@ -92,17 +96,20 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &Key, rect: Rect) -> Op
     let response = ui.interact(rect, id, Sense::click());
     let open_id = id.with("open");
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
+    let [ink, muted, panel, popup_edge, hover, field_edge, accent, accent_text, thumb_edge, checker, checker_alt, selected] = fullapp_theme::colors(ui, [
+        Role::FormText, Role::FormTextMuted, Role::FormSurface, Role::FormPopupEdge, Role::FormHover, Role::FormFieldEdge, Role::FormAccent,
+        Role::AccentText, Role::BuildSettingControlThumbEdge, Role::BuildSettingControlChecker, Role::BuildSettingControlCheckerAlt, Role::Accent]);
     frame(ui, rect, false, response.hovered() && !open);
     if current.is_empty() {
-        glyph(ui, pos2(rect.left() + 17.5, rect.center().y + 0.5), icon::IMAGE, 14.0, MUTED);
-        text(ui, pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, "Select asset", regular(13.0), MUTED);
+        glyph(ui, pos2(rect.left() + 17.5, rect.center().y + 0.5), icon::IMAGE, 14.0, muted);
+        text(ui, pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, &t!("build-setting-select-asset"), regular(13.0), muted);
     } else {
         let thumb = Rect::from_center_size(pos2(rect.left() + 21.0, rect.center().y), vec2(18.0, 18.0));
         crate::render::media::paint(ui.painter(), &current, thumb, crate::core::model::ImageFit::Cover, 3.0);
-        ui.painter().rect_stroke(thumb, 3.0, Stroke::new(1.0, Color32::from_rgb(0x34, 0x38, 0x3D)), StrokeKind::Outside);
-        text(ui, pos2(rect.left() + 39.0, rect.center().y - 0.5), Align2::LEFT_CENTER, &crate::render::media::name(&current), regular(13.0), TEXT);
+        ui.painter().rect_stroke(thumb, 3.0, Stroke::new(1.0, thumb_edge), StrokeKind::Outside);
+        text(ui, pos2(rect.left() + 39.0, rect.center().y - 0.5), Align2::LEFT_CENTER, &crate::render::media::name(&current), regular(13.0), ink);
     }
-    glyph(ui, pos2(rect.right() - 16.0, rect.center().y), icon::CHEVRON_DOWN, 13.0, MUTED);
+    glyph(ui, pos2(rect.right() - 16.0, rect.center().y), icon::CHEVRON_DOWN, 13.0, muted);
     if response.clicked() { open = !open; if open { ui.data_mut(|d| d.insert_temp(id.with("q"), String::new())); } }
     let mut picked = None;
     if open {
@@ -113,57 +120,57 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &Key, rect: Rect) -> Op
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
             if sources.is_empty() {
                 let (r, _) = ui.allocate_exact_size(vec2(rect.width(), 165.0), Sense::hover());
-                ui.painter().rect(r, 6.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
-                glyph(ui, pos2(r.center().x, r.top() + 39.0), icon::IMAGE, 15.0, MUTED);
-                text(ui, pos2(r.center().x, r.top() + 64.0), Align2::CENTER_CENTER, "No assets yet", semibold(13.0), TEXT);
-                text(ui, pos2(r.center().x, r.top() + 87.0), Align2::CENTER_CENTER, "Upload a file to use it here.", regular(12.0), MUTED);
+                ui.painter().rect(r, 6.0, panel, Stroke::new(1.0, popup_edge), StrokeKind::Inside);
+                glyph(ui, pos2(r.center().x, r.top() + 39.0), icon::IMAGE, 15.0, muted);
+                text(ui, pos2(r.center().x, r.top() + 64.0), Align2::CENTER_CENTER, &t!("build-setting-no-assets-yet"), semibold(13.0), ink);
+                text(ui, pos2(r.center().x, r.top() + 87.0), Align2::CENTER_CENTER, &t!("build-setting-upload-a-file-to-use-it-here"), regular(12.0), muted);
                 let b = Rect::from_center_size(pos2(r.center().x, r.top() + 120.0), vec2(127.0, 28.0));
                 let br = ui.interact(b, id.with("upload_empty"), Sense::click());
-                ui.painter().rect(b, 6.0, if br.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-                glyph(ui, pos2(b.left() + 19.0, b.center().y), icon::UPLOAD, 13.0, TEXT);
-                text(ui, pos2(b.left() + 34.0, b.center().y), Align2::LEFT_CENTER, "Upload asset", regular(13.0), TEXT);
+                ui.painter().rect(b, 6.0, if br.hovered() { hover } else { panel }, Stroke::new(1.0, field_edge), StrokeKind::Inside);
+                glyph(ui, pos2(b.left() + 19.0, b.center().y), icon::UPLOAD, 13.0, ink);
+                text(ui, pos2(b.left() + 34.0, b.center().y), Align2::LEFT_CENTER, &t!("build-setting-upload-asset"), regular(13.0), ink);
                 if br.clicked() { if let Some(s) = upload(app) { picked = Some(s); } }
                 return;
             }
             let shown: Vec<&String> = sources.iter().filter(|s| crate::render::media::name(s).to_lowercase().contains(&query.to_lowercase())).collect();
             let h = if shown.is_empty() { 184.0 } else { 54.0 + 132.0 * shown.len().div_ceil(3) as f32 };
             let (r, _) = ui.allocate_exact_size(vec2(rect.width(), h), Sense::hover());
-            ui.painter().rect(r, 6.0, PANEL, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+            ui.painter().rect(r, 6.0, panel, Stroke::new(1.0, popup_edge), StrokeKind::Inside);
             let search = Rect::from_min_size(r.min + vec2(9.0, 8.0), vec2(r.width() - 18.0, 32.0));
             let sid = id.with("search");
             frame(ui, search, true, false);
-            glyph(ui, pos2(search.left() + 17.0, search.center().y), icon::SEARCH, 14.0, MUTED);
+            glyph(ui, pos2(search.left() + 17.0, search.center().y), icon::SEARCH, 14.0, muted);
             let inner = Rect::from_min_max(search.min + vec2(35.0, 1.0), search.max - vec2(8.0, 1.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            let edit = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(sid).frame(false).font(regular(13.0)).text_color(TEXT)
-                .hint_text(egui::RichText::new("Search assets").font(regular(14.5)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+            let edit = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(sid).frame(false).font(regular(13.0)).text_color(ink)
+                .hint_text(egui::RichText::new(t!("build-setting-search-assets")).font(regular(14.5)).color(muted)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
             if !edit.has_focus() && !ui.data(|d| d.get_temp::<bool>(id.with("focused_once")).unwrap_or(false)) {
                 edit.request_focus();
                 ui.data_mut(|d| d.insert_temp(id.with("focused_once"), true));
             }
             if shown.is_empty() {
-                glyph(ui, pos2(r.center().x, r.top() + 107.0), icon::SEARCH_X, 15.0, MUTED);
-                text(ui, pos2(r.center().x, r.top() + 134.0), Align2::CENTER_CENTER, "No matches", semibold(13.0), TEXT);
-                text(ui, pos2(r.center().x, r.top() + 155.0), Align2::CENTER_CENTER, &format!("No file names match \"{query}\"."), regular(12.0), MUTED);
+                glyph(ui, pos2(r.center().x, r.top() + 107.0), icon::SEARCH_X, 15.0, muted);
+                text(ui, pos2(r.center().x, r.top() + 134.0), Align2::CENTER_CENTER, &t!("build-setting-no-matches"), semibold(13.0), ink);
+                text(ui, pos2(r.center().x, r.top() + 155.0), Align2::CENTER_CENTER, &t!("build-setting-no-file-names-match", query = query.clone()), regular(12.0), muted);
             }
             for (i, source) in shown.iter().enumerate() {
                 let cell = Rect::from_min_size(pos2(r.left() + 7.0 + 104.0 * (i % 3) as f32, r.top() + 54.0 + 132.0 * (i / 3) as f32), vec2(100.0, 126.0));
                 let cr = ui.interact(cell, id.with(("asset", i)), Sense::click());
                 let on = **source == current;
-                ui.painter().rect(cell, 6.0, if cr.hovered() || on { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(if on { 1.5 } else { 0.0 }, ACCENT), StrokeKind::Inside);
+                ui.painter().rect(cell, 6.0, if cr.hovered() || on { hover } else { panel }, Stroke::new(if on { 1.5 } else { 0.0 }, accent), StrokeKind::Inside);
                 let thumb = Rect::from_min_size(cell.min + vec2(5.0, 5.0), vec2(cell.width() - 10.0, 91.0));
-                ui.painter().rect_filled(thumb, 4.0, Color32::from_rgb(0x2A, 0x2D, 0x31));
+                ui.painter().rect_filled(thumb, 4.0, checker);
                 for k in 0..(thumb.width() / 6.0) as usize { for j in 0..(thumb.height() / 6.0) as usize { if (k + j) % 2 == 0 {
-                    ui.painter().with_clip_rect(thumb).rect_filled(Rect::from_min_size(pos2(thumb.left() + 6.0 * k as f32, thumb.top() + 6.0 * j as f32), vec2(6.0, 6.0)), 0.0, Color32::from_rgb(0x22, 0x25, 0x29));
+                    ui.painter().with_clip_rect(thumb).rect_filled(Rect::from_min_size(pos2(thumb.left() + 6.0 * k as f32, thumb.top() + 6.0 * j as f32), vec2(6.0, 6.0)), 0.0, checker_alt);
                 }}}
                 crate::render::media::paint(ui.painter(), source, thumb.shrink(5.0), crate::core::model::ImageFit::Contain, 2.0);
                 if on {
                     let c = pos2(cell.right() - 17.0, cell.top() + 17.0);
-                    ui.painter().circle_filled(c, 6.5, crate::studio::ACCENT);
-                    glyph(ui, c, icon::CHECK, 9.0, Color32::WHITE);
+                    ui.painter().circle_filled(c, 6.5, selected);
+                    glyph(ui, c, icon::CHECK, 9.0, accent_text);
                 }
                 let clip = ui.painter().with_clip_rect(cell.shrink(4.0));
-                clip.text(pos2(cell.center().x, cell.bottom() - 14.0), Align2::CENTER_CENTER, crate::render::media::name(source), regular(12.0), TEXT);
+                clip.text(pos2(cell.center().x, cell.bottom() - 14.0), Align2::CENTER_CENTER, crate::render::media::name(source), regular(12.0), ink);
                 if cr.clicked() { picked = Some((*source).clone()); }
             }
         });
@@ -179,7 +186,7 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &Key, rect: Rect) -> Op
 }
 
 pub fn upload(app: &mut FlowApp) -> Option<String> {
-    let path = crate::studio::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"]).pick_file()?;
+    let path = crate::studio::file_dialog::FileDialog::new().add_filter(&t!("build-setting-images"), &["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"]).pick_file()?;
     match crate::render::media::import_file(&path, &crate::render::media::storage_dir(app.path.as_deref())) {
         Ok(source) => {
             if !app.project.assets.contains(&source) { app.project.scope().assets.push(source.clone()); }
@@ -194,13 +201,13 @@ pub fn asset_row(app: &mut FlowApp, ui: &mut Ui, key: &Key, label_text: &str, wi
     let top = ui.cursor().top();
     let left = ui.cursor().left();
     let label_y = top + if chosen { 8.0 } else { 6.0 };
-    text(ui, pos2(left, label_y), Align2::LEFT_CENTER, label_text, regular(13.0), MUTED);
+    text(ui, pos2(left, label_y), Align2::LEFT_CENTER, label_text, regular(13.0), color(ui, Role::FormTextMuted));
     let field = Rect::from_min_size(pos2(left, top + if chosen { 25.0 } else { 19.0 }), vec2(width, 32.0));
     asset_select(app, ui, key, field);
-    let up = tool_button(ui, pos2(field.right() + 20.0, field.center().y), icon::UPLOAD, Id::new(("ff_upload", key.name())), "Upload asset");
+    let up = tool_button(ui, pos2(field.right() + 20.0, field.center().y), icon::UPLOAD, Id::new("ff_upload").with(key.name()), &t!("build-setting-upload-asset"));
     if up.clicked() { if let Some(source) = upload(app) { key.set(app.project.scope(), source); } }
     if chosen {
-        let bin = tool_button(ui, pos2(field.right() + 22.0, top + 10.0), icon::BIN, Id::new(("ff_remove", key.name())), "Remove");
+        let bin = tool_button(ui, pos2(field.right() + 22.0, top + 10.0), icon::BIN, Id::new("ff_remove").with(key.name()), &t!("remove"));
         if bin.clicked() { key.clear(app.project.scope()); }
     }
     ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(field.right() + 36.0, field.bottom())), Sense::hover());

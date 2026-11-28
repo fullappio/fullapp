@@ -1,6 +1,8 @@
 use crate::studio::FlowApp;
 use crate::core::project_setting::{maps, Key};
-use fullapp_ui::control::{self as kit, regular, icon, space, text, FieldOptions, BODY, MUTED};
+use fullapp_ui::control::{self as kit, regular, icon, space, text, FieldOptions, BODY};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/google-maps/generate-maps-keys/";
@@ -10,23 +12,34 @@ pub const KEYS: [(Key, &str); 3] = [(maps::ANDROID, "Android API Key"), (maps::I
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "maps-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
-        kit::header_chips(ui, x, "Google Maps", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], &[("Configure your Google Maps keys to use Google Map widgets.", None)]);
+        let (tutorial, docs) = (t!("build-setting-integration-tutorial"), t!("build-setting-integration-docs"));
+        let subtitle = t!("build-setting-maps-configure-your-google-maps-keys");
+        kit::header_chips(ui, x, "Google Maps", &[(icon::PLAY, tutorial.as_str(), TUTORIAL), (icon::BOOK_OPEN, docs.as_str(), DOCS)], &[(subtitle.as_str(), None)]);
         kit::goto(ui, o + 140.5);
         let right = x + fullapp_ui::control::WIDE;
         let p = app.project.scope();
-        kit::fold_card(ui, Id::new("maps-keys"), x, right, "API Keys", Some("Google Cloud keys that load maps on each platform."), |ui, top| {
+        kit::fold_card(ui, Id::new("maps-keys"), x, right, &t!("build-setting-integration-api-keys"), Some(t!("build-setting-maps-google-cloud-keys").as_str()), |ui, top| {
             let left = x + 24.0;
             let w = (right - 24.0 - left - 32.0) / 3.0;
             let mut bottom = top + 133.5;
             for (i, (key, label)) in KEYS.iter().enumerate() {
                 let fx = left + i as f32 * (w + 16.0);
-                text(ui, pos2(fx, top + 90.5), Align2::LEFT_CENTER, label, regular(BODY), MUTED);
+                text(ui, pos2(fx, top + 90.5), Align2::LEFT_CENTER, &key_label(label), regular(BODY), color(ui, Role::FormTextMuted));
                 bottom = bottom.max(key_field(p, ui, fx, top + 102.0, w, key));
             }
             kit::goto(ui, bottom + 24.0);
         });
         space(ui, 30.0);
     });
+}
+
+fn key_label(label: &str) -> String {
+    match label {
+        "Android API Key" => t!("build-setting-maps-android-api-key"),
+        "iOS API Key" => t!("build-setting-maps-ios-api-key"),
+        "Web API Key" => t!("build-setting-maps-web-api-key"),
+        other => other.to_string(),
+    }
 }
 
 fn key_field(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32, top: f32, w: f32, key: &Key) -> f32 {

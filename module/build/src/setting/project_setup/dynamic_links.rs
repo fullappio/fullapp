@@ -3,6 +3,8 @@ use crate::core::model::Project;
 use crate::core::project_setting::{dl, Key};
 use fullapp_ui::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub fn open_dialog(ctx: &egui::Context) {
     let mut v: View = k::get(ctx, "dynamic-links-view");
@@ -19,9 +21,9 @@ fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui, name: &str) {
     let mut v: View = k::get(&ctx, "dynamic-links-view");
     let mut go_setup = false;
     match name {
-        "Setup" => k::titled_page(ui, "dl-setup", "Setup", "Share links that open a specific page in your app, and fall back to your web app or the app store when it is not installed.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, card, x| setup(app.project.scope(), ui, card, x)),
-        "Links" => title_only(ui, "dl-links", "Links", |ui, x| go_setup = links_page(app.project.scope(), ui, &mut v, x)),
-        _ => k::titled_page(ui, "dl-analytics", "Analytics", "Clicks on your links, how many opened your app, and how many went to an app store instead.", &[(icon::BOOK_OPEN, "Docs", DOCS)], |ui, _, x| go_setup = analytics_page(&app.project, ui, x)),
+        "Setup" => k::titled_page(ui, "dl-setup", &t!("build-setting-dynamic-links-setup"), &t!("build-setting-dynamic-links-setup-subtitle"), &[(icon::BOOK_OPEN, &t!("build-setting-dynamic-links-docs"), DOCS)], |ui, card, x| setup(app.project.scope(), ui, card, x)),
+        "Links" => title_only(ui, "dl-links", &t!("build-setting-dynamic-links-links"), |ui, x| go_setup = links_page(app.project.scope(), ui, &mut v, x)),
+        _ => k::titled_page(ui, "dl-analytics", &t!("build-setting-dynamic-links-analytics"), &t!("build-setting-dynamic-links-analytics-subtitle"), &[(icon::BOOK_OPEN, &t!("build-setting-dynamic-links-docs"), DOCS)], |ui, _, x| go_setup = analytics_page(&app.project, ui, x)),
     }
     if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
     if go_setup {
@@ -42,8 +44,8 @@ fn title_only(ui: &mut Ui, id: &str, title: &str, content: impl FnOnce(&mut Ui, 
             let x = inner.left() + fullapp_ui::control::INSET;
             ui.add_space(28.5);
             let (r, _) = ui.allocate_exact_size(vec2(inner.width(), 25.0), Sense::hover());
-            let t = k::text_at(ui, x, r.center().y, title, k::bold(fullapp_ui::control::TITLE), k::TEXT);
-            let (_, clicked) = k::chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "Docs", ui.id().with(("chip", (id, "docs"))));
+            let t = k::text_at(ui, x, r.center().y, title, k::bold(fullapp_ui::control::TITLE), color(ui, Role::FormText));
+            let (_, clicked) = k::chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, &t!("build-setting-dynamic-links-docs"), ui.id().with(("chip", (id, "docs"))));
             if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS)); }
             ui.set_width(inner.right() - 20.0 - x);
             content(ui, x);
@@ -53,42 +55,43 @@ fn title_only(ui: &mut Ui, id: &str, title: &str, content: impl FnOnce(&mut Ui, 
 
 fn badge(ui: &mut Ui, x: f32, cy: f32) {
     let font = k::regular(k::BODY);
-    let w = k::width(ui, "Add-on", font.clone()) + 34.0;
+    let addon = t!("build-setting-dynamic-links-add-on");
+    let w = k::width(ui, &addon, font.clone()) + 34.0;
     let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(w, 24.0));
     let response = ui.interact(rect, ui.id().with("dl-addon"), Sense::hover());
     let lit = response.hovered();
-    ui.painter().rect(rect, 12, if lit { BADGE_FILL_HOVER } else { BADGE_FILL }, Stroke::new(1.0, if lit { BADGE_EDGE_HOVER } else { BADGE_EDGE }), StrokeKind::Inside);
-    k::glyph(ui, pos2(rect.left() + 15.5, cy), CROWN, 12.0, k::ACCENT);
-    k::text_at(ui, rect.left() + 25.0, cy, "Add-on", font, k::ACCENT);
-    if response.hovered() { k::hover_tip_rich(ui, &response, &[(PAID, k::TEXT)], 250.0); }
+    ui.painter().rect(rect, 12, color(ui, if lit { Role::BuildSettingDynamicLinksBadgeFillHover } else { Role::BuildSettingDynamicLinksBadgeFill }), Stroke::new(1.0, color(ui, if lit { Role::BuildSettingDynamicLinksBadgeEdgeHover } else { Role::BuildSettingDynamicLinksBadgeEdge })), StrokeKind::Inside);
+    k::glyph(ui, pos2(rect.left() + 15.5, cy), CROWN, 12.0, color(ui, Role::FormAccent));
+    k::text_at(ui, rect.left() + 25.0, cy, &addon, font, color(ui, Role::FormAccent));
+    if response.hovered() { k::hover_tip_rich(ui, &response, &[(t!("build-setting-dynamic-links-paid").as_str(), color(ui, Role::FormText))], 250.0); }
 }
 
 fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let top = ui.cursor().min.y;
     let cy = top + 27.5;
-    let (on, label) = crate::setting::control::flag_switch(p, ui, x, cy, &dl::ENABLED, "Enable FullApp Dynamic Links");
+    let (on, label) = crate::setting::control::flag_switch(p, ui, x, cy, &dl::ENABLED, &t!("build-setting-dynamic-links-enable-fullapp-dynamic-links"));
     badge(ui, label.right() + 12.0, cy);
-    k::text_at(ui, x + 42.0, cy + 25.0, PAID, k::regular(fullapp_ui::control::NOTE), k::MUTED);
+    k::text_at(ui, x + 42.0, cy + 25.0, &t!("build-setting-dynamic-links-paid"), k::regular(fullapp_ui::control::NOTE), color(ui, Role::FormTextMuted));
     let mut bottom = cy + 34.0;
     if on {
         let mut y = cy + 59.0;
-        y = card(ui, x, y, "Link domain", "The domain your links are on. Serve the export's web/.well-known files from it.", |ui, first| {
-            let error = (!dl::DOMAIN.is_blank(p) && domain(p).is_none()).then_some("Enter a domain, such as links.example.com.");
-            setting(p, ui, x + 24.0, first, &dl::DOMAIN, "Domain", "links.example.com", error)
+        y = card(ui, x, y, &t!("build-setting-dynamic-links-link-domain"), &t!("build-setting-dynamic-links-link-domain-help"), |ui, first| {
+            let error = (!dl::DOMAIN.is_blank(p) && domain(p).is_none()).then(|| t!("build-setting-dynamic-links-enter-a-domain"));
+            setting(p, ui, x + 24.0, first, &dl::DOMAIN, &t!("build-setting-dynamic-links-domain"), "links.example.com", error.as_deref())
         }) + 17.0;
-        y = card(ui, x, y, "Android", "App Links open the app instead of the browser.", |ui, first| {
-            k::text_at(ui, x + 24.0, first, "Package name", k::regular(k::BODY), k::MUTED);
-            k::text_at(ui, x + 24.0, first + 22.0, &crate::setting::general::app_details::android_package(p), k::regular(k::BODY), k::TEXT);
+        y = card(ui, x, y, "Android", &t!("build-setting-dynamic-links-app-links-help"), |ui, first| {
+            k::text_at(ui, x + 24.0, first, &t!("build-setting-dynamic-links-package-name"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
+            k::text_at(ui, x + 24.0, first + 22.0, &crate::setting::general::app_details::android_package(p), k::regular(k::BODY), color(ui, Role::FormText));
             let value = dl::ANDROID_SHA256.get(p);
             let bad = value.split([',', '\n']).map(str::trim).find(|s| !s.is_empty() && fingerprint_error(s).is_some()).and_then(fingerprint_error);
-            setting(p, ui, x + 24.0, first + 57.0, &dl::ANDROID_SHA256, "SHA-256 certificate fingerprint", "AB:CD:…", bad.as_deref())
+            setting(p, ui, x + 24.0, first + 57.0, &dl::ANDROID_SHA256, &t!("build-setting-dynamic-links-sha-256-certificate-fingerprint"), "AB:CD:…", bad.as_deref())
         }) + 17.0;
-        y = card(ui, x, y, "iOS", "Universal Links open the app instead of Safari.", |ui, first| {
-            k::text_at(ui, x + 24.0, first, "Bundle ID", k::regular(k::BODY), k::MUTED);
-            k::text_at(ui, x + 24.0, first + 22.0, &crate::setting::general::app_details::ios_bundle(p), k::regular(k::BODY), k::TEXT);
+        y = card(ui, x, y, "iOS", &t!("build-setting-dynamic-links-universal-links-help"), |ui, first| {
+            k::text_at(ui, x + 24.0, first, &t!("build-setting-dynamic-links-bundle-id"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
+            k::text_at(ui, x + 24.0, first + 22.0, &crate::setting::general::app_details::ios_bundle(p), k::regular(k::BODY), color(ui, Role::FormText));
             let team = dl::TEAM_ID.get(p);
-            let error = (!team.trim().is_empty() && !team_valid(team.trim())).then_some("Enter your 10-character Apple Team ID.");
-            setting(p, ui, x + 24.0, first + 57.0, &dl::TEAM_ID, "Apple Team ID", "ABCDE12345", error)
+            let error = (!team.trim().is_empty() && !team_valid(team.trim())).then(|| t!("build-setting-dynamic-links-enter-your-apple-team-id"));
+            setting(p, ui, x + 24.0, first + 57.0, &dl::TEAM_ID, &t!("build-setting-dynamic-links-apple-team-id"), "ABCDE12345", error.as_deref())
         });
         bottom = y;
     }
@@ -97,10 +100,10 @@ fn setup(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
 }
 
 fn card(ui: &mut Ui, x: f32, top: f32, title: &str, help: &str, body: impl FnOnce(&mut Ui, f32) -> f32) -> f32 {
-    k::text_at(ui, x + 24.0, top + 26.0, title, k::semibold(14.5), k::TEXT);
-    k::text_at(ui, x + 24.0, top + 49.0, help, k::regular(k::BODY), k::MUTED);
+    k::text_at(ui, x + 24.0, top + 26.0, title, k::semibold(14.5), color(ui, Role::FormText));
+    k::text_at(ui, x + 24.0, top + 49.0, help, k::regular(k::BODY), color(ui, Role::FormTextMuted));
     let bottom = body(ui, top + 88.0) + 24.0;
-    ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(x + 1040.0, bottom)), 10, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
+    ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(x + 1040.0, bottom)), 10, Stroke::new(1.0, color(ui, Role::BuildSettingDynamicLinksCardEdge)), StrokeKind::Inside);
     bottom
 }
 
@@ -122,11 +125,11 @@ fn setting(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Key, label: &str
 fn empty_card(ui: &mut Ui, x: f32, top: f32, glyph: char, title: &str, line: &str, button: &str, id: &str) -> (bool, f32) {
     let right = x + 1152.0;
     let rect = Rect::from_min_max(pos2(x, top), pos2(right, top + 233.0));
-    ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, EMPTY_EDGE), StrokeKind::Inside);
+    ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, color(ui, Role::BuildSettingDynamicLinksEmptyEdge)), StrokeKind::Inside);
     let cx = rect.center().x;
-    k::glyph(ui, pos2(cx, top + 64.5), glyph, 28.0, k::MUTED);
-    ui.painter().text(pos2(cx, top + 103.0), Align2::CENTER_CENTER, title, k::semibold(16.0), k::TEXT);
-    ui.painter().text(pos2(cx, top + 129.5), Align2::CENTER_CENTER, line, k::regular(14.0), k::MUTED);
+    k::glyph(ui, pos2(cx, top + 64.5), glyph, 28.0, color(ui, Role::FormTextMuted));
+    ui.painter().text(pos2(cx, top + 103.0), Align2::CENTER_CENTER, title, k::semibold(16.0), color(ui, Role::FormText));
+    ui.painter().text(pos2(cx, top + 129.5), Align2::CENTER_CENTER, line, k::regular(14.0), color(ui, Role::FormTextMuted));
     let font = k::regular(k::BODY);
     let w = k::width(ui, button, font.clone()) + 30.0;
     let b = Rect::from_center_size(pos2(cx, top + 170.0), vec2(w, 32.0));
@@ -137,46 +140,47 @@ fn empty_card(ui: &mut Ui, x: f32, top: f32, glyph: char, title: &str, line: &st
 fn links_page(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32) -> bool {
     let top = ui.cursor().min.y + 22.0;
     if !enabled(p) {
-        let (clicked, bottom) = empty_card(ui, x, top, UNLINK, "Turn on Dynamic Links to start creating links", "A link opens a specific page in your app, and sends people to the store or your website when the app is not installed.", "Go to Setup", "dl-links-setup");
+        let (clicked, bottom) = empty_card(ui, x, top, UNLINK, &t!("build-setting-dynamic-links-turn-on-to-start-creating-links"), &t!("build-setting-dynamic-links-a-link-opens-a-specific-page"), &t!("build-setting-dynamic-links-go-to-setup"), "dl-links-setup");
         ui.allocate_space(vec2(1.0, bottom + 37.0 - ui.cursor().min.y));
         return clicked;
     }
     if domain(p).is_none() {
-        let (clicked, bottom) = empty_card(ui, x, top, UNLINK, "Add the domain your links are on", "Links are made on your own domain: enter it in Setup, then come back to create links.", "Go to Setup", "dl-links-setup");
+        let (clicked, bottom) = empty_card(ui, x, top, UNLINK, &t!("build-setting-dynamic-links-add-the-domain-your-links-are-on"), &t!("build-setting-dynamic-links-links-are-made-on-your-own-domain"), &t!("build-setting-dynamic-links-go-to-setup"), "dl-links-setup");
         ui.allocate_space(vec2(1.0, bottom + 37.0 - ui.cursor().min.y));
         return clicked;
     }
     let all = links(p);
     let right = ui.max_rect().right();
-    let create = Rect::from_min_size(pos2(x, top), vec2(k::width(ui, "Create a link", k::semibold(k::BODY)) + 42.0, 32.0));
-    if k::primary(ui, create, Some(icon::PLUS), "Create a link", true, "dl-create").clicked() { v.dialog = Some(Draft::default()); }
+    let create_label = t!("build-setting-dynamic-links-create-a-link");
+    let create = Rect::from_min_size(pos2(x, top), vec2(k::width(ui, &create_label, k::semibold(k::BODY)) + 42.0, 32.0));
+    if k::primary(ui, create, Some(icon::PLUS), &create_label, true, "dl-create").clicked() { v.dialog = Some(Draft::default()); }
     let mut y = create.bottom() + 20.0;
     if all.is_empty() {
-        k::text_at(ui, x, y + 8.0, "No links yet. A link opens a page of the app, or the store or your web app where it is not installed.", k::regular(k::BODY), k::MUTED);
+        k::text_at(ui, x, y + 8.0, &t!("build-setting-dynamic-links-no-links-yet"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
         y += 24.0;
     } else {
         let cols = [x + 16.0, x + 236.0, x + 436.0];
         let head = Rect::from_min_max(pos2(x, y), pos2(right, y + 36.0));
-        for (c, t) in cols.iter().zip(["Name", "Page", "Link"]) { k::text_at(ui, *c, head.center().y, t, k::semibold(12.5), k::MUTED); }
+        for (c, title) in cols.iter().zip([t!("build-setting-dynamic-links-name"), t!("build-setting-dynamic-links-page"), t!("build-setting-dynamic-links-link")]) { k::text_at(ui, *c, head.center().y, &title, k::semibold(12.5), color(ui, Role::FormTextMuted)); }
         y = head.bottom();
         for link in &all {
             let row = Rect::from_min_max(pos2(x, y), pos2(right, y + 44.0));
-            ui.painter().hline(row.x_range(), row.top(), Stroke::new(1.0, fullapp_ui::control::RULE));
-            k::text_at(ui, cols[0], row.center().y, &link.name, k::regular(k::BODY), k::TEXT);
-            k::text_at(ui, cols[1], row.center().y, &link.page, k::regular(k::BODY), k::MUTED);
-            let url = link_url(p, link).unwrap_or_else(|| "The page no longer exists.".into());
-            ui.painter().with_clip_rect(Rect::from_min_max(pos2(cols[2], row.top()), pos2(right - 80.0, row.bottom()))).text(pos2(cols[2], row.center().y), Align2::LEFT_CENTER, &url, k::regular(k::BODY), k::LINK);
+            ui.painter().hline(row.x_range(), row.top(), Stroke::new(1.0, color(ui, Role::FormRule)));
+            k::text_at(ui, cols[0], row.center().y, &link.name, k::regular(k::BODY), color(ui, Role::FormText));
+            k::text_at(ui, cols[1], row.center().y, &link.page, k::regular(k::BODY), color(ui, Role::FormTextMuted));
+            let url = link_url(p, link).unwrap_or_else(|| t!("build-setting-dynamic-links-the-page-no-longer-exists"));
+            ui.painter().with_clip_rect(Rect::from_min_max(pos2(cols[2], row.top()), pos2(right - 80.0, row.bottom()))).text(pos2(cols[2], row.center().y), Align2::LEFT_CENTER, &url, k::regular(k::BODY), color(ui, Role::FormLink));
             let copy = Rect::from_center_size(pos2(right - 52.0, row.center().y), vec2(24.0, 24.0));
             let r = ui.interact(copy, ui.id().with(("dl-copy", &link.name)), Sense::click());
-            if r.hovered() { ui.painter().rect_filled(copy, 4, k::MENU_HIGHLIGHT); }
-            k::glyph(ui, copy.center(), icon::COPY, 13.0, k::TEXT);
-            k::hover_tip(ui, &r, "Copy");
-            if r.clicked() { ui.ctx().copy_text(url.clone()); k::show_toast(ui.ctx(), "Link copied"); }
+            if r.hovered() { ui.painter().rect_filled(copy, 4, color(ui, Role::FormHover)); }
+            k::glyph(ui, copy.center(), icon::COPY, 13.0, color(ui, Role::FormText));
+            k::hover_tip(ui, &r, &t!("copy"));
+            if r.clicked() { ui.ctx().copy_text(url.clone()); k::show_toast(ui.ctx(), &t!("build-setting-dynamic-links-link-copied")); }
             let del = Rect::from_center_size(pos2(right - 22.0, row.center().y), vec2(24.0, 24.0));
             let r = ui.interact(del, ui.id().with(("dl-delete", &link.name)), Sense::click());
-            if r.hovered() { ui.painter().rect_filled(del, 4, k::MENU_HIGHLIGHT); }
-            k::glyph(ui, del.center(), icon::TRASH, 13.0, k::TEXT);
-            k::hover_tip(ui, &r, "Delete");
+            if r.hovered() { ui.painter().rect_filled(del, 4, color(ui, Role::FormHover)); }
+            k::glyph(ui, del.center(), icon::TRASH, 13.0, color(ui, Role::FormText));
+            k::hover_tip(ui, &r, &t!("delete"));
             if r.clicked() { remove_link(p, &link.name); }
             y = row.bottom();
         }
@@ -188,9 +192,9 @@ fn links_page(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32) -> bool {
 fn analytics_page(p: &Project, ui: &mut Ui, x: f32) -> bool {
     let top = ui.cursor().min.y + 18.0;
     let (clicked, bottom) = if !enabled(p) {
-        empty_card(ui, x, top, CHART_LINE, "Turn on Dynamic Links to see analytics", "Clicks, opens and fallbacks show up here once Dynamic Links is on.", "Go to Setup", "dl-analytics-setup")
+        empty_card(ui, x, top, CHART_LINE, &t!("build-setting-dynamic-links-turn-on-to-see-analytics"), &t!("build-setting-dynamic-links-clicks-show-up-here"), &t!("build-setting-dynamic-links-go-to-setup"), "dl-analytics-setup")
     } else {
-        empty_card(ui, x, top, CHART_LINE, "Clicks are counted by the server of your link domain", "FullApp does not host your links: the server that serves your domain counts their clicks, opens and fallbacks.", "Go to Setup", "dl-analytics-setup")
+        empty_card(ui, x, top, CHART_LINE, &t!("build-setting-dynamic-links-clicks-are-counted-by-the-server"), &t!("build-setting-dynamic-links-fullapp-does-not-host-your-links"), &t!("build-setting-dynamic-links-go-to-setup"), "dl-analytics-setup")
     };
     ui.allocate_space(vec2(1.0, bottom + 37.0 - ui.cursor().min.y));
     clicked
@@ -212,37 +216,37 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     k::dim_alpha(ctx, "dl-dialog-shade", 110);
     let mut create = false;
     egui::Area::new(Id::new("dl-dialog")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
-        ui.painter().rect(rect, 10, k::PANEL, Stroke::new(1.0, k::SWITCH_OFF), StrokeKind::Inside);
+        ui.painter().rect(rect, 10, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormSwitchOff)), StrokeKind::Inside);
         ui.allocate_rect(rect, Sense::click());
         let x = rect.left() + 24.0;
-        k::text_at(ui, x, rect.top() + 30.0, "Create a link", k::semibold(16.0), k::TEXT);
-        k::text_at(ui, x, rect.top() + 66.0, "Name", k::regular(k::BODY), k::MUTED);
+        k::text_at(ui, x, rect.top() + 30.0, &t!("build-setting-dynamic-links-create-a-link"), k::semibold(16.0), color(ui, Role::FormText));
+        k::text_at(ui, x, rect.top() + 66.0, &t!("build-setting-dynamic-links-name"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
         let f = Rect::from_min_size(pos2(x, rect.top() + 80.0), vec2(rect.width() - 48.0, 32.0));
         let id = Id::new("dl-dialog-name");
         k::field_frame(ui, f, ui.memory(|m| m.has_focus(id)), name_error || taken);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(f).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.name).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT));
-        if name_error { k::text_at(ui, x + 2.0, f.bottom() + 11.0, "Name cannot be empty", k::regular(12.0), fullapp_ui::control::ERROR_TEXT); }
-        else if taken { k::text_at(ui, x + 2.0, f.bottom() + 11.0, "A link has this name already", k::regular(12.0), fullapp_ui::control::ERROR_TEXT); }
-        k::text_at(ui, x, rect.top() + 140.0, "Page", k::regular(k::BODY), k::MUTED);
+        child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.name).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(color(ui, Role::FormText)));
+        if name_error { k::text_at(ui, x + 2.0, f.bottom() + 11.0, &t!("build-setting-dynamic-links-name-cannot-be-empty"), k::regular(12.0), color(ui, Role::ErrorText)); }
+        else if taken { k::text_at(ui, x + 2.0, f.bottom() + 11.0, &t!("build-setting-dynamic-links-a-link-has-this-name-already"), k::regular(12.0), color(ui, Role::ErrorText)); }
+        k::text_at(ui, x, rect.top() + 140.0, &t!("build-setting-dynamic-links-page"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
         let s = Rect::from_min_size(pos2(x, rect.top() + 154.0), vec2(rect.width() - 48.0, 32.0));
         if k::select_box(ui, s, "dl-dialog-page", &pages[d.page]).clicked() { d.list = !d.list; }
         let mut y = s.bottom() + 26.0;
         for (i, name) in params.iter().enumerate() {
-            k::text_at(ui, x, y, name, k::regular(k::BODY), k::MUTED);
+            k::text_at(ui, x, y, name, k::regular(k::BODY), color(ui, Role::FormTextMuted));
             let f = Rect::from_min_size(pos2(x, y + 14.0), vec2(rect.width() - 48.0, 32.0));
             let id = Id::new(("dl-dialog-param", i));
             k::field_frame(ui, f, ui.memory(|m| m.has_focus(id)), false);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(f).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.params[i]).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(k::TEXT));
+            child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.params[i]).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(color(ui, Role::FormText)));
             y += 66.0;
         }
         let cancel = Rect::from_min_size(pos2(rect.right() - 24.0 - 80.0 - 8.0 - 76.0, rect.bottom() - 56.0), vec2(76.0, 32.0));
-        if k::secondary(ui, cancel, "Cancel", "dl-dialog-cancel").clicked() { close = true; }
+        if k::secondary(ui, cancel, &t!("cancel"), "dl-dialog-cancel").clicked() { close = true; }
         let ok = Rect::from_min_size(pos2(rect.right() - 24.0 - 80.0, rect.bottom() - 56.0), vec2(80.0, 32.0));
-        if k::primary(ui, ok, None, "Create", true, "dl-dialog-create").clicked() { create = true; }
+        if k::primary(ui, ok, None, &t!("build-setting-dynamic-links-create"), true, "dl-dialog-create").clicked() { create = true; }
         if d.list {
-            match k::list_popup_plain(ctx, Id::new("dl-dialog-pages"), s, &pages, Some(d.page), "No pages") {
+            match k::list_popup_plain(ctx, Id::new("dl-dialog-pages"), s, &pages, Some(d.page), &t!("build-setting-dynamic-links-no-pages")) {
                 k::ListResult::Picked(i) => { d.page = i; d.list = false; d.params.clear(); }
                 k::ListResult::Closed => d.list = false,
                 k::ListResult::Open => {}

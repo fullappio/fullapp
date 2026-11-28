@@ -1,14 +1,16 @@
 use crate::studio::*;
 use crate::setting::{Section, SECTIONS};
 use egui::{pos2, text::LayoutJob, vec2, Align2, Color32, FontFamily, FontId, Rect, Sense, Stroke, TextFormat, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
-pub const MUTED: Color32 = Color32::from_rgb(0x92, 0x9B, 0xA4);
-pub const BRIGHT: Color32 = Color32::from_rgb(0xF4, 0xF5, 0xF7);
-pub const ROW_FILL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
-pub const COLUMN_FILL: Color32 = Color32::from_rgb(0x15, 0x18, 0x1B);
-pub const SEARCH_BORDER: Color32 = Color32::from_rgb(0x21, 0x25, 0x29);
-pub const SEARCH_FOCUS: Color32 = Color32::from_rgb(0x5B, 0x4C, 0xF0);
-pub const SEARCH_HOVER: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
+pub const MUTED: Role = Role::BuildSettingNavMuted;
+pub const BRIGHT: Role = Role::BuildSettingNavBright;
+pub const ROW_FILL: Role = Role::BuildSettingNavRow;
+pub const COLUMN_FILL: Role = Role::BuildSettingNavColumn;
+pub const SEARCH_BORDER: Role = Role::BuildSettingNavSearchEdge;
+pub const SEARCH_FOCUS: Role = Role::BuildSettingNavSearchFocus;
+pub const SEARCH_HOVER: Role = Role::BuildSettingNavRow;
 
 pub const GROUPS: [(&str, &str); 6] = [
     ("GENERAL", "GENERAL"),
@@ -58,6 +60,34 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
 
 const LUCIDE_SEARCH: char = '\u{e151}';
 
+fn slug(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    out.trim_matches('-').to_string()
+}
+
+pub fn page_key(name: &str) -> String {
+    format!("build-setting-page-{}", slug(name))
+}
+
+pub fn group_key(group: &str) -> String {
+    format!("build-setting-group-{}", slug(group))
+}
+
+pub fn page_name(name: &str) -> String {
+    fullapp_i18n::tr(&crate::LOCALE, &page_key(name))
+}
+
+pub fn group_name(group: &str) -> String {
+    fullapp_i18n::tr(&crate::LOCALE, &group_key(group))
+}
+
 fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
 fn lucide_regular(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
 fn regular(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
@@ -82,7 +112,7 @@ pub fn matches(name: &str, keywords: &[&str], query: &str) -> bool {
 pub fn listed(query: &str) -> Vec<(usize, &'static str)> {
     let mut out: Vec<(usize, usize, &'static str)> = SECTIONS.iter().enumerate()
         .filter_map(|(i, s)| place(s).map(|(order, group, _, keywords)| (order, i, group, s, keywords)))
-        .filter(|(_, _, _, s, keywords)| matches(s.name, keywords, query))
+        .filter(|(_, _, _, s, keywords)| matches(s.name, keywords, query) || matches(&page_name(s.name), &[], query))
         .map(|(order, i, group, ..)| (order, i, group)).collect();
     out.sort();
     out.into_iter().map(|(_, i, g)| (i, g)).collect()
@@ -103,21 +133,22 @@ fn search(app: &mut FlowApp, ui: &mut Ui) {
     let id = egui::Id::new("app_settings_search");
     let focused = ui.memory(|m| m.has_focus(id));
     let hovered = ui.rect_contains_pointer(rect);
-    let fill = if hovered || focused { SEARCH_HOVER } else { COLUMN_FILL };
-    ui.painter().rect(rect, 6.0, fill, Stroke::new(1.0, if focused { SEARCH_FOCUS } else { SEARCH_BORDER }), egui::StrokeKind::Inside);
-    ui.painter().text(pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide_regular(14.0), if focused { BRIGHT } else { MUTED });
+    let fill = color(ui, if hovered || focused { SEARCH_HOVER } else { COLUMN_FILL });
+    ui.painter().rect(rect, 6.0, fill, Stroke::new(1.0, color(ui, if focused { SEARCH_FOCUS } else { SEARCH_BORDER })), egui::StrokeKind::Inside);
+    ui.painter().text(pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide_regular(14.0), color(ui, if focused { BRIGHT } else { MUTED }));
+    let (bright, muted) = (color(ui, BRIGHT), color(ui, MUTED));
     let clear = !app.schema.settings_search.is_empty();
     let text_rect = Rect::from_min_max(pos2(rect.left() + 31.0, rect.top() + 1.0), pos2(rect.right() - if clear { 30.0 } else { 8.0 }, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let edit = egui::TextEdit::singleline(&mut app.schema.settings_search).id(id).frame(false)
-        .font(regular(13.0)).text_color(BRIGHT)
-        .hint_text(egui::RichText::new("Search App Settings...").font(regular(13.0)).color(MUTED))
+        .font(regular(13.0)).text_color(bright)
+        .hint_text(egui::RichText::new(t!("build-setting-search-app-settings")).font(regular(13.0)).color(muted))
         .margin(egui::Margin::ZERO).vertical_align(egui::Align::Center).desired_width(text_rect.width());
     child.add_sized(text_rect.size(), edit);
     if clear {
         let x = Rect::from_center_size(pos2(rect.right() - 20.0, rect.center().y), vec2(20.0, 20.0));
         let response = ui.interact(x, id.with("clear"), Sense::click());
-        ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide_regular(15.0), if response.hovered() || focused { BRIGHT } else { MUTED });
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide_regular(15.0), if response.hovered() || focused { bright } else { muted });
         if response.clicked() {
             app.schema.settings_search.clear();
             if focused { ui.memory_mut(|m| m.request_focus(id)); }
@@ -128,13 +159,14 @@ fn search(app: &mut FlowApp, ui: &mut Ui) {
 fn group_title(ui: &mut Ui, group: &str, title: &str) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     let folded = folded(ui.ctx(), group);
+    let muted = color(ui, MUTED);
     let mut job = LayoutJob::default();
-    job.append(title, 0.0, TextFormat { font_id: semibold(11.0), color: MUTED, extra_letter_spacing: 1.0, ..Default::default() });
+    job.append(title, 0.0, TextFormat { font_id: semibold(11.0), color: muted, extra_letter_spacing: 1.0, ..Default::default() });
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let y = rect.top() + 20.0;
-    ui.painter().galley(pos2(rect.left(), y - galley.size().y / 2.0), galley, MUTED);
+    ui.painter().galley(pos2(rect.left(), y - galley.size().y / 2.0), galley, muted);
     ui.painter().text(pos2(rect.right() - 3.0, y), Align2::CENTER_CENTER,
-        (if folded { LUCIDE_CHEVRON_RIGHT } else { LUCIDE_CHEVRON_DOWN }).to_string(), lucide_regular(14.0), MUTED);
+        (if folded { LUCIDE_CHEVRON_RIGHT } else { LUCIDE_CHEVRON_DOWN }).to_string(), lucide_regular(14.0), muted);
     if response.clicked() { set_folded(ui.ctx(), group, !folded); }
 }
 
@@ -144,31 +176,38 @@ fn page_row(app: &mut FlowApp, ui: &mut Ui, index: usize, icon: char, query: &st
     let rect = Rect::from_min_max(pos2(slot.left() - 4.0, slot.top() + 1.0), pos2(slot.right() + 4.0, slot.bottom() - 1.0));
     let response = ui.interact(rect, egui::Id::new(("settings_page_row", index)), Sense::click());
     let on = app.schema.settings_sel == index;
-    if on || response.hovered() { ui.painter().rect_filled(rect, 6.0, ROW_FILL); }
+    if on || response.hovered() { ui.painter().rect_filled(rect, 6.0, color(ui, ROW_FILL)); }
+    let (bright, muted) = (color(ui, BRIGHT), color(ui, MUTED));
     let y = rect.center().y;
     let shift = if s.name == "Firebase" { 2.0 } else { 0.0 };
-    ui.painter().text(pos2(slot.left() + 11.0 + shift / 2.0, y), Align2::CENTER_CENTER, icon.to_string(), lucide(15.0), if on { BRIGHT } else { MUTED });
+    ui.painter().text(pos2(slot.left() + 11.0 + shift / 2.0, y), Align2::CENTER_CENTER, icon.to_string(), lucide(15.0), if on { bright } else { muted });
     let mut job = LayoutJob::default();
-    let plain = TextFormat { font_id: if on { semibold(13.0) } else { regular(13.0) }, color: if on { BRIGHT } else { MUTED }, ..Default::default() };
-    let found = TextFormat { font_id: semibold(13.0), color: BRIGHT, ..Default::default() };
-    match name_match(s.name, query) {
+    let plain = TextFormat { font_id: if on { semibold(13.0) } else { regular(13.0) }, color: if on { bright } else { muted }, ..Default::default() };
+    let found = TextFormat { font_id: semibold(13.0), color: bright, ..Default::default() };
+    let name = page_name(s.name);
+    match name_match(&name, query) {
         Some(r) => {
-            job.append(&s.name[..r.start], 0.0, plain.clone());
-            job.append(&s.name[r.clone()], 0.0, found);
-            job.append(&s.name[r.end..], 0.0, plain);
+            job.append(&name[..r.start], 0.0, plain.clone());
+            job.append(&name[r.clone()], 0.0, found);
+            job.append(&name[r.end..], 0.0, plain);
         }
-        None => job.append(s.name, 0.0, plain),
+        None => job.append(&name, 0.0, plain),
     }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
-    ui.painter().galley(pos2(slot.left() + 26.0 + shift, y - galley.size().y / 2.0), galley, MUTED);
+    ui.painter().galley(pos2(slot.left() + 26.0 + shift, y - galley.size().y / 2.0), galley, muted);
     if response.clicked() { app.schema.settings_sel = index; }
 }
 
 pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
+    let light = app.dashboard.light;
+    crate::setting::look::zone(ui, light, |ui| column(app, ui));
+}
+
+fn column(app: &mut FlowApp, ui: &mut Ui) {
     let top = ui.max_rect().top();
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let (title, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-    ui.painter().text(pos2(title.left(), top + 16.0), Align2::LEFT_CENTER, "App Settings", semibold(14.0), BRIGHT);
+    ui.painter().text(pos2(title.left(), top + 16.0), Align2::LEFT_CENTER, t!("build-setting-app-settings"), semibold(14.0), color(ui, BRIGHT));
     ui.add_space(12.0);
     search(app, ui);
     ui.add_space(9.0);
@@ -176,7 +215,7 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
     let pages = listed(&query);
     if pages.is_empty() {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-        ui.painter().text(pos2(r.center().x, r.top() + 21.0), Align2::CENTER_CENTER, "No results found", regular(13.0), MUTED);
+        ui.painter().text(pos2(r.center().x, r.top() + 21.0), Align2::CENTER_CENTER, t!("build-setting-no-results-found"), regular(13.0), color(ui, MUTED));
         return;
     }
     let list = ui.available_rect_before_wrap();
@@ -189,8 +228,8 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
             for (index, group) in pages {
                 if group != last {
                     if !last.is_empty() { ui.add_space(if shown_folded { 0.0 } else { 1.0 }); }
-                    let title = GROUPS.iter().find(|(g, _)| *g == group).map(|(_, t)| *t).unwrap_or(group);
-                    group_title(ui, group, title);
+                    let title = group_name(GROUPS.iter().find(|(g, _)| *g == group).map(|(g, _)| *g).unwrap_or(group));
+                    group_title(ui, group, &title);
                     shown_folded = folded(ui.ctx(), group);
                     if !shown_folded { ui.add_space(3.0); }
                     last = group;
@@ -204,7 +243,7 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
     let (offset, content, view) = (output.state.offset.y, output.content_size.y, output.inner_rect.height());
     let fade = |ui: &Ui, rect: Rect, down: bool| {
         let mut mesh = egui::Mesh::default();
-        let (clear, solid) = (Color32::TRANSPARENT, COLUMN_FILL);
+        let (clear, solid) = (Color32::TRANSPARENT, color(ui, COLUMN_FILL));
         let (a, b) = if down { (clear, solid) } else { (solid, clear) };
         mesh.colored_vertex(rect.left_top(), a);
         mesh.colored_vertex(rect.right_top(), a);

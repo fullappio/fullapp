@@ -1,5 +1,6 @@
 use crate::{localization::{self as l10n, SourceText}, core::{model::*, project_setting as setting}};
 use egui::Ui;
+use fullapp_i18n::t;
 
 pub fn fixed(p: &Project, key: &str, locale: &str) -> bool {
     setting::lang::FIXED.rows(p).iter().any(|r| r.len() >= 2 && r[0] == key && r[1].replace('-', "_") == locale.replace('-', "_"))
@@ -140,8 +141,8 @@ mod tests {
 }
 
 pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
-    fullapp_ui::control::note_size(ui, "Automatic translation uses Google Cloud Translation. This standalone app requires your Google API key.", 12.0);
-    ui.label("Google Translation API key");
+    fullapp_ui::control::note_size(ui, &t!("build-localization-automatic-translation-uses-google"), 12.0);
+    ui.label(t!("build-localization-google-translation-api-key"));
     let mut typed = crate::core::project_setting::lang::API_KEY.get(p);
     if ui.add(egui::TextEdit::singleline(&mut typed).password(true).desired_width(f32::INFINITY)).changed() {
         crate::core::project_setting::lang::API_KEY.set(p, typed);
@@ -157,21 +158,21 @@ pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
     }).collect::<Vec<_>>();
     let ready = !key.is_empty() && !pending.is_empty();
     ui.add_space(8.0);
-    fullapp_ui::control::note_size(ui, "Fixed texts are preserved. The selected texts are sent to Google when you click Translate.", 12.0);
+    fullapp_ui::control::note_size(ui, &t!("build-localization-fixed-texts-are-preserved"), 12.0);
     ui.add_enabled_ui(ready, |ui| {
-        if let Some(value) = crate::setting::integration::service_request::remote(ui, &format!("translate-{}-{scope}",p.package_name), "Translate", move || {
+        if let Some(value) = crate::setting::integration::service_request::remote(ui, &format!("translate-{}-{scope}",p.package_name), &t!("build-localization-translate"), move || {
             let mut results = vec![];
             for locale in codes.iter().filter(|c| **c != primary) {
                 let entries = pending.iter().filter(|(code,_,_)| code == locale).collect::<Vec<_>>();
                 for batch in entries.chunks(64) {
                     let body = serde_json::json!({"q":batch.iter().map(|(_,s,_)|s.text.clone()).collect::<Vec<_>>(),"source":primary.split('_').next().unwrap_or("en"),"target":locale.split('_').next().unwrap_or("en"),"format":"text","key":key});
                     let response = crate::setting::integration::service_request::request("https://translation.googleapis.com/language/translate/v2", &[], Some(body))?;
-                    let values = response.pointer("/data/translations").and_then(serde_json::Value::as_array).ok_or("Google returned no translations.")?;
-                    if values.len() != batch.len() { return Err("Google returned an incomplete translation batch.".into()); }
+                    let values = response.pointer("/data/translations").and_then(serde_json::Value::as_array).ok_or_else(|| t!("build-localization-google-returned-no-translations"))?;
+                    if values.len() != batch.len() { return Err(t!("build-localization-google-returned-incomplete")); }
                     for ((_,source,before),value) in batch.iter().zip(values) {
                         let translated = value["translatedText"].as_str().unwrap_or("");
                         if translated.trim().is_empty() || crate::localization::variable_issues(&source.text, translated).any() {
-                            return Err("Google returned empty text or changed a variable. No translations were applied.".into());
+                            return Err(t!("build-localization-google-returned-empty"));
                         }
                         results.push(serde_json::json!({"locale":locale,"key":source.key,"before":before,"text":translated}));
                     }
@@ -180,10 +181,10 @@ pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
             Ok(serde_json::json!(results))
         }) {
             let count=crate::localization::translation_editor::apply_results(p,&value);
-            crate::setting::integration::service_request::message(ui, format!("{count} translations updated."));
+            crate::setting::integration::service_request::message(ui, t!("build-localization-translations-updated", count = count));
         }
     });
-    if !ready { fullapp_ui::control::note_size(ui, "Add another language and enter a Google API key to translate.", 12.0); }
+    if !ready { fullapp_ui::control::note_size(ui, &t!("build-localization-add-another-language"), 12.0); }
 }
 
 #[cfg(test)]

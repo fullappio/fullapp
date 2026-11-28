@@ -1,7 +1,9 @@
 use crate::studio::FlowApp;
 use fullapp_ui::control::*;
 use crate::core::project_setting as setting;
-use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub const ROWS: &[(&str, &str)] = &[
     ("Bluetooth", "Bluetooth"), ("Face ID", "Biometrics"), ("Calendar", "Calendar"),
@@ -36,10 +38,37 @@ const MESSAGE_W: f32 = 650.0;
 const HEAD: f32 = 37.0;
 const PAD: f32 = 8.5;
 const LINE: f32 = 16.0;
-const TOAST_BORDER: Color32 = Color32::from_rgb(0x31, 0x4B, 0x4E);
-const CHIP_HOVER: Color32 = Color32::from_rgb(0x1C, 0x1F, 0x24);
 const LUCIDE_INFO: char = '\u{e0f9}';
 const LUCIDE_PLUS: char = '\u{e13d}';
+
+pub fn named(s: &str) -> String {
+    match s {
+        "Bluetooth" => t!("build-setting-permission-bluetooth"),
+        "Biometrics" => t!("build-setting-permission-biometrics"),
+        "Calendar" => t!("build-setting-permission-calendar"),
+        "Camera" => t!("build-setting-permission-camera"),
+        "Contacts" => t!("build-setting-permission-contacts"),
+        "Location" => t!("build-setting-permission-location"),
+        "Microphone" => t!("build-setting-permission-microphone"),
+        "Notifications" => t!("build-setting-permission-notifications"),
+        "Photo Library" => t!("build-setting-permission-photo-library"),
+        SUBTITLE_TEXT => t!("build-setting-permission-edit-the-permissions-requested-by-your-app"),
+        HINT => t!("build-setting-permission-enter-a-permission-message"),
+        TIP_MESSAGE => t!("build-setting-permission-add-translations-for-these-messages"),
+        TIP_CUSTOM => t!("build-setting-permission-add-custom-permission-types"),
+        TIP_IOS_KEY => format!("{}\n\n{}", t!("build-setting-permission-the-ios-permission-usage-description-key"), t!("build-setting-permission-ios-key-examples")),
+        TIP_ANDROID_NAME => format!("{}\n\n{}", t!("build-setting-permission-the-permission-name-in-your-android-manifest"), t!("build-setting-permission-android-name-examples")),
+        TIP_REQUIRED => t!("build-setting-permission-a-feature-asks-for-this-permission"),
+        EMPTY_MESSAGE => t!("build-setting-permission-permissions-message-cannot-be-empty"),
+        IOS_MESSAGE_REQUIRED => t!("build-setting-permission-a-message-is-required-for-ios"),
+        ANDROID_MESSAGE_REQUIRED => t!("build-setting-permission-a-message-is-required-for-android"),
+        MESSAGE_REQUIRED => t!("build-setting-permission-a-permission-message-is-required"),
+        NAME_REQUIRED => t!("build-setting-permission-enter-an-ios-key-or-an-android-name"),
+        ANDROID_INVALID => t!("build-setting-permission-enter-a-name-after-the-last-dot"),
+        ADDED => t!("build-setting-permission-added-custom-permission"),
+        _ => s.to_string(),
+    }
+}
 
 pub fn customs(p: &crate::core::model::Project) -> Vec<Vec<String>> {
     setting::perm::CUSTOM.rows(p).into_iter().map(|mut r| { r.resize(r.len().max(5), String::new()); r }).collect()
@@ -148,7 +177,7 @@ fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str, pad: f32, gap: f32) 
 
 fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) -> Rect {
     let hovered = ui.rect_contains_pointer(Rect::from_center_size(center, vec2(16.0, 16.0)));
-    let r = text(ui, center, Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), lucide(13.0), if hovered { TEXT } else { MUTED });
+    let r = text(ui, center, Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), lucide(13.0), color(ui, if hovered { Role::FormText } else { Role::FormTextMuted }));
     tip_below(ui, id, r.expand(2.0), tooltip, 8.0, 6.0);
     r
 }
@@ -156,14 +185,15 @@ fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) -> Rect {
 fn header(ui: &mut Ui, x: f32) {
     space(ui, 28.5);
     let r = row(ui, 25.0);
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Permissions", bold(TITLE), TEXT);
-    let (ios, clicked) = chip_with(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, "iOS Guidelines", Id::new("perm-ios-guidelines"), CHIP_HOVER);
+    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-permission-permissions"), bold(TITLE), color(ui, Role::FormText));
+    let hover = color(ui, Role::FormSegmentEdge);
+    let (ios, clicked) = chip_with(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, &t!("build-setting-permission-ios-guidelines"), Id::new("perm-ios-guidelines"), hover);
     if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(IOS_GUIDELINES)); }
-    let (_, clicked) = chip_with(ui, ios.right() + 8.5, r.center().y, icon::BOOK_OPEN, "Play Store Guidelines", Id::new("perm-play-guidelines"), CHIP_HOVER);
+    let (_, clicked) = chip_with(ui, ios.right() + 8.5, r.center().y, icon::BOOK_OPEN, &t!("build-setting-permission-play-store-guidelines"), Id::new("perm-play-guidelines"), hover);
     if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(PLAY_GUIDELINES)); }
     space(ui, 4.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, SUBTITLE_TEXT, regular(SUBTITLE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, &named(SUBTITLE_TEXT), regular(SUBTITLE), color(ui, Role::FormTextMuted));
 }
 
 fn lines_height(ui: &Ui, s: &str, width: f32) -> f32 {
@@ -179,13 +209,13 @@ fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -
     let lines = lines_height(ui, &text, rect.width());
     let top = (rect.height() - lines) / 2.0 + if lines > LINE { 2.0 } else { 0.0 };
     let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-        let mut job = egui::text::LayoutJob::simple(buf.as_str().to_string(), regular(BODY), TEXT, wrap);
+        let mut job = egui::text::LayoutJob::simple(buf.as_str().to_string(), regular(BODY), color(ui, Role::FormText), wrap);
         for s in &mut job.sections { s.format.line_height = Some(LINE); }
         ui.fonts_mut(|f| f.layout_job(job))
     };
     let te = egui::TextEdit::multiline(&mut text).id(id).frame(false).desired_rows(1)
         .margin(egui::Margin { left: 10, right: 10, top: top.round() as i8, bottom: 0 })
-        .font(regular(BODY)).text_color(TEXT).hint_text(egui::RichText::new(HINT).color(MUTED).font(regular(BODY)))
+        .font(regular(BODY)).text_color(color(ui, Role::FormText)).hint_text(egui::RichText::new(named(HINT)).color(color(ui, Role::FormTextMuted)).font(regular(BODY)))
         .layouter(&mut layouter);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Min)));
     let resp = child.add_sized(rect.size(), te);
@@ -206,14 +236,14 @@ fn draw_toast(ctx: &egui::Context) {
     if now - since > 3.0 { ctx.data_mut(|d| d.remove::<(String, f64)>(id)); return; }
     ctx.request_repaint();
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("layer")));
-    let galley = painter.layout_no_wrap(message, regular(BODY), TEXT);
+    let galley = painter.layout_no_wrap(message, regular(BODY), color(ctx, Role::FormText));
     let screen = ctx.content_rect();
     let size = vec2((galley.size().x + 52.0).max(360.0), 44.0);
     let rect = Rect::from_min_size(pos2(screen.right() - size.x - 16.0, screen.bottom() - size.y - 44.0), size);
-    painter.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 8));
-    painter.rect(rect, 8, PANEL, Stroke::new(1.0, TOAST_BORDER), StrokeKind::Inside);
-    painter.text(pos2(rect.left() + 20.0, rect.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_CIRCLE_CHECK.to_string(), lucide(14.0), crate::studio::GREEN);
-    painter.galley(pos2(rect.left() + 37.5, rect.center().y - galley.size().y / 2.0), galley, TEXT);
+    painter.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: color(ctx, Role::BuildSettingPermissionToastShadow) }.as_shape(rect, 8));
+    painter.rect(rect, 8, color(ctx, Role::FormSurface), Stroke::new(1.0, color(ctx, Role::BuildSettingPermissionToastEdge)), StrokeKind::Inside);
+    painter.text(pos2(rect.left() + 20.0, rect.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_CIRCLE_CHECK.to_string(), lucide(14.0), color(ctx, Role::Success));
+    painter.galley(pos2(rect.left() + 37.5, rect.center().y - galley.size().y / 2.0), galley, color(ctx, Role::FormText));
 }
 fn toast(ctx: &egui::Context, message: &str) {
     let now = ctx.input(|i| i.time);
@@ -238,11 +268,11 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let top = ui.cursor().min.y;
     let band = Rect::from_min_max(pos2(x, top), pos2(right, top + HEAD));
     row(ui, HEAD);
-    ui.painter().rect_filled(band, egui::CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, MENU_HIGHLIGHT);
+    ui.painter().rect_filled(band, egui::CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, color(ui, Role::FormHover));
     let cy = band.center().y + 1.5;
-    text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, "Permission", regular(NOTE), MUTED);
-    let m = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, "Permission Message", regular(NOTE), MUTED);
-    info_below(ui, pos2(m.right() + 15.0, cy), Id::new("perm-tip-message"), TIP_MESSAGE);
+    text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, &t!("build-setting-permission-permission"), regular(NOTE), color(ui, Role::FormTextMuted));
+    let m = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, &t!("build-setting-permission-permission-message"), regular(NOTE), color(ui, Role::FormTextMuted));
+    info_below(ui, pos2(m.right() + 15.0, cy), Id::new("perm-tip-message"), &named(TIP_MESSAGE));
     space(ui, PAD);
     let required = crate::setting::project_setup::permission::model::required_permissions(&app.project);
     for (key, label) in table(&app.project) {
@@ -275,7 +305,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     if form.as_ref().map(|f| f.editing) != before.as_ref().map(|f| f.editing) { clear_drafts(ui.ctx()); }
     space(ui, 16.5);
     let r = row(ui, FIELD);
-    if button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(150.0, FIELD)), LUCIDE_PLUS, "Add Permission", Id::new("perm-add")) {
+    if button(ui, Rect::from_min_size(pos2(x, r.top()), vec2(150.0, FIELD)), LUCIDE_PLUS, &t!("build-setting-permission-add-permission"), Id::new("perm-add")) {
         form = Some(Form::new());
         clear_drafts(ui.ctx());
     }
@@ -299,23 +329,23 @@ fn permission_row(app: &mut FlowApp, ui: &mut Ui, x: f32, key: &str, label: &str
     let track = Rect::from_min_size(pos2(x + SWITCH_X, cy - 8.5), vec2(30.0, 17.0));
     switch(ui, track, value);
     let font = if value { semibold(BODY) } else { regular(BODY) };
-    let l = text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, label, font, if value { TEXT } else { MUTED });
+    let l = text(ui, pos2(x + NAME_X, cy), Align2::LEFT_CENTER, &named(label), font, color(ui, if value { Role::FormText } else { Role::FormTextMuted }));
     let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), Id::new(("perm-switch", key)), Sense::click());
-    if forced { tip_below(ui, Id::new(("perm-required", key)), l, TIP_REQUIRED, 8.0, 6.0); }
+    if forced { tip_below(ui, Id::new(("perm-required", key)), l, &named(TIP_REQUIRED), 8.0, 6.0); }
     if resp.hovered() && !forced { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() && !forced { setting::perm::on(key).set(p, !value); }
     let field = Rect::from_min_size(pos2(x + MESSAGE_X, r.top() + 10.0), vec2(MESSAGE_W, field_h));
     let e = message_field(ui, field, id, &saved, if empty_error { Border::Error } else { Border::Normal });
     if e.changed { setting::perm::message(key).set(p, e.text.clone()); }
     if empty_error {
-        text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, EMPTY_MESSAGE, regular(NOTE), ERROR_TEXT);
+        text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, &named(EMPTY_MESSAGE), regular(NOTE), color(ui, Role::ErrorText));
     }
 }
 
 enum RowAction { Edit, Delete }
 
 fn custom_row(ui: &mut Ui, x: f32, right: f32, index: usize, r: &[String]) -> Option<RowAction> {
-    let fields: Vec<(&str, &str)> = [("iOS Permission Key", r[1].trim()), ("Android Permission Name", r[2].trim()), ("Permission Message", r[3].as_str())]
+    let fields: Vec<(String, &str)> = [(t!("build-setting-permission-ios-permission-key"), r[1].trim()), (t!("build-setting-permission-android-permission-name"), r[2].trim()), (t!("build-setting-permission-permission-message"), r[3].as_str())]
         .into_iter().filter(|(_, v)| !v.trim().is_empty()).collect();
     let content = (52.0 + 50.0 * (fields.len().max(1) - 1) as f32).max(64.0);
     space(ui, 8.0);
@@ -323,20 +353,20 @@ fn custom_row(ui: &mut Ui, x: f32, right: f32, index: usize, r: &[String]) -> Op
     space(ui, 6.0);
     let id = Id::new(("perm-custom-row", index));
     let hit = ui.interact(area, id, Sense::click());
-    text(ui, pos2(x + NAME_X, area.top() + 16.0), Align2::LEFT_CENTER, "Custom", semibold(BODY), TEXT);
+    text(ui, pos2(x + NAME_X, area.top() + 16.0), Align2::LEFT_CENTER, &t!("build-setting-permission-custom"), semibold(BODY), color(ui, Role::FormText));
     for (k, (name, value)) in fields.iter().enumerate() {
         let y = area.top() + 15.0 + 50.0 * k as f32;
-        text(ui, pos2(x + MESSAGE_X, y), Align2::LEFT_CENTER, name, regular(NOTE), MUTED);
+        text(ui, pos2(x + MESSAGE_X, y), Align2::LEFT_CENTER, name, regular(NOTE), color(ui, Role::FormTextMuted));
         let w = right - 60.0 - (x + MESSAGE_X);
-        let mut job = egui::text::LayoutJob::simple_singleline(value.to_string(), regular(BODY), TEXT);
+        let mut job = egui::text::LayoutJob::simple_singleline(value.to_string(), regular(BODY), color(ui, Role::FormText));
         job.wrap = egui::text::TextWrapping { max_width: w, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let galley = ui.painter().layout_job(job);
-        ui.painter().galley(pos2(x + MESSAGE_X, y + 20.0 - galley.size().y / 2.0), galley, TEXT);
+        ui.painter().galley(pos2(x + MESSAGE_X, y + 20.0 - galley.size().y / 2.0), galley, color(ui, Role::FormText));
     }
     if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     let bin = icon_button(ui, pos2(right - 38.0, area.center().y), 32.0, crate::studio::LUCIDE_TRASH, 14.0, id.with("bin"), None);
     let bin_rect = Rect::from_center_size(pos2(right - 38.0, area.center().y), vec2(32.0, 32.0));
-    tip_below(ui, id.with("bin-tip"), bin_rect, "Delete permission", 10.0, 8.0);
+    tip_below(ui, id.with("bin-tip"), bin_rect, &t!("build-setting-permission-delete-permission"), 10.0, 8.0);
     if bin { return Some(RowAction::Delete); }
     (hit.clicked() && !ui.rect_contains_pointer(bin_rect)).then_some(RowAction::Edit)
 }
@@ -346,15 +376,15 @@ fn form_field(ui: &mut Ui, x: f32, right: f32, label_text: &str, tooltip: Option
     allow: fn(char) -> bool, error: Option<&str>) -> Edit {
     let r = row(ui, 0.0);
     let cy = r.top();
-    let l = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, label_text, regular(BODY), MUTED);
-    if let Some(t) = tooltip { info_below(ui, pos2(l.right() + 10.5, cy), id.with("tip"), t); }
+    let l = text(ui, pos2(x + MESSAGE_X, cy), Align2::LEFT_CENTER, label_text, regular(BODY), color(ui, Role::FormTextMuted));
+    if let Some(tip) = tooltip { info_below(ui, pos2(l.right() + 10.5, cy), id.with("tip"), &named(tip)); }
     space(ui, 13.0);
     let r = row(ui, FIELD);
     let field = Rect::from_min_max(pos2(x + MESSAGE_X, r.top()), pos2(right - 16.0, r.bottom()));
-    let e = edit_draft(ui, field, id, value, hint, allow, Border::Normal);
+    let e = edit_draft(ui, field, id, value, &named(hint), allow, Border::Normal);
     if let Some(error) = error {
         let r = row(ui, 21.0);
-        text(ui, pos2(field.left(), r.top() + 13.0), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
+        text(ui, pos2(field.left(), r.top() + 13.0), Align2::LEFT_CENTER, &named(error), regular(NOTE), color(ui, Role::ErrorText));
     }
     e
 }
@@ -363,32 +393,32 @@ fn custom_form(app: &mut FlowApp, ui: &mut Ui, x: f32, right: f32, form: &mut Op
     let Some(f) = form.as_mut() else { return };
     space(ui, 20.0);
     let r = row(ui, 0.0);
-    let c = text(ui, pos2(x + NAME_X, r.top()), Align2::LEFT_CENTER, "Custom", semibold(BODY), TEXT);
-    info_below(ui, pos2(c.right() + 9.5, r.top()), Id::new("perm-tip-custom"), TIP_CUSTOM);
-    let e = form_field(ui, x, right, "iOS Permission Key", Some(TIP_IOS_KEY), Id::new(FORM_FIELDS[0]), &f.ios.clone(),
-        "e.g. NSCameraUsageDescription", ios_char, f.name_error);
+    let c = text(ui, pos2(x + NAME_X, r.top()), Align2::LEFT_CENTER, &t!("build-setting-permission-custom"), semibold(BODY), color(ui, Role::FormText));
+    info_below(ui, pos2(c.right() + 9.5, r.top()), Id::new("perm-tip-custom"), &named(TIP_CUSTOM));
+    let e = form_field(ui, x, right, &t!("build-setting-permission-ios-permission-key"), Some(TIP_IOS_KEY), Id::new(FORM_FIELDS[0]), &f.ios.clone(),
+        &t!("build-setting-permission-e-g-nscamerausagedescription"), ios_char, f.name_error);
     if e.changed { f.ios = e.text; f.name_error = None; }
     space(ui, 22.0);
-    let e = form_field(ui, x, right, "Android Permission Name", Some(TIP_ANDROID_NAME), Id::new(FORM_FIELDS[1]), &f.android.clone(),
+    let e = form_field(ui, x, right, &t!("build-setting-permission-android-permission-name"), Some(TIP_ANDROID_NAME), Id::new(FORM_FIELDS[1]), &f.android.clone(),
         "", android_char, f.android_error);
     if e.changed { f.android = e.text; f.name_error = None; f.android_error = None; }
     space(ui, 22.0);
-    let e = form_field(ui, x, right, "Permission Message", None, Id::new(FORM_FIELDS[2]), &f.message.clone(), HINT, any, f.message_error);
+    let e = form_field(ui, x, right, &t!("build-setting-permission-permission-message"), None, Id::new(FORM_FIELDS[2]), &f.message.clone(), HINT, any, f.message_error);
     if e.changed { f.message = e.text; f.message_error = None; }
     space(ui, 16.0);
     let r = row(ui, FIELD);
-    let primary = if f.editing.is_some() { "Save" } else { "Add" };
+    let primary = if f.editing.is_some() { t!("save") } else { t!("add") };
     let add_w = if f.editing.is_some() { 64.0 } else { 57.0 };
     let add = Rect::from_min_size(pos2(right - 16.0 - add_w, r.top()), vec2(add_w, FIELD));
     let cancel = Rect::from_min_size(pos2(add.left() - 8.0 - 76.0, r.top()), vec2(76.0, FIELD));
-    let cancelled = button_styled(ui, cancel, '\0', "Cancel", Id::new("perm-form-cancel"), false, true);
-    let added = button_styled(ui, add, '\0', primary, Id::new("perm-form-add"), true, true);
+    let cancelled = button_styled(ui, cancel, '\0', &t!("cancel"), Id::new("perm-form-cancel"), false, true);
+    let added = button_styled(ui, add, '\0', &primary, Id::new("perm-form-add"), true, true);
     space(ui, 5.0);
     if cancelled { *form = None; return; }
     if added {
         let adding = f.editing.is_none();
         if commit(app.project.scope(), f) {
-            if adding { toast(ui.ctx(), ADDED); }
+            if adding { toast(ui.ctx(), &named(ADDED)); }
             *form = None;
         }
     }

@@ -1,6 +1,8 @@
 use crate::studio::*;
 use crate::core::model::Project;
-use egui::{vec2, Color32, RichText};
+use egui::{vec2, RichText};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use std::{
     io::Write,
     path::{Path, PathBuf},
@@ -107,9 +109,9 @@ pub fn stopped_message(status: &str, log: &str) -> String {
     let tail: Vec<&str> = log.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("note: run with")).collect();
     let tail = tail[tail.len().saturating_sub(4)..].join("\n");
     if tail.is_empty() {
-        format!("The Test Live window stopped ({status}).")
+        t!("build-marketplace-live-window-stopped", status = status)
     } else {
-        format!("The Test Live window stopped ({status}):\n{tail}")
+        format!("{}\n{tail}", t!("build-marketplace-live-window-stopped-with-log", status = status))
     }
 }
 
@@ -126,15 +128,9 @@ pub enum Step {
     Ready,
 }
 
-const STEPS: [(Step, &str); 7] = [
-    (Step::Import, "Import the template"),
-    (Step::Prepare, "Prepare the Flutter project"),
-    (Step::Export, "Export the Flutter code"),
-    (Step::Packages, "Get packages"),
-    (Step::Compile, "Compile the web app"),
-    (Step::Backend, "Start the local backend"),
-    (Step::Serve, "Open it in the browser"),
-];
+const STEPS: [Step; 7] = [Step::Import, Step::Prepare, Step::Export, Step::Packages, Step::Compile, Step::Backend, Step::Serve];
+
+const SDK_HINT: &str = "/path/to/flutter";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FailureKind {
@@ -205,7 +201,7 @@ impl TestLive {
                 crate::marketplace::template_page::import(&root, &id)
             })
             .ok();
-        let failure = import.is_none().then(|| Failure { kind: FailureKind::Import, title: "Import failed".into(), detail: "The import couldn't start.".into() });
+        let failure = import.is_none().then(|| Failure { kind: FailureKind::Import, title: t!("build-marketplace-live-import-failed"), detail: t!("build-marketplace-live-the-import-couldnt-start") });
         Self {
             id: request.id.clone(),
             name,
@@ -263,7 +259,7 @@ impl TestLive {
             .into_iter()
             .next()
             .map(|sdk| sdk.path)
-            .ok_or_else(|| "Test Live compiles the template with Flutter, and no Flutter SDK was found on this computer.".into())
+            .ok_or_else(|| t!("build-marketplace-live-no-flutter-sdk"))
     }
 
     fn start_build(&mut self, project: &Project, ctx: &egui::Context) {
@@ -279,7 +275,7 @@ impl TestLive {
         self.job.lock().unwrap().step = Some(Step::Prepare);
         let sdk = match self.sdk() {
             Ok(sdk) => sdk,
-            Err(error) => return self.fail(FailureKind::Sdk, "Flutter SDK not found", error),
+            Err(error) => return self.fail(FailureKind::Sdk, &t!("build-marketplace-live-flutter-sdk-not-found"), error),
         };
         self.cancel = Arc::new(AtomicBool::new(false));
         self.job.lock().unwrap().result = None;
@@ -326,7 +322,7 @@ impl TestLive {
         if live.import.as_ref().is_some_and(|job| job.is_finished()) {
             let result = live.import.take().unwrap().join().unwrap_or_else(|_| Err("The template importer stopped.".into()));
             match result {
-                Err(error) => live.fail(FailureKind::Import, "Import failed", error),
+                Err(error) => live.fail(FailureKind::Import, &t!("build-marketplace-live-import-failed"), error),
                 Ok((project, report)) => {
                     let summary = format!(
                         "{} pages, {} components, {} actions ({} skipped)",
@@ -371,7 +367,7 @@ impl TestLive {
         match result {
             None => {}
             Some(Err(error)) => {
-                let title = if error.contains("cancelled") { "Build stopped" } else { "Build failed" };
+                let title = if error.contains("cancelled") { t!("build-marketplace-live-build-stopped") } else { t!("build-marketplace-live-build-failed") };
                 let lines = live.lines();
                 let from = lines.iter().rposition(|l| l.starts_with(SDK_LINE)).unwrap_or(0);
                 let (errors, total) = compiler_errors(&lines[from..]);
@@ -381,7 +377,7 @@ impl TestLive {
                     let more = if total > errors.len() { format!("\n… {total} errors in all (build log).") } else { String::new() };
                     format!("{error}\n\n{}{more}", errors.join("\n"))
                 };
-                live.fail(FailureKind::Build, title, detail);
+                live.fail(FailureKind::Build, &title, detail);
             }
             Some(Ok((web, cached))) => {
                 live.job.lock().unwrap().step = Some(Step::Serve);
@@ -395,7 +391,7 @@ impl TestLive {
                     }
                 }
                 match crate::run::dart_preview::PreviewServer::start(&web) {
-                    Err(error) => live.fail(FailureKind::Build, "The app couldn't be served", error.to_string()),
+                    Err(error) => live.fail(FailureKind::Build, &t!("build-marketplace-live-the-app-couldnt-be-served"), error.to_string()),
                     Ok(server) => {
                         live.cached = cached;
                         live.url = Some(server.url.clone());
@@ -680,220 +676,65 @@ fn prune(current: &Path) {
     }
 }
 
-fn step_label(step: Step) -> &'static str {
-    if step == Step::Backend {
-        return "Starting the local backend";
-    }
+fn step_label(step: Step) -> String {
     match step {
-        Step::Waiting => "Waiting for another Test Live window",
-        s => STEPS.iter().find(|(x, _)| *x == s).map(|(_, l)| *l).unwrap_or("Running"),
+        Step::Backend => t!("build-marketplace-live-starting-the-local-backend"),
+        Step::Waiting => t!("build-marketplace-live-waiting-for-another-window"),
+        Step::Ready => t!("build-marketplace-live-running"),
+        s => step_name(s),
+    }
+}
+
+fn step_name(step: Step) -> String {
+    match step {
+        Step::Import => t!("build-marketplace-live-import-the-template"),
+        Step::Prepare => t!("build-marketplace-live-prepare-the-flutter-project"),
+        Step::Export => t!("build-marketplace-live-export-the-flutter-code"),
+        Step::Packages => t!("build-marketplace-live-get-packages"),
+        Step::Compile => t!("build-marketplace-live-compile-the-web-app"),
+        Step::Backend => t!("build-marketplace-live-start-the-local-backend"),
+        Step::Serve => t!("build-marketplace-live-open-it-in-the-browser"),
+        Step::Waiting | Step::Ready => t!("build-marketplace-live-running"),
     }
 }
 
 fn duration(d: Duration) -> String {
     let s = d.as_secs();
-    if s < 60 { format!("{s} s") } else { format!("{} min {:02} s", s / 60, s % 60) }
+    if s < 60 { t!("build-marketplace-live-seconds", seconds = s.to_string()) } else { t!("build-marketplace-live-minutes-seconds", minutes = (s / 60).to_string(), seconds = format!("{:02}", s % 60)) }
 }
 
 pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
     TestLive::tick(app, ctx);
-    let Some(live) = app.test_live.as_ref() else { return };
-    let step = live.step();
-    let status = match (&live.failure, step) {
-        (Some(f), _) => (f.title.clone(), RED),
-        (None, Some(Step::Ready)) => ("Running".to_string(), GREEN),
-        (None, Some(s)) => (format!("{}…", step_label(s)), YELLOW),
-        (None, None) => ("Stopped".to_string(), MUTED),
-    };
-    let mut rebuild = false;
-    let mut close = false;
-    egui::TopBottomPanel::top("test-live-bar")
-        .exact_height(56.0)
-        .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 0)))
-        .show(ctx, |ui| {
-            ui.horizontal_centered(|ui| {
-                let (mark, _) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
-                crate::brand::paint_mark(ui.painter(), mark, TEXT, ACCENT);
-                ui.add_space(6.0);
-                ui.label(RichText::new("Test Live").size(16.0).strong().color(TEXT));
-                ui.label(RichText::new("·").size(16.0).color(MUTED));
-                ui.label(RichText::new(&live.name).size(16.0).color(TEXT));
-                ui.add_space(10.0);
-                let font = egui::FontId::proportional(12.0);
-                let width = ui.painter().layout_no_wrap(status.0.clone(), font.clone(), status.1).size().x + 22.0;
-                let (pill, _) = ui.allocate_exact_size(vec2(width, 22.0), egui::Sense::hover());
-                ui.painter().rect_filled(pill, 11, status.1.gamma_multiply(0.16));
-                ui.painter().text(pill.center(), egui::Align2::CENTER_CENTER, &status.0, font, status.1);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    close = ui.add(egui::Button::new("Close").min_size(vec2(72.0, 30.0)).corner_radius(7))
-                        .on_hover_text("Stops the app and removes the temporary project.").clicked();
-                    let can_rebuild = live.imported.is_some() && !live.building();
-                    rebuild = ui.add_enabled(can_rebuild, egui::Button::new("Rebuild").min_size(vec2(84.0, 30.0)).corner_radius(7))
-                        .on_hover_text("Compiles the template again (the cached build is used when nothing changed).").clicked();
-                    if let Some(url) = &live.url {
-                        if ui.add(egui::Button::new(RichText::new("Open in browser").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(132.0, 30.0)).corner_radius(7))
-                            .on_hover_text(url).clicked() {
-                            live.open_browser();
-                        }
-                    }
-                });
-            });
-        });
-    let mut sdk_choice: Option<PathBuf> = None;
-    let mut install_backend = false;
-    let mut sdk_field = live.sdk_field.clone();
-    let mut show_log = live.show_log;
-    egui::SidePanel::right("test-live-build")
-        .exact_width(440.0)
-        .resizable(false)
-        .frame(egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).inner_margin(egui::Margin::same(18)))
-        .show(ctx, |ui| {
-            ui.label(RichText::new("Compiled app").size(15.0).strong().color(TEXT));
-            ui.label(RichText::new("The template's Flutter code, compiled for the web and served on this computer.").size(12.0).color(MUTED));
-            ui.add_space(12.0);
-            for (s, label) in STEPS {
-                let current = step == Some(s) || (s == Step::Prepare && step == Some(Step::Waiting));
-                let done = step.is_some_and(|c| c > s) && !current || (s == Step::Import && live.imported.is_some());
-                let failed = live.failure.is_some() && current;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    let (icon, _) = ui.allocate_exact_size(vec2(16.0, 18.0), egui::Sense::hover());
-                    if failed {
-                        let (c, r, stroke) = (icon.center(), 4.0, egui::Stroke::new(1.6, RED));
-                        ui.painter().line_segment([c - vec2(r, r), c + vec2(r, r)], stroke);
-                        ui.painter().line_segment([c + vec2(-r, r), c + vec2(r, -r)], stroke);
-                    } else if done {
-                        ui.painter().text(icon.center(), egui::Align2::CENTER_CENTER, "✓", egui::FontId::proportional(14.0), GREEN);
-                    } else if current && live.failure.is_none() {
-                        egui::Spinner::new().size(13.0).color(ACCENT).paint_at(ui, icon.shrink(1.5));
-                    } else {
-                        ui.painter().circle_stroke(icon.center(), 5.0, egui::Stroke::new(1.0, MUTED));
-                    }
-                    let label = if current && step == Some(Step::Waiting) { step_label(Step::Waiting) } else { label };
-                    ui.label(RichText::new(label).size(13.0).color(if done || current { TEXT } else { MUTED }));
-                });
-            }
-            ui.add_space(8.0);
-            let elapsed = live.elapsed.unwrap_or_else(|| live.began.elapsed());
-            if let Some(url) = &live.url {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Running at").size(12.5).color(MUTED));
-                    if ui.link(RichText::new(url).size(12.5)).clicked() {
-                        live.open_browser();
-                    }
-                });
-                ui.label(RichText::new(if live.cached { "Started from the cached build.".to_string() } else { format!("Compiled in {}.", duration(elapsed)) }).size(12.0).color(MUTED));
-                ui.label(RichText::new("Closing this window stops the app.").size(12.0).color(MUTED));
-            } else if live.failure.is_none() {
-                ui.label(RichText::new(format!("{} elapsed. A first build takes a few minutes; the next ones start from the cache.", duration(elapsed))).size(12.0).color(MUTED));
-            }
-            if let Some(summary) = &live.imported {
-                ui.label(RichText::new(format!("Imported: {summary}")).size(12.0).color(MUTED));
-            }
-            if live.backend.is_some() || live.backend_starting.is_some() {
-                ui.add_space(10.0);
-                let (fill, stroke) = match &live.backend { Some(b) if b.problem.is_some() => (Color32::from_rgb(38, 32, 20), YELLOW.gamma_multiply(0.4)), _ => (Color32::from_rgb(22, 30, 38), BORDER) };
-                egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0, stroke)).corner_radius(8).inner_margin(12).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(RichText::new("Local backend").strong().color(TEXT));
-                    match &live.backend {
-                        None => { ui.label(RichText::new("Starting the template's backend on this computer (no account needed)…").size(12.0).color(MUTED)); }
-                        Some(b) => {
-                            for line in &b.summary {
-                                ui.add(egui::Label::new(RichText::new(line).size(12.0).color(TEXT)).wrap().selectable(true));
-                            }
-                            if let Some(problem) = &b.problem {
-                                ui.add_space(4.0);
-                                ui.add(egui::Label::new(RichText::new(problem).size(12.0).color(YELLOW)).wrap().selectable(true));
-                                if b.needs_tools && ui.button("Install the local backend tools").on_hover_text("Downloads Node.js, Java and the Firebase CLI into FullApp's folder (no administrator rights), then starts the backend.").clicked() {
-                                    install_backend = true;
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-            if let Some(failure) = &live.failure {
-                ui.add_space(10.0);
-                egui::Frame::new().fill(Color32::from_rgb(35, 24, 25)).stroke(egui::Stroke::new(1.0, RED.gamma_multiply(0.35))).corner_radius(8).inner_margin(12).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(RichText::new(&failure.title).strong().color(RED));
-                    ui.add_space(4.0);
-                    egui::ScrollArea::vertical().id_salt("test-live-error").max_height(150.0).show(ui, |ui| {
-                        ui.add(egui::Label::new(RichText::new(&failure.detail).size(12.0).color(TEXT)).wrap().selectable(true));
-                    });
-                    match failure.kind {
-                        FailureKind::Sdk => {
-                            ui.add_space(6.0);
-                            ui.label(RichText::new("Install Flutter (flutter.dev), or set up Flutter in Local Run, or give the folder where it is installed:").size(12.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut sdk_field).hint_text("/path/to/flutter").desired_width(f32::INFINITY));
-                            ui.horizontal(|ui| {
-                                if ui.button("Choose…").clicked() {
-                                    if let Some(folder) = crate::studio::file_dialog::FileDialog::new().pick_folder() {
-                                        sdk_field = folder.display().to_string();
-                                    }
-                                }
-                                if ui.add_enabled(!sdk_field.trim().is_empty(), egui::Button::new("Use this SDK")).clicked() {
-                                    sdk_choice = Some(PathBuf::from(sdk_field.trim()));
-                                }
-                            });
-                        }
-                        FailureKind::Build => {
-                            ui.add_space(6.0);
-                            ui.label(RichText::new("The template's converted code doesn't compile yet: the build log below shows the first errors.").size(12.0).color(MUTED));
-                        }
-                        FailureKind::Import => {}
-                    }
-                });
-                if failure.kind != FailureKind::Import {
-                    ui.add_space(6.0);
-                    rebuild |= ui.add_enabled(live.imported.is_some(), egui::Button::new("Retry")).clicked();
-                }
-            }
-            ui.add_space(12.0);
-            let lines = live.lines();
-            ui.horizontal(|ui| {
-                let (arrow, _) = ui.allocate_exact_size(vec2(10.0, 16.0), egui::Sense::hover());
-                let c = arrow.center();
-                let points = if show_log {
-                    vec![c + vec2(-4.0, -2.0), c + vec2(4.0, -2.0), c + vec2(0.0, 3.0)]
-                } else {
-                    vec![c + vec2(-2.0, -4.0), c + vec2(3.0, 0.0), c + vec2(-2.0, 4.0)]
-                };
-                ui.painter().add(egui::Shape::convex_polygon(points, TEXT, egui::Stroke::NONE));
-                if ui.add(egui::Label::new(RichText::new(format!("Build log ({} lines)", lines.len())).size(13.0).strong().color(TEXT)).sense(egui::Sense::click())).clicked() {
-                    show_log = !show_log;
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Copy").on_hover_text("Copies the whole log").clicked() {
-                        ui.ctx().copy_text(lines.join("\n"));
-                    }
-                });
-            });
-            if show_log {
-                egui::Frame::new().fill(BG).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(6).inner_margin(8).show(ui, |ui| {
-                    egui::ScrollArea::both().id_salt("test-live-log").stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
-                        let text = lines.iter().rev().take(600).rev().cloned().collect::<Vec<_>>().join("\n");
-                        ui.add(egui::Label::new(RichText::new(text).monospace().size(11.0).color(MUTED)).extend().selectable(true));
-                    });
-                });
-            }
-        });
-    egui::CentralPanel::default().frame(egui::Frame::new().fill(Color32::from_rgb(0x10, 0x11, 0x14))).show(ctx, |ui| {
+    if app.test_live.is_none() { return; }
+    let light = app.dashboard.light;
+    let (mut rebuild, mut close, mut sdk_choice, mut install_backend) = (false, false, None, false);
+    let (mut sdk_field, mut show_log) = app.test_live.as_ref().map(|live| (live.sdk_field.clone(), live.show_log)).unwrap_or_default();
+    crate::setting::look::zone_ctx(ctx, light, || {
+        let Some(live) = app.test_live.as_ref() else { return };
+        chrome(ctx, live, &mut rebuild, &mut close, &mut sdk_choice, &mut install_backend, &mut sdk_field, &mut show_log);
+    });
+    let canvas = color(ctx, Role::BuildMarketplaceLiveCanvas);
+    egui::CentralPanel::default().frame(egui::Frame::new().fill(canvas)).show(ctx, |ui| {
         let full = ui.max_rect();
         if app.preview.running.is_some() {
             ui.scope_builder(egui::UiBuilder::new().max_rect(full.shrink2(vec2(0.0, 0.0)).with_min_y(full.top() + 30.0)), |ui| crate::editor::canvas::preview_body(&mut app.canvas, &mut app.preview, &mut app.dart_preview, &mut app.editor, ui));
             crate::editor::canvas::preview_quick_toggles(&mut app.canvas, ui, full);
-            ui.painter().text(egui::pos2(full.center().x, full.top() + 16.0), egui::Align2::CENTER_CENTER,
-                "Built-in preview — the compiled app opens in your browser", egui::FontId::proportional(12.0), MUTED);
+            crate::setting::look::zone(ui, light, |ui| {
+                let muted = color(ui, Role::TextMuted);
+                ui.painter().text(egui::pos2(full.center().x, full.top() + 16.0), egui::Align2::CENTER_CENTER,
+                    t!("build-marketplace-live-built-in-preview"), egui::FontId::proportional(12.0), muted);
+            });
         } else if let Some(live) = app.test_live.as_ref() {
-            let center = full.center();
-            if live.failure.is_some() {
-                ui.painter().text(center, egui::Align2::CENTER_CENTER, "The template couldn't be opened.", egui::FontId::proportional(15.0), MUTED);
-            } else {
-                egui::Spinner::new().size(28.0).color(ACCENT).paint_at(ui, egui::Rect::from_center_size(center - vec2(0.0, 30.0), vec2(28.0, 28.0)));
-                ui.painter().text(center + vec2(0.0, 10.0), egui::Align2::CENTER_CENTER, format!("Importing {}…", live.name), egui::FontId::proportional(15.0), TEXT);
-            }
+            crate::setting::look::zone(ui, light, |ui| {
+                let center = full.center();
+                let (ink, muted, accent) = (color(ui, Role::Text), color(ui, Role::TextMuted), color(ui, Role::Accent));
+                if live.failure.is_some() {
+                    ui.painter().text(center, egui::Align2::CENTER_CENTER, t!("build-marketplace-live-the-template-couldnt-be-opened"), egui::FontId::proportional(15.0), muted);
+                } else {
+                    egui::Spinner::new().size(28.0).color(accent).paint_at(ui, egui::Rect::from_center_size(center - vec2(0.0, 30.0), vec2(28.0, 28.0)));
+                    ui.painter().text(center + vec2(0.0, 10.0), egui::Align2::CENTER_CENTER, t!("build-marketplace-live-importing", name = live.name.as_str()), egui::FontId::proportional(15.0), ink);
+                }
+            });
         }
     });
     let project = app.project.clone();
@@ -909,7 +750,7 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
                 live.sdk_override = Some(sdk);
                 rebuild = true;
             } else {
-                live.fail(FailureKind::Sdk, "Flutter SDK not found", format!("{} isn't a Flutter SDK folder (it has no bin/flutter).", sdk.display()));
+                live.fail(FailureKind::Sdk, &t!("build-marketplace-live-flutter-sdk-not-found"), t!("build-marketplace-live-not-a-flutter-sdk-folder", folder = sdk.display().to_string()));
             }
         }
         if rebuild && live.imported.is_some() {
@@ -922,6 +763,187 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
     if close {
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn chrome(ctx: &egui::Context, live: &TestLive, rebuild: &mut bool, close: &mut bool, sdk_choice: &mut Option<PathBuf>, install_backend: &mut bool, sdk_field: &mut String, show_log: &mut bool) {
+    let [ink, muted, accent, bg, panel, border, red, green, yellow] = fullapp_theme::colors(ctx, [Role::Text, Role::TextMuted, Role::Accent, Role::BgWindow, Role::SurfacePanel, Role::Line, Role::BuildMarketplaceLiveRed, Role::Success, Role::BuildMarketplaceLiveYellow]);
+    let step = live.step();
+    let status = match (&live.failure, step) {
+        (Some(f), _) => (f.title.clone(), red),
+        (None, Some(Step::Ready)) => (t!("build-marketplace-live-running"), green),
+        (None, Some(s)) => (format!("{}…", step_label(s)), yellow),
+        (None, None) => (t!("build-marketplace-live-stopped"), muted),
+    };
+    egui::TopBottomPanel::top("test-live-bar")
+        .exact_height(56.0)
+        .frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin::symmetric(16, 0)))
+        .show(ctx, |ui| {
+            ui.horizontal_centered(|ui| {
+                let (mark, _) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
+                crate::brand::paint_mark(ui.painter(), mark, ink, accent);
+                ui.add_space(6.0);
+                ui.label(RichText::new(t!("build-marketplace-live-test-live")).size(16.0).strong().color(ink));
+                ui.label(RichText::new("·").size(16.0).color(muted));
+                ui.label(RichText::new(&live.name).size(16.0).color(ink));
+                ui.add_space(10.0);
+                let font = egui::FontId::proportional(12.0);
+                let width = ui.painter().layout_no_wrap(status.0.clone(), font.clone(), status.1).size().x + 22.0;
+                let (pill, _) = ui.allocate_exact_size(vec2(width, 22.0), egui::Sense::hover());
+                ui.painter().rect_filled(pill, 11, status.1.gamma_multiply(0.16));
+                ui.painter().text(pill.center(), egui::Align2::CENTER_CENTER, &status.0, font, status.1);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    *close = ui.add(egui::Button::new(t!("close")).min_size(vec2(72.0, 30.0)).corner_radius(7))
+                        .on_hover_text(t!("build-marketplace-live-stops-the-app")).clicked();
+                    let can_rebuild = live.imported.is_some() && !live.building();
+                    *rebuild = ui.add_enabled(can_rebuild, egui::Button::new(t!("build-marketplace-live-rebuild")).min_size(vec2(84.0, 30.0)).corner_radius(7))
+                        .on_hover_text(t!("build-marketplace-live-compiles-the-template-again")).clicked();
+                    if let Some(url) = &live.url {
+                        let on_accent = color(ui, Role::AccentText);
+                        if ui.add(egui::Button::new(RichText::new(t!("build-marketplace-live-open-in-browser")).color(on_accent)).fill(accent).min_size(vec2(132.0, 30.0)).corner_radius(7))
+                            .on_hover_text(url).clicked() {
+                            live.open_browser();
+                        }
+                    }
+                });
+            });
+        });
+    egui::SidePanel::right("test-live-build")
+        .exact_width(440.0)
+        .resizable(false)
+        .frame(egui::Frame::new().fill(panel).stroke(egui::Stroke::new(1.0, border)).inner_margin(egui::Margin::same(18)))
+        .show(ctx, |ui| {
+            ui.label(RichText::new(t!("build-marketplace-live-compiled-app")).size(15.0).strong().color(ink));
+            ui.label(RichText::new(t!("build-marketplace-live-the-templates-flutter-code")).size(12.0).color(muted));
+            ui.add_space(12.0);
+            for s in STEPS {
+                let current = step == Some(s) || (s == Step::Prepare && step == Some(Step::Waiting));
+                let done = step.is_some_and(|c| c > s) && !current || (s == Step::Import && live.imported.is_some());
+                let failed = live.failure.is_some() && current;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    let (icon, _) = ui.allocate_exact_size(vec2(16.0, 18.0), egui::Sense::hover());
+                    if failed {
+                        let (c, r, stroke) = (icon.center(), 4.0, egui::Stroke::new(1.6, red));
+                        ui.painter().line_segment([c - vec2(r, r), c + vec2(r, r)], stroke);
+                        ui.painter().line_segment([c + vec2(-r, r), c + vec2(r, -r)], stroke);
+                    } else if done {
+                        ui.painter().text(icon.center(), egui::Align2::CENTER_CENTER, "✓", egui::FontId::proportional(14.0), green);
+                    } else if current && live.failure.is_none() {
+                        egui::Spinner::new().size(13.0).color(accent).paint_at(ui, icon.shrink(1.5));
+                    } else {
+                        ui.painter().circle_stroke(icon.center(), 5.0, egui::Stroke::new(1.0, muted));
+                    }
+                    let label = if current && step == Some(Step::Waiting) { step_label(Step::Waiting) } else { step_name(s) };
+                    ui.label(RichText::new(label).size(13.0).color(if done || current { ink } else { muted }));
+                });
+            }
+            ui.add_space(8.0);
+            let elapsed = live.elapsed.unwrap_or_else(|| live.began.elapsed());
+            if let Some(url) = &live.url {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(t!("build-marketplace-live-running-at")).size(12.5).color(muted));
+                    if ui.link(RichText::new(url).size(12.5)).clicked() {
+                        live.open_browser();
+                    }
+                });
+                ui.label(RichText::new(if live.cached { t!("build-marketplace-live-started-from-the-cached-build") } else { t!("build-marketplace-live-compiled-in", duration = duration(elapsed)) }).size(12.0).color(muted));
+                ui.label(RichText::new(t!("build-marketplace-live-closing-this-window")).size(12.0).color(muted));
+            } else if live.failure.is_none() {
+                ui.label(RichText::new(t!("build-marketplace-live-elapsed", duration = duration(elapsed))).size(12.0).color(muted));
+            }
+            if let Some(summary) = &live.imported {
+                ui.label(RichText::new(t!("build-marketplace-live-imported", summary = summary.as_str())).size(12.0).color(muted));
+            }
+            if live.backend.is_some() || live.backend_starting.is_some() {
+                ui.add_space(10.0);
+                let (fill, stroke) = match &live.backend { Some(b) if b.problem.is_some() => (color(ui, Role::BuildMarketplaceLiveWarningFill), yellow.gamma_multiply(0.4)), _ => (color(ui, Role::BuildMarketplaceLiveBackendFill), border) };
+                egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0, stroke)).corner_radius(8).inner_margin(12).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(t!("build-marketplace-live-local-backend")).strong().color(ink));
+                    match &live.backend {
+                        None => { ui.label(RichText::new(t!("build-marketplace-live-starting-the-templates-backend")).size(12.0).color(muted)); }
+                        Some(b) => {
+                            for line in &b.summary {
+                                ui.add(egui::Label::new(RichText::new(line).size(12.0).color(ink)).wrap().selectable(true));
+                            }
+                            if let Some(problem) = &b.problem {
+                                ui.add_space(4.0);
+                                ui.add(egui::Label::new(RichText::new(problem).size(12.0).color(yellow)).wrap().selectable(true));
+                                if b.needs_tools && ui.button(t!("build-marketplace-live-install-the-local-backend-tools")).on_hover_text(t!("build-marketplace-live-downloads-nodejs-java")).clicked() {
+                                    *install_backend = true;
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            if let Some(failure) = &live.failure {
+                ui.add_space(10.0);
+                egui::Frame::new().fill(color(ui, Role::BuildMarketplaceLiveFailureFill)).stroke(egui::Stroke::new(1.0, red.gamma_multiply(0.35))).corner_radius(8).inner_margin(12).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(&failure.title).strong().color(red));
+                    ui.add_space(4.0);
+                    egui::ScrollArea::vertical().id_salt("test-live-error").max_height(150.0).show(ui, |ui| {
+                        ui.add(egui::Label::new(RichText::new(&failure.detail).size(12.0).color(ink)).wrap().selectable(true));
+                    });
+                    match failure.kind {
+                        FailureKind::Sdk => {
+                            ui.add_space(6.0);
+                            ui.label(RichText::new(t!("build-marketplace-live-install-flutter")).size(12.0).color(muted));
+                            ui.add(egui::TextEdit::singleline(sdk_field).hint_text(SDK_HINT).desired_width(f32::INFINITY));
+                            ui.horizontal(|ui| {
+                                if ui.button(t!("build-marketplace-live-choose")).clicked() {
+                                    if let Some(folder) = crate::studio::file_dialog::FileDialog::new().pick_folder() {
+                                        *sdk_field = folder.display().to_string();
+                                    }
+                                }
+                                if ui.add_enabled(!sdk_field.trim().is_empty(), egui::Button::new(t!("build-marketplace-live-use-this-sdk"))).clicked() {
+                                    *sdk_choice = Some(PathBuf::from(sdk_field.trim()));
+                                }
+                            });
+                        }
+                        FailureKind::Build => {
+                            ui.add_space(6.0);
+                            ui.label(RichText::new(t!("build-marketplace-live-converted-code-doesnt-compile")).size(12.0).color(muted));
+                        }
+                        FailureKind::Import => {}
+                    }
+                });
+                if failure.kind != FailureKind::Import {
+                    ui.add_space(6.0);
+                    *rebuild |= ui.add_enabled(live.imported.is_some(), egui::Button::new(t!("retry"))).clicked();
+                }
+            }
+            ui.add_space(12.0);
+            let lines = live.lines();
+            ui.horizontal(|ui| {
+                let (arrow, _) = ui.allocate_exact_size(vec2(10.0, 16.0), egui::Sense::hover());
+                let c = arrow.center();
+                let points = if *show_log {
+                    vec![c + vec2(-4.0, -2.0), c + vec2(4.0, -2.0), c + vec2(0.0, 3.0)]
+                } else {
+                    vec![c + vec2(-2.0, -4.0), c + vec2(3.0, 0.0), c + vec2(-2.0, 4.0)]
+                };
+                ui.painter().add(egui::Shape::convex_polygon(points, ink, egui::Stroke::NONE));
+                if ui.add(egui::Label::new(RichText::new(t!("build-marketplace-live-build-log", count = lines.len())).size(13.0).strong().color(ink)).sense(egui::Sense::click())).clicked() {
+                    *show_log = !*show_log;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button(t!("copy")).on_hover_text(t!("build-marketplace-live-copies-the-whole-log")).clicked() {
+                        ui.ctx().copy_text(lines.join("\n"));
+                    }
+                });
+            });
+            if *show_log {
+                egui::Frame::new().fill(bg).stroke(egui::Stroke::new(1.0, border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
+                    egui::ScrollArea::both().id_salt("test-live-log").stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
+                        let text = lines.iter().rev().take(600).rev().cloned().collect::<Vec<_>>().join("\n");
+                        ui.add(egui::Label::new(RichText::new(text).monospace().size(11.0).color(muted)).extend().selectable(true));
+                    });
+                });
+            }
+        });
 }
 
 #[cfg(test)]

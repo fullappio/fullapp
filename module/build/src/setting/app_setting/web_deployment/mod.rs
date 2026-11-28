@@ -1,8 +1,21 @@
 pub use fullapp_build_core::setting::app_setting::web_deployment::*;
 use crate::studio::FlowApp;
-use fullapp_ui::control::{self as kit, regular, bold, icon, lucide, row, space, text, Border, Edit, BODY, ERROR_TEXT, FIELD_BORDER, MUTED, NOTE, TEXT, TIP, WIDE};
+use fullapp_ui::control::{self as kit, regular, bold, icon, lucide, row, space, text, Border, Edit, BODY, NOTE, TIP, WIDE};
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+
+const TEXT: Role = Role::FormText;
+const MUTED: Role = Role::FormTextMuted;
+const FIELD_BORDER: Role = Role::FormFieldEdge;
+const INFO_FILL_ROLE: Role = Role::BuildSettingWebInfoFill;
+const INFO_EDGE_ROLE: Role = Role::BuildSettingWebInfoEdge;
+const LINK_ROLE: Role = Role::BuildSettingWebLink;
+const PILL_FILL_ROLE: Role = Role::BuildSettingWebPillFill;
+const PILL_EDGE_ROLE: Role = Role::BuildSettingWebPillEdge;
+const PILL_TEXT_ROLE: Role = Role::BuildSettingWebPillText;
+const RULE_ROLE: Role = Role::BuildSettingWebRule;
 mod picker;
 
 pub use export::{export_files, index_html, page_title, EXPORTED};
@@ -17,8 +30,32 @@ pub fn dns_records(p: &crate::core::model::Project, domain: &str) -> Vec<(String
     v
 }
 
+fn choice(s: &str) -> String {
+    match s {
+        "Any" => t!("build-setting-web-orientation-any"),
+        "Natural" => t!("build-setting-web-orientation-natural"),
+        "Portrait" => t!("build-setting-web-orientation-portrait"),
+        "Portrait Primary" => t!("build-setting-web-orientation-portrait-primary"),
+        "Portrait Secondary" => t!("build-setting-web-orientation-portrait-secondary"),
+        "Landscape" => t!("build-setting-web-orientation-landscape"),
+        "Landscape Primary" => t!("build-setting-web-orientation-landscape-primary"),
+        "Landscape Secondary" => t!("build-setting-web-orientation-landscape-secondary"),
+        "Path (default)" => t!("build-setting-web-url-path"),
+        "Hash" => t!("build-setting-web-url-hash"),
+        "Don't update URL" => t!("build-setting-web-url-none"),
+        "None" => t!("build-setting-web-cors-none"),
+        "Deploy with Firebase" => t!("build-setting-web-cors-firebase"),
+        "Custom Proxy URL" => t!("build-setting-web-custom-proxy-url"),
+        other => other.to_string(),
+    }
+}
+
+fn choices(list: &[&str]) -> Vec<String> { list.iter().map(|s| choice(s)).collect() }
+
+fn refs(list: &[String]) -> Vec<&str> { list.iter().map(String::as_str).collect() }
+
 fn wrap(ui: &Ui, s: &str, font: &FontId, width: f32) -> Vec<String> {
-    let w = |t: &str| ui.painter().layout_no_wrap(t.replace(['⟦', '⟧'], ""), font.clone(), TEXT).size().x;
+    let w = |t: &str| ui.painter().layout_no_wrap(t.replace(['⟦', '⟧'], ""), font.clone(), color(ui, TEXT)).size().x;
     let mut lines = vec![];
     for para in s.split('\n') {
         let mut line = String::new();
@@ -37,18 +74,18 @@ pub(crate) fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str, place: Place) -
         let font = regular(TIP);
         let lines = wrap(ui, tip_text, &font, 283.0);
         let mut job = egui::text::LayoutJob::default();
-        let format = |color: Color32| egui::TextFormat { font_id: font.clone(), color, line_height: Some(16.0), ..Default::default() };
+        let format = |c: Color32| egui::TextFormat { font_id: font.clone(), color: c, line_height: Some(16.0), ..Default::default() };
         for (i, line) in lines.iter().enumerate() {
-            if i > 0 { job.append("\n", 0.0, format(TEXT)); }
+            if i > 0 { job.append("\n", 0.0, format(color(ui, TEXT))); }
             let mut rest = line.as_str();
             while let Some(start) = rest.find('⟦') {
-                job.append(&rest[..start], 0.0, format(TEXT));
+                job.append(&rest[..start], 0.0, format(color(ui, TEXT)));
                 let after = &rest[start + '⟦'.len_utf8()..];
                 let end = after.find('⟧').unwrap_or(after.len());
-                job.append(&after[..end], 0.0, format(LINK));
+                job.append(&after[..end], 0.0, format(color(ui, LINK_ROLE)));
                 rest = after.get(end + '⟧'.len_utf8()..).unwrap_or("");
             }
-            job.append(rest, 0.0, format(TEXT));
+            job.append(rest, 0.0, format(color(ui, TEXT)));
         }
         job
     })
@@ -64,7 +101,7 @@ fn label(ui: &Ui, x: f32, cy: f32, s: &str, tooltip: Option<&str>) -> Rect {
 pub(crate) struct Look {
     border: Border,
     ring: bool,
-    cursor: Option<Color32>,
+    cursor: Option<Role>,
     right: f32,
     mono: bool,
     multiline: bool,
@@ -84,7 +121,7 @@ fn font(mono: bool) -> FontId { if mono { FontId::monospace(BODY) } else { regul
 
 fn rows_of(ui: &Ui, s: &str, mono: bool, width: f32) -> usize {
     if s.is_empty() { return 1; }
-    let mut job = egui::text::LayoutJob::simple(s.to_string(), font(mono), TEXT, width);
+    let mut job = egui::text::LayoutJob::simple(s.to_string(), font(mono), color(ui, TEXT), width);
     for section in &mut job.sections { section.format.line_height = Some(LINE); }
     ui.fonts_mut(|f| f.layout_job(job)).rows.len().max(1)
 }
@@ -98,21 +135,21 @@ pub(crate) fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, al
     let top = if rows > 1 { 4 } else { ((FIELD - LINE) / 2.0) as i8 };
     let mono = look.mono;
     let mut layouter = move |ui: &Ui, buf: &dyn egui::TextBuffer, width: f32| {
-        let mut job = egui::text::LayoutJob::simple(buf.as_str().to_string(), font(mono), TEXT, width);
+        let mut job = egui::text::LayoutJob::simple(buf.as_str().to_string(), font(mono), color(ui, TEXT), width);
         for section in &mut job.sections { section.format.line_height = Some(LINE); }
         ui.fonts_mut(|f| f.layout_job(job))
     };
-    let hint = egui::RichText::new(hint).color(MUTED).font(regular(BODY));
+    let hint = egui::RichText::new(hint).color(color(ui, MUTED)).font(regular(BODY));
     let margin = egui::Margin { left: look.left as i8, right: look.right as i8, top: if look.multiline { top } else { 0 }, bottom: 0 };
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Min)));
-    if let Some(c) = look.cursor { child.visuals_mut().text_cursor.stroke.color = c; }
+    if let Some(c) = look.cursor { child.visuals_mut().text_cursor.stroke.color = color(ui, c); }
     let resp = if look.multiline {
-        let te = egui::TextEdit::multiline(&mut value).id(id).frame(false).margin(margin).font(font(mono)).text_color(TEXT)
+        let te = egui::TextEdit::multiline(&mut value).id(id).frame(false).margin(margin).font(font(mono)).text_color(color(ui, TEXT))
             .hint_text(hint).desired_rows(1).desired_width(rect.width()).layouter(&mut layouter);
         child.add_sized(rect.size(), te)
     } else {
         let te = egui::TextEdit::singleline(&mut value).id(id).frame(false).margin(margin).vertical_align(egui::Align::Center)
-            .font(font(mono)).text_color(TEXT).hint_text(hint).return_key(None);
+            .font(font(mono)).text_color(color(ui, TEXT)).hint_text(hint).return_key(None);
         child.add_sized(rect.size(), te)
     };
     if look.select_all && resp.gained_focus() {
@@ -166,7 +203,7 @@ fn switch_setting(ui: &mut Ui, p: &mut crate::core::model::Project, x: f32, cy: 
 fn icon_button(ui: &mut Ui, center: egui::Pos2, glyph: char, size: f32, id: Id, tooltip: &str, below: f32) -> bool {
     let rect = Rect::from_center_size(center, vec2(24.0, 24.0));
     let resp = ui.interact(rect, id, Sense::click());
-    ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(size), if resp.hovered() { TEXT } else { MUTED });
+    ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(size), if resp.hovered() { color(ui, TEXT) } else { color(ui, MUTED) });
     tip(ui, id.with("tip"), rect, tooltip, Place::Below(below));
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp.clicked()
@@ -188,36 +225,37 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    kit::app_header(ui, x, "Web Deployment", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)], "Deploy your app to the web.");
+    let (tutorial_label, docs_label) = (t!("build-setting-web-tutorial"), t!("build-setting-web-docs"));
+    kit::app_header(ui, x, &t!("build-setting-web-title"), &[(icon::PLAY, &tutorial_label, TUTORIAL), (icon::BOOK_OPEN, &docs_label, DOCS)], &t!("build-setting-web-subtitle"));
     if web_enabled(&app.project) {
         publish_card(app, ui, x);
         space(ui, 17.0);
     } else {
         space(ui, 17.5);
-        kit::notice(ui, x, kit::NoticeStyle::WARNING, "Enable web support before publishing.", "", Id::new("web-enable-banner"));
+        kit::notice(ui, x, kit::NoticeStyle::WARNING, &t!("build-setting-web-enable-banner"), "", Id::new("web-enable-banner"));
         space(ui, 13.0);
         let r = row(ui, FIELD);
-        if kit::button_response(ui, Rect::from_min_size(pos2(x, r.top()), vec2(175.0, FIELD)), '\0', "Open platform settings", Id::new("web-open-platforms")).clicked() {
+        if kit::button_response(ui, Rect::from_min_size(pos2(x, r.top()), vec2(175.0, FIELD)), '\0', &t!("build-setting-web-open-platforms"), Id::new("web-open-platforms")).clicked() {
             crate::setting::control::open_section(app, "Platforms");
         }
         space(ui, 24.5);
     }
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-site"), "Site", "Host your web app with FullApp and test it easily.", true, 24.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| site(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-site"), &t!("build-setting-web-site"), &t!("build-setting-web-site-help"), true, 24.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| site(app, ui, ix));
     space(ui, 15.5);
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-branding"), "Branding", "How your site looks in browser tabs, on mobile devices, and in social share links.", true, 24.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| branding(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-branding"), &t!("build-setting-web-branding"), &t!("build-setting-web-branding-help"), true, 24.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| branding(app, ui, ix));
     space(ui, 16.5);
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-options"), "Options", "", true, 22.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| options(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-options"), &t!("build-setting-web-options"), "", true, 22.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| options(app, ui, ix));
     space(ui, 16.5);
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-build"), "Build", "", true, 24.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| build(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-build"), &t!("build-setting-web-build"), "", true, 24.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| build(app, ui, ix));
     space(ui, 16.5);
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-headers"), "Custom Headers", "Code that will appear inside the <head> tag of your published website.", false, 22.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| headers(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-headers"), &t!("build-setting-web-headers"), &t!("build-setting-web-headers-help"), false, 22.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| headers(app, ui, ix));
     space(ui, 16.5);
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-domain"), "Custom Domain", "Use your own domain for your web app to build your brand and create a seamless experience.", true, 25.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| domain(app, ui, ix));
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-domain"), &t!("build-setting-web-domain"), &t!("build-setting-web-domain-help"), true, 25.0, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| domain(app, ui, ix));
     space(ui, 16.5);
-    kit::folding_card(ui, x, WIDE, Id::new("web-card-history"), "Deployment History", "", false, 23.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| {
+    kit::folding_card(ui, x, WIDE, Id::new("web-card-history"), &t!("build-setting-web-history"), "", false, 23.5, kit::FoldingCard::WEB_DEPLOYMENT, |ui, ix| {
         space(ui, 19.5);
         let r = row(ui, 17.0);
-        text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "No deployments yet.", regular(BODY), MUTED);
+        text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-no-deployments"), regular(BODY), color(ui, MUTED));
     });
     space(ui, 129.5);
 }
@@ -228,54 +266,59 @@ fn publish_card(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 18.0);
     let r = row(ui, 20.0);
     let ix = x + 24.0;
-    text(ui, pos2(ix + 1.0, r.center().y), Align2::LEFT_CENTER, "Publish", kit::semibold(kit::SECTION), TEXT);
+    text(ui, pos2(ix + 1.0, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-publish"), kit::semibold(kit::SECTION), color(ui, TEXT));
     let button = Rect::from_min_size(pos2(x + WIDE - 17.0 - 76.5, top + 22.0), vec2(76.5, FIELD));
-    if filled(ui, button, '\0', "Publish", Id::new("web-publish")) {
-        app.toast("Publishing to FullApp hosting needs a FullApp account: download the code (web/) and host it on your own server.".to_string());
+    if filled(ui, button, '\0', &t!("build-setting-web-publish"), Id::new("web-publish")) {
+        app.toast(t!("build-setting-web-publish-toast"));
     }
     space(ui, 4.0);
     let r = row(ui, 17.0);
     let sub = subdomain(&app.project);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &format!("Publish to make your web app live at {sub}{HOST_SUFFIX}."), regular(BODY), MUTED);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-publish-help", url = format!("{sub}{HOST_SUFFIX}")), regular(BODY), color(ui, MUTED));
     space(ui, 14.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Not published yet.", regular(BODY), MUTED);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-not-published"), regular(BODY), color(ui, MUTED));
     space(ui, 17.5);
     let rect = Rect::from_min_max(pos2(x, top), pos2(x + WIDE, ui.cursor().top()));
-    ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, kit::CARD_EDGE), StrokeKind::Inside);
+    ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, color(ui, Role::FormCardLine)), StrokeKind::Inside);
 }
 
 fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let p = app.project.scope();
     space(ui, 22.0);
-    let r = labelled(ui, &[(ix, "Site URL", Some(TIP_SITE_URL)), (ix + HALF + 16.0, "SEO Title", Some(TIP_SEO_TITLE))]);
+    let (site_url, seo_title) = (t!("build-setting-web-site-url"), t!("build-setting-web-seo-title"));
+    let (tip_site_url, tip_seo_title) = (t!("build-setting-web-tip-site-url"), [t!("build-setting-web-tip-seo-title-1"), String::new(), t!("build-setting-web-tip-seo-title-2")].join("\n"));
+    let r = labelled(ui, &[(ix, site_url.as_str(), Some(tip_site_url.as_str())), (ix + HALF + 16.0, seo_title.as_str(), Some(tip_seo_title.as_str()))]);
     let id = Id::new(setting::web::SUBDOMAIN.name());
     let saved = subdomain(p);
     let shown = kit::draft(ui, id, &saved);
     let valid = subdomain_valid(&shown);
     let rect = Rect::from_min_size(pos2(ix, r.top()), vec2(HALF, FIELD));
-    let suffix = ui.painter().layout_no_wrap(HOST_SUFFIX.to_string(), regular(BODY), TEXT);
-    let look = Look { ring: valid, cursor: (!valid).then_some(ERROR_TEXT), right: 10.0 + 22.0 + suffix.size().x + 4.0, ..Look::default() };
+    let suffix = ui.painter().layout_no_wrap(HOST_SUFFIX.to_string(), regular(BODY), color(ui, TEXT));
+    let look = Look { ring: valid, cursor: (!valid).then_some(Role::ErrorText), right: 10.0 + 22.0 + suffix.size().x + 4.0, ..Look::default() };
     let e = field(ui, rect, id, &saved, "", subdomain_char, look);
     if (e.left || e.enter) && subdomain_valid(&e.text) && e.text != saved { put(p, &setting::web::SUBDOMAIN, e.text.clone()); }
-    ui.painter().galley(pos2(rect.right() - 29.0 - suffix.size().x, rect.center().y - suffix.size().y / 2.0), suffix, TEXT);
-    if icon_button(ui, pos2(rect.right() - 14.5, rect.center().y), icon::COPY, 14.0, Id::new("web-copy-url"), "Copy URL", 26.0) {
+    ui.painter().galley(pos2(rect.right() - 29.0 - suffix.size().x, rect.center().y - suffix.size().y / 2.0), suffix, color(ui, TEXT));
+    if icon_button(ui, pos2(rect.right() - 14.5, rect.center().y), icon::COPY, 14.0, Id::new("web-copy-url"), &t!("build-setting-web-copy-url"), 26.0) {
         ui.ctx().copy_text(format!("{}{HOST_SUFFIX}", subdomain(p)));
     }
     text_setting(ui, p, Rect::from_min_size(pos2(ix + HALF + 16.0, r.top()), vec2(HALF, FIELD)), &setting::web::SEO_TITLE, "", Look::default());
     space(ui, 17.5);
-    let r = labelled(ui, &[(ix, "Page Title", Some(TIP_PAGE_TITLE))]);
+    let (page_title, tip_page_title) = (t!("build-setting-web-page-title"), t!("build-setting-web-tip-page-title"));
+    let r = labelled(ui, &[(ix, page_title.as_str(), Some(tip_page_title.as_str()))]);
     text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(HALF, FIELD)), &setting::web::TITLE, "", Look::default());
     space(ui, 17.5);
     let r = row(ui, LABEL_ROW);
-    label(ui, ix, r.center().y, "Site Description", Some(TIP_DESCRIPTION));
+    label(ui, ix, r.center().y, &t!("build-setting-web-site-description"), Some([t!("build-setting-web-tip-description-1"), String::new(), t!("build-setting-web-tip-description-2")].join("\n").as_str()));
     space(ui, LABEL_GAP);
     multiline_setting(ui, p, ix, ix + 2.0 * HALF + 16.0, &setting::web::DESCRIPTION, "", false, 5000);
 }
 
 fn branding(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 23.0);
-    let r = labelled(ui, &[(ix, "Favicon", Some(TIP_FAVICON)), (ix + STEP3, "Status Bar Color", Some(TIP_STATUS_BAR)), (ix + 2.0 * STEP3, "Social Share Image", Some(TIP_SOCIAL_IMAGE))]);
+    let names = [t!("build-setting-web-favicon"), t!("build-setting-web-status-bar"), t!("build-setting-web-social-image")];
+    let tips = [[t!("build-setting-web-tip-favicon-1"), String::new(), t!("build-setting-web-tip-favicon-2")].join("\n"), [t!("build-setting-web-tip-status-bar-1"), String::new(), t!("build-setting-web-tip-status-bar-2"), String::new(), t!("build-setting-web-tip-status-bar-3")].join("\n"), [t!("build-setting-web-tip-social-image-1"), String::new(), t!("build-setting-web-tip-social-image-2")].join("\n")];
+    let r = labelled(ui, &[(ix, names[0].as_str(), Some(tips[0].as_str())), (ix + STEP3, names[1].as_str(), Some(tips[1].as_str())), (ix + 2.0 * STEP3, names[2].as_str(), Some(tips[2].as_str()))]);
     picker::asset_field(app, ui, Rect::from_min_size(pos2(ix, r.top()), vec2(284.0, FIELD)), &setting::assets::FAVICON, false, &["png", "ico", "svg"]);
     picker::color_field(app, ui, Rect::from_min_size(pos2(ix + STEP3, r.top()), vec2(THIRD, FIELD)));
     picker::asset_field(app, ui, Rect::from_min_size(pos2(ix + 2.0 * STEP3, r.top()), vec2(284.0, FIELD)), &setting::web::SOCIAL_IMAGE, true, &["png", "jpg", "jpeg", "webp"]);
@@ -285,28 +328,29 @@ fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let p = app.project.scope();
     space(ui, 21.0);
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, &setting::web::INDIVIDUAL_TITLES, "Individual Page Titles", false, Some(TIP_PAGE_TITLES));
-    switch_setting(ui, p, ix + STEP3, r.center().y, &setting::web::WATERMARK, "Show Watermark", true, Some(TIP_WATERMARK));
-    switch_setting(ui, p, ix + 2.0 * STEP3, r.center().y, &setting::web::SHOWCASING, "Allow Showcasing", false, Some(TIP_SHOWCASING));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::INDIVIDUAL_TITLES, &t!("build-setting-web-individual-titles"), false, Some([t!("build-setting-web-tip-page-titles-1"), String::new(), t!("build-setting-web-tip-page-titles-2")].join("\n").as_str()));
+    switch_setting(ui, p, ix + STEP3, r.center().y, &setting::web::WATERMARK, &t!("build-setting-web-watermark"), true, Some(t!("build-setting-web-tip-watermark").as_str()));
+    switch_setting(ui, p, ix + 2.0 * STEP3, r.center().y, &setting::web::SHOWCASING, &t!("build-setting-web-showcasing"), false, Some(t!("build-setting-web-tip-showcasing").as_str()));
     space(ui, 18.0);
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, &setting::web::INDEXING, "Allow Search Engine Indexing", false, Some(TIP_INDEXING));
-    switch_setting(ui, p, ix + STEP3, r.center().y, &setting::web::PWA, "Enable PWA (progressive web app)", false, Some(TIP_PWA));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::INDEXING, &t!("build-setting-web-indexing"), false, Some(t!("build-setting-web-tip-indexing").as_str()));
+    switch_setting(ui, p, ix + STEP3, r.center().y, &setting::web::PWA, &t!("build-setting-web-pwa"), false, Some(t!("build-setting-web-tip-pwa").as_str()));
     space(ui, 26.0);
     if flag(p, &setting::web::PWA, false) {
         let r = row(ui, LABEL_ROW);
-        label(ui, ix, r.center().y, "Web Orientation", Some(TIP_ORIENTATION));
+        label(ui, ix, r.center().y, &t!("build-setting-web-orientation"), Some([t!("build-setting-web-tip-orientation-1"), String::new(), t!("build-setting-web-tip-orientation-2")].join("\n").as_str()));
         space(ui, LABEL_GAP);
         let r = row(ui, FIELD);
         let current = ORIENTATIONS.iter().position(|o| *o == orientation(p));
-        if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::ORIENTATION.name()), current, ORIENTATIONS, "") {
+        if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::ORIENTATION.name()), current, &refs(&choices(ORIENTATIONS)), "") {
             put(p, &setting::web::ORIENTATION, ORIENTATIONS[i]);
         }
         space(ui, 26.0);
     }
-    let r = labelled(ui, &[(ix, "URL Strategy", Some(TIP_URL_STRATEGY))]);
+    let (url_strategy, tip_url_strategy) = (t!("build-setting-web-url-strategy"), [t!("build-setting-web-tip-url-strategy-1"), String::new(), t!("build-setting-web-tip-url-strategy-2"), String::new(), t!("build-setting-web-tip-url-strategy-3"), String::new(), t!("build-setting-web-tip-url-strategy-4"), String::new(), t!("build-setting-web-tip-url-strategy-5")].join("\n"));
+    let r = labelled(ui, &[(ix, url_strategy.as_str(), Some(tip_url_strategy.as_str()))]);
     let current = URL_STRATEGIES.iter().position(|o| *o == url_strategy_choice(p));
-    if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), current, URL_STRATEGIES, "") {
+    if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), current, &refs(&choices(URL_STRATEGIES)), "") {
         put(p, &setting::web::URL_STRATEGY, url_strategy_value(URL_STRATEGIES[i]));
     }
 }
@@ -314,9 +358,10 @@ fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
 fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let p = app.project.scope();
     space(ui, 21.0);
-    let r = labelled(ui, &[(ix, "CORS Proxy for Images (Optional)", Some(TIP_CORS))]);
+    let (cors_label, tip_cors) = (t!("build-setting-web-cors"), [t!("build-setting-web-tip-cors-1"), String::new(), t!("build-setting-web-tip-cors-2"), String::new(), String::new(), "https://docs.flutterflow.io/concepts/file-handling/upload-data#web-access-for-pdfs-and-other-files".to_string(), t!("build-setting-web-tip-cors-3"), String::new(), String::new(), "https://docs.flutter.dev/platform-integration/web/".to_string(), "web-images#lack-control-over-the-image-server-use-a-cors-proxy".to_string(), String::new(), t!("build-setting-web-tip-cors-4"), String::new(), t!("build-setting-web-tip-cors-5"), String::new(), t!("build-setting-web-tip-cors-6")].join("\n"));
+    let r = labelled(ui, &[(ix, cors_label.as_str(), Some(tip_cors.as_str()))]);
     let current = CORS.iter().position(|o| *o == cors(p));
-    if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, CORS, "") {
+    if let Some(i) = kit::select_hint(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, &refs(&choices(CORS)), "") {
         put(p, &setting::web::CORS_PROXY, CORS[i]);
     }
     match cors(p) {
@@ -324,17 +369,18 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
             space(ui, 12.5);
             let r = row(ui, FIELD);
             let pill = Rect::from_min_size(pos2(ix, r.center().y - 9.5), vec2(107.0, 19.0));
-            ui.painter().rect(pill, 9.5, PILL_FILL, Stroke::new(1.0, PILL_EDGE), StrokeKind::Inside);
-            ui.painter().circle_filled(pos2(pill.left() + 11.5, pill.center().y), 2.5, PILL_TEXT);
-            text(ui, pos2(pill.left() + 20.0, pill.center().y), Align2::LEFT_CENTER, "Not deployed", regular(NOTE), PILL_TEXT);
-            if filled(ui, Rect::from_min_size(pos2(ix + 118.5, r.top()), vec2(96.0, FIELD)), icon::ROCKET, "Deploy", Id::new("web-deploy-proxy")) {
-                app.toast("Deploying the CORS proxy needs your Firebase project's credentials: choose Custom Proxy URL to use your own proxy.".to_string());
+            ui.painter().rect(pill, 9.5, color(ui, PILL_FILL_ROLE), Stroke::new(1.0, color(ui, PILL_EDGE_ROLE)), StrokeKind::Inside);
+            ui.painter().circle_filled(pos2(pill.left() + 11.5, pill.center().y), 2.5, color(ui, PILL_TEXT_ROLE));
+            text(ui, pos2(pill.left() + 20.0, pill.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-not-deployed"), regular(NOTE), color(ui, PILL_TEXT_ROLE));
+            if filled(ui, Rect::from_min_size(pos2(ix + 118.5, r.top()), vec2(96.0, FIELD)), icon::ROCKET, &t!("build-setting-web-deploy"), Id::new("web-deploy-proxy")) {
+                app.toast(t!("build-setting-web-deploy-proxy-toast"));
             }
             space(ui, 26.5);
         }
         "Custom Proxy URL" => {
             space(ui, 17.5);
-            let r = labelled(ui, &[(ix, "Custom Proxy URL", None)]);
+            let proxy = t!("build-setting-web-custom-proxy-url");
+            let r = labelled(ui, &[(ix, proxy.as_str(), None)]);
             text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), &setting::web::CORS_PROXY_URL, "", Look::default());
             space(ui, 26.5);
         }
@@ -342,13 +388,14 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     }
     let p = app.project.scope();
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, &setting::web::EMOJI, "Import Emoji Library", true, Some(TIP_EMOJI));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::EMOJI, &t!("build-setting-web-emoji"), true, Some(t!("build-setting-web-tip-emoji").as_str()));
     space(ui, 10.0);
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, &setting::web::BUNDLE_CANVASKIT, "Bundle CanvasKit for Offline Use", false, Some(TIP_CANVASKIT));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::BUNDLE_CANVASKIT, &t!("build-setting-web-canvaskit"), false, Some(t!("build-setting-web-tip-canvaskit").as_str()));
     if flag(p, &setting::web::BUNDLE_CANVASKIT, false) {
         space(ui, 9.0);
-        let r = labelled(ui, &[(ix, "CanvasKit Base URL", None)]);
+        let base = t!("build-setting-web-canvaskit-base-url");
+        let r = labelled(ui, &[(ix, base.as_str(), None)]);
         let saved = canvaskit_url(p);
         let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new(setting::web::CANVASKIT_BASE_URL.name()), &saved, "", kit::any, Look::default());
         if e.changed { put(p, &setting::web::CANVASKIT_BASE_URL, e.text); }
@@ -357,14 +404,14 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         space(ui, 10.0);
     }
     let r = row(ui, 30.0);
-    switch_setting(ui, p, ix, r.center().y, &setting::web::WASM, "Use WASM (beta)", false, Some(TIP_WASM));
+    switch_setting(ui, p, ix, r.center().y, &setting::web::WASM, &t!("build-setting-web-wasm"), false, Some([t!("build-setting-web-tip-wasm-1"), String::new(), t!("build-setting-web-tip-wasm-2")].join("\n").as_str()));
 }
 
 fn headers(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 21.0);
-    kit::notice(ui, ix, kit::NoticeStyle::WARNING, "Malformed header code may cause errors or break other headers when published.", "", Id::new("web-headers-banner"));
+    kit::notice(ui, ix, kit::NoticeStyle::WARNING, &t!("build-setting-web-headers-banner"), "", Id::new("web-headers-banner"));
     space(ui, 14.0);
-    multiline_setting(ui, app.project.scope(), ix, ix + WIDE - 48.0, &setting::web::CUSTOM_HEADERS, "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
+    multiline_setting(ui, app.project.scope(), ix, ix + WIDE - 48.0, &setting::web::CUSTOM_HEADERS, &t!("build-setting-web-headers-hint"), true, 100_000);
 }
 
 fn domain_touched(ui: &Ui) -> bool { ui.ctx().data(|d| d.get_temp::<bool>(Id::new("web-domain-touched")).unwrap_or(false)) }
@@ -372,25 +419,26 @@ fn domain_touched(ui: &Ui) -> bool { ui.ctx().data(|d| d.get_temp::<bool>(Id::ne
 fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     space(ui, 20.5);
     let r = row(ui, 40.0);
-    let msg = ui.painter().layout_no_wrap("Your plan comes with one free custom domain. Connect yours below.".into(), regular(BODY), TEXT);
-    let more = ui.painter().layout_no_wrap("Learn more".into(), regular(BODY), LINK);
+    let msg = ui.painter().layout_no_wrap(t!("build-setting-web-domain-banner"), regular(BODY), color(ui, TEXT));
+    let more = ui.painter().layout_no_wrap(t!("build-setting-web-learn-more"), regular(BODY), color(ui, LINK_ROLE));
     let w = 39.0 + msg.size().x + 9.0 + more.size().x + 11.0;
     let banner = Rect::from_min_size(pos2(ix, r.top()), vec2(w, 40.0));
-    ui.painter().rect(banner, 6, INFO_FILL, Stroke::new(1.0, INFO_EDGE), StrokeKind::Inside);
-    ui.painter().text(pos2(ix + 20.5, banner.center().y), Align2::CENTER_CENTER, '\u{e0e1}'.to_string(), lucide(14.0), LINK);
+    ui.painter().rect(banner, 6, color(ui, INFO_FILL_ROLE), Stroke::new(1.0, color(ui, INFO_EDGE_ROLE)), StrokeKind::Inside);
+    ui.painter().text(pos2(ix + 20.5, banner.center().y), Align2::CENTER_CENTER, '\u{e0e1}'.to_string(), lucide(14.0), color(ui, LINK_ROLE));
     let mx = ix + 39.0;
-    ui.painter().galley(pos2(mx, banner.center().y - msg.size().y / 2.0), msg.clone(), TEXT);
+    ui.painter().galley(pos2(mx, banner.center().y - msg.size().y / 2.0), msg.clone(), color(ui, TEXT));
     let lr = Rect::from_min_size(pos2(mx + msg.size().x + 9.0, banner.center().y - more.size().y / 2.0), more.size());
     let resp = ui.interact(lr.expand(2.0), Id::new("web-domain-learn-more"), Sense::click());
-    ui.painter().galley(lr.min, more, LINK);
+    ui.painter().galley(lr.min, more, color(ui, LINK_ROLE));
     if resp.hovered() {
-        ui.painter().hline(lr.x_range(), lr.bottom() - 1.5, Stroke::new(1.0, LINK));
+        ui.painter().hline(lr.x_range(), lr.bottom() - 1.5, Stroke::new(1.0, color(ui, LINK_ROLE)));
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(DOMAIN_DOCS)); }
     space(ui, 18.5);
     let p = app.project.scope();
-    let r = labelled(ui, &[(ix, "Custom Domain URL", None)]);
+    let domain_label = t!("build-setting-web-custom-domain-url");
+    let r = labelled(ui, &[(ix, domain_label.as_str(), None)]);
     let id = Id::new(setting::web::DOMAIN.name());
     let saved = get(p, &setting::web::DOMAIN, "");
     let rect = Rect::from_min_size(pos2(ix, r.top()), vec2(467.0, FIELD));
@@ -400,52 +448,52 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         if v.is_empty() { ui.ctx().data_mut(|d| d.insert_temp(Id::new("web-domain-touched"), true)); }
         put(p, &setting::web::DOMAIN, v);
     }
-    let connect = filled(ui, Rect::from_min_size(pos2(ix + 476.0, r.top()), vec2(84.0, FIELD)), '\0', "Connect", Id::new("web-domain-connect"));
+    let connect = filled(ui, Rect::from_min_size(pos2(ix + 476.0, r.top()), vec2(84.0, FIELD)), '\0', &t!("build-setting-web-connect"), Id::new("web-domain-connect"));
     let domain = get(p, &setting::web::DOMAIN, "");
     if connect {
         if domain.is_empty() { ui.ctx().data_mut(|d| d.insert_temp(Id::new("web-domain-touched"), true)); }
         else if domain_valid(&domain) {
-            app.toast(format!("Connecting {domain} to FullApp hosting needs a FullApp account: point its DNS records at your own host."));
+            app.toast(t!("build-setting-web-connect-toast", domain = domain.as_str()));
         }
     }
     let p = app.project.scope();
-    let message = if domain.is_empty() { domain_touched(ui).then_some(EMPTY_DOMAIN) } else if !domain_valid(&domain) { Some(INVALID_DOMAIN) } else { None };
-    if let Some(m) = message {
+    let message = if domain.is_empty() { domain_touched(ui).then(|| t!("build-setting-web-empty-domain")) } else if !domain_valid(&domain) { Some(t!("build-setting-web-invalid-domain")) } else { None };
+    if let Some(m) = &message {
         let r = row(ui, 21.5);
-        text(ui, pos2(ix, r.top() + 13.5), Align2::LEFT_CENTER, m, regular(NOTE), ERROR_TEXT);
+        text(ui, pos2(ix, r.top() + 13.5), Align2::LEFT_CENTER, m, regular(NOTE), color(ui, Role::ErrorText));
     }
     if !domain.is_empty() {
         space(ui, if message.is_some() { 13.5 } else { 14.5 });
         let r = row(ui, 30.0);
         let www = flag(p, &setting::web::INCLUDE_WWW, true);
-        if let Some(v) = switch_cell(ui, ix, r.center().y, setting::web::INCLUDE_WWW.name(), &format!("Also www.{domain}"), www, None) { put(p, &setting::web::INCLUDE_WWW, v.to_string()); }
+        if let Some(v) = switch_cell(ui, ix, r.center().y, setting::web::INCLUDE_WWW.name(), &t!("build-setting-web-also-www", domain = domain.as_str()), www, None) { put(p, &setting::web::INCLUDE_WWW, v.to_string()); }
         dns(ui, p, ix, &domain);
         space(ui, 25.0);
     } else {
         space(ui, 23.5);
     }
     let r = row(ui, 1.0);
-    ui.painter().hline(ix..=ix + WIDE - 48.0, r.center().y, Stroke::new(1.0, RULE));
+    ui.painter().hline(ix..=ix + WIDE - 48.0, r.center().y, Stroke::new(1.0, color(ui, RULE_ROLE)));
     space(ui, 16.5);
     let r = row(ui, FIELD);
-    let a = text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "0/1", bold(BODY), TEXT);
-    let b = text(ui, pos2(a.right() + 4.0, r.center().y), Align2::LEFT_CENTER, "Team domains used", regular(BODY), MUTED);
-    kit::button_response(ui, Rect::from_min_size(pos2(b.right() + 11.0, r.top()), vec2(152.0, FIELD)), '\0', "Add Team Domains", Id::new("web-team-domains"));
+    let a = text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "0/1", bold(BODY), color(ui, TEXT));
+    let b = text(ui, pos2(a.right() + 4.0, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-team-domains-used"), regular(BODY), color(ui, MUTED));
+    kit::button_response(ui, Rect::from_min_size(pos2(b.right() + 11.0, r.top()), vec2(152.0, FIELD)), '\0', &t!("build-setting-web-add-team-domains"), Id::new("web-team-domains"));
     space(ui, 9.0);
     let r = row(ui, 17.0);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Add custom domains to your plan to connect them.", regular(BODY), MUTED);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-add-domains-help"), regular(BODY), color(ui, MUTED));
 }
 
 fn dns(ui: &mut Ui, p: &crate::core::model::Project, ix: f32, domain: &str) {
     space(ui, 25.0);
     let r = row(ui, 18.0);
-    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, "Set up DNS", bold(BODY), TEXT);
+    text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-web-set-up-dns"), bold(BODY), color(ui, TEXT));
     space(ui, 4.0);
-    let para = "In the admin console of your domain registrar (where you bought your domain), create the records below. Make sure there are no other A or AAAA records for these names.";
-    let lines = wrap(ui, para, &regular(BODY), WIDE - 48.0);
+    let para = t!("build-setting-web-dns-help");
+    let lines = wrap(ui, &para, &regular(BODY), WIDE - 48.0);
     let r = row(ui, lines.len() as f32 * 19.0);
     for (i, l) in lines.iter().enumerate() {
-        text(ui, pos2(ix, r.top() + 9.5 + i as f32 * 19.0), Align2::LEFT_CENTER, l, regular(BODY), MUTED);
+        text(ui, pos2(ix, r.top() + 9.5 + i as f32 * 19.0), Align2::LEFT_CENTER, l, regular(BODY), color(ui, MUTED));
     }
     space(ui, 13.0);
     let records = dns_records(p, domain);
@@ -457,28 +505,28 @@ fn dns(ui: &mut Ui, p: &crate::core::model::Project, ix: f32, domain: &str) {
     let r = row(ui, total);
     let table = Rect::from_min_size(pos2(ix, r.top()), vec2(640.0, total));
     let painter = ui.painter().clone();
-    painter.rect_stroke(table, 6, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+    painter.rect_stroke(table, 6, Stroke::new(1.0, color(ui, FIELD_BORDER)), StrokeKind::Inside);
     let hy = table.top() + 16.5;
-    for (x, h) in [(cname, "Name"), (ctype, "Type"), (cvalue, "Value")] {
-        painter.text(pos2(x, hy), Align2::LEFT_CENTER, h, kit::semibold(NOTE), MUTED);
+    for (x, h) in [(cname, t!("build-setting-web-name")), (ctype, t!("build-setting-web-type")), (cvalue, t!("build-setting-web-value"))] {
+        painter.text(pos2(x, hy), Align2::LEFT_CENTER, h, kit::semibold(NOTE), color(ui, MUTED));
     }
     let mut y = table.top() + 33.0;
     for (i, ((name, full, kind, value), lines)) in records.iter().zip(&laid).enumerate() {
-        painter.hline(table.left() + 1.0..=table.right() - 1.0, y, Stroke::new(1.0, FIELD_BORDER));
+        painter.hline(table.left() + 1.0..=table.right() - 1.0, y, Stroke::new(1.0, color(ui, FIELD_BORDER)));
         let h = heights[i];
         let cy = y + h / 2.0;
         if name.is_empty() {
-            painter.text(pos2(cname, cy), Align2::LEFT_CENTER, full, regular(NOTE), MUTED);
+            painter.text(pos2(cname, cy), Align2::LEFT_CENTER, full, regular(NOTE), color(ui, MUTED));
         } else {
-            painter.text(pos2(cname, cy - 9.0), Align2::LEFT_CENTER, name, regular(BODY), TEXT);
-            painter.text(pos2(cname, cy + 9.5), Align2::LEFT_CENTER, full, regular(NOTE), MUTED);
+            painter.text(pos2(cname, cy - 9.0), Align2::LEFT_CENTER, name, regular(BODY), color(ui, TEXT));
+            painter.text(pos2(cname, cy + 9.5), Align2::LEFT_CENTER, full, regular(NOTE), color(ui, MUTED));
         }
-        painter.text(pos2(ctype, cy), Align2::LEFT_CENTER, *kind, regular(BODY), TEXT);
+        painter.text(pos2(ctype, cy), Align2::LEFT_CENTER, *kind, regular(BODY), color(ui, TEXT));
         let top = cy - (lines.len() as f32 - 1.0) * 9.5;
         for (k, l) in lines.iter().enumerate() {
-            painter.text(pos2(cvalue, top + k as f32 * 19.0), Align2::LEFT_CENTER, l, regular(BODY), TEXT);
+            painter.text(pos2(cvalue, top + k as f32 * 19.0), Align2::LEFT_CENTER, l, regular(BODY), color(ui, TEXT));
         }
-        if icon_button(ui, pos2(ccopy, cy), icon::COPY, 14.0, Id::new(("web-dns-copy", i)), "Copy value", 29.0) {
+        if icon_button(ui, pos2(ccopy, cy), icon::COPY, 14.0, Id::new(("web-dns-copy", i)), &t!("build-setting-web-copy-value"), 29.0) {
             ui.ctx().copy_text(value.clone());
         }
         y += h;
@@ -486,7 +534,7 @@ fn dns(ui: &mut Ui, p: &crate::core::model::Project, ix: f32, domain: &str) {
 }
 
 fn wrap_at(ui: &Ui, s: &str, width: f32) -> Vec<String> {
-    let w = |t: &str| ui.painter().layout_no_wrap(t.to_string(), regular(BODY), TEXT).size().x;
+    let w = |t: &str| ui.painter().layout_no_wrap(t.to_string(), regular(BODY), color(ui, TEXT)).size().x;
     let mut out = vec![];
     let mut rest = s.to_string();
     while w(&rest) > width {

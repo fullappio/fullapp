@@ -1,21 +1,37 @@
 pub use fullapp_build_core::setting::app_setting::library::*;
 use crate::studio::FlowApp;
-use fullapp_ui::control::{self as kit, regular, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
+use fullapp_ui::control::{self as kit, regular, bold, lucide, icon, BODY, NOTE};
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Paint, Role};
+
+const MUTED: Role = Role::FormTextMuted;
+const TEXT: Role = Role::FormText;
+const PANEL: Role = Role::FormSurface;
+const FIELD_BORDER: Role = Role::FormFieldEdge;
+const ERROR: Role = Role::Error;
+const MENU_HIGHLIGHT: Role = Role::FormHover;
+const ACCENT: Role = Role::FormAccent;
+const ACCENT_PRESSED_ROLE: Role = Role::BuildSettingLibraryAccentPressed;
+const TABLE_RULE_ROLE: Role = Role::BuildSettingLibraryTableRule;
+const NAME_HOVER_ROLE: Role = Role::BuildSettingLibraryNameHover;
+const TRASH_HOVER_ROLE: Role = Role::FormHover;
+const DANGER_ROLE: Role = Role::BuildSettingLibraryDanger;
+const LUCIDE_LIGHT: &str = "lucide-light";
 
 mod dialog;
-pub fn type_font(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
+pub fn type_font(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name(LUCIDE_LIGHT.into())) }
 
 pub fn publish(app: &mut FlowApp) -> Result<String, String> {
     let v = version(&app.project);
     if let Some(last) = latest(&app.project) {
-        if numbers(&v) <= numbers(&last) { return Err(format!("Version {v} must be greater than the latest published version {last}.")); }
+        if numbers(&v) <= numbers(&last) { return Err(t!("build-setting-library-version-too-low", version = v.as_str(), latest = last.as_str())); }
     }
     let description = setting::lib::DESCRIPTION.str(&app.project).trim().to_string();
     if let Some(path) = app.path.clone() {
         let label = if description.is_empty() { format!("Library version {v}") } else { format!("Library version {v}: {description}") };
-        crate::editor::versions::capture(&path, &app.project, &label, false).map_err(|e| format!("Couldn't commit: {e}"))?;
+        crate::editor::versions::capture(&path, &app.project, &label, false).map_err(|e| t!("build-setting-library-commit-failed", error = e.to_string()))?;
     }
     crate::setting::project_setup::dependency::model::publish(app.project.scope(), &v, &description)?;
     setting::lib::VERSION.clear(app.project.scope());
@@ -29,17 +45,18 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    kit::app_header(ui, x, "Publish as Library", &[(icon::BOOK_OPEN, "Docs", DOCS)], SUBTITLE);
+    let docs = t!("build-setting-library-docs");
+    kit::app_header(ui, x, &t!("build-setting-library-title"), &[(icon::BOOK_OPEN, &docs, DOCS)], &t!("build-setting-library-subtitle"));
     let width = card.right() - kit::INSET - x;
     kit::space(ui, 17.5);
-    kit::folding_card(ui, x, width, Id::new("library-new-version"), "New Version", "Publish the latest commit as a new version of this library.", true, 23.5, kit::FoldingCard::LIBRARY,
+    kit::folding_card(ui, x, width, Id::new("library-new-version"), &t!("build-setting-library-new-version"), &t!("build-setting-library-new-version-help"), true, 23.5, kit::FoldingCard::LIBRARY,
         |ui, ix| new_version(app, ui, ix));
     kit::space(ui, 16.0);
-    kit::folding_card(ui, x, width, Id::new("library-values"), "Library Values", "Values that each project using this library sets for itself.", true, 23.5, kit::FoldingCard::LIBRARY,
+    kit::folding_card(ui, x, width, Id::new("library-values"), &t!("build-setting-library-values"), &t!("build-setting-library-values-help"), true, 23.5, kit::FoldingCard::LIBRARY,
         |ui, ix| library_values(app, ui, ix, width - 48.0));
     if !history(&app.project).is_empty() {
         kit::space(ui, 16.0);
-        kit::folding_card(ui, x, width, Id::new("library-history"), "Publish History", "The versions published from this project.", false, 23.5, kit::FoldingCard::LIBRARY,
+        kit::folding_card(ui, x, width, Id::new("library-history"), &t!("build-setting-library-history"), &t!("build-setting-library-history-help"), false, 23.5, kit::FoldingCard::LIBRARY,
             |ui, ix| publish_history(app, ui, ix, width - 48.0));
     }
     kit::space(ui, 28.0);
@@ -52,14 +69,14 @@ pub(crate) fn tip_at(ui: &Ui, id: Id, target: Rect, text: &str, wrap: f32, below
 }
 
 fn commit_button(ui: &mut Ui, rect: Rect, label: &str, id: Id) -> egui::Response {
-    kit::button_look(ui, rect, '\0', label, id, true, regular(BODY), kit::ButtonLook::filled_with(ACCENT, ACCENT_PRESSED))
+    kit::button_look(ui, rect, '\0', label, id, true, regular(BODY), kit::ButtonLook { fill: Paint::Role(ACCENT), hover_fill: Paint::Role(ACCENT_PRESSED_ROLE), ..kit::ButtonLook::project_setup_filled() })
 }
 
 fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     kit::space(ui, 21.5);
     let r = kit::row(ui, LABEL_ROW);
-    let l = kit::label(ui, ix, r.center().y, "Version", true);
-    tip_at(ui, Id::new("library-tip-version"), l, TIP_VERSION, 279.0, false, 7.0);
+    let l = kit::label(ui, ix, r.center().y, &t!("build-setting-library-version"), true);
+    tip_at(ui, Id::new("library-tip-version"), l, &t!("build-setting-library-tip-version"), 279.0, false, 7.0);
     kit::space(ui, LABEL_GAP);
     let r = kit::row(ui, FIELD);
     let field = Rect::from_min_size(pos2(ix, r.top()), vec2(480.0, FIELD));
@@ -67,15 +84,15 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let saved = version(&app.project);
     let shown = kit::draft(ui, id, &saved);
     let invalid = ui.memory(|m| m.has_focus(id)) && !version_valid(&shown);
-    let e = kit::edit(ui, field, id, &saved, VERSION_HINT, kit::any, if invalid { kit::Border::Error } else { kit::Border::Normal });
+    let e = kit::edit(ui, field, id, &saved, &t!("build-setting-library-version-hint"), kit::any, if invalid { kit::Border::Error } else { kit::Border::Normal });
     if e.changed && version_valid(&e.text) { setting::lib::VERSION.set(app.project.scope(), e.text.clone()); }
     let refresh = pos2(ix + 504.0, field.center().y);
     {
         let hit = Rect::from_center_size(refresh, vec2(28.0, 28.0));
         let resp = ui.interact(hit, Id::new("library-refresh"), Sense::click());
-        if resp.hovered() { ui.painter().rect_filled(hit.shrink(-4.0), 8, MENU_HIGHLIGHT); }
-        ui.painter().text(refresh, Align2::CENTER_CENTER, crate::studio::LUCIDE_ROTATE_CW.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
-        tip_at(ui, Id::new("library-tip-refresh"), hit, TIP_REFRESH, 279.0, true, 14.0);
+        if resp.hovered() { ui.painter().rect_filled(hit.shrink(-4.0), 8, color(ui, MENU_HIGHLIGHT)); }
+        ui.painter().text(refresh, Align2::CENTER_CENTER, crate::studio::LUCIDE_ROTATE_CW.to_string(), lucide(13.0), if resp.hovered() { color(ui, TEXT) } else { color(ui, MUTED) });
+        tip_at(ui, Id::new("library-tip-refresh"), hit, &t!("build-setting-library-tip-refresh"), 279.0, true, 14.0);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         if resp.clicked() {
             setting::lib::VERSION.clear(app.project.scope());
@@ -85,22 +102,22 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     }
     kit::space(ui, 17.5);
     let r = kit::row(ui, LABEL_ROW);
-    kit::label(ui, ix, r.center().y, "Description", false);
+    kit::label(ui, ix, r.center().y, &t!("build-setting-library-description"), false);
     kit::space(ui, LABEL_GAP);
     let r = kit::row(ui, 76.0);
     let area = Rect::from_min_size(pos2(ix, r.top()), vec2(480.0, 76.0));
     let saved = setting::lib::DESCRIPTION.get(&app.project);
-    if let Some(text) = multiline(ui, area, Id::new("library-description"), &saved, DESCRIPTION_HINT) {
+    if let Some(text) = multiline(ui, area, Id::new("library-description"), &saved, &t!("build-setting-library-description-hint")) {
         if text.is_empty() { setting::lib::DESCRIPTION.clear(app.project.scope()); } else { setting::lib::DESCRIPTION.set(app.project.scope(), text); }
     }
     kit::space(ui, 24.0);
     let r = kit::row(ui, FIELD);
     let button = Rect::from_min_size(pos2(ix, r.top()), vec2(212.0, FIELD));
-    let resp = commit_button(ui, button, "Commit Changes and Publish", Id::new("library-commit"));
-    tip_at(ui, Id::new("library-tip-commit"), button, TIP_COMMIT, 346.0, true, 6.0);
+    let resp = commit_button(ui, button, &t!("build-setting-library-commit"), Id::new("library-commit"));
+    tip_at(ui, Id::new("library-tip-commit"), button, &t!("build-setting-library-tip-commit"), 346.0, true, 6.0);
     if resp.clicked() {
         match publish(app) {
-            Ok(v) => app.toast(format!("Version {v} committed and published: the projects depending on this library can choose it.")),
+            Ok(v) => app.toast(t!("build-setting-library-published", version = v)),
             Err(e) => app.toast(e),
         }
     }
@@ -112,8 +129,8 @@ fn multiline(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str) -> Option
     kit::field_frame(ui, rect, focused, kit::Border::Normal);
     let te = egui::TextEdit::multiline(&mut text).id(id).frame(false)
         .margin(egui::Margin { left: 10, right: 10, top: 7, bottom: 7 })
-        .font(regular(BODY)).text_color(TEXT).desired_rows(3)
-        .hint_text(egui::RichText::new(hint).color(MUTED).font(regular(BODY)));
+        .font(regular(BODY)).text_color(color(ui, TEXT)).desired_rows(3)
+        .hint_text(egui::RichText::new(hint).color(color(ui, MUTED)).font(regular(BODY)));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(rect);
     let resp = child.add_sized(rect.size(), te);
@@ -126,13 +143,13 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         let cx = ix + w / 2.0;
         kit::space(ui, 22.0);
         let r = kit::row(ui, 26.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &'\u{e473}'.to_string(), lucide(24.0), MUTED);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &'\u{e473}'.to_string(), lucide(24.0), color(ui, MUTED));
         kit::space(ui, 15.5);
         let r = kit::row(ui, 22.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, "No library values yet", bold(16.0), TEXT);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &t!("build-setting-library-empty-title"), bold(16.0), color(ui, TEXT));
         kit::space(ui, 7.0);
         let r = kit::row(ui, 17.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, "Add a value that projects using this library can configure.", regular(14.0), MUTED);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &t!("build-setting-library-empty-text"), regular(14.0), color(ui, MUTED));
         kit::space(ui, 11.5);
         let r = kit::row(ui, 31.0);
         if add_button(ui, Rect::from_center_size(pos2(cx, r.center().y), vec2(116.0, 31.0)), Id::new("library-add-empty")).clicked() { dialog::open(ui.ctx()); }
@@ -141,15 +158,15 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
     let c = columns(ix, w);
     kit::space(ui, 21.0);
     let r = kit::row(ui, 17.0);
-    let head = |s: &str, x: f32, align: Align2| { kit::text(ui, pos2(x, r.center().y), align, s, kit::semibold(12.0), MUTED); };
-    head("Name", c.name, Align2::LEFT_CENTER);
-    head("Data Type", c.ty, Align2::LEFT_CENTER);
-    head("Default Value", c.default, Align2::LEFT_CENTER);
-    head("Nullable", c.nullable, Align2::LEFT_CENTER);
-    head("Actions", c.actions_end, Align2::RIGHT_CENTER);
+    let head = |s: &str, x: f32, align: Align2| { kit::text(ui, pos2(x, r.center().y), align, s, kit::semibold(12.0), color(ui, MUTED)); };
+    head(&t!("build-setting-library-name"), c.name, Align2::LEFT_CENTER);
+    head(&t!("build-setting-library-data-type"), c.ty, Align2::LEFT_CENTER);
+    head(&t!("build-setting-library-default-value"), c.default, Align2::LEFT_CENTER);
+    head(&t!("build-setting-library-nullable"), c.nullable, Align2::LEFT_CENTER);
+    head(&t!("build-setting-library-actions"), c.actions_end, Align2::RIGHT_CENTER);
     kit::space(ui, 11.0);
     let r = kit::row(ui, 1.0);
-    ui.painter().hline(c.name..=c.actions_end, r.center().y, Stroke::new(1.0, TABLE_RULE));
+    ui.painter().hline(c.name..=c.actions_end, r.center().y, Stroke::new(1.0, color(ui, TABLE_RULE_ROLE)));
     let mut list = list;
     let before = list.clone();
     let names: Vec<String> = list.iter().map(|v| v.name.clone()).collect();
@@ -162,7 +179,7 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
             if name_error(&new, &others).is_none() { v.name = new; }
         }
         let shown_ty = if matches!(v.ty.as_str(), "Data Type" | "Enum") && !v.data_type.is_empty() { v.data_type.clone() } else { v.ty.clone() };
-        kit::text(ui, pos2(c.ty, cy), Align2::LEFT_CENTER, &shown_ty, regular(BODY), MUTED);
+        kit::text(ui, pos2(c.ty, cy), Align2::LEFT_CENTER, &shown_ty, regular(BODY), color(ui, MUTED));
         if v.ty != "Action" {
             let field = Rect::from_min_max(pos2(c.default, r.top()), pos2(c.default_end, r.bottom()));
             let id = Id::new(("library-value-default", i));
@@ -171,7 +188,7 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
             let x = pos2(field.right() - 16.5, cy);
             let hit = Rect::from_center_size(x, vec2(18.0, 18.0));
             let xr = ui.interact(hit, Id::new(("library-value-clear", i)), Sense::click());
-            ui.painter().text(x, Align2::CENTER_CENTER, icon::X.to_string(), lucide(13.0), if xr.hovered() { TEXT } else { MUTED });
+            ui.painter().text(x, Align2::CENTER_CENTER, icon::X.to_string(), lucide(13.0), if xr.hovered() { color(ui, TEXT) } else { color(ui, MUTED) });
             if xr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
             if xr.clicked() { v.default.clear(); ui.ctx().data_mut(|d| d.remove::<String>(id.with("draft"))); }
         }
@@ -182,9 +199,9 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
         if sr.clicked() { v.nullable = !v.nullable; }
         let trash = Rect::from_center_size(pos2(c.actions_end - 14.5, cy), vec2(28.0, 28.0));
         let tr = ui.interact(trash, Id::new(("library-value-delete", i)), Sense::click());
-        if tr.hovered() { ui.painter().rect_filled(trash, 4, TRASH_HOVER); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        ui.painter().text(trash.center(), Align2::CENTER_CENTER, icon::TRASH.to_string(), lucide(13.0), if tr.hovered() { DANGER } else { MUTED });
-        tip_at(ui, Id::new(("library-tip-delete", i)), trash, TIP_DELETE, 279.0, true, 12.0);
+        if tr.hovered() { ui.painter().rect_filled(trash, 4, color(ui, TRASH_HOVER_ROLE)); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        ui.painter().text(trash.center(), Align2::CENTER_CENTER, icon::TRASH.to_string(), lucide(13.0), if tr.hovered() { color(ui, DANGER_ROLE) } else { color(ui, MUTED) });
+        tip_at(ui, Id::new(("library-tip-delete", i)), trash, &t!("build-setting-library-tip-delete"), 279.0, true, 12.0);
         if tr.clicked() { dialog::confirm_delete(ui.ctx(), i); }
     }
     if list != before { store(app.project.scope(), &list); }
@@ -200,7 +217,7 @@ fn framed_edit(ui: &mut Ui, frame: Rect, text_rect: Rect, id: Id, saved: &str) -
     kit::field_frame(ui, frame, focused_before, kit::Border::Normal);
     let te = egui::TextEdit::singleline(&mut text).id(id).frame(false)
         .margin(egui::Margin { left: 10, right: 2, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(TEXT).return_key(None);
+        .vertical_align(egui::Align::Center).font(regular(BODY)).text_color(color(ui, TEXT)).return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(text_rect.size(), te);
     let changed = resp.changed();
@@ -215,9 +232,9 @@ fn framed_edit(ui: &mut Ui, frame: Rect, text_rect: Rect, id: Id, saved: &str) -
 fn add_button(ui: &mut Ui, rect: Rect, id: Id) -> egui::Response {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
-    p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    p.text(pos2(rect.left() + 24.0, rect.center().y), Align2::CENTER_CENTER, icon::PLUS.to_string(), lucide(13.0), TEXT);
-    p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, "Add Value", regular(BODY), TEXT);
+    p.rect(rect, 6, if resp.hovered() { color(ui, MENU_HIGHLIGHT) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, FIELD_BORDER)), StrokeKind::Inside);
+    p.text(pos2(rect.left() + 24.0, rect.center().y), Align2::CENTER_CENTER, icon::PLUS.to_string(), lucide(13.0), color(ui, TEXT));
+    p.text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, t!("build-setting-library-add-value"), regular(BODY), color(ui, TEXT));
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
 }
@@ -229,11 +246,11 @@ fn name_cell(ui: &mut Ui, rect: Rect, id: Id, saved: &str) -> Option<String> {
     if focused_before {
         kit::field_frame(ui, rect, true, kit::Border::Normal);
     } else if ui.rect_contains_pointer(rect) {
-        ui.painter().rect_filled(rect, 6, NAME_HOVER);
+        ui.painter().rect_filled(rect, 6, color(ui, NAME_HOVER_ROLE));
     }
     let te = egui::TextEdit::singleline(&mut text).id(id).frame(false)
         .margin(egui::Margin { left: 9, right: 9, top: 0, bottom: 0 })
-        .vertical_align(egui::Align::Center).font(bold(BODY)).text_color(TEXT).return_key(None);
+        .vertical_align(egui::Align::Center).font(bold(BODY)).text_color(color(ui, TEXT)).return_key(None);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let resp = child.add_sized(rect.size(), te);
     if resp.changed() { text = text.chars().filter(|c| name_char(*c)).collect(); }
@@ -256,15 +273,15 @@ fn publish_history(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
     for (i, (v, description, time)) in list.iter().enumerate() {
         if i > 0 {
             let r = kit::row(ui, 1.0);
-            ui.painter().hline(ix..=ix + w, r.center().y, Stroke::new(1.0, TABLE_RULE));
+            ui.painter().hline(ix..=ix + w, r.center().y, Stroke::new(1.0, color(ui, TABLE_RULE_ROLE)));
         }
         let r = kit::row(ui, 36.0);
-        let t = kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, v, bold(BODY), TEXT);
+        let t = kit::text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, v, bold(BODY), color(ui, TEXT));
         if !description.is_empty() {
             ui.painter().with_clip_rect(Rect::from_min_max(pos2(t.right() + 16.0, r.top()), pos2(ix + w - 180.0, r.bottom())))
-                .text(pos2(t.right() + 16.0, r.center().y), Align2::LEFT_CENTER, description, regular(BODY), MUTED);
+                .text(pos2(t.right() + 16.0, r.center().y), Align2::LEFT_CENTER, description, regular(BODY), color(ui, MUTED));
         }
-        kit::text(ui, pos2(ix + w, r.center().y), Align2::RIGHT_CENTER, &when(*time * 1000), regular(NOTE), MUTED);
+        kit::text(ui, pos2(ix + w, r.center().y), Align2::RIGHT_CENTER, &when(*time * 1000), regular(NOTE), color(ui, MUTED));
     }
 }
 

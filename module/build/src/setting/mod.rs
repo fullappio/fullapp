@@ -3,6 +3,8 @@ use crate::setting::integration::payment::model::Provider;
 use crate::core::project_setting::{self as setting, Flag};
 use egui::Ui;
 
+pub mod look;
+
 pub struct Section {
     pub group: &'static str,
     pub name: &'static str,
@@ -10,46 +12,46 @@ pub struct Section {
     pub page: fn(&mut FlowApp, &mut Ui),
 }
 
-const fn section(group: &'static str, name: &'static str, switch: Option<Flag>, page: fn(&mut FlowApp, &mut Ui)) -> Section {
+const fn entry(group: &'static str, name: &'static str, switch: Option<Flag>, page: fn(&mut FlowApp, &mut Ui)) -> Section {
     Section { group, name, switch, page }
 }
 
 pub const SECTIONS: &[Section] = &[
-    section("GENERAL", "App Details", None, crate::setting::general::app_details::page),
-    section("GENERAL", "App Assets", None, crate::setting::general::app_assets::page),
-    section("GENERAL", "Nav Bar & App Bar", None, crate::setting::general::nav_bar_settings::page),
-    section("GENERAL", "Walkthroughs", Some(setting::walk::ENABLED), crate::setting::general::walkthroughs::page),
-    section("PROJECT SETUP", "Collaboration", None, crate::setting::project_setup::collab::page::page),
-    section("PROJECT SETUP", "Firebase", None, crate::setting::project_setup::firebase::page::page),
-    section("PROJECT SETUP", "Languages", None, crate::localization::page::page),
-    section("PROJECT SETUP", "Platforms", None, crate::setting::project_setup::platforms::page),
-    section("PROJECT SETUP", "Permissions", None, crate::setting::project_setup::permission::page::page),
-    section("PROJECT SETUP", "Project Dependencies", None, crate::setting::project_setup::dependency::page::page),
-    section("PROJECT SETUP", "Dev Environments", None, crate::setting::project_setup::environment::page::page),
-    section("APP SETTINGS", "Authentication", Some(setting::auth::ENABLED), crate::setting::app_setting::auth::page),
-    section("APP SETTINGS", "Push Notifications", Some(setting::push::ENABLED), crate::setting::app_setting::push::page),
-    section("APP SETTINGS", "Mobile Deployment", None, crate::setting::app_setting::mobile_deployment::page),
-    section("APP SETTINGS", "Web Deployment", None, crate::setting::app_setting::web_deployment::page),
-    section("APP SETTINGS", "Publish as Library", None, crate::setting::app_setting::library::page),
-    section("DYNAMIC LINKS", "Setup", Some(setting::dl::ENABLED), crate::setting::project_setup::dynamic_links::setup_page),
-    section("DYNAMIC LINKS", "Links", None, crate::setting::project_setup::dynamic_links::links_section),
-    section("DYNAMIC LINKS", "Analytics", None, crate::setting::project_setup::dynamic_links::analytics_section),
-    section("IN APP PURCHASE", "Stripe", Some(setting::stripe::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Stripe)),
-    section("INTEGRATIONS", "SQLite", Some(setting::sqlite::ENABLED), crate::setting::integration::sqlite::page),
-    section("INTEGRATIONS", "GitHub", None, crate::setting::integration::github::page),
-    section("INTEGRATIONS", "Google Analytics", Some(setting::ga::ENABLED), crate::setting::integration::analytics::page),
-    section("INTEGRATIONS", "Google Maps", None, crate::setting::integration::maps::page),
-    section("INTEGRATIONS", "AdMob", Some(setting::admob::ENABLED), crate::setting::integration::admob::page),
-    section("PROJECT SETUP", "Supabase", Some(setting::supabase::ENABLED), crate::setting::integration::supabase::page::page),
-    section("IN APP PURCHASE", "Braintree", Some(setting::braintree::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Braintree)),
-    section("IN APP PURCHASE", "RevenueCat", Some(setting::revenuecat::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::RevenueCat)),
-    section("IN APP PURCHASE", "Razorpay", Some(setting::razorpay::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Razorpay)),
-    section("INTEGRATIONS", "Algolia", Some(setting::algolia::ENABLED), crate::setting::integration::algolia::page),
-    section("INTEGRATIONS", "Mux Livestream", Some(setting::mux::ENABLED), crate::setting::integration::mux::page),
-    section("INTEGRATIONS", "OneSignal", Some(setting::onesignal::ENABLED), crate::setting::integration::onesignal::page),
-    section("PROJECT SETUP", "AI Skills", None, |app, ui| crate::ai::skills::page(&mut app.schema, &mut app.editor, ui)),
-    section("PROJECT SETUP", "Best practices", None, crate::setting::project_setup::best_practice::page::page),
-    section("APP SETTINGS", "Live Activities", None, crate::setting::app_setting::live_activity::page),
+    entry("GENERAL", "App Details", None, crate::setting::general::app_details::page),
+    entry("GENERAL", "App Assets", None, crate::setting::general::app_assets::page),
+    entry("GENERAL", "Nav Bar & App Bar", None, crate::setting::general::nav_bar_settings::page),
+    entry("GENERAL", "Walkthroughs", Some(setting::walk::ENABLED), crate::setting::general::walkthroughs::page),
+    entry("PROJECT SETUP", "Collaboration", None, crate::setting::project_setup::collab::page::page),
+    entry("PROJECT SETUP", "Firebase", None, crate::setting::project_setup::firebase::page::page),
+    entry("PROJECT SETUP", "Languages", None, crate::localization::page::page),
+    entry("PROJECT SETUP", "Platforms", None, crate::setting::project_setup::platforms::page),
+    entry("PROJECT SETUP", "Permissions", None, crate::setting::project_setup::permission::page::page),
+    entry("PROJECT SETUP", "Project Dependencies", None, crate::setting::project_setup::dependency::page::page),
+    entry("PROJECT SETUP", "Dev Environments", None, crate::setting::project_setup::environment::page::page),
+    entry("APP SETTINGS", "Authentication", Some(setting::auth::ENABLED), crate::setting::app_setting::auth::page),
+    entry("APP SETTINGS", "Push Notifications", Some(setting::push::ENABLED), crate::setting::app_setting::push::page),
+    entry("APP SETTINGS", "Mobile Deployment", None, crate::setting::app_setting::mobile_deployment::page),
+    entry("APP SETTINGS", "Web Deployment", None, crate::setting::app_setting::web_deployment::page),
+    entry("APP SETTINGS", "Publish as Library", None, crate::setting::app_setting::library::page),
+    entry("DYNAMIC LINKS", "Setup", Some(setting::dl::ENABLED), crate::setting::project_setup::dynamic_links::setup_page),
+    entry("DYNAMIC LINKS", "Links", None, crate::setting::project_setup::dynamic_links::links_section),
+    entry("DYNAMIC LINKS", "Analytics", None, crate::setting::project_setup::dynamic_links::analytics_section),
+    entry("IN APP PURCHASE", "Stripe", Some(setting::stripe::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Stripe)),
+    entry("INTEGRATIONS", "SQLite", Some(setting::sqlite::ENABLED), crate::setting::integration::sqlite::page),
+    entry("INTEGRATIONS", "GitHub", None, crate::setting::integration::github::page),
+    entry("INTEGRATIONS", "Google Analytics", Some(setting::ga::ENABLED), crate::setting::integration::analytics::page),
+    entry("INTEGRATIONS", "Google Maps", None, crate::setting::integration::maps::page),
+    entry("INTEGRATIONS", "AdMob", Some(setting::admob::ENABLED), crate::setting::integration::admob::page),
+    entry("PROJECT SETUP", "Supabase", Some(setting::supabase::ENABLED), crate::setting::integration::supabase::page::page),
+    entry("IN APP PURCHASE", "Braintree", Some(setting::braintree::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Braintree)),
+    entry("IN APP PURCHASE", "RevenueCat", Some(setting::revenuecat::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::RevenueCat)),
+    entry("IN APP PURCHASE", "Razorpay", Some(setting::razorpay::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Razorpay)),
+    entry("INTEGRATIONS", "Algolia", Some(setting::algolia::ENABLED), crate::setting::integration::algolia::page),
+    entry("INTEGRATIONS", "Mux Livestream", Some(setting::mux::ENABLED), crate::setting::integration::mux::page),
+    entry("INTEGRATIONS", "OneSignal", Some(setting::onesignal::ENABLED), crate::setting::integration::onesignal::page),
+    entry("PROJECT SETUP", "AI Skills", None, |app, ui| crate::ai::skills::page(&mut app.schema, &mut app.editor, ui)),
+    entry("PROJECT SETUP", "Best practices", None, crate::setting::project_setup::best_practice::page::page),
+    entry("APP SETTINGS", "Live Activities", None, crate::setting::app_setting::live_activity::page),
 ];
 
 pub fn index_of(name: &str) -> Option<usize> {
@@ -58,8 +60,15 @@ pub fn index_of(name: &str) -> Option<usize> {
 
 pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     let s = &SECTIONS[app.schema.settings_sel.min(SECTIONS.len() - 1)];
-    (s.page)(app, ui);
+    if s.name == "AI Skills" {
+        (s.page)(app, ui);
+    } else {
+        look::zone(ui, app.dashboard.light, |ui| (s.page)(app, ui));
+    }
 }
+
+#[cfg(test)]
+mod zone_tests;
 
 #[cfg(test)]
 mod tests {

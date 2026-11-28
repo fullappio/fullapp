@@ -3,31 +3,36 @@ use crate::studio::FlowApp;
 use fullapp_ui::control::*;
 use crate::setting::control::open_section;
 use crate::core::project_setting as setting;
-use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     fullapp_ui::control::page(ui, "push-notifications-scroll", |ui, card, x| content(app, ui, card, x));
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
-    app_header(ui, x, "Push Notifications", &[(icon::PLAY, "Tutorial", TUTORIAL), (icon::BOOK_OPEN, "Docs", DOCS)],
-        "Allow users to receive push notifications inside of your app. Setup only takes a few steps.");
+    let (tutorial_label, docs_label) = (t!("build-setting-push-tutorial"), t!("build-setting-push-docs"));
+    app_header(ui, x, &t!("build-setting-push-title"), &[(icon::PLAY, &tutorial_label, TUTORIAL), (icon::BOOK_OPEN, &docs_label, DOCS)],
+        &t!("build-setting-push-subtitle"));
     space(ui, 12.5);
     let p = app.project.scope();
     let on = enabled(p);
-    if let Some(v) = crate::setting::app_setting::auth::top_switch(ui, x, Id::new(setting::push::ENABLED.name()), "Enable Push Notifications", on, None) { setting::push::ENABLED.set(p, v); }
+    if let Some(v) = crate::setting::app_setting::auth::top_switch(ui, x, Id::new(setting::push::ENABLED.name()), &t!("build-setting-push-enable"), on, None) { setting::push::ENABLED.set(p, v); }
     if !on { space(ui, 20.0); return; }
     space(ui, 1.0);
     let scheduled = setting::push::SCHEDULING.on(p);
-    if let Some(v) = crate::setting::app_setting::auth::switch_line(ui, x, Id::new(setting::push::SCHEDULING.name()), "Allow Scheduling", scheduled, true, Some(TIP_SCHEDULING), 42.0, 340.0) { setting::push::SCHEDULING.set(p, v); }
+    if let Some(v) = crate::setting::app_setting::auth::switch_line(ui, x, Id::new(setting::push::SCHEDULING.name()), &t!("build-setting-push-allow-scheduling"), scheduled, true, Some(t!("build-setting-push-tip-scheduling").as_str()), 42.0, 340.0) { setting::push::SCHEDULING.set(p, v); }
     if scheduled {
         space(ui, 11.5);
         let r = row(ui, 16.0);
-        label(ui, x, r.center().y, "Scheduler Granularity", false);
+        label(ui, x, r.center().y, &t!("build-setting-push-granularity"), false);
         space(ui, 5.5);
         let r = row(ui, 32.0);
         let current = GRANULARITIES.iter().position(|g| *g == granularity(p));
-        if let Some(i) = select_hint(ui, Rect::from_min_size(pos2(x, r.top()), vec2(360.0, 32.0)), Id::new(setting::push::GRANULARITY.name()), current, &GRANULARITIES, "1 Hour") {
+        let shown: Vec<String> = GRANULARITIES.iter().map(|g| granularity_label(g)).collect();
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+        if let Some(i) = select_hint(ui, Rect::from_min_size(pos2(x, r.top()), vec2(360.0, 32.0)), Id::new(setting::push::GRANULARITY.name()), current, &shown, &granularity_label("1 Hour")) {
             setting::push::GRANULARITY.set(p, GRANULARITIES[i]);
         }
         space(ui, 6.5);
@@ -35,12 +40,13 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
         space(ui, 1.0);
     }
     let prompt = auto_prompt(p);
-    if let Some(v) = crate::setting::app_setting::auth::switch_line(ui, x, Id::new(setting::push::PERMISSION_ON_LAUNCH.name()), "Automatically Prompt Users for Permission", prompt, true, Some(TIP_AUTO_PROMPT), 42.0, 340.0) {
+    let tip_prompt = [t!("build-setting-push-tip-auto-prompt-1"), String::new(), t!("build-setting-push-tip-auto-prompt-2")].join("\n");
+    if let Some(v) = crate::setting::app_setting::auth::switch_line(ui, x, Id::new(setting::push::PERMISSION_ON_LAUNCH.name()), &t!("build-setting-push-auto-prompt"), prompt, true, Some(tip_prompt.as_str()), 42.0, 340.0) {
         setting::push::PERMISSION_ON_LAUNCH.set(p, v);
     }
     if !prompt {
         space(ui, 7.0);
-        let (_, clicked) = notice(ui, x, NoticeStyle { semibold_link: true, ..NoticeStyle::INFO }, PERMISSION_BANNER, "Open Permissions", Id::new("push-open-permissions"));
+        let (_, clicked) = notice(ui, x, NoticeStyle { semibold_link: true, ..NoticeStyle::INFO }, &t!("build-setting-push-permission-banner"), &t!("build-setting-push-open-permissions"), Id::new("push-open-permissions"));
         if clicked { open_section(app, "Permissions"); }
         space(ui, 12.0);
     } else {
@@ -50,14 +56,24 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     deployment(app, ui, x);
 }
 
+fn granularity_label(g: &str) -> String {
+    match g {
+        "1 minute" => t!("build-setting-push-granularity-1-minute"),
+        "5 minutes" => t!("build-setting-push-granularity-5-minutes"),
+        "15 minutes" => t!("build-setting-push-granularity-15-minutes"),
+        "1 Hour" => t!("build-setting-push-granularity-1-hour"),
+        other => other.to_string(),
+    }
+}
+
 fn deployment(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let fold_id = Id::new("push-deployment-open");
     let mut open = ui.ctx().data(|d| d.get_temp::<bool>(fold_id).unwrap_or(true));
     space(ui, 12.0);
     let r = row(ui, 20.0);
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Deployment Status", bold(SECTION), TEXT);
+    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-push-deployment-status"), bold(SECTION), color(ui, Role::FormText));
     let c = text(ui, pos2(t.right() + 13.0, r.center().y + 0.5), Align2::CENTER_CENTER,
-        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), MUTED);
+        &(if open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }).to_string(), lucide(13.0), color(ui, Role::FormTextMuted));
     let resp = ui.interact(t.union(c).expand(3.0), Id::new("push-deployment-fold"), Sense::click());
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(fold_id, open)); }
@@ -65,15 +81,16 @@ fn deployment(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 9.0);
     let r = row(ui, 32.0);
     let cy = r.center().y;
-    let galley = ui.painter().layout_no_wrap("Not deployed".into(), regular(NOTE), DANGER);
+    let danger = color(ui, Role::Danger);
+    let galley = ui.painter().layout_no_wrap(t!("build-setting-push-not-deployed"), regular(NOTE), danger);
     let pill = Rect::from_min_size(pos2(x, cy - 11.0), vec2(galley.size().x + 32.0, 22.0));
     let p = ui.painter();
-    p.rect(pill, 11, DANGER_FILL, Stroke::new(1.0, Color32::from_rgb(0x4A, 0x2A, 0x29)), StrokeKind::Inside);
-    p.circle_filled(pos2(pill.left() + 12.0, cy), 2.5, DANGER);
-    p.galley(pos2(pill.left() + 21.0, cy - galley.size().y / 2.0), galley, DANGER);
+    p.rect(pill, 11, color(ui, Role::DangerFill), Stroke::new(1.0, color(ui, Role::BuildSettingPushPillEdge)), StrokeKind::Inside);
+    p.circle_filled(pos2(pill.left() + 12.0, cy), 2.5, danger);
+    p.galley(pos2(pill.left() + 21.0, cy - galley.size().y / 2.0), galley, danger);
     let button = Rect::from_min_size(pos2(x + WIDE - 96.0, r.top()), vec2(96.0, 32.0));
-    if primary_button(ui, button, icon::ROCKET, "Deploy", Id::new("push-deploy"), true).clicked() {
-        app.toast(DEPLOY_MESSAGE);
+    if primary_button(ui, button, icon::ROCKET, &t!("build-setting-push-deploy"), Id::new("push-deploy"), true).clicked() {
+        app.toast(t!("build-setting-push-deploy-message"));
     }
     space(ui, 20.0);
 }

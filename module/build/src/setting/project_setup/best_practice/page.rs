@@ -1,14 +1,41 @@
 use crate::studio::FlowApp;
 use crate::setting::project_setup::best_practice::rules::{self as rules, Custom, Level, Personal};
-use fullapp_ui::control::{self as kit, regular, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};
-use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_ui::control::{self as kit, regular, bold, NOTE, WIDE};
+use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub const SUBTITLE: &str = "Pick how closely agents follow each practice in this project. Practices apply to edits made by agents: the FullApp agent panel, the home screen agent, and coding agents using FullApp's tools. Edits you make by hand in the editor are never checked. A team requirement holds for agents that use those tools; an agent that edits the project file directly can skip it, so treat it as strong guidance rather than a lock.";
 pub const PROJECT_NONE: &str = "None yet. Ask your agent to write a practice for this project; it adds it to fullapp/project.json.";
 pub const PERSONAL_NONE: &str = "None yet. Ask your agent to write a practice just for you; it follows you into every project you open.";
 pub const TIP_JUST_FOR_ME: &str = "Turns on Guide for you in every project, without changing it for anyone else.";
 
-const BADGE_FILL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
+fn level_name(level: Level) -> String {
+    match level {
+        Level::Off => t!("build-setting-best-practice-off"),
+        Level::Guide => t!("build-setting-best-practice-guide"),
+        Level::Warn => t!("build-setting-best-practice-warn"),
+        Level::Block => t!("build-setting-best-practice-block"),
+    }
+}
+
+fn level_tip(level: Level) -> String {
+    match level {
+        Level::Off => t!("build-setting-best-practice-off-tip"),
+        Level::Guide => t!("build-setting-best-practice-guide-tip"),
+        Level::Warn => t!("build-setting-best-practice-warn-tip"),
+        Level::Block => t!("build-setting-best-practice-block-tip"),
+    }
+}
+
+fn practice_text(practice: &rules::Practice) -> (String, String) {
+    match practice.id {
+        "typed_data" => (t!("build-setting-best-practice-typed-data"), t!("build-setting-best-practice-typed-data-description")),
+        "error_states" => (t!("build-setting-best-practice-error-states"), t!("build-setting-best-practice-error-states-description")),
+        "environments" => (t!("build-setting-best-practice-environments"), t!("build-setting-best-practice-environments-description")),
+        _ => (practice.name.to_string(), practice.description.to_string()),
+    }
+}
 
 fn personal(ctx: &egui::Context) -> Personal {
     let id = Id::new("best-practices-personal");
@@ -31,16 +58,16 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
-    kit::header(ui, x, "Best practices", None, SUBTITLE);
+    kit::header(ui, x, &t!("build-setting-best-practice-best-practices"), None, &t!("build-setting-best-practice-subtitle"));
     let mut mine = personal(ui.ctx());
     let mut custom = rules::project_custom(&app.project);
-    section(ui, x, "This project", PROJECT_NONE, custom.is_empty());
+    section(ui, x, true, &t!("build-setting-best-practice-this-project"), &t!("build-setting-best-practice-project-none"), custom.is_empty());
     let mut changed = false;
     for (i, c) in custom.iter_mut().enumerate() {
         changed |= custom_card(ui, x, c, Id::new(("best-practices-project", i)));
     }
     if changed { rules::set_project_custom(app.project.scope(), &custom); }
-    section(ui, x, "Just for you", PERSONAL_NONE, mine.custom.is_empty());
+    section(ui, x, false, &t!("build-setting-best-practice-just-for-you"), &t!("build-setting-best-practice-personal-none"), mine.custom.is_empty());
     let mut changed = false;
     for (i, c) in mine.custom.iter_mut().enumerate() {
         changed |= custom_card(ui, x, c, Id::new(("best-practices-personal", i)));
@@ -51,7 +78,8 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         if i > 0 { kit::space(ui, 8.0); }
         let level = rules::level(&app.project, practice.id);
         let just = mine.guides(practice.id);
-        let (picked, toggled) = practice_card(ui, x, practice.name, Some("FullApp"), practice.description, level, (level == Level::Off).then_some(just), Id::new(("best-practices", practice.id)));
+        let (name, description) = practice_text(practice);
+        let (picked, toggled) = practice_card(ui, x, &name, Some("FullApp"), &description, level, (level == Level::Off).then_some(just), Id::new(("best-practices", practice.id)));
         if let Some(l) = picked { rules::set_level(app.project.scope(), practice.id, l); }
         if let Some(on) = toggled {
             mine.set_guide(practice.id, on);
@@ -61,14 +89,14 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     kit::space(ui, 24.0);
 }
 
-fn section(ui: &mut Ui, x: f32, title: &str, none: &str, empty: bool) {
-    kit::space(ui, if title == "This project" { 16.0 } else { 13.0 });
+fn section(ui: &mut Ui, x: f32, first: bool, title: &str, none: &str, empty: bool) {
+    kit::space(ui, if first { 16.0 } else { 13.0 });
     let r = kit::row(ui, 18.0);
-    kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(14.0), TEXT);
+    kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(14.0), color(ui, Role::FormText));
     if empty {
         kit::space(ui, 9.0);
         let r = kit::row(ui, 17.0);
-        kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, none, regular(NOTE), MUTED);
+        kit::text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, none, regular(NOTE), color(ui, Role::FormTextMuted));
     } else {
         kit::space(ui, 8.0);
     }
@@ -88,37 +116,38 @@ fn practice_card(ui: &mut Ui, x: f32, name: &str, badge: Option<&str>, descripti
     let h = 45.0 + desc_h + 12.0 + 30.0 + if just.is_some() { 40.0 } else { 15.0 };
     let card = kit::card(ui, x, x + WIDE - 1.0, h);
     let top = card.top();
-    let t = kit::text(ui, pos2(left, top + 27.5), Align2::LEFT_CENTER, name, bold(14.0), TEXT);
+    let t = kit::text(ui, pos2(left, top + 27.5), Align2::LEFT_CENTER, name, bold(14.0), color(ui, Role::FormText));
     if let Some(b) = badge {
-        kit::badge(ui, t.right() + 8.0, top + 27.5, b, regular(12.0), BADGE_FILL, MUTED, 18.0, 9.0);
+        kit::badge(ui, t.right() + 8.0, top + 27.5, b, regular(12.0), color(ui, Role::BuildSettingBestPracticeBadge), color(ui, Role::FormTextMuted), 18.0, 9.0);
     }
-    kit::paragraph(ui, pos2(left, top + 45.0), description, regular(14.0), TEXT, width, 20.0);
+    kit::paragraph(ui, pos2(left, top + 45.0), description, regular(14.0), color(ui, Role::FormText), width, 20.0);
     let by = top + 45.0 + desc_h + 12.0;
     let mut picked = None;
     let mut bx = left;
     for (l, w) in Level::ALL.into_iter().zip([44.0, 61.0, 56.0, 58.0]) {
-        let galley = ui.painter().layout_no_wrap(l.name().to_string(), kit::semibold(13.0), TEXT);
+        let galley = ui.painter().layout_no_wrap(level_name(l), kit::semibold(13.0), color(ui, Role::FormText));
         let rect = Rect::from_min_size(pos2(bx, by), vec2(w, 30.0));
         let bid = id.with(l.name());
         let resp = ui.interact(rect, bid, Sense::click());
         let chosen = l == level;
         let p = ui.painter();
         if chosen {
-            p.rect_filled(rect, 6, ACCENT);
+            p.rect_filled(rect, 6, color(ui, Role::FormAccent));
         } else {
-            p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { PANEL }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+            p.rect(rect, 6, color(ui, if resp.hovered() { Role::FormHover } else { Role::FormSurface }), Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
         }
-        p.galley(pos2(rect.center().x - galley.size().x / 2.0, rect.center().y - galley.size().y / 2.0), galley, if chosen { Color32::WHITE } else { TEXT });
+        p.galley(pos2(rect.center().x - galley.size().x / 2.0, rect.center().y - galley.size().y / 2.0), galley, color(ui, if chosen { Role::AccentText } else { Role::FormText }));
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        tip_below(ui, bid, rect, l.tooltip(), 11.0);
+        tip_below(ui, bid, rect, &level_tip(l), 11.0);
         if resp.clicked() && !chosen { picked = Some(l); }
         bx = rect.right() + 4.0;
     }
     let mut toggled = None;
     if let Some(on) = just {
         let cy = by + 30.0 + 15.5;
-        let (l, clicked) = kit::checkbox(ui, left + 1.5, cy, id.with("just-for-me"), "Just for me: Guide", regular(12.2), TEXT, on);
-        tip_below(ui, id.with("just-for-me-tip"), l.union(Rect::from_center_size(pos2(left + 8.0, cy), vec2(14.0, 14.0))), TIP_JUST_FOR_ME, 19.0);
+        let ink = color(ui, Role::FormText);
+        let (l, clicked) = kit::checkbox(ui, left + 1.5, cy, id.with("just-for-me"), &t!("build-setting-best-practice-just-for-me-guide"), regular(12.2), ink, on);
+        tip_below(ui, id.with("just-for-me-tip"), l.union(Rect::from_center_size(pos2(left + 8.0, cy), vec2(14.0, 14.0))), &t!("build-setting-best-practice-tip-just-for-me"), 19.0);
         toggled = clicked;
     }
     (picked, toggled)

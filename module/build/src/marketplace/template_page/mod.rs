@@ -1,4 +1,5 @@
 use crate::dashboard::Palette;
+use fullapp_i18n::t;
 use crate::studio::FlowApp;
 use crate::{studio::{projects_dir, Editing, LeftTab}, import::flutterflow as ff_import, core::model::{ImageFit, Project}};
 use egui::{vec2, Align2, FontId, Sense, Stroke, StrokeKind, Ui};
@@ -71,22 +72,22 @@ struct Ratings {
 }
 
 impl Listing {
-    fn kind_label(&self) -> &str {
+    fn kind_label(&self) -> String {
         match self.kind.as_str() {
-            "SAMPLE_APP" => "App",
-            "LIBRARY" => "Library",
-            "TEMPLATE" => "Page / component",
-            _ => &self.kind,
+            "SAMPLE_APP" => t!("build-marketplace-kind-app"),
+            "LIBRARY" => t!("build-marketplace-kind-library"),
+            "TEMPLATE" => t!("build-marketplace-kind-page-component"),
+            _ => self.kind.clone(),
         }
     }
 
     fn price_label(&self) -> String {
         if self.available {
-            "Free".into()
+            t!("build-marketplace-free")
         } else if let Some(cents) = self.price {
             format!("${:.2}", cents as f64 / 100.0)
         } else {
-            "Listing".into()
+            t!("build-marketplace-listing")
         }
     }
 }
@@ -107,7 +108,7 @@ impl Catalog {
             .iter()
             .any(|l| !crate::marketplace::import::catalog::valid_id(&l.id))
         {
-            return Err("Invalid marketplace item identifier".into());
+            return Err(t!("build-marketplace-invalid-id"));
         }
         Ok(Self {
             root: root.to_owned(),
@@ -135,7 +136,7 @@ impl Catalog {
     fn locate() -> Result<Self, String> {
         match Self::root() {
             Some(root) => Self::read(&root),
-            None => Err("Choose the marketplace-local folder to load the catalog.".into()),
+            None => Err(t!("build-marketplace-choose-folder-to-load")),
         }
     }
 }
@@ -246,8 +247,8 @@ pub(crate) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             ui.add_space(88.0);
             ui.label(message);
             let fresh = crate::brand::data_dir().join("marketplace-local");
-            update::bar(state, ui, p, Some(&fresh), "Download the marketplace");
-            if ui.button("Choose marketplace folder…").clicked() {
+            update::bar(state, ui, p, Some(&fresh), &t!("build-marketplace-download"));
+            if ui.button(t!("build-marketplace-choose-folder")).clicked() {
                 if let Some(path) = crate::studio::file_dialog::FileDialog::new().pick_folder() {
                     let result = Catalog::read(&path);
                     if result.is_ok() {
@@ -273,7 +274,7 @@ pub(crate) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
             .take()
             .unwrap()
             .join()
-            .unwrap_or_else(|_| Err("The template importer stopped.".into()));
+            .unwrap_or_else(|_| Err(t!("build-marketplace-importer-stopped")));
         match result {
             Err(e) => state.error = e,
             Ok((mut project, report)) => {
@@ -299,9 +300,12 @@ pub(crate) fn show(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                     app.left = LeftTab::CustomCode;
                 }
                 if app.save() {
-                    app.toast(format!(
-                        "Imported {} pages, {} components, {} actions ({} skipped)",
-                        report.pages, report.components, report.actions, report.actions_skipped
+                    app.toast(t!(
+                        "build-marketplace-imported-summary",
+                        pages = report.pages.to_string(),
+                        components = report.components.to_string(),
+                        actions = report.actions.to_string(),
+                        skipped = report.actions_skipped.to_string()
                     ));
                 }
             }

@@ -1,12 +1,12 @@
 use crate::studio::FlowApp;
-use fullapp_ui::control::{self as kit, regular, icon, space, text, Border, FieldOptions, BODY, ERROR_TEXT, MUTED, NOTE};
+use fullapp_ui::control::{self as kit, regular, icon, space, text, Border, FieldOptions, BODY, NOTE};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/exporting/push-to-github/";
 pub const APP_URL: &str = "https://github.com/apps/flutterflow-app";
 pub const HINT: &str = "https://github.com/owner/repository";
-pub const INVALID: &str = "Use a URL like https://github.com/owner/repository";
-pub const TIP_DART_FIX: &str = "Cleans up generated code before each push. Pushes take longer.";
 
 pub fn valid_repository(url: &str) -> bool {
     let Some(path) = url.trim().strip_prefix("https://github.com/") else { return false };
@@ -30,14 +30,15 @@ fn emulated_repository(url: &str) -> Result<(), String> {
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "github-scroll", |ui, _card, x| {
         let o = ui.cursor().top() - 48.5;
-        kit::header_chips(ui, x, "GitHub", &[(icon::BOOK_OPEN, "Docs", DOCS)], &[
-            ("Push this project's code to a GitHub repository. Requires the ", None), ("FullApp GitHub App", Some(APP_URL)), (".", None),
+        let (docs, push, app_name, end) = (t!("build-setting-integration-docs"), t!("build-setting-github-push-this-projects-code"), t!("build-setting-github-fullapp-github-app"), t!("build-setting-github-push-end"));
+        kit::header_chips(ui, x, "GitHub", &[(icon::BOOK_OPEN, docs.as_str(), DOCS)], &[
+            (push.as_str(), None), (app_name.as_str(), Some(APP_URL)), (end.as_str(), None),
         ]);
         kit::goto(ui, o + 140.5);
         let right = x + fullapp_ui::control::WIDE;
         let p = app.project.scope();
-        kit::fold_card(ui, Id::new("github-repository"), x, right, "Repository", None, |ui, top| {
-            text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, "Repository URL", regular(NOTE), MUTED);
+        kit::fold_card(ui, Id::new("github-repository"), x, right, &t!("build-setting-github-repository"), None, |ui, top| {
+            text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, &t!("build-setting-github-repository-url"), regular(NOTE), color(ui, Role::FormTextMuted));
             let field = Rect::from_min_max(pos2(x + 24.0, top + 77.0), pos2(right - 139.0, top + 108.5));
             let id = Id::new("github-url");
             let saved = crate::core::project_setting::github::REPO.get(p);
@@ -47,30 +48,30 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             if e.changed || e.left { ui.ctx().data_mut(|d| d.insert_temp(id.with("typed"), value.clone())); }
             let valid = valid_repository(&value);
             let b = Rect::from_min_max(pos2(right - 129.0, top + 77.0), pos2(right - 24.0, top + 108.5));
-            if kit::accent_button(ui, b, '\u{e103}', "Connect", Id::new("github-connect"), valid, regular(BODY)).clicked() {
+            if kit::accent_button(ui, b, '\u{e103}', &t!("build-setting-github-connect"), Id::new("github-connect"), valid, regular(BODY)).clicked() {
                 match emulated_repository(&value) {
                     Ok(()) => {
                         crate::core::project_setting::github::REPO.set(p, value.trim().to_string());
-                        fullapp_ui::control::show_toast(ui.ctx(), "Repository connected (emulate). Push the downloaded code to it with git.");
+                        fullapp_ui::control::show_toast(ui.ctx(), &t!("build-setting-github-repository-connected-emulate"));
                     }
-                    Err(error) => fullapp_ui::control::show_toast(ui.ctx(), &format!("GitHub emulator: {error}")),
+                    Err(error) => fullapp_ui::control::show_toast(ui.ctx(), &t!("build-setting-github-emulator-error", error = error)),
                 }
             }
             if !value.trim().is_empty() && !valid {
-                text(ui, pos2(x + 24.0, top + 126.5), Align2::LEFT_CENTER, INVALID, regular(NOTE), ERROR_TEXT);
+                text(ui, pos2(x + 24.0, top + 126.5), Align2::LEFT_CENTER, &t!("build-setting-github-use-a-url-like"), regular(NOTE), color(ui, Role::ErrorText));
                 kit::goto(ui, top + 157.5);
             } else {
                 kit::goto(ui, top + 132.5);
             }
         });
         space(ui, 16.5);
-        kit::fold_card(ui, Id::new("github-advanced"), x, right, "Advanced Settings", None, |ui, top| {
+        kit::fold_card(ui, Id::new("github-advanced"), x, right, &t!("build-setting-github-advanced-settings"), None, |ui, top| {
             let on = crate::core::project_setting::github::DART_FIX.on(p);
-            let (l, nv) = kit::switch_label(ui, x + 24.0, top + 71.5, Id::new("github-dart-fix"), "Run \"dart fix\"", on, 38.0);
+            let (l, nv) = kit::switch_label(ui, x + 24.0, top + 71.5, Id::new("github-dart-fix"), &t!("build-setting-github-run-dart-fix"), on, 38.0);
             if let Some(nv) = nv { crate::core::project_setting::github::DART_FIX.set(p, nv); }
             let info = pos2(l.right() + 9.5, top + 73.0);
-            text(ui, info, Align2::CENTER_CENTER, &icon::INFO.to_string(), kit::lucide(12.5), MUTED);
-            kit::tip_below(ui, Id::new("github-dart-fix-tip"), Rect::from_center_size(info, vec2(14.0, 14.0)), TIP_DART_FIX);
+            text(ui, info, Align2::CENTER_CENTER, &icon::INFO.to_string(), kit::lucide(12.5), color(ui, Role::FormTextMuted));
+            kit::tip_below(ui, Id::new("github-dart-fix-tip"), Rect::from_center_size(info, vec2(14.0, 14.0)), &t!("build-setting-github-cleans-up-generated-code"));
             kit::goto(ui, top + 111.5);
         });
         space(ui, 30.0);

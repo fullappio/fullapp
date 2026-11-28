@@ -1,18 +1,13 @@
 use crate::studio::FlowApp;
 use crate::core::model::{Project, VarType};
 use crate::core::project_setting as setting;
-use fullapp_ui::control::{self as kit, regular, bold, Border, ACCENT, CARD_BORDER, ERROR_TEXT, FIELD, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT};
+use fullapp_ui::control::{self as kit, regular, bold, Border, FIELD, NOTE};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::editor::data::schema::EnvValue;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/testing/dev-environments/";
-pub const SUBTITLE: &str = "Configure development environments for your project.";
-pub const ENVIRONMENTS_HELP: &str = "Environment-specific settings and values you edit apply to the selected environment.";
-pub const VALUES_HELP: &str = "Names and types are shared by every environment; each environment sets its own value.";
-pub const NO_VALUES: &str = "No environment values yet.";
-pub const TIP_PRIVATE: &str = "Private values are excluded from the compiled application code and remain hidden from end users. However, if used in a private API call, the value may appear in the generated cloud function code. Ensure sensitive values are managed securely when exporting or pushing to GitHub.";
-pub const DELETE_QUESTION: &str = "Are you sure you want to delete this environment?";
-pub const DELETED: &str = "Environment deleted successfully!";
 
 pub const NAME_EMPTY: &str = "Name must not be empty";
 pub const NAME_USED: &str = "Name already used";
@@ -27,10 +22,10 @@ pub const TYPES: [(&str, VarType); 4] = [("Integer", VarType::Integer), ("Double
 const LUCIDE_PLUS: char = '\u{e13d}';
 const LUCIDE_INFO: char = '\u{e0f9}';
 
-const BADGE_FILL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
-const RADIO_RING: Color32 = Color32::from_rgb(0x2A, 0x2F, 0x35);
-const SCRIM: Color32 = Color32::from_black_alpha(115);
-const DELETE_FILL: Color32 = Color32::from_rgb(0xCA, 0x4C, 0x3A);
+const BADGE_FILL: Role = Role::BuildSettingEnvironmentBadge;
+const RADIO_RING: Role = Role::BuildSettingEnvironmentRadio;
+const SCRIM: Role = Role::BuildSettingEnvironmentScrim;
+const DELETE_FILL: Role = Role::Error;
 
 pub fn environments(p: &Project) -> Vec<String> {
     crate::setting::project_setup::environment::model::visible_environments(p)
@@ -171,6 +166,21 @@ pub fn value_char(ty: VarType) -> fn(char) -> bool {
     }
 }
 
+fn shown_error(e: &str) -> String {
+    match e {
+        NAME_EMPTY => t!("build-setting-environment-name-empty"),
+        NAME_USED => t!("build-setting-environment-name-used"),
+        NAME_LONG => t!("build-setting-environment-name-long"),
+        VALUE_NAME_EMPTY => t!("build-setting-environment-value-name-empty"),
+        VALUE_NAME_DIGIT => t!("build-setting-environment-value-name-digit"),
+        VALUE_NAME_LONG => t!("build-setting-environment-value-name-long"),
+        _ => match e.strip_prefix("Name \"").and_then(|rest| rest.strip_suffix("\" already in use.")) {
+            Some(name) => t!("build-setting-environment-value-name-in-use", name = name),
+            None => e.to_string(),
+        },
+    }
+}
+
 pub fn missing_values(p: &Project) -> Vec<(String, String)> {
     let envs = environments(p);
     p.env_values.iter().filter_map(|v| {
@@ -207,14 +217,14 @@ fn draw_toast(ctx: &egui::Context) {
     if now - since > 4.0 { ctx.data_mut(|d| d.remove::<(String, f64)>(id)); return; }
     ctx.request_repaint();
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("layer")));
-    let galley = painter.layout_no_wrap(message, regular(kit::BODY), TEXT);
+    let galley = painter.layout_no_wrap(message, regular(kit::BODY), color(ctx, Role::FormText));
     let screen = ctx.content_rect();
     let size = vec2((galley.size().x + 56.0).max(359.0), 43.0);
     let rect = Rect::from_min_size(pos2(screen.right() - 16.0 - size.x, screen.bottom() - 87.0), size);
-    painter.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 8));
-    painter.rect(rect, 8, PANEL, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    painter.text(pos2(rect.left() + 19.5, rect.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_CIRCLE_CHECK.to_string(), kit::lucide(15.0), crate::studio::GREEN);
-    painter.galley(pos2(rect.left() + 37.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
+    painter.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: color(ctx, Role::BuildSettingEnvironmentToastShadow) }.as_shape(rect, 8));
+    painter.rect(rect, 8, color(ctx, Role::FormSurface), Stroke::new(1.0, color(ctx, Role::FormFieldEdge)), StrokeKind::Inside);
+    painter.text(pos2(rect.left() + 19.5, rect.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_CIRCLE_CHECK.to_string(), kit::lucide(15.0), color(ctx, Role::Success));
+    painter.galley(pos2(rect.left() + 37.0, rect.center().y - galley.size().y / 2.0), galley, color(ctx, Role::FormText));
 }
 fn show_toast(ctx: &egui::Context, message: &str) {
     let now = ctx.input(|i| i.time);
@@ -224,26 +234,26 @@ fn show_toast(ctx: &egui::Context, message: &str) {
 fn plus_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     let p = ui.painter();
-    p.rect(rect, 6, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
-    let galley = p.layout_no_wrap(label_text.to_string(), regular(kit::BODY), TEXT);
+    p.rect(rect, 6, if resp.hovered() { color(ui, Role::FormHover) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
+    let galley = p.layout_no_wrap(label_text.to_string(), regular(kit::BODY), color(ui, Role::FormText));
     let x = rect.left() + 17.0;
-    p.text(pos2(x + 6.5, rect.center().y), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), kit::lucide(13.0), TEXT);
-    p.galley(pos2(x + 20.5, rect.center().y - galley.size().y / 2.0), galley, TEXT);
+    p.text(pos2(x + 6.5, rect.center().y), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), kit::lucide(13.0), color(ui, Role::FormText));
+    p.galley(pos2(x + 20.5, rect.center().y - galley.size().y / 2.0), galley, color(ui, Role::FormText));
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp.clicked()
 }
 
-fn dialog_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id, fill: Option<Color32>) -> bool {
-    let look = match fill { Some(c) => kit::ButtonLook::filled_with(c, c.gamma_multiply(0.9)), None => kit::ButtonLook::outlined() };
+fn dialog_button(ui: &mut Ui, rect: Rect, label_text: &str, id: Id, fill: Option<Role>) -> bool {
+    let look = match fill { Some(role) => { let c = color(ui, role); kit::ButtonLook::filled_with(c, c.gamma_multiply(0.9)) } None => kit::ButtonLook::outlined() };
     kit::button_look(ui, rect, '\0', label_text, id, true, regular(kit::BODY), look).clicked()
 }
 
 fn radio(ui: &Ui, center: egui::Pos2, on: bool) {
     let p = ui.painter();
     if on {
-        p.circle_stroke(center, 4.6, Stroke::new(3.8, ACCENT));
+        p.circle_stroke(center, 4.6, Stroke::new(3.8, color(ui, Role::FormAccent)));
     } else {
-        p.circle_stroke(center, 6.2, Stroke::new(1.3, RADIO_RING));
+        p.circle_stroke(center, 6.2, Stroke::new(1.3, color(ui, RADIO_RING)));
     }
 }
 
@@ -268,8 +278,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let right = card.right() - 28.0;
     let top = card.top();
-    kit::header(ui, x, "Dev Environments", Some(DOCS), "");
-    kit::text(ui, pos2(x, top + 66.5), Align2::LEFT_CENTER, SUBTITLE, regular(kit::SUBTITLE), MUTED);
+    kit::header(ui, x, &t!("build-setting-environment-title"), Some(DOCS), "");
+    kit::text(ui, pos2(x, top + 66.5), Align2::LEFT_CENTER, &t!("build-setting-environment-subtitle"), regular(kit::SUBTITLE), color(ui, Role::FormTextMuted));
     kit::goto(ui, top + 93.0);
     banner(&app.project, ui, x);
     kit::goto(ui, top + 150.0);
@@ -281,13 +291,13 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
 
 fn banner(p: &Project, ui: &mut Ui, x: f32) {
     let n = environments(p).len();
-    let message = format!("Your project has {n} Development Environment{}.", if n == 1 { "" } else { "s" });
+    let message = t!("build-setting-environment-banner", count = n);
     kit::notice(ui, x, kit::NoticeStyle::ENVIRONMENTS, &message, "", Id::new("dev-env-banner"));
 }
 
 fn card_head(ui: &Ui, x: f32, top: f32, title: &str, help: &str) -> Rect {
-    let t = kit::text(ui, pos2(x + 17.0, top + 32.5), Align2::LEFT_CENTER, title, bold(14.9), TEXT);
-    kit::text(ui, pos2(x + 17.0, top + 62.0), Align2::LEFT_CENTER, help, regular(kit::BODY), MUTED);
+    let t = kit::text(ui, pos2(x + 17.0, top + 32.5), Align2::LEFT_CENTER, title, bold(14.9), color(ui, Role::FormText));
+    kit::text(ui, pos2(x + 17.0, top + 62.0), Align2::LEFT_CENTER, help, regular(kit::BODY), color(ui, Role::FormTextMuted));
     t
 }
 
@@ -296,9 +306,9 @@ fn environments_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
     let current = active(p);
     let rect = kit::card(ui, x, right, 137.0);
     let top = rect.top();
-    card_head(ui, x, top, "Environments", ENVIRONMENTS_HELP);
+    card_head(ui, x, top, &t!("build-setting-environment-environments"), &t!("build-setting-environment-environments-help"));
     let button = Rect::from_min_max(pos2(right - 177.0, top + 16.5), pos2(right - 17.0, top + 48.5));
-    if plus_button(ui, button, "Add Environment", Id::new("dev-env-add")) {
+    if plus_button(ui, button, &t!("build-setting-environment-add-environment"), Id::new("dev-env-add")) {
         set_dialog(ui.ctx(), Some(Dialog::Add { name: String::new(), tried: false }));
     }
     for (i, name) in names.iter().enumerate() {
@@ -307,19 +317,19 @@ fn environments_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
         let id = Id::new(("dev-env-card", name.as_str()));
         let resp = ui.interact(r, id, Sense::click());
         let painter = ui.painter();
-        painter.rect(r, 6, if resp.hovered() && !chosen { MENU_HIGHLIGHT } else { Color32::TRANSPARENT },
-            Stroke::new(1.0, if chosen { ACCENT } else { FIELD_BORDER }), StrokeKind::Inside);
+        painter.rect(r, 6, if resp.hovered() && !chosen { color(ui, Role::FormHover) } else { Color32::TRANSPARENT },
+            Stroke::new(1.0, if chosen { color(ui, Role::FormAccent) } else { color(ui, Role::FormFieldEdge) }), StrokeKind::Inside);
         radio(ui, pos2(r.left() + 20.0, r.center().y), chosen);
-        kit::text(ui, pos2(r.left() + 35.0, r.center().y), Align2::LEFT_CENTER, name, regular(kit::BODY), TEXT);
+        kit::text(ui, pos2(r.left() + 35.0, r.center().y), Align2::LEFT_CENTER, name, regular(kit::BODY), color(ui, Role::FormText));
         let mut on_icon = false;
         if name != "Production" {
             let pencil = pos2(r.right() - 53.5, r.center().y);
             let trash = pos2(r.right() - 21.0, r.center().y);
             on_icon = ui.rect_contains_pointer(Rect::from_center_size(pencil, vec2(26.0, 26.0))) || ui.rect_contains_pointer(Rect::from_center_size(trash, vec2(26.0, 26.0)));
-            if glyph_button(ui, pencil, crate::studio::LUCIDE_PENCIL, 13.0, id.with("rename"), Some("Rename")) {
+            if glyph_button(ui, pencil, crate::studio::LUCIDE_PENCIL, 13.0, id.with("rename"), Some(t!("rename").as_str())) {
                 set_dialog(ui.ctx(), Some(Dialog::Rename { old: name.clone(), name: name.clone(), tried: false }));
             }
-            if glyph_button(ui, trash, crate::studio::LUCIDE_TRASH, 13.0, id.with("delete"), Some("Delete")) {
+            if glyph_button(ui, trash, crate::studio::LUCIDE_TRASH, 13.0, id.with("delete"), Some(t!("delete").as_str())) {
                 set_dialog(ui.ctx(), Some(Dialog::Delete { name: name.clone() }));
             }
         }
@@ -336,26 +346,26 @@ fn values_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32) {
     let rows_h: f32 = errors.iter().map(|e| if e.is_some() { 54.0 } else { 32.0 }).sum::<f32>() + 12.0 * rows.saturating_sub(1) as f32;
     let h = if rows == 0 { 136.0 } else { 118.0 + rows_h + 25.0 };
     let rect = kit::card(ui, x, right, h);
-    let t = card_head(ui, x, top, "Environment Values", VALUES_HELP);
-    kit::badge(ui, t.right() + 9.0, top + 32.5, &env, regular(12.2), BADGE_FILL, MUTED, 20.0, 8.0);
+    let t = card_head(ui, x, top, &t!("build-setting-environment-values"), &t!("build-setting-environment-values-help"));
+    kit::badge(ui, t.right() + 9.0, top + 32.5, &env, regular(12.2), color(ui, BADGE_FILL), color(ui, Role::FormTextMuted), 20.0, 8.0);
     let button = Rect::from_min_max(pos2(right - 134.0, top + 16.5), pos2(right - 17.0, top + 48.5));
-    if plus_button(ui, button, "Add Value", Id::new("dev-env-add-value")) {
+    if plus_button(ui, button, &t!("build-setting-environment-add-value"), Id::new("dev-env-add-value")) {
         set_dialog(ui.ctx(), Some(Dialog::AddValue { name: String::new(), ty: VarType::String, private: false, tried: false }));
     }
     if rows == 0 {
-        kit::text(ui, pos2(x + 17.0, top + 101.0), Align2::LEFT_CENTER, NO_VALUES, regular(kit::BODY), MUTED);
+        kit::text(ui, pos2(x + 17.0, top + 101.0), Align2::LEFT_CENTER, &t!("build-setting-environment-no-values"), regular(kit::BODY), color(ui, Role::FormTextMuted));
         return;
     }
     let cols = Columns::new(x + 17.0, right - 17.0);
     let hy = top + 92.5;
-    for (label, cx) in [("Name", cols.name), ("Data Type", cols.ty), ("Value", cols.value), ("Private", cols.private)] {
-        let l = kit::text(ui, pos2(cx, hy), Align2::LEFT_CENTER, label, kit::semibold(12.4), MUTED);
-        if label == "Private" {
-            let r = kit::text(ui, pos2(l.right() + 11.5, hy), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(12.5), MUTED);
-            kit::tip_with(ui, Id::new("dev-env-private-column"), r.expand(3.0), TIP_PRIVATE, kit::TipStyle::ENVIRONMENTS.below(4.0));
+    for (k, (label, cx)) in [(t!("build-setting-environment-name"), cols.name), (t!("build-setting-environment-data-type"), cols.ty), (t!("build-setting-environment-value"), cols.value), (t!("build-setting-environment-private"), cols.private)].into_iter().enumerate() {
+        let l = kit::text(ui, pos2(cx, hy), Align2::LEFT_CENTER, &label, kit::semibold(12.4), color(ui, Role::FormTextMuted));
+        if k == 3 {
+            let r = kit::text(ui, pos2(l.right() + 11.5, hy), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(12.5), color(ui, Role::FormTextMuted));
+            kit::tip_with(ui, Id::new("dev-env-private-column"), r.expand(3.0), &t!("build-setting-environment-private-tip"), kit::TipStyle::ENVIRONMENTS.below(4.0));
         }
     }
-    ui.painter().hline(cols.name..=right - 17.0, top + 109.0, Stroke::new(1.0, RULE));
+    ui.painter().hline(cols.name..=right - 17.0, top + 109.0, Stroke::new(1.0, color(ui, Role::FormRule)));
     let mut y = top + 118.0;
     let mut remove = None;
     for (i, error) in errors.into_iter().enumerate() {
@@ -378,7 +388,7 @@ fn row_name_error(ui: &Ui, p: &Project, i: usize) -> Option<String> {
     let id = Id::new(("dev-env-value-name", i));
     let draft = ui.ctx().data(|d| d.get_temp::<String>(id.with("draft")))?;
     if draft == p.env_values[i].name { return None; }
-    value_name_error(p, &draft, Some(i))
+    value_name_error(p, &draft, Some(i)).map(|e| shown_error(&e))
 }
 
 fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, top: f32, error: Option<String>) -> bool {
@@ -387,10 +397,10 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
     let id = Id::new(("dev-env-value-name", i));
     let name = p.env_values[i].name.clone();
     let field = Rect::from_min_size(pos2(cols.name, top), vec2(260.0, FIELD));
-    let e = kit::edit_draft(ui, field, id, &name, "Name", value_name_char, if error.is_some() { Border::Error } else { Border::Normal });
+    let e = kit::edit_draft(ui, field, id, &name, &t!("build-setting-environment-name"), value_name_char, if error.is_some() { Border::Error } else { Border::Normal });
     if e.changed && value_name_error(p, &e.text, Some(i)).is_none() { p.env_values[i].name = e.text.clone(); }
     if let Some(error) = &error {
-        kit::text(ui, pos2(cols.name + 10.0, top + 47.5), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
+        kit::text(ui, pos2(cols.name + 10.0, top + 47.5), Align2::LEFT_CENTER, error, regular(NOTE), color(ui, Role::ErrorText));
     }
     let ty = p.env_values[i].ty;
     let tr = Rect::from_min_size(pos2(cols.ty, cy - 16.0), vec2(195.0, FIELD));
@@ -400,7 +410,7 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
         if let Some(v) = kit::switch_at(ui, cols.value, cy, Id::new(("dev-env-value-bool", i, env)), value == "true") {
             set_value(p, i, env, &v.to_string());
         }
-        if !value.is_empty() && glyph_button(ui, pos2(cols.value + 51.5, cy), crate::studio::LUCIDE_X, 12.0, Id::new(("dev-env-value-clear", i, env)), Some("Clear Default Value")) {
+        if !value.is_empty() && glyph_button(ui, pos2(cols.value + 51.5, cy), crate::studio::LUCIDE_X, 12.0, Id::new(("dev-env-value-clear", i, env)), Some(t!("build-setting-environment-clear-default").as_str())) {
             set_value(p, i, env, "");
         }
     } else {
@@ -408,7 +418,7 @@ fn value_row(p: &mut Project, ui: &mut Ui, i: usize, env: &str, cols: &Columns, 
         let vid = Id::new(("dev-env-value", i, env));
         let e = kit::edit_draft(ui, vr, vid, &value, "", value_char(ty), Border::Normal);
         if e.changed { set_value(p, i, env, &e.text); }
-        if glyph_button(ui, pos2(vr.right() - 17.0, cy), crate::studio::LUCIDE_X, 13.5, Id::new(("dev-env-value-clear", i, env)), Some("Clear Default Value")) {
+        if glyph_button(ui, pos2(vr.right() - 17.0, cy), crate::studio::LUCIDE_X, 13.5, Id::new(("dev-env-value-clear", i, env)), Some(t!("build-setting-environment-clear-default").as_str())) {
             set_value(p, i, env, "");
             ui.ctx().data_mut(|d| d.remove::<String>(vid.with("draft")));
         }
@@ -426,7 +436,7 @@ fn dialogs(p: &mut Project, ui: &mut Ui) {
     let screen = ctx.content_rect();
     let barrier = egui::Area::new(Id::new("dev-env-scrim")).order(egui::Order::Middle).fixed_pos(screen.min).show(&ctx, |ui| {
         let (r, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
-        ui.painter().rect_filled(r, 0, SCRIM);
+        ui.painter().rect_filled(r, 0, color(ui, SCRIM));
         resp.clicked()
     }).inner;
     let (width, height) = dialog_size(p, &d, &ctx);
@@ -435,7 +445,7 @@ fn dialogs(p: &mut Project, ui: &mut Ui) {
     egui::Area::new(Id::new("dev-env-dialog-area")).order(egui::Order::Foreground).fixed_pos(rect.min).show(&ctx, |ui| {
         ui.set_min_size(rect.size());
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        ui.painter().rect(rect, 12, PANEL, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+        ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormCardEdge)), StrokeKind::Inside);
         next = dialog_body(p, ui, rect, d);
     });
     if ctx.input(|i| i.key_pressed(Key::Escape)) || barrier { next = None; }
@@ -455,10 +465,11 @@ fn dialog_size(p: &Project, d: &Dialog, ctx: &egui::Context) -> (f32, f32) {
         Dialog::Delete { .. } => (400.0, 121.0),
         Dialog::AddValue { name, tried, .. } => {
             let draft = ctx.data(|data| data.get_temp::<String>(Id::new("dev-env-new-value-name").with("draft"))).unwrap_or_else(|| name.clone());
-            let lines = ctx.fonts_mut(|f| f.layout(draft.clone(), regular(kit::BODY), TEXT, 370.0)).rows.len().max(1);
+            let text_color = color(ctx, Role::FormText);
+            let lines = ctx.fonts_mut(|f| f.layout(draft.clone(), regular(kit::BODY), text_color, 370.0)).rows.len().max(1);
             let extra = 16.0 * (lines as f32 - 1.0);
             let error = value_error_shown(p, &draft, *tried);
-            let error_h = match &error { Some(e) => 11.0 + 16.0 * ctx.fonts_mut(|f| f.layout(e.clone(), regular(NOTE), TEXT, 370.0)).rows.len() as f32, None => 0.0 };
+            let error_h = match &error { Some(e) => 11.0 + 16.0 * ctx.fonts_mut(|f| f.layout(e.clone(), regular(NOTE), text_color, 370.0)).rows.len() as f32, None => 0.0 };
             (440.0, 306.0 + extra + error_h)
         }
     }
@@ -466,7 +477,7 @@ fn dialog_size(p: &Project, d: &Dialog, ctx: &egui::Context) -> (f32, f32) {
 
 fn value_error_shown(p: &Project, name: &str, tried: bool) -> Option<String> {
     let e = value_name_error(p, name, None)?;
-    if name.is_empty() && !tried { None } else { Some(e) }
+    if name.is_empty() && !tried { None } else { Some(shown_error(&e)) }
 }
 
 fn focus_once(ui: &Ui, id: Id) {
@@ -488,27 +499,27 @@ fn dialog_body(p: &mut Project, ui: &mut Ui, rect: Rect, d: Dialog) -> Option<Di
     let renaming = if let Dialog::Rename { old, .. } = &d { Some(old.clone()) } else { None };
     match d {
         Dialog::Add { mut name, mut tried } | Dialog::Rename { mut name, mut tried, .. } => {
-            let title = if renaming.is_some() { "Rename Environment" } else { "Add Environment" };
-            let error = env_name_error(p, &name, renaming.as_deref()).filter(|_| tried);
+            let title = if renaming.is_some() { t!("build-setting-environment-rename-environment") } else { t!("build-setting-environment-add-environment") };
+            let error = env_name_error(p, &name, renaming.as_deref()).filter(|_| tried).map(shown_error);
             let top = rect.top();
-            kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, title, bold(14.0), TEXT);
-            kit::text(ui, pos2(x, top + 63.5), Align2::LEFT_CENTER, "Name", regular(12.2), TEXT);
+            kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, &title, bold(14.0), color(ui, Role::FormText));
+            kit::text(ui, pos2(x, top + 63.5), Align2::LEFT_CENTER, &t!("build-setting-environment-name"), regular(12.2), color(ui, Role::FormText));
             let field = Rect::from_min_size(pos2(x, top + 76.0), vec2(w, FIELD));
             let id = Id::new(("dev-env-name-field", renaming.is_some()));
             focus_once(ui, id);
-            let e = kit::edit_draft(ui, field, id, &name, "e.g. Staging", env_name_char, if error.is_some() { Border::Error } else { Border::Normal });
+            let e = kit::edit_draft(ui, field, id, &name, &t!("build-setting-environment-name-hint"), env_name_char, if error.is_some() { Border::Error } else { Border::Normal });
             focused_once(ui, id, e.focused);
             if e.changed { name = e.text.clone(); }
             if let Some(error) = error {
-                kit::text(ui, pos2(x + 10.0, field.bottom() + 16.5), Align2::LEFT_CENTER, error, regular(NOTE), ERROR_TEXT);
+                kit::text(ui, pos2(x + 10.0, field.bottom() + 16.5), Align2::LEFT_CENTER, &error, regular(NOTE), color(ui, Role::ErrorText));
             }
             let by = rect.bottom() - 25.0 - 32.0;
-            let (primary_w, label) = if renaming.is_some() { (62.0, "Save") } else { (73.0, "Create") };
+            let (primary_w, label) = if renaming.is_some() { (62.0, t!("save")) } else { (73.0, t!("build-setting-environment-create")) };
             let primary = Rect::from_min_size(pos2(rect.right() - 25.0 - primary_w, by), vec2(primary_w, 32.0));
             let cancel = Rect::from_min_size(pos2(primary.left() - 8.0 - 76.0, by), vec2(76.0, 32.0));
             let close = |ctx: &egui::Context| forget_focus(ctx, id);
-            if dialog_button(ui, cancel, "Cancel", id.with("cancel"), None) { close(ui.ctx()); return None; }
-            if dialog_button(ui, primary, label, id.with("ok"), Some(ACCENT)) || enter {
+            if dialog_button(ui, cancel, &t!("cancel"), id.with("cancel"), None) { close(ui.ctx()); return None; }
+            if dialog_button(ui, primary, &label, id.with("ok"), Some(Role::FormAccent)) || enter {
                 tried = true;
                 let done = match &renaming {
                     Some(old) => rename_environment(p, old, &name),
@@ -520,14 +531,14 @@ fn dialog_body(p: &mut Project, ui: &mut Ui, rect: Rect, d: Dialog) -> Option<Di
         }
         Dialog::Delete { name } => {
             let top = rect.top();
-            kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, DELETE_QUESTION, bold(14.0), TEXT);
+            kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, &t!("build-setting-environment-delete-question"), bold(14.0), color(ui, Role::FormText));
             let by = rect.bottom() - 25.0 - 32.0;
             let delete = Rect::from_min_size(pos2(rect.right() - 25.0 - 72.0, by), vec2(72.0, 32.0));
             let cancel = Rect::from_min_size(pos2(delete.left() - 8.0 - 76.0, by), vec2(76.0, 32.0));
-            if dialog_button(ui, cancel, "Cancel", Id::new("dev-env-delete-cancel"), None) { return None; }
-            if dialog_button(ui, delete, "Delete", Id::new("dev-env-delete-ok"), Some(DELETE_FILL)) || enter {
+            if dialog_button(ui, cancel, &t!("cancel"), Id::new("dev-env-delete-cancel"), None) { return None; }
+            if dialog_button(ui, delete, &t!("delete"), Id::new("dev-env-delete-ok"), Some(DELETE_FILL)) || enter {
                 delete_environment(p, &name);
-                show_toast(ui.ctx(), DELETED);
+                show_toast(ui.ctx(), &t!("build-setting-environment-deleted"));
                 return None;
             }
             Some(Dialog::Delete { name })
@@ -535,34 +546,34 @@ fn dialog_body(p: &mut Project, ui: &mut Ui, rect: Rect, d: Dialog) -> Option<Di
         Dialog::AddValue { mut name, mut ty, mut private, mut tried } => {
             let top = rect.top();
             let id = Id::new("dev-env-new-value-name");
-            kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, "Add Environment Value", bold(14.0), TEXT);
-            kit::text(ui, pos2(x, top + 64.0), Align2::LEFT_CENTER, "Name", regular(12.2), TEXT);
+            kit::text(ui, pos2(x, top + 34.5), Align2::LEFT_CENTER, &t!("build-setting-environment-add-value-title"), bold(14.0), color(ui, Role::FormText));
+            kit::text(ui, pos2(x, top + 64.0), Align2::LEFT_CENTER, &t!("build-setting-environment-name"), regular(12.2), color(ui, Role::FormText));
             let draft = kit::draft(ui, id, &name);
             let error = value_error_shown(p, &draft, tried);
             let fh = kit::edit_height(ui, &draft, w).max(FIELD);
             let field = Rect::from_min_size(pos2(x, top + 76.0), vec2(w, fh));
             focus_once(ui, id);
-            let e = kit::edit_draft_with(ui, field, id, &name, "e.g. apiBaseUrl", value_name_char, if error.is_some() { Border::Error } else { Border::Normal }, fh > FIELD);
+            let e = kit::edit_draft_with(ui, field, id, &name, &t!("build-setting-environment-value-hint"), value_name_char, if error.is_some() { Border::Error } else { Border::Normal }, fh > FIELD);
             focused_once(ui, id, e.focused);
             if e.changed { name = e.text.clone(); }
             let mut y = field.bottom();
             if let Some(error) = &error {
-                let r = kit::paragraph(ui, pos2(x + 10.0, y + 9.0), error, regular(NOTE), ERROR_TEXT, w - 20.0, 16.0);
+                let r = kit::paragraph(ui, pos2(x + 10.0, y + 9.0), error, regular(NOTE), color(ui, Role::ErrorText), w - 20.0, 16.0);
                 y = r.bottom() + 2.0;
             }
-            kit::text(ui, pos2(x, y + 24.5), Align2::LEFT_CENTER, "Data Type", regular(12.2), TEXT);
+            kit::text(ui, pos2(x, y + 24.5), Align2::LEFT_CENTER, &t!("build-setting-environment-data-type"), regular(12.2), color(ui, Role::FormText));
             if let Some(t) = type_select(ui, Rect::from_min_size(pos2(x, y + 37.0), vec2(w, FIELD)), Id::new("dev-env-new-value-type"), ty) { ty = t; }
             let sy = y + 101.0;
             if let Some(v) = kit::switch_at(ui, x, sy, Id::new("dev-env-new-value-private"), private) { private = v; }
-            let l = kit::text(ui, pos2(x + 38.0, sy), Align2::LEFT_CENTER, "Private", regular(kit::BODY), TEXT);
+            let l = kit::text(ui, pos2(x + 38.0, sy), Align2::LEFT_CENTER, &t!("build-setting-environment-private"), regular(kit::BODY), color(ui, Role::FormText));
             if ui.interact(l.expand(3.0), Id::new("dev-env-new-value-private-label"), Sense::click()).clicked() { private = !private; }
-            let info = kit::text(ui, pos2(l.right() + 11.5, sy), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(12.5), TEXT);
-            kit::tip_with(ui, Id::new("dev-env-new-value-private-tip"), info.expand(3.0), TIP_PRIVATE, kit::TipStyle::ENVIRONMENTS.below(4.0));
+            let info = kit::text(ui, pos2(l.right() + 11.5, sy), Align2::CENTER_CENTER, &LUCIDE_INFO.to_string(), kit::lucide(12.5), color(ui, Role::FormText));
+            kit::tip_with(ui, Id::new("dev-env-new-value-private-tip"), info.expand(3.0), &t!("build-setting-environment-private-tip"), kit::TipStyle::ENVIRONMENTS.below(4.0));
             let by = rect.bottom() - 25.0 - 32.0;
             let create = Rect::from_min_size(pos2(rect.right() - 25.0 - 73.0, by), vec2(73.0, 32.0));
             let cancel = Rect::from_min_size(pos2(create.left() - 8.0 - 76.0, by), vec2(76.0, 32.0));
-            if dialog_button(ui, cancel, "Cancel", id.with("cancel"), None) { forget_focus(ui.ctx(), id); return None; }
-            if dialog_button(ui, create, "Create", id.with("ok"), Some(ACCENT)) || (enter && !e.focused) {
+            if dialog_button(ui, cancel, &t!("cancel"), id.with("cancel"), None) { forget_focus(ui.ctx(), id); return None; }
+            if dialog_button(ui, create, &t!("build-setting-environment-create"), id.with("ok"), Some(Role::FormAccent)) || (enter && !e.focused) {
                 tried = true;
                 if add_value(p, &name, ty, private).is_ok() { forget_focus(ui.ctx(), id); return None; }
             }

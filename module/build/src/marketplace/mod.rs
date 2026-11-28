@@ -308,7 +308,7 @@ pub fn export_to(path: &Path, items: &[Item]) -> Result<usize, String> {
 
 pub fn import_file_into(library: &Path, file: &Path) -> Result<usize, String> {
     let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
-    let incoming: Vec<Item> = serde_json::from_str(&text).map_err(|_| "This file isn't a template file saved by this app.".to_string())?;
+    let incoming: Vec<Item> = serde_json::from_str(&text).map_err(|_| fullapp_i18n::t!("build-marketplace-not-a-template-file"))?;
     let mut items = load_library(library);
     let count = incoming.len();
     for mut item in incoming {

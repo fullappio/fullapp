@@ -2,6 +2,7 @@ use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use fullapp_i18n::t;
 
 fn branch_state(p: &Project) -> Project {
     let mut snapshot = p.clone();
@@ -24,12 +25,12 @@ pub fn branch_names(p: &Project) -> Vec<String> { branch_map(p, &setting::collab
 pub fn create_branch(p: &mut Project, name: &str) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Enter a branch name.".into());
+        return Err(t!("build-setting-collab-enter-a-branch-name"));
     }
     let active = setting::collab::CURRENT_BRANCH.get(p);
     let mut branches = branch_map(p, &setting::collab::SNAPSHOTS);
     if name == active || name == "main" || branches.contains_key(name) {
-        return Err("A branch with that name already exists.".into());
+        return Err(t!("build-setting-collab-a-branch-with-that-name-already-exists"));
     }
     let snapshot = branch_snapshot(p);
     branches.insert(active, snapshot.clone());
@@ -44,7 +45,7 @@ pub fn create_branch(p: &mut Project, name: &str) -> Result<(), String> {
 pub fn switch_branch(p: &mut Project, name: &str) -> Result<(), String> {
     let active = setting::collab::CURRENT_BRANCH.get(p);
     let mut branches = branch_map(p, &setting::collab::SNAPSHOTS);
-    let target = branches.get(name).ok_or("Branch not found")?.clone();
+    let target = branches.get(name).ok_or_else(|| t!("build-setting-collab-branch-not-found"))?.clone();
     let mut next: Project = crate::core::model::project_from_json(&target)?;
     branches.insert(active, branch_snapshot(p));
     for (k, v) in &p.settings {
@@ -65,7 +66,7 @@ fn merge_value(
     incoming: &Value,
     path: &str,
 ) -> Result<Value, String> {
-    merge_json(base, current, incoming, path).map_err(|path| format!("Merge conflict at {path}. Both branches changed this value; keep both branches and resolve it before merging."))
+    merge_json(base, current, incoming, path).map_err(|path| t!("build-setting-collab-merge-conflict-at", path = path))
 }
 
 pub(crate) fn merge_json(
@@ -124,11 +125,11 @@ pub(crate) fn merge_json(
 pub fn merge_branch(p: &mut Project, name: &str) -> Result<(), String> {
     let branches = branch_map(p, &setting::collab::SNAPSHOTS);
     let bases = branch_map(p, &setting::collab::BASES);
-    let incoming = branch_value(branches.get(name).ok_or("Branch not found")?)?;
+    let incoming = branch_value(branches.get(name).ok_or_else(|| t!("build-setting-collab-branch-not-found"))?)?;
     let base = branch_value(
         bases
             .get(name)
-            .ok_or("This branch has no common base; switch to it or export it instead.")?,
+            .ok_or_else(|| t!("build-setting-collab-this-branch-has-no-common-base"))?,
     )?;
     let current = serde_json::to_value(branch_state(p)).map_err(|e| e.to_string())?;
     let merged = merge_value(&base, &current, &incoming, "")?;

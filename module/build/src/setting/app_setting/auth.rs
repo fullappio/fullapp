@@ -6,6 +6,8 @@ use crate::setting::control::{open_section, text_setting};
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 fn ref_value(r: &PageRef) -> String {
     match r { PageRef::Page(id) => id.to_string(), PageRef::Library(id, page) => format!("{LIBRARY_REF}{id}/{page}") }
 }
@@ -28,59 +30,77 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         "Custom" => ("", CUSTOM_DOCS),
         _ => ("", DOCS),
     };
+    let (tutorial_label, docs_label) = (t!("build-setting-auth-tutorial"), t!("build-setting-auth-docs"));
     let mut chips: Vec<(char, &str, &str)> = vec![];
-    if on && !tutorial.is_empty() { chips.push((icon::PLAY, "Tutorial", tutorial)); }
-    chips.push((icon::BOOK_OPEN, "Docs", docs));
-    app_header(ui, x, "Authentication", &chips, "Set up authentication in your app to allow users to create an account and sign in.");
+    if on && !tutorial.is_empty() { chips.push((icon::PLAY, &tutorial_label, tutorial)); }
+    chips.push((icon::BOOK_OPEN, &docs_label, docs));
+    app_header(ui, x, &t!("build-setting-auth-title"), &chips, &t!("build-setting-auth-subtitle"));
     space(ui, 12.5);
-    if let Some(v) = top_switch(ui, x, Id::new(setting::auth::ENABLED.name()), "Enable Authentication", on, None) {
+    if let Some(v) = top_switch(ui, x, Id::new(setting::auth::ENABLED.name()), &t!("build-setting-auth-enable"), on, None) {
         set_enabled(app.project.scope(), v);
     }
     if !on { space(ui, 20.0); return; }
 
     space(ui, 20.0);
     let r = row(ui, LABEL_ROW);
-    label(ui, x, r.center().y, "Authentication Type", false);
+    label(ui, x, r.center().y, &t!("build-setting-auth-type"), false);
     space(ui, LABEL_GAP - 1.0);
     let r = row(ui, FIELD);
     let current = TYPES.iter().position(|(k, _)| *k == kind);
-    let labels: Vec<&str> = TYPES.iter().map(|(_, l)| *l).collect();
-    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, UNSET, SelectStyle::AUTHENTICATION) {
+    let labels: Vec<String> = TYPES.iter().map(|(_, l)| type_label(l)).collect();
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, &t!("build-setting-auth-unset"), SelectStyle::AUTHENTICATION) {
         setting::auth::TYPE.set(app.project.scope(), TYPES[i].0);
     }
     let banner_text = match kind.as_str() {
-        UNSET => Some((CHOOSE_TYPE, "", "")),
-        "Firebase Auth" if !firebase_set_up(&app.project) => Some(("Firebase has not been set up yet.", "Set up", "Firebase")),
-        "Supabase" if !supabase_set_up(&app.project) => Some(("Supabase has not been set up yet.", "Set up", "Supabase")),
+        UNSET => Some((t!("build-setting-auth-choose-type"), String::new(), "")),
+        "Firebase Auth" if !firebase_set_up(&app.project) => Some((t!("build-setting-auth-firebase-not-set-up"), t!("build-setting-auth-set-up"), "Firebase")),
+        "Supabase" if !supabase_set_up(&app.project) => Some((t!("build-setting-auth-supabase-not-set-up"), t!("build-setting-auth-set-up"), "Supabase")),
         _ => None,
     };
     if let Some((message, link, section)) = banner_text {
         space(ui, 13.5);
-        let (_, clicked) = notice(ui, x, NoticeStyle::WARNING, message, link, Id::new("auth-set-up"));
+        let (_, clicked) = notice(ui, x, NoticeStyle::WARNING, &message, &link, Id::new("auth-set-up"));
         if clicked { open_section(app, section); }
         space(ui, 25.0);
     } else {
         space(ui, 25.5);
     }
 
-    folding_card(ui, x, WIDE, Id::new("auth-initial-page"), "Initial Page", "The pages users land on when signed out and when signed in.", true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
+    folding_card(ui, x, WIDE, Id::new("auth-initial-page"), &t!("build-setting-auth-initial-page"), &t!("build-setting-auth-initial-page-help"), true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
         initial_page(app, ui, ix);
     });
     match kind.as_str() {
         "Firebase Auth" | "Supabase" => {
             space(ui, 16.0);
             let firebase = kind == "Firebase Auth";
-            folding_card(ui, x, WIDE, Id::new("auth-providers"), "Sign In Providers", "Setup guides for each sign in method.", true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
+            folding_card(ui, x, WIDE, Id::new("auth-providers"), &t!("build-setting-auth-providers"), &t!("build-setting-auth-providers-help"), true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
                 providers(app.project.scope(), ui, ix, firebase);
             });
         }
         "Custom" => {
             space(ui, 17.0);
-            folding_card(ui, x, WIDE, Id::new("auth-custom"), "Custom Authentication Settings", "", true, 0.0, FoldingCard::AUTHENTICATION, |ui, ix| custom(app.project.scope(), ui, ix));
+            folding_card(ui, x, WIDE, Id::new("auth-custom"), &t!("build-setting-auth-custom-settings"), "", true, 0.0, FoldingCard::AUTHENTICATION, |ui, ix| custom(app.project.scope(), ui, ix));
         }
         _ => {}
     }
     space(ui, 40.0);
+}
+
+fn type_label(label: &str) -> String {
+    match label {
+        "Custom" => t!("build-setting-auth-type-custom"),
+        other => other.to_string(),
+    }
+}
+
+fn provider_name(name: &str) -> String {
+    match name {
+        "Email" => t!("build-setting-auth-provider-email"),
+        "Phone" => t!("build-setting-auth-provider-phone"),
+        "Anonymous" => t!("build-setting-auth-provider-anonymous"),
+        other => other.to_string(),
+    }
 }
 
 pub fn top_switch(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, info_tip: Option<&str>) -> Option<bool> {
@@ -101,10 +121,10 @@ pub fn switch_line(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, e
 }
 
 pub fn info_below(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str, width: f32) -> Rect {
-    let galley = ui.painter().layout_no_wrap(icon::INFO.to_string(), lucide(13.0), MUTED);
+    let galley = ui.painter().layout_no_wrap(icon::INFO.to_string(), lucide(13.0), color(ui, Role::FormTextMuted));
     let r = Rect::from_min_size(pos2(x, cy - galley.size().y / 2.0), galley.size());
     let hovered = ui.rect_contains_pointer(r.expand(2.0)) && ui.ctx().dragged_id().is_none();
-    ui.painter().text(pos2(x, cy), Align2::LEFT_CENTER, icon::INFO.to_string(), lucide(13.0), if hovered { TEXT } else { MUTED });
+    ui.painter().text(pos2(x, cy), Align2::LEFT_CENTER, icon::INFO.to_string(), lucide(13.0), color(ui, if hovered { Role::FormText } else { Role::FormTextMuted }));
     tip_with(ui, id, r.expand(2.0), tooltip, TipStyle::ABOVE.wrap(width).at(TipPlace::Level { below: cy + 13.0, above: cy - 13.0 }));
     r
 }
@@ -112,9 +132,9 @@ pub fn info_below(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str, width: f32) -
 fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 22.0);
     let r = row(ui, LABEL_ROW);
-    let l = label(ui, x, r.center().y, "Entry Page", false);
-    tip(ui, Id::new("auth-tip-entry"), l, TIP_ENTRY_PAGE);
-    label(ui, x + CARD_COLUMN + CARD_GAP, r.center().y, "Logged In Page", false);
+    let l = label(ui, x, r.center().y, &t!("build-setting-auth-entry-page"), false);
+    tip(ui, Id::new("auth-tip-entry"), l, &[t!("build-setting-auth-tip-entry-1"), String::new(), t!("build-setting-auth-tip-entry-2")].join("\n"));
+    label(ui, x + CARD_COLUMN + CARD_GAP, r.center().y, &t!("build-setting-auth-logged-in-page"), false);
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
     let p = app.project.scope();
@@ -128,15 +148,15 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let (entry, logged) = (entry_page(p), logged_in_page(p));
     let position = |r: &Option<PageRef>| r.as_ref().and_then(|r| refs.iter().position(|o| o == r));
     let (ei, li) = (position(&entry), position(&logged));
-    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new(setting::auth::ENTRY_PAGE.name()), ei, &options, "No page selected", SelectStyle::AUTHENTICATION) {
+    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new(setting::auth::ENTRY_PAGE.name()), ei, &options, &t!("build-setting-auth-no-page"), SelectStyle::AUTHENTICATION) {
         set_entry_page(p, refs[i].clone());
     }
-    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x + CARD_COLUMN + CARD_GAP, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.logged_in_page"), li, &options, "No page selected", SelectStyle::AUTHENTICATION) {
+    if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x + CARD_COLUMN + CARD_GAP, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.logged_in_page"), li, &options, &t!("build-setting-auth-no-page"), SelectStyle::AUTHENTICATION) {
         set_logged_in_page(p, refs[i].clone());
     }
     if entry_page(p) == logged_in_page(p) {
         space(ui, 13.0);
-        notice(ui, x, NoticeStyle::WARNING, SAME_PAGES, "", Id::new("auth-same-pages"));
+        notice(ui, x, NoticeStyle::WARNING, &t!("build-setting-auth-same-pages"), "", Id::new("auth-same-pages"));
     }
 }
 
@@ -150,8 +170,8 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
         for (i, provider) in chunk.iter().enumerate() {
             let px = x + i as f32 * (CARD_COLUMN + CARD_GAP);
             let font = if provider.brand { egui::FontId::new(14.0, egui::FontFamily::Name("font-awesome-brands".into())) } else { lucide(14.0) };
-            text(ui, pos2(px + 7.0, cy), Align2::CENTER_CENTER, &provider.glyph.to_string(), font, MUTED);
-            text(ui, pos2(px + 21.0, cy), Align2::LEFT_CENTER, provider.name, semibold(BODY), TEXT);
+            text(ui, pos2(px + 7.0, cy), Align2::CENTER_CENTER, &provider.glyph.to_string(), font, color(ui, Role::FormTextMuted));
+            text(ui, pos2(px + 21.0, cy), Align2::LEFT_CENTER, &provider_name(provider.name), semibold(BODY), color(ui, Role::FormText));
         }
         space(ui, 8.0);
         let r = row(ui, 24.0);
@@ -160,7 +180,8 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
             let mut cx = x + i as f32 * (CARD_COLUMN + CARD_GAP);
             for (glyph, name, url) in [(icon::PLAY, "Tutorial", provider.tutorial), (icon::BOOK_OPEN, "Docs", provider.docs)] {
                 if url.is_empty() { continue; }
-                let (cr, clicked) = chip(ui, cx, cy, glyph, name, Id::new(("auth-provider-chip", provider.name, name, firebase)));
+                let shown = if name == "Tutorial" { t!("build-setting-auth-tutorial") } else { t!("build-setting-auth-docs") };
+                let (cr, clicked) = chip(ui, cx, cy, glyph, &shown, Id::new(("auth-provider-chip", provider.name, name, firebase)));
                 if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
                 cx = cr.right() + 8.0;
             }
@@ -172,8 +193,8 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
     caps(ui, x, r.center().y, "FACEBOOK", CapsStyle::AUTHENTICATION);
     space(ui, 14.5);
     let r = row(ui, LABEL_ROW);
-    for (i, name) in ["Facebook App Name", "Facebook App ID", "Facebook Client Token"].into_iter().enumerate() {
-        label(ui, x + i as f32 * (CARD_COLUMN + CARD_GAP), r.center().y, name, false);
+    for (i, name) in [t!("build-setting-auth-facebook-app-name"), t!("build-setting-auth-facebook-app-id"), t!("build-setting-auth-facebook-client-token")].into_iter().enumerate() {
+        label(ui, x + i as f32 * (CARD_COLUMN + CARD_GAP), r.center().y, &name, false);
     }
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
@@ -187,22 +208,24 @@ fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
     let secure = setting::auth::SECURE_STORAGE.on(p);
     let associate = setting::auth::ASSOCIATE_DATA.on(p);
     space(ui, 18.0);
-    if let Some(v) = card_switch(ui, x, Id::new(setting::auth::PERSIST.name()), "Persist Auth Sessions", persist, true, Some(TIP_PERSIST)) { setting::auth::PERSIST.set(p, v); }
+    let tip_persist = [t!("build-setting-auth-tip-persist-1"), String::new(), t!("build-setting-auth-tip-persist-2")].join("\n");
+    let tip_secure = [t!("build-setting-auth-tip-secure-1"), String::new(), t!("build-setting-auth-tip-secure-2"), String::new(), t!("build-setting-auth-tip-secure-3")].join("\n");
+    if let Some(v) = card_switch(ui, x, Id::new(setting::auth::PERSIST.name()), &t!("build-setting-auth-persist"), persist, true, Some(tip_persist.as_str())) { setting::auth::PERSIST.set(p, v); }
     space(ui, 10.0);
-    if let Some(v) = card_switch(ui, x, Id::new(setting::auth::SECURE_STORAGE.name()), "Store Auth Session Securely", secure, persist, Some(TIP_SECURE)) { setting::auth::SECURE_STORAGE.set(p, v); }
+    if let Some(v) = card_switch(ui, x, Id::new(setting::auth::SECURE_STORAGE.name()), &t!("build-setting-auth-secure"), secure, persist, Some(tip_secure.as_str())) { setting::auth::SECURE_STORAGE.set(p, v); }
     space(ui, 10.0);
-    if let Some(v) = card_switch(ui, x, Id::new(setting::auth::ASSOCIATE_DATA.name()), "Associate User Data Type", associate, true, Some(TIP_ASSOCIATE)) { setting::auth::ASSOCIATE_DATA.set(p, v); }
+    if let Some(v) = card_switch(ui, x, Id::new(setting::auth::ASSOCIATE_DATA.name()), &t!("build-setting-auth-associate"), associate, true, Some(t!("build-setting-auth-tip-associate").as_str())) { setting::auth::ASSOCIATE_DATA.set(p, v); }
     if associate {
         space(ui, 11.0);
         let r = row(ui, LABEL_ROW);
-        label(ui, x, r.center().y, "User Data Type", false);
+        label(ui, x, r.center().y, &t!("build-setting-auth-user-data-type"), false);
         space(ui, LABEL_GAP - 1.0);
         let r = row(ui, FIELD);
         let names: Vec<String> = p.data_types.iter().map(|d| d.name.clone()).collect();
         let options: Vec<&str> = names.iter().map(String::as_str).collect();
         let chosen = setting::auth::USER_DATA_TYPE.get(p);
         let current = names.iter().position(|n| *n == chosen);
-        if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new(setting::auth::USER_DATA_TYPE.name()), current, &options, UNSET, SelectStyle::AUTHENTICATION) {
+        if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(300.0, FIELD)), Id::new(setting::auth::USER_DATA_TYPE.name()), current, &options, &t!("build-setting-auth-unset"), SelectStyle::AUTHENTICATION) {
             setting::auth::USER_DATA_TYPE.set(p, names[i].clone());
         }
         space(ui, 23.0);

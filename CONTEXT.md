@@ -47,12 +47,12 @@ présent d'un seul côté est entièrement à ce côté.
 |---|---|
 | `core/` | le modèle du projet, l'édition (une seule entrée pour modifier), le stockage, les liaisons, les diagnostics, les clés typées des réglages (cœur, sauf le dessin des liaisons et les diagnostics de mise en page) |
 | `studio/` | `FlowApp` (l'état de Build), `Build` (son `Module`), la fenêtre que l'app installe (`window.rs`), les dialogues, le thème du bureau |
-| `dashboard/` | le tableau de bord (liste des projets) |
+| `dashboard/` | le tableau de bord (liste des projets) ; couleurs prises au thème (`build.dashboard.*`, valeurs claires propres) |
 | `editor/` | l'état d'édition ; `canvas/`, `left/` (palette, arbre), `data/` (schéma, valeurs, sources), `theme/`, `property/` (panneau de droite), `code/` (code personnalisé), l'aperçu |
 | `widget/` | la déclaration de chaque widget (réglages, défauts, chemin FlutterFlow, argument Dart), au cœur ; `widget/ui/` son dessin, à l'interface |
 | `action/` | les actions, leurs expressions, raccourcis, actions en ligne ; `export/` leur code |
 | `render/` | le rendu du canevas : mise en page (`layout/`), texte (`text_engine/`), médias, Rive, Lottie, vidéo, PDF, shaders |
-| `setting/` | les pages de réglages : `general/`, `project_setup/`, `integration/`, `app_setting/` ; une fonctionnalité = sa page, sa logique et son export dans son dossier |
+| `setting/` | les pages de réglages : `general/`, `project_setup/`, `integration/`, `app_setting/` ; une fonctionnalité = sa page, sa logique et son export dans son dossier. Avec `dashboard/`, `marketplace/` et `localization/`, la zone 1 aux thèmes et aux langues : rôles `build.setting.*`…, textes `t!()` dans `module/build/locale/<langue>/build-setting.ftl`, dessin clair par `setting::look::zone` (exempté de la recoloration), gardes dans `setting/zone_tests.rs` |
 | `localization/` | les langues de l'app créée |
 | `export/` | le code Flutter exporté (`codegen/`), la plateforme, le YAML |
 | `import/` | FlutterFlow (`flutterflow/`), le YAML relu, un cadre Design |
@@ -61,6 +61,7 @@ présent d'un seul côté est entièrement à ce côté.
 | `run/` | Local Run, l'aperçu Dart, le backend local |
 | `gate/` | les audits et les bancs (parité des réglages, T6, pages, conformité, marketplace) |
 | `cli.rs`, `repo.rs`, `brand.rs` | les commandes de Build, la racine du dépôt, le nom et l'icône |
+| `lib.rs` | `LOCALE` : le catalogue de Build, un fichier `.ftl` par zone (`catalog!("build", "build-setting", …)`) |
 
 ## Règles de dépendance (Cargo les fait respecter)
 

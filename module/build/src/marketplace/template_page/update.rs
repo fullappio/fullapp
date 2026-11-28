@@ -1,6 +1,8 @@
 use super::*;
 use crate::marketplace::import::update as sync;
-use egui::{Color32, RichText};
+use egui::RichText;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 pub(super) struct Job {
     progress: Arc<sync::Progress>,
@@ -34,7 +36,7 @@ pub(super) fn poll(state: &mut State) {
     let result = job
         .handle
         .join()
-        .unwrap_or_else(|_| Err("The marketplace update stopped.".into()));
+        .unwrap_or_else(|_| Err(t!("build-marketplace-update-stopped")));
     state.update_result = Some(result.map(|report| report.summary()));
     let shown = match (&state.catalog, state.selected) {
         (Some(Ok(catalog)), Some(i)) => catalog.listings.get(i).map(|l| l.id.clone()),
@@ -57,17 +59,18 @@ pub(super) fn bar(state: &mut State, ui: &mut Ui, p: Palette, root: Option<&Path
                 ui.add(egui::Spinner::new().size(14.0));
                 let fraction = if step.total > 0 { step.done as f32 / step.total as f32 } else { 0.0 };
                 let counts = if step.total > 0 { format!(" {} / {}", step.done, step.total) } else { String::new() };
+                let phase = if step.phase.is_empty() { t!("build-marketplace-starting") } else { step.phase.to_string() };
                 ui.add(
                     egui::ProgressBar::new(fraction)
                         .desired_width(260.0)
-                        .text(format!("{}{counts}", if step.phase.is_empty() { "Starting" } else { step.phase })),
+                        .text(format!("{phase}{counts}")),
                 );
                 if step.failed > 0 {
-                    ui.label(RichText::new(format!("{} failed", step.failed)).size(12.0).color(p.muted));
+                    ui.label(RichText::new(t!("build-marketplace-n-failed", count = step.failed.to_string())).size(12.0).color(p.muted));
                 }
                 if progress.stopped() {
-                    ui.label(RichText::new("Stopping…").size(12.0).color(p.muted));
-                } else if ui.small_button("Stop").on_hover_text("Stop the update; it goes on where it stopped next time").clicked() {
+                    ui.label(RichText::new(t!("build-marketplace-stopping")).size(12.0).color(p.muted));
+                } else if ui.small_button(t!("build-marketplace-stop")).on_hover_text(t!("build-marketplace-stop-tip")).clicked() {
                     progress.stop.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
                 ui.ctx().request_repaint_after(Duration::from_millis(250));
@@ -76,7 +79,7 @@ pub(super) fn bar(state: &mut State, ui: &mut Ui, p: Palette, root: Option<&Path
                 if let Some(root) = root {
                     let button = ui
                         .button(label)
-                        .on_hover_text("Fetch the new and changed templates, prices and reviews from the FlutterFlow marketplace");
+                        .on_hover_text(t!("build-marketplace-update-tip"));
                     if button.clicked() {
                         start(state, root.to_path_buf());
                     }
@@ -88,7 +91,7 @@ pub(super) fn bar(state: &mut State, ui: &mut Ui, p: Palette, root: Option<&Path
                 ui.label(RichText::new(summary).size(12.0).color(p.muted));
             }
             Some(Err(e)) => {
-                ui.label(RichText::new(e).size(12.0).color(Color32::from_rgb(214, 69, 65)));
+                ui.label(RichText::new(e).size(12.0).color(p.get(Role::BuildMarketplaceError)));
             }
             None => {}
         }

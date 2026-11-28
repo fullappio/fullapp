@@ -1,5 +1,8 @@
 use super::*;
+use crate::dashboard::tr;
 use egui::{pos2, Align, Color32, Layout, Rect, RichText};
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 pub(super) enum Nav {
     Stay,
@@ -82,23 +85,23 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
         }
         let (rect, logo) = ui.allocate_exact_size(vec2(150.0, 36.0), Sense::click());
         let mark = Rect::from_min_size(rect.min + vec2(0.0, 5.0), vec2(26.0, 28.0));
-        crate::brand::paint_mark(ui.painter(), mark, p.text, crate::studio::ACCENT);
+        crate::brand::paint_mark(ui.painter(), mark, p.text, p.get(Role::Accent));
         ui.painter().text(
             pos2(mark.right() + 9.0, rect.top() + 12.0),
             Align2::LEFT_CENTER,
-            "FullApp",
+            t!("build-marketplace-fullapp"),
             crate::dashboard::bold(16.0),
             p.text,
         );
         ui.painter().text(
             pos2(mark.right() + 9.0, rect.top() + 28.0),
             Align2::LEFT_CENTER,
-            "Marketplace",
+            t!("build-marketplace-marketplace"),
             FontId::proportional(11.0),
             p.text,
         );
         logo.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "FullApp Marketplace")
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-marketplace-fullapp-marketplace"))
         });
         if logo
             .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -109,23 +112,23 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 24.0;
             let projects = egui::Button::new(
-                RichText::new("My projects")
+                RichText::new(t!("build-marketplace-my-projects"))
                     .size(15.0)
-                    .color(Color32::WHITE),
+                    .color(p.get(Role::AccentText)),
             )
-            .fill(crate::studio::ACCENT)
+            .fill(p.get(Role::Accent))
             .corner_radius(6)
             .min_size(vec2(84.0, 32.0));
             if ui.add(projects).clicked() {
                 *nav = Nav::Projects;
             }
             for (label, target) in [
-                ("Libraries", Nav::Libraries),
-                ("Template Apps", Nav::Apps),
-                ("Home", Nav::Home),
+                ("build-marketplace-libraries", Nav::Libraries),
+                ("build-marketplace-template-apps", Nav::Apps),
+                ("build-marketplace-home", Nav::Home),
             ] {
                 let link =
-                    egui::Button::new(RichText::new(label).size(15.0).color(p.text)).frame(false);
+                    egui::Button::new(RichText::new(tr(label)).size(15.0).color(p.text)).frame(false);
                 if ui
                     .add(link)
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -208,7 +211,7 @@ fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut N
     }
     if !item.tags.is_empty() {
         ui.add_space(26.0);
-        section_title(ui, "Tags");
+        section_title(ui, &t!("build-marketplace-tags"));
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(12.0, 8.0);
@@ -220,7 +223,7 @@ fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut N
                     .min_size(vec2(0.0, 30.0));
                 if ui
                     .add(chip)
-                    .on_hover_text(format!("Templates tagged {tag}"))
+                    .on_hover_text(t!("build-marketplace-templates-tagged", tag = tag.clone()))
                     .clicked()
                 {
                     *nav = Nav::Search(tag.clone());
@@ -231,17 +234,18 @@ fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut N
     if !screenshots.is_empty() {
         ui.add_space(26.0);
         ui.horizontal(|ui| {
-            section_title(ui, "Screenshots");
+            section_title(ui, &t!("build-marketplace-screenshots"));
             ui.add_space(6.0);
             let (rect, response) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+            let info = crate::render::nav_icons::glyph("info_outline");
             ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                crate::render::nav_icons::glyph("info_outline"),
+                info,
                 crate::render::nav_icons::font(16.0),
                 p.text,
             );
-            response.on_hover_text("Screens of the app this template builds.");
+            response.on_hover_text(t!("build-marketplace-screenshots-tip"));
         });
         ui.add_space(10.0);
         bordered(p).inner_margin(12).show(ui, |ui| {
@@ -262,11 +266,11 @@ fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut N
     }
 }
 
-fn kind_title(item: &Listing) -> &'static str {
+fn kind_title(item: &Listing) -> String {
     match item.kind.as_str() {
-        "SAMPLE_APP" => "Template App",
-        "LIBRARY" => "Library",
-        _ => "Template",
+        "SAMPLE_APP" => t!("build-marketplace-template-app"),
+        "LIBRARY" => t!("build-marketplace-kind-library"),
+        _ => t!("build-marketplace-template"),
     }
 }
 
@@ -293,18 +297,15 @@ fn stars(ui: &mut Ui, rating: f64, size: f32, color: Color32) {
 
 fn reviews_line(item: &Listing) -> String {
     match item.ratings.total_count {
-        0 => "No reviews yet".into(),
-        n => format!(
-            "({:.1} stars) · {n} review{}",
-            item.ratings.avg_rating,
-            if n == 1 { "" } else { "s" }
-        ),
+        0 => t!("build-marketplace-no-reviews-yet"),
+        1 => t!("build-marketplace-reviews-line-one", stars = format!("{:.1}", item.ratings.avg_rating), count = "1"),
+        n => t!("build-marketplace-reviews-line", stars = format!("{:.1}", item.ratings.avg_rating), count = n.to_string()),
     }
 }
 
-fn primary(text: &str) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(text).size(15.0).color(Color32::WHITE))
-        .fill(crate::studio::ACCENT)
+fn primary(text: &str, p: Palette) -> egui::Button<'static> {
+    egui::Button::new(RichText::new(text).size(15.0).color(p.get(Role::AccentText)))
+        .fill(p.get(Role::Accent))
         .corner_radius(6)
         .min_size(vec2(180.0, 40.0))
 }
@@ -327,7 +328,7 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
     ui.label(
         RichText::new(kind_title(item))
             .size(15.0)
-            .color(crate::studio::ACCENT),
+            .color(p.get(Role::Accent)),
     );
     ui.add(egui::Label::new(RichText::new(&item.name).size(36.0).color(p.text)).wrap());
     ui.add_space(20.0);
@@ -335,7 +336,7 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
         ui.label(
             RichText::new(item.price_label())
                 .size(24.0)
-                .color(crate::studio::ACCENT),
+                .color(p.get(Role::Accent)),
         );
         ui.add_space(10.0);
         let (line, _) = ui.allocate_exact_size(vec2(1.0, 38.0), Sense::hover());
@@ -352,16 +353,14 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
         ui.spacing_mut().item_spacing.x = 12.0;
         if item.available {
             let clone = ui
-                .add_enabled(state.importing.is_none(), primary("+   Clone for Free"))
-                .on_hover_text("Creates a FullApp project from this template.");
+                .add_enabled(state.importing.is_none(), primary(&t!("build-marketplace-clone-for-free"), p))
+                .on_hover_text(t!("build-marketplace-clone-tip"));
             if clone.clicked() {
                 start_import(state, catalog, item);
             }
         } else if ui
-            .add(primary(&format!("{}  ↗", item.price_label())))
-            .on_hover_text(
-                "This template isn't free: it is sold on its original marketplace listing.",
-            )
+            .add(primary(&format!("{}  ↗", item.price_label()), p))
+            .on_hover_text(t!("build-marketplace-not-free-tip"))
             .clicked()
         {
             ui.ctx().open_url(egui::OpenUrl::new_tab(listing_url(item)));
@@ -369,16 +368,16 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
         if item.available {
             let running = test_live_running(state, item);
             let test = ui
-                .add_enabled(!running, outlined("▶   Test Live", p))
-                .on_hover_text("Runs this template on this computer, in a new FullApp window.")
-                .on_disabled_hover_text("This template's Test Live window is open.");
+                .add_enabled(!running, outlined(&t!("build-marketplace-test-live"), p))
+                .on_hover_text(t!("build-marketplace-test-live-tip"))
+                .on_disabled_hover_text(t!("build-marketplace-test-live-open"));
             if test.clicked() {
                 start_test_live(state, catalog, item);
             }
         } else if item.demo.starts_with("https://")
             && ui
-                .add(outlined("▶   Test Live", p))
-                .on_hover_text("Opens the creator's live demo in your browser.")
+                .add(outlined(&t!("build-marketplace-test-live"), p))
+                .on_hover_text(t!("build-marketplace-live-demo-tip"))
                 .clicked()
         {
             ui.ctx().open_url(egui::OpenUrl::new_tab(&item.demo));
@@ -387,7 +386,7 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
     if test_live_running(state, item) {
         ui.add_space(8.0);
         ui.label(
-            RichText::new("Test Live is running in its own window.")
+            RichText::new(t!("build-marketplace-test-live-running"))
                 .size(13.0)
                 .color(p.muted),
         );
@@ -397,7 +396,7 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label("Creating the project…");
+            ui.label(t!("build-marketplace-creating-project"));
         });
         ui.ctx().request_repaint_after(Duration::from_millis(80));
     }
@@ -426,7 +425,7 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
             egui::TextFormat::simple(crate::render::nav_icons::font(16.0), p.text),
         );
         label.append(
-            "Save original template…",
+            &t!("build-marketplace-save-original"),
             10.0,
             egui::TextFormat::simple(FontId::proportional(15.0), p.text),
         );
@@ -437,7 +436,7 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
             .min_size(vec2(ui.available_width(), 40.0));
         if ui
             .add(save)
-            .on_hover_text("Saves the template exactly as it was published (.pbtxt).")
+            .on_hover_text(t!("build-marketplace-save-original-tip"))
             .clicked()
         {
             save_original(state, catalog, item);
@@ -448,12 +447,18 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
 fn tabs(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 24.0;
-        for (i, name) in ["Details", "Reviews", "Instructions", "License"]
-            .into_iter()
-            .enumerate()
+        for (i, key) in [
+            "build-marketplace-tab-details",
+            "build-marketplace-tab-reviews",
+            "build-marketplace-tab-instructions",
+            "build-marketplace-tab-license",
+        ]
+        .into_iter()
+        .enumerate()
         {
+            let name = tr(key);
             let text = ui.painter().layout_no_wrap(
-                name.into(),
+                name.clone(),
                 FontId::proportional(17.0),
                 if state.detail_tab == i {
                     p.text
@@ -498,7 +503,7 @@ fn tabs(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                     egui::WidgetType::Button,
                     true,
                     state.detail_tab == i,
-                    name,
+                    &name,
                 )
             });
             if response
@@ -535,28 +540,28 @@ fn card(ui: &mut Ui, p: Palette, title: &str, caption: &str, add: impl FnOnce(&m
 
 fn object_label(key: &str) -> (&'static str, String) {
     let (icon, label) = match key {
-        "APP_STATE" => ("inventory_2_outlined", "App State"),
-        "APP_CONSTANT" => ("format_list_bulleted", "App Constants"),
-        "APP_ACTION_BLOCK" => ("schema", "Action Blocks"),
-        "API_CALL" => ("api", "API Calls"),
-        "CLOUD_FUNCTION" => ("cloud_outlined", "Cloud Functions"),
-        "COMPONENT" => ("diamond_outlined", "Components"),
-        "CUSTOM_ACTION" => ("bolt", "Custom Actions"),
-        "CUSTOM_FUNCTION" => ("functions", "Custom Functions"),
-        "CUSTOM_WIDGET" => ("widgets_outlined", "Custom Widgets"),
-        "DATA_TYPE" => ("data_object", "Data Types"),
-        "ENUM" => ("table_chart_outlined", "Enums"),
-        "LANGUAGE" => ("translate", "Languages"),
-        "LIBRARY_DEPENDENCY" => ("extension_outlined", "Library Dependencies"),
-        "LIBRARY_PARAMETER" => ("tune", "Library Values"),
-        "PAGE" => ("article_outlined", "Pages"),
-        "PUB_PACKAGE" => ("extension_outlined", "Pub Packages"),
+        "APP_STATE" => ("inventory_2_outlined", "build-marketplace-obj-app-state"),
+        "APP_CONSTANT" => ("format_list_bulleted", "build-marketplace-obj-app-constants"),
+        "APP_ACTION_BLOCK" => ("schema", "build-marketplace-obj-action-blocks"),
+        "API_CALL" => ("api", "build-marketplace-obj-api-calls"),
+        "CLOUD_FUNCTION" => ("cloud_outlined", "build-marketplace-obj-cloud-functions"),
+        "COMPONENT" => ("diamond_outlined", "build-marketplace-obj-components"),
+        "CUSTOM_ACTION" => ("bolt", "build-marketplace-obj-custom-actions"),
+        "CUSTOM_FUNCTION" => ("functions", "build-marketplace-obj-custom-functions"),
+        "CUSTOM_WIDGET" => ("widgets_outlined", "build-marketplace-obj-custom-widgets"),
+        "DATA_TYPE" => ("data_object", "build-marketplace-obj-data-types"),
+        "ENUM" => ("table_chart_outlined", "build-marketplace-obj-enums"),
+        "LANGUAGE" => ("translate", "build-marketplace-obj-languages"),
+        "LIBRARY_DEPENDENCY" => ("extension_outlined", "build-marketplace-obj-library-dependencies"),
+        "LIBRARY_PARAMETER" => ("tune", "build-marketplace-obj-library-values"),
+        "PAGE" => ("article_outlined", "build-marketplace-obj-pages"),
+        "PUB_PACKAGE" => ("extension_outlined", "build-marketplace-obj-pub-packages"),
         _ => ("code", ""),
     };
     let label = if label.is_empty() {
         title_case(key)
     } else {
-        label.to_owned()
+        tr(label)
     };
     (icon, label)
 }
@@ -589,15 +594,15 @@ fn service_label(key: &str) -> (&'static str, String) {
 
 fn feature_label(key: &str) -> (&'static str, String) {
     let (icon, label) = match key {
-        "AUTH" => ("person", "Authentication"),
-        "DARK_MODE" => ("dark_mode", "Dark Mode"),
-        "PUB_PACKAGE" => ("extension_outlined", "Pub Packages"),
-        "ANIMATION" => ("animation", "Animations"),
-        "API" => ("api", "API Calls"),
-        "MULTI_LANGUAGE" => ("translate", "Multi-Language"),
-        "CHART" => ("bar_chart", "Charts"),
-        "SEARCH" => ("search", "Search"),
-        "GESTURES" => ("touch_app", "Gestures"),
+        "AUTH" => ("person", "build-marketplace-feat-authentication"),
+        "DARK_MODE" => ("dark_mode", "build-marketplace-feat-dark-mode"),
+        "PUB_PACKAGE" => ("extension_outlined", "build-marketplace-obj-pub-packages"),
+        "ANIMATION" => ("animation", "build-marketplace-feat-animations"),
+        "API" => ("api", "build-marketplace-obj-api-calls"),
+        "MULTI_LANGUAGE" => ("translate", "build-marketplace-feat-multi-language"),
+        "CHART" => ("bar_chart", "build-marketplace-feat-charts"),
+        "SEARCH" => ("search", "build-marketplace-feat-search"),
+        "GESTURES" => ("touch_app", "build-marketplace-feat-gestures"),
         _ => ("auto_awesome", ""),
     };
     (
@@ -605,7 +610,7 @@ fn feature_label(key: &str) -> (&'static str, String) {
         if label.is_empty() {
             title_case(key)
         } else {
-            label.to_owned()
+            tr(label)
         },
     )
 }
@@ -628,13 +633,13 @@ fn badges(ui: &mut Ui, p: Palette, entries: impl Iterator<Item = (&'static str, 
         for (icon, label) in entries {
             let (rect, response) = ui.allocate_exact_size(vec2(100.0, 98.0), Sense::hover());
             let centre = pos2(rect.center().x, rect.top() + 24.0);
-            ui.painter().circle_filled(centre, 24.0, crate::studio::ACCENT);
+            ui.painter().circle_filled(centre, 24.0, p.get(Role::Accent));
             ui.painter().text(
                 centre,
                 Align2::CENTER_CENTER,
                 crate::render::nav_icons::glyph(icon),
                 crate::render::nav_icons::font(24.0),
-                Color32::WHITE,
+                p.get(Role::AccentText),
             );
             let mut job = egui::text::LayoutJob::simple(
                 label.clone(),
@@ -662,7 +667,18 @@ fn compact(n: usize) -> String {
 
 fn long_date(iso: &str) -> String {
     const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        "build-marketplace-month-1",
+        "build-marketplace-month-2",
+        "build-marketplace-month-3",
+        "build-marketplace-month-4",
+        "build-marketplace-month-5",
+        "build-marketplace-month-6",
+        "build-marketplace-month-7",
+        "build-marketplace-month-8",
+        "build-marketplace-month-9",
+        "build-marketplace-month-10",
+        "build-marketplace-month-11",
+        "build-marketplace-month-12",
     ];
     let mut parts = iso.splitn(3, '-').map(|s| s.parse::<usize>().ok());
     match (
@@ -670,7 +686,12 @@ fn long_date(iso: &str) -> String {
         parts.next().flatten(),
         parts.next().flatten(),
     ) {
-        (Some(y), Some(m @ 1..=12), Some(d)) => format!("{} {d}, {y}", MONTHS[m - 1]),
+        (Some(y), Some(m @ 1..=12), Some(d)) => t!(
+            "build-marketplace-date",
+            month = tr(MONTHS[m - 1]),
+            day = d.to_string(),
+            year = y.to_string()
+        ),
         _ => iso.to_owned(),
     }
 }
@@ -701,7 +722,7 @@ fn divider(ui: &mut Ui, p: Palette) {
 
 fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
     if !item.objects.is_empty() {
-        card(ui, p, "Item Details", "", |ui| {
+        card(ui, p, &t!("build-marketplace-item-details"), "", |ui| {
             let mut objects: Vec<_> = item.objects.iter().collect();
             objects.sort_by_key(|(k, _)| (k.as_str() == "LANGUAGE", k.as_str()));
             for (key, count) in objects {
@@ -710,7 +731,7 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                     ui.label(
                         RichText::new(count.to_string())
                             .size(15.0)
-                            .color(crate::studio::ACCENT),
+                            .color(p.get(Role::Accent)),
                     );
                 });
             }
@@ -720,8 +741,8 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
         card(
             ui,
             p,
-            "Integrations",
-            "This template uses the following third-party integrations.",
+            &t!("build-marketplace-integrations"),
+            &t!("build-marketplace-integrations-caption"),
             |ui| badges(ui, p, item.services.iter().map(|s| service_label(s))),
         );
     }
@@ -729,24 +750,24 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
         card(
             ui,
             p,
-            "FullApp Features",
-            "This template uses the following FullApp features.",
+            &t!("build-marketplace-fullapp-features"),
+            &t!("build-marketplace-fullapp-features-caption"),
             |ui| badges(ui, p, item.features.iter().map(|s| feature_label(s))),
         );
     }
     let title = if item.kind == "LIBRARY" {
-        "Library Details"
+        t!("build-marketplace-library-details")
     } else {
-        "Template Details"
+        t!("build-marketplace-template-details")
     };
-    card(ui, p, title, "", |ui| {
+    card(ui, p, &title, "", |ui| {
         let small = |text: String| RichText::new(text).size(12.5).color(p.text);
-        row(ui, p, None, "Downloads", |ui| {
+        row(ui, p, None, &t!("build-marketplace-downloads"), |ui| {
             ui.label(small(compact(item.downloads)));
         });
         if !item.platforms.is_empty() {
             divider(ui, p);
-            row(ui, p, None, "Supported Platforms", |ui| {
+            row(ui, p, None, &t!("build-marketplace-supported-platforms"), |ui| {
                 const ORDER: [&str; 6] = ["IOS", "ANDROID", "WEB", "MACOS", "WINDOWS", "LINUX"];
                 let mut platforms: Vec<_> = item.platforms.iter().collect();
                 platforms.sort_by_key(|p| ORDER.iter().position(|o| o == p).unwrap_or(ORDER.len()));
@@ -770,23 +791,21 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
             });
         }
         divider(ui, p);
-        row(ui, p, None, "Reviews", |ui| {
+        row(ui, p, None, &t!("build-marketplace-tab-reviews"), |ui| {
             if item.ratings.total_count == 0 {
-                ui.label(small("No reviews yet".into()));
+                ui.label(small(t!("build-marketplace-no-reviews-yet")));
             } else {
+                let stars = format!("{:.1}", item.ratings.avg_rating);
+                let count = item.ratings.total_count.to_string();
+                let text = if item.ratings.total_count == 1 {
+                    t!("build-marketplace-reviews-link-one", count = count, stars = stars)
+                } else {
+                    t!("build-marketplace-reviews-link", count = count, stars = stars)
+                };
                 let link = egui::Button::new(
-                    RichText::new(format!(
-                        "{} review{}  ({:.1} stars)",
-                        item.ratings.total_count,
-                        if item.ratings.total_count == 1 {
-                            ""
-                        } else {
-                            "s"
-                        },
-                        item.ratings.avg_rating
-                    ))
+                    RichText::new(text)
                     .size(12.5)
-                    .color(crate::studio::ACCENT),
+                    .color(p.get(Role::Accent)),
                 )
                 .frame(false);
                 if ui
@@ -800,13 +819,13 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
         });
         if !item.updated.is_empty() {
             divider(ui, p);
-            row(ui, p, None, "Last updated", |ui| {
+            row(ui, p, None, &t!("build-marketplace-last-updated"), |ui| {
                 ui.label(small(long_date(&item.updated)));
             });
         }
         if let Some(version) = item.version {
             divider(ui, p);
-            row(ui, p, None, "Current version", |ui| {
+            row(ui, p, None, &t!("build-marketplace-current-version"), |ui| {
                 ui.label(small(version.to_string()));
             });
         }
@@ -817,10 +836,11 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
     let r = &item.ratings;
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
+        let star = crate::render::nav_icons::glyph("star");
         ui.painter().text(
             rect.center(),
             Align2::CENTER_CENTER,
-            crate::render::nav_icons::glyph("star"),
+            star,
             crate::render::nav_icons::font(40.0),
             p.text,
         );
@@ -828,26 +848,26 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.label(
                 RichText::new(if r.total_count == 0 {
-                    "No ratings yet".to_owned()
+                    t!("build-marketplace-no-ratings-yet")
                 } else {
-                    format!("{:.1} stars", r.avg_rating)
+                    t!("build-marketplace-n-stars", stars = format!("{:.1}", r.avg_rating))
                 })
                 .size(16.0)
                 .color(p.text),
             );
             ui.label(
-                RichText::new(format!(
-                    "{} review{}",
-                    r.total_count,
-                    if r.total_count == 1 { "" } else { "s" }
-                ))
+                RichText::new(if r.total_count == 1 {
+                    t!("build-marketplace-n-reviews-one", count = "1")
+                } else {
+                    t!("build-marketplace-n-reviews", count = r.total_count.to_string())
+                })
                 .size(14.0)
                 .color(p.muted),
             );
         });
     });
     ui.add_space(18.0);
-    card(ui, p, "Ratings", "", |ui| {
+    card(ui, p, &t!("build-marketplace-ratings"), "", |ui| {
         for (n, count) in [
             (5, r.five_count),
             (4, r.four_count),
@@ -867,7 +887,7 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                     ui.painter().rect_filled(
                         Rect::from_min_size(bar.min, vec2(bar.width() * share, bar.height())),
                         4,
-                        crate::studio::ACCENT,
+                        p.get(Role::Accent),
                     );
                 }
                 ui.add_space(10.0);
@@ -877,9 +897,9 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
     });
     if r.total_count > 0 {
         ui.hyperlink_to(
-            RichText::new("Read the written reviews on the original listing ↗")
+            RichText::new(t!("build-marketplace-read-reviews"))
                 .size(14.0)
-                .color(crate::studio::ACCENT),
+                .color(p.get(Role::Accent)),
             listing_url(item),
         );
     }
@@ -897,10 +917,11 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Instructions").size(15.0).color(p.text));
+                ui.label(RichText::new(t!("build-marketplace-tab-instructions")).size(15.0).color(p.text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let glyph = crate::render::nav_icons::glyph("content_copy");
                     let copy = egui::Button::new(
-                        RichText::new(crate::render::nav_icons::glyph("content_copy").to_string())
+                        RichText::new(glyph.to_string())
                             .font(crate::render::nav_icons::font(15.0))
                             .color(p.muted),
                     )
@@ -908,7 +929,7 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                     if !item.instructions.is_empty()
                         && ui
                             .add(copy)
-                            .on_hover_text("Copy the instructions")
+                            .on_hover_text(t!("build-marketplace-copy-instructions"))
                             .clicked()
                     {
                         ui.ctx().copy_text(item.instructions.clone());
@@ -918,7 +939,7 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
             ui.add_space(22.0);
             if item.instructions.trim().is_empty() {
                 ui.label(
-                    RichText::new("No instructions provided.")
+                    RichText::new(t!("build-marketplace-no-instructions"))
                         .size(15.0)
                         .color(p.muted),
                 );
@@ -928,9 +949,9 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
             if item.documentation.starts_with("https://") {
                 ui.add_space(8.0);
                 ui.hyperlink_to(
-                    RichText::new("Documentation ↗")
+                    RichText::new(t!("build-marketplace-documentation-link"))
                         .size(15.0)
-                        .color(crate::studio::ACCENT),
+                        .color(p.get(Role::Accent)),
                     &item.documentation,
                 );
             }
@@ -939,20 +960,17 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
 }
 
 fn license_tab(ui: &mut Ui, item: &Listing, p: Palette) {
-    card(ui, p, "License", "", |ui| {
+    card(ui, p, &t!("build-marketplace-tab-license"), "", |ui| {
         ui.label(
-            RichText::new(
-                "This template is published by its creator under the marketplace's standard \
-                 license. Projects you create from it are yours to change and build on.",
-            )
+            RichText::new(t!("build-marketplace-license-text"))
             .size(15.0)
             .color(p.text),
         );
         ui.add_space(8.0);
         ui.hyperlink_to(
-            RichText::new("Original listing ↗")
+            RichText::new(t!("build-marketplace-original-listing"))
                 .size(14.0)
-                .color(crate::studio::ACCENT),
+                .color(p.get(Role::Accent)),
             listing_url(item),
         );
     });
@@ -1105,7 +1123,7 @@ fn prose(ui: &mut Ui, source: &str, p: Palette) {
                 let heading = current.heading;
                 if let Some(url) = &link {
                     current.spans.push(Span::Link(
-                        style(&t, strong, italic, heading, code).color(crate::studio::ACCENT),
+                        style(&t, strong, italic, heading, code).color(p.get(Role::Accent)),
                         url.clone(),
                     ));
                     continue;
@@ -1127,7 +1145,7 @@ fn prose(ui: &mut Ui, source: &str, p: Palette) {
                         .unwrap_or(tail.len());
                     let url = tail[..end].trim_end_matches(['.', ',', ';', ':']);
                     current.spans.push(Span::Link(
-                        style(url, strong, italic, heading, code).color(crate::studio::ACCENT),
+                        style(url, strong, italic, heading, code).color(p.get(Role::Accent)),
                         url.to_owned(),
                     ));
                     rest = &tail[url.len()..];

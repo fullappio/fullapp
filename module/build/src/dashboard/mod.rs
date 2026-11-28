@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use crate::studio::dialogs::Dialogs;
 use crate::editor::Editor;
 use crate::ai::home::HomeAi;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 mod project_files;
 
@@ -132,22 +134,22 @@ pub const CARD_GAP: f32 = 16.0;
 pub const LIST_ROW_HEIGHT: f32 = 62.0;
 
 #[derive(Clone, Copy)]
-pub(crate) struct Palette { pub(crate) background: Color32, pub(crate) surface: Color32, pub(crate) selected: Color32, pub(crate) border: Color32, pub(crate) text: Color32, pub(crate) muted: Color32 }
+pub(crate) struct Palette { pub(crate) dark: bool, pub(crate) background: Color32, pub(crate) surface: Color32, pub(crate) selected: Color32, pub(crate) border: Color32, pub(crate) text: Color32, pub(crate) muted: Color32 }
 
 impl Palette {
     pub(crate) fn new(light: bool) -> Self {
-        if light {
-            Self { background: Color32::from_rgb(244, 245, 250), surface: Color32::WHITE, selected: Color32::from_rgb(232, 234, 240),
-                border: Color32::from_rgb(228, 231, 237), text: Color32::from_rgb(25, 29, 36), muted: Color32::from_rgb(104, 112, 123) }
-        } else {
-            Self { background: Color32::from_rgb(0x11, 0x12, 0x15), surface: Color32::from_rgb(0x16, 0x19, 0x1d), selected: Color32::from_rgb(0x1c, 0x21, 0x26),
-                border: Color32::from_rgb(0x26, 0x2c, 0x32), text: Color32::from_rgb(0xf4, 0xf6, 0xf8), muted: Color32::from_rgb(0x9b, 0xa6, 0xaf) }
-        }
+        let theme = fullapp_theme::of(!light);
+        Self { dark: !light, background: theme.get(Role::BuildDashboardBackground), surface: theme.get(Role::BuildDashboardSurface),
+            selected: theme.get(Role::BuildDashboardSelected), border: theme.get(Role::BuildDashboardBorder),
+            text: theme.get(Role::BuildDashboardText), muted: theme.get(Role::BuildDashboardMuted) }
+    }
+    pub(crate) fn get(self, role: Role) -> Color32 {
+        fullapp_theme::of(self.dark).get(role)
     }
     fn style(self, ui: &mut Ui, light: bool) {
         *ui.visuals_mut() = if light { egui::Visuals::light() } else { egui::Visuals::dark() };
         ui.visuals_mut().override_text_color = Some(self.text);
-        ui.visuals_mut().selection.bg_fill = ACCENT;
+        ui.visuals_mut().selection.bg_fill = self.get(Role::Accent);
         ui.visuals_mut().selection.stroke = Stroke::new(1.0, Color32::WHITE);
         ui.visuals_mut().extreme_bg_color = self.surface;
         ui.visuals_mut().widgets.inactive.bg_fill = self.surface;
@@ -192,6 +194,14 @@ fn lucide_font(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("lucide-light".into()))
 }
 
+fn brands_font(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("font-awesome-brands".into()))
+}
+
+pub(crate) fn tr(key: &str) -> String {
+    fullapp_i18n::tr(&crate::LOCALE, key)
+}
+
 pub(crate) fn paint_glyph(ui: &Ui, at: egui::Pos2, g: char, size: f32, color: Color32) {
     ui.painter().text(at, Align2::CENTER_CENTER, g.to_string(), lucide_font(size), color);
 }
@@ -213,17 +223,22 @@ fn initials(name: &str) -> String {
 
 pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
     if !app.dashboard.user_menu { return; }
+    let ctx = ui.ctx().clone();
+    fullapp_theme::themed(&ctx, || themed_user_menu(app, ui, at, pivot));
+}
+
+fn themed_user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
     let light = app.dashboard.light;
     let p = Palette::new(light);
-    let fill = if light { Color32::WHITE } else { Color32::from_rgb(0x15, 0x18, 0x1b) };
-    let edge = if light { Color32::from_rgb(0xE2, 0xE5, 0xEA) } else { Color32::from_rgb(0x2a, 0x2e, 0x33) };
+    let fill = p.get(Role::BuildDashboardMenuFill);
+    let edge = p.get(Role::BuildDashboardMenuEdge);
     let name = app.dashboard.profile_name.clone();
     let email = app.dashboard.profile_email.clone();
     let appearance = app.dashboard.appearance;
     let area = egui::Area::new(egui::Id::new("user-menu")).order(egui::Order::Tooltip).fixed_pos(at).pivot(pivot).show(ui.ctx(), |ui| {
         egui::Frame::new().fill(fill).stroke(Stroke::new(1.0, edge)).corner_radius(10)
             .inner_margin(egui::Margin::same(0))
-            .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(90) })
+            .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: p.get(Role::BuildDashboardMenuShadow) })
             .show(ui, |ui| {
                 ui.set_width(262.0);
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -231,7 +246,7 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
                 ui.horizontal(|ui| {
                     ui.add_space(16.0);
                     let (a, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-                    ui.painter().circle_filled(a.center(), 16.0, Color32::from_rgb(0x0b, 0x0c, 0x0e));
+                    ui.painter().circle_filled(a.center(), 16.0, p.get(Role::BuildDashboardAvatar));
                     ui.painter().text(a.center(), Align2::CENTER_CENTER, initials(&name), FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
                     ui.add_space(12.0);
                     ui.vertical(|ui| {
@@ -241,31 +256,31 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
                 });
                 ui.add_space(12.0);
                 menu_rule(ui, 262.0, edge);
-                if user_row(ui, "Account settings", '\u{e154}', 38.0, p.text, &p).clicked() {
+                if user_row(ui, &t!("build-dashboard-account-settings"), '\u{e154}', 38.0, p.text, &p).clicked() {
                     app.view = View::Dashboard;
                     app.dashboard.page = Page::Account;
                     app.dashboard.user_menu = false;
                 }
                 menu_rule(ui, 262.0, edge);
-                if user_row(ui, "FullApp Studio Docs", '\u{e05f}', 32.0, p.text, &p).clicked() {
+                if user_row(ui, &t!("build-dashboard-fullapp-studio-docs"), '\u{e05f}', 32.0, p.text, &p).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(crate::brand::SITE));
                     app.dashboard.user_menu = false;
                 }
-                if user_row(ui, "Help & support", '\u{e101}', 44.0, p.text, &p).clicked() {
+                if user_row(ui, &t!("build-dashboard-help-support"), '\u{e101}', 44.0, p.text, &p).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/"));
                     app.dashboard.user_menu = false;
                 }
                 let (r, _) = ui.allocate_exact_size(vec2(262.0, 40.0), Sense::hover());
-                ui.painter().text(r.left_center() + vec2(44.0, 0.0), Align2::LEFT_CENTER, "Theme", FontId::proportional(13.5), p.text);
+                ui.painter().text(r.left_center() + vec2(44.0, 0.0), Align2::LEFT_CENTER, t!("build-dashboard-theme"), FontId::proportional(13.5), p.text);
                 let seg = Rect::from_center_size(pos2(r.right() - 42.0, r.center().y), vec2(84.0, 26.0));
-                let back = if light { Color32::from_rgb(0xEE, 0xF0, 0xF4) } else { Color32::from_rgb(0x1F, 0x23, 0x28) };
+                let back = p.get(Role::BuildDashboardSegment);
                 ui.painter().rect_filled(seg, 13.0, back);
                 for (i, (glyph, mode)) in [('\u{e178}', Appearance::Light), ('\u{e11e}', Appearance::Dark), ('\u{e11d}', Appearance::System)].into_iter().enumerate() {
                     let cell = Rect::from_center_size(pos2(seg.left() + 14.0 + i as f32 * 28.0, seg.center().y), vec2(26.0, 26.0));
                     let resp = ui.interact(cell, egui::Id::new(("user-theme", i)), Sense::click());
                     let on = appearance == mode;
                     if on {
-                        ui.painter().circle_filled(cell.center(), 11.0, if light { Color32::WHITE } else { Color32::from_rgb(0x0b, 0x0c, 0x0e) });
+                        ui.painter().circle_filled(cell.center(), 11.0, p.get(Role::BuildDashboardSegmentOn));
                     }
                     paint_glyph(ui, cell.center(), glyph, 14.0, if on { p.text } else { p.muted });
                     if resp.clicked() {
@@ -274,7 +289,7 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
                     }
                 }
                 menu_rule(ui, 262.0, edge);
-                if user_row(ui, "Sign out", '\u{e048}', 35.0, RED, &p).clicked() {
+                if user_row(ui, &t!("build-dashboard-sign-out"), '\u{e048}', 35.0, p.get(Role::BuildDashboardDanger), &p).clicked() {
                     app.dashboard.account_dialog = AccountDialog::SignOut;
                     app.dashboard.user_menu = false;
                 }
@@ -310,18 +325,19 @@ struct Actions { open: Option<usize>, duplicate: Option<usize>, delete: Option<u
 fn project_menu(ui: &mut Ui, app: &FlowApp, i: usize, generating: bool, actions: &mut Actions) {
     let path = app.projects[i].path.display().to_string();
     let store = app.dashboard.store.clone().unwrap_or_default();
-    if ui.button("Open project").clicked() { actions.open = Some(i); ui.close(); }
-    if ui.button(if store.pinned.contains(&path) { "Unpin" } else { "Pin" }).clicked() { actions.pin = Some(i); ui.close(); }
+    if ui.button(t!("build-dashboard-open-project")).clicked() { actions.open = Some(i); ui.close(); }
+    if ui.button(if store.pinned.contains(&path) { t!("build-dashboard-unpin") } else { t!("build-dashboard-pin") }).clicked() { actions.pin = Some(i); ui.close(); }
     if !store.tags.is_empty() {
-        ui.menu_button("Tags", |ui| {
+        ui.menu_button(t!("build-dashboard-tags"), |ui| {
             for tag in &store.tags {
                 let on = store.project_tags.get(&path).is_some_and(|t| t.contains(tag));
                 if ui.selectable_label(on, tag).clicked() { actions.tag = Some((i, tag.clone())); ui.close(); }
             }
         });
     }
-    if ui.add_enabled(!generating, egui::Button::new("Duplicate")).clicked() { actions.duplicate = Some(i); ui.close(); }
-    if ui.add_enabled(!generating, egui::Button::new(RichText::new("Delete").color(RED))).clicked() { actions.delete = Some(i); ui.close(); }
+    let danger = fullapp_theme::color(ui.ctx(), Role::BuildDashboardDanger);
+    if ui.add_enabled(!generating, egui::Button::new(t!("duplicate"))).clicked() { actions.duplicate = Some(i); ui.close(); }
+    if ui.add_enabled(!generating, egui::Button::new(RichText::new(t!("delete")).color(danger))).clicked() { actions.delete = Some(i); ui.close(); }
 }
 
 fn visible_projects(app: &FlowApp) -> Vec<usize> {
@@ -374,31 +390,31 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
     ui.add_space(56.0);
     let (r, team) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     let avatar = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(22.0, 22.0));
-    ui.painter().rect_filled(avatar, 6, Color32::from_rgb(0x3d, 0x47, 0x7d));
-    let workspace = format!("{}'s Team", app.dashboard.profile_name);
-    let letter = workspace.chars().next().unwrap_or('C').to_uppercase().to_string();
+    ui.painter().rect_filled(avatar, 6, p.get(Role::BuildDashboardTeamAvatar));
+    let workspace = t!("build-dashboard-team", name = app.dashboard.profile_name.clone());
+    let letter = app.dashboard.profile_name.chars().next().unwrap_or('\'').to_uppercase().to_string();
     ui.painter().text(avatar.center(), Align2::CENTER_CENTER, letter, bold(12.0), Color32::WHITE);
     ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, &workspace, bold(14.0), p.text);
     paint_glyph(ui, pos2(r.right() - 14.0, r.center().y), glyph::CHEVRONS, 14.0, p.muted);
     egui::Popup::menu(&team).show(|ui| {
         ui.set_min_width(200.0);
         let _ = ui.selectable_label(true, &workspace);
-        ui.label(RichText::new("Saved on this computer").size(11.5).color(p.muted));
+        ui.label(RichText::new(t!("build-dashboard-saved-on-this-computer")).size(11.5).color(p.muted));
     });
     ui.add_space(21.0);
     let page = app.dashboard.page;
     ui.spacing_mut().item_spacing.y = 4.0;
-    if nav_row(ui, glyph::PROJECTS, "Projects", page == Page::Projects, p).clicked() { app.dashboard.page = Page::Projects; }
-    if nav_row(ui, glyph::MANAGE_TEAM, "Manage Team", page == Page::Billing, p).on_hover_text("Teams are managed online. Open in your browser").clicked() {
+    if nav_row(ui, glyph::PROJECTS, &t!("build-dashboard-projects"), page == Page::Projects, p).clicked() { app.dashboard.page = Page::Projects; }
+    if nav_row(ui, glyph::MANAGE_TEAM, &t!("build-dashboard-manage-team"), page == Page::Billing, p).on_hover_text(t!("build-dashboard-teams-are-managed-online")).clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/"));
     }
-    if nav_row(ui, glyph::TEMPLATES, "Templates", page == Page::Templates, p).clicked() { app.dashboard.page = Page::Templates; }
-    if nav_row(ui, glyph::RESOURCES, "Resources", page == Page::Resources, p).clicked() { app.dashboard.page = Page::Resources; }
+    if nav_row(ui, glyph::TEMPLATES, &t!("build-dashboard-templates"), page == Page::Templates, p).clicked() { app.dashboard.page = Page::Templates; }
+    if nav_row(ui, glyph::RESOURCES, &t!("build-dashboard-resources"), page == Page::Resources, p).clicked() { app.dashboard.page = Page::Resources; }
 
     ui.add_space(29.0);
-    let header = section_header(ui, "Tags", p);
+    let header = section_header(ui, &t!("build-dashboard-tags"), p);
     let add = Rect::from_center_size(pos2(header.right() - 15.0, header.center().y), vec2(32.0, 32.0));
-    let add_resp = ui.interact(add, egui::Id::new("dashboard_add_tag"), Sense::click()).on_hover_text("Manage tags");
+    let add_resp = ui.interact(add, egui::Id::new("dashboard_add_tag"), Sense::click()).on_hover_text(t!("build-dashboard-manage-tags"));
     ui.painter().rect(add, 8, if add_resp.hovered() { p.selected } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
     paint_glyph(ui, add.center(), glyph::PLUS, 14.0, p.muted);
     if add_resp.clicked() { app.dashboard.new_tag = Some(String::new()); }
@@ -411,7 +427,7 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         }
     }
     if let Some(mut text) = app.dashboard.new_tag.take() {
-        let edit = ui.add(egui::TextEdit::singleline(&mut text).hint_text("Tag name").desired_width(ui.available_width() - 8.0));
+        let edit = ui.add(egui::TextEdit::singleline(&mut text).hint_text(t!("build-dashboard-tag-name")).desired_width(ui.available_width() - 8.0));
         if !edit.has_focus() && text.is_empty() { edit.request_focus(); }
         let done = edit.lost_focus();
         if done && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !text.trim().is_empty() {
@@ -422,23 +438,23 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         } else if !done {
             app.dashboard.new_tag = Some(text);
         }
-    } else if nav_row(ui, glyph::PLUS, "Add a tag", false, p).clicked() {
+    } else if nav_row(ui, glyph::PLUS, &t!("build-dashboard-add-a-tag"), false, p).clicked() {
         app.dashboard.new_tag = Some(String::new());
     }
 
     ui.add_space(27.0);
-    section_header(ui, "Pinned", p);
+    section_header(ui, &t!("build-dashboard-pinned"), p);
     let find = |path: &str| app.projects.iter().position(|e| e.path.display().to_string() == path);
     let pinned: Vec<usize> = store.pinned.iter().filter_map(|path| find(path)).collect();
     if pinned.is_empty() {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
-        ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "No pinned projects yet", FontId::proportional(13.0), p.muted);
+        ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, t!("build-dashboard-no-pinned-projects-yet"), FontId::proportional(13.0), p.muted);
     }
     for i in pinned {
         if list_row(ui, glyph::PIN, &app.projects[i].project.name.clone(), p).clicked() { actions.open = Some(i); }
     }
     ui.add_space(28.0);
-    section_header(ui, "Recent", p);
+    section_header(ui, &t!("build-dashboard-recent"), p);
     for path in store.recent_paths() {
         if let Some(i) = find(&path) {
             if list_row(ui, glyph::RECENT, &app.projects[i].project.name.clone(), p).clicked() { actions.open = Some(i); }
@@ -454,19 +470,19 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         user_row_rect = Some(r);
         let name = app.dashboard.profile_name.clone();
         let avatar = pos2(r.left() + 21.0, r.center().y);
-        ui.painter().circle_filled(avatar, 12.0, Color32::from_rgb(0xfd, 0xfc, 0xfc));
-        ui.painter().text(avatar, Align2::CENTER_CENTER, initials(&name), bold(10.0), Color32::from_rgb(0x12, 0x13, 0x15));
+        ui.painter().circle_filled(avatar, 12.0, p.get(Role::BuildDashboardUserAvatar));
+        ui.painter().text(avatar, Align2::CENTER_CENTER, initials(&name), bold(10.0), p.get(Role::BuildDashboardInk));
         ui.painter().text(pos2(r.left() + 46.0, r.center().y), Align2::LEFT_CENTER, name, bold(14.0), p.text);
         paint_glyph(ui, pos2(r.right() - 16.0, r.center().y), glyph::EXTERNAL, 14.0, p.muted);
         ui.add_space(14.0);
         let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), 100.0), Sense::hover());
         ui.painter().rect(card, 10, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
-        ui.painter().text(card.min + vec2(13.0, 23.0), Align2::LEFT_CENTER, "Growth plan", bold(14.0), p.text);
-        ui.painter().text(card.min + vec2(13.0, 46.0), Align2::LEFT_CENTER, "1 of 1 seats", FontId::proportional(12.5), p.muted);
+        ui.painter().text(card.min + vec2(13.0, 23.0), Align2::LEFT_CENTER, t!("build-dashboard-growth-plan"), bold(14.0), p.text);
+        ui.painter().text(card.min + vec2(13.0, 46.0), Align2::LEFT_CENTER, t!("build-dashboard-one-of-one-seats"), FontId::proportional(12.5), p.muted);
         let manage = Rect::from_min_size(card.min + vec2(8.0, 62.0), vec2(card.width() - 16.0, 28.0));
         let manage_resp = ui.interact(manage, egui::Id::new("dashboard_manage_plan"), Sense::click());
         ui.painter().rect(manage, 6, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
-        ui.painter().text(manage.center(), Align2::CENTER_CENTER, "Manage plan", FontId::proportional(12.5), p.text);
+        ui.painter().text(manage.center(), Align2::CENTER_CENTER, t!("build-dashboard-manage-plan"), FontId::proportional(12.5), p.text);
         if manage_resp.clicked() { app.dashboard.page = Page::Billing; }
     });
     if let Some(r) = user_row_rect {
@@ -487,29 +503,30 @@ fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 if back.clicked() { dashboard.page = Page::Account; }
                 ui.add_space(10.0);
                 let (a, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-                ui.painter().rect_filled(a.shrink(2.0), 7, Color32::from_rgb(0x3d, 0x47, 0x7d));
-                let workspace = format!("{}'s Team", dashboard.profile_name);
-                let letter = workspace.chars().next().unwrap_or('C').to_uppercase().to_string();
+                ui.painter().rect_filled(a.shrink(2.0), 7, p.get(Role::BuildDashboardTeamAvatar));
+                let workspace = t!("build-dashboard-team", name = dashboard.profile_name.clone());
+                let letter = dashboard.profile_name.chars().next().unwrap_or('\'').to_uppercase().to_string();
                 ui.painter().text(a.center(), Align2::CENTER_CENTER, letter, bold(12.0), Color32::WHITE);
                 ui.add_space(4.0);
                 ui.label(RichText::new(&workspace).font(FontId::new(24.0, crate::render::bold_family())).color(p.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new((lucide_label('\u{e1a2}', 15.0, p.text), RichText::new("Invite members").size(13.0).color(p.text)))
+                    if ui.add(egui::Button::new((lucide_label('\u{e1a2}', 15.0, p.text), RichText::new(t!("build-dashboard-invite-members")).size(13.0).color(p.text)))
                         .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(140.0, 30.0))).clicked() {
-                        editor.toast("Team invites are managed online in your FlutterFlow account.");
+                        editor.toast(t!("build-dashboard-team-invites-online"));
                     }
                 });
             });
             ui.add_space(2.0);
-            ui.label(RichText::new("Growth plan · 1 of 1 seats in use").size(13.0).color(p.muted));
+            ui.label(RichText::new(t!("build-dashboard-growth-plan-seats-in-use")).size(13.0).color(p.muted));
             ui.add_space(18.0);
             ui.horizontal(|ui| {
-                for (i, tab) in ["Members", "Libraries", "Assets", "Best practices", "Billing", "Activity", "Settings"].into_iter().enumerate() {
+                for (i, key) in ["build-dashboard-tab-members", "build-dashboard-tab-libraries", "build-dashboard-tab-assets", "build-dashboard-tab-best-practices", "build-dashboard-tab-billing", "build-dashboard-tab-activity", "build-dashboard-tab-settings"].into_iter().enumerate() {
+                    let tab = tr(key);
                     let selected = i == 4;
                     let (r, resp) = ui.allocate_exact_size(vec2(tab.chars().count() as f32 * 7.0 + 20.0, 30.0), Sense::click());
                     ui.painter().text(r.center(), Align2::CENTER_CENTER, tab, FontId::proportional(13.0), if selected { p.text } else { p.muted });
                     if selected { ui.painter().hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, Color32::WHITE)); }
-                    if resp.clicked() && !selected { editor.toast("This workspace tab is managed online in your FlutterFlow account."); }
+                    if resp.clicked() && !selected { editor.toast(t!("build-dashboard-workspace-tab-online")); }
                 }
             });
             ui.add_space(2.0);
@@ -522,51 +539,55 @@ fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                     ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
                     let x = r.left() + 20.0;
                     if plan {
-                        ui.painter().text(pos2(x, r.top() + 22.0), Align2::LEFT_BOTTOM, "PLAN", FontId::proportional(11.0), p.muted);
-                        ui.painter().text(pos2(x, r.top() + 50.0), Align2::LEFT_BOTTOM, "Growth", FontId::new(18.0, crate::render::bold_family()), p.text);
-                        ui.painter().text(pos2(x, r.top() + 72.0), Align2::LEFT_BOTTOM, "$32/month · Billed monthly · Renews Dec 21, 2026", FontId::proportional(12.5), p.muted);
+                        ui.painter().text(pos2(x, r.top() + 22.0), Align2::LEFT_BOTTOM, t!("build-dashboard-plan-caps"), FontId::proportional(11.0), p.muted);
+                        ui.painter().text(pos2(x, r.top() + 50.0), Align2::LEFT_BOTTOM, t!("build-dashboard-growth"), FontId::new(18.0, crate::render::bold_family()), p.text);
+                        ui.painter().text(pos2(x, r.top() + 72.0), Align2::LEFT_BOTTOM, t!("build-dashboard-growth-price"), FontId::proportional(12.5), p.muted);
                         let mut bx = x;
-                        for label in ["Upgrade to Business", "Switch to annual", "Cancel plan"] {
+                        for key in ["build-dashboard-upgrade-to-business", "build-dashboard-switch-to-annual", "build-dashboard-cancel-plan"] {
+                            let label = tr(key);
                             let w = label.chars().count() as f32 * 6.6 + 22.0;
                             let br = Rect::from_min_size(pos2(bx, r.top() + 120.0), vec2(w, 30.0));
-                            let resp = ui.interact(br, egui::Id::new(("billing-plan", label)), Sense::click());
+                            let resp = ui.interact(br, egui::Id::new(("billing-plan", key)), Sense::click());
                             ui.painter().rect(br, 6, p.background, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
                             ui.painter().text(br.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.5), p.text);
-                            if resp.clicked() { editor.toast("Plans are managed online in your FlutterFlow account."); }
+                            if resp.clicked() { editor.toast(t!("build-dashboard-plans-online")); }
                             bx += w + 8.0;
                         }
                     } else {
-                        ui.painter().text(pos2(x, r.top() + 22.0), Align2::LEFT_BOTTOM, "PAYMENT", FontId::proportional(11.0), p.muted);
-                        ui.painter().text(pos2(x, r.top() + 50.0), Align2::LEFT_BOTTOM, "Managed in Stripe", FontId::new(18.0, crate::render::bold_family()), p.text);
-                        ui.painter().text(pos2(x, r.top() + 72.0), Align2::LEFT_BOTTOM, "Payment methods, invoices, and receipts live in the billing portal", FontId::proportional(12.5), p.muted);
+                        ui.painter().text(pos2(x, r.top() + 22.0), Align2::LEFT_BOTTOM, t!("build-dashboard-payment-caps"), FontId::proportional(11.0), p.muted);
+                        ui.painter().text(pos2(x, r.top() + 50.0), Align2::LEFT_BOTTOM, t!("build-dashboard-managed-in-stripe"), FontId::new(18.0, crate::render::bold_family()), p.text);
+                        ui.painter().text(pos2(x, r.top() + 72.0), Align2::LEFT_BOTTOM, t!("build-dashboard-payment-methods-portal"), FontId::proportional(12.5), p.muted);
                         let br = Rect::from_min_size(pos2(x, r.top() + 120.0), vec2(150.0, 30.0));
                         let resp = ui.interact(br, egui::Id::new("billing-manage"), Sense::click());
                         ui.painter().rect(br, 6, p.background, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
-                        ui.painter().text(br.center(), Align2::CENTER_CENTER, "Manage billing", FontId::proportional(12.5), p.text);
-                        if resp.clicked() { editor.toast("Payments are managed online in the Stripe billing portal."); }
+                        ui.painter().text(br.center(), Align2::CENTER_CENTER, t!("build-dashboard-manage-billing"), FontId::proportional(12.5), p.text);
+                        if resp.clicked() { editor.toast(t!("build-dashboard-payments-online")); }
                     }
                 }
             });
             ui.add_space(24.0);
-            ui.label(RichText::new("Seats").size(14.0).strong().color(p.text));
+            ui.label(RichText::new(t!("build-dashboard-seats")).size(14.0).strong().color(p.text));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("1 members · 0 invites pending · 0 seats open").size(13.0).color(p.text));
+                ui.label(RichText::new(t!("build-dashboard-seats-summary")).size(13.0).color(p.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Adjust seats").clicked() { editor.toast("Seats are managed online in your FlutterFlow account."); }
+                    if ui.button(t!("build-dashboard-adjust-seats")).clicked() { editor.toast(t!("build-dashboard-seats-online")); }
                 });
             });
             ui.add_space(20.0);
             account_rule(ui, p);
             ui.add_space(18.0);
-            ui.label(RichText::new("Add-ons").size(14.0).strong().color(p.text));
+            ui.label(RichText::new(t!("build-dashboard-add-ons")).size(14.0).strong().color(p.text));
             ui.add_space(8.0);
-            for (name, note, price, icon) in [
-                ("Custom Domain", "1 included with your plan", "$0/month\n$6/month", "public"),
-                ("Dynamic Links", "None yet", "$0/month\n$4/month", "link"),
-                ("Test Pilot Credits Pass", "None yet", "$0/month\n$5/month", "visibility"),
-                ("Collaborator Pass", "None yet · 0 in use", "$0/month", "person"),
-            ] {
+            let addons: [(&str, &str, &[&str], &str); 4] = [
+                ("build-dashboard-custom-domain", "build-dashboard-one-included", &["0", "6"], "public"),
+                ("build-dashboard-dynamic-links", "build-dashboard-none-yet", &["0", "4"], "link"),
+                ("build-dashboard-test-pilot-credits-pass", "build-dashboard-none-yet", &["0", "5"], "visibility"),
+                ("build-dashboard-collaborator-pass", "build-dashboard-none-yet-in-use", &["0"], "person"),
+            ];
+            for (name, note, amounts, icon) in addons {
+                let (name, note) = (tr(name), tr(note));
+                let price = amounts.iter().map(|amount| t!("build-dashboard-price-month", amount = *amount)).collect::<Vec<_>>().join("\n");
                 ui.horizontal(|ui| {
                     let (a, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover());
                     ui.painter().rect_filled(a, 8, p.surface);
@@ -577,8 +598,8 @@ fn billing_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                         ui.label(RichText::new(note).size(12.0).color(p.muted));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new("Add").min_size(vec2(50.0, 26.0))).clicked() {
-                            editor.toast("Add-ons are managed online in your FlutterFlow account.");
+                        if ui.add(egui::Button::new(t!("add")).min_size(vec2(50.0, 26.0))).clicked() {
+                            editor.toast(t!("build-dashboard-add-ons-online"));
                         }
                         ui.label(RichText::new(price).size(12.0).color(p.text));
                     });
@@ -602,9 +623,9 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 paint_glyph(ui, r.center(), '\u{e048}', 18.0, p.text);
                 if back.clicked() { dashboard.page = Page::Projects; }
                 ui.add_space(10.0);
-                ui.label(RichText::new("Account").font(FontId::new(28.0, crate::render::bold_family())).color(p.text));
+                ui.label(RichText::new(t!("build-dashboard-account")).font(FontId::new(28.0, crate::render::bold_family())).color(p.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("Billing").size(13.0).color(p.text))
+                    if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-billing")).size(13.0).color(p.text))
                         .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                         .min_size(vec2(80.0, 30.0))).clicked() {
                         dashboard.page = Page::Billing;
@@ -612,34 +633,34 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 });
             });
             ui.add_space(2.0);
-            ui.label(RichText::new("Your identity across every workspace. Workspace plans and billing live in each workspace's own settings.").size(14.0).color(p.muted));
+            ui.label(RichText::new(t!("build-dashboard-account-intro")).size(14.0).color(p.muted));
             ui.add_space(14.0);
             account_rule(ui, p);
 
             ui.add_space(24.0);
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(RichText::new("Profile").size(16.0).strong().color(p.text));
-                ui.label(RichText::new("How you appear to teammates and in shared projects.").size(14.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-profile")).size(16.0).strong().color(p.text));
+                ui.label(RichText::new(t!("build-dashboard-profile-intro")).size(14.0).color(p.muted));
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let (a, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
-                ui.painter().circle_filled(a.center(), 32.0, Color32::from_rgb(0x0b, 0x0c, 0x0e));
+                ui.painter().circle_filled(a.center(), 32.0, p.get(Role::BuildDashboardAvatar));
                 ui.painter().text(a.center(), Align2::CENTER_CENTER, initials(&dashboard.profile_name), FontId::new(22.0, crate::render::bold_family()), Color32::WHITE);
                 ui.add_space(28.0);
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Name").size(12.0).color(p.muted));
+                    ui.label(RichText::new(t!("build-dashboard-name")).size(12.0).color(p.muted));
                     ui.add_sized([415.0, 32.0], egui::TextEdit::singleline(&mut dashboard.profile_name).vertical_align(egui::Align::Center));
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            ui.label(RichText::new("Email").size(12.0).color(p.muted));
+                            ui.label(RichText::new(t!("build-dashboard-email")).size(12.0).color(p.muted));
                             let mut email = dashboard.profile_email.clone();
                             let _ = ui.add_sized([295.0, 32.0], egui::TextEdit::singleline(&mut email).interactive(false).vertical_align(egui::Align::Center));
                         });
                         ui.add_space(6.0);
-                        if ui.add(egui::Button::new(RichText::new("Change email").size(13.0).color(p.text))
+                        if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-change-email")).size(13.0).color(p.text))
                             .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                             .min_size(vec2(110.0, 32.0))).clicked() {
                             dashboard.email_draft.clear();
@@ -651,18 +672,18 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.add_space(20.0);
-                if ui.add(egui::Button::new((lucide_label('\u{e0f6}', 15.0, p.text), RichText::new("Change photo").size(13.0).color(p.text)))
+                if ui.add(egui::Button::new((lucide_label('\u{e0f6}', 15.0, p.text), RichText::new(t!("build-dashboard-change-photo")).size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(100.0, 30.0))).clicked() {
-                    if let Some(path) = rfd::FileDialog::new().add_filter("Image", &["png", "jpg", "jpeg", "webp"]).pick_file() {
+                    if let Some(path) = rfd::FileDialog::new().add_filter(t!("build-dashboard-image"), &["png", "jpg", "jpeg", "webp"]).pick_file() {
                         dashboard.account_photo = Some(path.display().to_string());
-                        editor.toast("Photo changed.");
+                        editor.toast(t!("build-dashboard-photo-changed"));
                     }
                 }
-                if ui.add(egui::Button::new(RichText::new("Save changes").size(13.0).color(p.text))
+                if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-save-changes")).size(13.0).color(p.text))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(113.0, 30.0))).clicked() {
-                    editor.toast("Changes saved.");
+                    editor.toast(t!("build-dashboard-changes-saved"));
                 }
             });
             ui.add_space(20.0);
@@ -672,35 +693,34 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             let google = dashboard.sign_in == "Google";
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(RichText::new("Sign in").size(16.0).strong().color(p.text));
-                ui.label(RichText::new(if google { "You sign in with Google." } else { "You use FullApp on this computer." }).size(14.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-sign-in")).size(16.0).strong().color(p.text));
+                ui.label(RichText::new(if google { t!("build-dashboard-you-sign-in-with-google") } else { t!("build-dashboard-you-use-fullapp-here") }).size(14.0).color(p.muted));
             });
             ui.add_space(12.0);
             if google {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-                    ui.painter().circle_filled(r.center(), 16.0, Color32::from_rgb(0x24, 0x27, 0x2c));
-                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "\u{f1a0}".to_string(),
-                        FontId::new(16.0, egui::FontFamily::Name("font-awesome-brands".into())), Color32::WHITE);
+                    ui.painter().circle_filled(r.center(), 16.0, p.get(Role::BuildDashboardBadge));
+                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "\u{f1a0}".to_string(), brands_font(16.0), Color32::WHITE);
                     ui.add_space(6.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Google").size(13.0).strong().color(p.text));
+                        ui.label(RichText::new(t!("build-dashboard-google")).size(13.0).strong().color(p.text));
                         ui.label(RichText::new(&dashboard.profile_email).size(12.0).color(p.muted));
                     });
                 });
                 ui.add_space(1.0);
-                ui.label(RichText::new("This is how you sign in. Add another method before removing it.").size(12.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-sign-in-method")).size(12.0).color(p.muted));
                 ui.add_space(9.0);
             }
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new((lucide_label('\u{e0fd}', 15.0, p.text), RichText::new("Add a password").size(13.0).color(p.text)))
+                if ui.add(egui::Button::new((lucide_label('\u{e0fd}', 15.0, p.text), RichText::new(t!("build-dashboard-add-a-password")).size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(148.0, 30.0))).clicked() {
                     dashboard.password_draft.clear();
                     dashboard.password_confirm.clear();
                     dashboard.account_dialog = AccountDialog::Password;
                 }
-                if ui.add(egui::Button::new((lucide_label('\u{e048}', 15.0, p.text), RichText::new("Sign out").size(13.0).color(p.text)))
+                if ui.add(egui::Button::new((lucide_label('\u{e048}', 15.0, p.text), RichText::new(t!("build-dashboard-sign-out")).size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(106.0, 30.0))).clicked() {
                     dashboard.account_dialog = AccountDialog::SignOut;
@@ -710,11 +730,12 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             account_rule(ui, p);
 
             ui.add_space(20.0);
-            ui.label(RichText::new("Appearance").size(16.0).strong().color(p.text));
-            ui.label(RichText::new("How the console looks on this device.").size(14.0).color(p.muted));
+            ui.label(RichText::new(t!("build-dashboard-appearance")).size(16.0).strong().color(p.text));
+            ui.label(RichText::new(t!("build-dashboard-appearance-intro")).size(14.0).color(p.muted));
             ui.add_space(12.0);
             let mut appearance = dashboard.appearance;
-            if account_segment(ui, &mut appearance, &[("System", Appearance::System), ("Light", Appearance::Light), ("Dark", Appearance::Dark)], p) {
+            let (system, light, dark) = (t!("system"), t!("build-dashboard-light"), t!("build-dashboard-dark"));
+            if account_segment(ui, &mut appearance, &[(system.as_str(), Appearance::System), (light.as_str(), Appearance::Light), (dark.as_str(), Appearance::Dark)], p) {
                 dashboard.appearance = appearance;
                 dashboard.light = appearance.light(ui.ctx());
             }
@@ -722,8 +743,8 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             account_rule(ui, p);
 
             ui.add_space(24.0);
-            ui.label(RichText::new("Interface size").size(16.0).strong().color(p.text));
-            ui.label(RichText::new("How large text and controls are drawn on this device.").size(14.0).color(p.muted));
+            ui.label(RichText::new(t!("build-dashboard-interface-size")).size(16.0).strong().color(p.text));
+            ui.label(RichText::new(t!("build-dashboard-interface-size-intro")).size(14.0).color(p.muted));
             ui.add_space(12.0);
             let mut size = dashboard.interface_size;
             let labels: Vec<String> = INTERFACE_SIZES.iter().map(|s| format!("{}%", (s * 100.0).round() as i32)).collect();
@@ -736,13 +757,13 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
             account_rule(ui, p);
 
             ui.add_space(24.0);
-            ui.label(RichText::new("New UI").size(16.0).strong().color(p.text));
-            ui.label(RichText::new("The new dashboard and builder, on all your devices. Turn it off to go back to the classic UI.").size(14.0).color(p.muted));
+            ui.label(RichText::new(t!("build-dashboard-new-ui")).size(16.0).strong().color(p.text));
+            ui.label(RichText::new(t!("build-dashboard-new-ui-intro")).size(14.0).color(p.muted));
             ui.add_space(12.0);
             let mut on = dashboard.new_ui;
-            if account_bool_segment(ui, &mut on, "On", "Off", p) {
+            if account_bool_segment(ui, &mut on, &t!("build-dashboard-on"), &t!("build-dashboard-off"), p) {
                 dashboard.new_ui = on;
-                if !on { editor.toast("The classic UI isn't part of FullApp."); }
+                if !on { editor.toast(t!("build-dashboard-classic-ui")); }
             }
             ui.add_space(30.0);
         });
@@ -768,7 +789,7 @@ fn account_segment(ui: &mut Ui, value: &mut Appearance, options: &[(&str, Appear
             let (r, resp) = ui.allocate_exact_size(vec2(58.0, 28.0), Sense::click());
             if on { ui.painter().rect_filled(r, 14, Color32::WHITE); }
             ui.painter().text(r.center(), Align2::CENTER_CENTER, *label,
-                FontId::proportional(12.5), if on { Color32::from_rgb(0x12, 0x13, 0x15) } else { p.muted });
+                FontId::proportional(12.5), if on { p.get(Role::BuildDashboardInk) } else { p.muted });
             if resp.clicked() && !on { *value = *mode; changed = true; }
         }
     });
@@ -784,7 +805,7 @@ fn account_size_segment(ui: &mut Ui, value: &mut usize, options: &[(&str, usize)
             let (r, resp) = ui.allocate_exact_size(vec2(44.0, 28.0), Sense::click());
             if on { ui.painter().rect_filled(r, 14, Color32::WHITE); }
             ui.painter().text(r.center(), Align2::CENTER_CENTER, *label,
-                FontId::proportional(12.0), if on { Color32::from_rgb(0x12, 0x13, 0x15) } else { p.muted });
+                FontId::proportional(12.0), if on { p.get(Role::BuildDashboardInk) } else { p.muted });
             if resp.clicked() && !on { *value = *i; changed = true; }
         }
     });
@@ -800,7 +821,7 @@ fn account_bool_segment(ui: &mut Ui, value: &mut bool, on: &str, off: &str, p: P
             let (r, resp) = ui.allocate_exact_size(vec2(44.0, 28.0), Sense::click());
             if selected { ui.painter().rect_filled(r, 14, Color32::WHITE); }
             ui.painter().text(r.center(), Align2::CENTER_CENTER, label,
-                FontId::proportional(12.5), if selected { Color32::from_rgb(0x12, 0x13, 0x15) } else { p.muted });
+                FontId::proportional(12.5), if selected { p.get(Role::BuildDashboardInk) } else { p.muted });
             if resp.clicked() && !selected { *value = v; changed = true; }
         }
     });
@@ -823,95 +844,95 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
         match dialog {
             AccountDialog::Email => {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Update Email").size(20.0).strong().color(p.text));
+                    ui.label(RichText::new(t!("build-dashboard-update-email")).size(20.0).strong().color(p.text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(lucide_label('\u{e1b2}', 14.0, p.muted)).frame(false)).clicked() { close = true; }
                     });
                 });
                 ui.add_space(10.0);
-                ui.label(RichText::new("Update your account email below, this will update your authentication and subscription email identifier.").size(13.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-update-email-intro")).size(13.0).color(p.muted));
                 ui.add_space(14.0);
-                ui.label(RichText::new("Current Email").size(12.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-current-email")).size(12.0).color(p.muted));
                 ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut email.clone()).interactive(false).vertical_align(egui::Align::Center));
                 ui.add_space(10.0);
-                ui.label(RichText::new("New Email").size(12.0).color(p.muted));
-                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.email_draft).hint_text("Enter your new email...").vertical_align(egui::Align::Center));
+                ui.label(RichText::new(t!("build-dashboard-new-email")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.email_draft).hint_text(t!("build-dashboard-enter-new-email")).vertical_align(egui::Align::Center));
                 ui.add_space(12.0);
                 if google {
-                    ui.label(RichText::new("You sign in with Google, so Google will ask you to confirm it's you. You don't need a password.").size(13.0).color(p.muted));
+                    ui.label(RichText::new(t!("build-dashboard-google-confirm")).size(13.0).color(p.muted));
                 }
                 ui.add_space(16.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("Confirm with Google & Log Out").color(Color32::WHITE).size(13.0)).fill(ACCENT)).clicked() { confirm = true; }
+                    if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-confirm-google-log-out")).color(p.get(Role::AccentText)).size(13.0)).fill(p.get(Role::Accent))).clicked() { confirm = true; }
                     ui.add_space(8.0);
-                    if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
+                    if ui.add(egui::Button::new(t!("cancel")).frame(false)).clicked() { close = true; }
                 });
                 if confirm {
-                    if dashboard.email_draft.trim().is_empty() { editor.toast("Enter a new email."); }
+                    if dashboard.email_draft.trim().is_empty() { editor.toast(t!("build-dashboard-enter-a-new-email")); }
                     else {
                         dashboard.profile_email = dashboard.email_draft.trim().to_string();
-                        editor.toast("Email changed.");
+                        editor.toast(t!("build-dashboard-email-changed"));
                         close = true;
                     }
                 }
             }
             AccountDialog::Password => {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Add a password").size(20.0).strong().color(p.text));
+                    ui.label(RichText::new(t!("build-dashboard-add-a-password")).size(20.0).strong().color(p.text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(lucide_label('\u{e1b2}', 14.0, p.muted)).frame(false)).clicked() { close = true; }
                     });
                 });
                 ui.add_space(10.0);
-                ui.label(RichText::new(format!("You'll be able to sign in with {email} and this password, as well as Google.")).size(13.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-password-intro", email = email.clone())).size(13.0).color(p.muted));
                 ui.add_space(12.0);
-                ui.label(RichText::new("New password").size(12.0).color(p.muted));
-                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_draft).password(true).hint_text("At least 8 characters").vertical_align(egui::Align::Center));
+                ui.label(RichText::new(t!("build-dashboard-new-password")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_draft).password(true).hint_text(t!("build-dashboard-at-least-8")).vertical_align(egui::Align::Center));
                 ui.add_space(6.0);
                 let long = dashboard.password_draft.chars().count() >= 8;
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-                    ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.0, if long { GREEN } else { p.muted }));
-                    if long { paint_glyph(ui, r.center(), '\u{e06c}', 10.0, GREEN); }
-                    ui.label(RichText::new("8+ characters").size(12.0).color(p.muted));
+                    ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.0, if long { p.get(Role::Success) } else { p.muted }));
+                    if long { paint_glyph(ui, r.center(), '\u{e06c}', 10.0, p.get(Role::Success)); }
+                    ui.label(RichText::new(t!("build-dashboard-8-plus")).size(12.0).color(p.muted));
                 });
                 ui.add_space(6.0);
-                ui.label(RichText::new("Confirm new password").size(12.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-confirm-new-password")).size(12.0).color(p.muted));
                 ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_confirm).password(true).vertical_align(egui::Align::Center));
                 ui.add_space(16.0);
                 let same = long && dashboard.password_draft == dashboard.password_confirm;
-                if ui.add_sized([408.0, 30.0], egui::Button::new(RichText::new("Confirm with Google and add").color(p.text).size(13.0))
+                if ui.add_sized([408.0, 30.0], egui::Button::new(RichText::new(t!("build-dashboard-confirm-google-add")).color(p.text).size(13.0))
                     .fill(p.background).stroke(Stroke::new(1.0, p.border))).clicked() {
-                    if same { dashboard.sign_in = "Google".into(); editor.toast("Password added."); close = true; }
-                    else { editor.toast("The passwords don't match or are too short."); }
+                    if same { dashboard.sign_in = "Google".into(); editor.toast(t!("build-dashboard-password-added")); close = true; }
+                    else { editor.toast(t!("build-dashboard-passwords-mismatch")); }
                 }
                 ui.add_space(4.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
+                    if ui.add(egui::Button::new(t!("cancel")).frame(false)).clicked() { close = true; }
                 });
             }
             AccountDialog::SignOut => {
-                ui.label(RichText::new("Sign out").size(18.0).strong().color(p.text));
+                ui.label(RichText::new(t!("build-dashboard-sign-out")).size(18.0).strong().color(p.text));
                 ui.add_space(8.0);
-                ui.label(RichText::new("Do you want to sign out?").size(13.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-sign-out-question")).size(13.0).color(p.muted));
                 ui.add_space(60.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("Sign out").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-sign-out")).color(p.get(Role::AccentText))).fill(p.get(Role::Accent))).clicked() {
                         dashboard.page = Page::Projects;
-                        editor.toast("Signed out.");
+                        editor.toast(t!("build-dashboard-signed-out"));
                         close = true;
                     }
                     ui.add_space(8.0);
-                    if ui.add(egui::Button::new("Cancel").frame(false)).clicked() { close = true; }
+                    if ui.add(egui::Button::new(t!("cancel")).frame(false)).clicked() { close = true; }
                 });
             }
             AccountDialog::Billing => {
-                ui.label(RichText::new("Billing").size(18.0).strong().color(p.text));
+                ui.label(RichText::new(t!("build-dashboard-billing")).size(18.0).strong().color(p.text));
                 ui.add_space(8.0);
-                ui.label(RichText::new("Plans, seats and payment methods are managed in your FlutterFlow account online.").size(13.0).color(p.muted));
+                ui.label(RichText::new(t!("build-dashboard-billing-online")).size(13.0).color(p.muted));
                 ui.add_space(16.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new("Close").frame(false)).clicked() { close = true; }
+                    if ui.add(egui::Button::new(t!("close")).frame(false)).clicked() { close = true; }
                 });
             }
             AccountDialog::None => {}
@@ -925,28 +946,29 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
 fn top_bar(dashboard: &mut Dashboard, ui: &Ui, area: Rect, p: Palette) {
     let y = area.top() + 31.0;
     let items: [(char, &str, f32); 3] = [
-        (glyph::HELP, "Help & support", 120.0),
-        (if dashboard.light { glyph::MOON } else { glyph::SUN }, "Toggle appearance", 84.0),
-        (glyph::BELL, "Notifications", 49.0),
+        (glyph::HELP, "build-dashboard-help-support", 120.0),
+        (if dashboard.light { glyph::MOON } else { glyph::SUN }, "build-dashboard-toggle-appearance", 84.0),
+        (glyph::BELL, "build-dashboard-notifications", 49.0),
     ];
-    for (g, label, from_right) in items {
+    for (g, key, from_right) in items {
+        let label = tr(key);
         let r = Rect::from_center_size(pos2(area.right() - from_right, y), vec2(30.0, 30.0));
-        let resp = ui.interact(r, egui::Id::new(("dashboard_top", label)), Sense::click()).on_hover_text(label);
+        let resp = ui.interact(r, egui::Id::new(("dashboard_top", key)), Sense::click()).on_hover_text(&label);
         if resp.hovered() { ui.painter().rect_filled(r, 8, p.selected); }
         paint_glyph(ui, r.center(), g, 16.0, p.muted);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
         if resp.clicked() {
-            match label {
-                "Help & support" => ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/")),
-                "Toggle appearance" => dashboard.light = !dashboard.light,
+            match key {
+                "build-dashboard-help-support" => ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/")),
+                "build-dashboard-toggle-appearance" => dashboard.light = !dashboard.light,
                 _ => {}
             }
         }
-        if label == "Notifications" {
+        if key == "build-dashboard-notifications" {
             egui::Popup::menu(&resp).show(|ui| {
                 ui.set_max_width(260.0);
-                ui.label(RichText::new("Notifications").strong());
-                ui.label(RichText::new("Notifications will appear here when you have new comments, team invites, or project invites.").size(12.5).color(p.muted));
+                ui.label(RichText::new(&label).strong());
+                ui.label(RichText::new(t!("build-dashboard-notifications-empty")).size(12.5).color(p.muted));
             });
         }
     }
@@ -967,41 +989,41 @@ fn pill_width(ui: &Ui, label: &str) -> f32 {
 
 fn hero(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialogs, ui: &mut Ui, area: Rect, top: f32, p: Palette) -> f32 {
     let cx = area.center().x;
-    ui.painter().text(pos2(cx, top + 130.0), Align2::CENTER_CENTER, "What should we build?", FontId::proportional(32.0), p.text);
+    ui.painter().text(pos2(cx, top + 130.0), Align2::CENTER_CENTER, t!("build-dashboard-what-should-we-build"), FontId::proportional(32.0), p.text);
     let width = COMPOSER_MAX_WIDTH.min(area.width() - 40.0);
     let composer = Rect::from_min_size(pos2(cx - width / 2.0, top + 174.0), vec2(width, 120.0));
     ui.painter().rect(composer, 20, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
     let edit_rect = Rect::from_min_max(composer.min + vec2(20.0, 16.0), pos2(composer.right() - 20.0, composer.top() + 72.0));
     ui.put(edit_rect, egui::TextEdit::multiline(&mut home_ai.prompt).id_salt("dashboard_prompt")
-        .hint_text(RichText::new("Describe the app you want to build...").color(p.muted).size(16.0))
+        .hint_text(RichText::new(t!("build-dashboard-describe-app")).color(p.muted).size(16.0))
         .font(FontId::proportional(16.0)).frame(false).desired_rows(2));
     let chip = Rect::from_min_size(pos2(composer.left() + 15.0, composer.top() + 78.0), vec2(167.0, 27.0));
     let chip_resp = ui.interact(chip, egui::Id::new("dashboard_examples"), Sense::click());
     ui.painter().rect(chip, 6, if chip_resp.hovered() { p.selected } else { p.surface }, Stroke::new(1.0, p.border), StrokeKind::Inside);
     paint_glyph(ui, pos2(chip.left() + 19.0, chip.center().y), glyph::IDEA, 13.0, p.muted);
-    ui.painter().text(pos2(chip.left() + 34.0, chip.center().y), Align2::LEFT_CENTER, "App idea examples", FontId::proportional(14.0), p.text);
-    chip_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "App idea examples"));
+    ui.painter().text(pos2(chip.left() + 34.0, chip.center().y), Align2::LEFT_CENTER, t!("build-dashboard-app-idea-examples"), FontId::proportional(14.0), p.text);
+    chip_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-dashboard-app-idea-examples")));
     egui::Popup::menu(&chip_resp).show(|ui| {
-        ui.label(RichText::new("Try one of these").size(12.0).color(p.muted));
+        ui.label(RichText::new(t!("build-dashboard-try-one-of-these")).size(12.0).color(p.muted));
         for example in IDEA_EXAMPLES {
             if ui.button(*example).clicked() { home_ai.prompt = example.to_string(); ui.close(); }
         }
     });
     let send = Rect::from_center_size(pos2(composer.right() - 32.0, composer.top() + 92.0), vec2(34.0, 34.0));
     let ready = !home_ai.prompt.trim().is_empty();
-    let send_resp = ui.interact(send, egui::Id::new("dashboard_send"), Sense::click()).on_hover_text("Start building from prompt");
-    ui.painter().circle_filled(send.center(), 17.0, if ready { ACCENT } else { Color32::from_rgb(0x2a, 0x26, 0x78) });
-    paint_glyph(ui, send.center(), glyph::SEND, 15.0, if ready { Color32::WHITE } else { Color32::from_rgb(0x69, 0x67, 0x80) });
-    send_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Start building from prompt"));
+    let send_resp = ui.interact(send, egui::Id::new("dashboard_send"), Sense::click()).on_hover_text(t!("build-dashboard-start-from-prompt"));
+    ui.painter().circle_filled(send.center(), 17.0, if ready { p.get(Role::Accent) } else { p.get(Role::FormAccentDisabled) });
+    paint_glyph(ui, send.center(), glyph::SEND, 15.0, if ready { p.get(Role::AccentText) } else { p.get(Role::BuildDashboardSendOffGlyph) });
+    send_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-dashboard-start-from-prompt")));
     if send_resp.clicked() && ready { dashboard.ai_open = true; }
-    let (a, b) = ("Start from a template", "Start blank");
-    let (wa, wb) = (pill_width(ui, a), pill_width(ui, b));
+    let (a, b) = (t!("build-dashboard-start-from-template"), t!("build-dashboard-start-blank"));
+    let (wa, wb) = (pill_width(ui, &a), pill_width(ui, &b));
     let left = cx - (wa + 13.0 + wb) / 2.0;
     let y = top + 327.0;
-    if pill(ui, Rect::from_min_size(pos2(left, y - 16.0), vec2(wa, 32.0)), glyph::TEMPLATES, a, p).clicked() {
+    if pill(ui, Rect::from_min_size(pos2(left, y - 16.0), vec2(wa, 32.0)), glyph::TEMPLATES, &a, p).clicked() {
         dashboard.page = Page::Templates;
     }
-    if pill(ui, Rect::from_min_size(pos2(left + wa + 13.0, y - 16.0), vec2(wb, 32.0)), glyph::BLANK, b, p).clicked() {
+    if pill(ui, Rect::from_min_size(pos2(left + wa + 13.0, y - 16.0), vec2(wb, 32.0)), glyph::BLANK, &b, p).clicked() {
         dialogs.new_project = Some(NewProjectDialog { name: "My App".into(), template: 0 });
     }
     top + 343.0
@@ -1016,7 +1038,7 @@ pub const IDEA_EXAMPLES: &[&str] = &[
 ];
 
 const PROJECTS_MAX_WIDTH: f32 = 1056.0;
-const SEARCH_HINT: &str = "Search in Personal...";
+const SEARCH_HINT: &str = "build-dashboard-search-in-personal";
 
 fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, actions: &mut Actions) {
     let full = ui.max_rect();
@@ -1032,26 +1054,28 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     hero(&mut app.home_ai, &mut app.dashboard, &mut app.dialogs, ui, area, area.top(), p);
 
     let y = area.top() + 447.0;
-    ui.painter().text(pos2(content.left(), y), Align2::LEFT_CENTER, "Projects", bold(17.0), p.text);
-    let w = ui.painter().layout_no_wrap("Projects".into(), bold(17.0), p.text).size().x;
+    let projects = t!("build-dashboard-projects");
+    ui.painter().text(pos2(content.left(), y), Align2::LEFT_CENTER, &projects, bold(17.0), p.text);
+    let w = ui.painter().layout_no_wrap(projects, bold(17.0), p.text).size().x;
     ui.painter().text(pos2(content.left() + w + 13.0, y), Align2::LEFT_CENTER, app.projects.len().to_string(), FontId::proportional(14.0), p.muted);
     if !app.unreadable_projects.is_empty() {
         let count = ui.painter().layout_no_wrap(app.projects.len().to_string(), FontId::proportional(14.0), p.muted).size().x;
         let n = app.unreadable_projects.len();
-        let label = format!("⚠ {n} unreadable");
-        let at = ui.painter().text(pos2(content.left() + w + 13.0 + count + 12.0, y), Align2::LEFT_CENTER, label, FontId::proportional(13.0), Color32::from_rgb(0xE5, 0x48, 0x4D));
+        let label = t!("build-dashboard-unreadable", n = n.to_string());
+        let at = ui.painter().text(pos2(content.left() + w + 13.0 + count + 12.0, y), Align2::LEFT_CENTER, label, FontId::proportional(13.0), p.get(Role::IconDanger));
         let details: Vec<String> = app.unreadable_projects.iter().map(|(path, error)| format!("{}: {error}", path.display())).collect();
         ui.interact(at, egui::Id::new("dashboard_unreadable"), Sense::hover()).on_hover_text(details.join("\n\n"));
     }
     let toggle = Rect::from_min_max(pos2(content.right() - 66.0, y - 16.0), pos2(content.right(), y + 16.0));
     ui.painter().rect(toggle, 8, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
-    for (k, (g, label, list)) in [(glyph::GRID, "Grid view", false), (glyph::LIST, "List view", true)].into_iter().enumerate() {
+    for (k, (g, key, list)) in [(glyph::GRID, "build-dashboard-grid-view", false), (glyph::LIST, "build-dashboard-list-view", true)].into_iter().enumerate() {
+        let label = tr(key);
         let r = Rect::from_min_size(toggle.min + vec2(3.0 + 30.0 * k as f32, 3.0), vec2(30.0, 26.0));
-        let resp = ui.interact(r, egui::Id::new(("dashboard_view", label)), Sense::click()).on_hover_text(label);
+        let resp = ui.interact(r, egui::Id::new(("dashboard_view", key)), Sense::click()).on_hover_text(&label);
         let on = app.dashboard.list == list;
         if on { ui.painter().rect_filled(r, 6, p.selected); }
         paint_glyph(ui, r.center(), g, 14.0, if on { p.text } else { p.muted });
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &label));
         if resp.clicked() { app.dashboard.list = list; }
     }
     let search = Rect::from_min_max(pos2(toggle.left() - 12.0 - 317.0, y - 16.0), pos2(toggle.left() - 12.0, y + 16.0));
@@ -1059,12 +1083,12 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     paint_glyph(ui, pos2(search.left() + 19.0, y), glyph::SEARCH, 14.0, p.muted);
     ui.put(Rect::from_min_max(pos2(search.left() + 34.0, search.top() + 4.0), pos2(search.right() - 8.0, search.bottom() - 4.0)),
         egui::TextEdit::singleline(&mut app.dashboard.query).id_salt("dashboard_search").frame(false)
-            .hint_text(RichText::new(SEARCH_HINT).color(p.muted)).font(FontId::proportional(14.0)).vertical_align(egui::Align::Center));
+            .hint_text(RichText::new(tr(SEARCH_HINT)).color(p.muted)).font(FontId::proportional(14.0)).vertical_align(egui::Align::Center));
     ui.painter().line_segment([pos2(content.left(), area.top() + 475.5), pos2(content.right(), area.top() + 475.5)], Stroke::new(1.0, p.border));
 
     let top = area.top() + 492.0;
     if indices.is_empty() {
-        let text = if app.projects.is_empty() { "Create your first project" } else { "No projects match your filters" };
+        let text = if app.projects.is_empty() { t!("build-dashboard-create-first-project") } else { t!("build-dashboard-no-projects-match") };
         ui.painter().text(pos2(content.center().x, top + 60.0), Align2::CENTER_CENTER, text, bold(16.0), p.text);
         return;
     }
@@ -1082,21 +1106,21 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     }
 }
 
-fn project_icon(ui: &Ui, r: Rect) {
+fn project_icon(ui: &Ui, r: Rect, p: Palette) {
     ui.painter().rect_filled(r, 8, Color32::BLACK);
-    crate::brand::paint_mark(ui.painter(), r.shrink(r.width() * 0.24), Color32::from_rgb(0xc9, 0xc4, 0xff), Color32::from_rgb(0x67, 0xe8, 0xf9));
+    crate::brand::paint_mark(ui.painter(), r.shrink(r.width() * 0.24), p.get(Role::BuildDashboardMark), p.get(Role::BrandMarkDot));
 }
 
 fn sharing_label(ui: &Ui, right_center: egui::Pos2, p: Palette) -> f32 {
-    let galley = ui.painter().layout_no_wrap("Personal".into(), FontId::proportional(13.0), p.muted);
+    let galley = ui.painter().layout_no_wrap(t!("build-dashboard-personal"), FontId::proportional(13.0), p.muted);
     let w = galley.size().x;
     ui.painter().galley(pos2(right_center.x - w, right_center.y - galley.size().y / 2.0), galley, p.muted);
     paint_glyph(ui, pos2(right_center.x - w - 10.0, right_center.y), glyph::PERSONAL, 12.0, p.muted);
     w + 18.0
 }
 
-fn avatar(ui: &Ui, at: egui::Pos2) {
-    ui.painter().circle_filled(at, 8.0, Color32::from_rgb(0x35, 0x60, 0x59));
+fn avatar(ui: &Ui, at: egui::Pos2, p: Palette) {
+    ui.painter().circle_filled(at, 8.0, p.get(Role::BuildDashboardAvatarTeal));
     ui.painter().text(at, Align2::CENTER_CENTER, initials(&user_name()).chars().next().unwrap_or('Y').to_string(), bold(9.0), Color32::WHITE);
 }
 
@@ -1108,7 +1132,7 @@ fn project_card(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool,
     let project = &app.projects[i].project;
     let response = ui.interact(r, egui::Id::new(("project_card", i)), Sense::click());
     ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, if response.hovered() { p.muted.gamma_multiply(0.5) } else { p.border }), StrokeKind::Inside);
-    project_icon(ui, Rect::from_min_size(r.min + vec2(17.0, 17.0), vec2(36.0, 36.0)));
+    project_icon(ui, Rect::from_min_size(r.min + vec2(17.0, 17.0), vec2(36.0, 36.0)), p);
     let name_clip = ui.painter().with_clip_rect(Rect::from_min_max(r.min, pos2(r.right() - 17.0, r.top() + 60.0)));
     name_clip.text(r.min + vec2(65.0, 26.0), Align2::LEFT_CENTER, &project.name, bold(15.0), p.text);
     ui.painter().text(r.min + vec2(65.0, 45.0), Align2::LEFT_CENTER, crate::studio::project_meta_line(project.updated), FontId::proportional(13.0), p.muted);
@@ -1116,7 +1140,7 @@ fn project_card(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool,
         paint_glyph(ui, pos2(r.right() - 26.0, r.top() + 26.0), glyph::PIN, 13.0, p.muted);
     }
     ui.painter().line_segment([pos2(r.left() + 17.0, r.top() + 104.5), pos2(r.right() - 17.0, r.top() + 104.5)], Stroke::new(1.0, p.border));
-    avatar(ui, pos2(r.left() + 27.0, r.top() + 123.0));
+    avatar(ui, pos2(r.left() + 27.0, r.top() + 123.0), p);
     sharing_label(ui, pos2(r.right() - 17.0, r.top() + 123.0), p);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, project.name.clone()));
     if response.clicked() { actions.open = Some(i); }
@@ -1127,10 +1151,10 @@ fn project_row(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool, 
     let project = &app.projects[i].project;
     let response = ui.interact(r, egui::Id::new(("project_row", i)), Sense::click());
     if response.hovered() { ui.painter().rect_filled(r, 6, p.surface); }
-    project_icon(ui, Rect::from_min_size(pos2(r.left() + 12.0, r.center().y - 18.0), vec2(36.0, 36.0)));
+    project_icon(ui, Rect::from_min_size(pos2(r.left() + 12.0, r.center().y - 18.0), vec2(36.0, 36.0)), p);
     ui.painter().text(pos2(r.left() + 60.0, r.center().y - 9.0), Align2::LEFT_CENTER, &project.name, bold(15.0), p.text);
     ui.painter().text(pos2(r.left() + 60.0, r.center().y + 10.0), Align2::LEFT_CENTER, crate::studio::project_meta_line(project.updated), FontId::proportional(13.0), p.muted);
-    avatar(ui, pos2(r.right() - 66.0, r.center().y));
+    avatar(ui, pos2(r.right() - 66.0, r.center().y), p);
     sharing_label(ui, pos2(r.right() - 88.0, r.center().y), p);
     ui.painter().line_segment([pos2(r.left(), r.bottom() - 0.5), pos2(r.right(), r.bottom() - 0.5)], Stroke::new(1.0, p.border));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, project.name.clone()));
@@ -1146,7 +1170,7 @@ fn page_header(ui: &Ui, area: Rect, title: &str, subtitle: &str, p: Palette) {
 fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     if app.dashboard.personal_templates {
         ui.add_space(54.0);
-        if ui.button("‹ Templates").clicked() { app.dashboard.personal_templates = false; }
+        if ui.button(t!("build-dashboard-back-to-templates")).clicked() { app.dashboard.personal_templates = false; }
         personal_templates_page(app, ui, p);
     } else {
         crate::marketplace::template_page::show(app, ui, p);
@@ -1165,13 +1189,13 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     let cols = (((width + 16.0) / (284.0 + 16.0)).floor() as usize).max(1);
     let rows = items.len().div_ceil(cols).max(1);
     let (area, _) = ui.allocate_exact_size(vec2(full.width(), 360.0 + rows as f32 * 252.0 + 40.0), Sense::hover());
-    page_header(ui, area, "Templates", "Your templates, on this computer: projects you exported from FlutterFlow, what you saved, and the starters that come with the app.", p);
+    page_header(ui, area, &t!("build-dashboard-templates"), &t!("build-dashboard-personal-templates-intro"), p);
     let search = Rect::from_min_max(pos2(area.left() + 32.0, area.top() + 177.0), pos2(area.left() + 412.0, area.top() + 209.0));
     ui.painter().rect(search, 8, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
     paint_glyph(ui, pos2(search.left() + 19.0, search.center().y), glyph::SEARCH, 14.0, p.muted);
     ui.put(Rect::from_min_max(pos2(search.left() + 34.0, search.top() + 4.0), pos2(search.right() - 8.0, search.bottom() - 4.0)),
         egui::TextEdit::singleline(&mut app.dashboard.template_query).id_salt("dashboard_template_search").frame(false)
-            .hint_text(RichText::new("Search templates...").color(p.muted)).font(FontId::proportional(15.0)).vertical_align(egui::Align::Center));
+            .hint_text(RichText::new(t!("build-dashboard-search-templates")).color(p.muted)).font(FontId::proportional(15.0)).vertical_align(egui::Align::Center));
     let mut x = search.right() + 16.0;
     let mut button = |ui: &mut Ui, label: &str, tip: &str| -> bool {
         let w = ui.painter().layout_no_wrap(label.into(), FontId::proportional(13.5), p.text).size().x + 24.0;
@@ -1183,29 +1207,29 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
         resp.on_hover_text(tip).clicked()
     };
-    if button(ui, "Import from FlutterFlow…", "A project you exported from your FlutterFlow account: Developer Menu › Download Project YAMLs (the _yamls.zip file, or its unzipped folder).") {
-        if let Some(path) = crate::studio::file_dialog::FileDialog::new().set_title("Choose a FlutterFlow \"Download Project YAMLs\" archive").add_filter("FlutterFlow YAMLs", &["zip"]).pick_file() {
+    if button(ui, &t!("build-dashboard-import-from-flutterflow"), &t!("build-dashboard-import-from-flutterflow-tip")) {
+        if let Some(path) = crate::studio::file_dialog::FileDialog::new().set_title(t!("build-dashboard-choose-yamls-archive")).add_filter(t!("build-dashboard-flutterflow-yamls"), &["zip"]).pick_file() {
             match market::import_flutterflow(&path) {
                 Ok(done) => {
                     let r = done.report;
-                    app.editor.toast(format!("Imported {}: {} templates ({} pages, {} components){}", r.app_name, done.added, r.pages, r.components,
-                        if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }) + &r.code_summary() + &r.data.first().map(|d| format!("; {d}")).unwrap_or_default());
+                    app.editor.toast(t!("build-dashboard-imported-templates", app = r.app_name.clone(), added = done.added.to_string(), pages = r.pages.to_string(), components = r.components.to_string())
+                        + &(if r.unknown.is_empty() { String::new() } else { t!("build-dashboard-widget-types-kept", count = r.unknown.len().to_string()) }) + &r.code_summary() + &r.data.first().map(|d| format!("; {d}")).unwrap_or_default());
                     app.dashboard.template_source = 1;
                 }
                 Err(e) => app.editor.toast(e),
             }
         }
     }
-    if button(ui, "Import template file…", "A template file exported from this app.") {
-        if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("Templates", &["json"]).pick_file() {
-            match market::import_file_into(&market::library_file(), &path) { Ok(n) => app.editor.toast(format!("Imported {n} templates")), Err(e) => app.editor.toast(e) }
+    if button(ui, &t!("build-dashboard-import-template-file"), &t!("build-dashboard-import-template-file-tip")) {
+        if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter(t!("build-dashboard-templates"), &["json"]).pick_file() {
+            match market::import_file_into(&market::library_file(), &path) { Ok(n) => app.editor.toast(t!("build-dashboard-imported-n-templates", n = n.to_string())), Err(e) => app.editor.toast(e) }
         }
     }
-    if button(ui, "Export my templates…", "Saves the templates you made and imported into one file to share.") {
+    if button(ui, &t!("build-dashboard-export-my-templates"), &t!("build-dashboard-export-my-templates-tip")) {
         let mine: Vec<_> = market::load_library(&market::library_file());
-        if mine.is_empty() { app.editor.toast("You have no templates of your own yet"); }
+        if mine.is_empty() { app.editor.toast(t!("build-dashboard-no-own-templates")); }
         else if let Some(path) = crate::studio::file_dialog::FileDialog::new().set_file_name("templates.json").save_file() {
-            match market::export_to(&path, &mine) { Ok(n) => app.editor.toast(format!("Exported {n} templates")), Err(e) => app.editor.toast(e) }
+            match market::export_to(&path, &mine) { Ok(n) => app.editor.toast(t!("build-dashboard-exported-n-templates", n = n.to_string())), Err(e) => app.editor.toast(e) }
         }
     }
     let mut tx = area.left() + 32.0;
@@ -1234,8 +1258,8 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
     }
     if items.is_empty() {
         let message = if source == market::FROM_FLUTTERFLOW || market::find(&market::cached(), kind, market::FROM_FLUTTERFLOW, "").is_empty() && source == "All" {
-            "Nothing here yet. In FlutterFlow, open one of your projects, then Developer Menu › Download Project YAMLs, and import the file with Import from FlutterFlow."
-        } else { "No templates match." };
+            t!("build-dashboard-nothing-here-yet")
+        } else { t!("build-dashboard-no-templates-match") };
         ui.painter().text(pos2(area.left() + 32.0, area.top() + 340.0), Align2::LEFT_CENTER, message, FontId::proportional(14.0), p.muted);
     }
     let mut used = None;
@@ -1248,12 +1272,12 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         market::draw_preview(ui.painter(), thumb, item, &app.editor.project.theme, app.editor.time);
         ui.painter().text(pos2(r.left() + 12.0, r.top() + 194.0), Align2::LEFT_CENTER, &item.name, bold(15.0), p.text);
         ui.painter().text(pos2(r.left() + 12.0, r.top() + 216.0), Align2::LEFT_CENTER, if item.group == item.source { item.source.clone() } else { format!("{} · {}", item.group, item.source) }, FontId::proportional(13.0), p.muted);
-        let what = if kind == ItemKind::App { "Opens as a new project.".to_string() } else { format!("Adds it to {}.", app.editor.project.name) };
+        let what = if kind == ItemKind::App { t!("build-dashboard-opens-as-new-project") } else { t!("build-dashboard-adds-it-to", project = app.editor.project.name.clone()) };
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, item.name.clone()));
         let resp = resp.on_hover_text(format!("{}\n{what}", item.description));
         if item.source != market::BUILT_IN && !item.id.starts_with(&format!("{}:Saved:", market::MINE)) {
             resp.context_menu(|ui| {
-                if ui.button("Remove from my templates").clicked() {
+                if ui.button(t!("build-dashboard-remove-from-my-templates")).clicked() {
                     let _ = market::remove_from(&market::library_file(), &item.id);
                     ui.close();
                 }
@@ -1281,7 +1305,7 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 app.editor.editing = Editing::Page(id);
                 app.editor.selected = None;
                 app.view = View::Editor;
-                app.editor.toast(format!("Added the page {name} to {}", app.editor.project.name));
+                app.editor.toast(t!("build-dashboard-added-page", name = name.clone(), project = app.editor.project.name.clone()));
             }
         }
         ItemKind::Component => {
@@ -1290,7 +1314,7 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 app.editor.editing = Editing::Component(id);
                 app.editor.selected = None;
                 app.view = View::Editor;
-                app.editor.toast(format!("Added the component {name} to {}", app.editor.project.name));
+                app.editor.toast(t!("build-dashboard-added-component", name = name.clone(), project = app.editor.project.name.clone()));
             }
         }
         ItemKind::Element => {
@@ -1298,7 +1322,7 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 item.bring_components(app.editor.project.scope());
                 app.view = View::Editor;
                 app.editor.insert_node(node, None);
-                app.editor.toast(format!("Added {} to {}", item.name, app.editor.project.name));
+                app.editor.toast(t!("build-dashboard-added-item", name = item.name.clone(), project = app.editor.project.name.clone()));
             }
         }
     }
@@ -1307,56 +1331,62 @@ fn personal_templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
 fn resources_page(ui: &mut Ui, p: Palette) {
     let full = ui.max_rect();
     let (area, _) = ui.allocate_exact_size(vec2(full.width(), 730.0), Sense::hover());
-    page_header(ui, area, "Resources", "Learn FullApp, get help, and see what shipped.", p);
+    let resources = t!("build-dashboard-resources");
+    page_header(ui, area, &resources, &t!("build-dashboard-resources-intro"), p);
     let left = area.left() + 32.0;
     let right = area.right() - 32.0;
-    let tab_w = ui.painter().layout_no_wrap("Resources".into(), FontId::proportional(15.0), p.text).size().x + 24.0;
-    ui.painter().text(pos2(left + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, "Resources", FontId::proportional(15.0), p.text);
+    let tab_w = ui.painter().layout_no_wrap(resources.clone(), FontId::proportional(15.0), p.text).size().x + 24.0;
+    ui.painter().text(pos2(left + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, resources, FontId::proportional(15.0), p.text);
     let changelog = Rect::from_min_size(pos2(left + tab_w, area.top() + 182.0), vec2(100.0, 32.0));
-    ui.painter().text(pos2(changelog.left() + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, "Changelog", FontId::proportional(15.0), p.muted);
-    let _ = ui.interact(changelog, egui::Id::new("dashboard_changelog"), Sense::hover()).on_hover_text("Online at fullapp.dev");
+    ui.painter().text(pos2(changelog.left() + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, t!("build-dashboard-changelog"), FontId::proportional(15.0), p.muted);
+    let _ = ui.interact(changelog, egui::Id::new("dashboard_changelog"), Sense::hover()).on_hover_text(t!("build-dashboard-online-at-fullapp"));
     ui.painter().line_segment([pos2(left, area.top() + 218.5), pos2(right, area.top() + 218.5)], Stroke::new(1.0, p.selected));
     ui.painter().line_segment([pos2(left, area.top() + 217.0), pos2(left + tab_w, area.top() + 217.0)], Stroke::new(2.0, p.text));
     let groups: [(&str, f32, [(char, &str, &str, &str, Option<&str>); 3]); 2] = [
-        ("Learn", 251.0, [
-            (glyph::BOOK, "Docs", "Documentation", "Every feature, searchable, with examples and FAQs.", Some("https://fullapp.dev/docs")),
-            (glyph::COURSE, "Course", "FullApp University", "Beginner to production-ready, one free course.", None),
-            (glyph::VIDEO, "Videos", "Video tutorials", "Official and community playlists on YouTube.", None),
+        ("build-dashboard-learn", 251.0, [
+            (glyph::BOOK, "build-dashboard-res-docs-kind", "build-dashboard-res-docs-name", "build-dashboard-res-docs-text", Some("https://fullapp.dev/docs")),
+            (glyph::COURSE, "build-dashboard-res-course-kind", "build-dashboard-res-course-name", "build-dashboard-res-course-text", None),
+            (glyph::VIDEO, "build-dashboard-res-videos-kind", "build-dashboard-res-videos-name", "build-dashboard-res-videos-text", None),
         ]),
-        ("Help and tools", 499.0, [
-            (glyph::SUPPORT, "Support", "Help Center", "Troubleshooting guides and ways to reach us.", None),
-            (glyph::FORUM, "Community", "Community forum", "Ask questions and learn from other builders.", Some("https://fullapp.dev/community")),
-            (glyph::DESKTOP, "Download", "Desktop apps", "FullApp for Mac, Windows and Linux.", Some(crate::brand::SITE)),
+        ("build-dashboard-help-and-tools", 499.0, [
+            (glyph::SUPPORT, "build-dashboard-res-support-kind", "build-dashboard-res-support-name", "build-dashboard-res-support-text", None),
+            (glyph::FORUM, "build-dashboard-res-community-kind", "build-dashboard-res-community-name", "build-dashboard-res-community-text", Some("https://fullapp.dev/community")),
+            (glyph::DESKTOP, "build-dashboard-res-download-kind", "build-dashboard-res-download-name", "build-dashboard-res-download-text", Some(crate::brand::SITE)),
         ]),
     ];
     let card_w = (right - left - 32.0) / 3.0;
-    for (title, y, cards) in groups {
-        ui.painter().text(pos2(left, area.top() + y), Align2::LEFT_CENTER, title.to_uppercase(), FontId::proportional(12.0), p.muted);
-        let height = if title == "Learn" { 186.0 } else { 166.0 };
-        for (k, (g, kind, name, text, url)) in cards.into_iter().enumerate() {
+    for (title_key, y, cards) in groups {
+        ui.painter().text(pos2(left, area.top() + y), Align2::LEFT_CENTER, tr(title_key).to_uppercase(), FontId::proportional(12.0), p.muted);
+        let height = if title_key == "build-dashboard-learn" { 186.0 } else { 166.0 };
+        for (k, (g, kind, name_key, text, url)) in cards.into_iter().enumerate() {
+            let (kind, name, text) = (tr(kind), tr(name_key), tr(text));
             let r = Rect::from_min_size(pos2(left + k as f32 * (card_w + 16.0), area.top() + y + 21.0), vec2(card_w, height));
-            let resp = ui.interact(r, egui::Id::new(("dashboard_resource", name)), if url.is_some() { Sense::click() } else { Sense::hover() });
+            let resp = ui.interact(r, egui::Id::new(("dashboard_resource", name_key)), if url.is_some() { Sense::click() } else { Sense::hover() });
             ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
             let tile = Rect::from_center_size(r.min + vec2(45.0, 44.0), vec2(40.0, 40.0));
             ui.painter().rect(tile, 8, p.selected, Stroke::new(1.0, p.border), StrokeKind::Inside);
             paint_glyph(ui, tile.center(), g, 15.0, p.text);
             ui.painter().text(r.min + vec2(25.0, 89.0), Align2::LEFT_CENTER, kind.to_uppercase(), FontId::proportional(12.0), p.muted);
-            let nw = ui.painter().layout_no_wrap(name.into(), bold(17.0), p.text).size().x;
-            ui.painter().text(r.min + vec2(25.0, 111.0), Align2::LEFT_CENTER, name, bold(17.0), p.text);
+            let nw = ui.painter().layout_no_wrap(name.clone(), bold(17.0), p.text).size().x;
+            ui.painter().text(r.min + vec2(25.0, 111.0), Align2::LEFT_CENTER, &name, bold(17.0), p.text);
             paint_glyph(ui, r.min + vec2(25.0 + nw + 14.0, 111.0), glyph::EXTERNAL, 13.0, p.muted);
-            let job = egui::text::LayoutJob::simple(text.into(), FontId::proportional(14.0), p.muted, r.width() - 50.0);
+            let job = egui::text::LayoutJob::simple(text, FontId::proportional(14.0), p.muted, r.width() - 50.0);
             ui.painter().galley(r.min + vec2(25.0, 125.0), ui.painter().layout_job(job), p.muted);
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, name));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, &name));
             if let Some(url) = url {
-                if resp.on_hover_text("Open in your browser").clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
+                if resp.on_hover_text(t!("build-dashboard-open-in-browser")).clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
             } else {
-                let _ = resp.on_hover_text("Online at fullapp.dev");
+                let _ = resp.on_hover_text(t!("build-dashboard-online-at-fullapp"));
             }
         }
     }
 }
 
 pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
+    fullapp_theme::themed(ctx, || themed_show(app, ctx));
+}
+
+fn themed_show(app: &mut FlowApp, ctx: &egui::Context) {
     let generating = *app.ai.running.lock().unwrap();
     let p = Palette::new(app.dashboard.light);
     if app.dashboard.store.is_none() {
@@ -1380,7 +1410,7 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
         p.style(ui, app.dashboard.light);
         sidebar(app, ui, p, &mut actions);
         let r = ui.max_rect();
-        ui.painter().line_segment([pos2(r.right() + 16.5, 0.0), pos2(r.right() + 16.5, ctx.content_rect().bottom())], Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2c)));
+        ui.painter().line_segment([pos2(r.right() + 16.5, 0.0), pos2(r.right() + 16.5, ctx.content_rect().bottom())], Stroke::new(1.0, p.get(Role::BuildDashboardSidebarLine)));
     });
     let band = Rect::from_min_size(pos2(0.0, 0.0), vec2(ctx.content_rect().width(), 48.0));
     egui::Area::new(egui::Id::new("dashboard_title_band")).order(egui::Order::Background).fixed_pos(band.min).show(ctx, |ui| {
@@ -1417,7 +1447,7 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
         changed = true;
     }
     if let Some(i) = actions.open {
-        if generating { app.toast("An AI generation is running. Open Build with AI to follow it."); }
+        if generating { app.toast(t!("build-dashboard-ai-running")); }
         else {
             store.opened(&app.projects[i].path.display().to_string(), crate::studio::now_secs_pub());
             changed = true;
@@ -1431,16 +1461,16 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     }
     if let Some(i) = actions.duplicate {
         let entry = &app.projects[i];
-        if let Err(error) = project_files::duplicate(entry) { app.toast(format!("Could not duplicate project: {error}")); }
+        if let Err(error) = project_files::duplicate(entry) { app.toast(t!("build-dashboard-could-not-duplicate", error = error.to_string())); }
         app.reload_projects();
     }
     if let Some(i) = actions.delete {
-        if let Err(error) = project_files::delete(&app.projects[i].path) { app.toast(format!("Could not delete project: {error}")); }
+        if let Err(error) = project_files::delete(&app.projects[i].path) { app.toast(t!("build-dashboard-could-not-delete", error = error.to_string())); }
         app.reload_projects();
     }
     if app.dashboard.ai_open {
         let mut open = true;
-        egui::Window::new("Build with AI").id(egui::Id::new("home_ai_composer")).open(&mut open)
+        egui::Window::new(t!("build-dashboard-build-with-ai")).id(egui::Id::new("home_ai_composer")).open(&mut open)
             .default_width(750.0).resizable(false).collapsible(false)
             .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
             .max_height((ctx.content_rect().height() - 80.0).max(300.0)).vscroll(true).show(ctx, |ui| {
@@ -1479,7 +1509,7 @@ mod tests {
             ui_test::click(&ctx, &mut app, size, "Start blank");
             assert!(app.dialogs.new_project.is_some());
             app.dialogs.new_project = None;
-            ui_test::click(&ctx, &mut app, size, SEARCH_HINT);
+            ui_test::click(&ctx, &mut app, size, &tr(SEARCH_HINT));
             ui_test::frame(&ctx, &mut app, size, vec![egui::Event::Text("TRAVEL".into())]);
             assert_eq!(app.dashboard.query, "TRAVEL");
             assert_eq!(visible_projects(&app).len(), 1);

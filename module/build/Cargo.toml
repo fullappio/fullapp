@@ -13,6 +13,8 @@ egui.workspace = true
 fullapp-build-core.workspace = true
 fullapp-module = { workspace = true, features = ["ui"] }
 fullapp-ui.workspace = true
+fullapp-theme.workspace = true
+fullapp-i18n.workspace = true
 fullapp-store.workspace = true
 fullapp-agent.workspace = true
 fullapp-platform = { workspace = true, features = ["ui"] }
