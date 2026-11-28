@@ -1660,6 +1660,28 @@ impl FlowApp {
     }
 
     fn status_line(&mut self, ui: &mut Ui) {
+        use crate::render::status_rules::{AnalysisStatus, SyncStatus};
+        fn sync_label(sync: SyncStatus) -> String {
+            match sync {
+                SyncStatus::Synced => t!("build-studio-sync-synced"),
+                SyncStatus::Pending => t!("build-studio-sync-pending"),
+                SyncStatus::Sent => t!("build-studio-sync-sent"),
+                SyncStatus::TimedOut => t!("build-studio-sync-timed-out"),
+            }
+        }
+        fn analysis_label(analysis: AnalysisStatus) -> String {
+            match analysis {
+                AnalysisStatus::NotSupported => t!("build-studio-analysis-not-supported"),
+                AnalysisStatus::ProjectGenerating => t!("build-studio-analysis-project-generating"),
+                AnalysisStatus::ProjectGenerationFailed => t!("build-studio-analysis-project-generation-failed"),
+                AnalysisStatus::PubGetRunning => t!("build-studio-analysis-pub-get-running"),
+                AnalysisStatus::PubGetFailed => t!("build-studio-analysis-pub-get-failed"),
+                AnalysisStatus::DependenciesOutdated => t!("build-studio-analysis-dependencies-outdated"),
+                AnalysisStatus::AnalyzerInitializing => t!("build-studio-analysis-analyzer-initializing"),
+                AnalysisStatus::AnalyzerInitializationFailed => t!("build-studio-analysis-analyzer-initialization-failed"),
+                AnalysisStatus::Ready => t!("build-studio-analysis-ready"),
+            }
+        }
         let diagnostics = self.editor.project.diagnostics();
         ui.horizontal_centered(|ui| {
             ui.add_space(8.0);
@@ -1679,12 +1701,12 @@ impl FlowApp {
                 self.dialogs.logs = !self.dialogs.logs;
             }
             ui.add_space(6.0);
-            use crate::render::status_rules::{AnalysisIcon, AnalysisStatus, SyncStatus};
+            use crate::render::status_rules::AnalysisIcon;
             let sync = if self.editor.dirty_at.is_some() { SyncStatus::Pending } else { self.editor.sync_status };
             let color = if sync == SyncStatus::TimedOut { hue(ui, Role::BuildStudioYellow) } else { hue(ui, Role::TextMuted) };
             let response = match sync.icon() {
-                Some(glyph) => item(ui, glyph, sync.label(), color),
-                None => ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted))); ui.label(RichText::new(sync.label()).size(12.5).color(hue(ui, Role::TextMuted))) }).inner,
+                Some(glyph) => item(ui, glyph, &sync_label(sync), color),
+                None => ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted))); ui.label(RichText::new(sync_label(sync)).size(12.5).color(hue(ui, Role::TextMuted))) }).inner,
             };
             response.on_hover_text(sync.tooltip());
             ui.add_space(6.0);
@@ -1718,7 +1740,7 @@ impl FlowApp {
                         ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), Color32::from_rgb(r8, g, b));
                     }
                 }
-                ui.label(RichText::new(analysis.label()).size(12.5).color(hue(ui, Role::TextMuted))).on_hover_text(&analysis_tip);
+                ui.label(RichText::new(analysis_label(analysis)).size(12.5).color(hue(ui, Role::TextMuted))).on_hover_text(&analysis_tip);
             });
             if ui.add(egui::Label::new(lucide(LUCIDE_ROTATE_CW, 14.0).color(hue(ui, Role::TextMuted))).sense(egui::Sense::click())).on_hover_text(crate::render::status_rules::REFRESH_ANALYZER).clicked() {
                 crate::editor::code::check::request_for_app(&mut self.local, &mut self.code_check, &mut self.editor, true, Some(ui.ctx().clone()));
