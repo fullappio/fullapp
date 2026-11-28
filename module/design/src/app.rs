@@ -1651,11 +1651,11 @@ impl Module for App {
 
     fn toolbar(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
         let text = |label: &str| egui::Button::new(label).frame_when_inactive(false);
-        if ui.add(text("Import Design…")).clicked() {
+        if ui.add(text(&t!("design-import-design-ellipsis"))).clicked() {
             self.choose_legacy();
         }
         let frame = self.sel_frame.and_then(|id| self.design.frame(id)).filter(|frame| !frame.pending).map(|frame| frame.id);
-        if ui.add_enabled(frame.is_some(), text("Send frame to Build")).clicked() {
+        if ui.add_enabled(frame.is_some(), text(&t!("design-send-frame-to-build"))).clicked() {
             if let Some(frame) = frame {
                 match crate::transfer::frame_for_build(&self.design, frame) {
                     Ok(transfer) => shell.request(Request::Send {
@@ -1800,7 +1800,7 @@ impl Module for App {
                 }
                 Ok(())
             }
-            _ => Err("Design cannot receive that item.".into()),
+            _ => Err(t!("design-cannot-receive")),
         }
     }
 
@@ -1874,12 +1874,12 @@ impl App {
         let ids = self.selected_frames();
         let frames: Vec<_> = self.design.frames.iter().filter(|f| all || (ids.is_empty() && !send) || ids.contains(&f.id)).collect();
         if frames.is_empty() {
-            self.notify(ctx, "Select a frame to export.");
+            self.notify(ctx, t!("design-select-a-frame-to-export"));
             return;
         }
         let output = if send {
             None
-        } else if let Some(dir) = rfd::FileDialog::new().set_title("Export Design PNGs").pick_folder() {
+        } else if let Some(dir) = rfd::FileDialog::new().set_title(t!("design-export-pngs-title")).pick_folder() {
             Some(dir)
         } else {
             return;

@@ -22,7 +22,7 @@ pub fn sources(dir: &Path) -> Vec<(PathBuf, String)> {
                 stack.push(path);
             } else if path.extension().is_some_and(|ext| ext == "rs") && path.file_name().is_some_and(|name| name != "tests.rs") {
                 if let Ok(text) = std::fs::read_to_string(&path) {
-                    let code = text.split("#[cfg(test)]").next().unwrap_or_default().to_string();
+                    let code = without_tests(&text);
                     out.push((path, code));
                 }
             }
@@ -48,4 +48,19 @@ pub fn literal_colours(dir: &Path) -> Vec<String> {
         }
     }
     found
+}
+
+fn without_tests(text: &str) -> String {
+    let mut code = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("#[cfg(test)]") {
+        code.push_str(&rest[..at]);
+        let after = rest[at + "#[cfg(test)]".len()..].trim_start();
+        if after.starts_with("mod ") && after.find('{').is_some_and(|brace| after.find(';').is_none_or(|semi| brace < semi)) {
+            return code;
+        }
+        rest = &rest[at + "#[cfg(test)]".len()..];
+    }
+    code.push_str(rest);
+    code
 }

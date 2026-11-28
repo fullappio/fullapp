@@ -380,3 +380,7 @@ design-variants-toggles-count = Variants & Toggles ({ $count })
 design-no-colour = none
 design-parameter-hint = Write {"{"}name{"}"} in a text to show a parameter.
 design-variant-help = Use “Add variant” for a choice between several options and “Add toggle” for an on/off state. Parameters in braces, like {"{"}name{"}"}, are filled from the preview values.
+design-send-frame-to-build = Send frame to Build
+design-cannot-receive = Design cannot receive that item.
+design-select-a-frame-to-export = Select a frame to export.
+design-export-pngs-title = Export Design PNGs

@@ -380,3 +380,7 @@ design-variants-toggles-count = Variantes et interrupteurs ({ $count })
 design-no-colour = aucune
 design-parameter-hint = Écrivez {"{"}nom{"}"} dans un texte pour afficher un paramètre.
 design-variant-help = Utilisez « Ajouter une variante » pour choisir entre plusieurs options et « Ajouter un interrupteur » pour un état activé ou désactivé. Les paramètres entre accolades, comme {"{"}nom{"}"}, prennent les valeurs d’aperçu.
+design-send-frame-to-build = Envoyer le cadre vers Build
+design-cannot-receive = Design ne peut pas recevoir cet élément.
+design-select-a-frame-to-export = Sélectionnez un cadre à exporter.
+design-export-pngs-title = Exporter les PNG de Design
