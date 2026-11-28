@@ -483,6 +483,8 @@ build-left-redo = Redo (⌘+Shift+Z)
 build-left-remove-widget = Remove Widget
 build-left-remove-widget-info =
     Remove this widget from the tree. The removed widget's children will move to be under its parent.
+
+    This is different from delete, which would delete the widget and all of its children.
 build-left-rename-document = { $kind ->
     [page] Rename Page
    *[other] Rename Component
@@ -525,6 +527,13 @@ build-left-tree-lock-tip =
 build-left-tree-no-match = No match for this widget name or ID
 build-left-tree-title-tip =
     When dragging and dropping, the color of the bar indicates how the widget will be added:
+
+    • Orange: Add as child
+    • Purple: Add as sibling (below it, sharing the same parent)
+
+    You can switch from the initially displayed color by holding and waiting.
+
+    Drag and drop is disabled when searching for widgets.
 build-left-tree-unlock-tip =
     Tap to allow the widget tree to scroll to the relevant position
     when you select elements on the canvas.
@@ -533,6 +542,8 @@ build-left-undo = Undo (⌘ + Z)
 build-left-use-my-theme = Use My Theme
 build-left-use-my-theme-tip =
     If switched on, the template will inherit your theme colors when added to the page.
+
+    Otherwise, it will use its own theme and appear exactly as in the preview.
 build-left-use-template = Use Template
 build-left-view-all-components = View All Components
 build-left-view-all-pages = View All Pages
@@ -714,7 +725,12 @@ build-property-this-widget-has-no-action-triggers = This widget has no action tr
 build-property-translate = Translate
 build-property-uniform-padding = Uniform Padding
 build-property-uniform-radius = Uniform Radius
-build-property-whether-to-allow-reordering-of-items-in-the-list = Whether to allow reordering of items in the list.
+build-property-whether-to-allow-reordering-of-items-in-the-list =
+    Whether to allow reordering of items in the list.
+
+    Note: This will not automatically persist the order of items in the list, but instead lets you define an "On Reorder" action to make any necessary changes yourself.
+
+    On Web or Desktop this will add drag handles, but on mobile the reorder is triggered by long pressing an item.
 build-property-whether-to-prevent-switching-tabs-by-swiping-left-or-right-o = Whether to prevent switching tabs by swiping left or right on the content in the tab view.
 build-property-whether-to-separate-items-with-fixed-spacing-or-with-a-custo = Whether to separate items with fixed spacing or with a custom component.
 build-props-field-is-required = Field is required
@@ -757,6 +773,8 @@ build-props-actions-configured = { $count } action{ $plural ->
     } configured
 build-props-focus-order-tip =
     The order in which widgets are focused when the user navigates using the keyboard. This is used to determine the order of focus traversal for accessibility.
+
+    Widgets with lower order values receive focus earlier, and focus moves in ascending order.
 build-props-project-settings = Project Settings
 build-props-warnings-tip = If true, this will add a project warning whenever any widget that has an onTap or onLongPress action does not have a description (for accessibility). This prevents you from forgetting to add descriptions for any widgets that have actions.
 build-props-no-animations-defined = No animations defined
@@ -807,13 +825,23 @@ build-props-preview = Preview
 build-props-preview-all = Preview All
 build-props-apply-initial-state-tip =
     Applies the initial states of the animation effects before it is triggered.
+
+    It's recommended to keep this enabled to prevent the widget from jumping to the initial state as it is triggered.
 build-props-loop-animation-tip = Repeats the animation from the start.
 build-props-reverse-animation-tip =
     Reverses the animation once it completes playing.
+
+    If you have "loop" enabled, it will reverse the animation before looping, creating a boomerang like effect.
 build-props-hide-before-animating-tip =
     Typically used when a delay is set.
+
+    The widget will not be visible until the animation begins.
+
+    It takes the minimum delay among all the animations, if any of the animations start,the widget would become visible.
 build-props-apply-same-tip =
     Allows you to apply all the animation effects at the same time.
+
+    When this toggle is disabled, adding new animations should make them staggered by default, i.e., the delay of the newly added animation is calculated based on the duration and delay of all the previous animations
 build-props-copied-animation = Copied animation!
 build-props-copied-all-animations = Copied all animations!
 build-props-paste-animation = Paste Animation
@@ -1001,6 +1029,9 @@ build-data-default-value = Default Value
 build-data-default-value-help =
     The default value returned when you try to read
     a field that does not exist in the data.
+
+    Note: This does not actually set the field when a
+    data type item is created.
 build-data-default-variable-value = Default Variable Value
 build-data-define-api-call = Define API Call
 build-data-define-api-call-help = Provide the name and configuration for this API call.

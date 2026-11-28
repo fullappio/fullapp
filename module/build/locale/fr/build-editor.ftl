@@ -483,6 +483,8 @@ build-left-redo = Rétablir (⌘+Maj+Z)
 build-left-remove-widget = Retirer le widget
 build-left-remove-widget-info =
     Retire ce widget de l’arborescence. Ses enfants passent sous son parent.
+
+    C’est différent de la suppression, qui supprime le widget et tous ses enfants.
 build-left-rename-document = { $kind ->
     [page] Renommer la page
    *[other] Renommer le composant
@@ -525,6 +527,13 @@ build-left-tree-lock-tip =
 build-left-tree-no-match = Aucun widget ne correspond à ce nom ou à cet identifiant
 build-left-tree-title-tip =
     Pendant un glisser-déposer, la couleur de la barre indique comment le widget sera ajouté :
+
+    • Orange : ajouté comme enfant
+    • Violet : ajouté comme frère (en dessous, sous le même parent)
+
+    Vous pouvez passer de la couleur affichée au départ à l’autre en maintenant la pression.
+
+    Le glisser-déposer est désactivé pendant une recherche de widgets.
 build-left-tree-unlock-tip =
     Touchez pour laisser l’arborescence défiler jusqu’à l’élément
     que vous sélectionnez sur le canevas.
@@ -533,6 +542,8 @@ build-left-undo = Annuler (⌘ + Z)
 build-left-use-my-theme = Utiliser mon thème
 build-left-use-my-theme-tip =
     Si cette option est activée, le modèle prend les couleurs de votre thème quand vous l’ajoutez à la page.
+
+    Sinon, il garde son propre thème et apparaît exactement comme dans l’aperçu.
 build-left-use-template = Utiliser un modèle
 build-left-view-all-components = Afficher tous les composants
 build-left-view-all-pages = Afficher toutes les pages
@@ -714,7 +725,12 @@ build-property-this-widget-has-no-action-triggers = Ce widget n’a aucun décle
 build-property-translate = Traduire
 build-property-uniform-padding = Marge uniforme
 build-property-uniform-radius = Rayon uniforme
-build-property-whether-to-allow-reordering-of-items-in-the-list = Autorise le réordonnancement des éléments de la liste.
+build-property-whether-to-allow-reordering-of-items-in-the-list =
+    Autorise le réordonnancement des éléments de la liste.
+
+    Remarque : l’ordre des éléments n’est pas enregistré automatiquement ; une action « On Reorder » vous permet de faire vous-même les changements nécessaires.
+
+    Sur le Web ou un ordinateur, des poignées de glissement sont ajoutées ; sur mobile, le réordonnancement se déclenche par un appui long sur un élément.
 build-property-whether-to-prevent-switching-tabs-by-swiping-left-or-right-o = Empêche de changer d’onglet en balayant vers la gauche ou la droite le contenu de la vue à onglets.
 build-property-whether-to-separate-items-with-fixed-spacing-or-with-a-custo = Sépare les éléments par un espacement fixe ou par un composant personnalisé.
 build-props-field-is-required = Champ obligatoire
@@ -757,63 +773,121 @@ build-props-actions-configured = { $count } action{ $plural ->
     }
 build-props-focus-order-tip =
     Ordre dans lequel les widgets reçoivent le focus quand l’utilisateur navigue au clavier. Il détermine l’ordre de parcours du focus pour l’accessibilité.
+
+    Les widgets à l’ordre le plus bas reçoivent le focus en premier ; le focus avance par ordre croissant.
 build-props-project-settings = Réglages du projet
 build-props-warnings-tip = Si cette option est activée, le projet signale un avertissement chaque fois qu’un widget doté d’une action onTap ou onLongPress n’a pas de description (pour l’accessibilité). Vous n’oublierez ainsi aucune description pour les widgets qui ont des actions.
 build-props-no-animations-defined = Aucune animation définie
 build-props-click-add-animation-above = Cliquez sur Ajouter une animation ci-dessus pour animer cet élément au déclencheur choisi.
 ff-applies-shake-effect-to-the-widget-using-translation-rotation-or-both-note-shake-effect-doesn-t-work-if-duration-is-less-than-1000ms =
     Applique une secousse au widget, par déplacement, rotation ou les deux.
+
+    REMARQUE : la secousse ne fonctionne pas si la durée est inférieure à 1000 ms.
 ff-animates-a-color-saturation-effect-on-the-widget-the-initial-and-final-values-can-be-a-positive-number-where-0-means-fully-de-saturated-ie-grayscale-1-means-normal-saturation-and-values-over-1-will-over-saturate =
     Anime la saturation des couleurs du widget.
+
+    Les valeurs initiale et finale sont des nombres positifs : « 0 » signifie « entièrement désaturé » (niveaux de gris), « 1 » « saturation normale », et une valeur « au-dessus de 1 » sursature.
 ff-applies-a-2-5d-card-flip-rotation-effect-the-initial-and-final-values-specify-the-number-of-flips-it-s-possible-to-do-half-turns-as-well-for-example-0-5-would-be-a-90-degree-rotation-half-a-flip =
     Applique un retournement de carte en 2,5D.
+
+    Les valeurs initiale et finale donnent le nombre de « retournements ». Les demi-tours sont possibles : par exemple, « 0.5 » fait une rotation de 90 degrés (un demi « retournement »).
 ff-applies-shimmer-effect-on-the-widget-with-a-particular-color-note-this-does-not-work-on-web-html-renderer =
     Applique un miroitement d’une couleur donnée au widget.
+
+    REMARQUE : ne fonctionne pas avec le moteur de rendu web HTML.
 ff-animates-a-color-tint-effect-on-the-widget-the-initial-and-final-values-can-be-between-0-and-1-where-0-means-no-tint-and-1-means-100-tint-note-this-does-not-work-on-web-html-renderer =
     Anime une teinte de couleur sur le widget.
+
+    Les valeurs initiale et finale vont de 0 à 1 : « 0 » signifie « aucune teinte » et « 1 » « teinte à 100 % »
+
+    REMARQUE : ne fonctionne pas avec le moteur de rendu web HTML.
 ff-curves-dictate-how-the-animation-behaves-over-the-specified-duration-full-app-only-displays-the-most-common-animation-curves-and-defaults-to-the-most-common-ease-in-out-animation-curve-details-of-each-animation-curve-are-listed-here-https-api-flutter-dev-flutter-animation-curves-class-html =
     Les courbes définissent le déroulement de l’animation sur la durée choisie. FullApp ne propose que les courbes les plus courantes, et utilise par défaut la plus répandue, Ease-In-Out.
+
+    Le détail de chaque courbe est ici : https://api.flutter.dev/flutter/animation/Curves-class.html
 ff-saturation-strength-initially-0-indicates-fully-de-saturated-100-indicates-normal-saturation-100-indicates-over-saturated =
     Intensité de saturation au départ.
+
+    0 % : entièrement désaturé
+    100 % : saturation normale
+    (100 % +) : sursaturé
 ff-saturation-animates-to-this-strength-0-indicates-fully-de-saturated-100-indicates-normal-saturation-100-indicates-over-saturated =
     La saturation s’anime jusqu’à cette intensité.
+
+    0 % : entièrement désaturé
+    100 % : saturation normale
+    (100 % +) : sursaturé
 ff-the-number-of-turns-the-widget-has-initially-here-1-turn-is-360-degrees =
     Nombre de tours du widget au départ.
+
+    Ici, 1 tour vaut 360 degrés.
 ff-the-widget-will-animate-to-this-number-of-turns-here-1-turn-is-360-degrees =
     Le widget s’anime jusqu’à ce nombre de tours.
+
+    Ici, 1 tour vaut 360 degrés.
 ff-horizontal-component-of-the-shake-offset-negative-values-indicate-the-shake-will-start-from-the-opposite-side =
     Composante horizontale du décalage de la secousse.
+
+    Une valeur négative fait partir la secousse du côté opposé.
 ff-vertical-component-of-the-shake-offset-negative-values-indicate-the-shake-will-start-from-the-opposite-side =
     Composante verticale du décalage de la secousse.
+
+    Une valeur négative fait partir la secousse du côté opposé.
 ff-blur-radius-value-initially-along-x-axis-note-only-positive-values-are-supported =
     Rayon de flou au départ sur l’axe X.
+
+    REMARQUE : seules les valeurs positives sont acceptées
 ff-blur-radius-value-initially-along-y-axis-note-only-positive-values-are-supported =
     Rayon de flou au départ sur l’axe Y.
+
+    REMARQUE : seules les valeurs positives sont acceptées
 ff-animates-upto-this-blur-radius-value-along-x-axis-note-only-positive-values-are-supported =
     S’anime jusqu’à ce rayon de flou sur l’axe X.
+
+    REMARQUE : seules les valeurs positives sont acceptées
 ff-animates-upto-this-blur-radius-value-along-y-axis-note-only-positive-values-are-supported =
     S’anime jusqu’à ce rayon de flou sur l’axe Y.
+
+    REMARQUE : seules les valeurs positives sont acceptées
 ff-the-number-of-flips-the-widget-has-initially-here-1-turn-is-180-degrees =
     Nombre de retournements du widget au départ.
+
+    Ici, 1 tour vaut 180 degrés.
 ff-the-widget-will-animate-to-this-number-of-flips-here-1-turn-is-180-degrees =
     Le widget s’anime jusqu’à ce nombre de retournements.
+
+    Ici, 1 tour vaut 180 degrés.
 ff-the-strength-of-the-color-tint-initially-note-value-can-be-between-0-and-100 =
     Intensité de la teinte au départ.
+
+    REMARQUE : la valeur va de 0 % à 100 %
 ff-the-color-tint-animates-to-this-strength-note-value-can-be-between-0-and-100 =
     La teinte s’anime jusqu’à cette intensité.
+
+    REMARQUE : la valeur va de 0 % à 100 %
 build-props-search-for-animation-effect = Rechercher un effet d’animation…
 build-props-add-animation = Ajouter une animation
 build-props-preview = Aperçu
 build-props-preview-all = Tout prévisualiser
 build-props-apply-initial-state-tip =
     Applique l’état initial des effets d’animation avant leur déclenchement.
+
+    Il est conseillé de garder cette option activée pour que le widget ne saute pas à son état initial au déclenchement.
 build-props-loop-animation-tip = Reprend l’animation depuis le début.
 build-props-reverse-animation-tip =
     Inverse l’animation une fois qu’elle est terminée.
+
+    Si « loop » est activé, l’animation s’inverse avant de recommencer, comme un boomerang.
 build-props-hide-before-animating-tip =
     S’utilise en général avec un délai.
+
+    Le widget reste invisible jusqu’au début de l’animation.
+
+    Le plus court des délais est retenu : dès qu’une des animations commence, le widget devient visible.
 build-props-apply-same-tip =
     Lance tous les effets d’animation en même temps.
+
+    Quand cette option est désactivée, les nouvelles animations s’enchaînent par défaut : le délai de la nouvelle animation est calculé d’après la durée et le délai des précédentes.
 build-props-copied-animation = Animation copiée !
 build-props-copied-all-animations = Toutes les animations ont été copiées !
 build-props-paste-animation = Coller l’animation
@@ -1001,6 +1075,9 @@ build-data-default-value = Valeur par défaut
 build-data-default-value-help =
     La valeur renvoyée par défaut quand vous lisez
     un champ absent des données.
+
+    Remarque : cela ne renseigne pas le champ à la création
+    d’un élément de ce type de données.
 build-data-default-variable-value = Valeur par défaut de la variable
 build-data-define-api-call = Définir l’appel d’API
 build-data-define-api-call-help = Indiquez le nom et la configuration de cet appel d’API.

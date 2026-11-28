@@ -64,13 +64,16 @@ fn flutterflow_names_read_french_and_fall_back_to_english() {
     let french = |key: &str| fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::French, key, Vec::new());
     assert_eq!(french("cancel"), "Annuler");
     assert_eq!(french("ff-column"), "Colonne");
+    let english = fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::English, "build-left-tree-title-tip", Vec::new());
+    assert!(english.contains("added:\n\n• Orange: Add as child\n") && english.ends_with("Drag and drop is disabled when searching for widgets."), "{english:?}");
+    assert!(french("build-left-tree-title-tip").ends_with("pendant une recherche de widgets."));
 }
 
 #[test]
-fn the_light_editor_paints_with_the_recoloured_visuals() {
+fn the_light_editor_paints_with_the_light_visuals() {
     let dark = egui::Visuals::dark();
     let light = super::tone::light_visuals(&dark);
     assert!(!light.dark_mode);
-    assert_eq!(light.panel_fill, fullapp_ui::chrome::recolour(dark.panel_fill));
+    assert_eq!(light.panel_fill, fullapp_theme::recolour(dark.panel_fill));
     assert_eq!(fullapp_theme::color(&light, fullapp_theme::Role::Text), fullapp_theme::light().get(fullapp_theme::Role::Text));
 }
