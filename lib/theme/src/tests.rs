@@ -47,7 +47,7 @@ fn a_colour_follows_the_dark_mode_of_what_it_is_painted_on() {
     let visuals = egui::Visuals::dark();
     assert_eq!(color(&visuals, Role::Text), legacy::chrome::TEXT);
     assert_eq!(color(&false, Role::Text), recolour(legacy::chrome::TEXT));
-    assert_eq!(Paint::Faded(Role::Accent, 0.5).on(&true), legacy::chrome::ACCENT.gamma_multiply(0.5));
+    assert_eq!(Paint::Faded(Role::Accent, 0.5).on(&true), dark().get(Role::Accent).gamma_multiply(0.5));
     assert_eq!(Paint::Fixed(Color32::RED).on(&false), Color32::RED);
     assert_eq!(colors(&true, [Role::Text, Role::TextMuted]), [legacy::chrome::TEXT, legacy::chrome::MUTED]);
 }

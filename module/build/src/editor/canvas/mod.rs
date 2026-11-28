@@ -510,7 +510,7 @@ mod editor_interaction_tests {
         let at = view.rect.center();
         let out = frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]);
         let item = placed.iter().filter(|p| p.rect.contains(at)).max_by_key(|p| p.depth).unwrap().rect;
-        let hovered = out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.color == Color32::from_rgb(0x8C, 0x82, 0xF8) && (r.rect.min - item.min).length() < 0.5));
+        let hovered = out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.color == fullapp_theme::dark().get(Role::BuildCanvasHover) && (r.rect.min - item.min).length() < 0.5));
         assert!(hovered, "no hover outline on {item:?}");
         for _ in 0..10 {
             frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -40.0), modifiers: egui::Modifiers::NONE }]);

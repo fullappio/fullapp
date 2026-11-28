@@ -1,8 +1,8 @@
-rect 1458 8.5 32 30 fill 4b39efff stroke 0 00000000
+rect 1458 8.5 32 30 fill 00bf9cff stroke 0 00000000
 text 1466 15.5 b4b4b4ff "\u{e06d}"
-rect 1457 8.5 1 30 fill 4b39efff stroke 0 00000000
+rect 1457 8.5 1 30 fill 00bf9cff stroke 0 00000000
 rect 1457 15.5 1 16 fill 46464646 stroke 0 00000000
-rect 1421 8.5 36 30 fill 4b39efff stroke 0 00000000
+rect 1421 8.5 36 30 fill 00bf9cff stroke 0 00000000
 text 1429.5 14 b4b4b4ff "\u{e0ee}"
 rect 1394 11.5 19 24 fill 00000000 stroke 0 00000000
 text 1394 14 b4b4b4ff "\u{e0ba}"
@@ -10,9 +10,10 @@ rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
-rect 1302 15.2 18 5.8 fill f29b4bff stroke 0 00000000
-rect 1302 23.5 8 8.3 fill f29b4bff stroke 0 00000000
-rect 1312 23.5 8 8.3 fill f3f5f7ff stroke 0 00000000
+rect 1302.3 14.5 17.3 4.7 fill 00bf9cff stroke 0 00000000
+rect 1302.3 18.2 6.9 8.3 fill 00bf9cff stroke 0 00000000
+rect 1308.2 21.8 9.5 4.7 fill 00bf9cff stroke 0 00000000
+shape 1302.3 25.5 6.2 7
 rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
 rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
 text 1201 59.5 e6e7eaff "\u{e974}"
@@ -56,7 +57,7 @@ text 1201 401 b4b4b4ff "Opacity"
 rect 1254.3 401 13 16 fill 00000000 stroke 0 00000000
 text 1254.3 402.5 b4b4b4ff "\u{e986}"
 rect 1211 437 156 4 fill 333b44ff stroke 0 00000000
-rect 1211 437 156 4 fill 4b39efff stroke 0 00000000
+rect 1211 437 156 4 fill 00bf9cff stroke 0 00000000
 circle 1367 439 7 ffffffff
 rect 1380 423 96 32 fill 00000000 stroke 1 2e333aff
 text 1391 431 e6e7eaff "1.0"
@@ -191,7 +192,7 @@ text 1454.5 1717.5 919aa4ff "\u{e06d}"
 text 1201 1749 919aa4ff "Show Badge"
 text 1283.1 1749.5 dd976dff "\u{e986}"
 text 1225 1779 f3f5f7ff "Show Badge"
-rect 1201 1779 16 16 fill 4b39efff stroke 0 00000000
+rect 1201 1779 16 16 fill 00bf9cff stroke 0 00000000
 text 1203 1780.5 ffffffff "\u{e06c}"
 text 1201 1812 919aa4ff "Badge Color"
 text 1282.3 1812.5 dd976dff "\u{e986}"
@@ -231,7 +232,7 @@ text 1426.4 2027 e6e7eaff "8.0"
 text 1329.4 2059 e6e7eaff "8.0"
 text 1201 2116 919aa4ff "Animate"
 text 1256.1 2116.5 dd976dff "\u{e986}"
-rect 1447 2115 30 18 fill 4b39efff stroke 0 00000000
+rect 1447 2115 30 18 fill 00bf9cff stroke 0 00000000
 circle 1468 2124 7 ffffffff
 line 1189 2150.5 1489 2150.5 1 21252aff
 text 1201 2169 e6e7eaff "Additional Flutter Properties"

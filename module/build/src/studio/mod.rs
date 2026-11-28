@@ -1574,8 +1574,7 @@ impl FlowApp {
         }
         let (mark_rect, mark) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::click());
         if mark.hovered() { ui.painter().rect_filled(mark_rect, 6, hue(ui, Role::SurfaceRaised)); }
-        crate::brand::paint_mark(ui.painter(), egui::Rect::from_center_size(mark_rect.center(), vec2(18.0, 18.0)),
-            hue(ui, Role::BuildStudioMark), hue(ui, Role::FormText));
+        crate::brand::paint_mark(ui.painter(), egui::Rect::from_center_size(mark_rect.center(), vec2(18.0, 18.0)), hue(ui, Role::BuildStudioMark));
         let wand = mark.on_hover_text(DESIGNER);
         egui::Popup::menu(&wand).show(|ui| {
             ui.set_min_width(230.0);

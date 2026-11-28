@@ -18,13 +18,17 @@ pub fn code_root() -> PathBuf {
     home().join(CODE_DIR)
 }
 
-pub fn paint_mark(painter: &egui::Painter, r: egui::Rect, color: egui::Color32, accent: egui::Color32) {
-    let k = r.width().min(r.height()) / 462.0;
-    let origin = r.center() - egui::vec2(231.0, 214.0) * k;
-    for (x, y, w, h, fill) in [(0.0, 0.0, 462.0, 148.0, color), (0.0, 214.0, 206.0, 214.0, color), (256.0, 214.0, 206.0, 214.0, accent)] {
-        let block = egui::Rect::from_min_size(origin + egui::vec2(x, y) * k, egui::vec2(w, h) * k);
-        painter.rect_filled(block, 48.0 * k, fill);
+const MARK: egui::Vec2 = egui::vec2(662.5, 687.5);
+
+pub fn paint_mark(painter: &egui::Painter, r: egui::Rect, color: egui::Color32) {
+    let k = (r.width() / MARK.x).min(r.height() / MARK.y);
+    let origin = r.center() - MARK * k / 2.0;
+    let at = |x: f32, y: f32| origin + egui::vec2(x, y) * k;
+    let seam = 1.0 / k;
+    for (x0, y0, x1, y1) in [(0.0, 0.0, 662.5, 179.2), (0.0, 179.2 - seam, 262.5, 458.3), (262.5 - seam, 279.2, 587.5, 458.3)] {
+        painter.rect_filled(egui::Rect::from_min_max(at(x0, y0), at(x1, y1)), 0.0, color);
     }
+    painter.add(egui::Shape::convex_polygon(vec![at(0.0, 458.3 - seam), at(237.5, 458.3 - seam), at(237.5, 458.3), at(0.0, 687.5)], color, egui::Stroke::NONE));
 }
 
 #[cfg(test)]

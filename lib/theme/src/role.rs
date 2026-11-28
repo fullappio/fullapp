@@ -42,7 +42,6 @@ roles! {
     StudioDesign => "studio.design",
     StudioScreen => "studio.screen",
     StudioSwitchOn => "studio.switch.on",
-    BrandMarkDot => "brand.mark.dot",
     BrandMarkHover => "brand.mark.hover",
     FieldEdge => "field.edge",
     FieldEdgeHover => "field.edge.hover",

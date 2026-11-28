@@ -1103,7 +1103,7 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
 
 fn project_icon(ui: &Ui, r: Rect, p: Palette) {
     ui.painter().rect_filled(r, 8, Color32::BLACK);
-    crate::brand::paint_mark(ui.painter(), r.shrink(r.width() * 0.24), p.get(Role::BuildDashboardMark), p.get(Role::BrandMarkDot));
+    crate::brand::paint_mark(ui.painter(), r.shrink(r.width() * 0.24), p.get(Role::BuildDashboardMark));
 }
 
 fn sharing_label(ui: &Ui, right_center: egui::Pos2, p: Palette) -> f32 {

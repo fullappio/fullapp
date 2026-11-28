@@ -85,7 +85,7 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
         }
         let (rect, logo) = ui.allocate_exact_size(vec2(150.0, 36.0), Sense::click());
         let mark = Rect::from_min_size(rect.min + vec2(0.0, 5.0), vec2(26.0, 28.0));
-        crate::brand::paint_mark(ui.painter(), mark, p.text, p.get(Role::Accent));
+        crate::brand::paint_mark(ui.painter(), mark, p.get(Role::Accent));
         ui.painter().text(
             pos2(mark.right() + 9.0, rect.top() + 12.0),
             Align2::LEFT_CENTER,

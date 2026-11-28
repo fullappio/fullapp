@@ -294,13 +294,13 @@ fn home(ui: &mut Ui, shell: &mut Shell) {
     let (rect, response) = ui.allocate_exact_size(vec2(23.0, 23.0), Sense::click());
     let back = t!("shell-back-to-dashboard");
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &back));
-    let (mark, dot) = if response.hovered() {
+    let mark = if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        (color(ui, Role::BrandMarkHover), color(ui, Role::BrandMarkHover))
+        color(ui, Role::BrandMarkHover)
     } else {
-        (color(ui, Role::AccentHover), color(ui, Role::BrandMarkDot))
+        color(ui, Role::Accent)
     };
-    fullapp_build::brand::paint_mark(ui.painter(), rect.shrink(2.0), mark, dot);
+    fullapp_build::brand::paint_mark(ui.painter(), rect.shrink(2.0), mark);
     if response.on_hover_text(back).clicked() {
         shell.request(Request::Dashboard);
     }

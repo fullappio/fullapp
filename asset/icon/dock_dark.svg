@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- FullApp: a screen made of blocks, the top one the full width (Full), two tiles below (App). -->
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2850"/><stop offset="1" stop-color="#141327"/></linearGradient>
-  <filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#000000"/></linearGradient>
+    <filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)" filter="url(#s)"/>
-  <rect x="281" y="298" width="462" height="148" rx="48" fill="#A5A3FF"/>
-  <rect x="281" y="512" width="206" height="214" rx="48" fill="#A5A3FF"/>
-  <rect x="537" y="512" width="206" height="214" rx="48" fill="#22D3EE"/>
+  <rect x="100" y="100" width="824" height="824" rx="249" fill="url(#g)" filter="url(#s)"/>
+  <path transform="translate(266.05 242) scale(0.7027) translate(-236.349 -2269.756)" d="M236.349,2269.756l731.611,0l0,192.736l-436.606,0l0,114.068l350.072,0l0,200.603l-381.539,0l-263.537,251.737l0,-759.144Z" fill="#00BF9C"/>
 </svg>

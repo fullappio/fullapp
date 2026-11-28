@@ -16,8 +16,8 @@ const GREYS: [(f32, f32); 13] = [
     (0xF6 as f32, 0x0E as f32),
 ];
 
-const SELECTED_ROW: (u8, u8, u8) = (0x1E, 0x1E, 0x40);
-const SELECTED_ROW_LIGHT: (u8, u8, u8) = (0xEC, 0xEC, 0xFD);
+const SELECTED_ROW: (u8, u8, u8) = (0x0D, 0x28, 0x23);
+const SELECTED_ROW_LIGHT: (u8, u8, u8) = (0xED, 0xF8, 0xF6);
 const ERRORS: [(u8, u8, u8); 2] = [(0xD6, 0x62, 0x54), (0xF0, 0x5A, 0x63)];
 const ERROR_LIGHT: (u8, u8, u8) = (0xD2, 0x30, 0x2E);
 

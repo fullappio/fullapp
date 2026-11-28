@@ -681,8 +681,8 @@ mod tests {
         const PANEL2: Color32 = Color32::from_rgb(0x1E, 0x20, 0x24);
         const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x31);
         const TEXT: Color32 = Color32::from_rgb(0xE6, 0xE7, 0xEA);
-        const ACCENT: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
-        const ACCENT_HI: Color32 = Color32::from_rgb(0x6A, 0x5C, 0xF5);
+        const ACCENT: Color32 = Color32::from_rgb(0x00, 0xBF, 0x9C);
+        const ACCENT_HI: Color32 = Color32::from_rgb(0x48, 0xCA, 0xB1);
         const HOVER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x33);
         let mut v = Visuals::dark();
         v.panel_fill = BG;

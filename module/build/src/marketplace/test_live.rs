@@ -781,7 +781,7 @@ fn chrome(ctx: &egui::Context, live: &TestLive, rebuild: &mut bool, close: &mut 
         .show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
                 let (mark, _) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
-                crate::brand::paint_mark(ui.painter(), mark, ink, accent);
+                crate::brand::paint_mark(ui.painter(), mark, accent);
                 ui.add_space(6.0);
                 ui.label(RichText::new(t!("build-marketplace-live-test-live")).size(16.0).strong().color(ink));
                 ui.label(RichText::new("·").size(16.0).color(muted));

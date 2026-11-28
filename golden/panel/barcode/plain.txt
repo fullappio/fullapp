@@ -1,8 +1,8 @@
-rect 1458 8.5 32 30 fill 4b39efff stroke 0 00000000
+rect 1458 8.5 32 30 fill 00bf9cff stroke 0 00000000
 text 1466 15.5 b4b4b4ff "\u{e06d}"
-rect 1457 8.5 1 30 fill 4b39efff stroke 0 00000000
+rect 1457 8.5 1 30 fill 00bf9cff stroke 0 00000000
 rect 1457 15.5 1 16 fill 46464646 stroke 0 00000000
-rect 1421 8.5 36 30 fill 4b39efff stroke 0 00000000
+rect 1421 8.5 36 30 fill 00bf9cff stroke 0 00000000
 text 1429.5 14 b4b4b4ff "\u{e0ee}"
 rect 1394 11.5 19 24 fill 00000000 stroke 0 00000000
 text 1394 14 b4b4b4ff "\u{e0ba}"
@@ -10,9 +10,10 @@ rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
-rect 1302 15.2 18 5.8 fill f29b4bff stroke 0 00000000
-rect 1302 23.5 8 8.3 fill f29b4bff stroke 0 00000000
-rect 1312 23.5 8 8.3 fill f3f5f7ff stroke 0 00000000
+rect 1302.3 14.5 17.3 4.7 fill 00bf9cff stroke 0 00000000
+rect 1302.3 18.2 6.9 8.3 fill 00bf9cff stroke 0 00000000
+rect 1308.2 21.8 9.5 4.7 fill 00bf9cff stroke 0 00000000
+shape 1302.3 25.5 6.2 7
 rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
 rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
 text 1201 59.5 e6e7eaff "\u{e9a5}"
@@ -51,7 +52,7 @@ text 1201 317 b4b4b4ff "Opacity"
 rect 1254.3 317 13 16 fill 00000000 stroke 0 00000000
 text 1254.3 318.5 b4b4b4ff "\u{e986}"
 rect 1211 353 156 4 fill 333b44ff stroke 0 00000000
-rect 1211 353 156 4 fill 4b39efff stroke 0 00000000
+rect 1211 353 156 4 fill 00bf9cff stroke 0 00000000
 circle 1367 355 7 ffffffff
 rect 1380 339 96 32 fill 00000000 stroke 1 2e333aff
 text 1391 347 e6e7eaff "1.0"
@@ -175,7 +176,7 @@ rect 1354.5 1327.5 15 15 fill 00000000 stroke 1 3a3f45ff
 text 1378 1327 f3f5f7ff "Transparent"
 text 1455.5 1328 919aa4ff "\u{e1b2}"
 text 1201 1368 919aa4ff "Show Text"
-rect 1447 1367 30 18 fill 3a358cff stroke 0 00000000
+rect 1447 1367 30 18 fill 2e7566ff stroke 0 00000000
 circle 1468 1376 7 8e8f99ff
 line 1189 1402.5 1489 1402.5 1 21252aff
 text 1201 1421 e6e7eaff "Additional Flutter Properties"
