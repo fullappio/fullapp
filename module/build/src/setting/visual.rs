@@ -1,12 +1,12 @@
 pub use fullapp_build_core::setting::visual::*;
-use crate::{studio::*, core::{model::*, project_setting as setting}};
+use crate::core::{model::*, project_setting as setting};
 use egui::{
     pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Stroke, StrokeKind, Ui,
 };
 
 pub(crate) fn loading_preview(p: &Project, ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 80.0), egui::Sense::hover());
-    ui.painter().rect_filled(r, 8, PANEL2);
+    ui.painter().rect_filled(r, 8, fullapp_theme::dark().get(fullapp_theme::Role::SurfaceRaised));
     let size = number(p, &setting::assets::LOADING_SIZE, 40.0, 4.0, 64.0);
     let c = color(p, &setting::assets::LOADING_COLOR, "#4B39EF");
     let t = ui.input(|i| i.time) as f32;
@@ -277,6 +277,7 @@ pub fn paint_nav(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::studio::{FlowApp, LeftTab};
     use crate::gate::audit::ui_test::click;
 
     #[test]

@@ -81,25 +81,23 @@ impl Window {
             .stroke(Stroke::new(1.0, theme.get(Role::Line)))
             .corner_radius(fullapp_ui::chrome::PANEL_RADIUS)
             .inner_margin(Margin::same(20));
-        let response = fullapp_theme::themed(ctx, || {
-            egui::Modal::new(Id::new("fullapp-preferences")).frame(frame).backdrop_color(theme.get(Role::Backdrop)).show(ctx, |ui| {
-                ui.style_mut().visuals = fullapp_ui::visuals(light);
-                ui.set_width(WIDTH);
-                let close = self.header(ui);
-                ui.add_space(14.0);
-                ui.horizontal_top(|ui| {
-                    self.nav(ui);
-                    ui.add_space(20.0);
-                    ui.vertical(|ui| {
-                        ui.set_width(WIDTH - NAV - 20.0);
-                        ui.set_min_height(HEIGHT);
-                        content(ui, self.section, &mut self.agents);
-                    });
+        let response = egui::Modal::new(Id::new("fullapp-preferences")).frame(frame).backdrop_color(theme.get(Role::Backdrop)).show(ctx, |ui| {
+            ui.style_mut().visuals = fullapp_ui::visuals(light);
+            ui.set_width(WIDTH);
+            let close = self.header(ui);
+            ui.add_space(14.0);
+            ui.horizontal_top(|ui| {
+                self.nav(ui);
+                ui.add_space(20.0);
+                ui.vertical(|ui| {
+                    ui.set_width(WIDTH - NAV - 20.0);
+                    ui.set_min_height(HEIGHT);
+                    content(ui, self.section, &mut self.agents);
                 });
-                ui.add_space(12.0);
-                let done = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| fullapp_ui::control::filled_button(ui, None, &t!("done")).clicked()).inner;
-                close || done
-            })
+            });
+            ui.add_space(12.0);
+            let done = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| fullapp_ui::control::filled_button(ui, None, &t!("done")).clicked()).inner;
+            close || done
         });
         if response.inner || response.should_close() {
             self.open = false;

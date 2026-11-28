@@ -2,12 +2,13 @@ pub use fullapp_build_core::export::responsive::*;
 #[cfg(test)]
 use crate::core::model::*;
 use egui::{RichText, Ui};
+use fullapp_theme::{color, Role};
 
 pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Breakpoints, width: f32) -> Vec<egui::Rect> {
     let active = breakpoints.category(width);
     let mut rects = vec![];
     let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
-    let label = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Responsive", egui::FontId::proportional(crate::editor::property::ROW_LABEL), crate::studio::MUTED);
+    let label = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Responsive", egui::FontId::proportional(crate::editor::property::ROW_LABEL), color(ui, Role::TextMuted));
     crate::editor::property::panel_tip_wrapped(ui, ui.id().with("responsive-label"), label, ui.rect_contains_pointer(label), "Control whether this node is visible on different screen sizes.", 270.0, true);
     for (i, value) in [&mut visibility.mobile, &mut visibility.tablet, &mut visibility.tablet_landscape, &mut visibility.desktop].into_iter().enumerate() {
         let rect = egui::Rect::from_min_size(egui::pos2(row.right() - 5.0 - 32.0 * (4 - i) as f32 - 8.0 * (3 - i) as f32, row.top()), egui::vec2(32.0, 32.0));
@@ -15,22 +16,22 @@ pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Brea
         rects.push(response.rect);
         if response.clicked() { *value = !*value; }
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *value, LABELS[i]));
-        let color = if *value { crate::studio::TEXT } else { crate::studio::MUTED };
-        if *value { ui.painter().rect(rect, 6, egui::Color32::from_rgb(0x23, 0x28, 0x2E), egui::Stroke::new(1.0, egui::Color32::from_rgb(0x2A, 0x2E, 0x35)), egui::StrokeKind::Inside); }
+        let ink = color(ui, if *value { Role::Text } else { Role::TextMuted });
+        if *value { ui.painter().rect(rect, 6, color(ui, Role::FormHover), egui::Stroke::new(1.0, color(ui, Role::BuildPanelResponsiveEdge)), egui::StrokeKind::Inside); }
         let glyph = ['\u{e163}', '\u{e17e}', '\u{e50a}', '\u{e11d}'][i];
-        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), color);
+        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), ink);
         crate::editor::property::panel_tip_wrapped(ui, response.id, rect, response.hovered(), &tip(i, breakpoints), 230.0, false);
     }
     let _ = active;
     if !visibility.values().into_iter().any(|v| v) {
-        ui.label(RichText::new("Hidden at every screen size. Select it in the Widget Tree to edit.").color(crate::studio::MUTED).size(11.0));
+        ui.label(RichText::new("Hidden at every screen size. Select it in the Widget Tree to edit.").color(color(ui, Role::TextMuted)).size(11.0));
     }
     rects
 }
 
 pub fn breakpoints_ui(ui: &mut Ui, b: &mut Breakpoints) {
     *b = b.normalized();
-    ui.label(RichText::new("Screen width in logical pixels").color(crate::studio::MUTED).size(11.0));
+    ui.label(RichText::new("Screen width in logical pixels").color(color(ui, Role::TextMuted)).size(11.0));
     let mut limits = [b.small - 1.0, b.medium - 1.0, b.large - 1.0];
     for i in 0..3 {
         ui.horizontal(|ui| {
@@ -41,7 +42,7 @@ pub fn breakpoints_ui(ui: &mut Ui, b: &mut Breakpoints) {
         });
     }
     *b = Breakpoints { small: limits[0] + 1.0, medium: limits[1] + 1.0, large: limits[2] + 1.0 }.normalized();
-    ui.label(RichText::new(format!("Desktop: {}", b.range(3))).color(crate::studio::MUTED).size(11.0));
+    ui.label(RichText::new(format!("Desktop: {}", b.range(3))).color(color(ui, Role::TextMuted)).size(11.0));
     if ui.small_button("Reset breakpoints").clicked() { *b = Breakpoints::default(); }
 }
 

@@ -166,9 +166,9 @@ fn screen_uses_fullapp_palette_without_changing_the_host_style() {
                 assert_eq!(ui.visuals().dark_mode, !light);
                 assert_eq!(
                     ui.visuals().panel_fill,
-                    fullapp_ui::chrome::color(fullapp_ui::chrome::PANEL, light)
+                    fullapp_theme::of(!light).get(fullapp_theme::Role::SurfacePanel)
                 );
-                assert_eq!(ui.visuals().selection.bg_fill, fullapp_ui::chrome::ACCENT);
+                assert_eq!(ui.visuals().selection.bg_fill, fullapp_theme::dark().get(fullapp_theme::Role::Accent));
             });
         });
         assert_eq!(ctx.style().visuals, host_visuals);

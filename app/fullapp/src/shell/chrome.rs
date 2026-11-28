@@ -60,12 +60,10 @@ impl Modules {
     }
 
     pub(crate) fn selector(&mut self, ui: &mut Ui, shell: &mut Shell) -> bool {
-        let ctx = ui.ctx().clone();
-        fullapp_theme::themed(&ctx, || self.paint_selector(ui, shell))
+        self.paint_selector(ui, shell)
     }
 
     fn paint_selector(&mut self, ui: &mut Ui, shell: &mut Shell) -> bool {
-        let ctx = ui.ctx().clone();
         let light = shell.light();
         if light && self.active == ModuleId::Build {
             ui.style_mut().visuals = fullapp_ui::visuals(true);
@@ -133,7 +131,7 @@ impl Modules {
                     response.widget_info(|| {
                         egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, name.as_str())
                     });
-                    if fullapp_theme::plain(&ctx, || response.on_hover_text(tip)).clicked() {
+                    if response.on_hover_text(tip).clicked() {
                         shell.request(Request::Activate(info.id));
                     }
                 }
@@ -224,7 +222,7 @@ impl Modules {
                     switch.widget_info(|| {
                         egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, slot.visible, &label)
                     });
-                    let _ = fullapp_theme::plain(&ctx, || switch.on_hover_text(label));
+                    let _ = switch.on_hover_text(label);
 
                     pick.widget_info(|| {
                         egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, name.as_str())
@@ -238,7 +236,7 @@ impl Modules {
                         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
                     } else {
                         let drag = t!("shell-drag-to-reorder");
-                        let _ = fullapp_theme::plain(&ctx, || pick.on_hover_cursor(CursorIcon::Grab).on_hover_text(drag));
+                        let _ = pick.on_hover_cursor(CursorIcon::Grab).on_hover_text(drag);
                     }
                     if let Some(dragged) = row
                         .dnd_hover_payload::<ModuleId>()
@@ -286,7 +284,7 @@ impl Modules {
         }
         let modules = t!("shell-modules");
         menu.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &modules));
-        let _ = fullapp_theme::plain(&ctx, || menu.on_hover_text(modules));
+        let _ = menu.on_hover_text(modules);
         ui.add_space(8.0);
         preferences
     }
@@ -303,8 +301,7 @@ fn home(ui: &mut Ui, shell: &mut Shell) {
         (color(ui, Role::AccentHover), color(ui, Role::BrandMarkDot))
     };
     fullapp_build::brand::paint_mark(ui.painter(), rect.shrink(2.0), mark, dot);
-    let ctx = ui.ctx().clone();
-    if fullapp_theme::plain(&ctx, || response.on_hover_text(back)).clicked() {
+    if response.on_hover_text(back).clicked() {
         shell.request(Request::Dashboard);
     }
 }

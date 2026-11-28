@@ -769,7 +769,7 @@ fn named_values_ui(ui: &mut Ui, c: &mut ActionCall, prefix: &str, names: &[(Stri
 fn boolean_value_ui(ui: &mut Ui, val: &mut String) {
     ui.horizontal(|ui| {
         let mut on = val.trim() == "true";
-        if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut on)).changed() { *val = on.to_string(); }
+        if crate::editor::property::toggle(ui, &mut on).changed() { *val = on.to_string(); }
         ui.label(RichText::new(if on { t!("build-action-true") } else { t!("build-action-false") }).color(hue(ui, Role::Text)).size(12.5));
     });
 }
@@ -859,7 +859,7 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
             });
             if pd.kind == P::Text {
                 let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                open = crate::studio::look::legacy(ui, |ui| crate::editor::code::custom::function_value_ui(ui, val, &info.sources, &vars));
+                open = crate::editor::code::custom::function_value_ui(ui, val, &info.sources, &vars);
             }
         }
         P::Number => {
@@ -870,7 +870,7 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
         }
         P::Bool => {
             let mut b = val != "false";
-            if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut b)).changed() {
+            if crate::editor::property::toggle(ui, &mut b).changed() {
                 *val = b.to_string();
             }
         }
@@ -1247,7 +1247,7 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sour
     let mut chosen = None;
     ui.label(RichText::new(t!("build-action-select-action")).strong().size(15.0));
     let hint = t!("build-action-search-actions");
-    crate::studio::look::legacy(ui, |ui| crate::editor::left::search_box(ui, &mut ed.query, &hint));
+    crate::editor::left::search_box(ui, &mut ed.query, &hint);
     ui.add_space(6.0);
     let q = ed.query.to_lowercase();
     let replacing = ed.picking.as_ref().map(|p| p.1).unwrap_or(false);
@@ -1548,13 +1548,13 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                             if let Some((idx, file)) = file {
                                                 if ui.button(t!("build-action-open-code")).clicked() { open_source = Some(idx); }
                                                 let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                                                crate::studio::look::legacy(ui, |ui| crate::editor::code::custom::arguments_ui(ui, file, &mut c.params, "arg:", &vars));
+                                                crate::editor::code::custom::arguments_ui(ui, file, &mut c.params, "arg:", &vars);
                                                 ui.label(RichText::new(t!("build-action-runs-in-dart-preview-local")).color(hue(ui, Role::TextMuted)).size(11.5));
                                             } else { ui.colored_label(hue(ui, Role::BuildStudioRed), t!("build-action-select-an-existing-definition-or")); }
                                             if ui.button(t!("build-action-create-new-definition")).clicked() { create_source = Some((category.to_string(), sel.clone())); }
                                         } else if crate::editor::data::custom_classes::is_class_action(&c.kind) {
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                                            crate::studio::look::legacy(ui, |ui| crate::editor::data::custom_classes::editor_ui(ui, c, &info.sources, &vars));
+                                            crate::editor::data::custom_classes::editor_ui(ui, c, &info.sources, &vars);
                                         } else if {
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
                                             crate::action::online::editor_ui(ui, c, &project, &vars).is_some()
@@ -1655,7 +1655,7 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                     ui.separator();
                                     ui.horizontal(|ui| {
                                         ui.label(t!("build-action-disable-action"));
-                                        crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut c.disabled));
+                                        crate::editor::property::toggle(ui, &mut c.disabled);
                                     });
                                 }
                                 Action::Conditional { condition, else_ifs, .. } => {

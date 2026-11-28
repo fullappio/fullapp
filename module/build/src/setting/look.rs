@@ -4,41 +4,37 @@ use std::sync::Arc;
 
 pub fn zone<R>(ui: &mut Ui, light: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
     let ctx = ui.ctx().clone();
-    fullapp_theme::themed(&ctx, || {
-        if !light || !ui.visuals().dark_mode {
-            return add(ui);
-        }
-        let shared = lit(&ctx);
-        let kept = ui.style().clone();
-        ui.set_style(lightened(&kept));
-        let out = add(ui);
-        ui.set_style(kept);
-        ctx.set_style_of(ctx.theme(), shared);
-        out
-    })
+    if !light || (!ui.visuals().dark_mode && ctx.style().visuals.dark_mode) {
+        return add(ui);
+    }
+    let shared = lit(&ctx);
+    let kept = ui.style().clone();
+    ui.set_style(lightened(&ctx, &kept));
+    let out = add(ui);
+    ui.set_style(kept);
+    ctx.set_style_of(ctx.theme(), shared);
+    out
 }
 
 pub fn zone_ctx<R>(ctx: &Context, light: bool, add: impl FnOnce() -> R) -> R {
-    fullapp_theme::themed(ctx, || {
-        if !light || !ctx.style().visuals.dark_mode {
-            return add();
-        }
-        let shared = lit(ctx);
-        let out = add();
-        ctx.set_style_of(ctx.theme(), shared);
-        out
-    })
+    if !light {
+        return add();
+    }
+    let shared = lit(ctx);
+    let out = add();
+    ctx.set_style_of(ctx.theme(), shared);
+    out
 }
 
 fn lit(ctx: &Context) -> Arc<Style> {
     let shared = ctx.style();
-    ctx.set_style_of(ctx.theme(), lightened(&shared));
+    ctx.set_style_of(ctx.theme(), lightened(ctx, &shared));
     shared
 }
 
-fn lightened(style: &Style) -> Style {
+fn lightened(ctx: &Context, style: &Style) -> Style {
     let mut out = style.clone();
-    out.visuals = lighten(&style.visuals);
+    out.visuals = if style.visuals.dark_mode { lighten(&style.visuals) } else { lighten(&fullapp_ui::chrome::studio_dark_visuals(ctx)) };
     out
 }
 

@@ -345,18 +345,17 @@ impl App {
             self.window.open_at(Section::Appearance);
         }
         let light = self.build.dashboard.light;
-        let recoloured = light && self.build.view == View::Editor && self.active() == ModuleId::Build;
         let mut window = std::mem::take(&mut self.window);
         window.show(ctx, light, |ui, section, agents| match section {
             Section::Appearance => preference::window::appearance(ui, &mut self.preferences),
             Section::Language => preference::window::language(ui, &mut self.preferences),
-            Section::Agents => self.agents_section(ui, agents, recoloured, shell),
+            Section::Agents => self.agents_section(ui, agents, shell),
             Section::Studios => self.studios_section(ui),
         });
         self.window = window;
     }
 
-    fn agents_section(&mut self, ui: &mut Ui, agents: &mut ModuleId, recoloured: bool, shell: &mut Shell) {
+    fn agents_section(&mut self, ui: &mut Ui, agents: &mut ModuleId, shell: &mut Shell) {
         preference::window::section_head(ui, &t!("preferences-agents"), &t!("preferences-agents-help"));
         let studios = [ModuleId::Build, ModuleId::Design, ModuleId::Screen];
         let names = studios.map(chrome::studio_name);
@@ -371,16 +370,11 @@ impl App {
             egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| self.build.agents_panel(ui));
             return;
         }
-        fullapp_theme::plain(&ctx, || {
-            if recoloured {
-                ui.style_mut().visuals = fullapp_ui::visuals(false);
+        egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| {
+            let path = self.build.project_path().map(Path::to_path_buf);
+            if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
+                ui.colored_label(color(ui, Role::Danger), error);
             }
-            egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| {
-                let path = self.build.project_path().map(Path::to_path_buf);
-                if let Err(error) = self.studios.borrow_mut().preferences(studio, path.as_deref(), ui, shell) {
-                    ui.colored_label(color(ui, Role::Danger), error);
-                }
-            });
         });
     }
 
@@ -438,8 +432,9 @@ impl Window for App {
             self.build.run_preview_actions(ctx);
         }
         self.build.after_input(ctx);
-        let studio_light = self.build.view == View::Editor && self.build.dashboard.light && self.active() != ModuleId::Build;
-        fullapp_ui::chrome::sync_studio_visuals(ctx, studio_light);
+        let studio_light = self.build.view == View::Editor && self.build.dashboard.light;
+        let lighten: fn(&egui::Visuals) -> egui::Visuals = if self.active() == ModuleId::Build { fullapp_build::studio::light_visuals } else { fullapp_ui::chrome::studio_light_visuals };
+        fullapp_ui::chrome::sync_studio_visuals(ctx, studio_light.then_some(lighten));
         match self.build.view {
             View::Dashboard => self.build.dashboard_ui(ctx),
             View::Editor => {
@@ -561,8 +556,7 @@ impl eframe::App for App {
         self.build.before_frame(ctx, frame);
         self.draw_ui(ctx);
         self.handle_window_close(ctx);
-        let build = self.active() == ModuleId::Build;
-        self.build.after_frame(ctx, frame, build);
+        self.build.after_frame(ctx, frame);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

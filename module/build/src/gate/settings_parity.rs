@@ -241,7 +241,7 @@ impl Player<'_> {
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new("title_bar_inset"), TITLE_BAR_INSET));
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::render::shader_canvas::SOFTWARE_RASTER), true));
         let app = &mut self.app;
-        let mut out = self.ctx.run(egui::RawInput {
+        let out = self.ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.size[0], self.size[1]))),
             time: Some(self.frame as f64 / 60.0),
             predicted_dt: 1.0 / 60.0,
@@ -250,9 +250,6 @@ impl Player<'_> {
             events: self.screenshot.take().into_iter().chain(events).collect(),
             ..Default::default()
         }, |ctx| app.draw_ui(ctx));
-        if self.app.dashboard.light && self.app.view == View::Editor && self.app.studio() == fullapp_module::ModuleId::Build {
-            crate::studio::look::recolour_shapes(&self.ctx, &mut out.shapes);
-        }
         self.frame += 1;
         for cmd in &out.platform_output.commands {
             if let egui::OutputCommand::OpenUrl(u) = cmd { self.opened.push(u.url.clone()); }

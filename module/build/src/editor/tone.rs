@@ -1,5 +1,5 @@
 use egui::{Color32, Context, Id, Shadow, Stroke, Ui, Visuals};
-use fullapp_ui::chrome::recolour;
+use fullapp_theme::recolour;
 
 fn key() -> Id {
     Id::new("fullapp_build_editor_light")
@@ -22,8 +22,7 @@ pub fn region<R>(ui: &mut Ui, paint: impl FnOnce(&mut Ui) -> R) -> R {
         let visuals = light_visuals(ui.visuals());
         ui.style_mut().visuals = visuals;
     }
-    let layer = ui.layer_id();
-    fullapp_theme::themed_on(&ctx, layer, || paint(ui))
+    paint(ui)
 }
 
 fn stroke(stroke: Stroke) -> Stroke {

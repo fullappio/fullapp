@@ -83,7 +83,7 @@ fn variable_dialog_body(ui: &mut egui::Ui, node: u64, key: &str,
         d.insert_temp(egui::Id::new(("variable_dialog_rect", node, key)), rect + margin);
         d.insert_temp(egui::Id::new(("variable_dialog_grip", node, key)), grip);
     });
-    let color = if response.hovered() || response.dragged() { crate::studio::ACCENT_HI } else { crate::studio::MUTED };
+    let color = fullapp_theme::color(ui, if response.hovered() || response.dragged() { fullapp_theme::Role::AccentHover } else { fullapp_theme::Role::TextMuted });
     ui.painter().line_segment([grip.center() - egui::vec2(14.0, 0.0), grip.center() + egui::vec2(14.0, 0.0)], egui::Stroke::new(2.0, color));
     ui.advance_cursor_after_rect(rect);
 }
@@ -96,7 +96,7 @@ pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindi
     let edge = if response.hovered() { egui::Color32::from_rgb(0x45, 0x4D, 0x55) } else { egui::Color32::from_rgb(0x33, 0x3C, 0x43) };
     ui.painter().rect(rect, 8, egui::Color32::TRANSPARENT, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let (text, color) = match &bound {
-        Some(b) => (format!("{} · {}", b.source.label(), b.name), crate::studio::ACCENT_HI),
+        Some(b) => (format!("{} · {}", b.source.label(), b.name), fullapp_theme::color(ui, fullapp_theme::Role::AccentHover)),
         None => ("Unset".to_string(), crate::editor::property::UNSET_RED),
     };
     let (dx, size) = if bound.is_some() { (10.0, 13.5) } else { (12.0, 13.0) };
@@ -105,7 +105,7 @@ pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindi
     if bound.is_some() {
         let x = egui::Rect::from_center_size(rect.right_center() - egui::vec2(16.0, 0.0), egui::vec2(20.0, 20.0));
         let remove = ui.interact(x, egui::Id::new(("condition-remove", id, key)), egui::Sense::click());
-        ui.painter().text(x.center(), egui::Align2::CENTER_CENTER, "×", egui::FontId::proportional(15.0), crate::studio::MUTED);
+        ui.painter().text(x.center(), egui::Align2::CENTER_CENTER, "×", egui::FontId::proportional(15.0), fullapp_theme::color(ui, fullapp_theme::Role::TextMuted));
         if remove.on_hover_text("Remove Variable").clicked() { bindings.remove(key); return; }
     }
     let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
@@ -120,9 +120,9 @@ pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindi
 }
 
 pub fn row(ui: &mut egui::Ui, label: &str, kind: Kind, id: u64, bindings: &mut Bindings, choices: &[Choice], add: impl FnOnce(&mut egui::Ui)) {
-    use crate::studio::MUTED;
+    let muted = fullapp_theme::color(ui, fullapp_theme::Role::TextMuted);
     let Some((key, expected)) = field(kind, label) else {
-        ui.vertical(|ui| { ui.label(egui::RichText::new(label).color(MUTED).size(12.5)); ui.horizontal_wrapped(add); });
+        ui.vertical(|ui| { ui.label(egui::RichText::new(label).color(muted).size(12.5)); ui.horizontal_wrapped(add); });
         return;
     };
     row_keyed(ui, label, id, key, expected, bindings, choices, add);
@@ -130,10 +130,10 @@ pub fn row(ui: &mut egui::Ui, label: &str, kind: Kind, id: u64, bindings: &mut B
 
 #[allow(clippy::too_many_arguments)]
 pub fn row_inline(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice], add: impl FnOnce(&mut egui::Ui)) {
-    use crate::studio::MUTED;
+    let muted = fullapp_theme::color(ui, fullapp_theme::Role::TextMuted);
     ui.push_id(("property_binding_inline", id, key), |ui| {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(label).color(MUTED).size(12.5));
+            ui.label(egui::RichText::new(label).color(muted).size(12.5));
             variable_button(ui, label, id, key, expected, bindings, choices);
             if !bindings.contains_key(key) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
@@ -179,15 +179,15 @@ pub fn variable_popup(ui: &mut egui::Ui, response: &egui::Response, id: u64, key
 #[allow(clippy::too_many_arguments)]
 pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice], add: impl FnOnce(&mut egui::Ui)) {
     #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
-    use crate::studio::MUTED;
+    let muted = fullapp_theme::color(ui, fullapp_theme::Role::TextMuted);
     ui.push_id(("property_binding", id, key), |ui| {
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                let text_w = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(12.5), MUTED).size().x;
+                let text_w = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(12.5), muted).size().x;
                 let room = ui.available_width() - 22.0;
                 let size = if text_w > room && text_w > 0.0 { (12.5 * room / text_w).clamp(10.5, 12.5) } else { 12.5 };
-                ui.label(egui::RichText::new(label).color(MUTED).size(size));
+                ui.label(egui::RichText::new(label).color(muted).size(size));
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(20.0, 21.0), egui::Sense::hover());
                 let response = ui.interact(rect, button_id(id, key), egui::Sense::click());
                 let orange = egui::Color32::from_rgb(221, 151, 109);

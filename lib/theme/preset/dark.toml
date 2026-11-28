@@ -803,3 +803,4 @@ dark = true
 "build.panel.toggle_icon.edge"                  = "#21242A"
 "build.panel.rich_text.trash"                   = "#EE645A"
 "build.panel.image.upload_hover"                = "#1B1E22"
+"build.panel.responsive.edge"                   = "#2A2E35"

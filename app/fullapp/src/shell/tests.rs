@@ -144,7 +144,7 @@ fn active_capsule_slides_to_the_selected_studio() {
                         && rect.rect.left() < 250.0
                         && rect.corner_radius
                             == egui::CornerRadius::same(fullapp_ui::chrome::CONTROL_RADIUS)
-                        && rect.fill == fullapp_ui::chrome::ACCENT =>
+                        && rect.fill == fullapp_theme::dark().get(Role::Accent) =>
                 {
                     Some(rect.rect.center().x)
                 }
@@ -460,22 +460,21 @@ fn title_bar_text_shares_one_size_and_the_studio_menu_is_smaller() {
 }
 
 #[test]
-fn menus_and_tooltips_follow_a_light_studio_and_build_gets_its_colours_back() {
+fn menus_and_tooltips_follow_a_light_studio_and_the_dashboard_gets_its_colours_back() {
     let ctx = Context::default();
     let mut app = fixture(&ctx);
     app.dashboard.light = true;
     let dark_mode = |ctx: &Context| ctx.style_of(egui::Theme::Dark).visuals.dark_mode;
+    let window_fill = |ctx: &Context| ctx.style_of(egui::Theme::Dark).visuals.window_fill;
     frame(&ctx, &mut app, WIDE, vec![]);
     let build = ctx.style_of(egui::Theme::Dark).visuals.clone();
-    assert!(dark_mode(&ctx));
+    assert!(!dark_mode(&ctx));
+    assert_eq!(window_fill(&ctx), fullapp_theme::light().get(Role::SurfacePanel));
     for studio in [ModuleId::Design, ModuleId::Screen] {
         send(&mut app, &ctx, Request::Activate(studio));
         frame(&ctx, &mut app, WIDE, vec![]);
         assert!(!dark_mode(&ctx), "{studio:?}");
-        assert_eq!(
-            ctx.style_of(egui::Theme::Dark).visuals.window_fill,
-            fullapp_ui::chrome::recolour(fullapp_ui::chrome::PANEL)
-        );
+        assert_eq!(window_fill(&ctx), fullapp_theme::light().get(Role::SurfacePanel));
     }
     send(&mut app, &ctx, Request::Activate(ModuleId::Build));
     frame(&ctx, &mut app, WIDE, vec![]);
@@ -485,7 +484,8 @@ fn menus_and_tooltips_follow_a_light_studio_and_build_gets_its_colours_back() {
     frame(&ctx, &mut app, WIDE, vec![]);
     send(&mut app, &ctx, Request::Dashboard);
     frame(&ctx, &mut app, WIDE, vec![]);
-    assert_eq!(ctx.style_of(egui::Theme::Dark).visuals, build);
+    assert!(dark_mode(&ctx));
+    assert_eq!(window_fill(&ctx), fullapp_theme::dark().get(Role::SurfacePanel));
 }
 
 #[test]

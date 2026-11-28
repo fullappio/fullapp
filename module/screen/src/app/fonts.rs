@@ -105,7 +105,7 @@ impl Studio {
                                     if active {
                                         p.get(Role::Accent)
                                     } else {
-                                        fullapp_ui::tone(ui, fullapp_ui::FIELD_EDGE)
+                                        fullapp_theme::color(ui, fullapp_theme::Role::FieldEdge)
                                     },
                                 ),
                                 egui::StrokeKind::Inside,

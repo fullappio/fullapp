@@ -1993,7 +1993,7 @@ fn export_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui, ctx: &egu
             }
         });
         ui.horizontal(|ui| {
-            crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut lr.format_code));
+            crate::editor::property::toggle(ui, &mut lr.format_code);
             ui.label(t!("build-run-format-exported-code"));
             ui.label(RichText::new(t!("build-run-disabling-code-formatting-improves-code")).color(hue(ui, Role::TextMuted)).size(12.0));
         });
@@ -2035,7 +2035,7 @@ fn ide_step(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
         ui.label(RichText::new(t!("build-run-export-the-code-first-step")).color(hue(ui, Role::BuildStudioYellow)));
     }
     let hint = t!("build-run-search-ides");
-    crate::studio::look::legacy(ui, |ui| crate::editor::left::search_box(ui, &mut lr.ide_query, &hint));
+    crate::editor::left::search_box(ui, &mut lr.ide_query, &hint);
     ui.add_space(4.0);
     ui.label(RichText::new(t!("build-run-installed-ides")).size(11.5).color(hue(ui, Role::TextMuted)).strong());
     let q = lr.ide_query.to_lowercase();
@@ -2659,12 +2659,12 @@ pub fn panel(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
             ui.label(RichText::new(t!("build-run-auto-hot-reload")).color(hue(ui, Role::TextMuted)).size(12.0)).on_hover_text(
                 t!("build-run-when-enabled-local-run-will"),
             );
-            crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut lr.auto_reload));
+            crate::editor::property::toggle(ui, &mut lr.auto_reload);
             ui.end_row();
             ui.label(RichText::new(t!("build-run-auto-hot-restart")).color(hue(ui, Role::TextMuted)).size(12.0)).on_hover_text(
                 t!("build-run-full-restart-including-pub-get"),
             );
-            crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut lr.auto_restart));
+            crate::editor::property::toggle(ui, &mut lr.auto_restart);
             ui.end_row();
         });
         ui.add_space(10.0);

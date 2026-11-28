@@ -5,7 +5,6 @@ pub mod render;
 
 pub use fullapp_i18n as i18n;
 pub use fullapp_theme as theme;
-pub use fullapp_theme::legacy::ui::*;
 
 use egui::{
     pos2, vec2, Align2, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect,
@@ -97,10 +96,6 @@ pub fn register_fonts(fonts: &mut FontDefinitions) {
 
 pub fn product_sans(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("product-sans".into()))
-}
-
-pub fn tone(ui: &Ui, dark: Color32) -> Color32 {
-    chrome::color(dark, !ui.visuals().dark_mode)
 }
 
 pub fn visuals(light: bool) -> Visuals {
@@ -681,7 +676,14 @@ mod tests {
     use super::*;
 
     fn old_visuals(light: bool) -> Visuals {
-        use fullapp_theme::legacy::chrome::{ACCENT, ACCENT_HI, BG, BORDER, HOVER, PANEL, PANEL2, TEXT};
+        const BG: Color32 = Color32::from_rgb(0x13, 0x14, 0x16);
+        const PANEL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1C);
+        const PANEL2: Color32 = Color32::from_rgb(0x1E, 0x20, 0x24);
+        const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x31);
+        const TEXT: Color32 = Color32::from_rgb(0xE6, 0xE7, 0xEA);
+        const ACCENT: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
+        const ACCENT_HI: Color32 = Color32::from_rgb(0x6A, 0x5C, 0xF5);
+        const HOVER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x33);
         let mut v = Visuals::dark();
         v.panel_fill = BG;
         v.window_fill = PANEL;

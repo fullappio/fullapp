@@ -825,4 +825,5 @@ roles! {
     BuildPanelToggleIconEdge => "build.panel.toggle_icon.edge",
     BuildPanelRichTextTrash => "build.panel.rich_text.trash",
     BuildPanelImageUploadHover => "build.panel.image.upload_hover",
+    BuildPanelResponsiveEdge => "build.panel.responsive.edge",
 }

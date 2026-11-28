@@ -509,7 +509,7 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
     panel.text(devrect.right_center() - egui::vec2(13.0, 0.0), egui::Align2::RIGHT_CENTER,
         crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::TextMuted));
     let dev_resp = ui.interact(devrect, egui::Id::new("test-session-device"), egui::Sense::click());
-    egui::Popup::menu(&dev_resp).show(|ui| crate::studio::look::legacy(ui, |ui| crate::editor::canvas::device_menu(canvas, ui)));
+    egui::Popup::menu(&dev_resp).show(|ui| crate::editor::canvas::device_menu(canvas, ui));
 
     let mut right = full.right() - 12.0;
     let end = egui::Rect::from_min_size(egui::pos2(right - 128.0, cy - 15.0), egui::vec2(128.0, 30.0));
@@ -570,8 +570,8 @@ fn session(local: &mut LocalRun, ai: &mut AiBuilder, canvas: &mut CanvasView, pr
             return;
         }
     }
-    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::studio::look::legacy(ui, |ui| crate::editor::canvas::preview_body(canvas, preview, dart_preview, editor, ui)));
-    crate::studio::look::legacy(ui, |ui| crate::editor::canvas::preview_quick_toggles(canvas, ui, full));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| crate::editor::canvas::preview_body(canvas, preview, dart_preview, editor, ui));
+    crate::editor::canvas::preview_quick_toggles(canvas, ui, full);
     let tools_width = 7.0 * 31.0 + 16.0;
     let tools_y = bar.bottom() + 22.0;
     let tools_bg = egui::Rect::from_center_size(egui::pos2(full.left() + 12.0 + tools_width / 2.0, tools_y), egui::vec2(tools_width, 34.0));

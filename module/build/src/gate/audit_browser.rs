@@ -93,14 +93,11 @@ impl Session {
             Event::Key{modifiers,..}|Event::PointerButton{modifiers,..}|Event::MouseWheel{modifiers,..}=>Some(*modifiers),
             _=>None,
         }).unwrap_or_default();
-        let mut output = self.ctx.run(egui::RawInput {
+        let output = self.ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO,
                 egui::vec2(self.size[0] as f32, self.size[1] as f32))),
             time: Some(self.frame as f64 / 60.0), modifiers, events, ..Default::default()
         }, |ctx| self.app.draw_ui(ctx));
-        if self.app.dashboard.light && self.app.view == crate::studio::View::Editor && self.app.studio() == fullapp_module::ModuleId::Build {
-            crate::studio::look::recolour_shapes(&self.ctx, &mut output.shapes);
-        }
         for (id, delta) in &output.textures_delta.set {
             let egui::ImageData::Color(source) = &delta.image;
             if let Some([x, y]) = delta.pos {

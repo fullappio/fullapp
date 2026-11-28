@@ -107,7 +107,7 @@ impl Studio {
                     let active = self.picker_category == key;
                     ui.painter().rect(rect, fullapp_ui::chrome::CONTROL_RADIUS,
                         if active { p.get(Role::Accent) } else if response.hovered() { p.get(Role::SurfaceRaised) } else { Color32::TRANSPARENT },
-                        Stroke::new(1., if active { p.get(Role::Accent) } else { fullapp_ui::tone(ui, fullapp_ui::FIELD_EDGE) }),
+                        Stroke::new(1., if active { p.get(Role::Accent) } else { fullapp_theme::color(ui, fullapp_theme::Role::FieldEdge) }),
                         StrokeKind::Inside);
                     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, small.clone(),
                         if active { p.get(Role::AccentText) } else { p.get(Role::TextMuted) });

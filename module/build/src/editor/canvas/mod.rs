@@ -692,7 +692,6 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     let screen_rect = if canvas.frame && component_size.is_none() { draw_frame_on(&painter, &*ui, center, screen_size, dev, s) }
         else { Rect::from_center_size(center, screen_size) };
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("canvas_capture_rect"), screen_rect));
-    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::studio::light_editor::KEEP_RECT), screen_rect));
     let mut rt = editor_runtime(&editor.project);
     if let Some(page) = editor.page() { rt.page_state = page_state_defaults(page); }
     rt.text_scale = Some(canvas.settings.text_scale());
@@ -1585,7 +1584,6 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
     let center = area.center();
     let painter = ui.painter().clone();
     let screen_rect = draw_frame_on(&painter, &*ui, center, dsize * s, &dev, s);
-    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::studio::light_editor::KEEP_RECT), screen_rect));
 
     let Some(mut pv) = preview.running.take() else { return };
     pv.rt.text_scale = Some(canvas.settings.text_scale());

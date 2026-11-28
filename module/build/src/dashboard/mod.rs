@@ -223,11 +223,6 @@ fn initials(name: &str) -> String {
 
 pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
     if !app.dashboard.user_menu { return; }
-    let ctx = ui.ctx().clone();
-    fullapp_theme::themed(&ctx, || themed_user_menu(app, ui, at, pivot));
-}
-
-fn themed_user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
     let light = app.dashboard.light;
     let p = Palette::new(light);
     let fill = p.get(Role::BuildDashboardMenuFill);
@@ -1383,10 +1378,6 @@ fn resources_page(ui: &mut Ui, p: Palette) {
 }
 
 pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
-    fullapp_theme::themed(ctx, || themed_show(app, ctx));
-}
-
-fn themed_show(app: &mut FlowApp, ctx: &egui::Context) {
     let generating = *app.ai.running.lock().unwrap();
     let p = Palette::new(app.dashboard.light);
     if app.dashboard.store.is_none() {

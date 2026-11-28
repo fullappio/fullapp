@@ -75,24 +75,20 @@ fn a_zone_paints_with_the_light_theme_only_when_build_is_light() {
             egui::CentralPanel::default().show(ctx, |ui| {
                 crate::studio::look::zone(ui, |ui| {
                     let inner = fullapp_theme::color(ui, fullapp_theme::Role::Text);
-                    let nested = crate::studio::look::legacy(ui, |ui| ui.visuals().dark_mode);
-                    seen = Some((inner, ui.ctx().style().visuals.dark_mode, nested));
-                    ui.painter().rect_filled(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(4.0, 4.0)), 0, inner);
+                    seen = Some((inner, ui.ctx().style().visuals.dark_mode));
                 });
                 assert!(ui.visuals().dark_mode && ctx.style().visuals.dark_mode);
             });
-            assert!(!fullapp_theme::exempt(ctx).is_empty());
         });
-        let (text, ctx_dark, nested_dark) = seen.unwrap();
+        let (text, ctx_dark) = seen.unwrap();
         assert_eq!(text, fullapp_theme::of(!light).get(fullapp_theme::Role::Text));
         assert_eq!(ctx_dark, !light);
-        assert!(nested_dark);
     }
 }
 
 #[test]
 fn the_build_roles_keep_the_dark_colours_and_the_light_recolouring() {
-    assert_eq!(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioRed), crate::studio::RED);
-    assert_eq!(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioYellow), crate::studio::YELLOW);
+    assert_eq!(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioRed), egui::Color32::from_rgb(0xF0, 0x5A, 0x63));
+    assert_eq!(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioYellow), egui::Color32::from_rgb(0xF2, 0xC5, 0x4B));
     assert_eq!(fullapp_theme::light().get(fullapp_theme::Role::BuildStudioMenuFill), fullapp_theme::recolour(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioMenuFill)));
 }

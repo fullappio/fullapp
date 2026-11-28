@@ -63,31 +63,6 @@ fn appearance_keys_and_the_system_choice() {
 }
 
 #[test]
-fn shapes_painted_with_the_theme_are_exempt_from_the_recolouring() {
-    let ctx = egui::Context::default();
-    let _ = ctx.run(Default::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(10.0, 10.0)), 0, Color32::RED);
-            let layer = ui.layer_id();
-            let first = ctx.graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0));
-            themed(ctx, || {
-                ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(20.0, 0.0), egui::vec2(10.0, 10.0)), 0, Color32::RED);
-                plain(ctx, || ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(40.0, 0.0), egui::vec2(10.0, 10.0)), 0, Color32::RED));
-                ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(60.0, 0.0), egui::vec2(10.0, 10.0)), 0, Color32::RED);
-            });
-            let exempt = exempt(ctx);
-            assert!(!exempt.covers(layer, first - 1));
-            assert!(exempt.covers(layer, first));
-            assert!(!exempt.covers(layer, first + 1));
-            assert!(exempt.covers(layer, first + 2));
-            assert!(exempt.covers_rect(egui::Rect::from_min_size(egui::pos2(60.0, 0.0), egui::vec2(10.0, 10.0))));
-        });
-    });
-    assert!(!exempt_of_last_pass(&ctx).is_empty());
-    assert!(exempt(&ctx).is_empty());
-}
-
-#[test]
 fn no_colour_literal_outside_the_theme_in_this_crate() {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let found = guard::literal_colours(&here);

@@ -1,20 +1,9 @@
 use egui::{vec2, Color32, Rect, Stroke, StrokeKind, Ui};
 use fullapp_theme::Role;
 
-pub use fullapp_theme::legacy::chrome::*;
-pub use fullapp_theme::recolour;
-
 pub const CONTROL_RADIUS: u8 = 6;
 pub const PANEL_RADIUS: u8 = 12;
 pub const TITLE_TEXT_SIZE: f32 = 13.0;
-
-pub fn color(dark_color: Color32, light: bool) -> Color32 {
-    if light {
-        recolour(dark_color)
-    } else {
-        dark_color
-    }
-}
 
 pub fn side_card(ui: &Ui, light: bool) -> Rect {
     let theme = fullapp_theme::of(!light);
@@ -64,17 +53,40 @@ pub fn title_bar(ctx: &egui::Context, fill: Color32, light: bool, show: impl FnO
         });
 }
 
-pub fn sync_studio_visuals(ctx: &egui::Context, light: bool) {
-    let key = egui::Id::new("fullapp_build_visuals");
+fn studio_visuals_key() -> egui::Id {
+    egui::Id::new("fullapp_build_visuals")
+}
+
+pub fn studio_dark_visuals(ctx: &egui::Context) -> egui::Visuals {
     let current = ctx.style_of(egui::Theme::Dark).visuals.clone();
-    if current.dark_mode != light {
-        return;
+    if current.dark_mode {
+        return current;
     }
-    if light {
-        ctx.data_mut(|d| d.insert_temp(key, current));
-        ctx.set_visuals_of(egui::Theme::Dark, crate::visuals(true));
-    } else if let Some(build) = ctx.data(|d| d.get_temp::<egui::Visuals>(key)) {
-        ctx.set_visuals_of(egui::Theme::Dark, build);
+    ctx.data(|d| d.get_temp::<egui::Visuals>(studio_visuals_key())).unwrap_or_else(|| crate::visuals(false))
+}
+
+pub fn studio_light_visuals(_: &egui::Visuals) -> egui::Visuals {
+    crate::visuals(true)
+}
+
+pub fn sync_studio_visuals(ctx: &egui::Context, light: Option<fn(&egui::Visuals) -> egui::Visuals>) {
+    let current = ctx.style_of(egui::Theme::Dark).visuals.clone();
+    match light {
+        Some(lighten) => {
+            if current.dark_mode {
+                ctx.data_mut(|d| d.insert_temp(studio_visuals_key(), current.clone()));
+            }
+            let next = lighten(&studio_dark_visuals(ctx));
+            if next != current {
+                ctx.set_visuals_of(egui::Theme::Dark, next);
+            }
+        }
+        None if !current.dark_mode => {
+            if let Some(build) = ctx.data(|d| d.get_temp::<egui::Visuals>(studio_visuals_key())) {
+                ctx.set_visuals_of(egui::Theme::Dark, build);
+            }
+        }
+        None => {}
     }
 }
 

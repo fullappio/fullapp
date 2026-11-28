@@ -1183,7 +1183,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     } else { vec![] }, ..Default::default()
                 }, |ctx| {
                     if name.starts_with("AI-Chat-") && name != "AI-Chat-Docked" {
-                        egui::CentralPanel::default().frame(egui::Frame::new().fill(crate::studio::BG).inner_margin(egui::Margin::same(8)))
+                        egui::CentralPanel::default().frame(egui::Frame::new().fill(fullapp_theme::dark().get(fullapp_theme::Role::BgWindow)).inner_margin(egui::Margin::same(8)))
                             .show(ctx, |ui| { let app: &mut FlowApp = &mut app; crate::ai::builder::chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui) });
                     } else { app.draw_ui(ctx); }
                 });

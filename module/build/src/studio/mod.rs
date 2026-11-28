@@ -11,10 +11,11 @@ use fullapp_module::{Module, ModuleId, ModuleResult, ProjectDirs, Request, Shell
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-pub use fullapp_ui::chrome::{ACCENT, ACCENT_HI, BG, BORDER, MUTED, PANEL, PANEL2, TEXT};
-pub use fullapp_theme::legacy::build::{RED, YELLOW};
-pub const GREEN: Color32 = fullapp_theme::legacy::control::CHECK_GREEN;
 pub const RIGHT_PANEL_WIDTH: f32 = 318.0;
+
+pub fn light_visuals(dark: &egui::Visuals) -> egui::Visuals {
+    crate::editor::tone::light_visuals(dark)
+}
 const FLUTTER_VERSION: &str = "Flutter v3.47.8";
 const DESIGNER: &str = "FlutterFlow Designer";
 const MAIN_BRANCH: &str = " main ";
@@ -1589,10 +1590,8 @@ impl FlowApp {
         });
         self.create_commit_dialog(ui.ctx());
         let ctx = ui.ctx().clone();
-        crate::studio::look::legacy_over(&ctx, || {
-            crate::editor::data::yaml_edit::window(self, &ctx);
-            crate::editor::refactor::window(self, &ctx);
-        });
+        crate::editor::data::yaml_edit::window(self, &ctx);
+        crate::editor::refactor::window(self, &ctx);
     }
 
     fn create_commit_dialog(&mut self, ctx: &egui::Context) {
@@ -1674,7 +1673,7 @@ impl FlowApp {
                 self.versions.open = true;
             }
             ui.add_space(6.0);
-            crate::studio::look::legacy(ui, |ui| crate::editor::bottom_bar::environment(&mut self.schema, &mut self.editor, ui));
+            crate::editor::bottom_bar::environment(&mut self.schema, &mut self.editor, ui);
             ui.add_space(6.0);
             if item(ui, LUCIDE_TERMINAL, &t!("build-studio-logs"), hue(ui, Role::TextMuted)).clicked() {
                 self.dialogs.logs = !self.dialogs.logs;
@@ -1728,7 +1727,7 @@ impl FlowApp {
                 ui.add_space(8.0);
                 item(ui, LUCIDE_HEADPHONES, &t!("build-studio-help"), hue(ui, Role::TextMuted));
                 ui.add_space(6.0);
-                crate::studio::look::legacy(ui, |ui| crate::editor::bottom_bar::issues(&mut self.schema, &mut self.editor, ui, &diagnostics));
+                crate::editor::bottom_bar::issues(&mut self.schema, &mut self.editor, ui, &diagnostics);
                 ui.add_space(6.0);
                 item(ui, LUCIDE_MESSAGE_SQUARE, &t!("build-studio-comments"), hue(ui, Role::TextMuted));
             });
@@ -2064,11 +2063,12 @@ impl FlowApp {
         }
         self.run_preview_actions(ctx);
         self.after_input(ctx);
-        fullapp_ui::chrome::sync_studio_visuals(ctx, false);
+        let light = self.view == View::Editor && self.dashboard.light;
+        fullapp_ui::chrome::sync_studio_visuals(ctx, light.then_some(light_visuals as fn(&egui::Visuals) -> egui::Visuals));
         match self.view {
             View::Dashboard => self.dashboard_ui(ctx),
             View::Editor => {
-                fullapp_ui::chrome::title_bar(ctx, hue(ctx, Role::BgWindow), false, |ui| {
+                fullapp_ui::chrome::title_bar(ctx, hue(ctx, Role::BgWindow), light, |ui| {
                     self.title_bar(ui, true, |app, row| Build(app).toolbar(row, &mut shell));
                 });
                 Build(self).ui(ctx, &mut shell);
@@ -2117,13 +2117,9 @@ impl FlowApp {
         }
         fullapp_platform::sound::update(ctx);
         fullapp_platform::native_window::update(frame, ctx, matches!(self.view, View::Editor | View::Dashboard));
-        crate::studio::look::forget_kept(ctx);
     }
 
-    pub fn after_frame(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame, build: bool) {
-        if self.dashboard.light && self.view != View::Dashboard && build {
-            crate::studio::look::recolour_frame(ctx);
-        }
+    pub fn after_frame(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::studio::desktop_theme::apply(frame, ctx, self.dashboard.light);
         if self.screenshot.is_none() {
             if let Some(storage) = frame.storage_mut() {
@@ -2248,7 +2244,7 @@ impl eframe::App for FlowApp {
         self.before_frame(ctx, frame);
         self.draw_ui(ctx);
         self.handle_window_close(ctx);
-        self.after_frame(ctx, frame, true);
+        self.after_frame(ctx, frame);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -2286,7 +2282,6 @@ pub fn device_name(i: usize) -> &'static str {
 pub mod desktop_theme;
 pub mod dialogs;
 pub mod file_dialog;
-pub mod light_editor;
 pub mod look;
 pub mod window;
 #[cfg(test)]

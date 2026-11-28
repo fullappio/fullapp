@@ -18,8 +18,8 @@ const BADGE_ROLE: Role = Role::FormHover;
 const TIP_FILL_ROLE: Role = Role::BuildSettingLiveActivityTipFill;
 const TIP_EDGE_ROLE: Role = Role::BuildSettingLiveActivityTipEdge;
 const DANGER_BUTTON_ROLE: Role = Role::BuildSettingLiveActivityDangerButton;
-const PREVIEW_TEXT: Color32 = fullapp_ui::control::TEXT;
-const PREVIEW_MUTED: Color32 = fullapp_ui::control::MUTED;
+fn preview_text() -> Color32 { fullapp_theme::dark().get(Role::FormText) }
+fn preview_muted() -> Color32 { fullapp_theme::dark().get(Role::FormTextMuted) }
 mod picker;
 
 fn template_name(t: Template) -> String {
@@ -224,23 +224,23 @@ pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
     match t {
         Template::Progress => {
             p.rect_filled(Rect::from_min_size(pos2(pv.left() + 14.0, pv.top() + 21.0), vec2(20.0, 20.0)), 5, accent);
-            kit::text(ui, pos2(pv.left() + 41.0, pv.top() + 25.5), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-order"), bold(11.6), PREVIEW_TEXT);
-            kit::text(ui, pos2(pv.left() + 40.0, pv.top() + 38.5), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-delivery"), regular(10.0), PREVIEW_MUTED);
+            kit::text(ui, pos2(pv.left() + 41.0, pv.top() + 25.5), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-order"), bold(11.6), preview_text());
+            kit::text(ui, pos2(pv.left() + 40.0, pv.top() + 38.5), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-delivery"), regular(10.0), preview_muted());
             let track = Rect::from_min_max(pos2(pv.left() + 14.0, pv.top() + 53.0), pos2(pv.right() - 14.0, pv.top() + 59.0));
             p.rect_filled(track, 3, TRACK);
             p.rect_filled(Rect::from_min_max(track.min, pos2(track.left() + track.width() * 0.645, track.bottom())), 3, accent);
         }
         Template::Countdown => {
             p.rect_filled(Rect::from_center_size(pos2(pv.left() + 23.5, pv.center().y), vec2(20.0, 20.0)), 5, accent);
-            kit::text(ui, pos2(pv.left() + 41.0, pv.center().y - 6.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-pizza"), bold(11.6), PREVIEW_TEXT);
-            kit::text(ui, pos2(pv.left() + 40.0, pv.center().y + 7.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-oven"), regular(10.0), PREVIEW_MUTED);
+            kit::text(ui, pos2(pv.left() + 41.0, pv.center().y - 6.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-pizza"), bold(11.6), preview_text());
+            kit::text(ui, pos2(pv.left() + 40.0, pv.center().y + 7.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-oven"), regular(10.0), preview_muted());
             kit::text(ui, pos2(pv.right() - 14.0, pv.center().y), Align2::RIGHT_CENTER, "12:45", bold(22.0), accent);
         }
         Template::Score => {
-            kit::text(ui, pos2(pv.left() + 13.0, pv.center().y - 11.5), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-lions"), regular(9.5), PREVIEW_MUTED);
-            kit::text(ui, pos2(pv.left() + 13.0, pv.center().y + 6.0), Align2::LEFT_CENTER, "2", bold(20.0), PREVIEW_TEXT);
-            kit::text(ui, pos2(pv.right() - 15.0, pv.center().y - 11.5), Align2::RIGHT_CENTER, &t!("build-setting-live-activity-sample-hawks"), regular(9.5), PREVIEW_MUTED);
-            kit::text(ui, pos2(pv.right() - 15.5, pv.center().y + 6.0), Align2::RIGHT_CENTER, "1", bold(20.0), PREVIEW_TEXT);
+            kit::text(ui, pos2(pv.left() + 13.0, pv.center().y - 11.5), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-lions"), regular(9.5), preview_muted());
+            kit::text(ui, pos2(pv.left() + 13.0, pv.center().y + 6.0), Align2::LEFT_CENTER, "2", bold(20.0), preview_text());
+            kit::text(ui, pos2(pv.right() - 15.0, pv.center().y - 11.5), Align2::RIGHT_CENTER, &t!("build-setting-live-activity-sample-hawks"), regular(9.5), preview_muted());
+            kit::text(ui, pos2(pv.right() - 15.5, pv.center().y + 6.0), Align2::RIGHT_CENTER, "1", bold(20.0), preview_text());
             let g = p.layout_no_wrap(t!("build-setting-live-activity-sample-half"), bold(10.0), accent);
             let pill = Rect::from_center_size(pv.center() - vec2(3.0, 0.0), vec2(g.size().x + 16.0, 16.0));
             p.rect_filled(pill, 8, tint(0.25));
@@ -250,8 +250,8 @@ pub fn preview(ui: &Ui, pv: Rect, t: Template, accent: Color32) {
             let sq = Rect::from_min_size(pos2(pv.left() + 13.0, pv.center().y - 21.0), vec2(42.0, 42.0));
             p.rect_filled(sq, 9, tint(0.2));
             kit::text(ui, sq.center(), Align2::CENTER_CENTER, "4", bold(20.0), accent);
-            kit::text(ui, pos2(pv.left() + 65.0, pv.center().y - 6.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-place"), bold(11.6), PREVIEW_TEXT);
-            kit::text(ui, pos2(pv.left() + 65.0, pv.center().y + 7.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-wait"), regular(10.0), PREVIEW_MUTED);
+            kit::text(ui, pos2(pv.left() + 65.0, pv.center().y - 6.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-place"), bold(11.6), preview_text());
+            kit::text(ui, pos2(pv.left() + 65.0, pv.center().y + 7.0), Align2::LEFT_CENTER, &t!("build-setting-live-activity-sample-wait"), regular(10.0), preview_muted());
         }
     }
 }

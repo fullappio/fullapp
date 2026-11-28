@@ -1,6 +1,5 @@
 mod button;
 mod card;
-mod color;
 mod color_picker;
 mod field;
 mod font;
@@ -15,7 +14,6 @@ mod tooltip;
 
 pub use button::*;
 pub use card::*;
-pub use color::*;
 pub use color_picker::*;
 pub use field::*;
 pub use font::*;

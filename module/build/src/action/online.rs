@@ -157,7 +157,7 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
             let mut short = c.get("short") == "true";
             ui.horizontal(|ui| {
                 ui.label(t!("build-action-generate-short-link")).on_hover_text(t!("build-action-turn-off-to-generate-an"));
-                if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut short)).changed() {
+                if crate::editor::property::toggle(ui, &mut short).changed() {
                     c.params.insert("short".into(), short.to_string());
                     changed = true;
                 }
@@ -174,7 +174,7 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
                 let mut skip = c.get("skip_preview") == "true";
                 ui.horizontal(|ui| {
                     ui.label(t!("build-action-skip-preview-page")).on_hover_text(t!("build-action-whether-the-link-should-skip"));
-                    if crate::studio::look::legacy(ui, |ui| crate::editor::property::toggle(ui, &mut skip)).changed() { c.params.insert("skip_preview".into(), skip.to_string()); changed = true; }
+                    if crate::editor::property::toggle(ui, &mut skip).changed() { c.params.insert("skip_preview".into(), skip.to_string()); changed = true; }
                 });
                 ui.label(RichText::new(t!("build-action-campaign-optional")).strong()).on_hover_text(t!("build-action-tells-campaigns-apart-in-analytics"));
                 for (key, label) in CAMPAIGN {

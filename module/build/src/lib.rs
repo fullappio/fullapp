@@ -1,5 +1,6 @@
 pub use fullapp_build_core::*;
-use egui::{Color32, FontData, FontDefinitions, FontFamily};
+use egui::{FontData, FontDefinitions, FontFamily};
+use fullapp_theme::Role;
 use std::sync::Arc;
 
 use fullapp_platform::native_window::{self, DEFAULT_INTERFACE_SCALE};
@@ -62,24 +63,25 @@ pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool
     }
     ctx.set_fonts(fonts);
 
+    let dark = fullapp_theme::dark();
     let mut style = (*ctx.style()).clone();
     let v = &mut style.visuals;
     *v = egui::Visuals::dark();
-    v.panel_fill = crate::studio::BG;
-    v.window_fill = crate::studio::PANEL;
-    v.extreme_bg_color = crate::studio::PANEL2;
-    v.faint_bg_color = crate::studio::PANEL2;
-    v.window_stroke = egui::Stroke::new(1.0, crate::studio::BORDER);
-    v.override_text_color = Some(crate::studio::TEXT);
-    v.selection.bg_fill = crate::studio::ACCENT;
-    v.hyperlink_color = crate::studio::ACCENT_HI;
-    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, crate::studio::BORDER);
-    v.widgets.inactive.weak_bg_fill = crate::studio::PANEL2;
-    v.widgets.inactive.bg_fill = crate::studio::PANEL2;
+    v.panel_fill = dark.get(Role::BgWindow);
+    v.window_fill = dark.get(Role::SurfacePanel);
+    v.extreme_bg_color = dark.get(Role::SurfaceRaised);
+    v.faint_bg_color = dark.get(Role::SurfaceRaised);
+    v.window_stroke = egui::Stroke::new(1.0, dark.get(Role::Line));
+    v.override_text_color = Some(dark.get(Role::Text));
+    v.selection.bg_fill = dark.get(Role::Accent);
+    v.hyperlink_color = dark.get(Role::AccentHover);
+    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, dark.get(Role::Line));
+    v.widgets.inactive.weak_bg_fill = dark.get(Role::SurfaceRaised);
+    v.widgets.inactive.bg_fill = dark.get(Role::SurfaceRaised);
     v.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
-    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2A, 0x2C, 0x33);
+    v.widgets.hovered.weak_bg_fill = dark.get(Role::Hover);
     v.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
-    v.widgets.active.weak_bg_fill = crate::studio::ACCENT;
+    v.widgets.active.weak_bg_fill = dark.get(Role::Accent);
     v.widgets.active.corner_radius = egui::CornerRadius::same(6);
     v.widgets.open.corner_radius = egui::CornerRadius::same(6);
     v.window_corner_radius = egui::CornerRadius::same(12);

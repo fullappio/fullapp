@@ -54,7 +54,7 @@ fn key_field(p: &mut crate::core::model::Project, ui: &mut Ui, x: f32, top: f32,
 
 #[cfg(test)]
 mod tests {
-    use fullapp_ui::control::{regular, flutter_wrapped, BODY, TEXT};
+    use fullapp_ui::control::{regular, flutter_wrapped, BODY};
 
     #[test]
     fn a_long_key_wraps_at_flutters_line_breaks() {
@@ -66,8 +66,8 @@ mod tests {
         for _ in 0..2 {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    let first = ui.fonts_mut(|f| f.layout_no_wrap("fake-key-tres-longue-cle-fictive-pour-".into(), regular(BODY), TEXT)).size().x;
-                    let g = flutter_wrapped(ui, key, regular(BODY), TEXT, first + 10.0);
+                    let first = ui.fonts_mut(|f| f.layout_no_wrap("fake-key-tres-longue-cle-fictive-pour-".into(), regular(BODY), fullapp_theme::dark().get(fullapp_theme::Role::FormText))).size().x;
+                    let g = flutter_wrapped(ui, key, regular(BODY), fullapp_theme::dark().get(fullapp_theme::Role::FormText), first + 10.0);
                     rows = g.rows.iter().map(|r| r.glyphs.iter().map(|g| g.chr).collect::<String>()).collect();
                     text = g.text().to_string();
                     assert!(g.rows.iter().all(|r| !r.ends_with_newline));
