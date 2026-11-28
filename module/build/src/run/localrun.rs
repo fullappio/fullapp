@@ -1,3 +1,4 @@
+pub use fullapp_build_core::run::localrun::*;
 use crate::studio::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
 use std::collections::HashSet;
@@ -998,15 +999,6 @@ fn spawn_task(task: &Shared<Task>, ctx: &egui::Context, program: PathBuf, args: 
         t.running = false;
         ctx.request_repaint();
     });
-}
-
-pub fn podfile_hash(bytes: &[u8]) -> String {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in bytes {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    format!("{h:016x}")
 }
 
 fn write_files(dir: &Path, files: &[crate::export::codegen::CodeFile], project: &crate::core::model::Project) -> std::io::Result<usize> {

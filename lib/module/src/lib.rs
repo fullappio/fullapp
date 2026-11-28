@@ -1,4 +1,5 @@
 pub mod cli;
+pub mod color;
 pub mod design;
 pub mod mcp;
 
@@ -38,6 +39,7 @@ pub enum ModuleId {
     Screen,
 }
 
+#[cfg(feature = "ui")]
 pub struct ModuleInfo {
     pub id: ModuleId,
     pub label: &'static str,
@@ -135,6 +137,7 @@ pub trait Companions {
     fn close(&mut self);
 }
 
+#[cfg(feature = "ui")]
 pub trait Module {
     fn open(&mut self, _dirs: &ProjectDirs) -> ModuleResult {
         Ok(())

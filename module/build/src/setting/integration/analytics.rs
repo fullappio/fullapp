@@ -1,25 +1,8 @@
+pub use fullapp_build_core::setting::integration::analytics::*;
 use crate::studio::FlowApp;
-use crate::core::model::Project;
-use crate::core::project_setting::{ga, Flag};
+use crate::core::project_setting::ga;
 use fullapp_ui::control::{self as kit, regular, icon, space, text, BODY, MUTED};
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
-
-pub const DOCS: &str = "https://docs.flutterflow.io/integrations/google-analytics/";
-pub const SWITCHES: [(Flag, &str, &str); 4] = [
-    (ga::PAGE_VIEW, "On Page Load", "Logs a \"screen_view\" event with the page name."),
-    (ga::ACTION_START, "On Actions Start", "Logs \"{WIDGET_NAME}_{TRIGGER_TYPE}\" when a widget starts its actions, e.g. on tap."),
-    (ga::ACTIONS, "On Each Individual Action", "Logs \"{WIDGET_NAME}_{ACTION_NAME}\" for every action a widget runs."),
-    (ga::AUTH, "On Authentication", "Logs sign up, login, logout and other auth events as \"{ACTION_TYPE}\"."),
-];
-
-pub fn on(p: &Project) -> bool { ga::ENABLED.on(p) }
-
-pub fn issues(p: &Project) -> Vec<(u8, String)> {
-    if on(p) && !crate::setting::integration::firebase_configured(p) {
-        return vec![(2, "Firebase Setup: Project uses Firebase Analytics but Firebase config files are not uploaded.".into())];
-    }
-    vec![]
-}
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     kit::page(ui, "analytics-scroll", |ui, _card, x| {
@@ -46,77 +29,4 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         space(ui, 30.0);
     });
     let _ = regular(BODY);
-}
-
-pub fn exported(p: &Project) -> bool { on(p) && crate::setting::project_setup::firebase::export::initializes(p) }
-
-pub const FILE: &str = "lib/backend/firebase_analytics/analytics.dart";
-
-pub fn export_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
-    exported(p).then(|| crate::export::codegen::CodeFile { path: FILE.into(), text: "import 'package:firebase_analytics/firebase_analytics.dart';\n\n/// Logs an event to Google Analytics (Settings › Google Analytics): its name made of letters, digits and « _ », 40\n/// at most, as Analytics takes them.\nvoid logFirebaseEvent(String eventName, {Map<String, Object>? parameters}) {\n  var name = eventName.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');\n  if (name.length > 40) name = name.substring(0, 40);\n  FirebaseAnalytics.instance.logEvent(name: name, parameters: parameters);\n}\n".into() })
-}
-
-thread_local! {
-    static NODES: std::cell::RefCell<Vec<(String, Vec<(String, Vec<crate::core::model::Action>)>)>> = const { std::cell::RefCell::new(Vec::new()) };
-    static WIDGET: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-}
-
-pub fn widget_name(n: &crate::core::model::Node) -> String {
-    let name = n.name.trim();
-    if name.is_empty() { format!("{:?}", n.kind) } else { name.to_string() }
-}
-
-pub struct WidgetScope;
-impl WidgetScope {
-    pub fn enter(n: &crate::core::model::Node) -> WidgetScope {
-        let flows = n.flows.iter().map(|f| (crate::export::codegen::snake(&format!("{:?}", f.trigger)).to_uppercase(), f.actions.clone())).collect();
-        NODES.with(|s| s.borrow_mut().push((widget_name(n), flows)));
-        WidgetScope
-    }
-}
-impl Drop for WidgetScope {
-    fn drop(&mut self) { NODES.with(|s| { s.borrow_mut().pop(); }); }
-}
-
-pub struct FlowScope { pub start_line: Option<String>, previous: Option<String> }
-impl FlowScope {
-    pub fn begin(p: &Project, actions: &[crate::core::model::Action]) -> Option<FlowScope> {
-        if !exported(p) || actions.is_empty() { return None; }
-        let found = NODES.with(|s| s.borrow().iter().rev().find_map(|(name, flows)| flows.iter().find(|(_, a)| a.as_slice() == actions).map(|(t, _)| (name.clone(), t.clone()))));
-        let (name, trigger) = found?;
-        let previous = WIDGET.with(|w| w.borrow_mut().replace(name.clone()));
-        let start_line = ga::ACTION_START.on(p).then(|| format!("logFirebaseEvent({});", crate::export::codegen::dart_str(&format!("{name}_{trigger}"))));
-        Some(FlowScope { start_line, previous })
-    }
-}
-impl Drop for FlowScope {
-    fn drop(&mut self) { let previous = self.previous.take(); WIDGET.with(|w| *w.borrow_mut() = previous); }
-}
-
-pub fn action_kind(a: &crate::core::model::Action) -> String {
-    match a {
-        crate::core::model::Action::Do(c) => c.kind.clone(),
-        other => {
-            let s = format!("{other:?}");
-            let head: String = s.chars().take_while(|c| c.is_alphanumeric()).collect();
-            crate::export::codegen::snake(&head)
-        }
-    }
-}
-
-const AUTH: [&str; 9] = ["login", "logout", "create_account", "reset_password", "delete_user", "update_email", "update_password", "phone_sign_in", "verify_sms_code"];
-
-pub fn action_lines(p: &Project, a: &crate::core::model::Action) -> Vec<String> {
-    if !exported(p) { return vec![]; }
-    let kind = action_kind(a);
-    let mut v = vec![];
-    if ga::ACTIONS.on(p) {
-        if let Some(w) = WIDGET.with(|w| w.borrow().clone()) {
-            v.push(format!("logFirebaseEvent({});", crate::export::codegen::dart_str(&format!("{w}_{kind}"))));
-        }
-    }
-    if ga::AUTH.on(p) && AUTH.contains(&kind.as_str()) {
-        v.push(format!("logFirebaseEvent({});", crate::export::codegen::dart_str(&kind)));
-    }
-    v
 }

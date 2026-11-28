@@ -2,6 +2,7 @@
 members = [
     "app/fullapp",
     "module/build",
+    "module/build/core",
     "module/design",
     "module/screen",
     "lib/module",
@@ -20,13 +21,14 @@ egui = "0.33"
 eframe = { version = "0.33", default-features = false }
 rfd = "0.16"
 fullapp-build = { path = "module/build" }
+fullapp-build-core = { path = "module/build/core" }
 fullapp-design = { path = "module/design" }
 fullapp-screen = { path = "module/screen" }
-fullapp-module = { path = "lib/module" }
+fullapp-module = { path = "lib/module", default-features = false }
 fullapp-ui = { path = "lib/ui" }
 fullapp-theme = { path = "lib/theme" }
 fullapp-i18n = { path = "lib/i18n" }
-fullapp-platform = { path = "lib/platform" }
+fullapp-platform = { path = "lib/platform", default-features = false }
 fullapp-agent = { path = "lib/agent" }
 fullapp-store = { path = "lib/store" }
 

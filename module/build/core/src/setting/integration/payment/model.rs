@@ -1,0 +1,424 @@
+use crate::core::model::Project;
+use crate::core::project_setting::{self as setting, braintree, razorpay, revenuecat, stripe, Flag, Key};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Provider { Stripe, Braintree, RevenueCat, Razorpay }
+
+impl Provider {
+    pub fn prefix(self) -> &'static str {
+        match self { Provider::Stripe => "stripe", Provider::Braintree => "braintree", Provider::RevenueCat => "revenuecat", Provider::Razorpay => "razorpay" }
+    }
+    pub fn name(self) -> &'static str {
+        match self { Provider::Stripe => "Stripe", Provider::Braintree => "Braintree", Provider::RevenueCat => "RevenueCat", Provider::Razorpay => "Razorpay" }
+    }
+    pub fn enabled_key(self) -> Flag {
+        match self { Provider::Stripe => stripe::ENABLED, Provider::Braintree => braintree::ENABLED, Provider::RevenueCat => revenuecat::ENABLED, Provider::Razorpay => razorpay::ENABLED }
+    }
+    pub fn deployed_hash_key(self) -> Key {
+        match self { Provider::Stripe => stripe::DEPLOYED_HASH, Provider::Braintree => braintree::DEPLOYED_HASH, Provider::RevenueCat => revenuecat::DEPLOYED_HASH, Provider::Razorpay => razorpay::DEPLOYED_HASH }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Field { Publishable, Secret, Merchant, Tokenization, PublicKey, PrivateKey, AppleMerchantId, GoogleMerchantId, KeyId }
+
+pub fn enabled(p: &Project, provider: Provider) -> bool { provider.enabled_key().on(p) }
+
+pub fn production(p: &Project, provider: Provider) -> bool {
+    match provider {
+        Provider::Stripe => stripe::TEST_MODE.str(p) == "false",
+        Provider::Braintree => match braintree::PRODUCTION.raw(p) {
+            Some(v) => v == "true",
+            None => braintree::SANDBOX.raw(p).is_some_and(|v| v == "false"),
+        },
+        Provider::Razorpay => razorpay::PRODUCTION.on(p),
+        Provider::RevenueCat => true,
+    }
+}
+
+pub fn set_production(p: &mut Project, provider: Provider, on: bool) {
+    match provider {
+        Provider::Stripe => stripe::TEST_MODE.set(p, !on),
+        Provider::Braintree => braintree::PRODUCTION.set(p, on),
+        Provider::Razorpay => razorpay::PRODUCTION.set(p, on),
+        Provider::RevenueCat => {}
+    }
+}
+
+pub fn mode_key(provider: Provider, production: bool, field: Field) -> Option<Key> {
+    Some(match (provider, production, field) {
+        (Provider::Stripe, false, Field::Publishable) => stripe::TEST_PUBLISHABLE,
+        (Provider::Stripe, true, Field::Publishable) => stripe::PRODUCTION_PUBLISHABLE,
+        (Provider::Stripe, false, Field::Secret) => stripe::TEST_SECRET,
+        (Provider::Stripe, true, Field::Secret) => stripe::PRODUCTION_SECRET,
+        (Provider::Braintree, false, Field::Merchant) => braintree::SANDBOX_MERCHANT,
+        (Provider::Braintree, true, Field::Merchant) => braintree::PRODUCTION_MERCHANT,
+        (Provider::Braintree, false, Field::Tokenization) => braintree::SANDBOX_TOKENIZATION,
+        (Provider::Braintree, true, Field::Tokenization) => braintree::PRODUCTION_TOKENIZATION,
+        (Provider::Braintree, false, Field::PublicKey) => braintree::SANDBOX_PUBLIC_KEY,
+        (Provider::Braintree, true, Field::PublicKey) => braintree::PRODUCTION_PUBLIC_KEY,
+        (Provider::Braintree, false, Field::PrivateKey) => braintree::SANDBOX_PRIVATE_KEY,
+        (Provider::Braintree, true, Field::PrivateKey) => braintree::PRODUCTION_PRIVATE_KEY,
+        (Provider::Braintree, false, Field::AppleMerchantId) => braintree::SANDBOX_APPLE_MERCHANT_ID,
+        (Provider::Braintree, true, Field::AppleMerchantId) => braintree::PRODUCTION_APPLE_MERCHANT_ID,
+        (Provider::Braintree, false, Field::GoogleMerchantId) => braintree::SANDBOX_GOOGLE_MERCHANT_ID,
+        (Provider::Braintree, true, Field::GoogleMerchantId) => braintree::PRODUCTION_GOOGLE_MERCHANT_ID,
+        (Provider::Razorpay, false, Field::KeyId) => razorpay::TEST_KEY,
+        (Provider::Razorpay, true, Field::KeyId) => razorpay::PRODUCTION_KEY,
+        (Provider::Razorpay, false, Field::Secret) => razorpay::TEST_SECRET,
+        (Provider::Razorpay, true, Field::Secret) => razorpay::PRODUCTION_SECRET,
+        _ => return None,
+    })
+}
+
+pub fn mode_value(p: &Project, provider: Provider, production: bool, field: Field) -> String {
+    let own = mode_key(provider, production, field).map_or_else(String::new, |k| k.get(p));
+    if !own.trim().is_empty() || self::production(p, provider) != production { return own.trim().to_string(); }
+    let legacy: Vec<Key> = match (provider, field) {
+        (Provider::Stripe, Field::Publishable) => vec![stripe::PUBLISHABLE],
+        (Provider::Stripe, Field::Secret) => vec![stripe::SECRET],
+        (Provider::Braintree, Field::Merchant) => vec![braintree::MERCHANT, braintree::MERCHANT_ID],
+        (Provider::Braintree, Field::Tokenization) => vec![braintree::TOKENIZATION, braintree::TOKENIZATION_KEY],
+        (Provider::Braintree, Field::PublicKey) => vec![braintree::PUBLIC_KEY],
+        (Provider::Braintree, Field::PrivateKey) => vec![braintree::PRIVATE_KEY],
+        (Provider::Razorpay, Field::KeyId) => vec![razorpay::KEY, razorpay::KEY_ID],
+        (Provider::Razorpay, Field::Secret) => vec![razorpay::SECRET],
+        _ => return own,
+    };
+    legacy.iter().map(|k| k.str(p).trim().to_string()).find(|v| !v.is_empty()).unwrap_or_default()
+}
+
+pub fn active(p: &Project, provider: Provider, field: Field) -> String { mode_value(p, provider, production(p, provider), field) }
+
+pub fn country_valid(s: &str) -> bool { let s = s.trim(); s.len() == 2 && s.chars().all(|c| c.is_ascii_alphabetic()) }
+pub fn apple_merchant_valid(s: &str) -> bool {
+    let s = s.trim();
+    s.strip_prefix("merchant.").is_some_and(|rest| !rest.is_empty() && rest.split('.').all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')))
+}
+pub fn google_merchant_valid(s: &str) -> bool { let s = s.trim(); (5..=32).contains(&s.len()) && s.chars().all(|c| c.is_ascii_alphanumeric()) }
+pub fn paywall_valid(s: &str) -> bool {
+    let s = s.trim();
+    if s.is_empty() || s.chars().any(char::is_whitespace) { return false; }
+    match s.split_once("://") {
+        Some((scheme, rest)) => matches!(scheme, "http" | "https") && rest.split('/').next().is_some_and(|host| host.contains('.')),
+        None => s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')),
+    }
+}
+pub fn paywall_url(s: &str) -> String {
+    let s = s.trim();
+    if s.contains("://") { s.to_string() } else { format!("https://pay.rev.cat/{s}") }
+}
+
+pub fn field_error(key: &Key, value: &str) -> Option<&'static str> {
+    let v = value.trim();
+    if v.is_empty() { return None; }
+    let name = key.name();
+    if name == stripe::COUNTRY.name() && !country_valid(v) { return Some("Use the two-letter ISO code of the country, such as US."); }
+    if name.ends_with("apple_merchant_id") && !apple_merchant_valid(v) { return Some("An Apple merchant ID starts with merchant. (merchant.com.example)."); }
+    if name.ends_with("google_merchant_id") && !google_merchant_valid(v) { return Some("A Google merchant ID has only letters and digits."); }
+    if name == revenuecat::WEB_PAYWALL.name() && !paywall_valid(v) { return Some("Paste the paywall's link (https://…) or its id."); }
+    None
+}
+
+pub fn deployed_keys(provider: Provider) -> Vec<Key> {
+    match provider {
+        Provider::Stripe => vec![stripe::TEST_SECRET, stripe::PRODUCTION_SECRET],
+        Provider::Braintree => vec![braintree::SANDBOX_MERCHANT, braintree::SANDBOX_PUBLIC_KEY, braintree::SANDBOX_PRIVATE_KEY, braintree::PRODUCTION_MERCHANT, braintree::PRODUCTION_PUBLIC_KEY, braintree::PRODUCTION_PRIVATE_KEY],
+        Provider::Razorpay => vec![razorpay::TEST_KEY, razorpay::TEST_SECRET, razorpay::PRODUCTION_KEY, razorpay::PRODUCTION_SECRET],
+        Provider::RevenueCat => vec![],
+    }
+}
+
+pub fn deployment_hash(p: &Project, provider: Provider) -> String {
+    use sha1::{Digest, Sha1};
+    let input: String = deployed_keys(provider).iter().map(|k| k.str(p).trim().to_string()).collect();
+    format!("{:x}", Sha1::digest(input.as_bytes()))
+}
+
+pub fn deployed(p: &Project, provider: Provider) -> bool {
+    let saved = provider.deployed_hash_key().get(p);
+    !saved.is_empty() && saved == deployment_hash(p, provider)
+}
+
+pub fn firebase_auth(p: &Project) -> bool { setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Firebase Auth" }
+
+pub fn issues(p: &Project) -> Vec<(&'static str, String)> {
+    let mut v: Vec<(&'static str, String)> = vec![];
+    let firebase = crate::setting::project_setup::firebase::export::connected(p);
+    let missing = |v: &mut Vec<(&'static str, String)>, group: &'static str, ok: bool, what: &str, service: &str| {
+        if !ok { v.push((group, format!("Missing {what} for {service} Payments"))); }
+    };
+    if enabled(p, Provider::Stripe) {
+        let prod = production(p, Provider::Stripe);
+        let mode = if prod { "Production" } else { "Test" };
+        let g = "Stripe Config";
+        missing(&mut v, g, !mode_value(p, Provider::Stripe, prod, Field::Publishable).is_empty(), &format!("{mode} Publishable Key"), "Stripe");
+        missing(&mut v, g, !mode_value(p, Provider::Stripe, prod, Field::Secret).is_empty(), &format!("{mode} Secret Key"), "Stripe");
+        missing(&mut v, g, !stripe::MERCHANT.is_blank(p), "merchant display name", "Stripe");
+        let country = stripe::COUNTRY.get(p);
+        missing(&mut v, g, !country.trim().is_empty(), "merchant country code", "Stripe");
+        if !country.trim().is_empty() && !country_valid(&country) { v.push((g, "Invalid merchant country code for Stripe Payments: use a two-letter ISO code such as US.".into())); }
+        let apple = stripe::APPLE_MERCHANT_ID.get(p);
+        if !apple.trim().is_empty() && !apple_merchant_valid(&apple) { v.push((g, "Invalid Apple merchant ID for Stripe Payments.".into())); }
+        if !firebase_auth(p) { v.push((g, "Stripe payments use cloud functions which require Firebase Auth to be enabled.".into())); }
+        if !firebase { v.push(("Firebase Setup", String::new())); }
+        if !deployed(p, Provider::Stripe) { v.push((g, "Firebase functions not deployed for Stripe payments.".into())); }
+    }
+    if enabled(p, Provider::Braintree) {
+        let prod = production(p, Provider::Braintree);
+        let mode = if prod { "Production" } else { "Test" };
+        let g = "Braintree Config";
+        for (field, what) in [(Field::Merchant, "Merchant ID"), (Field::Tokenization, "Tokenization Key"), (Field::PublicKey, "Public Key"), (Field::PrivateKey, "Private Key")] {
+            missing(&mut v, g, !mode_value(p, Provider::Braintree, prod, field).is_empty(), &format!("{mode} {what}"), "Braintree");
+        }
+        for (field, name) in [(Field::AppleMerchantId, "Apple"), (Field::GoogleMerchantId, "Google")] {
+            let Some(key) = mode_key(Provider::Braintree, prod, field) else { continue };
+            if field_error(&key, &key.get(p)).is_some() { v.push((g, format!("Invalid {name} merchant ID for Braintree Payments."))); }
+        }
+        if !firebase { v.push(("Firebase Setup", String::new())); }
+        if !deployed(p, Provider::Braintree) { v.push((g, "Firebase functions not deployed for Braintree payments.".into())); }
+    }
+    if enabled(p, Provider::RevenueCat) {
+        let g = "RevenueCat Config";
+        if [revenuecat::APPLE, revenuecat::GOOGLE, revenuecat::WEB_BILLING].iter().all(|k| k.is_blank(p)) {
+            v.push((g, "At least one RevenueCat API key must be set (App Store Key for iOS/macOS, Play Store Key for Android, or Web Billing Key for Web).".into()));
+        }
+        let link = revenuecat::WEB_PAYWALL.get(p);
+        if !link.trim().is_empty() && !paywall_valid(&link) { v.push((g, "Invalid web paywall link for RevenueCat: paste the link or its id.".into())); }
+    }
+    if enabled(p, Provider::Razorpay) {
+        let prod = production(p, Provider::Razorpay);
+        let mode = if prod { "Production" } else { "Test" };
+        let g = "Razorpay Config";
+        missing(&mut v, g, !mode_value(p, Provider::Razorpay, prod, Field::KeyId).is_empty(), &format!("{mode} Key ID"), "Razorpay");
+        missing(&mut v, g, !mode_value(p, Provider::Razorpay, prod, Field::Secret).is_empty(), &format!("{mode} Key Secret"), "Razorpay");
+        missing(&mut v, g, !razorpay::BUSINESS_NAME.is_blank(p), "Business Name", "Razorpay");
+        if !firebase_auth(p) { v.push((g, "Razorpay payments use cloud functions which require Firebase Auth to be enabled.".into())); }
+        if !firebase { v.push(("Firebase Setup", String::new())); }
+        if !deployed(p, Provider::Razorpay) { v.push((g, "Firebase functions not deployed for Razorpay payments.".into())); }
+    }
+    let mut said = false;
+    v.retain_mut(|(group, message)| {
+        if *group != "Firebase Setup" { return true; }
+        if said { return false; }
+        said = true;
+        *message = "Project uses Payments require Firebase but Firebase config files are not uploaded.".into();
+        true
+    });
+    v
+}
+
+pub fn dart(s: &str) -> String { crate::export::codegen::state_literal(crate::core::model::VarType::String, s) }
+pub fn js(s: &str) -> String { serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into()) }
+
+pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
+    let mut v = vec![];
+    if enabled(p, Provider::Stripe) { v.push(("flutter_stripe", "11.5.0", "Stripe")); }
+    if enabled(p, Provider::Braintree) { v.push(("flutter_braintree", "git https://github.com/adlyyy4/flutter-braintree.git e7a543415b100be98b4ac19c964e6d29b69e5464", "Braintree")); }
+    if enabled(p, Provider::Razorpay) { v.push(("razorpay_flutter", "1.4.0", "Razorpay")); }
+    if enabled(p, Provider::RevenueCat) { v.push(("purchases_flutter", "10.2.3", "RevenueCat")); }
+    v
+}
+
+pub fn main_init(p: &Project) -> Option<(String, String)> {
+    if !enabled(p, Provider::Stripe) { return None; }
+    Some(("import 'backend/stripe/payment_manager.dart';\n".into(), "  await initializeStripe();\n".into()))
+}
+
+pub fn stripe_dart(p: &Project, with_payment: bool) -> String {
+    let prod = production(p, Provider::Stripe);
+    let country = stripe::COUNTRY.str(p).trim().to_uppercase();
+    let country = if country_valid(&country) { country } else { String::new() };
+    let apple = stripe::APPLE_MERCHANT_ID.get(p);
+    let apple = if apple_merchant_valid(&apple) { apple.trim().to_string() } else { String::new() };
+    let mut t = String::new();
+    t.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\n");
+    if with_payment { t.push_str("import 'package:flutter/material.dart';\n"); }
+    t.push_str("import 'package:flutter_stripe/flutter_stripe.dart';\n");
+    if with_payment { t.push_str("\nimport '../cloud_functions/cloud_functions.dart';\n"); }
+    t.push_str(&format!("\n/// Settings › Stripe › Production mode.\nconst bool _isProd = {prod};\n\n// Settings › Stripe: the publishable key of the mode chosen and the merchant.\nconst _kStripePublishableKey = {};\nconst _kMerchantDisplayName = {};\nconst _kMerchantCountryCode = {};\nconst _kAppleMerchantId = {};\n\n",
+        dart(&mode_value(p, Provider::Stripe, prod, Field::Publishable)), dart(stripe::MERCHANT.str(p).trim()), dart(&country), dart(&apple)));
+    t.push_str("String stripePublishableKey() => _kStripePublishableKey;\nString stripeMerchantDisplayName() => _kMerchantDisplayName;\nString stripeMerchantCountryCode() => _kMerchantCountryCode;\nbool get stripeLiveMode => _isProd;\n\n");
+    t.push_str("/// Called by main() before the app starts.\nFuture initializeStripe() async {\n  if (kIsWeb || _kStripePublishableKey.isEmpty) {\n    return;\n  }\n  Stripe.publishableKey = _kStripePublishableKey;\n  if (_kAppleMerchantId.isNotEmpty) {\n    Stripe.merchantIdentifier = _kAppleMerchantId;\n  }\n  await Stripe.instance.applySettings();\n}\n");
+    if with_payment {
+        t.push_str(r#"
+class StripePaymentResponse {
+  const StripePaymentResponse({this.paymentId, this.errorMessage});
+  final String? paymentId;
+  final String? errorMessage;
+}
+
+/// The project's initStripePayment Cloud Function (functions/stripe.js) makes the payment intent, the payment sheet
+/// collects the payment.
+Future<StripePaymentResponse> processStripePayment(
+  BuildContext context, {
+  required num amount,
+  required String currency,
+  required String customerEmail,
+  String customerName = '',
+  String description = '',
+  bool allowGooglePay = false,
+  bool allowApplePay = false,
+  ThemeMode themeStyle = ThemeMode.system,
+  Color? buttonColor,
+  Color? buttonTextColor,
+}) async {
+  if (kIsWeb) {
+    return const StripePaymentResponse(errorMessage: 'Stripe payments are not supported on the web in this app.');
+  }
+  try {
+    await initializeStripe();
+    final response = await makeCloudCall(
+      _isProd ? 'initStripePayment' : 'initStripeTestPayment',
+      {
+        'amount': amount.round(),
+        'currency': currency,
+        'email': customerEmail,
+        'name': customerName,
+        'description': description,
+      },
+    );
+    if (response['success'] != true) {
+      return StripePaymentResponse(errorMessage: (response['error'] ?? 'Unable to start the payment.').toString());
+    }
+    final wallets = _kMerchantCountryCode.isNotEmpty;
+    await Stripe.instance.initPaymentSheet(
+      paymentSheetParameters: SetupPaymentSheetParameters(
+        paymentIntentClientSecret: response['paymentIntent'] as String,
+        customerEphemeralKeySecret: response['ephemeralKey'] as String,
+        customerId: response['customer'] as String,
+        merchantDisplayName: _kMerchantDisplayName,
+        googlePay: allowGooglePay && wallets ? PaymentSheetGooglePay(merchantCountryCode: _kMerchantCountryCode, currencyCode: currency, testEnv: !_isProd) : null,
+        applePay: allowApplePay && wallets && _kAppleMerchantId.isNotEmpty ? const PaymentSheetApplePay(merchantCountryCode: _kMerchantCountryCode) : null,
+        style: themeStyle,
+      ),
+    );
+    await Stripe.instance.presentPaymentSheet();
+    return StripePaymentResponse(paymentId: response['paymentId'] as String?);
+  } on StripeException catch (e) {
+    return StripePaymentResponse(errorMessage: e.error.localizedMessage ?? e.error.message);
+  } catch (e) {
+    return StripePaymentResponse(errorMessage: '$e');
+  }
+}
+"#);
+    }
+    t
+}
+
+pub fn stripe_js(p: &Project, template: &str) -> String {
+    template.replace("const kStripeSecretKey = SECRET_KEY;\n\nconst secretKey = () => kStripeSecretKey;",
+        &format!("const kStripeTestSecretKey = {};\nconst kStripeProdSecretKey = {};\n\nconst secretKey = (isProd) => (isProd ? kStripeProdSecretKey : kStripeTestSecretKey);",
+            js(&mode_value(p, Provider::Stripe, false, Field::Secret)), js(&mode_value(p, Provider::Stripe, true, Field::Secret))))
+}
+
+pub fn braintree_dart(p: &Project, template: &str) -> String {
+    let prod = production(p, Provider::Braintree);
+    let valid = |field: Field| match mode_key(Provider::Braintree, prod, field) {
+        Some(key) => { let v = key.get(p); if field_error(&key, &v).is_none() { v.trim().to_string() } else { String::new() } }
+        None => String::new(),
+    };
+    template.replace("final _isProd = PROD;", &format!("const bool _isProd = {prod};"))
+        .replace("const _kTokenizationKey = TOKENIZATION_KEY;\n\nString braintreeClientToken() => _kTokenizationKey;",
+            &format!("const _kTokenizationKey = {};\nconst _kAppleMerchantId = {};\nconst _kGoogleMerchantId = {};\n\nString braintreeClientToken() => _kTokenizationKey;\nString braintreeAppleMerchantId() => _kAppleMerchantId;\nString braintreeGoogleMerchantId() => _kGoogleMerchantId;",
+                dart(&mode_value(p, Provider::Braintree, prod, Field::Tokenization)), dart(&valid(Field::AppleMerchantId)), dart(&valid(Field::GoogleMerchantId))))
+}
+
+pub fn braintree_js(p: &Project, template: &str) -> String {
+    let creds = |prod: bool| format!("{{ merchantId: {}, publicKey: {}, privateKey: {} }}",
+        js(&mode_value(p, Provider::Braintree, prod, Field::Merchant)), js(&mode_value(p, Provider::Braintree, prod, Field::PublicKey)), js(&mode_value(p, Provider::Braintree, prod, Field::PrivateKey)));
+    template.replace("const kMerchantId = MERCHANT_ID;\nconst kPublicKey = PUBLIC_KEY;\nconst kPrivateKey = PRIVATE_KEY;",
+            &format!("const kSandbox = {};\nconst kProduction = {};", creds(false), creds(true)))
+        .replace("    environment: IS_PROD ? braintree.Environment.Production : braintree.Environment.Sandbox,\n    merchantId: kMerchantId,\n    publicKey: kPublicKey,\n    privateKey: kPrivateKey,",
+            "    environment: isProd ? braintree.Environment.Production : braintree.Environment.Sandbox,\n    ...(isProd ? kProduction : kSandbox),")
+}
+
+pub fn razorpay_dart(p: &Project, template: &str) -> String {
+    template.replace("const _kRazorpayKeyId = KEY_ID;", &format!("const _kRazorpayKeyId = {};\nconst _kBusinessName = {};\nconst bool _isProd = {};\n\nbool get razorpayLiveMode => _isProd;",
+            dart(&active(p, Provider::Razorpay, Field::KeyId)), dart(razorpay::BUSINESS_NAME.str(p).trim()), production(p, Provider::Razorpay)))
+        .replace("    'key': _kRazorpayKeyId,\n", "    'key': _kRazorpayKeyId,\n    if (_kBusinessName.isNotEmpty) 'name': _kBusinessName,\n")
+}
+
+pub fn razorpay_js(p: &Project) -> String {
+    format!(r#"const functions = require("firebase-functions/v1");
+const crypto = require("crypto");
+
+// Credentials (Settings › Razorpay), the secret of each mode.
+const kTestKeySecret = {};
+const kProdKeySecret = {};
+
+/**
+ * Checks a Razorpay payment's signature with the key secret of the mode used.
+ */
+exports.verifyRazorpayPayment = functions.https.onCall(async (data, context) => {{
+  if (!context.auth) {{
+    return "Unauthenticated calls are not allowed.";
+  }}
+  const secret = data.isProd ? kProdKeySecret : kTestKeySecret;
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${{data.orderId}}|${{data.paymentId}}`)
+    .digest("hex");
+  return {{ valid: expected === data.signature }};
+}});
+"#, js(&mode_value(p, Provider::Razorpay, false, Field::Secret)), js(&mode_value(p, Provider::Razorpay, true, Field::Secret)))
+}
+
+pub fn revenuecat_init(p: &Project) -> String {
+    let key = |k: &Key| dart(k.str(p).trim());
+    let debug = revenuecat::DEBUG.on(p);
+    let on_launch = revenuecat::LOAD_ON_LAUNCH.on(p);
+    let mut t = String::new();
+    t.push_str("    try {\n");
+    t.push_str(&format!("      final apiKey = kIsWeb ? {} : (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS) ? {} : defaultTargetPlatform == TargetPlatform.android ? {} : '';\n",
+        key(&revenuecat::WEB_BILLING), key(&revenuecat::APPLE), key(&revenuecat::GOOGLE)));
+    t.push_str("      if (apiKey.isNotEmpty) {\n");
+    if debug { t.push_str("        await Purchases.setLogLevel(LogLevel.debug);\n"); }
+    t.push_str("        await Purchases.configure(PurchasesConfiguration(apiKey));\n        Purchases.addCustomerInfoUpdateListener(_customer);\n");
+    t.push_str(if on_launch { "        unawaited(refreshRevenue().catchError((Object error) => debugPrint('RevenueCat data unavailable: $error')));\n" } else { "        await refreshRevenue();\n" });
+    t.push_str("      }\n    } catch (error) { debugPrint('RevenueCat initialization failed: $error'); }\n");
+    t
+}
+
+pub fn revenuecat_paywall(p: &Project) -> Option<String> {
+    let link = revenuecat::WEB_PAYWALL.get(p);
+    paywall_valid(&link).then(|| paywall_url(&link))
+}
+
+pub fn migrate_stripe_keys(p: &mut Project) {
+    if stripe::CREDENTIALS_MIGRATED.on(p) {
+        return;
+    }
+    let production = !stripe::TEST_MODE.on(p);
+    for (old, test, live) in [(stripe::PUBLISHABLE, stripe::TEST_PUBLISHABLE, stripe::PRODUCTION_PUBLISHABLE), (stripe::SECRET, stripe::TEST_SECRET, stripe::PRODUCTION_SECRET)] {
+        let value = old.get(p);
+        let target = if production { live } else { test };
+        if !value.is_empty() && !target.is_set(p) {
+            target.set(p, value);
+        }
+    }
+    if stripe::PUBLISHABLE.is_set(p) || stripe::SECRET.is_set(p) {
+        stripe::CREDENTIALS_MIGRATED.set(p, true);
+    }
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+
+    #[test]
+    fn stripe_migration_preserves_both_modes_and_legacy_consumers() {
+        let mut p = Project::blank("Payments");
+        stripe::TEST_MODE.set(&mut p, false);
+        stripe::PUBLISHABLE.set(&mut p, "pk_live_fixture");
+        stripe::SECRET.set(&mut p, "sk_live_fixture");
+        stripe::TEST_PUBLISHABLE.set(&mut p, "pk_test_fixture");
+        migrate_stripe_keys(&mut p);
+        assert_eq!(stripe::PRODUCTION_PUBLISHABLE.get(&p), "pk_live_fixture");
+        assert_eq!(stripe::PRODUCTION_SECRET.get(&p), "sk_live_fixture");
+        assert_eq!(stripe::TEST_PUBLISHABLE.get(&p), "pk_test_fixture");
+        stripe::PUBLISHABLE.set(&mut p, "later_legacy_value");
+        migrate_stripe_keys(&mut p);
+        assert_eq!(stripe::PRODUCTION_PUBLISHABLE.get(&p), "pk_live_fixture");
+    }
+}

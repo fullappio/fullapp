@@ -5,9 +5,9 @@ edition = "2021"
 
 [dependencies]
 egui.workspace = true
-fullapp-module.workspace = true
+fullapp-module = { workspace = true, features = ["ui"] }
 fullapp-ui.workspace = true
-fullapp-platform.workspace = true
+fullapp-platform = { workspace = true, features = ["ui"] }
 fullapp-store.workspace = true
 fullapp-agent.workspace = true
 serde = { version = "1", features = ["derive"] }

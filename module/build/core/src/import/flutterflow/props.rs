@@ -1,0 +1,690 @@
+use super::{at, colour, flag, icon_value, num, padding_of, text_of, theme_style, words, Reader};
+use crate::core::model::*;
+use serde_json::{json, Value};
+
+fn input<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
+    let x = at(v, path)?;
+    match x {
+        Value::Object(o) => o.get("inputValue"),
+        Value::Null => None,
+        other => Some(other),
+    }
+}
+
+fn on(v: &Value, path: &str) -> Option<bool> {
+    input(v, path).and_then(|x| x.as_bool().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+}
+
+fn number(v: &Value, path: &str) -> Option<f32> {
+    let x = input(v, path)?;
+    let x = x.get("serializedValue").unwrap_or(x).clone();
+    num(&json!({ "x": x }), "x")
+}
+
+fn raw_colour(c: &Value) -> Option<ColorRef> {
+    colour(&json!({ "c": { "inputValue": c } }), "c")
+}
+
+fn put(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
+    p.spec.insert(key.into(), value.into());
+}
+
+fn put_number(p: &mut WidgetProps, key: &str, value: Option<f32>) {
+    if let Some(x) = value.filter(|x| x.is_finite()) { put(p, key, x.to_string()); }
+}
+
+fn put_colour(p: &mut WidgetProps, key: &str, value: Option<ColorRef>) {
+    if let Some(c) = value { put(p, key, crate::editor::property::widget_specs::encode_color(&c)); }
+}
+
+fn declared_value(ty: crate::widget::PropType, v: &Value, path: &str) -> Option<Value> {
+    use crate::widget::PropType;
+    if path.ends_with("iconDataValue.inputValue") {
+        return at(v, path).and_then(icon_value).map(Value::from);
+    }
+    match ty {
+        PropType::Color => colour(v, path).map(|c| crate::widget::color_value(&c)),
+        PropType::Number => number(v, path).filter(|x| x.is_finite()).map(|x| json!(x)),
+        PropType::Integer => number(v, path).filter(|x| x.is_finite()).map(|x| json!(x as i64)),
+        PropType::Bool => on(v, path).map(Value::from),
+        PropType::Text => input(v, path).and_then(Value::as_str).map(Value::from),
+        PropType::Choice(choices) => input(v, path).and_then(Value::as_str).and_then(|raw| choice_of(choices, raw)).map(Value::from),
+        PropType::Object => None,
+    }
+}
+
+pub fn choice_of(choices: &[&'static str], raw: &str) -> Option<&'static str> {
+    if let Some(c) = choices.iter().find(|c| **c == raw) { return Some(c); }
+    let plain = |s: &str| s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
+    let raw = plain(raw);
+    choices.iter().filter(|c| { let c = plain(c); !c.is_empty() && raw.ends_with(&c) }).max_by_key(|c| plain(c).len()).copied()
+}
+
+fn field(p: &mut WidgetProps, key: &str, value: impl Into<String>) {
+    crate::widget::field::set_value(p, key, value);
+}
+
+fn weight(v: &Value, path: &str) -> Option<u16> {
+    text_of(v, &format!("{path}.inputValue")).or_else(|| text_of(v, path)).and_then(|w| w.trim_start_matches('w').parse().ok())
+}
+
+fn shadows(list: Option<&Value>) -> Vec<([f32; 3], ColorRef)> {
+    list.and_then(Value::as_array).into_iter().flatten().map(|s| {
+        let n = |k: &str| number(s, k).unwrap_or(0.0);
+        ([n("dx"), n("dy"), n("blurRadius")], colour(s, "color").unwrap_or(ColorRef::None))
+    }).collect()
+}
+
+pub fn corners(p: &mut WidgetProps, r: Option<&Value>) {
+    let Some(r) = r.filter(|r| r.is_object()) else { return };
+    if text_of(r, "type").as_deref() == Some("FF_BORDER_RADIUS_ALL") { return; }
+    let c = ["topLeft", "topRight", "bottomLeft", "bottomRight"].map(|k| num(r, &format!("{k}Value.inputValue")));
+    if c.iter().all(Option::is_none) { return; }
+    let c = c.map(|x| x.filter(|x| x.is_finite()).unwrap_or(0.0));
+    if c.iter().all(|x| *x == c[0]) {
+        *p.radius_mut() = c[0];
+        p.spec.remove("radii");
+        return;
+    }
+    *p.radius_mut() = c.iter().copied().fold(0.0, f32::max);
+    p.spec.insert("radii".into(), format!("{},{},{},{}", c[0], c[1], c[2], c[3]));
+}
+
+fn text_look(style_colours: Option<&std::collections::HashMap<String, ColorRef>>, p: &mut WidgetProps, s: &Value, decorations: bool) {
+    if let Some(st) = text_of(s, "themeStyle") { *p.style_mut() = theme_style(&st); }
+    match colour(s, "colorValue") {
+        Some(c) => *p.color_mut() = c,
+        None => if let Some(c) = style_colours.and_then(|m| m.get(p.style())) { *p.color_mut() = c.clone(); },
+    }
+    if let Some(size) = number(s, "fontSizeValue").filter(|x| *x > 0.0) { *p.font_size_mut() = size; }
+    if let Some(w) = weight(s, "fontWeightValue") {
+        *p.bold_mut() = w == 600;
+        p.button_mut().font_weight = w;
+    }
+    if let Some(f) = text_of(s, "fontFamily").filter(|f| !f.is_empty()) { p.button_mut().font_family = f; }
+    if let Some(h) = number(s, "heightValue").filter(|h| *h > 0.0) { p.button_mut().line_height = h; }
+    if let Some(l) = number(s, "letterSpacingValue") { p.button_mut().letter_spacing = l; }
+    if let Some(a) = text_of(s, "textAlignValue.inputValue") {
+        *p.text_align_mut() = match a.as_str() { "ALIGN_CENTER" => TextAlignment::Center, "ALIGN_END" | "ALIGN_RIGHT" => TextAlignment::End, "ALIGN_JUSTIFY" => TextAlignment::Justify, _ => TextAlignment::Start };
+    }
+    if decorations {
+        if let Some(i) = on(s, "italicValue") { *p.italic_mut() = i; }
+        if let Some(u) = flag(s, "underline") { *p.underline_mut() = u; }
+        if let Some(t) = flag(s, "strikethrough") { p.button_mut().strikethrough = t; }
+        let list = shadows(s.get("shadows"));
+        if !list.is_empty() {
+            let b = p.button_mut();
+            b.text_shadows = list.iter().map(|(s, _)| *s).collect();
+            b.text_shadow_colors = list.into_iter().map(|(_, c)| c).collect();
+        }
+    }
+}
+
+fn custom_style(p: &mut WidgetProps, prefix: &str, s: Option<&Value>, default: &str) {
+    let Some(s) = s.filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else { return };
+    put(p, &format!("{prefix}.custom"), "true");
+    style_group(p, prefix, s, default);
+}
+
+fn style_group(p: &mut WidgetProps, prefix: &str, s: &Value, default: &str) {
+    let key = |k: &str| format!("{prefix}.{k}");
+    put(p, &key("style"), text_of(s, "themeStyle").map(|t| theme_style(&t)).unwrap_or_else(|| default.into()));
+    put_number(p, &key("size"), number(s, "fontSizeValue").filter(|x| *x > 0.0));
+    put_colour(p, &key("color"), colour(s, "colorValue"));
+    if let Some(f) = text_of(s, "fontFamily").filter(|f| !f.is_empty()) { put(p, &key("family"), f); }
+    if let Some(w) = weight(s, "fontWeightValue") { put(p, &key("weight"), w.to_string()); }
+    put_number(p, &key("line_height"), number(s, "heightValue").filter(|h| *h > 0.0));
+    put_number(p, &key("letter_spacing"), number(s, "letterSpacingValue").filter(|l| *l != 0.0));
+    if on(s, "italicValue") == Some(true) { put(p, &key("italic"), "true"); }
+    if flag(s, "underline") == Some(true) { put(p, &key("underline"), "true"); }
+    if flag(s, "strikethrough") == Some(true) { put(p, &key("strike"), "true"); }
+    let list: Vec<(f32, f32, f32, String)> = shadows(s.get("shadows")).into_iter().map(|([x, y, b], c)| (x, y, b, crate::editor::property::widget_specs::encode_color(&c))).collect();
+    if !list.is_empty() { put(p, &key("shadows"), serde_json::to_string(&list).unwrap_or_default()); }
+}
+
+fn says(t: Option<&Value>) -> bool {
+    t.is_some_and(|t| ["textValue", "translatableText", "inputValue", "variable", "legacyText"].iter()
+        .any(|k| t.get(*k).is_some_and(|x| !x.is_null() && !x.as_object().is_some_and(|o| o.is_empty()))))
+}
+
+fn dart_name(constant: &str) -> String {
+    crate::export::codegen::camel(&words(constant))
+}
+
+impl Reader<'_> {
+    pub fn apply_declared(&mut self, n: &mut Node, v: &Value) {
+        let Some(spec) = crate::widget::spec(n.kind) else { return };
+        for prop in spec.props {
+            let Some(path) = prop.ff else { continue };
+            if let Some(value) = declared_value(prop.ty, v, path) {
+                let _ = (prop.set)(&mut n.props, value);
+            }
+        }
+        for f in spec.advanced {
+            let Some(path) = f.ff else { continue };
+            let value = match f.ty {
+                VarType::Boolean => on(v, path).map(|b| b.to_string()),
+                VarType::Integer => number(v, path).filter(|x| x.is_finite()).map(|x| (x as i64).to_string()),
+                VarType::Double => number(v, path).filter(|x| x.is_finite()).map(crate::export::codegen::dart_f32),
+                _ => input(v, path).and_then(Value::as_str).map(str::to_string),
+            };
+            if let Some(value) = value { crate::widget::field::set_value(&mut n.props, f.key, value); }
+        }
+    }
+
+    pub fn apply_props(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
+        let _ = owner;
+        let kind = n.kind;
+        let group = |name: &str| v.get(name).cloned().unwrap_or(Value::Null);
+        match kind {
+            Kind::Text => {
+                let t = group("text");
+                let p = &mut n.props;
+                if let Some(m) = number(&t, "minFontSizeValue").filter(|m| *m > 0.0) { *p.min_font_size_mut() = Some(m); }
+                let list = shadows(t.get("shadows"));
+                if !list.is_empty() {
+                    let b = p.button_mut();
+                    b.text_shadows = list.iter().map(|(s, _)| *s).collect();
+                    b.text_shadow_colors = list.into_iter().map(|(_, c)| c).collect();
+                }
+                if let Some(g) = t.get("gradient").filter(|g| g.get("colors").and_then(Value::as_array).is_some_and(|c| c.len() >= 2)) {
+                    let colors: Vec<ColorRef> = g["colors"].as_array().into_iter().flatten().filter_map(raw_colour).collect();
+                    if colors.len() >= 2 {
+                        crate::core::model::set_text_gradient(p, true);
+                        let direction = match text_of(g, "direction").as_deref() {
+                            Some("DIRECTION_RTL") => GradientDirection::Rtl, Some("DIRECTION_TTB") => GradientDirection::Ttb,
+                            Some("DIRECTION_BTT") => GradientDirection::Btt, _ => GradientDirection::Ltr,
+                        };
+                        *p.text_gradient_mut() = Some(TextGradient {
+                            colors, direction, radial: text_of(g, "type").is_some_and(|t| t.contains("RADIAL")),
+                            radius: num(g, "radius").unwrap_or(crate::core::model::TextGradient::default().radius),
+                        });
+                    }
+                }
+                if let Some(a) = t.get("animation").filter(|a| a.is_object()) {
+                    let duration = number(a, "durationMs").unwrap_or(600.0);
+                    let curve = text_of(a, "curve").filter(|c| !c.is_empty() && c != "CURVE_UNDEFINED").map(|c| words(&c));
+                    *p.text_animation_mut() = Some(TextAnimation { duration_ms: duration, curve });
+                }
+            }
+            Kind::RichText => {
+                let s = at(v, "richText.textStyle").cloned().unwrap_or(Value::Null);
+                let p = &mut n.props;
+                text_look(None, p, &s, false);
+                if let Some(m) = number(&s, "maxLinesValue").filter(|m| *m > 0.0) { *p.max_lines_mut() = m as u32; }
+            }
+            Kind::Container => {
+                let c = group("container");
+                let p = &mut n.props;
+                if let Some(a) = flag(&c, "animated") { p.container_mut().implicit_animated = a; }
+                if p.container().implicit_animated {
+                    put_number(p, "anim_duration", number(&c, "animationDurationValue"));
+                    if let Some(curve) = text_of(&c, "animationCurve").filter(|c| !c.is_empty() && c != "CURVE_UNDEFINED") { put(p, "anim_curve", words(&curve)); }
+                }
+                if let Some(s) = flag(&c, "safeArea") { p.container_mut().safe_area = s; }
+                if let Some(e) = c.get("safeAreaEdges").filter(|e| e.is_object() && p.container().safe_area) {
+                    let edge = |k: &str| if flag(e, k).unwrap_or(false) { "1" } else { "0" };
+                    put(p, "safe_edges", format!("{},{},{},{}", edge("top"), edge("left"), edge("right"), edge("bottom")));
+                }
+                if let Some(clip) = flag(&c, "clipContent") { p.container_mut().clip = clip; }
+                if let Some(i) = at(&c, "boxDecoration.image").filter(|_| !p.container().background_image.is_empty()) {
+                    if text_of(i, "type").as_deref() == Some("FF_IMAGE_TYPE_ASSET") { put(p, "bg_type", "asset"); }
+                    if flag(i, "cached") == Some(true) { put(p, "bg_cached", "true"); }
+                    let (ax, ay) = (number(i, "imageAlignment.xValue"), number(i, "imageAlignment.yValue"));
+                    if ax.is_some() || ay.is_some() { crate::editor::property::widget_specs::set_spec_align(p, "bg_align", Some((ax.unwrap_or(0.0), ay.unwrap_or(0.0)))); }
+                }
+                if text_of(&c, "boxDecoration.boxShape").as_deref() != Some("FF_BOX_SHAPE_CIRCLE") { corners(p, at(&c, "boxDecoration.borderRadius")); }
+                if flag(&c, "boxDecoration.image.hasDarkModeAsset") == Some(true) && !p.container().background_image.is_empty() {
+                    if let Some(dark) = text_of(&c, "boxDecoration.image.darkModePath").map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
+                        put(p, "bg_dark", self.asset(&dark));
+                    }
+                }
+            }
+            Kind::Image | Kind::CircleImage => {
+                let i = group("image");
+                let p = &mut n.props;
+                if kind == Kind::Image { corners(p, i.get("borderRadius")); }
+                match text_of(&i, "type").as_deref() {
+                    Some("FF_IMAGE_TYPE_ASSET") => put(p, "image_type", "Asset"),
+                    Some("FF_IMAGE_TYPE_NETWORK") => put(p, "image_type", "Network"),
+                    Some("FF_IMAGE_TYPE_BYTES") => put(p, "image_type", "Uploaded file"),
+                    _ => {}
+                }
+                if let Some(file) = i.get("localFileVariable").filter(|f| f.get("source").is_some()) {
+                    p.spec.insert(crate::import::flutterflow::action::raw_bind_key("uploaded_file", VarType::UploadedFile), file.to_string());
+                }
+                match text_of(&i, "format").as_deref() {
+                    Some("FF_IMAGE_FORMAT_SVG") => put(p, "image_format", "SVG"),
+                    Some("FF_IMAGE_FORMAT_IMAGE") => put(p, "image_format", "Image"),
+                    _ => {}
+                }
+                if let Some(c) = flag(&i, "cached") { p.form_mut().cached = c; }
+                if let Some(ms) = number(&i, "cacheFadeDuration").filter(|ms| *ms != 500.0) { put_number(p, "cache_fade", Some(ms)); }
+                if let Some(e) = on(&i, "showErrorImageValue") { p.form_mut().error_image = e; }
+                let network = text_of(&i, "type").as_deref() == Some("FF_IMAGE_TYPE_NETWORK");
+                if network {
+                    if let Some(url) = text_of(&i, "pathValue.inputValue").map(|u| u.trim().to_string()).filter(|u| crate::render::media::is_remote(u) && u.as_str() != p.image_path().trim()) {
+                        put(p, "network_url", url);
+                    }
+                }
+                if flag(&i, "hasDarkModeAsset") == Some(true) {
+                    put(p, "dark_mode", "true");
+                    if let Some(dark) = text_of(&i, "darkModePath").map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
+                        let file = if network && crate::render::media::is_remote(&dark) { dark } else { self.asset(&dark) };
+                        put(p, "dark_path", file);
+                    }
+                }
+                if let Some(h) = i.get("hero") {
+                    if let Some(e) = flag(h, "enabled") { p.form_mut().hero = e; }
+                    if let Some(tag) = text_of(h, "tagValue.inputValue").filter(|t| !t.trim().is_empty()) { put(p, "hero_tag", tag); }
+                }
+                let (ax, ay) = (number(&i, "imageAlignment.xValue"), number(&i, "imageAlignment.yValue"));
+                if kind == Kind::Image && (ax.is_some() || ay.is_some()) {
+                    let a = (ax.unwrap_or(0.0), ay.unwrap_or(0.0));
+                    crate::widget::image::set_image_alignment(p, (a != (0.0, 0.0)).then_some(a));
+                }
+                if kind == Kind::Image {
+                    if let Some(b) = on(&i, "useBlurHashValue") { put(p, "blur_hash", b.to_string()); }
+                    match i.get("blurHashStringValue") {
+                        Some(h) if h.get("variable").is_some() => { p.spec.insert(crate::import::flutterflow::action::raw_bind_key("blur_hash_string", VarType::String), h.to_string()); }
+                        Some(h) => if let Some(s) = text_of(h, "inputValue").filter(|s| !s.is_empty()) { put(p, "blur_hash_string", s); },
+                        None => {}
+                    }
+                    put_number(p, "mem_w", number(&i, "cacheWidthValue").filter(|v| *v > 0.0));
+                    put_number(p, "mem_h", number(&i, "cacheHeightValue").filter(|v| *v > 0.0));
+                }
+            }
+            Kind::Button => {
+                let b = group("button");
+                let p = &mut n.props;
+                corners(p, b.get("borderRadius"));
+                if b.get("borderRadius").is_none() {
+                    if let Some(r) = num(&b, "borderRadiusDeprecated") { *p.radius_mut() = r; }
+                }
+                let x = p.button_mut();
+                if let Some(pos) = text_of(&b, "iconPosition") { x.icon_trailing = pos == "TRAILING"; }
+                if let Some(pad) = b.get("iconPadding").and_then(padding_of) { x.icon_padding = pad; }
+                if let Some(t) = b.get("text") {
+                    if let Some(s) = flag(t, "strikethrough") { x.strikethrough = s; }
+                    let list = shadows(t.get("shadows"));
+                    if !list.is_empty() {
+                        x.text_shadows = list.iter().map(|(s, _)| *s).collect();
+                        x.text_shadow_colors = list.into_iter().map(|(_, c)| c).collect();
+                    }
+                }
+                match at(&b, "disabled.disabledValue") {
+                    Some(d) if d.get("variable").is_some() => {
+                        x.disable_options = true;
+                        p.spec.insert(crate::import::flutterflow::action::raw_bind_key("disabled", VarType::Boolean), d.to_string());
+                    }
+                    Some(d) if d.get("inputValue").and_then(Value::as_bool) == Some(true) => x.disable_options = true,
+                    _ => {}
+                }
+            }
+            Kind::TextField => self.text_field(n, v),
+            Kind::Form => {
+                let f = group("form");
+                let rules = crate::editor::property::form_validation::read(&f, &self.widget_keys);
+                crate::editor::property::form_validation::set_rules(&mut n.props, &rules);
+                if let Some(m) = text_of(&f, "autovalidateMode") { put(&mut n.props, "auto_validate", (m != "DISABLED").to_string()); }
+            }
+            Kind::DropDown => {
+                let d = group("dropDown");
+                let p = &mut n.props;
+                if let Some(m) = d.get("margin").and_then(padding_of) { put(p, "margin", format!("{},{},{},{}", m[0], m[1], m[2], m[3])); }
+            }
+            Kind::PinCode => {
+                let c = group("pinCode");
+                let p = &mut n.props;
+                if let Some(ms) = number(&c, "blinkDurationValue") { put(p, "blink_ms", (ms.round() as i64).to_string()); }
+            }
+            Kind::Expandable => {
+                let e = group("expandable");
+                let p = &mut n.props;
+                if let Some(name) = e.get("collapsedIcon").and_then(icon_value) { put(p, "collapsed_icon", name); }
+                if let Some(name) = e.get("expandedIcon").and_then(icon_value) { put(p, "expanded_icon", name); }
+                if let Some(pad) = e.get("iconPadding").and_then(padding_of) { put(p, "icon_padding", format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
+                if let Some(a) = text_of(&e, "headerAlignment") { put(p, "header_align", match a.as_str() { "CENTER" => "Center", "BOTTOM" => "End", _ => "Start" }); }
+            }
+            Kind::MouseRegion => {
+                let m = group("mouseRegion");
+                let p = &mut n.props;
+                if let Some(c) = text_of(&m, "cursor") {
+                    put(p, "cursor", if c == "DEFER" { "Automatic".to_string() } else { words(&c) });
+                }
+            }
+            Kind::GridView => {
+                let g = group("gridView");
+                let fields = &mut n.props;
+                if on(&g, "isHorizontalValue") == Some(true) { field(fields, "scrollDirection", "horizontal"); }
+                if let Some(s) = on(&g, "shrinkWrapValue") { field(fields, "shrinkWrap", s.to_string()); }
+                if let Some(s) = on(&g, "primaryValue") { field(fields, "primary", s.to_string()); }
+            }
+            Kind::ProgressBar => {
+                let b = group("progressBar");
+                if !n.props.circular() { put_number(&mut n.props, "end_radius", number(&b, "barRadiusValue")); }
+            }
+            Kind::Column | Kind::Row | Kind::ListView => {
+                let name = match kind { Kind::Row => "row", Kind::Column => "column", _ => "listView" };
+                let c = group(name);
+                let p = &mut n.props;
+                if kind != Kind::ListView {
+                    if let Some(primary) = flag(&c, "primary") { p.scroll_mut().primary = primary; }
+                    if let Some(physics) = text_of(&c, "scrollPhysics") {
+                        p.scroll_mut().physics = match physics.as_str() {
+                            "FF_SCROLL_PHYSICS_BOUNCING" => ScrollPhysics::Bouncing, "FF_SCROLL_PHYSICS_CLAMPING" => ScrollPhysics::Clamping,
+                            "FF_SCROLL_PHYSICS_NEVER_SCROLLABLE" | "FF_SCROLL_PHYSICS_NEVER" => ScrollPhysics::Never,
+                            "FF_SCROLL_PHYSICS_ALWAYS_SCROLLABLE" | "FF_SCROLL_PHYSICS_ALWAYS" => ScrollPhysics::Always,
+                            _ => ScrollPhysics::Unset,
+                        };
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn text_field(&mut self, n: &mut Node, v: &Value) {
+        let t = v.get("textField").cloned().unwrap_or(Value::Null);
+        let d = t.get("inputDecoration").cloned().unwrap_or(Value::Null);
+        let p = &mut n.props;
+        if let Some(w) = t.get("width").filter(|w| w.as_object().is_some_and(|o| !o.is_empty())) {
+            super::dimensions(p, &json!({ "d": { "width": w } }), "d");
+        }
+        if let Some(s) = t.get("textStyle") { text_look(Some(&self.style_colours), p, s, true); }
+        match at(&t, "initialText.textValue") {
+            Some(tv) if tv.get("inputValue").is_some() => p.text_field_mut().initial_value = text_of(tv, "inputValue").unwrap_or_default(),
+            Some(tv) if tv.get("variable").is_some() && !p.bindings.contains_key("value") => {
+                p.spec.insert(crate::import::flutterflow::action::raw_bind_key("value", VarType::String), tv.to_string());
+            }
+            _ => {}
+        }
+        if !says(d.get("labelText")) && !p.bindings.contains_key("label") { p.label_mut().clear(); }
+        custom_style(p, "label", d.get("labelStyle"), "Label Medium");
+        custom_style(p, "hint", d.get("hintStyle"), "Label Medium");
+        custom_style(p, "error", d.get("errorTextStyle"), "Body Small");
+        if let Some(b) = text_of(&d, "inputBorderType") {
+            p.text_field_mut().border_type = match b.as_str() { "underline" => "Underline", "none" => "None", _ => "Outline" }.into();
+        }
+        *p.border_color_mut() = colour(&d, "borderColorValue").unwrap_or(ColorRef::None);
+        if let Some(c) = colour(&d, "fillColorValue") { *p.fill_mut() = c; }
+        if let Some(r) = super::radius(&d, "borderRadius") { *p.radius_mut() = r; }
+        corners(p, d.get("borderRadius"));
+        if let Some(pad) = d.get("contentPadding").and_then(padding_of) { p.text_field_mut().content_padding = pad; }
+        match at(&t, "leadingIconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) {
+            Some(icon) => *p.icon_mut() = icon,
+            None => p.icon_mut().clear(),
+        }
+        let autocomplete = flag(&t, "autocomplete") == Some(true);
+        if autocomplete {
+            if let Some(s) = t.get("optionTextStyle").filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) { style_group(p, "option", s, "Body Medium"); }
+            if let Some(s) = t.get("optionSubstringStyle").filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) { style_group(p, "substring", s, "Body Medium"); }
+            if let Some(o) = t.get("optionsValue").filter(|o| o.get("variable").is_some()) {
+                p.spec.insert(crate::import::flutterflow::action::raw_bind_key(crate::widget::text_field::OPTIONS_BINDING, VarType::String), o.to_string());
+            }
+        }
+        if p.obscure() { *p.password_toggle_mut() = true; }
+        let fields = &mut n.props;
+        if let Some(h) = text_of(&t, "autoFillHint").filter(|h| !h.is_empty() && h != "NONE") {
+            let name = match h.as_str() { "STREET_ADDRESS" => "streetAddressLine1".to_string(), other => dart_name(other) };
+            field(fields, "autofillHints", format!("AutofillHints.{name}"));
+        }
+        if let Some(c) = colour(&t, "cursorColorValue") { field(fields, "cursorColor", crate::editor::property::widget_specs::encode_color(&c)); }
+        if let Some(k) = text_of(&t, "keyboardType").or_else(|| text_of(&t, "keyboardTypeValue.inputValue")) {
+            let dart = match k.as_str() {
+                "DECIMAL" => "numberWithOptions(decimal: true)".to_string(),
+                "SIGNED_DECIMAL" => "numberWithOptions(signed: true, decimal: true)".into(),
+                "DATE_TIME" | "DATETIME" => "datetime".into(),
+                other => dart_name(other),
+            };
+            field(fields, "keyboardType", dart);
+        }
+        let pattern = |g: Option<&Value>, key: &str| g.and_then(|g| text_of(g, &format!("{key}.inputValue")).or_else(|| text_of(g, key))).filter(|s| !s.is_empty());
+        if let Some(m) = pattern(t.get("mask"), "maskValue") { field(fields, "mask", m); }
+        if let Some(f) = pattern(t.get("filter"), "patternValue") { field(fields, "filter", f); }
+        if let Some(c) = text_of(&t, "capitalization") { field(fields, "textCapitalization", c.to_lowercase()); }
+        if let Some(s) = text_of(&t, "submitType") {
+            field(fields, "textInputAction", if s == "SUBMIT_TYPE_NONE" { String::new() } else { s.to_lowercase() });
+        }
+        if let Some(m) = number(&t, "maxLengthValue").filter(|m| *m > 0.0) { field(fields, "maxLength", (m as i64).to_string()); }
+        if let Some(e) = text_of(&t, "maxLengthEnforcement") {
+            field(fields, "maxLengthEnforcement", if e == "ENFORCED" { "enforced" } else { "none" });
+        }
+        if let Some(ms) = number(&t, "debounceTimeValue").filter(|_| flag(&t, "setStateOnChanged") == Some(true)) {
+            field(fields, "updateDelay", crate::export::codegen::dart_f32(ms));
+        }
+        if autocomplete {
+            field(fields, "autocomplete", "true");
+            let options: Vec<String> = at(&t, "options.texts").and_then(Value::as_array).into_iter().flatten()
+                .filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "translatableText.textValue.inputValue"))).collect();
+            if !options.is_empty() { field(fields, "autocompleteOptions", serde_json::to_string(&options).unwrap_or_default()); }
+            if let Some(h) = number(&t, "optionsOverlayHeight.pixelsValue").filter(|h| h.is_finite() && *h > 0.0) { field(fields, "autocompleteHeight", crate::export::codegen::dart_f32(h)); }
+            if let Some(e) = number(&t, "optionElevationValue") { field(fields, "autocompleteElevation", crate::export::codegen::dart_f32(e)); }
+            if let Some(c) = colour(&t, "optionBackgroundColorValue") { field(fields, "autocompleteColor", crate::editor::property::widget_specs::encode_color(&c)); }
+            if let Some(c) = colour(&t, "optionHighlightColorValue") { field(fields, "autocompleteHighlightColor", crate::editor::property::widget_specs::encode_color(&c)); }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::model::*;
+    use std::collections::BTreeMap;
+
+    fn imported(ty: &str, props: &str) -> Node {
+        let mut files = BTreeMap::new();
+        files.insert("app-details.yaml".to_string(), "name: Sample\n".to_string());
+        files.insert("page/id-Scaffold_p1.yaml".to_string(), "name: Home\n".to_string());
+        files.insert("page/id-Scaffold_p1/page-widget-tree-outline.yaml".to_string(), format!("node:\n  key: Scaffold_p1\n  body:\n    key: {ty}_w1\n"));
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        files.insert(format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\n".to_string());
+        let props = props.split_whitespace().collect::<Vec<_>>().join(" ");
+        files.insert(format!("{dir}/id-{ty}_w1.yaml"), format!(r#"{{"key": "{ty}_w1", "type": "{ty}", "props": {props}}}"#));
+        let (project, _) = crate::import::flutterflow::project_from(&files).unwrap();
+        project.pages[0].root.clone()
+    }
+
+    #[test]
+    fn a_text_keeps_its_selection_size_decorations_and_gradient() {
+        let n = imported("Text", r#"{"text": {"textValue": {"inputValue": "Hi"}, "themeStyle": "BODY_MEDIUM", "selectable": true, "autoSize": true,
+            "minFontSizeValue": {"inputValue": 11}, "underline": true, "strikethrough": true, "fontWeightValue": {"inputValue": "w700"},
+            "shadows": [{"blurRadius": {"inputValue": {"serializedValue": "2"}}, "color": {"inputValue": {"color": {"themeColor": "SECONDARY_TEXT"}}},
+                "dx": {"inputValue": {"serializedValue": "1"}}, "dy": {"inputValue": {"serializedValue": "3"}}}],
+            "animation": {"curve": "EASE_IN_OUT", "durationMs": {"inputValue": {"serializedValue": "400"}}}}}"#);
+        let p = &n.props;
+        assert!(p.selectable() && p.auto_size() && p.underline() && p.button().strikethrough);
+        assert_eq!((p.min_font_size(), p.button().font_weight, p.bold()), (Some(11.0), 700, false));
+        assert_eq!((p.button().text_shadows.clone(), p.button().text_shadow_colors.clone()), (vec![[1.0, 3.0, 2.0]], vec![ColorRef::theme("Secondary Text")]));
+        assert_eq!(p.text_animation().clone(), Some(TextAnimation { duration_ms: 400.0, curve: Some("Ease In Out".into()) }));
+        let g = imported("Text", r#"{"text": {"textValue": {"inputValue": "Hi"}, "autoSize": true, "gradient": {"colors": [{"themeColor": "PRIMARY"}, {"value": "4278190080"}],
+            "direction": "DIRECTION_TTB", "radius": 1, "type": "TYPE_LINEAR"}}}"#);
+        let tg = g.props.text_gradient().clone().unwrap();
+        assert_eq!((tg.colors, tg.direction, g.props.auto_size()), (vec![ColorRef::theme("Primary"), ColorRef::Custom([0, 0, 0, 255])], GradientDirection::Ttb, false));
+    }
+
+    #[test]
+    fn a_container_keeps_its_animation_safe_area_clip_and_corners() {
+        let n = imported("Container", r#"{"container": {"animated": true, "animationDurationValue": {"inputValue": 300}, "animationCurve": "EASE_IN",
+            "safeArea": true, "safeAreaEdges": {"bottom": true, "left": true, "right": true, "top": false}, "clipContent": true,
+            "childAlignment": {"xValue": {"inputValue": 1}},
+            "boxDecoration": {"borderRadius": {"topLeftValue": {"inputValue": 24}, "topRightValue": {"inputValue": 24}}}}}"#);
+        let p = &n.props;
+        assert!(p.container().implicit_animated && p.container().safe_area && p.container().clip);
+        assert_eq!((p.spec.get("anim_duration").map(String::as_str), p.spec.get("anim_curve").map(String::as_str)), (Some("300"), Some("Ease In")));
+        assert_eq!(p.spec.get("safe_edges").map(String::as_str), Some("0,1,1,1"));
+        assert_eq!((p.spec.get("radii").map(String::as_str), p.radius()), (Some("24,24,0,0"), 24.0));
+        assert_eq!((p.align(), p.spec.get("child_align").map(String::as_str)), (Align9 { x: 1, y: 0 }, Some("set")));
+    }
+
+    #[test]
+    fn a_text_field_keeps_its_style_decoration_and_additional_properties() {
+        let n = imported("TextField", r#"{"textField": {"width": {"pixelsValue": {"inputValue": 200}},
+            "textStyle": {"themeStyle": "BODY_LARGE", "fontSizeValue": {"inputValue": 17}, "colorValue": {"inputValue": {"themeColor": "PRIMARY"}}},
+            "initialText": {"textValue": {"inputValue": "Ada"}},
+            "inputDecoration": {"inputBorderType": "underline", "hintText": {"textValue": {"inputValue": "Email"}},
+                "hintStyle": {"themeStyle": "LABEL_MEDIUM", "fontSizeValue": {"inputValue": 15}, "colorValue": {"inputValue": {"themeColor": "SECONDARY_TEXT"}}},
+                "errorTextStyle": {"themeStyle": "BODY_SMALL", "colorValue": {"inputValue": {"themeColor": "ERROR"}}},
+                "filledValue": {"inputValue": false}, "borderWidthValue": {"inputValue": 1}, "borderColorValue": {"inputValue": {"themeColor": "ALTERNATE"}},
+                "focusBorderColorValue": {"inputValue": {"themeColor": "PRIMARY"}}, "errorBorderColorValue": {"inputValue": {"themeColor": "ERROR"}},
+                "borderRadius": {"allValue": {"inputValue": 12}, "type": "FF_BORDER_RADIUS_ALL"},
+                "contentPadding": {"leftValue": {"inputValue": 16}, "topValue": {"inputValue": 15}, "rightValue": {"inputValue": 16}, "bottomValue": {"inputValue": 15}},
+                "denseValue": {"inputValue": true}},
+            "autofocusValue": {"inputValue": true}, "cursorColorValue": {"inputValue": {"themeColor": "PRIMARY_TEXT"}}, "submitType": "NEXT",
+            "keyboardType": "EMAIL_ADDRESS", "capitalization": "SENTENCES", "maxLengthValue": {"inputValue": 10}, "maxLengthEnforcement": "ENFORCED",
+            "hideMaxLengthCounter": true, "maxLinesValue": {"inputValue": 3}, "minLinesValue": {"inputValue": 2}, "showClearButton": true,
+            "autoFillHint": "EMAIL", "passwordField": false}}"#);
+        let p = &n.props;
+        assert_eq!((p.width_mode, p.width), (SizeMode::Fixed, 200.0));
+        assert_eq!((p.style().as_str(), p.font_size(), p.color()), ("Body Large", 17.0, &ColorRef::theme("Primary")));
+        assert_eq!((p.text_field().initial_value.as_str(), p.label().as_str(), p.hint().as_str()), ("Ada", "", "Email"));
+        assert_eq!((p.spec.get("hint.custom").map(String::as_str), p.spec.get("hint.size").map(String::as_str), p.spec.get("hint.color").map(String::as_str)), (Some("true"), Some("15"), Some("Secondary Text")));
+        assert_eq!(p.spec.get("error.style").map(String::as_str), Some("Body Small"));
+        assert!(!p.spec.contains_key("label.custom"));
+        let tf = p.text_field();
+        assert_eq!((tf.border_type.as_str(), tf.not_filled, tf.dense, tf.content_padding), ("Underline", true, true, [16.0, 15.0, 16.0, 15.0]));
+        assert_eq!((&tf.focus_border_color, &tf.error_border_color, p.border_color(), p.border_width(), p.radius()), (&ColorRef::theme("Primary"), &ColorRef::theme("Error"), &ColorRef::theme("Alternate"), 1.0, 12.0));
+        let f = |k: &str| crate::widget::field::of(&n).get(k).map(|i| i.value.clone()).unwrap_or_default();
+        assert_eq!([f("autofocus"), f("cursorColor"), f("textInputAction"), f("keyboardType"), f("textCapitalization"), f("maxLength"), f("maxLengthEnforcement"), f("hideCounter"), f("maxLines"), f("minLines"), f("showClearIcon"), f("autofillHints")],
+            ["true", "Primary Text", "next", "emailAddress", "sentences", "10", "enforced", "true", "3", "2", "true", "AutofillHints.email"].map(String::from));
+        assert!(p.icon().is_empty());
+    }
+
+    #[test]
+    fn a_button_keeps_its_corners_states_and_icon_position() {
+        let n = imported("Button", r#"{"button": {"text": {"textValue": {"inputValue": "Go"}}, "borderRadius": {"topLeftValue": {"inputValue": 8}, "bottomRightValue": {"inputValue": 8}},
+            "disabledColorValue": {"inputValue": {"themeColor": "ALTERNATE"}}, "showLoadingIndicatorValue": {"inputValue": false}, "iconPosition": "TRAILING",
+            "hasHoverStyle": true, "hoverColorValue": {"inputValue": {"themeColor": "PRIMARY_BACKGROUND"}}}}"#);
+        let b = n.props.button();
+        assert_eq!((n.props.spec.get("radii").map(String::as_str), &b.disabled_color, b.show_loading, b.icon_trailing, b.hover_style), (Some("8,0,0,8"), &ColorRef::theme("Alternate"), false, true, true));
+    }
+
+    fn project_of(outline: &str, widgets: &[(&str, &str)], scaffold: &str) -> crate::core::model::Project {
+        let mut files = BTreeMap::new();
+        files.insert("app-details.yaml".to_string(), "name: Sample\n".to_string());
+        files.insert("page/id-Scaffold_p1.yaml".to_string(), "name: Home\n".to_string());
+        files.insert("page/id-Scaffold_p1/page-widget-tree-outline.yaml".to_string(), format!(r#"{{"node": {{"key": "Scaffold_p1", {outline}}}}}"#));
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        files.insert(format!("{dir}/id-Scaffold_p1.yaml"), format!(r#"{{"key": "Scaffold_p1", "type": "Scaffold", "props": {scaffold}}}"#));
+        for (key, props) in widgets {
+            let ty = key.split('_').next().unwrap();
+            files.insert(format!("{dir}/id-{key}.yaml"), format!(r#"{{"key": "{key}", "type": "{ty}", "props": {props}}}"#));
+        }
+        crate::import::flutterflow::project_from(&files).unwrap().0
+    }
+
+    fn kept(project: &crate::core::model::Project, id: u64) -> (Node, Node) {
+        let back = crate::core::model::project_from_json(&crate::core::model::project_to_json(project)).unwrap();
+        let archive = crate::export::project_yaml::files(&back);
+        let read = crate::import::project_yaml_read::read(&archive.into_iter().collect()).unwrap();
+        (crate::studio::find_node(&back, id).unwrap().clone(), crate::studio::find_node(&read, id).unwrap().clone())
+    }
+
+    #[test]
+    fn a_text_field_keeps_its_suffix_icon_corners_styles_and_autocomplete() {
+        let p = project_of(r#""body": {"key": "TextField_w1"}"#, &[("TextField_w1", r#"{"textField": {
+            "leadingIconValue": {"inputValue": {"iconDataValue": {"inputValue": {"name": "search", "family": "MaterialIcons"}}, "sizeValue": {"inputValue": 20}, "colorValue": {"inputValue": {"themeColor": "PRIMARY"}}}},
+            "trailingIconValue": {"inputValue": {"iconDataValue": {"inputValue": {"name": "mic_none", "family": "MaterialIcons"}}, "sizeValue": {"inputValue": 22}, "colorValue": {"inputValue": {"value": "4285887861"}}}},
+            "inputDecoration": {"borderRadius": {"topLeftValue": {"inputValue": 12}, "bottomRightValue": {"inputValue": 12}},
+                "hintStyle": {"themeStyle": "BODY_SMALL", "fontWeightValue": {"inputValue": "w600"}, "heightValue": {"inputValue": 1.4}, "fontFamily": "Inter", "letterSpacingValue": {"inputValue": 0.5}}},
+            "autocomplete": true, "options": {"texts": [{"textValue": {"inputValue": "Paris"}}, {"textValue": {"inputValue": "Lyon"}}]},
+            "optionsOverlayHeight": {"pixelsValue": {"inputValue": 180}}, "optionElevationValue": {"inputValue": 6},
+            "optionBackgroundColorValue": {"inputValue": {"themeColor": "PRIMARY_BACKGROUND"}}, "optionHighlightColorValue": {"inputValue": {"themeColor": "ALTERNATE"}},
+            "optionTextStyle": {"themeStyle": "BODY_LARGE"}, "optionSubstringStyle": {"themeStyle": "BODY_LARGE", "fontWeightValue": {"inputValue": "w700"}}}}"#)], "{}");
+        let id = p.pages[0].root.id;
+        let n = &p.pages[0].root;
+        let s = |k: &str| n.props.spec.get(k).cloned().unwrap_or_default();
+        assert_eq!([s("trailing_icon"), s("trailing_size"), s("trailing_color"), s("prefix_size"), s("prefix_color"), s("radii")],
+            ["mic_none", "22", "#757575ff", "20", "Primary", "12,0,0,12"].map(String::from));
+        assert_eq!([s("hint.weight"), s("hint.line_height"), s("hint.family"), s("hint.letter_spacing"), s("option.style"), s("substring.weight")],
+            ["600", "1.4", "Inter", "0.5", "Body Large", "700"].map(String::from));
+        let f = |k: &str| crate::widget::field::of(&n).get(k).map(|i| i.value.clone()).unwrap_or_default();
+        assert_eq!([f("autocomplete"), f("autocompleteOptions"), f("autocompleteHeight"), f("autocompleteElevation"), f("autocompleteColor"), f("autocompleteHighlightColor")],
+            ["true", r#"["Paris","Lyon"]"#, "180.0", "6.0", "Primary Background", "Alternate"].map(String::from));
+        let (saved, read) = kept(&p, id);
+        assert_eq!((&saved.props.spec, &saved.props.bindings), (&n.props.spec, &n.props.bindings));
+        assert_eq!(read.props.spec, n.props.spec);
+        let code = crate::export::codegen::page_file(&p, &p.pages[0]).text;
+        for part in ["prefixIcon: Icon(Icons.search, color: context.appColors.primary, size: 20.0)", "suffixIcon: Icon(Icons.mic_none, color: Color(0xFF757575), size: 22.0)",
+            "borderRadius: BorderRadius.only(topLeft: Radius.circular(12.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(12.0))",
+            "RawAutocomplete<String>(", "<String>['Paris', 'Lyon'].where((option) =>", "maxHeight: 180.0", "elevation: 6.0", "controller: controller,", "AutocompleteHighlightedOption.of(context)"] {
+            assert!(code.contains(part), "{part} in\n{code}");
+        }
+        assert!(!code.contains("initialValue:"), "a controller, no initial value: {code}");
+    }
+
+    #[test]
+    fn a_form_keeps_its_fields_rules() {
+        let p = project_of(r#""body": {"key": "Form_f1", "children": [{"key": "Column_c1", "children": [{"key": "TextField_t1"}, {"key": "PinCode_p1"}, {"key": "DropDown_d1"}]}]}"#, &[
+            ("Form_f1", r#"{"form": {"autovalidateMode": "ALWAYS", "validations": [
+                {"isRequired": true, "nodeKeyRef": {"key": "TextField_t1"}, "text": {"isRequiredFailMsg": {"textValue": {"inputValue": "Email please"}}, "emailRegex": true, "invalidTextFailMsg": {"textValue": {"inputValue": "Not an email"}}}},
+                {"isRequired": true, "nodeKeyRef": {"key": "PinCode_p1"}, "pinCode": {"isRequiredFailMsg": {"textValue": {"inputValue": "Enter the code"}}}},
+                {"isRequired": true, "nodeKeyRef": {"key": "DropDown_d1"}, "dropDown": {}}]}}"#),
+            ("Column_c1", "{}"), ("TextField_t1", "{}"), ("PinCode_p1", "{}"), ("DropDown_d1", r#"{"dropDown": {"options": [{"textValue": {"inputValue": "A"}}]}}"#)], "{}");
+        let form = &p.pages[0].root;
+        assert_eq!(form.kind, Kind::Form);
+        let rules = crate::editor::property::form_validation::rules(&form.props);
+        assert_eq!((rules.len(), rules[0].rule.as_str(), rules[1].required_message.as_str(), form.props.spec.get("auto_validate").map(String::as_str)), (3, "Email", "Enter the code", Some("true")));
+        let (saved, read) = kept(&p, form.id);
+        assert_eq!((crate::editor::property::form_validation::rules(&saved.props), crate::editor::property::form_validation::rules(&read.props)), (rules.clone(), rules.clone()));
+        let code = crate::export::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("validator: (val) { if (val == null || val.isEmpty) { return 'Email please'; } if (!RegExp("), "{code}");
+        assert!(code.contains("return 'Not an email'; } return null; }"), "{code}");
+        assert!(code.contains("validator: (val) { if (val == null || val.isEmpty) { return 'Enter the code'; } return null; }"), "the PinCode's: {code}");
+    }
+
+    #[test]
+    fn dark_pictures_header_alignment_and_image_settings_are_read() {
+        let p = project_of(r#""body": {"key": "Column_c1", "children": [{"key": "Image_i1"}, {"key": "Container_b1"}, {"key": "Expandable_e1"}]}"#, &[
+            ("Column_c1", "{}"),
+            ("Image_i1", r#"{"image": {"type": "FF_IMAGE_TYPE_ASSET", "pathValue": {"inputValue": "light.png"}, "hasDarkModeAsset": true, "darkModePath": "dark.png",
+                "hero": {"enabled": true, "tagValue": {"inputValue": "photo"}}, "imageAlignment": {"xValue": {"inputValue": -1}}, "useBlurHashValue": {"inputValue": true},
+                "blurHashStringValue": {"inputValue": "LER3cxof~qt7"}, "cacheWidthValue": {"inputValue": 200}}}"#),
+            ("Container_b1", r#"{"container": {"boxDecoration": {"image": {"type": "FF_IMAGE_TYPE_ASSET", "pathValue": {"inputValue": "bg.png"}, "hasDarkModeAsset": true, "darkModePath": "bg-dark.png",
+                "cached": true, "imageAlignment": {"yValue": {"inputValue": 1}}}}}}"#),
+            ("Expandable_e1", r#"{"expandable": {"headerAlignment": "CENTER"}}"#)], "{}");
+        let kids = &p.pages[0].root.children;
+        let s = |n: &Node, k: &str| n.props.spec.get(k).cloned().unwrap_or_default();
+        let (image, container, expandable) = (&kids[0], &kids[1], &kids[2]);
+        assert_eq!([s(image, "dark_mode"), s(image, "dark_path"), s(image, "hero_tag"), s(image, "image_align"), s(image, "blur_hash"), s(image, "blur_hash_string"), s(image, "mem_w")],
+            ["true", "dark.png", "photo", "-1,0", "true", "LER3cxof~qt7", "200"].map(String::from));
+        assert!(image.props.form().hero);
+        assert_eq!([s(container, "bg_dark"), s(container, "bg_cached"), s(container, "bg_type"), s(container, "bg_align")],
+            ["bg-dark.png", "true", "asset", "0,1"].map(String::from));
+        assert_eq!(s(expandable, "header_align"), "Center");
+        for n in [image, container] {
+            let (saved, read) = kept(&p, n.id);
+            assert_eq!((&saved.props.spec, &read.props.spec), (&n.props.spec, &n.props.spec));
+        }
+        let code = crate::export::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Image.asset(Theme.of(context).brightness == Brightness.dark ? 'assets/images/dark") && code.contains(" : 'assets/images/light"), "{code}");
+        assert!(code.contains("Image.asset(Theme.of(context).brightness == Brightness.dark ? 'assets/images/bg-dark.png' : 'assets/images/bg.png').image"), "{code}");
+        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center"), "{code}");
+    }
+
+    #[test]
+    fn an_app_bar_keeps_its_behaviour_and_flexible_title() {
+        let p = project_of(r#""appBar": {"key": "AppBar_a1"}, "body": {"key": "Column_c1"}"#, &[
+            ("AppBar_a1", r#"{"appBar": {"isSliver": true, "pinnedValue": {"inputValue": true}, "floating": true, "snapValue": {"inputValue": true},
+                "expandedHeight": {"pixelsValue": {"inputValue": 220}}, "titleInFlexibleSpaceBar": true, "titlePadding": {"leftValue": {"inputValue": 24}, "bottomValue": {"inputValue": 12}}}}"#),
+            ("Column_c1", "{}")], r#"{"scaffold": {"navBarItem": {"show": true, "navIcon": {"iconDataValue": {"inputValue": {"name": "home"}}, "colorValue": {"inputValue": {"value": "4288585374"}}},
+                "navActiveIcon": {"colorValue": {"inputValue": {"themeColor": "PRIMARY"}}}}}}"#);
+        let page = &p.pages[0];
+        let o = &page.app_bar.as_ref().unwrap().options;
+        assert!(o.collapsible && o.pinned && o.floating && o.snap && o.flexible_space);
+        assert_eq!((o.expanded_height, o.title_padding), (Some(220.0), Some([24.0, 0.0, 0.0, 12.0])));
+        assert_eq!((page.nav_style.icon_color.clone(), page.nav_style.active_icon_color.clone()), (Some(ColorRef::Custom([158, 158, 158, 255])), Some(ColorRef::theme("Primary"))));
+        let back = crate::core::model::project_from_json(&crate::core::model::project_to_json(&p)).unwrap();
+        assert_eq!((&back.pages[0].app_bar, &back.pages[0].nav_style), (&page.app_bar, &page.nav_style));
+        let code = crate::export::codegen::page_file(&p, page).text;
+        assert!(code.contains("pinned: true,") && code.contains("floating: true,") && code.contains("snap: true,") && code.contains("flexibleSpace: FlexibleSpaceBar("), "{code}");
+    }
+
+    #[test]
+    fn a_pin_code_writes_the_rows_its_canvas_and_code_read() {
+        let n = imported("PinCode", r#"{"pinCode": {"keyboardType": "NUMBER", "shape": "SHAPE_CIRCLE", "mainAxisAlignment": "main_axis_space_evenly",
+            "fieldHeightValue": {"inputValue": 50}, "activeColorValue": {"inputValue": {"themeColor": "PRIMARY_TEXT"}}, "showCursor": true, "autoFocus": false}}"#);
+        let s = |k: &str| n.props.spec.get(k).cloned().unwrap_or_default();
+        assert_eq!([s("keyboard"), s("shape"), s("align"), s("field_h"), s("active"), s("cursor"), s("autofocus")],
+            ["Number", "Circle", "Space Evenly", "50", "Primary Text", "true", "false"].map(String::from));
+    }
+}

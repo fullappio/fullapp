@@ -1,7 +1,6 @@
+pub use fullapp_build_core::editor::property::opacity::*;
 use crate::{core::{bindings::{Choice, Input}, model::Project}, render::Runtime};
 use egui::{Context, Id, Ui, Vec2};
-
-pub use crate::core::model::opacity::*;
 
 pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
     if opacity.value.variable.is_some() {
@@ -75,38 +74,9 @@ fn slider(ui: &mut egui::Ui, value: &mut f64) -> egui::Response {
     response
 }
 
-pub fn dart_open(opacity: &Opacity, project: &Project) -> Option<String> {
-    if !opacity.is_set() { return None; }
-    let value = dart_number(&opacity.value, project, 1.0);
-    Some(if let Some(animation) = &opacity.animation {
-        let duration = dart_number(&animation.duration, project, DEFAULT_DURATION_MS);
-        let curve = match animation.curve.as_str() {
-            "Ease In" => "easeIn", "Ease Out" => "easeOut", "Bounce" => "bounceOut",
-            "Elastic" => "elasticOut", "Linear" => "linear", "Ease In Out Quint" => "easeInOutQuint", _ => "easeInOut",
-        };
-        format!("AnimatedOpacity(opacity: {value}, duration: Duration(microseconds: (({duration}) * 1000).round()), curve: Curves.{curve}, child:")
-    } else {
-        format!("Opacity(opacity: {value}, child:")
-    })
-}
-
-fn dart_number(input: &Input, project: &Project, fallback: f64) -> String {
-    input.variable.as_ref().map(|v| format!("({}).toDouble()", crate::editor::data::variable_sources::dart(v, project)))
-        .unwrap_or_else(|| format!("{:?}", input.value.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(fallback)))
-}
-
 fn number(input: &Input, project: &Project, rt: &Runtime, viewport: Vec2, dark: bool, fallback: f64) -> f64 {
     input.variable.as_ref().and_then(|v| crate::editor::data::variable_sources::evaluate(v, Some(project), rt, viewport, dark))
         .unwrap_or_else(|| input.value.clone()).parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(fallback)
-}
-
-#[derive(Clone, Copy)]
-struct Motion { from: f32, target: f32, start: f64 }
-impl Motion {
-    fn sample(self, time: f64, seconds: f64, curve: &str) -> f32 {
-        let progress = if seconds > 0.0 { ((time - self.start) / seconds).clamp(0.0, 1.0) as f32 } else { 1.0 };
-        self.from + (self.target - self.from) * crate::editor::property::inspector::curve(curve, progress)
-    }
 }
 
 pub fn native(opacity: &Opacity, ctx: &Context, id: Id, project: &Project, rt: &Runtime, viewport: Vec2, dark: bool, preview: bool, time: f64) -> f32 {

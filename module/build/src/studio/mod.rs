@@ -1,4 +1,6 @@
+pub use fullapp_build_core::studio::*;
 use crate::core::model::*;
+use crate::core::diagnostics::DocDiagnostics;
 use crate::editor::preview::PreviewKind;
 use crate::editor::canvas::screen::DEVICES;
 use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
@@ -36,7 +38,6 @@ pub const LUCIDE_MESSAGE_SQUARE: char = '\u{e117}';
 pub const LUCIDE_CODE: char = '\u{e093}';
 pub const LUCIDE_EXTERNAL_LINK: char = '\u{e0b9}';
 pub const LUCIDE_EYE: char = '\u{e0ba}';
-pub const LUCIDE_ZAP: char = '\u{e1b4}';
 pub const LUCIDE_CHEVRON_DOWN: char = '\u{e06d}';
 pub const LUCIDE_CHEVRONS_UP_DOWN: char = '\u{e211}';
 pub const LUCIDE_SLIDERS_HORIZONTAL: char = '\u{e29a}';
@@ -93,12 +94,6 @@ pub enum RightTab {
     LocalState,
     Documentation,
     Code,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Editing {
-    Page(u64),
-    Component(u64),
 }
 
 #[derive(Clone, Debug)]
@@ -244,10 +239,6 @@ pub fn format_relative_timestamp(elapsed_secs: u64) -> String {
 pub fn project_meta_line(updated: u64) -> String {
     let updated = if updated == 0 { now_secs() } else { updated };
     format!("Edited {} by you", format_relative_timestamp(now_secs().saturating_sub(updated)))
-}
-
-pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
-    p.pages.iter().find_map(|pg| pg.find_any(id)).or_else(|| p.components.iter().find_map(|c| c.root.find(id)))
 }
 
 pub fn prepare_opened(p: &mut Project) {
@@ -1803,27 +1794,6 @@ impl FlowApp {
         }
         ctx.request_repaint();
     }
-}
-
-pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("{{") {
-        out.push_str(&rest[..i]);
-        if let Some(j) = rest[i..].find("}}") {
-            let key = rest[i + 2..i + j].trim();
-            match crate::action::code_expr::of_key(key) {
-                Some(source) => out.push_str(&crate::action::code_expr::parse(source).ok().and_then(|e| crate::action::code_expr::eval(&e, vars)).unwrap_or_default()),
-                None => out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or("")),
-            }
-            rest = &rest[i + j + 2..];
-        } else {
-            out.push_str(&rest[i..]);
-            rest = "";
-        }
-    }
-    out.push_str(rest);
-    out
 }
 
 pub fn save_project(path: &std::path::Path, p: &Project) -> std::io::Result<()> {

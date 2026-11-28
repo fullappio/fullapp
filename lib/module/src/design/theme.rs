@@ -1,4 +1,4 @@
-use egui::Color32;
+use ecolor::Color32;
 use serde::{Deserialize, Serialize};
 
 pub const COLOR_TOKENS: &[&str] = &[
