@@ -1,4 +1,6 @@
+use fullapp_i18n::t;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2};
+use fullapp_theme::{color, Role};
 use fullapp_ui as kit;
 use fullapp_ui::chrome;
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -34,37 +36,8 @@ pub(super) mod glyph {
     pub(in crate::app) const ZOOM_IN: char = '\u{e1b6}';
 }
 
-const FIELD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1D);
 const VALUE_WIDTH: f32 = 64.;
 const RESET_WIDTH: f32 = 18.;
-
-#[derive(Clone, Copy)]
-pub(super) struct Palette {
-    pub(super) canvas: Color32,
-    pub(super) panel: Color32,
-    pub(super) field: Color32,
-    pub(super) border: Color32,
-    pub(super) text: Color32,
-    pub(super) muted: Color32,
-    pub(super) accent: Color32,
-}
-impl Palette {
-    pub(super) fn get(ui: &Ui) -> Self {
-        Self::for_dark(ui.visuals().dark_mode)
-    }
-    pub(super) fn for_dark(dark: bool) -> Self {
-        let color = |value| chrome::color(value, !dark);
-        Self {
-            canvas: color(chrome::BG),
-            panel: color(chrome::PANEL),
-            field: color(chrome::PANEL2),
-            border: color(chrome::BORDER),
-            text: color(chrome::TEXT),
-            muted: color(chrome::MUTED),
-            accent: chrome::ACCENT,
-        }
-    }
-}
 
 pub(in crate::app) fn sans(size: f32) -> FontId {
     kit::body(size)
@@ -84,11 +57,11 @@ pub(super) fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
 
 pub(super) fn apply(ui: &mut Ui, light: bool) {
     let mut style = kit::style(light);
-    let tone = |dark| chrome::color(dark, light);
+    let theme = fullapp_theme::of(!light);
     let v = &mut style.visuals;
-    v.panel_fill = tone(chrome::PANEL);
-    v.extreme_bg_color = tone(FIELD_FILL);
-    v.widgets.inactive.bg_stroke = Stroke::new(1., tone(kit::FIELD_EDGE));
+    v.panel_fill = theme.get(Role::SurfacePanel);
+    v.extreme_bg_color = theme.get(Role::FieldFill);
+    v.widgets.inactive.bg_stroke = Stroke::new(1., theme.get(Role::FieldEdge));
     for w in [
         &mut v.widgets.inactive,
         &mut v.widgets.hovered,
@@ -111,14 +84,14 @@ pub(super) fn glyph_button(ui: &mut Ui, glyph: char, size: f32, tip: &str, on: b
     let enabled = ui.is_enabled();
     if on || (response.hovered() && enabled) {
         ui.painter()
-            .rect_filled(rect, chrome::CONTROL_RADIUS, kit::tone(ui, chrome::PANEL2));
+            .rect_filled(rect, chrome::CONTROL_RADIUS, color(ui, Role::SurfaceRaised));
     }
-    let colour = kit::tone(
+    let colour = color(
         ui,
         if on || (response.hovered() && enabled) {
-            chrome::TEXT
+            Role::Text
         } else {
-            chrome::MUTED
+            Role::TextMuted
         },
     );
     ui.painter().text(
@@ -140,6 +113,10 @@ pub(super) fn glyph_button(ui: &mut Ui, glyph: char, size: f32, tip: &str, on: b
 
 pub(super) fn label(ui: &mut Ui, label: &str) {
     kit::field_label(ui, label);
+}
+
+pub(super) fn group<R>(ui: &mut Ui, title: &str, open: bool, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    kit::section(ui, title, open, add)
 }
 
 pub(super) fn section_end(ui: &mut Ui) {
@@ -175,7 +152,7 @@ pub(super) fn toggle(
     }
     ui.add_space(6.);
     let key = ui.make_persistent_id(("fullapp-screens-switch-section", id));
-    let default_open = label == "Headline" || id == "device-shadow";
+    let default_open = id == "headline" || id == "device-shadow";
     let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(default_open);
     let (head, rect, _) = kit::section_head(ui, label, open);
     let switch = Rect::from_center_size(
@@ -256,25 +233,25 @@ pub(super) fn slider_step(
         );
         let reset_response = ui
             .interact(reset_rect, response.id.with("reset"), Sense::click())
-            .on_hover_text("Reset to default");
+            .on_hover_text(&t!("screen-reset-to-default"));
         if ui.ui_contains_pointer() {
             ui.painter().text(
                 reset_rect.center(),
                 Align2::CENTER_CENTER,
                 glyph::ROTATE_CCW.to_string(),
                 lucide(13.),
-                kit::tone(
+                color(
                     ui,
                     if reset_response.hovered() {
-                        chrome::TEXT
+                        Role::Text
                     } else {
-                        chrome::MUTED
+                        Role::TextMuted
                     },
                 ),
             );
         }
         reset_response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Reset to default")
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &t!("screen-reset-to-default"))
         });
         if reset_response.clicked() {
             *value = reset;
@@ -349,7 +326,7 @@ pub(super) fn swatch(ui: &mut Ui, rect: Rect, value: &mut String) -> bool {
         rect,
         4,
         c,
-        Stroke::new(1., kit::tone(ui, chrome::BORDER)),
+        Stroke::new(1., color(ui, Role::Line)),
         StrokeKind::Inside,
     );
     let popup = response.id.with("picker");
@@ -369,7 +346,7 @@ pub(super) fn swatch(ui: &mut Ui, rect: Rect, value: &mut String) -> bool {
                 egui::color_picker::Alpha::Opaque,
             );
         });
-    response.on_hover_text("Pick a colour").widget_info(|| {
+    response.on_hover_text(&t!("screen-pick-a-colour")).widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::ColorButton, true, value.as_str())
     });
     if changed {
@@ -384,7 +361,7 @@ pub(super) fn color_box(ui: &mut Ui, value: &mut String, width: f32) -> bool {
         rect,
         kit::FIELD_RADIUS,
         Color32::TRANSPARENT,
-        Stroke::new(1., kit::tone(ui, kit::FIELD_EDGE)),
+        Stroke::new(1., color(ui, Role::FieldEdge)),
         StrokeKind::Inside,
     );
     let mut changed = swatch(
@@ -523,15 +500,15 @@ pub(super) fn emoji(ui: &Ui, value: &str, rect: Rect) {
     );
 }
 pub(super) fn menu_item(ui: &mut Ui, label: &str, icon_name: &str) -> Response {
-    let p = Palette::get(ui);
+    let p = fullapp_theme::of(ui.visuals().dark_mode);
     let (r, response) = ui.allocate_exact_size(Vec2::new(210., 30.), Sense::click());
     if response.hovered() {
-        ui.painter().rect_filled(r, chrome::CONTROL_RADIUS, p.field);
+        ui.painter().rect_filled(r, chrome::CONTROL_RADIUS, p.get(Role::SurfaceRaised));
     }
-    let color = if label == "Remove" {
-        Color32::from_rgb(255, 69, 58)
+    let color = if icon_name == "menu-screenshot-delete" {
+        p.get(Role::ScreenRemove)
     } else {
-        p.text
+        p.get(Role::Text)
     };
     icon(
         ui,

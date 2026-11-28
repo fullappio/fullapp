@@ -1,7 +1,9 @@
+use fullapp_i18n::t;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, TryRecvError};
 
 use egui::Context;
+use fullapp_theme::{color, Role};
 
 use crate::app::{Action, App};
 use fullapp_ui as kit;
@@ -31,9 +33,9 @@ impl App {
         self.import_rx = Some(rx);
         std::thread::spawn(move || {
             let path = rfd::FileDialog::new()
-                .set_title("Open legacy designs.json")
+                .set_title(&t!("design-open-legacy-designs-json"))
                 .set_directory(storage::legacy_directory())
-                .add_filter("Designs", &["json"])
+                .add_filter(&t!("design-designs"), &["json"])
                 .pick_file();
             let _ = tx.send(path);
         });
@@ -71,7 +73,7 @@ impl App {
             }
             Err(TryRecvError::Disconnected) => {
                 self.import_rx = None;
-                self.import_error = Some("The file chooser closed unexpectedly.".into());
+                self.import_error = Some(t!("design-the-file-chooser-closed-unexpectedly"));
             }
             Err(TryRecvError::Empty) => {
                 ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -81,7 +83,7 @@ impl App {
 
     pub(crate) fn confirm_import(&mut self) -> Result<(), String> {
         let Some(import) = &self.import else {
-            return Err("Choose a design to import.".into());
+            return Err(t!("design-choose-a-design-to-import"));
         };
         let mut design = import.designs[import.selected].clone();
         storage::prepare_design(&mut design);
@@ -106,14 +108,14 @@ impl App {
             ui.set_style(style);
             ui.set_width(380.0);
             ui.spacing_mut().item_spacing.y = 8.0;
-            kit::heading(ui, "Import Design");
-            kit::field_label(ui, "Choose a legacy designs.json file.");
+            kit::heading(ui, &t!("design-import-design"));
+            kit::field_label(ui, &t!("design-choose-a-legacy-designs-json-file"));
             ui.horizontal(|ui| {
                 let field = ui.available_width() - 2.0 * (84.0 + ui.spacing().item_spacing.x);
                 let edit = ui.add_sized(
                     [field, 30.0],
                     egui::TextEdit::singleline(&mut self.import_path)
-                        .hint_text("File path")
+                        .hint_text(&t!("design-file-path"))
                         .vertical_align(egui::Align::Center),
                 );
                 if edit.changed() {
@@ -122,36 +124,36 @@ impl App {
                 }
                 read = ui
                     .add_enabled_ui(!self.import_path.trim().is_empty(), |ui| {
-                        ui.allocate_ui(egui::vec2(84.0, 34.0), |ui| kit::outline_button(ui, None, "Open")).inner
+                        ui.allocate_ui(egui::vec2(84.0, 34.0), |ui| kit::outline_button(ui, None, &t!("open"))).inner
                     })
                     .inner
                     .clicked();
-                browse = ui.allocate_ui(egui::vec2(84.0, 34.0), |ui| kit::outline_button(ui, None, "Browse…")).inner.clicked();
+                browse = ui.allocate_ui(egui::vec2(84.0, 34.0), |ui| kit::outline_button(ui, None, &t!("design-browse"))).inner.clicked();
             });
             if let Some(error) = &self.import_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
             if let Some(import) = &mut self.import {
-                ui.label(egui::RichText::new(import.path.display().to_string()).size(kit::SMALL_SIZE).color(kit::tone(ui, fullapp_ui::chrome::MUTED)));
+                ui.label(egui::RichText::new(import.path.display().to_string()).size(kit::SMALL_SIZE).color(color(ui, Role::TextMuted)));
                 let current = import.designs[import.selected].name.clone();
                 kit::dropdown(ui, &current, |ui| {
                     for (index, design) in import.designs.iter().enumerate() {
                         ui.selectable_value(
                             &mut import.selected,
                             index,
-                            format!("{} · {} frames", design.name, design.frames.len()),
+                            t!("design-import-entry", name = design.name.as_str(), count = design.frames.len()),
                         );
                     }
                 });
-                kit::field_label(ui, "The selected design will replace this project's Design.");
+                kit::field_label(ui, &t!("design-the-selected-design-will-replace-this"));
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                cancel = ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::outline_button(ui, None, "Cancel")).inner.clicked();
+                cancel = ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::outline_button(ui, None, &t!("cancel"))).inner.clicked();
                 confirm = ui
                     .add_enabled_ui(self.import.is_some(), |ui| {
-                        ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::accent_button(ui, None, "Import copy")).inner
+                        ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::accent_button(ui, None, &t!("design-import-copy"))).inner
                     })
                     .inner
                     .clicked();
@@ -164,7 +166,7 @@ impl App {
             let _ = self.read_legacy(&path);
         } else if confirm {
             match self.confirm_import() {
-                Ok(()) => self.notify(ctx, "Design imported"),
+                Ok(()) => self.notify(ctx, &t!("design-design-imported")),
                 Err(error) => self.import_error = Some(error),
             }
         } else if cancel || modal.should_close() {
@@ -182,7 +184,7 @@ impl App {
         egui::TopBottomPanel::top("design_recovery").show(ctx, |ui| {
             ui.set_style(self.ui_style());
             ui.horizontal(|ui| {
-                dismissed = ui.allocate_ui(egui::vec2(90.0, 34.0), |ui| kit::outline_button(ui, None, "Dismiss")).inner.clicked();
+                dismissed = ui.allocate_ui(egui::vec2(90.0, 34.0), |ui| kit::outline_button(ui, None, &t!("design-dismiss"))).inner.clicked();
                 ui.label(message);
             });
         });

@@ -356,3 +356,24 @@ fn panel_text_is_inter_at_the_kit_sizes() {
         }
     }
 }
+
+#[test]
+fn every_text_exists_in_both_languages_and_every_used_key_exists() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert_eq!(fullapp_i18n::check::problems(&crate::LOCALE), Vec::<String>::new());
+    assert_eq!(fullapp_i18n::check::unknown_keys(&crate::LOCALE, &src), Vec::<String>::new());
+}
+
+#[test]
+fn no_hardcoded_label_and_no_interface_colour_literal() {
+    let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("app");
+    assert_eq!(fullapp_i18n::check::hardcoded_labels(&app), Vec::<String>::new());
+    assert_eq!(fullapp_theme::guard::literal_colours(&app), Vec::<String>::new());
+}
+
+#[test]
+fn screen_reads_french() {
+    let french = |key: &str| fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::French, key, Vec::new());
+    assert_eq!(french("screen-tab-background"), "Arrière-plan");
+    assert_eq!(french("close"), "Fermer");
+}

@@ -1,3 +1,4 @@
+use fullapp_i18n::t;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -88,16 +89,16 @@ impl Photos {
         }
     }
 
-    pub fn status(&self) -> &'static str {
-        let Ok(r) = self.inner.lock() else { return "" };
+    pub fn status(&self) -> String {
+        let Ok(r) = self.inner.lock() else { return String::new() };
         if r.key.is_empty() {
-            "Set a key to fetch new photos for Image layers."
+            t!("design-set-a-key-to-fetch-new")
         } else if r.refused || r.key_ok == Some(false) {
-            "Refused by Pixabay: check the key (it is case-sensitive and must be complete)."
+            t!("design-refused-by-pixabay-check-the-key")
         } else if r.key_ok == Some(true) {
-            "Working: Pixabay accepted the key; Image layers get photos."
+            t!("design-working-pixabay-accepted-the-key-image")
         } else {
-            "Checking the key with Pixabay…"
+            t!("design-checking-the-key-with-pixabay")
         }
     }
 
@@ -184,7 +185,7 @@ impl Photos {
 impl Registry {
     fn refuse_key(&mut self) {
         if !self.refused {
-            self.notice = Some("Pixabay refused the key in Settings: photos stay as placeholders".into());
+            self.notice = Some(t!("design-pixabay-refused-the-key-in-settings"));
             self.refused = true;
         }
     }

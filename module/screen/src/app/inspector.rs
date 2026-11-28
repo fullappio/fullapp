@@ -1,9 +1,11 @@
+use fullapp_i18n::t;
 use super::{
     Command, FontTarget,
-    theme::{self, Palette, glyph},
+    theme::{self, glyph},
 };
 use crate::model::*;
 use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use fullapp_theme::{color, Role};
 use fullapp_ui as kit;
 use fullapp_ui::chrome as kit_chrome;
 use std::sync::OnceLock;
@@ -20,31 +22,31 @@ fn range(
     theme::slider(ui, label, v, min, max, default, suffix)
 }
 fn shadow(ui: &mut Ui, id: &str, s: &mut Shadow, defaults: Shadow, max_y: f32) -> bool {
-    let (mut changed, open) = theme::toggle(ui, id, "Shadow", &mut s.enabled, true);
+    let (mut changed, open) = theme::toggle(ui, id, &t!("screen-shadow"), &mut s.enabled, true);
     if open {
-        changed |= theme::color_field(ui, "Shadow Color", &mut s.color);
-        changed |= range(ui, "Blur", &mut s.blur, 0., 100., defaults.blur, "px");
+        changed |= theme::color_field(ui, &t!("screen-shadow-color"), &mut s.color);
+        changed |= range(ui, &t!("screen-blur"), &mut s.blur, 0., 100., defaults.blur, "px");
         changed |= range(
             ui,
-            "Opacity",
+            &t!("screen-opacity"),
             &mut s.opacity,
             0.,
             100.,
             defaults.opacity,
             "%",
         );
-        changed |= range(ui, "Offset Y", &mut s.y, -50., max_y, defaults.y, "px");
-        changed |= range(ui, "Offset X", &mut s.x, -50., 50., 0., "px");
+        changed |= range(ui, &t!("screen-offset-y"), &mut s.y, -50., max_y, defaults.y, "px");
+        changed |= range(ui, &t!("screen-offset-x"), &mut s.x, -50., 50., 0., "px");
     }
     theme::section_end(ui);
     changed
 }
 fn border(ui: &mut Ui, id: &str, b: &mut Border, min: f32, max: f32, default: f32) -> bool {
-    let (mut changed, open) = theme::toggle(ui, id, "Border", &mut b.enabled, true);
+    let (mut changed, open) = theme::toggle(ui, id, &t!("screen-border"), &mut b.enabled, true);
     if open {
-        changed |= theme::color_field(ui, "Border Color", &mut b.color);
-        changed |= range(ui, "Border Width", &mut b.width, min, max, default, "px");
-        changed |= range(ui, "Border Opacity", &mut b.opacity, 0., 100., 100., "%");
+        changed |= theme::color_field(ui, &t!("screen-border-color"), &mut b.color);
+        changed |= range(ui, &t!("screen-border-width"), &mut b.width, min, max, default, "px");
+        changed |= range(ui, &t!("screen-border-opacity"), &mut b.opacity, 0., 100., 100., "%");
     }
     theme::section_end(ui);
     changed
@@ -74,20 +76,20 @@ pub(super) fn background(
     preview: Option<&egui::TextureHandle>,
 ) -> bool {
     let mut changed = false;
-    kit::section(ui, "Fill", true, |ui| {
-        theme::label(ui, "Background Type");
+    theme::group(ui, &t!("screen-fill"), true, |ui| {
+        theme::label(ui, &t!("screen-background-type"));
         changed |= theme::segmented(
             ui,
             &mut b.kind,
             &[
-                ("gradient", "Gradient"),
-                ("solid", "Solid"),
-                ("image", "Image"),
+                ("gradient", &t!("screen-gradient")),
+                ("solid", &t!("screen-solid")),
+                ("image", &t!("screen-image")),
             ],
         );
         match b.kind.as_str() {
             "gradient" => {
-                theme::dropdown(ui, "Gradient Presets", |ui| {
+                theme::dropdown(ui, &t!("screen-gradient-presets"), |ui| {
                     static PRESETS: OnceLock<Vec<Gradient>> = OnceLock::new();
                     let presets = PRESETS.get_or_init(|| {
                         serde_json::from_str(include_str!("../../asset/gradient-presets.json"))
@@ -115,14 +117,14 @@ pub(super) fn background(
                 });
                 changed |= range(
                     ui,
-                    "Gradient Direction",
+                    &t!("screen-gradient-direction"),
                     &mut b.gradient.angle,
                     0.,
                     360.,
                     135.,
                     "°",
                 );
-                theme::label(ui, "Colors");
+                theme::label(ui, &t!("screen-colors"));
                 let mut remove = None;
                 let count = b.gradient.stops.len();
                 for (i, stop) in b.gradient.stops.iter_mut().enumerate() {
@@ -143,7 +145,7 @@ pub(super) fn background(
                                     ui,
                                     glyph::X,
                                     14.,
-                                    "Remove color stop",
+                                    &t!("screen-remove-color-stop"),
                                     false,
                                 )
                                 .clicked()
@@ -157,17 +159,17 @@ pub(super) fn background(
                     b.gradient.stops.remove(i);
                     changed = true
                 }
-                if outline(ui, glyph::PLUS, "Add Color Stop").clicked() {
+                if outline(ui, glyph::PLUS, &t!("screen-add-color-stop")).clicked() {
                     b.gradient.stops.push(Stop::default());
                     changed = true
                 }
             }
             "solid" => {
-                changed |= theme::color_field(ui, "Background Color", &mut b.solid);
+                changed |= theme::color_field(ui, &t!("screen-background-color"), &mut b.solid);
             }
             _ => {
-                theme::label(ui, "Background Image");
-                if outline(ui, glyph::UPLOAD, "Click to upload image").clicked() {
+                theme::label(ui, &t!("screen-background-image"));
+                if outline(ui, glyph::UPLOAD, &t!("screen-click-to-upload-image")).clicked() {
                     commands.push(Command::ImportBackground);
                 }
                 if let Some(texture) = preview {
@@ -178,22 +180,22 @@ pub(super) fn background(
                         .corner_radius(kit::FIELD_RADIUS)
                         .paint_at(ui, rect);
                 }
-                theme::label(ui, "Image Fit");
+                theme::label(ui, &t!("screen-image-fit"));
                 changed |= theme::combo(
                     ui,
                     "image-fit",
                     &mut b.image_fit,
                     &[
-                        ("cover", "Cover"),
-                        ("contain", "Contain"),
-                        ("stretch", "Stretch"),
+                        ("cover", &t!("screen-cover")),
+                        ("contain", &t!("screen-contain")),
+                        ("stretch", &t!("screen-stretch")),
                     ],
                 );
-                changed |= range(ui, "Blur", &mut b.image_blur, 0., 50., 0., "px");
-                changed |= theme::color_field(ui, "Overlay Color", &mut b.overlay_color);
+                changed |= range(ui, &t!("screen-blur"), &mut b.image_blur, 0., 50., 0., "px");
+                changed |= theme::color_field(ui, &t!("screen-overlay-color"), &mut b.overlay_color);
                 changed |= range(
                     ui,
-                    "Overlay Opacity",
+                    &t!("screen-overlay-opacity"),
                     &mut b.overlay_opacity,
                     0.,
                     100.,
@@ -203,12 +205,12 @@ pub(super) fn background(
             }
         }
     });
-    let (c, open) = theme::toggle(ui, "noise", "Noise", &mut b.noise, true);
+    let (c, open) = theme::toggle(ui, "noise", &t!("screen-noise"), &mut b.noise, true);
     changed |= c;
     if open {
         changed |= range(
             ui,
-            "Noise Intensity",
+            &t!("screen-noise-intensity"),
             &mut b.noise_intensity,
             0.,
             100.,
@@ -258,13 +260,13 @@ fn gradient_swatch(ui: &Ui, rect: Rect, g: &Gradient) {
 }
 pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
     let mut changed = false;
-    kit::section(ui, "Type", true, |ui| {
-        theme::label(ui, "Device Type");
+    theme::group(ui, &t!("screen-type"), true, |ui| {
+        theme::label(ui, &t!("screen-device-type"));
         let mut kind = if s.use_3d { "3d" } else { "2d" }.into();
         changed |= theme::segmented(ui, &mut kind, &[("2d", "2D"), ("3d", "3D")]);
         s.use_3d = kind == "3d";
         if s.use_3d {
-            theme::label(ui, "Device Model");
+            theme::label(ui, &t!("screen-device-model"));
             changed |= theme::segmented(
                 ui,
                 &mut s.device_3d,
@@ -272,7 +274,7 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
             );
             changed |= range(
                 ui,
-                "Rotation X (Tilt)",
+                &t!("screen-rotation-x-tilt"),
                 &mut s.rotation_3d.x,
                 -45.,
                 45.,
@@ -281,7 +283,7 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
             );
             changed |= range(
                 ui,
-                "Rotation Y (Turn)",
+                &t!("screen-rotation-y-turn"),
                 &mut s.rotation_3d.y,
                 -45.,
                 45.,
@@ -290,7 +292,7 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
             );
             changed |= range(
                 ui,
-                "Rotation Z (Roll)",
+                &t!("screen-rotation-z-roll"),
                 &mut s.rotation_3d.z,
                 -45.,
                 45.,
@@ -298,37 +300,37 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
                 "°",
             );
         } else {
-            theme::dropdown(ui, "Position Presets", |ui| {
+            theme::dropdown(ui, &t!("screen-position-presets"), |ui| {
                 ui.set_min_width(4. * 84. + 3. * 6.);
                 egui::Grid::new("position-presets-grid")
                     .num_columns(4)
                     .spacing(Vec2::splat(6.))
                     .show(ui, |ui| {
                         for (i, (key, label)) in [
-                            ("centered", "Centered"),
-                            ("bleed-bottom", "Bleed Bottom"),
-                            ("bleed-top", "Bleed Top"),
-                            ("float-center", "Float Center"),
-                            ("tilt-left", "Tilt Left"),
-                            ("tilt-right", "Tilt Right"),
-                            ("perspective", "Perspective"),
-                            ("float-bottom", "Float Bottom"),
+                            ("centered", &t!("screen-centered")),
+                            ("bleed-bottom", &t!("screen-bleed-bottom")),
+                            ("bleed-top", &t!("screen-bleed-top")),
+                            ("float-center", &t!("screen-float-center")),
+                            ("tilt-left", &t!("screen-tilt-left")),
+                            ("tilt-right", &t!("screen-tilt-right")),
+                            ("perspective", &t!("screen-perspective")),
+                            ("float-bottom", &t!("screen-float-bottom")),
                         ]
                         .iter()
                         .enumerate()
                         {
                             let (rect, r) =
                                 ui.allocate_exact_size(Vec2::new(84., 80.), Sense::click());
-                            let p = Palette::get(ui);
+                            let p = fullapp_theme::of(ui.visuals().dark_mode);
                             ui.painter().rect(
                                 rect,
                                 kit::FIELD_RADIUS,
                                 if r.hovered() {
-                                    p.field
+                                    p.get(Role::SurfaceRaised)
                                 } else {
                                     Color32::TRANSPARENT
                                 },
-                                Stroke::new(1., kit::tone(ui, kit::FIELD_EDGE)),
+                                Stroke::new(1., color(ui, Role::FieldEdge)),
                                 StrokeKind::Inside,
                             );
                             theme::icon(
@@ -338,7 +340,7 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
                                     rect.center() - Vec2::new(0., 8.),
                                     Vec2::new(28., 42.),
                                 ),
-                                p.muted,
+                                p.get(Role::TextMuted),
                             );
                             theme::text(
                                 ui,
@@ -346,7 +348,7 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
                                 Align2::CENTER_BOTTOM,
                                 label,
                                 kit::SMALL_SIZE,
-                                p.muted,
+                                p.get(Role::TextMuted),
                             );
                             if r.clicked() {
                                 s.preset(key);
@@ -361,14 +363,14 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
             });
         }
     });
-    kit::section(ui, "Position", true, |ui| {
-        changed |= range(ui, "Screenshot Scale", &mut s.scale, 30., 100., 70., "%");
-        changed |= range(ui, "Vertical Position", &mut s.y, -80., 180., 55., "%");
-        changed |= range(ui, "Horizontal Position", &mut s.x, -80., 180., 50., "%");
+    theme::group(ui, &t!("screen-position"), true, |ui| {
+        changed |= range(ui, &t!("screen-screenshot-scale"), &mut s.scale, 30., 100., 70., "%");
+        changed |= range(ui, &t!("screen-vertical-position"), &mut s.y, -80., 180., 55., "%");
+        changed |= range(ui, &t!("screen-horizontal-position"), &mut s.x, -80., 180., 50., "%");
     });
     if s.use_3d {
-        kit::section(ui, "Frame", true, |ui| {
-            theme::label(ui, "Frame Color");
+        theme::group(ui, &t!("screen-frame"), true, |ui| {
+            theme::label(ui, &t!("screen-frame-color"));
             let presets = crate::render::phone::frame_presets(&s.device_3d);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.;
@@ -394,12 +396,12 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
                         ui.painter().circle_stroke(
                             rect.center(),
                             13.,
-                            Stroke::new(2., Color32::WHITE),
+                            Stroke::new(2., color(ui, Role::Knob)),
                         );
                         ui.painter().circle_stroke(
                             rect.center(),
                             15.,
-                            Stroke::new(2., kit_chrome::ACCENT),
+                            Stroke::new(2., color(ui, Role::Accent)),
                         );
                     }
                     if r.on_hover_text(name).clicked() {
@@ -408,46 +410,46 @@ pub(super) fn device(ui: &mut Ui, s: &mut Device) -> bool {
                     }
                 }
             });
-            let p = Palette::get(ui);
+            let p = fullapp_theme::of(ui.visuals().dark_mode);
             let (rect, _) =
                 ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.), Sense::hover());
-            ui.painter().rect_filled(rect, kit::FIELD_RADIUS, p.field);
+            ui.painter().rect_filled(rect, kit::FIELD_RADIUS, p.get(Role::SurfaceRaised));
             ui.painter().text(
                 rect.min + Vec2::new(20., 18.),
                 Align2::CENTER_CENTER,
                 glyph::INFO.to_string(),
                 theme::lucide(15.),
-                p.muted,
+                p.get(Role::TextMuted),
             );
             theme::text(
                 ui,
                 rect.min + Vec2::new(36., 10.),
                 Align2::LEFT_TOP,
-                "Interactive Controls",
+                &t!("screen-interactive-controls"),
                 kit::BODY_SIZE,
-                p.text,
+                p.get(Role::Text),
             );
             theme::text(
                 ui,
                 rect.min + Vec2::new(36., 29.),
                 Align2::LEFT_TOP,
-                "Drag on preview to rotate • Alt+drag to move",
+                &t!("screen-drag-on-preview-to-rotate-alt"),
                 kit::SMALL_SIZE,
-                p.muted,
+                p.get(Role::TextMuted),
             );
         });
     } else {
-        kit::section(ui, "Shape", true, |ui| {
+        theme::group(ui, &t!("screen-shape"), true, |ui| {
             changed |= range(
                 ui,
-                "Corner Radius",
+                &t!("screen-corner-radius"),
                 &mut s.corner_radius,
                 0.,
                 100.,
                 24.,
                 "px",
             );
-            changed |= range(ui, "Tilt / Rotation", &mut s.rotation, -45., 45., 0., "°");
+            changed |= range(ui, &t!("screen-tilt-rotation"), &mut s.rotation, -45., 45., 0., "°");
         });
         changed |= shadow(ui, "device-shadow", &mut s.shadow, Shadow::default(), 100.);
         changed |= border(ui, "device-border", &mut s.frame, 1., 50., 12.)
@@ -498,14 +500,14 @@ fn style_bar(
                     Vec2::new(52., 30.),
                     egui::DragValue::new(size).range(12.0..=300.0).speed(1.),
                 )
-                .on_hover_text("Font Size")
+                .on_hover_text(&t!("screen-font-size"))
                 .changed();
             let (chip, _) = ui.allocate_exact_size(Vec2::splat(30.), Sense::hover());
             ui.painter().rect(
                 chip,
                 kit::FIELD_RADIUS,
                 Color32::TRANSPARENT,
-                Stroke::new(1., kit::tone(ui, kit::FIELD_EDGE)),
+                Stroke::new(1., fullapp_theme::color(ui, Role::FieldEdge)),
                 StrokeKind::Inside,
             );
             changed |= theme::swatch(
@@ -516,24 +518,24 @@ fn style_bar(
             let toggles = if underline.is_some() { 3. } else { 1. };
             let remaining = (ui.available_width() - toggles * 34.).max(70.);
             let shown = match weight.as_str() {
-                "300" => "Light",
-                "400" => "Regular",
-                "500" => "Medium",
-                "600" => "Semibold",
-                "700" => "Bold",
-                "800" => "Heavy",
-                _ => "Black",
+                "300" => t!("screen-light"),
+                "400" => t!("screen-regular"),
+                "500" => t!("screen-medium"),
+                "600" => t!("screen-semibold"),
+                "700" => t!("screen-bold"),
+                "800" => t!("screen-heavy"),
+                _ => t!("screen-black"),
             };
             ui.allocate_ui(Vec2::new(remaining, 32.), |ui| {
-                theme::dropdown(ui, shown, |ui| {
+                theme::dropdown(ui, &shown, |ui| {
                     for (key, name) in [
-                        ("300", "Light"),
-                        ("400", "Regular"),
-                        ("500", "Medium"),
-                        ("600", "Semibold"),
-                        ("700", "Bold"),
-                        ("800", "Heavy"),
-                        ("900", "Black"),
+                        ("300", &t!("screen-light")),
+                        ("400", &t!("screen-regular")),
+                        ("500", &t!("screen-medium")),
+                        ("600", &t!("screen-semibold")),
+                        ("700", &t!("screen-bold")),
+                        ("800", &t!("screen-heavy")),
+                        ("900", &t!("screen-black")),
                     ] {
                         if ui.selectable_label(weight.as_str() == key, name).clicked() {
                             changed |= weight.as_str() != key;
@@ -544,9 +546,9 @@ fn style_bar(
                 });
             });
             for (glyph, name, value) in [
-                (glyph::ITALIC, "Italic", Some(italic)),
-                (glyph::UNDERLINE, "Underline", underline),
-                (glyph::STRIKETHROUGH, "Strikethrough", strike),
+                (glyph::ITALIC, &t!("screen-italic"), Some(italic)),
+                (glyph::UNDERLINE, &t!("screen-underline"), underline),
+                (glyph::STRIKETHROUGH, &t!("screen-strikethrough"), strike),
             ] {
                 if let Some(value) = value
                     && theme::glyph_button(ui, glyph, 15., name, *value).clicked()
@@ -584,19 +586,19 @@ fn translated_input(
         Align2::CENTER_CENTER,
         '\u{e67b}'.to_string(),
         egui::FontId::new(15., egui::FontFamily::Name("material".into())),
-        kit::tone(
+        color(
             ui,
             if r.hovered() {
-                kit_chrome::TEXT
+                Role::Text
             } else {
-                kit_chrome::MUTED
+                Role::TextMuted
             },
         ),
     );
     r.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Translate to all languages")
+        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &t!("screen-translate-to-all-languages"))
     });
-    if r.on_hover_text("Translate to all languages").clicked() {
+    if r.on_hover_text(&t!("screen-translate-to-all-languages")).clicked() {
         commands.push(Command::Translate(target))
     }
     ui.add_sized(
@@ -610,20 +612,20 @@ fn translated_input(
 }
 pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Command>) -> bool {
     let (mut changed, headline_open) =
-        theme::toggle(ui, "headline", "Headline", &mut t.headline_enabled, true);
+        theme::toggle(ui, "headline", &t!("screen-headline"), &mut t.headline_enabled, true);
     let mut layout = t.layout(lang);
     if headline_open {
         changed |= translated_input(
             ui,
-            "Text",
+            &t!("screen-text"),
             t.headlines.entry(lang.into()).or_default(),
-            "Your feature headline",
+            &t!("screen-your-feature-headline"),
             FontTarget::Headline,
             commands,
         );
         font_picker(
             ui,
-            "Headline Font",
+            &t!("screen-headline-font"),
             &t.headline_font,
             FontTarget::Headline,
             commands,
@@ -641,20 +643,20 @@ pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Com
         let (c, _) = theme::toggle(
             ui,
             "per-language-layout",
-            "Per-language layout",
+            &t!("screen-per-language-layout"),
             &mut t.per_language_layout,
             false,
         );
         changed |= c;
-        theme::label(ui, "Text Position");
+        theme::label(ui, &t!("screen-text-position"));
         changed |= theme::segmented(
             ui,
             &mut layout.position,
-            &[("top", "Top"), ("bottom", "Bottom")],
+            &[("top", &t!("screen-top")), ("bottom", &t!("screen-bottom"))],
         );
         changed |= range(
             ui,
-            "Text Vertical Offset",
+            &t!("screen-text-vertical-offset"),
             &mut layout.offset_y,
             0.,
             100.,
@@ -663,7 +665,7 @@ pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Com
         );
         changed |= range(
             ui,
-            "Line Height",
+            &t!("screen-line-height"),
             &mut layout.line_height,
             80.,
             250.,
@@ -675,7 +677,7 @@ pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Com
     let (c, sub_open) = theme::toggle(
         ui,
         "subheadline",
-        "Subheadline",
+        &t!("screen-subheadline"),
         &mut t.subheadline_enabled,
         true,
     );
@@ -683,15 +685,15 @@ pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Com
     if sub_open {
         changed |= translated_input(
             ui,
-            "Text",
+            &t!("screen-text"),
             t.subheadlines.entry(lang.into()).or_default(),
-            "Additional details",
+            &t!("screen-additional-details"),
             FontTarget::Subheadline,
             commands,
         );
         font_picker(
             ui,
-            "Subheadline Font",
+            &t!("screen-subheadline-font"),
             &t.subheadline_font,
             FontTarget::Subheadline,
             commands,
@@ -708,7 +710,7 @@ pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Com
         );
         changed |= range(
             ui,
-            "Subheadline Opacity",
+            &t!("screen-subheadline-opacity"),
             &mut t.subheadline_opacity,
             0.,
             100.,
@@ -731,7 +733,7 @@ pub(super) fn text(ui: &mut Ui, t: &mut Text, lang: &str, commands: &mut Vec<Com
     changed
 }
 fn empty_state(ui: &mut Ui, first: &str, second: &str) {
-    let p = Palette::get(ui);
+    let p = fullapp_theme::of(ui.visuals().dark_mode);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 60.), Sense::hover());
     theme::text(
         ui,
@@ -739,7 +741,7 @@ fn empty_state(ui: &mut Ui, first: &str, second: &str) {
         Align2::CENTER_CENTER,
         first,
         kit::BODY_SIZE,
-        p.muted,
+        p.get(Role::TextMuted),
     );
     theme::text(
         ui,
@@ -747,7 +749,7 @@ fn empty_state(ui: &mut Ui, first: &str, second: &str) {
         Align2::CENTER_CENTER,
         second,
         kit::SMALL_SIZE,
-        p.muted.gamma_multiply(0.7),
+        p.get(Role::TextMuted).gamma_multiply(0.7),
     );
 }
 pub(super) fn element_buttons(
@@ -758,7 +760,7 @@ pub(super) fn element_buttons(
 ) -> bool {
     let mut changed = false;
     ui.add_space(6.);
-    let (graphic, text) = outline_pair(ui, (glyph::IMAGE, "Graphic"), (glyph::TYPE, "Text"));
+    let (graphic, text) = outline_pair(ui, (glyph::IMAGE, &t!("screen-graphic")), (glyph::TYPE, &t!("screen-text")));
     if graphic {
         commands.push(Command::ImportGraphic)
     }
@@ -768,7 +770,7 @@ pub(super) fn element_buttons(
         s.elements.push(e);
         changed = true
     }
-    let (emoji, icon) = outline_pair(ui, (glyph::SMILE, "Emoji"), (glyph::STAR, "Icon"));
+    let (emoji, icon) = outline_pair(ui, (glyph::SMILE, &t!("screen-emoji")), (glyph::STAR, &t!("screen-icon")));
     if emoji {
         commands.push(Command::EmojiPicker)
     }
@@ -791,7 +793,7 @@ pub(super) fn elements(
         changed |= element_buttons(ui, s, selected, commands);
     }
     if s.elements.is_empty() {
-        empty_state(ui, "No elements yet", "Add graphics, text, emoji, or icons");
+        empty_state(ui, &t!("screen-no-elements-yet"), &t!("screen-add-graphics-text-emoji-or-icons"));
     }
     let mut remove = None;
     let mut swap = None;
@@ -811,15 +813,15 @@ pub(super) fn elements(
                     &e.name
                 };
                 let layer = match e.layer.as_str() {
-                    "behind-screenshot" => "Behind",
-                    "above-screenshot" => "Middle",
-                    _ => "Front",
+                    "behind-screenshot" => t!("screen-behind"),
+                    "above-screenshot" => t!("screen-middle"),
+                    _ => t!("screen-front"),
                 };
                 let (select, action) = layer_row(
                     ui,
                     &e.id,
                     name,
-                    layer,
+                    &layer,
                     Some(&e.id) == selected.as_ref(),
                     |ui, rect| {
                         if e.kind == "text" {
@@ -828,7 +830,7 @@ pub(super) fn elements(
                                 Align2::CENTER_CENTER,
                                 glyph::TYPE.to_string(),
                                 theme::lucide(15.),
-                                Palette::get(ui).muted,
+                                color(ui, Role::TextMuted),
                             );
                         } else if let Some(t) = textures.get(&format!("element-thumb:{}", e.id)) {
                             ui.painter().image(
@@ -868,43 +870,43 @@ pub(super) fn elements(
         ui.add_space(2.);
         kit::separator(ui);
         let heading = match e.kind.as_str() {
-            "text" => "Text Element".into(),
-            "emoji" => format!("{} Emoji", e.emoji),
-            "icon" => format!("Icon: {}", e.name),
+            "text" => t!("screen-text-element"),
+            "emoji" => t!("screen-emoji-element", emoji = e.emoji.as_str()),
+            "icon" => t!("screen-icon-element", name = e.name.as_str()),
             _ => e.name.clone(),
         };
-        kit::section(ui, &heading, true, |ui| {
-            theme::label(ui, "Layer");
+        theme::group(ui, &heading, true, |ui| {
+            theme::label(ui, &t!("screen-layer"));
             changed |= theme::combo(
                 ui,
                 "element-layer",
                 &mut e.layer,
                 &[
-                    ("behind-screenshot", "Behind Screenshot"),
-                    ("above-screenshot", "Above Screenshot"),
-                    ("above-text", "Above Text"),
+                    ("behind-screenshot", &t!("screen-behind-screenshot")),
+                    ("above-screenshot", &t!("screen-above-screenshot")),
+                    ("above-text", &t!("screen-above-text")),
                 ],
             );
-            changed |= range(ui, "Position X", &mut e.x, 0., 100., 50., "%");
-            changed |= range(ui, "Position Y", &mut e.y, 0., 100., 50., "%");
-            changed |= range(ui, "Size", &mut e.width, 2., 100., 20., "%");
-            changed |= range(ui, "Rotation", &mut e.rotation, -180., 180., 0., "°");
-            changed |= range(ui, "Opacity", &mut e.opacity, 0., 100., 100., "%");
+            changed |= range(ui, &t!("screen-position-x"), &mut e.x, 0., 100., 50., "%");
+            changed |= range(ui, &t!("screen-position-y"), &mut e.y, 0., 100., 50., "%");
+            changed |= range(ui, &t!("screen-size"), &mut e.width, 2., 100., 20., "%");
+            changed |= range(ui, &t!("screen-rotation"), &mut e.rotation, -180., 180., 0., "°");
+            changed |= range(ui, &t!("screen-opacity"), &mut e.opacity, 0., 100., 100., "%");
         });
         if e.kind == "text" {
-            kit::section(ui, "Text", true, |ui| {
+            theme::group(ui, &t!("screen-text"), true, |ui| {
                 let initial = e.text.clone();
                 changed |= translated_input(
                     ui,
-                    "Text",
+                    &t!("screen-text"),
                     e.texts.entry(lang.into()).or_insert(initial),
-                    "Enter text",
+                    &t!("screen-enter-text"),
                     FontTarget::Element(e.id.clone()),
                     commands,
                 );
                 font_picker(
                     ui,
-                    "Font",
+                    &t!("screen-font"),
                     &e.font,
                     FontTarget::Element(e.id.clone()),
                     commands,
@@ -919,32 +921,32 @@ pub(super) fn elements(
                     None,
                     None,
                 );
-                theme::label(ui, "Frame");
+                theme::label(ui, &t!("screen-frame"));
                 changed |= theme::combo(
                     ui,
                     "text-frame",
                     &mut e.frame,
                     &[
-                        ("none", "None"),
-                        ("laurel-simple", "Laurel Simple"),
-                        ("laurel-simple-star", "Laurel Simple + Star"),
-                        ("laurel-detailed", "Laurel Detailed"),
-                        ("laurel-detailed-star", "Laurel Detailed + Star"),
-                        ("badge-circle", "Circle Badge"),
-                        ("badge-ribbon", "Shield Badge"),
+                        ("none", &t!("screen-none")),
+                        ("laurel-simple", &t!("screen-laurel-simple")),
+                        ("laurel-simple-star", &t!("screen-laurel-simple-star")),
+                        ("laurel-detailed", &t!("screen-laurel-detailed")),
+                        ("laurel-detailed-star", &t!("screen-laurel-detailed-star")),
+                        ("badge-circle", &t!("screen-circle-badge")),
+                        ("badge-ribbon", &t!("screen-shield-badge")),
                     ],
                 );
                 if e.frame != "none" {
-                    changed |= theme::color_field(ui, "Frame Color", &mut e.frame_color);
-                    changed |= range(ui, "Frame Scale", &mut e.frame_scale, 50., 200., 100., "%");
+                    changed |= theme::color_field(ui, &t!("screen-frame-color"), &mut e.frame_color);
+                    changed |= range(ui, &t!("screen-frame-scale"), &mut e.frame_scale, 50., 200., 100., "%");
                 }
             });
         } else if e.kind == "icon" {
-            kit::section(ui, "Icon", true, |ui| {
-                changed |= theme::color_field(ui, "Icon Color", &mut e.icon_color);
+            theme::group(ui, &t!("screen-icon"), true, |ui| {
+                changed |= theme::color_field(ui, &t!("screen-icon-color"), &mut e.icon_color);
                 changed |= theme::slider_step(
                     ui,
-                    "Stroke Width",
+                    &t!("screen-stroke-width"),
                     &mut e.icon_stroke_width,
                     0.5,
                     4.,
@@ -973,7 +975,7 @@ pub(super) fn popouts(
                 ui.disable();
                 ui.multiply_opacity(0.4);
             }
-            outline(ui, glyph::PLUS, "Add Popout")
+            outline(ui, glyph::PLUS, &t!("screen-add-popout"))
         })
         .inner;
     if add.clicked() {
@@ -985,8 +987,8 @@ pub(super) fn popouts(
     if s.popouts.is_empty() {
         empty_state(
             ui,
-            "No popouts yet",
-            "Crop and magnify parts of your screenshot",
+            &t!("screen-no-popouts-yet"),
+            &t!("screen-crop-and-magnify-parts-of-your"),
         );
     }
     let mut remove = None;
@@ -1000,7 +1002,7 @@ pub(super) fn popouts(
                 let (select, action) = layer_row(
                     ui,
                     &p.id,
-                    &format!("Popout {}", i + 1),
+                    &t!("screen-popout-number", number = i + 1),
                     &format!("{}% × {}%", p.crop_width.round(), p.crop_height.round()),
                     Some(&p.id) == selected.as_ref(),
                     |ui, rect| {
@@ -1047,24 +1049,24 @@ pub(super) fn popouts(
     {
         ui.add_space(2.);
         kit::separator(ui);
-        kit::section(ui, "Source Region", true, |ui| {
+        theme::group(ui, &t!("screen-source-region"), true, |ui| {
             if let Some(source) = source {
                 changed |= crop_preview(ui, p, source);
             }
-            changed |= range(ui, "Crop X", &mut p.crop_x, 0., 90., 25., "%");
-            changed |= range(ui, "Crop Y", &mut p.crop_y, 0., 90., 25., "%");
-            changed |= range(ui, "Crop Width", &mut p.crop_width, 5., 100., 30., "%");
-            changed |= range(ui, "Crop Height", &mut p.crop_height, 5., 100., 30., "%");
+            changed |= range(ui, &t!("screen-crop-x"), &mut p.crop_x, 0., 90., 25., "%");
+            changed |= range(ui, &t!("screen-crop-y"), &mut p.crop_y, 0., 90., 25., "%");
+            changed |= range(ui, &t!("screen-crop-width"), &mut p.crop_width, 5., 100., 30., "%");
+            changed |= range(ui, &t!("screen-crop-height"), &mut p.crop_height, 5., 100., 30., "%");
         });
-        kit::section(ui, "Display", true, |ui| {
-            changed |= range(ui, "Position X", &mut p.x, 0., 100., 70., "%");
-            changed |= range(ui, "Position Y", &mut p.y, 0., 100., 30., "%");
-            changed |= range(ui, "Size", &mut p.width, 5., 130., 30., "%");
-            changed |= range(ui, "Rotation", &mut p.rotation, -180., 180., 0., "°");
-            changed |= range(ui, "Opacity", &mut p.opacity, 0., 100., 100., "%");
+        theme::group(ui, &t!("screen-display"), true, |ui| {
+            changed |= range(ui, &t!("screen-position-x"), &mut p.x, 0., 100., 70., "%");
+            changed |= range(ui, &t!("screen-position-y"), &mut p.y, 0., 100., 30., "%");
+            changed |= range(ui, &t!("screen-size"), &mut p.width, 5., 130., 30., "%");
+            changed |= range(ui, &t!("screen-rotation"), &mut p.rotation, -180., 180., 0., "°");
+            changed |= range(ui, &t!("screen-opacity"), &mut p.opacity, 0., 100., 100., "%");
             changed |= range(
                 ui,
-                "Corner Radius",
+                &t!("screen-corner-radius"),
                 &mut p.corner_radius,
                 0.,
                 50.,
@@ -1086,25 +1088,25 @@ fn layer_row(
     selected: bool,
     thumbnail: impl FnOnce(&Ui, Rect),
 ) -> (bool, Option<usize>) {
-    let p = Palette::get(ui);
+    let p = fullapp_theme::of(ui.visuals().dark_mode);
     let (r, res) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 42.), Sense::click());
     let hovered = ui.rect_contains_pointer(r);
     if selected || hovered {
         ui.painter().rect_filled(
             r,
             kit_chrome::CONTROL_RADIUS,
-            kit::tone(
+            color(
                 ui,
                 if selected {
-                    kit_chrome::ROW_SELECTED
+                    Role::Selection
                 } else {
-                    kit_chrome::PANEL2
+                    Role::SurfaceRaised
                 },
             ),
         );
     }
     let thumb = Rect::from_center_size(r.left_center() + Vec2::new(21., 0.), Vec2::splat(28.));
-    ui.painter().rect_filled(thumb, 4., p.canvas);
+    ui.painter().rect_filled(thumb, 4., p.get(Role::BgWindow));
     thumbnail(ui, thumb);
     let text = Rect::from_min_max(
         r.min + Vec2::new(43., 5.),
@@ -1114,23 +1116,23 @@ fn layer_row(
     painter.text(
         text.left_top(),
         Align2::LEFT_TOP,
-        name.lines().next().unwrap_or("Text"),
+        name.lines().next().unwrap_or(&t!("screen-text")),
         theme::sans(kit::BODY_SIZE),
-        p.text,
+        p.get(Role::Text),
     );
     painter.text(
         r.min + Vec2::new(43., 23.),
         Align2::LEFT_TOP,
         subtitle,
         theme::sans(kit::SMALL_SIZE),
-        p.muted,
+        p.get(Role::TextMuted),
     );
     let mut action = None;
     if hovered {
         for (index, (label, glyph)) in [
-            ("Move up", glyph::CHEVRON_UP),
-            ("Move down", glyph::CHEVRON_DOWN),
-            ("Delete", glyph::X),
+            (&t!("screen-move-up"), glyph::CHEVRON_UP),
+            (&t!("screen-move-down"), glyph::CHEVRON_DOWN),
+            (&t!("delete"), glyph::X),
         ]
         .iter()
         .enumerate()
@@ -1144,7 +1146,7 @@ fn layer_row(
                 ui.painter().rect_filled(
                     b,
                     kit_chrome::CONTROL_RADIUS,
-                    kit::tone(ui, kit_chrome::HOVER),
+                    color(ui, Role::Hover),
                 );
             }
             ui.painter().text(
@@ -1152,7 +1154,7 @@ fn layer_row(
                 Align2::CENTER_CENTER,
                 glyph.to_string(),
                 theme::lucide(14.),
-                if response.hovered() { p.text } else { p.muted },
+                if response.hovered() { p.get(Role::Text) } else { p.get(Role::TextMuted) },
             );
             response
                 .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *label));
@@ -1188,9 +1190,9 @@ fn crop_preview(ui: &mut Ui, p: &mut Popout, source: &egui::TextureHandle) -> bo
         Rect::from_min_max(crop.right_top(), Pos2::new(r.right(), crop.bottom())),
     ] {
         ui.painter()
-            .rect_filled(outside, 0., egui::Color32::from_black_alpha(140));
+            .rect_filled(outside, 0., color(ui, Role::ScreenCropShade));
     }
-    let blue = egui::Color32::from_rgb(10, 132, 255);
+    let blue = color(ui, Role::ScreenCrop);
     ui.painter()
         .rect_stroke(crop, 0., Stroke::new(1., blue), StrokeKind::Inside);
     let handles = [
@@ -1207,7 +1209,7 @@ fn crop_preview(ui: &mut Ui, p: &mut Popout, source: &egui::TextureHandle) -> bo
         ui.painter().rect(
             Rect::from_center_size(pos, Vec2::splat(4.)),
             0.,
-            egui::Color32::WHITE,
+            color(ui, Role::Knob),
             Stroke::new(0.75, blue),
             StrokeKind::Inside,
         );

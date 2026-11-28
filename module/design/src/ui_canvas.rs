@@ -1,9 +1,11 @@
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use egui::{
     pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, KeyboardShortcut, Modifiers, Painter,
     PointerButton, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui,
 };
 
-use crate::app::{pal, Action, App, CanvasDrag, DropSpot};
+use crate::app::{Action, App, CanvasDrag, DropSpot};
 use crate::icons::{self, Ic};
 use fullapp_ui as kit;
 use crate::layout::{self, Cx};
@@ -21,7 +23,7 @@ pub struct Hit {
 
 impl App {
     pub fn canvas(&mut self, ui: &mut Ui, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let rect = ui.max_rect();
         let resp = ui.interact(rect, Id::new("design_canvas_area"), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
@@ -54,7 +56,7 @@ impl App {
             self.frames_canvas(&painter, rect, snap)
         };
         if self.photos.take_shown() {
-            painter.text(rect.left_bottom() + egui::vec2(14.0, -12.0), Align2::LEFT_BOTTOM, "Photos: Pixabay", kit::body(kit::SMALL_SIZE), p.faint);
+            painter.text(rect.left_bottom() + egui::vec2(14.0, -12.0), Align2::LEFT_BOTTOM, &t!("design-photos-pixabay"), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
         }
 
         let hover = resp.hover_pos().and_then(|pp| hit_test(&hits, pp, self.zoom));
@@ -62,7 +64,7 @@ impl App {
         if let Some((_, Some(nid), _)) = hover {
             if Some(nid) != self.sel_node && !self.comment_mode {
                 if let Some(r) = node_screen_rect(&hits, nid, self.zoom) {
-                    painter.rect_stroke(r, 0, Stroke::new(1.0, p.select.gamma_multiply(0.6)), StrokeKind::Outside);
+                    painter.rect_stroke(r, 0, Stroke::new(1.0, color(&dark_ui, Role::Accent).gamma_multiply(0.6)), StrokeKind::Outside);
                 }
             }
         }
@@ -130,28 +132,28 @@ impl App {
                             if let Some((spot, target, line)) = canvas_drop_spot(&f.root, h, lp, node) {
                                 self.drop_spot = Some(spot);
                                 let tr = Rect::from_min_size(h.origin + target.min.to_vec2() * z, target.size() * z);
-                                painter.rect_filled(tr, 0, p.select.gamma_multiply(0.14));
-                                painter.rect_stroke(tr, 0, Stroke::new(1.5, p.select), StrokeKind::Inside);
+                                painter.rect_filled(tr, 0, color(&dark_ui, Role::Accent).gamma_multiply(0.14));
+                                painter.rect_stroke(tr, 0, Stroke::new(1.5, color(&dark_ui, Role::Accent)), StrokeKind::Inside);
                                 if let Some((a, b)) = line {
                                     let a = h.origin + a.to_vec2() * z;
                                     let b = h.origin + b.to_vec2() * z;
-                                    painter.line_segment([a, b], Stroke::new(3.0, p.select));
+                                    painter.line_segment([a, b], Stroke::new(3.0, color(&dark_ui, Role::Accent)));
                                 }
                             }
                         }
                         let g = Rect::from_center_size(pp, vec2(22.0, 18.0));
-                        painter.rect_filled(g, 4, Color32::from_rgb(0xC6, 0xDA, 0xF9));
-                        painter.rect_stroke(g, 4, Stroke::new(1.0, Color32::from_rgb(0x6C, 0xA2, 0xF8)), StrokeKind::Inside);
+                        painter.rect_filled(g, 4, color(&dark_ui, Role::DesignDropFill));
+                        painter.rect_stroke(g, 4, Stroke::new(1.0, color(&dark_ui, Role::DesignDropEdge)), StrokeKind::Inside);
                     }
                 }
                 CanvasDrag::Marquee(start) => {
                     if let Some(pp) = ui.input(|i| i.pointer.interact_pos()) {
                         let m = Rect::from_two_pos(start, pp);
                         for h in hits.iter().filter(|h| h.frame_rect.intersects(m)) {
-                            painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
+                            painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, color(&dark_ui, Role::Accent)), StrokeKind::Outside);
                         }
-                        painter.rect_filled(m, 0, p.select.gamma_multiply(0.07));
-                        painter.rect_stroke(m, 0, Stroke::new(1.0, Color32::from_rgb(0x75, 0xA8, 0xF6)), StrokeKind::Inside);
+                        painter.rect_filled(m, 0, color(&dark_ui, Role::Accent).gamma_multiply(0.07));
+                        painter.rect_stroke(m, 0, Stroke::new(1.0, color(&dark_ui, Role::DesignMarqueeEdge)), StrokeKind::Inside);
                     }
                 }
             }
@@ -277,39 +279,39 @@ impl App {
 
         if self.layer_drag.is_some() {
             if let Some(r) = self.drop_spot.and_then(|sp| node_screen_rect(&hits, sp.parent, self.zoom)) {
-                painter.rect_filled(r, 0, p.select.gamma_multiply(0.10));
-                painter.rect_stroke(r, 0, Stroke::new(2.0, p.select), StrokeKind::Inside);
+                painter.rect_filled(r, 0, color(&dark_ui, Role::Accent).gamma_multiply(0.10));
+                painter.rect_stroke(r, 0, Stroke::new(2.0, color(&dark_ui, Role::Accent)), StrokeKind::Inside);
             }
         }
 
         if let Some(sel) = self.sel_node {
             if let Some(r) = node_screen_rect(&hits, sel, self.zoom) {
                 let is_instance = self.current_root().and_then(|x| x.find(sel)).map(|n| n.kind == Kind::Instance).unwrap_or(false);
-                let c = if is_instance { p.pink } else { p.select };
+                let c = if is_instance { color(&dark_ui, Role::DesignComponent) } else { color(&dark_ui, Role::Accent) };
                 painter.rect_stroke(r, 0, Stroke::new(1.5, c), StrokeKind::Outside);
             }
         }
         if self.studio.is_none() {
             for fid in self.extra_frames.clone() {
                 if let Some(h) = hits.iter().find(|h| h.frame == fid) {
-                    painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
+                    painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, color(&dark_ui, Role::Accent)), StrokeKind::Outside);
                 }
             }
             if self.canvas_drag == CanvasDrag::None {
                 if let Some(h) = self.hover_frame.filter(|f| Some(*f) != self.sel_frame).and_then(|fid| hits.iter().find(|h| h.frame == fid)) {
-                    painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
+                    painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, color(&dark_ui, Role::Accent)), StrokeKind::Outside);
                 }
             }
             if let Some(h) = self.sel_frame.and_then(|fid| hits.iter().find(|h| h.frame == fid)) {
-                painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
+                painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, color(&dark_ui, Role::Accent)), StrokeKind::Outside);
                 let resizing = matches!(self.canvas_drag, CanvasDrag::Resize { .. } | CanvasDrag::Frames(_));
                 if self.sel_node.is_none() && self.extra_frames.is_empty() && !resizing {
                     let r = h.frame_rect.expand(1.0);
                     for (x, y) in HANDLES {
                         let c = pos2(r.min.x + r.width() * x, r.min.y + r.height() * y);
                         let hr = Rect::from_center_size(c, vec2(7.0, 7.0));
-                        painter.rect_filled(hr, 1, Color32::WHITE);
-                        painter.rect_stroke(hr, 1, Stroke::new(1.5, p.select), StrokeKind::Inside);
+                        painter.rect_filled(hr, 1, color(&dark_ui, Role::Knob));
+                        painter.rect_stroke(hr, 1, Stroke::new(1.5, color(&dark_ui, Role::Accent)), StrokeKind::Inside);
                     }
                 }
             }
@@ -319,9 +321,9 @@ impl App {
             for (i, c) in snap.comments.iter().enumerate() {
                 let sp = rect.min + self.pan + vec2(c.x, c.y) * self.zoom;
                 let center = sp + vec2(0.0, -14.0);
-                painter.circle_filled(center, 12.0, p.accent);
-                painter.circle_stroke(center, 12.0, Stroke::new(2.0, Color32::WHITE));
-                painter.text(center, Align2::CENTER_CENTER, format!("{}", i + 1), kit::body(kit::SMALL_SIZE), Color32::WHITE);
+                painter.circle_filled(center, 12.0, color(&dark_ui, Role::Accent));
+                painter.circle_stroke(center, 12.0, Stroke::new(2.0, color(&dark_ui, Role::Knob)));
+                painter.text(center, Align2::CENTER_CENTER, format!("{}", i + 1), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::AccentText));
             }
         }
         if self.comment_mode {
@@ -345,9 +347,9 @@ impl App {
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                "Describe a screen below, or add a blank frame from the Frames list.",
+                &t!("design-describe-a-screen-below-or-add"),
                 kit::body(kit::BODY_SIZE),
-                p.weak,
+                color(&dark_ui, Role::TextMuted),
             );
         }
     }
@@ -418,7 +420,7 @@ impl App {
     }
 
     fn frames_canvas(&mut self, painter: &Painter, rect: Rect, snap: &Design) -> Vec<Hit> {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let z = self.zoom;
         let mut hits = Vec::new();
         self.title_buttons.clear();
@@ -432,7 +434,7 @@ impl App {
             let selected = self.sel_frame == Some(f.id);
             let lit = selected || self.extra_frames.contains(&f.id) || self.hover_frame == Some(f.id);
             let moving = matches!(&self.canvas_drag, CanvasDrag::Frames(ids) if ids.contains(&f.id));
-            let tc = if lit { p.title_sel } else { p.weak };
+            let tc = if lit { color(&dark_ui, Role::AccentLabel) } else { color(&dark_ui, Role::TextMuted) };
             let tg = painter.layout_no_wrap(f.name.clone(), title_font.clone(), tc);
             let title_rect = Rect::from_min_size(origin - vec2(0.0, tg.size().y + 9.0), vec2(fr.width().max(tg.size().x), tg.size().y + 6.0));
             if !fr.expand(40.0).intersects(rect) {
@@ -441,15 +443,15 @@ impl App {
             }
             if moving {
                 let lr = Rect::from_min_size(title_rect.min - vec2(4.0, 2.0), vec2(fr.width().min(tg.size().x + 120.0).max(tg.size().x + 8.0), tg.size().y + 6.0));
-                painter.rect_filled(lr, 2, Color32::from_rgb(0xE0, 0xE0, 0xEE));
+                painter.rect_filled(lr, 2, color(&dark_ui, Role::DesignTitleMoving));
             }
             painter.galley(title_rect.min, tg, tc);
             if lit && fr.width() > 90.0 {
                 let y = title_rect.center().y - 2.0;
                 let regen = Rect::from_center_size(pos2(fr.max.x - 12.0, y), vec2(18.0, 18.0));
                 let shot = Rect::from_center_size(pos2(fr.max.x - 38.0, y), vec2(18.0, 18.0));
-                icons::paint(painter, regen.shrink(2.0), Ic::Regenerate, p.weak);
-                icons::paint(painter, shot.shrink(2.0), Ic::Image, p.weak);
+                icons::paint(painter, regen.shrink(2.0), Ic::Regenerate, color(&dark_ui, Role::TextMuted));
+                icons::paint(painter, shot.shrink(2.0), Ic::Image, color(&dark_ui, Role::TextMuted));
                 self.title_buttons.push((f.id, regen, shot));
             }
             if f.pending {
@@ -490,7 +492,7 @@ impl App {
     }
 
     fn studio_canvas(&mut self, painter: &Painter, rect: Rect, snap: &Design, cid: u64) -> Vec<Hit> {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let z = self.zoom;
         let mut hits = Vec::new();
         let Some(comp) = snap.component(cid) else { return hits };
@@ -504,7 +506,7 @@ impl App {
         let mut rects = std::collections::HashMap::new();
 
         let groups: Vec<(Option<usize>, String, Vec<(usize, String, bool)>)> = if comp.axes.is_empty() {
-            vec![(None, "Base".to_string(), vec![(0, "default".to_string(), true)])]
+            vec![(None, t!("design-base"), vec![(0, "default".to_string(), true)])]
         } else {
             comp.axes
                 .iter()
@@ -514,11 +516,11 @@ impl App {
         };
 
         for (axis, gname, opts) in groups {
-            let lg = painter.layout_no_wrap(gname.clone(), crate::icons::ui_font(11.0 * z.max(0.6), 400), p.text);
+            let lg = painter.layout_no_wrap(gname.clone(), crate::icons::ui_font(11.0 * z.max(0.6), 400), color(&dark_ui, Role::Text));
             let lpos = to_screen(0.0, y);
             let lr = Rect::from_min_size(lpos, lg.size() + vec2(12.0, 6.0));
-            painter.rect_filled(lr, 3, if self.settings.dark_ui { Color32::from_gray(50) } else { Color32::from_gray(222) });
-            painter.galley(lr.min + vec2(6.0, 3.0), lg, p.text);
+            painter.rect_filled(lr, 3, color(&dark_ui, Role::DesignVariantChip));
+            painter.galley(lr.min + vec2(6.0, 3.0), lg, color(&dark_ui, Role::Text));
             y += 34.0;
             let top = y;
             let mut x = 16.0f32;
@@ -536,25 +538,25 @@ impl App {
                     _ => false,
                 };
                 let lpos = to_screen(x, y + 10.0);
-                let lc = if editing { p.accent } else { p.weak };
+                let lc = if editing { color(&dark_ui, Role::Accent) } else { color(&dark_ui, Role::TextMuted) };
                 let lgal = painter.layout_no_wrap(oname.clone(), crate::icons::ui_font(11.0 * z.max(0.6), 400), lc);
                 let lw = lgal.size().x;
                 if editing {
-                    painter.rect_filled(Rect::from_min_size(lpos - vec2(4.0, 2.0), lgal.size() + vec2(8.0, 4.0)), 3, p.accent.gamma_multiply(0.12));
+                    painter.rect_filled(Rect::from_min_size(lpos - vec2(4.0, 2.0), lgal.size() + vec2(8.0, 4.0)), 3, color(&dark_ui, Role::Accent).gamma_multiply(0.12));
                 }
                 painter.galley(lpos, lgal, lc);
                 if is_default && axis.is_some() {
                     let bpos = lpos + vec2(lw + 8.0, -1.0);
-                    let bg = painter.layout_no_wrap("default".into(), crate::icons::ui_font(10.0 * z.max(0.6), 400), Color32::WHITE);
+                    let bg = painter.layout_no_wrap("default".into(), crate::icons::ui_font(10.0 * z.max(0.6), 400), color(&dark_ui, Role::AccentText));
                     let br = Rect::from_min_size(bpos, bg.size() + vec2(8.0, 3.0));
-                    painter.rect_filled(br, 3, Color32::from_gray(70));
-                    painter.galley(br.min + vec2(4.0, 1.5), bg, Color32::WHITE);
+                    painter.rect_filled(br, 3, color(&dark_ui, Role::DesignBadge));
+                    painter.galley(br.min + vec2(4.0, 1.5), bg, color(&dark_ui, Role::AccentText));
                 }
                 let card = Rect::from_min_size(pos2(x, y + 34.0), size + vec2(card_pad * 2.0, card_pad * 2.0));
                 let card_s = Rect::from_min_size(to_screen(card.min.x, card.min.y), card.size() * z);
                 if !has_bg {
                     painter.rect_filled(card_s, CornerRadius::same((10.0 * z).min(255.0) as u8), frame_background(&snap.theme, snap.dark));
-                    painter.rect_stroke(card_s, CornerRadius::same((10.0 * z).min(255.0) as u8), Stroke::new(1.0, p.border), StrokeKind::Inside);
+                    painter.rect_stroke(card_s, CornerRadius::same((10.0 * z).min(255.0) as u8), Stroke::new(1.0, color(&dark_ui, Role::Line)), StrokeKind::Inside);
                 }
                 let origin = to_screen(card.min.x + card_pad, card.min.y + card_pad);
                 paint_nodes(&Paint { painter, origin, zoom: z, theme: &snap.theme, dark: snap.dark, photos: &self.photos }, &laid);
@@ -578,16 +580,16 @@ impl App {
                 tallest = tallest.max(card.height() + 34.0);
             }
             let group = Rect::from_min_max(to_screen(0.0, top), to_screen(x - 16.0, top + tallest + 16.0));
-            dashed_rect(painter, group, p.weak.gamma_multiply(0.5));
+            dashed_rect(painter, group, color(&dark_ui, Role::TextMuted).gamma_multiply(0.5));
             max_w = max_w.max(x);
             y = top + tallest + 16.0 + 32.0;
         }
-        for (i, label) in ["+  Add variant", "+  Add toggle"].iter().enumerate() {
+        for (i, label) in [&t!("design-add-variant"), &t!("design-add-toggle")].iter().enumerate() {
             let r = Rect::from_min_size(to_screen(0.0, y + i as f32 * 46.0), vec2(max_w, 36.0) * z);
             let hovered = painter.ctx().pointer_hover_pos().map(|pp| r.contains(pp)).unwrap_or(false);
-            let fill = if hovered { p.border } else { p.hover };
+            let fill = if hovered { color(&dark_ui, Role::Line) } else { color(&dark_ui, Role::Hover) };
             painter.rect_filled(r, CornerRadius::same((8.0 * z).min(255.0) as u8), fill);
-            painter.text(r.center(), Align2::CENTER_CENTER, *label, crate::icons::ui_font(12.0 * z.max(0.7), 400), p.weak);
+            painter.text(r.center(), Align2::CENTER_CENTER, *label, crate::icons::ui_font(12.0 * z.max(0.7), 400), color(&dark_ui, Role::TextMuted));
             let clicked = painter.ctx().input(|inp| inp.pointer.primary_clicked()) && hovered && rect.contains(r.center());
             if clicked {
                 let n = comp.axes.len() + 1;
@@ -618,36 +620,36 @@ impl App {
         ui.set_min_width(190.0);
         let has_node = self.sel_node.is_some();
         if self.studio.is_none() && !has_node {
-            if ui.button("Duplicate Frame   ⌘D").clicked() {
+            if ui.button(&t!("design-duplicate-frame-d")).clicked() {
                 self.want.push(Action::Duplicate);
                 ui.close();
             }
-            if ui.button("Delete Frame").clicked() {
+            if ui.button(&t!("design-delete-frame")).clicked() {
                 self.want.push(Action::Delete);
                 ui.close();
             }
-            if ui.button("Export as PNG").clicked() {
+            if ui.button(&t!("design-export-as-png")).clicked() {
                 self.want.push(Action::ExportPng(false));
                 ui.close();
             }
-            if ui.button("Focus Frame").clicked() {
+            if ui.button(&t!("design-focus-frame")).clicked() {
                 self.want.push(Action::FitSelection);
                 ui.close();
             }
             return;
         }
         for (label, a) in [
-            ("Copy            ⌘C", Action::Copy),
-            ("Cut             ⌘X", Action::Cut),
-            ("Duplicate       ⌘D", Action::Duplicate),
-            ("Delete          ⌫", Action::Delete),
+            (&t!("design-copy-c"), Action::Copy),
+            (&t!("design-cut-x"), Action::Cut),
+            (&t!("design-duplicate-d"), Action::Duplicate),
+            (&t!("design-delete"), Action::Delete),
         ] {
             if ui.button(label).clicked() {
                 self.want.push(a);
                 ui.close();
             }
         }
-        if self.clipboard.is_some() && ui.button("Paste Into").clicked() {
+        if self.clipboard.is_some() && ui.button(&t!("design-paste-into")).clicked() {
             let txt = self.clipboard.as_ref().and_then(|c| serde_json::to_string(c).ok()).map(|t| format!("SCREENDESIGNER:{}", t));
             if let Some(t) = txt {
                 self.want.push(Action::PasteJson(t));
@@ -655,42 +657,42 @@ impl App {
             ui.close();
         }
         ui.separator();
-        if ui.button("Wrap in Row").clicked() {
+        if ui.button(&t!("design-wrap-in-row")).clicked() {
             self.want.push(Action::WrapIn(Kind::Row));
             ui.close();
         }
-        if ui.button("Wrap in Column").clicked() {
+        if ui.button(&t!("design-wrap-in-column")).clicked() {
             self.want.push(Action::WrapIn(Kind::Column));
             ui.close();
         }
-        if ui.button("Wrap in Container").clicked() {
+        if ui.button(&t!("design-wrap-in-container")).clicked() {
             self.want.push(Action::WrapIn(Kind::Container));
             ui.close();
         }
-        if ui.button("Move Up").clicked() {
+        if ui.button(&t!("design-move-up")).clicked() {
             self.want.push(Action::MoveSibling(-1));
             ui.close();
         }
-        if ui.button("Move Down").clicked() {
+        if ui.button(&t!("design-move-down")).clicked() {
             self.want.push(Action::MoveSibling(1));
             ui.close();
         }
         if self.studio.is_none() {
             ui.separator();
-            if ui.button("Create Component").clicked() {
+            if ui.button(&t!("design-create-component")).clicked() {
                 self.want.push(Action::CreateComponent);
                 ui.close();
             }
         }
         ui.separator();
-        if ui.button("Copy Node DSL").clicked() {
+        if ui.button(&t!("design-copy-node-dsl")).clicked() {
             self.want.push(Action::CopyDsl);
             ui.close();
         }
     }
 
     pub fn prompt_bar(&mut self, ctx: &Context, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let cr = self.canvas_rect;
         let mut w = (cr.width() - 48.0).clamp(300.0, 578.0);
         if self.studio.is_none() && !snap.frames.is_empty() {
@@ -710,12 +712,12 @@ impl App {
         });
         let n_frames = self.selected_frames().len();
         let hint = match (&comp_name, &frame_name, &node_tag) {
-            (None, Some(_), None) if n_frames > 1 => format!("Describe changes to apply to {} frames...", n_frames),
-            (Some(c), _, Some(n)) => format!("Describe changes to {} / {}...", c, n),
-            (Some(c), _, None) => format!("Describe changes to {}...", c),
-            (None, Some(f), Some(n)) => format!("Describe changes to {} / {}...", f, n),
-            (None, Some(f), None) => format!("Describe changes to {}...", f),
-            _ => "Describe a new screen to add or click a frame to edit...".to_string(),
+            (None, Some(_), None) if n_frames > 1 => t!("design-describe-changes-frames", count = n_frames),
+            (Some(c), _, Some(n)) => t!("design-describe-changes-to-part", target = c.as_str(), part = n.as_str()),
+            (Some(c), _, None) => t!("design-describe-changes-to", target = c.as_str()),
+            (None, Some(f), Some(n)) => t!("design-describe-changes-to-part", target = f.as_str(), part = n.as_str()),
+            (None, Some(f), None) => t!("design-describe-changes-to", target = f.as_str()),
+            _ => t!("design-describe-a-new-screen-to-add"),
         };
         let mut submit = false;
         let style = self.ui_style();
@@ -725,14 +727,14 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_style(style);
                 egui::Frame::new()
-                    .fill(p.panel)
-                    .stroke(Stroke::new(1.0, p.border))
+                    .fill(color(&dark_ui, Role::SurfacePanel))
+                    .stroke(Stroke::new(1.0, color(&dark_ui, Role::Line)))
                     .corner_radius(fullapp_ui::chrome::PANEL_RADIUS)
                     .inner_margin(egui::Margin { left: 14, right: 10, top: 12, bottom: 10 })
                     .show(ui, |ui| {
                         ui.set_width(w - 24.0);
                         let te = egui::TextEdit::multiline(&mut self.prompt)
-                            .hint_text(RichText::new(hint).font(kit::body(kit::BODY_SIZE)).color(p.weak))
+                            .hint_text(RichText::new(hint).font(kit::body(kit::BODY_SIZE)).color(color(&dark_ui, Role::TextMuted)))
                             .font(kit::body(kit::BODY_SIZE))
                             .desired_rows(1)
                             .frame(false)
@@ -745,23 +747,24 @@ impl App {
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;
-                            let plus = crate::ui_left::icon_button(ui, "plus", "Add");
+                            let plus = crate::ui_left::icon_button(ui, "plus", &t!("add"));
                             egui::Popup::menu(&plus).show(|ui| {
-                                if ui.button("New Blank Frame").clicked() {
+                                if ui.button(&t!("design-new-blank-frame")).clicked() {
                                     self.want.push(Action::NewBlankFrame);
                                     ui.close();
                                 }
-                                if ui.button("Generate an app…").clicked() {
+                                if ui.button(&t!("design-generate-an-app")).clicked() {
                                     self.show_generation = true;
                                     ui.close();
                                 }
-                                if ui.button("Browse recent edit prompts").clicked() {
+                                if ui.button(&t!("design-browse-recent-edit-prompts")).clicked() {
                                     self.history_open = true;
                                     ui.close();
                                 }
                             });
                             let font = crate::ui_left::glyph_font(15.0);
-                            let options = [(icons::lucide_char("smartphone"), font.clone(), "Mobile"), (icons::lucide_char("monitor"), font, "Desktop")];
+                            let (mobile, desktop) = (t!("design-mobile"), t!("design-desktop"));
+                            let options = [(icons::lucide_char("smartphone"), font.clone(), mobile.as_str()), (icons::lucide_char("monitor"), font, desktop.as_str())];
                             let picked = ui.allocate_ui(vec2(70.0, kit::FIELD_HEIGHT), |ui| {
                                 ui.set_width(70.0);
                                 kit::segmented_icons(ui, "devtoggle", &options, self.generation_desktop as usize)
@@ -771,7 +774,7 @@ impl App {
                             }
                             let chip = |ui: &mut Ui, ic: Ic, t: &str| {
                                 egui::Frame::new()
-                                    .fill(p.band)
+                                    .fill(color(&dark_ui, Role::SurfaceRaised))
                                     .corner_radius(fullapp_ui::chrome::CONTROL_RADIUS)
                                     .inner_margin(egui::Margin::symmetric(8, 6))
                                     .show(ui, |ui| {
@@ -779,11 +782,11 @@ impl App {
                                             ui.spacing_mut().item_spacing.x = 4.0;
                                             let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                                             match ic {
-                                                Ic::Phone => icons::lucide(ui.painter(), r.center(), 12.0, "smartphone", p.weak),
-                                                _ => icons::paint(ui.painter(), r, ic, p.weak),
+                                                Ic::Phone => icons::lucide(ui.painter(), r.center(), 12.0, "smartphone", color(&dark_ui, Role::TextMuted)),
+                                                _ => icons::paint(ui.painter(), r, ic, color(&dark_ui, Role::TextMuted)),
                                             }
                                             let short: String = if t.chars().count() > 16 { t.chars().take(15).collect::<String>() + "…" } else { t.to_string() };
-                                            ui.label(RichText::new(short).size(kit::LABEL_SIZE).color(p.weak)).on_hover_text(t);
+                                            ui.label(RichText::new(short).size(kit::LABEL_SIZE).color(color(&dark_ui, Role::TextMuted))).on_hover_text(t);
                                         });
                                     });
                             };
@@ -799,15 +802,15 @@ impl App {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 let (sr, sresp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
                                 let has = !self.prompt.trim().is_empty();
-                                let fill = if !has { p.band } else if sresp.hovered() { fullapp_ui::chrome::ACCENT_HI } else { p.dark_button };
+                                let fill = if !has { color(&dark_ui, Role::SurfaceRaised) } else if sresp.hovered() { color(&dark_ui, Role::AccentHover) } else { color(&dark_ui, Role::Accent) };
                                 ui.painter().rect_filled(sr, kit::FIELD_RADIUS, fill);
-                                icons::lucide(ui.painter(), sr.center(), 16.0, "arrow-up", if has { p.dark_button_text } else { p.weak });
-                                if sresp.on_hover_text("Send").clicked() {
+                                icons::lucide(ui.painter(), sr.center(), 16.0, "arrow-up", if has { color(&dark_ui, Role::AccentText) } else { color(&dark_ui, Role::TextMuted) });
+                                if sresp.on_hover_text(&t!("design-send")).clicked() {
                                     submit = true;
                                 }
                                 let (mr, mresp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
-                                icons::lucide(ui.painter(), mr.center(), 16.0, "mic", p.faint);
-                                mresp.on_hover_text("Voice input is not available in this version");
+                                icons::lucide(ui.painter(), mr.center(), 16.0, "mic", color(&dark_ui, Role::TextMuted));
+                                mresp.on_hover_text(&t!("design-voice-input-is-not-available-in"));
                                 self.agent_chip(ui);
                             });
                         });
@@ -821,15 +824,15 @@ impl App {
             egui::Area::new(Id::new("design_studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
                 ui.set_style(self.ui_style());
                 let font = kit::bold(kit::SECTION_SIZE);
-                let tw = ui.painter().layout_no_wrap("Studio Guide".into(), font.clone(), p.text).size().x;
+                let tw = ui.painter().layout_no_wrap(t!("design-studio-guide"), font.clone(), color(&dark_ui, Role::Text)).size().x;
                 let (pill, _) = ui.allocate_exact_size(vec2(tw + 32.0, crate::ui_toolbar::PILL_H), Sense::hover());
                 kit::pill(ui, pill);
-                let r = kit::pill_button(ui, pill.shrink(4.0), Id::new("design_studio_guide_button"), "Studio Guide", font);
+                let r = kit::pill_button(ui, pill.shrink(4.0), Id::new("design_studio_guide_button"), &t!("design-studio-guide"), font);
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_max_width(300.0);
-                    ui.label(RichText::new("Variants & toggles").font(kit::bold(kit::SECTION_SIZE)));
-                    ui.label("Each dashed group is one variant axis. Click a cell to edit that option: changes on a non-default option are stored as overrides, changes on the default option edit the base component.");
-                    ui.label("Use “Add variant” for a choice between several options and “Add toggle” for an on/off state. Parameters in braces, like {name}, are filled from the preview values.");
+                    ui.label(RichText::new(&t!("design-variants-toggles")).font(kit::bold(kit::SECTION_SIZE)));
+                    ui.label(&t!("design-each-dashed-group-is-one-variant"));
+                    ui.label(&t!("design-variant-help"));
                 });
             });
         }
@@ -1017,11 +1020,7 @@ pub fn skeleton_blocks(w: f32, h: f32) -> Vec<Rect> {
 pub fn paint_skeleton(painter: &Painter, fr: Rect, z: f32, name: &str, w: f32, h: f32, t: f64, dark_ui: bool) {
     let (scale, alpha) = skeleton_entry(t);
     let card = Rect::from_center_size(fr.center(), fr.size() * scale);
-    let (card_c, block_c, label_c) = if dark_ui {
-        (Color32::from_gray(0x24), Color32::from_gray(0x3A), Color32::from_gray(0x55))
-    } else {
-        (Color32::from_gray(0xFC), Color32::from_gray(0xE3), Color32::from_gray(0xCE))
-    };
+    let [card_c, block_c, label_c] = fullapp_theme::colors(&dark_ui, [Role::DesignSkeletonCard, Role::DesignSkeletonBlock, Role::DesignSkeletonLabel]);
     painter.rect_filled(card, 0, card_c.gamma_multiply(alpha));
     let pulse = skeleton_pulse(t);
     let k = z * scale;
@@ -1048,12 +1047,12 @@ pub fn paint_skeleton(painter: &Painter, fr: Rect, z: f32, name: &str, w: f32, h
 pub fn paint_regenerating(painter: &Painter, area: Rect, frame: Rect, now: f64, running: bool) {
     let pulse = skeleton_pulse(now % (2.0 * SKELETON_PULSE_HALF) + SKELETON_PULSE_DELAY);
     let veil = if running { 0.30 + 0.30 * (1.0 - pulse) / (1.0 - SKELETON_PULSE_MIN) } else { 0.25 };
-    painter.rect_filled(area, 0, Color32::from_white_alpha((veil * 255.0) as u8));
+    painter.rect_filled(area, 0, color(painter.ctx(), Role::DesignRegenerateVeil).gamma_multiply(veil));
     if area != frame {
-        painter.rect_stroke(area, 0, Stroke::new(1.5, Color32::from_rgb(0x4F, 0x46, 0xE5)), StrokeKind::Outside);
+        painter.rect_stroke(area, 0, Stroke::new(1.5, color(painter.ctx(), Role::DesignRegenerateEdge)), StrokeKind::Outside);
     }
-    let text = if running { "Regenerating..." } else { "Waiting..." };
-    let galley = painter.layout_no_wrap(text.to_string(), kit::semibold(kit::LABEL_SIZE), Color32::WHITE);
+    let text = if running { t!("design-regenerating") } else { t!("design-waiting") };
+    let galley = painter.layout_no_wrap(text.to_string(), kit::semibold(kit::LABEL_SIZE), color(painter.ctx(), Role::AccentText));
     let spin = if running { 18.0 } else { 0.0 };
     let size = vec2(galley.size().x + 24.0 + spin, 28.0);
     let visible = area.intersect(painter.clip_rect());
@@ -1062,7 +1061,7 @@ pub fn paint_regenerating(painter: &Painter, area: Rect, frame: Rect, now: f64, 
     }
     let center = if area == frame { pos2(visible.center().x, visible.min.y + 40.0) } else { visible.center() };
     let pill = Rect::from_center_size(center, size);
-    painter.rect_filled(pill, CornerRadius::same(14), Color32::from_rgba_unmultiplied(0x18, 0x18, 0x1B, 235));
+    painter.rect_filled(pill, CornerRadius::same(14), color(painter.ctx(), Role::DesignRegeneratePill));
     if running {
         let c = pos2(pill.min.x + 18.0, pill.center().y);
         let start = (now * 5.0) as f32;
@@ -1072,7 +1071,7 @@ pub fn paint_regenerating(painter: &Painter, area: Rect, frame: Rect, now: f64, 
                 c + vec2(a.cos(), a.sin()) * 5.5
             })
             .collect();
-        painter.add(Shape::line(pts, Stroke::new(1.6, Color32::WHITE)));
+        painter.add(Shape::line(pts, Stroke::new(1.6, color(painter.ctx(), Role::AccentText))));
     }
-    painter.galley(pos2(pill.min.x + 12.0 + spin, pill.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
+    painter.galley(pos2(pill.min.x + 12.0 + spin, pill.center().y - galley.size().y / 2.0), galley, color(painter.ctx(), Role::AccentText));
 }

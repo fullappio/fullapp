@@ -1,12 +1,14 @@
+use fullapp_i18n::t;
 use super::{
     Event, FontTarget, Studio,
-    theme::{self, Palette},
+    theme::{self},
 };
 use crate::{
     render::{self, text::TextSpec},
     services,
 };
 use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, Vec2};
+use fullapp_theme::Role;
 use std::sync::OnceLock;
 impl Studio {
     pub(super) fn font_dialog(&mut self, ctx: &egui::Context) {
@@ -34,16 +36,16 @@ impl Studio {
             .fixed_pos(Pos2::new(anchor.left(), anchor.bottom() + 4.))
             .show(ctx, |ui| {
                 theme::apply(ui, self.light);
-                let p = Palette::get(ui);
+                let p = fullapp_theme::of(ui.visuals().dark_mode);
                 egui::Frame::NONE
-                    .fill(p.panel)
-                    .stroke(Stroke::new(1., p.border))
+                    .fill(p.get(Role::SurfacePanel))
+                    .stroke(Stroke::new(1., p.get(Role::Line)))
                     .corner_radius(fullapp_ui::FIELD_RADIUS)
                     .shadow(egui::epaint::Shadow {
                         offset: [0, 8],
                         blur: 32,
                         spread: 0,
-                        color: Color32::from_black_alpha(100),
+                        color: p.get(Role::ScreenShadow),
                     })
                     .show(ui, |ui| {
                         ui.set_width(anchor.width() - 2.);
@@ -53,7 +55,7 @@ impl Studio {
                                 fullapp_ui::search_box(
                                     ui,
                                     &mut self.font_search,
-                                    "Search fonts...",
+                                    &t!("screen-search-fonts"),
                                 )
                                 .inner
                             })
@@ -66,7 +68,7 @@ impl Studio {
                         ui.painter().hline(
                             ui.max_rect().x_range(),
                             rule,
-                            Stroke::new(1., p.border),
+                            Stroke::new(1., p.get(Role::Line)),
                         );
                         let (categories_rect, _) = ui.allocate_exact_size(
                             Vec2::new(ui.available_width(), 45.),
@@ -74,9 +76,9 @@ impl Studio {
                         );
                         let mut x = categories_rect.left() + 12.;
                         for (key, label, w) in [
-                            ("popular", "Popular", 67.),
-                            ("system", "System", 68.),
-                            ("all", "All", 40.),
+                            ("popular", &t!("screen-popular"), 67.),
+                            ("system", &t!("system"), 68.),
+                            ("all", &t!("screen-all"), 40.),
                         ] {
                             let r = Rect::from_min_size(
                                 Pos2::new(x, categories_rect.top() + 8.),
@@ -92,16 +94,16 @@ impl Studio {
                                 r,
                                 fullapp_ui::chrome::CONTROL_RADIUS,
                                 if active {
-                                    p.accent
+                                    p.get(Role::Accent)
                                 } else if response.hovered() {
-                                    p.field
+                                    p.get(Role::SurfaceRaised)
                                 } else {
                                     Color32::TRANSPARENT
                                 },
                                 Stroke::new(
                                     1.,
                                     if active {
-                                        p.accent
+                                        p.get(Role::Accent)
                                     } else {
                                         fullapp_ui::tone(ui, fullapp_ui::FIELD_EDGE)
                                     },
@@ -114,7 +116,7 @@ impl Studio {
                                 Align2::CENTER_CENTER,
                                 label,
                                 fullapp_ui::LABEL_SIZE,
-                                if active { Color32::WHITE } else { p.muted },
+                                if active { p.get(Role::AccentText) } else { p.get(Role::TextMuted) },
                             );
                             response.widget_info(|| {
                                 egui::WidgetInfo::selected(
@@ -137,7 +139,7 @@ impl Studio {
                                 categories_rect.left_bottom(),
                                 categories_rect.right_bottom(),
                             ],
-                            Stroke::new(1., p.border),
+                            Stroke::new(1., p.get(Role::Line)),
                         );
                         ui.add_space(4.);
                         let query = self.font_search.to_lowercase();
@@ -194,9 +196,9 @@ impl Studio {
                                             r,
                                             fullapp_ui::chrome::CONTROL_RADIUS,
                                             if active {
-                                                p.accent.gamma_multiply(0.2)
+                                                p.get(Role::Accent).gamma_multiply(0.2)
                                             } else {
-                                                p.field
+                                                p.get(Role::SurfaceRaised)
                                             },
                                         );
                                     }
@@ -241,7 +243,7 @@ impl Studio {
                                                 t.id(),
                                                 rect,
                                                 Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
-                                                p.text,
+                                                p.get(Role::Text),
                                             );
                                     } else {
                                         theme::text(
@@ -250,16 +252,16 @@ impl Studio {
                                             Align2::LEFT_CENTER,
                                             name,
                                             fullapp_ui::BODY_SIZE,
-                                            p.text,
+                                            p.get(Role::Text),
                                         );
                                     }
                                     theme::text(
                                         ui,
                                         r.right_center() - Vec2::new(12., 0.),
                                         Align2::RIGHT_CENTER,
-                                        if system { "SYSTEM" } else { "GOOGLE" },
+                                        &if system { t!("screen-badge-system") } else { t!("screen-google") },
                                         fullapp_ui::SMALL_SIZE,
-                                        p.muted,
+                                        p.get(Role::TextMuted),
                                     );
                                     if res.clicked() {
                                         selected = Some((name.clone(), system || loaded));
@@ -268,7 +270,7 @@ impl Studio {
                             });
                         if names.is_empty() {
                             ui.add_space(12.);
-                            ui.label("No fonts found");
+                            ui.label(&t!("screen-no-fonts-found"));
                             ui.add_space(12.);
                         }
                         ui.add_space(4.);
@@ -285,7 +287,7 @@ impl Studio {
         }
         if load_catalog {
             self.font_catalog_requested = true;
-            self.job(ctx, "Loading fonts…", || {
+            self.job(ctx, &t!("screen-loading-fonts"), || {
                 Ok(Event::Catalog(services::font_catalog()?))
             });
         }
@@ -308,7 +310,7 @@ impl Studio {
             self.apply_font(&family);
             self.fonts_open = false;
             if !loaded {
-                self.job(ctx, "Loading font…", move || {
+                self.job(ctx, &t!("screen-loading-font"), move || {
                     Ok(Event::Font(services::install_google_font(&name)?))
                 });
             }

@@ -1,9 +1,11 @@
+use fullapp_i18n::t;
 use super::{
     CanvasDrag, Command, Studio, inspector,
-    theme::{self, Palette, glyph},
+    theme::{self, glyph},
 };
 use crate::model::*;
 use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, Ui, UiBuilder, Vec2};
+use fullapp_theme::{color, Role};
 use fullapp_ui as kit;
 use fullapp_module::{ModuleId, Request, Shell};
 use fullapp_ui::chrome as kit_chrome;
@@ -17,6 +19,17 @@ const TABS: [(&str, char); 5] = [
 ];
 const ACTIONS_HEIGHT: f32 = 98.;
 
+fn tab_label(tab: &str) -> String {
+    match tab {
+        "Background" => t!("screen-tab-background"),
+        "Device" => t!("screen-tab-device"),
+        "Text" => t!("screen-tab-text"),
+        "Elements" => t!("screen-tab-elements"),
+        "Popouts" => t!("screen-tab-popouts"),
+        other => other.to_string(),
+    }
+}
+
 impl Studio {
     pub(super) fn tools(&mut self, ui: &mut Ui, shell: &mut Shell, commands: &mut Vec<Command>) {
         let (rect, flag) = ui.allocate_exact_size(Vec2::splat(28.), Sense::click());
@@ -24,12 +37,12 @@ impl Studio {
             ui.painter().rect_filled(
                 rect,
                 kit_chrome::CONTROL_RADIUS,
-                kit::tone(ui, kit_chrome::PANEL2),
+                color(ui, Role::SurfaceRaised),
             );
         }
         draw_flag(ui, rect.shrink(6.), &self.project().current_language);
-        flag.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Language"));
-        let flag = flag.on_hover_text("Language");
+        flag.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &t!("screen-language")));
+        let flag = flag.on_hover_text(&t!("screen-language"));
         egui::Popup::menu(&flag)
             .style(theme::popup_style(ui))
             .show(|ui| {
@@ -58,11 +71,11 @@ impl Studio {
                     self.changed(false)
                 }
                 ui.separator();
-                if ui.button("Edit Languages...").clicked() {
+                if ui.button(&t!("screen-edit-languages")).clicked() {
                     self.languages_open = true;
                     ui.close()
                 }
-                if ui.button("Translate All...").clicked() {
+                if ui.button(&t!("screen-translate-all")).clicked() {
                     self.ai_confirm = Some(false);
                     ui.close()
                 }
@@ -73,25 +86,25 @@ impl Studio {
         if tool(
             ui,
             glyph::SPARKLES,
-            "Magical Titles - AI-generated headlines",
+            &t!("screen-magical-titles-ai-generated-headlines"),
         ) {
             self.ai_confirm = Some(true)
         }
-        if tool(ui, glyph::INFO, "About") {
+        if tool(ui, glyph::INFO, &t!("screen-about")) {
             self.about_open = true
         }
-        if tool(ui, glyph::SETTINGS, "Settings") {
+        if tool(ui, glyph::SETTINGS, &t!("screen-settings")) {
             shell.request(Request::Preferences(ModuleId::Screen));
         }
         for (glyph, title, command) in [
             (
                 glyph::FOLDER_OPEN,
-                "Import AppScreen backup",
+                &t!("screen-import-appscreen-backup"),
                 Command::ImportBackup,
             ),
             (
                 glyph::DOWNLOAD,
-                "Export AppScreen backup",
+                &t!("screen-export-appscreen-backup"),
                 Command::ExportBackup,
             ),
         ] {
@@ -102,12 +115,12 @@ impl Studio {
     }
 
     pub(super) fn left(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
-        let p = Palette::get(ui);
+        let p = fullapp_theme::of(ui.visuals().dark_mode);
         egui::SidePanel::left("fullapp-screens-list")
             .exact_width(320.)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::NONE.fill(p.canvas))
+            .frame(egui::Frame::NONE.fill(p.get(Role::BgWindow)))
             .show_inside(ui, |ui| {
                 let area = kit::card(ui);
                 ui.set_clip_rect(ui.clip_rect().intersect(area));
@@ -117,7 +130,7 @@ impl Studio {
                     Rect::from_min_max(inner.min, Pos2::new(inner.right(), actions_top - 6.)),
                 ));
                 top.set_clip_rect(area);
-                kit::heading(&mut top, "Screenshots");
+                kit::heading(&mut top, &t!("screen-screenshots"));
                 top.add_space(2.);
                 egui::ScrollArea::vertical()
                     .id_salt("screenshot-list")
@@ -126,8 +139,8 @@ impl Studio {
                         ui.spacing_mut().item_spacing.y = 2.;
                         if self.transfer_target.is_some() {
                             egui::Frame::NONE
-                                .fill(p.accent.gamma_multiply(0.2))
-                                .stroke(Stroke::new(1., p.accent))
+                                .fill(p.get(Role::Accent).gamma_multiply(0.2))
+                                .stroke(Stroke::new(1., p.get(Role::Accent)))
                                 .corner_radius(kit::FIELD_RADIUS)
                                 .inner_margin(8)
                                 .show(ui, |ui| {
@@ -135,12 +148,12 @@ impl Studio {
                                     ui.spacing_mut().item_spacing.y = 6.;
                                     ui.label(
                                         egui::RichText::new(
-                                            "Select a screenshot to copy style from",
+                                            &t!("screen-select-a-screenshot-to-copy-style"),
                                         )
                                         .size(kit::LABEL_SIZE)
-                                        .color(kit::tone(ui, kit_chrome::ACCENT_HI)),
+                                        .color(color(ui, Role::AccentHover)),
                                     );
-                                    if ui.button("Cancel").clicked() {
+                                    if ui.button(&t!("cancel")).clicked() {
                                         self.transfer_target = None;
                                     }
                                 });
@@ -159,12 +172,12 @@ impl Studio {
                                     ui.painter().rect_filled(
                                         row,
                                         kit_chrome::CONTROL_RADIUS,
-                                        kit::tone(
+                                        color(
                                             ui,
                                             if selected {
-                                                kit_chrome::ROW_SELECTED
+                                                Role::Selection
                                             } else {
-                                                kit_chrome::PANEL2
+                                                Role::SurfaceRaised
                                             },
                                         ),
                                     );
@@ -173,7 +186,7 @@ impl Studio {
                                     ui.painter().rect_stroke(
                                         row,
                                         kit_chrome::CONTROL_RADIUS,
-                                        Stroke::new(1., p.accent),
+                                        Stroke::new(1., p.get(Role::Accent)),
                                         egui::StrokeKind::Inside,
                                     );
                                 }
@@ -200,7 +213,7 @@ impl Studio {
                                     Align2::CENTER_CENTER,
                                     glyph::GRIP_VERTICAL.to_string(),
                                     theme::lucide(14.),
-                                    p.muted.gamma_multiply(0.6),
+                                    p.get(Role::TextMuted).gamma_multiply(0.6),
                                 );
                                 let thumb = Rect::from_min_size(
                                     rect.min + Vec2::new(22., 0.),
@@ -217,8 +230,8 @@ impl Studio {
                                     ui.painter().rect(
                                         thumb,
                                         3.,
-                                        p.canvas,
-                                        Stroke::new(1., p.border),
+                                        p.get(Role::BgWindow),
+                                        Stroke::new(1., p.get(Role::Line)),
                                         egui::StrokeKind::Inside,
                                     );
                                     ui.painter().text(
@@ -226,7 +239,7 @@ impl Studio {
                                         Align2::CENTER_CENTER,
                                         glyph::SQUARE_PLUS.to_string(),
                                         theme::lucide(12.),
-                                        p.muted,
+                                        p.get(Role::TextMuted),
                                     );
                                 }
                                 let text = Rect::from_min_max(
@@ -239,14 +252,14 @@ impl Studio {
                                     Align2::LEFT_TOP,
                                     &s.name,
                                     theme::sans(kit::BODY_SIZE),
-                                    p.text,
+                                    p.get(Role::Text),
                                 );
                                 clip.text(
                                     text.min + Vec2::new(0., 24.),
                                     Align2::LEFT_TOP,
                                     &s.device_type,
                                     theme::sans(kit::SMALL_SIZE),
-                                    p.muted,
+                                    p.get(Role::TextMuted),
                                 );
                                 if project.project_languages.len() > 1 {
                                     let mut x = text.min.x
@@ -254,7 +267,7 @@ impl Studio {
                                             .layout_no_wrap(
                                                 s.device_type.clone(),
                                                 theme::sans(kit::SMALL_SIZE),
-                                                p.muted,
+                                                p.get(Role::TextMuted),
                                             )
                                             .size()
                                             .x
@@ -281,7 +294,7 @@ impl Studio {
                                             Align2::LEFT_CENTER,
                                             "✓",
                                             kit::LABEL_SIZE,
-                                            Color32::from_rgb(48, 209, 88),
+                                            color(ui, Role::ScreenDone),
                                         );
                                     }
                                 }
@@ -298,7 +311,7 @@ impl Studio {
                                     ui.painter().rect_filled(
                                         menu_rect,
                                         kit_chrome::CONTROL_RADIUS,
-                                        kit::tone(ui, kit_chrome::HOVER),
+                                        color(ui, Role::Hover),
                                     );
                                 }
                                 ui.painter().text(
@@ -306,13 +319,13 @@ impl Studio {
                                     Align2::CENTER_CENTER,
                                     glyph::ELLIPSIS_VERTICAL.to_string(),
                                     theme::lucide(15.),
-                                    if menu.hovered() { p.text } else { p.muted },
+                                    if menu.hovered() { p.get(Role::Text) } else { p.get(Role::TextMuted) },
                                 );
                                 menu.widget_info(|| {
                                     egui::WidgetInfo::labeled(
                                         egui::WidgetType::Button,
                                         true,
-                                        "Screenshot options",
+                                        &t!("screen-screenshot-options"),
                                     )
                                 });
                                 egui::Popup::menu(&menu)
@@ -321,18 +334,18 @@ impl Studio {
                                         for (action, label, key) in [
                                             (
                                                 0,
-                                                "Manage Translations...",
+                                                &t!("screen-manage-translations"),
                                                 "menu-screenshot-translations",
                                             ),
-                                            (1, "Replace Screenshot...", "menu-screenshot-replace"),
-                                            (2, "Copy style from...", "menu-screenshot-transfer"),
+                                            (1, &t!("screen-replace-screenshot"), "menu-screenshot-replace"),
+                                            (2, &t!("screen-copy-style-from"), "menu-screenshot-transfer"),
                                             (
                                                 3,
-                                                "Apply style to all...",
+                                                &t!("screen-apply-style-to-all"),
                                                 "menu-screenshot-apply-all",
                                             ),
-                                            (4, "Duplicate", "menu-screenshot-duplicate"),
-                                            (5, "Remove", "menu-screenshot-delete"),
+                                            (4, &t!("duplicate"), "menu-screenshot-duplicate"),
+                                            (5, &t!("remove"), "menu-screenshot-delete"),
                                         ] {
                                             if theme::menu_item(ui, label, key).clicked() {
                                                 match action {
@@ -365,7 +378,7 @@ impl Studio {
                         }
                     });
                 ui.painter()
-                    .hline(area.x_range(), actions_top, Stroke::new(1., p.border));
+                    .hline(area.x_range(), actions_top, Stroke::new(1., p.get(Role::Line)));
                 let mut actions =
                     ui.new_child(UiBuilder::new().id_salt("add-and-export").max_rect(
                         Rect::from_min_max(Pos2::new(inner.left(), actions_top + 12.), inner.max),
@@ -379,7 +392,7 @@ impl Studio {
                             kit::outline_button(
                                 ui,
                                 Some((glyph::IMAGE_PLUS, lucide())),
-                                "Add Screenshots",
+                                &t!("screen-add-screenshots"),
                             )
                         })
                         .inner;
@@ -391,7 +404,7 @@ impl Studio {
                             kit::outline_button(
                                 ui,
                                 Some((glyph::SQUARE_PLUS, lucide())),
-                                "Blank Screen",
+                                &t!("screen-blank-screen"),
                             )
                         })
                         .inner;
@@ -407,7 +420,7 @@ impl Studio {
                     }
                     let export = ui
                         .allocate_ui(Vec2::new(ui.available_width() - 40., 34.), |ui| {
-                            kit::accent_button(ui, Some((glyph::DOWNLOAD, lucide())), "Export All")
+                            kit::accent_button(ui, Some((glyph::DOWNLOAD, lucide())), &t!("screen-export-all"))
                         })
                         .inner;
                     if export.clicked() {
@@ -417,7 +430,7 @@ impl Studio {
                             commands.push(Command::ExportZip(false));
                         }
                     }
-                    if kit::outlined_icon_button(ui, glyph::IMAGE, "Export current screenshot")
+                    if kit::outlined_icon_button(ui, glyph::IMAGE, &t!("screen-export-current-screenshot"))
                         .clicked()
                     {
                         commands.push(Command::ExportPng)
@@ -426,7 +439,7 @@ impl Studio {
             });
     }
     pub(super) fn right(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
-        let p = Palette::get(ui);
+        let p = fullapp_theme::of(ui.visuals().dark_mode);
         let enabled = self.project().current().is_some();
         let mut changed = false;
         let mut tab_changed = false;
@@ -434,7 +447,7 @@ impl Studio {
             .exact_width(340.)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::NONE.fill(p.canvas))
+            .frame(egui::Frame::NONE.fill(p.get(Role::BgWindow)))
             .show_inside(ui, |ui| {
                 let area = kit::card(ui);
                 ui.set_clip_rect(ui.clip_rect().intersect(area));
@@ -449,11 +462,13 @@ impl Studio {
                     .iter()
                     .position(|(name, _)| self.document.tab == *name)
                     .unwrap_or(0);
-                kit::heading(&mut panel, TABS[selected].0);
+                kit::heading(&mut panel, &tab_label(TABS[selected].0));
                 panel.add_space(5.);
+                let labels: Vec<String> = TABS.iter().map(|(name, _)| tab_label(name)).collect();
                 let options: Vec<_> = TABS
                     .iter()
-                    .map(|(name, glyph)| (*glyph, theme::lucide(16.), *name))
+                    .zip(&labels)
+                    .map(|((_, glyph), label)| (*glyph, theme::lucide(16.), label.as_str()))
                     .collect();
                 if let Some(i) =
                     kit::segmented_icons(&mut panel, "screen-inspector-tabs", &options, selected)
@@ -506,10 +521,10 @@ impl Studio {
     }
 
     pub(super) fn center(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
-        let p = Palette::get(ui);
+        let p = fullapp_theme::of(ui.visuals().dark_mode);
         let mut changed = false;
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(p.canvas))
+            .frame(egui::Frame::NONE.fill(p.get(Role::BgWindow)))
             .show_inside(ui, |ui| {
                 let area = ui.max_rect();
                 let project = &self.document.project;
@@ -532,7 +547,7 @@ impl Studio {
                     offset: [0, 25],
                     blur: 80,
                     spread: 0,
-                    color: Color32::from_black_alpha(if ui.visuals().dark_mode { 128 } else { 38 }),
+                    color: color(ui, Role::ScreenShadowCard),
                 };
                 for offset in [-2isize, -1, 1, 2] {
                     if let Some(i) = index.checked_add_signed(offset)
@@ -680,7 +695,7 @@ impl Studio {
                                 *y = (*y + delta.y / size.y * 100.).clamp(0., 100.);
                                 super::snap(x);
                                 super::snap(y);
-                                let blue = Stroke::new(1., p.accent);
+                                let blue = Stroke::new(1., p.get(Role::Accent));
                                 if *x == 50. {
                                     ui.painter().line_segment(
                                         [rect.center_top(), rect.center_bottom()],
@@ -717,15 +732,15 @@ impl Studio {
                         rect.center() - Vec2::new(0., 28.),
                         Vec2::splat(80.),
                     );
-                    theme::icon(ui, "empty-canvas", icon, p.text.gamma_multiply(0.3));
-                    for (i, line) in ["Upload screenshots to", "get started"].iter().enumerate() {
+                    theme::icon(ui, "empty-canvas", icon, p.get(Role::Text).gamma_multiply(0.3));
+                    for (i, line) in [&t!("screen-upload-screenshots-to"), &t!("screen-get-started")].iter().enumerate() {
                         theme::text(
                             ui,
                             Pos2::new(rect.center().x, icon.bottom() + 20. + i as f32 * 18.5),
                             Align2::CENTER_TOP,
                             line,
                             16.,
-                            p.text.gamma_multiply(0.6),
+                            p.get(Role::Text).gamma_multiply(0.6),
                         );
                     }
                 }
@@ -744,7 +759,7 @@ impl Studio {
                     response.on_hover_text(tip).clicked()
                 };
                 let bold = kit::bold(14.);
-                if tool(ui, 28., "−", bold.clone(), "Zoom out") {
+                if tool(ui, 28., "−", bold.clone(), &t!("screen-zoom-out")) {
                     self.document.zoom = (before / 1.25).max(0.25);
                 }
                 if tool(
@@ -752,32 +767,32 @@ impl Studio {
                     50.,
                     &format!("{:.0}%", before * 100.),
                     bold.clone(),
-                    "Fit preview",
+                    &t!("screen-fit-preview"),
                 ) {
                     self.document.zoom = 1.;
                 }
-                if tool(ui, 28., "+", bold, "Zoom in") {
+                if tool(ui, 28., "+", bold, &t!("screen-zoom-in")) {
                     self.document.zoom = (before * 1.25).min(3.);
                 }
-                if tool(ui, 28., &glyph::SCAN.to_string(), theme::lucide(16.), "Fit") {
+                if tool(ui, 28., &glyph::SCAN.to_string(), theme::lucide(16.), &t!("screen-fit")) {
                     self.document.zoom = 1.;
                 }
                 let project = &self.document.project;
                 let name = OUTPUTS
                     .iter()
                     .find(|o| o.0 == project.output_device)
-                    .map_or("Custom", |o| o.1);
+                    .map_or(t!("screen-custom"), |o| o.1.to_string());
                 let dims = format!("{w} × {h}");
                 let name_font = kit::bold(13.5);
                 let dims_font = theme::sans(kit::BODY_SIZE);
                 let name_w = ui
                     .painter()
-                    .layout_no_wrap(name.into(), name_font.clone(), p.text)
+                    .layout_no_wrap(name.clone(), name_font.clone(), p.get(Role::Text))
                     .size()
                     .x;
                 let dims_w = ui
                     .painter()
-                    .layout_no_wrap(dims.clone(), dims_font.clone(), p.muted)
+                    .layout_no_wrap(dims.clone(), dims_font.clone(), p.get(Role::TextMuted))
                     .size()
                     .x;
                 let db = Rect::from_min_size(
@@ -790,7 +805,7 @@ impl Studio {
                     ui.painter().rect_filled(
                         db.shrink(4.),
                         kit_chrome::CONTROL_RADIUS,
-                        kit::tone(ui, kit_chrome::PANEL2),
+                        color(ui, Role::SurfaceRaised),
                     );
                 }
                 let painter = ui.painter();
@@ -799,31 +814,31 @@ impl Studio {
                     Align2::CENTER_CENTER,
                     glyph::SMARTPHONE.to_string(),
                     theme::lucide(17.),
-                    p.text,
+                    p.get(Role::Text),
                 );
                 painter.text(
                     db.left_center() + Vec2::new(36., 0.),
                     Align2::LEFT_CENTER,
                     name,
                     name_font,
-                    p.text,
+                    p.get(Role::Text),
                 );
                 painter.text(
                     db.left_center() + Vec2::new(44. + name_w, 0.),
                     Align2::LEFT_CENTER,
                     &dims,
                     dims_font,
-                    p.muted,
+                    p.get(Role::TextMuted),
                 );
                 painter.text(
                     db.right_center() - Vec2::new(18., 0.),
                     Align2::CENTER_CENTER,
                     glyph::CHEVRON_DOWN.to_string(),
                     theme::lucide(14.),
-                    p.text,
+                    p.get(Role::Text),
                 );
                 device.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Output size")
+                    egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &t!("screen-output-size"))
                 });
                 let mut output_changed = false;
                 egui::Popup::menu(&device)
@@ -844,11 +859,12 @@ impl Studio {
                                 ui.close()
                             }
                         }
+                        let custom = String::from("custom");
                         if ui
                             .selectable_value(
                                 &mut project.output_device,
-                                "custom".into(),
-                                "Custom Size",
+                                custom,
+                                &t!("screen-custom-size"),
                             )
                             .clicked()
                         {

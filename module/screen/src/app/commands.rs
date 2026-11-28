@@ -1,3 +1,4 @@
+use fullapp_i18n::t;
 use super::{AssetTarget, Event, FontTarget, Studio};
 use crate::{model::*, render, storage};
 
@@ -144,10 +145,10 @@ impl Studio {
             }
             Command::ImportBackup => {
                 if let Some(path) = rfd::FileDialog::new()
-                    .add_filter("AppScreen project", &["json"])
+                    .add_filter(&t!("screen-appscreen-project"), &["json"])
                     .pick_file()
                 {
-                    self.job(ctx, "Importing projects…", move || {
+                    self.job(ctx, &t!("screen-importing-projects"), move || {
                         Ok(Event::Projects(storage::import_projects(&path)?))
                     })
                 }
@@ -159,9 +160,9 @@ impl Studio {
                     .save_file()
                 {
                     let projects = vec![self.project().clone()];
-                    self.job(ctx, "Saving project backup…", move || {
+                    self.job(ctx, &t!("screen-saving-project-backup"), move || {
                         storage::export_projects(&path, &projects)?;
-                        Ok(Event::Done(format!("Backup saved: {}", path.display())))
+                        Ok(Event::Done(t!("screen-backup-saved", path = path.display().to_string())))
                     })
                 }
             }
@@ -173,9 +174,9 @@ impl Studio {
                         .save_file()
                 {
                     let p = self.project().clone();
-                    self.job(ctx, "Exporting full-resolution PNG…", move || {
+                    self.job(ctx, &t!("screen-exporting-full-resolution-png"), move || {
                         render::export_png(&p, &path)?;
-                        Ok(Event::Done(format!("Exported {}", path.display())))
+                        Ok(Event::Done(t!("screen-exported-path", path = path.display().to_string())))
                     })
                 }
             }
@@ -188,7 +189,7 @@ impl Studio {
                     let p = self.project().clone();
                     let progress = self.export_progress.clone();
                     progress.store(0, std::sync::atomic::Ordering::Relaxed);
-                    self.job(ctx, "Exporting screenshots…", move || {
+                    self.job(ctx, &t!("screen-exporting-screenshots"), move || {
                         let lang = if all {
                             None
                         } else {
@@ -197,7 +198,7 @@ impl Studio {
                         render::export_zip(&p, &path, lang, |p| {
                             progress.store((p * 100.) as u32, std::sync::atomic::Ordering::Relaxed)
                         })?;
-                        Ok(Event::Done(format!("Exported {}", path.display())))
+                        Ok(Event::Done(t!("screen-exported-path", path = path.display().to_string())))
                     })
                 }
             }
@@ -226,6 +227,6 @@ impl Studio {
         self.pending_import = None;
         self.import_queue.clear();
         self.changed(true);
-        self.message("AppScreen project imported", false);
+        self.message(&t!("screen-appscreen-project-imported"), false);
     }
 }

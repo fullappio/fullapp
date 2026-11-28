@@ -1,7 +1,9 @@
+use fullapp_i18n::t;
 use egui::{pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Role};
 
 use crate::ai;
-use crate::app::{pal, AiTarget, App, View};
+use crate::app::{AiTarget, App, View};
 use crate::icons;
 use fullapp_ui as kit;
 use crate::layout::{self, Cx};
@@ -51,7 +53,7 @@ fn preset_theme(name: &str) -> Theme {
 impl App {
     pub fn start_explorer(&mut self, idea: &str, desktop: bool) {
         let refs = self.take_attachments();
-        let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec!["Original styles".into()], generations: 0, dark: false, change_for: None, change_text: String::new(), refs };
+        let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec![t!("design-original-styles")], generations: 0, dark: false, change_for: None, change_text: String::new(), refs };
         for (name, preset, direction) in crate::prompts::pick_directions(0, FIRST_BATCH) {
             let mut th = preset_theme(preset);
             th.name = name.to_string();
@@ -71,7 +73,7 @@ impl App {
         v.busy = true;
         v.error = None;
         let req = ai::Request::Variant { idea: ex.idea.clone(), desktop: ex.desktop, direction: format!("{} — {}", v.name, v.direction), theme: v.theme.clone(), base, change, refs: ex.refs.clone() };
-        let label = format!("Style: {}", v.name);
+        let label = t!("design-style-label", name = v.name.as_str());
         self.start_ai(req, AiTarget::Variant(i), label);
     }
 
@@ -79,7 +81,7 @@ impl App {
         let Some(ex) = self.explorer.as_mut() else { return };
         let Some(src) = ex.variants.get(i) else { return };
         let (name, direction, preset, th, root) = (src.name.clone(), src.direction.clone(), src.preset.clone(), src.theme.clone(), src.root.clone());
-        ex.groups.push(format!("More like {name}"));
+        ex.groups.push(t!("design-more-like", name = name.as_str()));
         let g = ex.groups.len() - 1;
         ex.generations += 1;
         let first = ex.variants.len();
@@ -121,7 +123,7 @@ impl App {
         d.theme = th.clone();
         d.generated_theme = Some(th);
         d.prompts.push(ex.idea.clone());
-        let mut f = Frame::new("Home", dev, root);
+        let mut f = Frame::new(&t!("design-home"), dev, root);
         f.prompt = ex.idea.clone();
         let fid = d.add_frame(f);
         self.view = View::Editor;
@@ -134,7 +136,7 @@ impl App {
     }
 
     pub fn explorer_ui(&mut self, ctx: &Context) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let Some(ex) = self.explorer.as_ref() else {
             self.view = View::Editor;
             return;
@@ -143,71 +145,71 @@ impl App {
         let groups: Vec<(String, usize)> = ex.groups.iter().enumerate().map(|(g, t)| (t.clone(), ex.variants.iter().filter(|v| v.group == g && v.root.is_some()).count())).collect();
         let mut back = false;
         let mut toggle_dark = false;
-        egui::SidePanel::left("design_explorer_side").show_separator_line(false).exact_width(SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(p.panel).inner_margin(egui::Margin { left: 30, right: 22, top: 16, bottom: 16 })).show(ctx, |ui| {
+        egui::SidePanel::left("design_explorer_side").show_separator_line(false).exact_width(SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(color(&dark_ui, Role::SurfacePanel)).inner_margin(egui::Margin { left: 30, right: 22, top: 16, bottom: 16 })).show(ctx, |ui| {
             ui.set_style(self.ui_style());
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let w = ui.available_width();
             let panel = ui.max_rect();
-            ui.painter().line_segment([pos2(panel.max.x + 22.0 - 0.5, panel.min.y - 16.0), pos2(panel.max.x + 22.0 - 0.5, panel.max.y + 16.0)], Stroke::new(1.0, p.border));
+            ui.painter().line_segment([pos2(panel.max.x + 22.0 - 0.5, panel.min.y - 16.0), pos2(panel.max.x + 22.0 - 0.5, panel.max.y + 16.0)], Stroke::new(1.0, color(&dark_ui, Role::Line)));
             ui.horizontal(|ui| {
-                if crate::ui_left::icon_button(ui, "arrow-left", "Back to Design").clicked() {
+                if crate::ui_left::icon_button(ui, "arrow-left", &t!("design-back-to-design")).clicked() {
                     back = true;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if crate::ui_left::icon_button(ui, "sun", "Show the proposals light or dark").clicked() {
+                    if crate::ui_left::icon_button(ui, "sun", &t!("design-show-the-proposals-light-or-dark")).clicked() {
                         toggle_dark = true;
                     }
                 });
             });
             ui.add_space(14.0);
-            ui.label(egui::RichText::new("Style Explorer").font(kit::bold(kit::HEADING_SIZE)).color(p.text));
+            ui.label(egui::RichText::new(&t!("design-style-explorer")).font(kit::bold(kit::HEADING_SIZE)).color(color(&dark_ui, Role::Text)));
             ui.add_space(8.0);
-            let desc = "Browse and refine style directions for your app. Once you find a direction you like, click \"Use This Style\" to start full generation.";
-            let g = ui.painter().layout(desc.to_string(), kit::body(kit::LABEL_SIZE), p.weak, w);
+            let desc = t!("design-style-explorer-help");
+            let g = ui.painter().layout(desc.to_string(), kit::body(kit::LABEL_SIZE), color(&dark_ui, Role::TextMuted), w);
             let (r, _) = ui.allocate_exact_size(vec2(w, g.size().y), Sense::hover());
-            ui.painter().galley(r.min, g, p.weak);
+            ui.painter().galley(r.min, g, color(&dark_ui, Role::TextMuted));
             ui.add_space(10.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
-            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{n_ready} variants across {n_gen} generations"), kit::body(kit::SMALL_SIZE), p.faint);
+            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, t!("design-variants-across", variants = n_ready, generations = n_gen), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
             ui.add_space(14.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
-            ui.painter().line_segment([pos2(r.min.x - 14.0, r.center().y), pos2(r.max.x + 0.0, r.center().y)], Stroke::new(1.0, p.border));
+            ui.painter().line_segment([pos2(r.min.x - 14.0, r.center().y), pos2(r.max.x + 0.0, r.center().y)], Stroke::new(1.0, color(&dark_ui, Role::Line)));
             ui.add_space(14.0);
             let tips: [(&str, &str, &str); 6] = [
-                ("", "Hover any variant", " to reveal actions"),
-                ("", "More Like This", " creates nearby variations"),
-                ("", "Remix Colors", " shifts the palette instantly"),
-                ("", "Prompt", " for specific modifications"),
-                ("Click ", "Regenerate", " to fix issues"),
-                ("Click ", "Use This Style", " to start building"),
+                ("", &t!("design-hover-any-variant"), &t!("design-to-reveal-actions")),
+                ("", &t!("design-more-like-this"), &t!("design-creates-nearby-variations")),
+                ("", &t!("design-remix-colors"), &t!("design-shifts-the-palette-instantly")),
+                ("", &t!("design-prompt"), &t!("design-for-specific-modifications")),
+                (&t!("design-click"), &t!("design-regenerate"), &t!("design-to-fix-issues")),
+                (&t!("design-click"), &t!("design-use-this-style"), &t!("design-to-start-building")),
             ];
             for (k, (pre, key, rest)) in tips.iter().enumerate() {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 25.0), Sense::hover());
-                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{}.", k + 1), kit::body(kit::LABEL_SIZE), p.text);
+                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{}.", k + 1), kit::body(kit::LABEL_SIZE), color(&dark_ui, Role::Text));
                 let mut job = egui::text::LayoutJob::default();
-                let plain = egui::TextFormat::simple(kit::body(kit::LABEL_SIZE), p.weak);
-                let strong = egui::TextFormat::simple(kit::semibold(kit::LABEL_SIZE), p.text);
+                let plain = egui::TextFormat::simple(kit::body(kit::LABEL_SIZE), color(&dark_ui, Role::TextMuted));
+                let strong = egui::TextFormat::simple(kit::semibold(kit::LABEL_SIZE), color(&dark_ui, Role::Text));
                 let (kf, pf) = if k == 0 { (plain.clone(), plain.clone()) } else { (strong.clone(), plain.clone()) };
                 job.append(pre, 0.0, pf.clone());
                 job.append(key, 0.0, kf);
                 job.append(rest, 0.0, pf);
                 let g = ui.painter().layout_job(job);
-                ui.painter().galley(pos2(r.min.x + 22.0, r.center().y - g.size().y / 2.0), g, p.text);
+                ui.painter().galley(pos2(r.min.x + 22.0, r.center().y - g.size().y / 2.0), g, color(&dark_ui, Role::Text));
             }
             ui.add_space(14.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
-            ui.painter().line_segment([pos2(r.min.x - 14.0, r.center().y), pos2(r.max.x + 0.0, r.center().y)], Stroke::new(1.0, p.border));
+            ui.painter().line_segment([pos2(r.min.x - 14.0, r.center().y), pos2(r.max.x + 0.0, r.center().y)], Stroke::new(1.0, color(&dark_ui, Role::Line)));
             ui.add_space(12.0);
             for (gi, (title, count)) in groups.iter().enumerate() {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
-                let dot = if gi == 0 { Color32::from_rgb(0x43, 0xA0, 0x47) } else { p.accent };
+                let dot = if gi == 0 { color(&dark_ui, Role::DesignGroupFirst) } else { color(&dark_ui, Role::Accent) };
                 ui.painter().circle_filled(pos2(r.min.x + 4.0, r.center().y), 4.0, dot);
-                let g = ui.painter().layout_no_wrap(title.clone(), kit::semibold(kit::LABEL_SIZE), p.text);
+                let g = ui.painter().layout_no_wrap(title.clone(), kit::semibold(kit::LABEL_SIZE), color(&dark_ui, Role::Text));
                 let tw = g.size().x;
-                ui.painter().galley(pos2(r.min.x + 16.0, r.center().y - g.size().y / 2.0), g, p.text);
+                ui.painter().galley(pos2(r.min.x + 16.0, r.center().y - g.size().y / 2.0), g, color(&dark_ui, Role::Text));
                 let cr = Rect::from_min_size(pos2(r.min.x + 16.0 + tw + 6.0, r.center().y - 8.0), vec2(14.0 + 6.0 * (count.to_string().len() as f32 - 1.0), 16.0));
-                ui.painter().rect_filled(cr, 4, p.band);
-                ui.painter().text(cr.center(), Align2::CENTER_CENTER, count.to_string(), kit::body(kit::SMALL_SIZE), p.faint);
+                ui.painter().rect_filled(cr, 4, color(&dark_ui, Role::SurfaceRaised));
+                ui.painter().text(cr.center(), Align2::CENTER_CENTER, count.to_string(), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
             }
         });
         if back {
@@ -222,7 +224,7 @@ impl App {
             }
         }
         let mut act: Option<(usize, &'static str)> = None;
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.panel)).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(color(&dark_ui, Role::SurfacePanel))).show(ctx, |ui| {
             ui.set_style(self.ui_style());
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let Some(ex) = self.explorer.as_ref() else { return };
@@ -258,14 +260,14 @@ impl App {
                             card_skeleton(&painter, r, i, now);
                             animating = true;
                             if let Some(e) = &v.error {
-                                let g = painter.layout(e.chars().take(140).collect::<String>(), kit::body(kit::SMALL_SIZE), Color32::from_rgb(0xB0, 0x30, 0x30), r.width() - 40.0);
+                                let g = painter.layout(e.chars().take(140).collect::<String>(), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::DesignError), r.width() - 40.0);
                                 let pos = pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y - 4.0);
-                                painter.rect_filled(Rect::from_min_size(pos - vec2(8.0, 6.0), g.size() + vec2(16.0, 12.0)), 6, Color32::from_rgba_unmultiplied(255, 255, 255, 230));
-                                painter.galley(pos, g, Color32::from_rgb(0xB0, 0x30, 0x30));
+                                painter.rect_filled(Rect::from_min_size(pos - vec2(8.0, 6.0), g.size() + vec2(16.0, 12.0)), 6, color(&dark_ui, Role::DesignErrorFill));
+                                painter.galley(pos, g, color(&dark_ui, Role::DesignError));
                             }
                         }
                     }
-                    ui.painter().rect_stroke(r, 10, Stroke::new(1.0, p.border), StrokeKind::Inside);
+                    ui.painter().rect_stroke(r, 10, Stroke::new(1.0, color(&dark_ui, Role::Line)), StrokeKind::Inside);
                     let over = resp.contains_pointer();
                     let show = (over || ex.change_for == Some(i)) && v.root.is_some() && !v.busy;
                     if v.error.is_some() && over {
@@ -285,7 +287,7 @@ impl App {
             });
             if self.photos.take_shown() {
                 let r = ui.max_rect();
-                ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, "Photos: Pixabay", kit::body(kit::SMALL_SIZE), p.faint);
+                ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, &t!("design-photos-pixabay"), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
             }
         });
         if let Some(i) = self.explorer.as_ref().and_then(|e| e.change_for) {
@@ -293,12 +295,12 @@ impl App {
             let mut close = false;
             egui::Area::new(Id::new("design_ex_change")).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -40.0)).order(egui::Order::Foreground).show(ctx, |ui| {
                 ui.set_style(self.ui_style());
-                egui::Frame::new().fill(p.panel).stroke(Stroke::new(1.0, p.border)).corner_radius(fullapp_ui::chrome::PANEL_RADIUS).inner_margin(12).shadow(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: Color32::from_black_alpha(30) }).show(ui, |ui| {
+                egui::Frame::new().fill(color(&dark_ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, color(&dark_ui, Role::Line))).corner_radius(fullapp_ui::chrome::PANEL_RADIUS).inner_margin(12).shadow(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: color(&dark_ui, Role::DesignShadowSoft) }).show(ui, |ui| {
                     ui.set_width(560.0);
                     let name = self.explorer.as_ref().and_then(|e| e.variants.get(i)).map(|v| v.name.clone()).unwrap_or_default();
-                    kit::field_label(ui, &format!("Changes to \"{name}\""));
+                    kit::field_label(ui, &t!("design-changes-to", name = name.as_str()));
                     if let Some(ex) = self.explorer.as_mut() {
-                        let te = ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut ex.change_text).hint_text("Describe what to change…").vertical_align(egui::Align::Center));
+                        let te = ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut ex.change_text).hint_text(&t!("design-describe-what-to-change")).vertical_align(egui::Align::Center));
                         te.request_focus();
                         if ui.input(|k| k.key_pressed(Key::Enter)) && !ex.change_text.trim().is_empty() {
                             submit = true;
@@ -350,11 +352,12 @@ impl App {
 }
 
 fn card_skeleton(painter: &egui::Painter, r: Rect, i: usize, now: f64) {
-    painter.rect_filled(r, 10, Color32::from_rgb(0xF6, 0xF6, 0xF6));
+    let (base, pulsed) = (color(painter.ctx(), Role::DesignCardSkeleton), color(painter.ctx(), Role::DesignCardSkeletonPulse));
+    painter.rect_filled(r, 10, base);
     let pulse = crate::ui_canvas::skeleton_pulse(now % 3.0 + 0.7);
     let c = |a: f32| {
-        let v = 0xF6 as f32 + (0xE2 as f32 - 0xF6 as f32) * a * pulse;
-        Color32::from_gray(v as u8)
+        let v = base.r() as f32 + (pulsed.r() as f32 - base.r() as f32) * a * pulse;
+        Color32::from_rgb(v as u8, v as u8, v as u8)
     };
     let k = r.width() / 300.0;
     let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(r.min + vec2(x, y) * k, vec2(w, h) * k);
@@ -392,8 +395,8 @@ fn card_skeleton(painter: &egui::Painter, r: Rect, i: usize, now: f64) {
 }
 
 fn frosted(painter: &egui::Painter, r: Rect, radius: u8) {
-    painter.rect_filled(r, radius, Color32::from_rgba_unmultiplied(0xFA, 0xFA, 0xFA, 232));
-    painter.rect_stroke(r, radius, Stroke::new(1.0, Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 200)), StrokeKind::Inside);
+    painter.rect_filled(r, radius, color(painter.ctx(), Role::DesignFrost));
+    painter.rect_stroke(r, radius, Stroke::new(1.0, color(painter.ctx(), Role::DesignFrostEdge)), StrokeKind::Inside);
 }
 
 fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> Option<(usize, &'static str)> {
@@ -401,38 +404,38 @@ fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> 
     let mut out = None;
     let top = Rect::from_min_size(r.min + vec2(8.0, 6.0), vec2(r.width() - 16.0, 44.0));
     frosted(&painter, top, 10);
-    let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), kit::semibold(kit::BODY_SIZE), Color32::from_rgb(0x1A, 0x1A, 0x1C));
+    let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), kit::semibold(kit::BODY_SIZE), color(ui, Role::DesignFrostText));
     job.wrap.max_width = top.width() - 54.0;
     job.wrap.max_rows = 1;
     job.wrap.overflow_character = Some('…');
     let g = painter.layout_job(job);
-    painter.galley(pos2(top.min.x + 12.0, top.center().y - g.size().y / 2.0), g, Color32::BLACK);
+    painter.galley(pos2(top.min.x + 12.0, top.center().y - g.size().y / 2.0), g, color(ui, Role::DesignFrostText));
     let rg = Rect::from_center_size(pos2(top.max.x - 20.0, top.center().y), vec2(26.0, 26.0));
     let rresp = ui.interact(rg, Id::new(("ex_regen", i)), Sense::click());
     if rresp.hovered() {
-        painter.rect_filled(rg, 6, Color32::from_black_alpha(14));
+        painter.rect_filled(rg, 6, color(ui, Role::DesignFrostHover));
     }
-    icons::lucide(&painter, rg.center(), 14.0, "refresh-cw", Color32::from_rgb(0x55, 0x55, 0x58));
-    if rresp.on_hover_text("Regenerate").clicked() {
+    icons::lucide(&painter, rg.center(), 14.0, "refresh-cw", color(ui, Role::DesignFrostIcon));
+    if rresp.on_hover_text(&t!("design-regenerate")).clicked() {
         out = Some((i, "regen"));
     }
     let panel = Rect::from_min_max(pos2(r.min.x + 8.0, r.max.y - 160.0), pos2(r.max.x - 8.0, r.max.y - 8.0));
     frosted(&painter, panel, 10);
-    let items: [(&str, &'static str); 3] = [("More Like This", "more"), ("Remix Colors", "remix"), ("Prompt for Changes", "prompt")];
+    let items: [(&str, &'static str); 3] = [(&t!("design-more-like-this"), "more"), (&t!("design-remix-colors"), "remix"), (&t!("design-prompt-for-changes"), "prompt")];
     for (k, (label, key)) in items.iter().enumerate() {
         let row = Rect::from_min_size(pos2(panel.min.x + 6.0, panel.min.y + 8.0 + k as f32 * 34.0), vec2(panel.width() - 12.0, 32.0));
         let resp = ui.interact(row, Id::new(("ex_act", i, k)), Sense::click());
         if resp.hovered() || (prompting && *key == "prompt") {
-            painter.rect_filled(row, 6, Color32::from_black_alpha(12));
+            painter.rect_filled(row, 6, color(ui, Role::DesignFrostRow));
         }
-        painter.text(row.center(), Align2::CENTER_CENTER, *label, kit::body(kit::BODY_SIZE), Color32::from_rgb(0x1A, 0x1A, 0x1C));
+        painter.text(row.center(), Align2::CENTER_CENTER, *label, kit::body(kit::BODY_SIZE), color(ui, Role::DesignFrostText));
         if resp.clicked() {
             out = Some((i, *key));
         }
     }
     let ub = Rect::from_min_max(pos2(panel.min.x + 8.0, panel.max.y - 40.0), pos2(panel.max.x - 8.0, panel.max.y - 8.0));
     let uresp = ui.interact(ub, Id::new(("ex_use", i)), Sense::click());
-    kit::paint_accent_button(ui, ub, &uresp, None, "Use This Style");
+    kit::paint_accent_button(ui, ub, &uresp, None, &t!("design-use-this-style"));
     if uresp.clicked() {
         out = Some((i, "use"));
     }
@@ -442,6 +445,6 @@ fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> 
 fn retry_button(ui: &mut Ui, r: Rect, i: usize) -> Option<(usize, &'static str)> {
     let b = Rect::from_center_size(pos2(r.center().x, r.center().y + 34.0), vec2(110.0, 30.0));
     let resp = ui.interact(b, Id::new(("ex_retry", i)), Sense::click());
-    kit::paint_accent_button(ui, b, &resp, None, "Try again");
+    kit::paint_accent_button(ui, b, &resp, None, &t!("design-try-again"));
     resp.clicked().then_some((i, "regen"))
 }

@@ -694,3 +694,37 @@ fn panels_write_in_builds_inter_at_the_kit_sizes() {
         }
     }
 }
+
+const CONTENT: [&str; 6] = ["render.rs", "export.rs", "layout.rs", "generator.rs", "style.rs", "port_tests.rs"];
+
+#[test]
+fn every_text_exists_in_both_languages_and_every_used_key_exists() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert_eq!(fullapp_i18n::check::problems(&crate::LOCALE), Vec::<String>::new());
+    assert_eq!(fullapp_i18n::check::unknown_keys(&crate::LOCALE, &src), Vec::<String>::new());
+    let tables = crate::ui_theme::WEIGHTS.iter().map(|(_, key)| *key).chain(crate::ui_theme::COLOR_GROUPS.iter().map(|(key, _)| *key));
+    for key in tables {
+        for language in fullapp_i18n::Language::ALL {
+            assert!(crate::LOCALE.has(language, key), "{key}");
+        }
+    }
+}
+
+#[test]
+fn no_hardcoded_label_and_no_interface_colour_literal() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let content = |line: &String| CONTENT.iter().any(|file| line.contains(&format!("/{file}:")));
+    let labels: Vec<String> = fullapp_i18n::check::hardcoded_labels(&src).into_iter().filter(|line| !content(line)).collect();
+    assert_eq!(labels, Vec::<String>::new());
+    let colours: Vec<String> = fullapp_theme::guard::literal_colours(&src).into_iter().filter(|line| !content(line)).collect();
+    assert_eq!(colours, Vec::<String>::new());
+}
+
+#[test]
+fn design_reads_french() {
+    let french = |key: &str| fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::French, key, Vec::new());
+    assert_eq!(french("design-layers"), "Calques");
+    assert_eq!(french("cancel"), "Annuler");
+    let count = fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::French, "design-frames-exported", vec![("count", fullapp_i18n::Value::from(2))]);
+    assert_eq!(count, "2 cadres exportés");
+}

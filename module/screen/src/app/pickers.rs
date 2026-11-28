@@ -1,6 +1,7 @@
+use fullapp_i18n::t;
 use super::{
     Command, Event, Studio, inspector,
-    theme::{self, Palette},
+    theme::{self},
 };
 use crate::{
     model::*,
@@ -8,6 +9,7 @@ use crate::{
     services, storage,
 };
 use egui::{Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureOptions, Ui, Vec2};
+use fullapp_theme::Role;
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::OnceLock};
 #[derive(Deserialize, Clone)]
@@ -55,19 +57,19 @@ impl Studio {
     }
     fn inline_picker(&mut self, ui: &mut Ui) -> bool {
         let icons = self.icons_open;
-        let p = Palette::get(ui);
+        let p = fullapp_theme::of(ui.visuals().dark_mode);
         let mut choice = None;
         let mut requests = vec![];
         egui::Frame::NONE
-            .fill(p.panel)
-            .stroke(Stroke::new(1., p.border))
+            .fill(p.get(Role::SurfacePanel))
+            .stroke(Stroke::new(1., p.get(Role::Line)))
             .corner_radius(fullapp_ui::FIELD_RADIUS)
             .inner_margin(6)
             .show(ui, |ui| {
                 let response = fullapp_ui::search_box(
                     ui,
                     &mut self.picker_search,
-                    if icons { "Search icons..." } else { "Search emoji..." },
+                    &if icons { t!("screen-search-icons") } else { t!("screen-search-emoji") },
                 )
                 .inner;
                 if self.picker_focus {
@@ -75,11 +77,11 @@ impl Studio {
                     self.picker_focus = false;
                 }
                 let categories: &[(&str, &str)] = if icons {
-                    &[("popular", "Popular"), ("all", "All")]
+                    &[("popular", &t!("screen-popular")), ("all", &t!("screen-all"))]
                 } else {
-                    &[("popular", "Popular"), ("smileys", "Smileys"), ("objects", "Objects"),
-                      ("symbols", "Symbols"), ("animals", "Animals"), ("food", "Food"),
-                      ("travel", "Travel"), ("flags", "Flags")]
+                    &[("popular", &t!("screen-popular")), ("smileys", &t!("screen-smileys")), ("objects", &t!("screen-objects")),
+                      ("symbols", &t!("screen-symbols")), ("animals", &t!("screen-animals")), ("food", &t!("screen-food")),
+                      ("travel", &t!("screen-travel")), ("flags", &t!("screen-flags"))]
                 };
                 let small = theme::sans(fullapp_ui::SMALL_SIZE);
                 let available = ui.available_width();
@@ -87,7 +89,7 @@ impl Studio {
                 let (mut x, mut y) = (0., 0.);
                 for &(key, label) in categories {
                     let width = ui.painter()
-                        .layout_no_wrap(label.into(), small.clone(), p.text)
+                        .layout_no_wrap(label.into(), small.clone(), p.get(Role::Text))
                         .size().x + 16.;
                     if x + width > available {
                         x = 0.;
@@ -104,11 +106,11 @@ impl Studio {
                         ui.make_persistent_id(("picker-category", key)), Sense::click());
                     let active = self.picker_category == key;
                     ui.painter().rect(rect, fullapp_ui::chrome::CONTROL_RADIUS,
-                        if active { p.accent } else if response.hovered() { p.field } else { Color32::TRANSPARENT },
-                        Stroke::new(1., if active { p.accent } else { fullapp_ui::tone(ui, fullapp_ui::FIELD_EDGE) }),
+                        if active { p.get(Role::Accent) } else if response.hovered() { p.get(Role::SurfaceRaised) } else { Color32::TRANSPARENT },
+                        Stroke::new(1., if active { p.get(Role::Accent) } else { fullapp_ui::tone(ui, fullapp_ui::FIELD_EDGE) }),
                         StrokeKind::Inside);
                     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, small.clone(),
-                        if active { Color32::WHITE } else { p.muted });
+                        if active { p.get(Role::AccentText) } else { p.get(Role::TextMuted) });
                     response.widget_info(|| egui::WidgetInfo::selected(
                         egui::WidgetType::SelectableLabel, true, active, label));
                     if response.clicked() {
@@ -173,8 +175,8 @@ impl Studio {
                                             ui.painter().rect(
                                                 rect,
                                                 fullapp_ui::chrome::CONTROL_RADIUS,
-                                                p.field,
-                                                Stroke::new(1., p.accent),
+                                                p.get(Role::SurfaceRaised),
+                                                Stroke::new(1., p.get(Role::Accent)),
                                                 StrokeKind::Inside,
                                             );
                                         }
@@ -190,7 +192,7 @@ impl Studio {
                                                         Pos2::ZERO,
                                                         Pos2::new(1., 1.),
                                                     ),
-                                                    p.muted,
+                                                    p.get(Role::TextMuted),
                                                 );
                                             } else if !self.picker_requested.contains(key) && ui.is_rect_visible(rect) {
                                                 requests.push(key.clone());
@@ -245,7 +247,7 @@ impl Studio {
             for name in &requests {
                 self.picker_requested.insert(name.clone());
             }
-            self.job(ui.ctx(), "Loading icons…", move || {
+            self.job(ui.ctx(), &t!("screen-loading-icons"), move || {
                 let values = std::thread::scope(|scope| {
                     let handles: Vec<_> = requests
                         .chunks(12)
@@ -324,7 +326,7 @@ impl Studio {
         self.icons_open = false;
         self.emoji_open = false;
         if let Some((screen, id, name)) = request {
-            self.job(ctx, "Loading icon…", move || {
+            self.job(ctx, &t!("screen-loading-icon"), move || {
                 Ok(Event::Icon(screen, id, services::fetch_icon(&name)?))
             });
         }

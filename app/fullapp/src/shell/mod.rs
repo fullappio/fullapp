@@ -315,6 +315,17 @@ impl App {
         if let Some(language) = args.value("--language").and_then(fullapp_i18n::Language::from_code) {
             app.preferences.force_language(language);
         }
+        let studio = match args.value("--studio") {
+            Some("design") => Some(ModuleId::Design),
+            Some("screen") => Some(ModuleId::Screen),
+            _ => None,
+        };
+        if let Some(studio) = studio {
+            let path = app.build.project_path().map(Path::to_path_buf);
+            if let Err(error) = app.studios.borrow_mut().activate(studio, path.as_deref()) {
+                app.build.editor.toast(error);
+            }
+        }
         if let Some(section) = args.value("--preferences").map(|key| Section::from_key(key).unwrap_or_default()).or_else(|| args.has("--preferences").then_some(Section::Appearance)) {
             app.window.open_at(section);
         }

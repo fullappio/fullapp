@@ -16,6 +16,8 @@ fullapp-module.workspace = true
 fullapp-ui.workspace = true
 fullapp-platform.workspace = true
 fullapp-store.workspace = true
+fullapp-theme.workspace = true
+fullapp-i18n.workspace = true
 glam = "0.30"
 gltf = "1.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }

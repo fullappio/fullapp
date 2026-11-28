@@ -9,6 +9,7 @@ mod modals;
 mod pickers;
 mod preview;
 mod theme;
+use fullapp_i18n::t;
 use crate::{model::*, render, services, storage};
 use anyhow::Result;
 use commands::Command;
@@ -276,7 +277,7 @@ impl Module for Studio {
         let paths: Vec<PathBuf> = dropped.into_iter().filter_map(|f| f.path).collect();
         if !paths.is_empty() {
             let project_id = self.project().id.clone();
-            self.job(ctx, "Importing dropped images…", move || {
+            self.job(ctx, &t!("screen-importing-dropped-images"), move || {
                 let assets = paths
                     .iter()
                     .map(|p| storage::read_asset(p))
@@ -363,7 +364,7 @@ impl Module for Studio {
                 Ok(())
             }
             #[allow(unreachable_patterns)]
-            _ => Err("Screens cannot receive that item.".into()),
+            _ => Err(t!("screen-screens-cannot-receive-that-item")),
         }
     }
 }

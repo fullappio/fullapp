@@ -19,6 +19,9 @@ fn the_dark_theme_gives_back_the_old_colours_exactly() {
     for (name, old, role) in legacy::PAIRS {
         assert_eq!(dark().get(*role), *old, "{name} → {}", role.name());
     }
+    for (name, old, role) in legacy::LIGHT_PAIRS {
+        assert_eq!(light().get(*role), *old, "{name} → {}", role.name());
+    }
 }
 
 #[test]

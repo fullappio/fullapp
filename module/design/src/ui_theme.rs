@@ -1,7 +1,8 @@
+use fullapp_i18n::t;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_theme::{color, Role};
 
-use fullapp_ui::chrome::{BORDER, MUTED, PANEL2, TEXT};
-use fullapp_ui::{self as kit, tone};
+use fullapp_ui as kit;
 
 use crate::app::App;
 use crate::icons;
@@ -11,15 +12,15 @@ const FIELD_X: f32 = 85.0;
 
 pub const COLOR_GROUPS: [(&str, &[&str]); 4] = [
     (
-        "Brand",
+        "design-brand",
         &["primary", "on_primary", "primary_container", "on_primary_container", "secondary", "on_secondary", "secondary_container", "on_secondary_container", "accent", "on_accent", "accent_container", "on_accent_container"],
     ),
     (
-        "Surfaces & Content",
+        "design-surfaces-content",
         &["background", "on_background", "secondary_background", "surface", "on_surface", "surface_variant", "on_surface_variant", "primary_text", "secondary_text", "hint", "outline", "divider"],
     ),
-    ("Status", &["success", "on_success", "warning", "on_warning", "error", "on_error", "info", "on_info"]),
-    ("Utility", &["transparent", "full_contrast"]),
+    ("design-status", &["success", "on_success", "warning", "on_warning", "error", "on_error", "info", "on_info"]),
+    ("design-utility", &["transparent", "full_contrast"]),
 ];
 
 const TOP_FONTS: [&str; 13] = ["Inter", "Roboto", "Open Sans", "Lato", "Poppins", "Montserrat", "Noto Sans", "Source Sans 3", "Merriweather", "Work Sans", "Sora", "JetBrains Mono", "Geist"];
@@ -31,15 +32,15 @@ pub fn all_fonts() -> Vec<&'static str> {
 }
 
 pub const WEIGHTS: [(u16, &str); 9] = [
-    (100, "100 - Thin"),
-    (200, "200 - Extra Light"),
-    (300, "300 - Light"),
-    (400, "400 - Regular"),
-    (500, "500 - Medium"),
-    (600, "600 - Semi Bold"),
-    (700, "700 - Bold"),
-    (800, "800 - Extra Bold"),
-    (900, "900 - Black"),
+    (100, "design-100-thin"),
+    (200, "design-200-extra-light"),
+    (300, "design-300-light"),
+    (400, "design-400-regular"),
+    (500, "design-500-medium"),
+    (600, "design-600-semi-bold"),
+    (700, "design-700-bold"),
+    (800, "design-800-extra-bold"),
+    (900, "design-900-black"),
 ];
 
 pub fn token_title(t: &str) -> String {
@@ -48,9 +49,9 @@ pub fn token_title(t: &str) -> String {
 
 pub fn preset_label(d: &Design) -> String {
     if theme::same_values(&d.theme, d.generated_theme.as_ref().unwrap_or(&d.theme)) {
-        return "Generated Theme".into();
+        return t!("design-generated-theme");
     }
-    theme::presets().into_iter().find(|p| theme::same_values(&d.theme, p)).map(|p| p.name).unwrap_or_else(|| "Custom".into())
+    theme::presets().into_iter().find(|p| theme::same_values(&d.theme, p)).map(|p| p.name).unwrap_or_else(|| t!("design-custom"))
 }
 
 struct Look {
@@ -64,11 +65,11 @@ struct Look {
 
 fn look(ui: &Ui) -> Look {
     Look {
-        text: tone(ui, TEXT),
-        label: tone(ui, MUTED),
-        hover: tone(ui, PANEL2),
-        border: tone(ui, kit::FIELD_EDGE),
-        line: tone(ui, BORDER),
+        text: color(ui, Role::Text),
+        label: color(ui, Role::TextMuted),
+        hover: color(ui, Role::SurfaceRaised),
+        border: color(ui, Role::FieldEdge),
+        line: color(ui, Role::Line),
     }
 }
 
@@ -82,7 +83,7 @@ fn header(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, default_open
     ui.add_space(6.0);
     let (resp, r, title_w) = kit::section_head(ui, title, open);
     if let Some(n) = count {
-        ui.painter().text(pos2(r.min.x + title_w + 5.0, r.center().y), Align2::LEFT_CENTER, format!("({n})"), kit::body(kit::SECTION_SIZE), tone(ui, MUTED));
+        ui.painter().text(pos2(r.min.x + title_w + 5.0, r.center().y), Align2::LEFT_CENTER, format!("({n})"), kit::body(kit::SECTION_SIZE), color(ui, Role::TextMuted));
     }
     if resp.clicked() {
         open = !open;
@@ -111,8 +112,8 @@ fn field_box(ui: &Ui, r: Rect, hovered: bool) {
 
 fn drop_field(ui: &mut Ui, r: Rect, id: Id, text: &str) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
-    let edge = if resp.hovered() { kit::FIELD_EDGE_HOVER } else { kit::FIELD_EDGE };
-    ui.painter().rect(r, kit::FIELD_RADIUS, Color32::TRANSPARENT, Stroke::new(1.0, tone(ui, edge)), StrokeKind::Inside);
+    let edge = if resp.hovered() { Role::FieldEdgeHover } else { Role::FieldEdge };
+    ui.painter().rect(r, kit::FIELD_RADIUS, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, edge)), StrokeKind::Inside);
     let lk = look(ui);
     let clip = Rect::from_min_max(r.min, pos2(r.right() - 28.0, r.bottom()));
     ui.painter().with_clip_rect(clip).text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, text, kit::body(kit::BODY_SIZE), lk.text);
@@ -123,14 +124,14 @@ fn drop_field(ui: &mut Ui, r: Rect, id: Id, text: &str) -> egui::Response {
 
 fn checker(ui: &Ui, r: Rect) {
     let p = ui.painter().with_clip_rect(r);
-    p.rect_filled(r, 0, Color32::WHITE);
+    p.rect_filled(r, 0, color(ui, Role::SwatchBase));
     let s = 4.0;
     let mut y = r.min.y;
     let mut row = 0;
     while y < r.max.y {
         let mut x = r.min.x + if row % 2 == 0 { 0.0 } else { s };
         while x < r.max.x {
-            p.rect_filled(Rect::from_min_size(pos2(x, y), vec2(s, s)), 0, Color32::from_gray(0xD9));
+            p.rect_filled(Rect::from_min_size(pos2(x, y), vec2(s, s)), 0, color(ui, Role::Checker));
             x += 2.0 * s;
         }
         y += s;
@@ -165,7 +166,7 @@ fn swatch(ui: &Ui, sw: Rect, c: [u8; 4]) {
     } else {
         ui.painter().rect_filled(sw, 4, solid);
     }
-    ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, tone(ui, kit::FIELD_EDGE_HOVER)), StrokeKind::Inside);
+    ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, color(ui, Role::FieldEdgeHover)), StrokeKind::Inside);
 }
 
 fn color_field(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response {
@@ -205,7 +206,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     shade.add_triangle(0, 1, 2);
     shade.add_triangle(0, 2, 3);
     ui.painter().add(egui::Shape::mesh(shade));
-    ui.painter().rect_stroke(sq, 6, Stroke::new(1.0, tone(ui, BORDER)), StrokeKind::Inside);
+    ui.painter().rect_stroke(sq, 6, Stroke::new(1.0, color(ui, Role::Line)), StrokeKind::Inside);
     if let Some(pp) = resp.interact_pointer_pos() {
         if resp.dragged() || resp.clicked() {
             hsva.s = ((pp.x - sq.min.x) / sq.width()).clamp(0.0, 1.0);
@@ -214,8 +215,8 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
         }
     }
     let knob = pos2(sq.min.x + hsva.s * sq.width(), sq.min.y + (1.0 - hsva.v) * sq.height());
-    ui.painter().circle_stroke(knob, 7.0, Stroke::new(1.5, Color32::WHITE));
-    ui.painter().circle_stroke(knob, 8.0, Stroke::new(0.5, Color32::from_black_alpha(90)));
+    ui.painter().circle_stroke(knob, 7.0, Stroke::new(1.5, color(ui, Role::Knob)));
+    ui.painter().circle_stroke(knob, 8.0, Stroke::new(0.5, color(ui, Role::DesignKnobEdge)));
     ui.add_space(18.0);
     let bar = |ui: &mut Ui| -> (Rect, egui::Response) {
         let (r, resp) = ui.allocate_exact_size(vec2(w, 14.0), Sense::click_and_drag());
@@ -245,7 +246,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     }
     let hk = pos2(hb.min.x + hsva.h * hb.width(), hb.center().y);
     ui.painter().circle_filled(hk, 7.0, hue);
-    ui.painter().circle_stroke(hk, 7.0, Stroke::new(2.0, Color32::WHITE));
+    ui.painter().circle_stroke(hk, 7.0, Stroke::new(2.0, color(ui, Role::Knob)));
     ui.add_space(6.0);
     let (ab, aresp) = bar(ui);
     checker(ui, ab);
@@ -266,7 +267,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     }
     let ak = pos2(ab.min.x + hsva.a * ab.width(), ab.center().y);
     ui.painter().circle_filled(ak, 7.0, solid);
-    ui.painter().circle_stroke(ak, 7.0, Stroke::new(2.0, Color32::WHITE));
+    ui.painter().circle_stroke(ak, 7.0, Stroke::new(2.0, color(ui, Role::Knob)));
     ui.add_space(12.0);
     let (hr, _) = ui.allocate_exact_size(vec2(w, 29.0), Sense::hover());
     field_box(ui, hr, false);
@@ -292,7 +293,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     } else {
         ui.data_mut(|d| d.remove::<String>(tkey));
     }
-    ui.painter().text(pos2(hr.max.x - 8.0, hr.center().y), Align2::RIGHT_CENTER, format!("{}%", (hsva.a * 100.0).round() as i32), kit::body(kit::LABEL_SIZE), tone(ui, MUTED));
+    ui.painter().text(pos2(hr.max.x - 8.0, hr.center().y), Align2::RIGHT_CENTER, format!("{}%", (hsva.a * 100.0).round() as i32), kit::body(kit::LABEL_SIZE), color(ui, Role::TextMuted));
     ui.data_mut(|d| d.insert_temp(key, [hsva.h, hsva.s, hsva.v, hsva.a]));
     if changed {
         Some(hsva.to_srgba_unmultiplied())
@@ -321,10 +322,10 @@ fn slider(ui: &mut Ui, id: Id, v: f32) -> Option<f32> {
 fn chip(ui: &mut Ui, text: &str) {
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 20.0), Sense::hover());
-    let g = ui.painter().layout_no_wrap(text.to_string(), kit::body(kit::SMALL_SIZE), tone(ui, MUTED));
+    let g = ui.painter().layout_no_wrap(text.to_string(), kit::body(kit::SMALL_SIZE), color(ui, Role::TextMuted));
     let cr = Rect::from_min_max(pos2(r.max.x - g.size().x - 14.0, r.min.y), r.max);
-    ui.painter().rect_filled(cr, fullapp_ui::chrome::CONTROL_RADIUS, tone(ui, PANEL2));
-    ui.painter().galley(pos2(cr.min.x + 7.0, cr.center().y - g.size().y / 2.0), g, tone(ui, MUTED));
+    ui.painter().rect_filled(cr, fullapp_ui::chrome::CONTROL_RADIUS, color(ui, Role::SurfaceRaised));
+    ui.painter().galley(pos2(cr.min.x + 7.0, cr.center().y - g.size().y / 2.0), g, color(ui, Role::TextMuted));
 }
 
 fn num_row(ui: &mut Ui, id: Id, label: &str, label_x: f32, field_x: f32, v: f32) -> Option<f32> {
@@ -383,7 +384,7 @@ impl App {
 
         let presets = theme::presets();
         ui.add_space(2.0);
-        if header(ui, "presets", "Preset Themes", Some(presets.len()), true, true) {
+        if header(ui, "presets", &t!("design-preset-themes"), Some(presets.len()), true, true) {
             let label = preset_label(snap);
             let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
             let resp = drop_field(ui, r, Id::new("theme_preset_field"), &label);
@@ -391,7 +392,7 @@ impl App {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 let mut rows: Vec<(String, Option<Theme>)> = Vec::new();
                 let original = snap.generated_theme.as_ref().unwrap_or(&snap.theme);
-                rows.push(("Generated Theme".into(), Some(original.clone())));
+                rows.push((t!("design-generated-theme"), Some(original.clone())));
                 for p in &presets {
                     rows.push((p.name.clone(), Some(p.clone())));
                 }
@@ -414,7 +415,7 @@ impl App {
                     if rresp.clicked() {
                         if let Some(t) = t {
                             th = t;
-                            gen_pick = name == "Generated Theme";
+                            gen_pick = name == t!("design-generated-theme");
                         }
                         ui.close();
                     }
@@ -423,13 +424,13 @@ impl App {
             ui.add_space(6.0);
         }
 
-        if header(ui, "assets", "Assets", Some(0), false, false) {
+        if header(ui, "assets", &t!("design-assets"), Some(0), false, false) {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, "No assets yet.", kit::body(kit::BODY_SIZE), lk.label);
+            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, &t!("design-no-assets-yet"), kit::body(kit::BODY_SIZE), lk.label);
             ui.add_space(6.0);
         }
 
-        if header(ui, "fonts", "Fonts", Some(3), true, false) {
+        if header(ui, "fonts", &t!("design-fonts"), Some(3), true, false) {
             for role in [FontRole::Primary, FontRole::Secondary, FontRole::Mono] {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                 row_label(ui, r, role.label(), 0.0, FIELD_X - 6.0);
@@ -443,12 +444,12 @@ impl App {
             }
         }
 
-        let title = if dark { "Colors (Dark)" } else { "Colors (Light)" };
-        if header(ui, "colors", title, Some(theme::COLOR_TOKENS.len()), true, false) {
+        let title = if dark { t!("design-colors-dark") } else { t!("design-colors-light") };
+        if header(ui, "colors", &title, Some(theme::COLOR_TOKENS.len()), true, false) {
             for (gi, (gname, toks)) in COLOR_GROUPS.iter().enumerate() {
                 ui.add_space(if gi == 0 { 0.0 } else { 6.0 });
                 let (gr, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-                ui.painter().text(pos2(gr.min.x, gr.center().y), Align2::LEFT_CENTER, *gname, kit::semibold(kit::LABEL_SIZE), lk.text);
+                ui.painter().text(pos2(gr.min.x, gr.center().y), Align2::LEFT_CENTER, crate::tr(gname), kit::semibold(kit::LABEL_SIZE), lk.text);
                 ui.painter().text(pos2(gr.max.x, gr.center().y), Align2::RIGHT_CENTER, toks.len().to_string(), kit::body(kit::LABEL_SIZE), lk.label);
                 ui.add_space(6.0);
                 for tok in toks.iter() {
@@ -476,7 +477,7 @@ impl App {
             }
         }
 
-        if header(ui, "spacing", "Spacing", None, true, false) {
+        if header(ui, "spacing", &t!("design-spacing"), None, true, false) {
             let v = th.spacing_value();
             chip(ui, theme::step_label(v, false));
             ui.add_space(4.0);
@@ -485,7 +486,7 @@ impl App {
             }
             ui.add_space(6.0);
         }
-        if header(ui, "radius", "Corner Radius", None, true, false) {
+        if header(ui, "radius", &t!("design-corner-radius"), None, true, false) {
             let v = th.radius_value;
             chip(ui, theme::step_label(v, true));
             ui.add_space(4.0);
@@ -494,7 +495,7 @@ impl App {
             }
             ui.add_space(6.0);
         }
-        if header(ui, "textsize", "Text Size", None, true, false) {
+        if header(ui, "textsize", &t!("design-text-size"), None, true, false) {
             chip(ui, &format!("{:.1}x", th.text_scale));
             ui.add_space(4.0);
             if let Some(nv) = slider(ui, Id::new("theme_text_slider"), theme::text_slider_pos(th.text_scale)) {
@@ -504,7 +505,7 @@ impl App {
         }
 
         let spacing = th.spacing_scale();
-        if header(ui, "spacing_consts", "Spacing Constants", Some(spacing.len()), false, false) {
+        if header(ui, "spacing_consts", &t!("design-spacing-constants"), Some(spacing.len()), false, false) {
             let mut sp = spacing.clone();
             let mut ch = false;
             for (k, v) in sp.iter_mut() {
@@ -518,7 +519,7 @@ impl App {
             }
         }
         let radii = th.radius_scale();
-        if header(ui, "radii_consts", "Radii Constants", Some(radii.len()), false, false) {
+        if header(ui, "radii_consts", &t!("design-radii-constants"), Some(radii.len()), false, false) {
             let mut rd = radii.clone();
             let mut ch = false;
             for (k, v) in rd.iter_mut() {
@@ -531,7 +532,7 @@ impl App {
                 th.radii = rd;
             }
         }
-        if header(ui, "typo_consts", "Typography Constants", Some(th.text_styles.len()), false, false) {
+        if header(ui, "typo_consts", &t!("design-typography-constants"), Some(th.text_styles.len()), false, false) {
             let names: Vec<String> = th.text_styles.iter().map(|(k, _)| k.clone()).collect();
             for name in names {
                 let mut ts = th.text_style(&name);
@@ -569,12 +570,12 @@ impl App {
                     ui.add_space(8.0);
                     let (wr0, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                     row_label(ui, wr0, "weight", 8.0, 80.0);
-                    let wl = WEIGHTS.iter().find(|(x, _)| *x == ts.weight).map(|(_, l)| l.to_string()).unwrap_or_else(|| ts.weight.to_string());
+                    let wl = WEIGHTS.iter().find(|(x, _)| *x == ts.weight).map(|(_, l)| crate::tr(l)).unwrap_or_else(|| ts.weight.to_string());
                     let wr = Rect::from_min_max(pos2(wr0.min.x + 90.0, wr0.min.y), wr0.max);
                     let resp = drop_field(ui, wr, Id::new(("theme_typo_weight", name.as_str())), &wl);
                     egui::Popup::menu(&resp).width(wr.width()).gap(4.0).frame(popup_frame(ui)).show(|ui| {
                         for (x, l) in WEIGHTS {
-                            if ui.selectable_label(ts.weight == x, l).clicked() {
+                            if ui.selectable_label(ts.weight == x, crate::tr(l)).clicked() {
                                 ts.weight = x;
                                 ch = true;
                             }
@@ -595,7 +596,7 @@ impl App {
             }
             ui.add_space(6.0);
         }
-        if header(ui, "shadow_consts", "Shadows Constants", Some(theme::SHADOWS.len()), false, false) {
+        if header(ui, "shadow_consts", &t!("design-shadows-constants"), Some(theme::SHADOWS.len()), false, false) {
             for name in theme::SHADOWS {
                 let key = Id::new(("theme_shadow_open", *name));
                 let open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
@@ -614,7 +615,7 @@ impl App {
                         };
                         ui.painter().add(sh.as_shape(sq, CornerRadius::same(3)));
                     }
-                    ui.painter().rect_filled(sq, 3, Color32::WHITE);
+                    ui.painter().rect_filled(sq, 3, color(ui, Role::SwatchBase));
                 }
                 if resp.clicked() {
                     ui.data_mut(|d| d.insert_temp(key, !open));
@@ -701,7 +702,7 @@ fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Opt
             egui::TextEdit::singleline(&mut q)
                 .id(key.with("edit"))
                 .frame(false)
-                .hint_text(egui::RichText::new("Search fonts...").color(lk.label).font(kit::body(kit::BODY_SIZE)))
+                .hint_text(egui::RichText::new(&t!("design-search-fonts")).color(lk.label).font(kit::body(kit::BODY_SIZE)))
                 .font(kit::body(kit::BODY_SIZE))
                 .desired_width(inner.width())
                 .margin(vec2(0.0, 0.0)),
@@ -739,7 +740,7 @@ fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Opt
         });
         if !ql.is_empty() && fonts.is_empty() {
             let (rr, _) = ui.allocate_exact_size(vec2(250.0, 28.0), Sense::hover());
-            ui.painter().text(pos2(rr.min.x + 14.0, rr.center().y), Align2::LEFT_CENTER, "No fonts found", kit::body(kit::BODY_SIZE), lk.label);
+            ui.painter().text(pos2(rr.min.x + 14.0, rr.center().y), Align2::LEFT_CENTER, &t!("design-no-fonts-found"), kit::body(kit::BODY_SIZE), lk.label);
         }
     });
     pick

@@ -1,3 +1,4 @@
+use fullapp_i18n::t;
 use fullapp_agent::run::ChildSlot;
 use fullapp_agent::Cli;
 use std::path::{Path, PathBuf};
@@ -14,13 +15,13 @@ pub enum Provider {
 }
 
 impl Provider {
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            Provider::Auto => "Automatic",
-            Provider::Claude => "Claude",
-            Provider::Codex => "Codex",
-            Provider::ApiKey => "API key",
-            Provider::Offline => "Offline templates",
+            Provider::Auto => t!("design-automatic"),
+            Provider::Claude => t!("design-claude"),
+            Provider::Codex => t!("design-codex"),
+            Provider::ApiKey => t!("design-api-key"),
+            Provider::Offline => t!("design-provider-offline"),
         }
     }
 
@@ -46,7 +47,7 @@ pub struct AgentStatus {
 }
 
 pub fn claude_models() -> Vec<(String, String)> {
-    std::iter::once((String::new(), "Default".to_string()))
+    std::iter::once((String::new(), t!("design-default")))
         .chain(fullapp_agent::status::CLAUDE_MODELS.iter().map(|(a, b)| (a.to_string(), b.to_string())))
         .collect()
 }
@@ -56,7 +57,7 @@ fn status_of(cli: Cli) -> AgentStatus {
     let models = if s.path.is_none() && cli == Cli::Claude {
         claude_models()
     } else {
-        std::iter::once((String::new(), "Default".to_string())).chain(s.models.into_iter().map(|m| (m.id, m.label))).collect()
+        std::iter::once((String::new(), t!("design-default"))).chain(s.models.into_iter().map(|m| (m.id, m.label))).collect()
     };
     AgentStatus { checked: true, installed: s.path.is_some(), logged_in: s.signed_in == Some(true), plan: s.plan, path: s.path, version: s.version, models, note: s.note }
 }

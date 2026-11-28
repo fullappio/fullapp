@@ -1,10 +1,11 @@
+use fullapp_i18n::t;
 use std::path::{Path, PathBuf};
 use fullapp_module::{Module, ModuleId, ModuleMessage, ModuleResult, ProjectDirs, Request, Shell};
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use egui::{vec2, Color32, Context, Key, Modifiers, Pos2, Rect, Vec2};
+use egui::{vec2, Context, Key, Modifiers, Pos2, Rect, Vec2};
 
 use crate::ai;
 use crate::generator;
@@ -399,7 +400,7 @@ impl App {
                 let newly = (!was.0 && self.claude.logged_in) || (!was.1 && self.codex.logged_in);
                 if newly && self.claude.checked && now > 5.0 {
                     let who = if self.claude.logged_in && !was.0 { "Claude Code" } else { "Codex" };
-                    self.notify(ctx, format!("{} connected", who));
+                    self.notify(ctx, t!("design-agent-connected", agent = who));
                     self.agent_watch_until = 0.0;
                 }
             } else {
@@ -441,7 +442,7 @@ impl App {
             if let (AiTarget::Variant(i), Some(ex)) = (&q.target, self.explorer.as_mut()) {
                 if let Some(v) = ex.variants.get_mut(*i) {
                     v.busy = false;
-                    v.error = Some("Stopped".into());
+                    v.error = Some(t!("design-stopped"));
                 }
             }
         }
@@ -587,7 +588,7 @@ impl App {
             self.queue_save(ctx);
             self.fix_selection();
         } else {
-            self.notify(ctx, "Nothing to undo");
+            self.notify(ctx, &t!("design-nothing-to-undo"));
         }
     }
 
@@ -598,7 +599,7 @@ impl App {
             self.queue_save(ctx);
             self.fix_selection();
         } else {
-            self.notify(ctx, "Nothing to redo");
+            self.notify(ctx, &t!("design-nothing-to-redo"));
         }
     }
 
@@ -776,15 +777,15 @@ impl App {
                     picked.iter().filter_map(|id| d.frame(*id)).collect()
                 };
                 if frames.is_empty() {
-                    self.notify(ctx, "Select a frame to export its prompt.");
+                    self.notify(ctx, &t!("design-select-a-frame-to-export-its"));
                     return;
                 }
                 let md = agent_prompt(d, &frames);
                 let name: String = frames[0].name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
                 let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}-prompt.md")).save_file() else { return };
                 let msg = match fullapp_store::atomic_write(&path, md.as_bytes()) {
-                    Ok(()) => format!("Saved {}", path.display()),
-                    Err(e) => format!("Could not save the prompt: {}", e),
+                    Ok(()) => t!("design-saved-path", path = path.display().to_string()),
+                    Err(e) => t!("design-prompt-not-saved", error = e.to_string()),
                 };
                 self.notify(ctx, &msg);
             }
@@ -798,13 +799,13 @@ impl App {
                 };
                 if let Some(t) = txt {
                     ctx.copy_text(t);
-                    self.notify(ctx, "Copied DSL to the clipboard");
+                    self.notify(ctx, &t!("design-copied-dsl-to-the-clipboard"));
                 }
             }
             Action::CopyTheme => {
                 if let Some(t) = self.design().and_then(|d| serde_json::to_string_pretty(&d.theme).ok()) {
                     ctx.copy_text(t);
-                    self.notify(ctx, "Copied theme");
+                    self.notify(ctx, &t!("design-copied-theme"));
                 }
             }
             Action::Delete => self.delete_selection(),
@@ -1027,7 +1028,7 @@ impl App {
             return;
         }
         let Some(n) = self.sel_node else {
-            self.notify(ctx, "Select a layer to turn into a component");
+            self.notify(ctx, &t!("design-select-a-layer-to-turn-into"));
             return;
         };
         let Some(root) = self.current_root().cloned() else { return };
@@ -1064,7 +1065,7 @@ impl App {
             d.components.push(comp);
         }
         self.sel_node = Some(inst_id);
-        self.notify(ctx, format!("Created shared component “{}”", name));
+        self.notify(ctx, t!("design-component-created", name = name.as_str()));
     }
 
     pub fn submit_prompt(&mut self, ctx: &Context) {
@@ -1155,7 +1156,7 @@ impl App {
                 } else {
                     self.add_frames_local(&text, desktop);
                     let n = self.design().map(|d| d.frames.len()).unwrap_or(0);
-                    self.notify(ctx, format!("Created a screen offline ({} frames in this design)", n));
+                    self.notify(ctx, t!("design-screen-created-offline", count = n));
                 }
             }
         }
@@ -1176,9 +1177,9 @@ impl App {
                     f.root = b;
                 }
             }
-            self.notify(ctx, "Frame regenerated from offline templates");
+            self.notify(ctx, &t!("design-frame-regenerated-from-offline-templates"));
         } else {
-            self.notify(ctx, "Connect Claude or Codex (bottom of the prompt box) to regenerate this frame");
+            self.notify(ctx, &t!("design-connect-claude-or-codex-bottom-of"));
         }
     }
 
@@ -1234,7 +1235,7 @@ impl App {
             self.start_app_generation(text, self.generation_desktop, None, None, refs);
         } else {
             self.add_frames_local(text, self.generation_desktop);
-            self.notify(ctx, "Frames generated from built-in templates");
+            self.notify(ctx, &t!("design-frames-generated-from-built-in-templates"));
         }
     }
 
@@ -1264,7 +1265,7 @@ impl App {
             match job.rx.try_recv() {
                 Ok(result) => finished.push((i, result)),
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    finished.push((i, Err("Generation worker stopped unexpectedly".into())));
+                    finished.push((i, Err(t!("design-generation-worker-stopped-unexpectedly"))));
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
@@ -1297,15 +1298,15 @@ impl App {
             }
             Err(e) if e == "stopped" => {
                 self.drop_placeholders(&target);
-                self.variant_failed(&target, "Stopped");
-                self.ai_last = "Generation stopped".into();
-                self.notify(ctx, "Generation stopped");
+                self.variant_failed(&target, &t!("design-stopped"));
+                self.ai_last = t!("design-generation-stopped");
+                self.notify(ctx, &t!("design-generation-stopped"));
             }
             Err(e) => {
                 self.drop_placeholders(&target);
                 self.variant_failed(&target, &e);
-                self.ai_last = format!("Failed: {}", e);
-                self.notify(ctx, format!("{} — nothing was changed.", e));
+                self.ai_last = t!("design-failed", error = e.to_string());
+                self.notify(ctx, t!("design-failed-nothing-changed", error = e.to_string()));
             }
         }
     }
@@ -1400,7 +1401,7 @@ impl App {
                 self.sel_frame = None;
                 self.sel_node = None;
                 self.want.push(Action::FitAll);
-                format!("Designed \"{}\": {} screens", name, ids.len())
+                t!("design-designed", name = name.as_str(), count = ids.len())
             }
             (ai::Reply::Screens(screens), AiTarget::Frame(fid)) => {
                 if let Some((_, root)) = screens.into_iter().next() {
@@ -1415,7 +1416,7 @@ impl App {
                     }
                 }
                 self.sel_node = None;
-                "Frame updated".into()
+                t!("design-frame-updated")
             }
             (ai::Reply::Screens(screens), t) => {
                 let keep = matches!(t, AiTarget::NewFrames(_));
@@ -1425,7 +1426,7 @@ impl App {
                         self.want.push(Action::Reveal(*id));
                     }
                 }
-                if ids.len() == 1 { "Screen added".into() } else { format!("{} screens added", ids.len()) }
+                if ids.len() == 1 { t!("design-screen-added") } else { t!("design-screens-added", count = ids.len()) }
             }
             (ai::Reply::Node(mut node), AiTarget::Node(fid, nid)) => {
                 node.id = nid;
@@ -1445,7 +1446,7 @@ impl App {
                     false
                 };
                 self.sel_node = Some(nid);
-                if done { "Layer updated".into() } else { "The layer was removed meanwhile; nothing changed".into() }
+                if done { t!("design-layer-updated") } else { t!("design-the-layer-was-removed-meanwhile-nothing") }
             }
             (ai::Reply::Node(mut node), AiTarget::ComponentNode(cid, nid)) => {
                 node.id = nid;
@@ -1456,9 +1457,9 @@ impl App {
                         *x = node;
                     }
                 }
-                "Component updated".into()
+                t!("design-component-updated")
             }
-            (ai::Reply::Node(_), _) => "Nothing to change".into(),
+            (ai::Reply::Node(_), _) => t!("design-nothing-to-change"),
             (ai::Reply::Plan { name, style, nav, screens }, AiTarget::Plan { skeletons, first, idea, desktop, refs }) => {
                 let dev = if desktop { "desktop" } else { DEFAULT_PHONE };
                 let mut plan = screens;
@@ -1661,7 +1662,7 @@ impl Module for App {
                         to: ModuleId::Build,
                         message: ModuleMessage::ImportDesign(transfer),
                     }),
-                    Err(error) => self.notify(ui.ctx(), format!("Could not send frame: {error}")),
+                    Err(error) => self.notify(ui.ctx(), t!("design-frame-not-sent", error = error.to_string())),
                 }
             }
         }
@@ -1921,9 +1922,9 @@ impl App {
             return;
         }
         let mut message = if send {
-            format!("Prepared {successes} frame(s) for Screen")
+            t!("design-frames-prepared", count = successes)
         } else {
-            format!("Exported {successes} frame(s)")
+            t!("design-frames-exported", count = successes)
         };
         if !errors.is_empty() {
             message.push_str(&format!("
@@ -1931,50 +1932,6 @@ impl App {
 ")));
         }
         self.notify(ctx, message);
-    }
-}
-
-pub struct Palette {
-    pub panel: Color32,
-    pub canvas: Color32,
-    pub border: Color32,
-    pub text: Color32,
-    pub weak: Color32,
-    pub faint: Color32,
-    pub accent: Color32,
-    pub select: Color32,
-    pub title_sel: Color32,
-    pub pink: Color32,
-    pub row_sel: Color32,
-    pub band: Color32,
-    pub field: Color32,
-    pub field_border: Color32,
-    pub hover: Color32,
-    pub dark_button: Color32,
-    pub dark_button_text: Color32,
-}
-
-pub fn pal(dark: bool) -> Palette {
-    use fullapp_ui::chrome as ui;
-    let color = |value| ui::color(value, !dark);
-    Palette {
-        panel: color(ui::PANEL),
-        canvas: color(ui::BG),
-        border: color(ui::BORDER),
-        text: color(ui::TEXT),
-        weak: color(ui::MUTED),
-        faint: color(ui::MUTED),
-        accent: ui::ACCENT,
-        select: ui::ACCENT,
-        title_sel: if dark { ui::ACCENT_HI } else { ui::ACCENT },
-        pink: Color32::from_rgb(0xC2, 0x6C, 0xA7),
-        row_sel: color(ui::ROW_SELECTED),
-        band: color(ui::PANEL2),
-        field: color(ui::PANEL2),
-        field_border: color(ui::BORDER),
-        hover: color(ui::HOVER),
-        dark_button: ui::ACCENT,
-        dark_button_text: Color32::WHITE,
     }
 }
 

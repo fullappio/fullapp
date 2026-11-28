@@ -1,11 +1,13 @@
+use fullapp_i18n::t;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui};
-use fullapp_ui::chrome::{CONTROL_RADIUS, PANEL2};
+use fullapp_theme::{color, Role};
+use fullapp_ui::chrome::CONTROL_RADIUS;
 use fullapp_ui as kit;
 
-use crate::app::{pal, Action, App, DropSpot};
+use crate::app::{Action, App, DropSpot};
 use crate::icons::{self, Ic};
 use crate::model::*;
-use crate::ui_panels::{bool_switch, section, seg, Target};
+use crate::ui_panels::{bool_switch, panel_section, seg, Target};
 
 const ROW_H: f32 = 27.0;
 const INDENT: f32 = 12.0;
@@ -26,21 +28,22 @@ fn header_count(ui: &mut Ui, title: &str, count: usize) -> egui::Rect {
 }
 
 fn paint_header_count(ui: &Ui, r: Rect, title: &str, count: usize) {
-    let g = ui.painter().text(r.left_center(), Align2::LEFT_CENTER, title, kit::bold(kit::SECTION_SIZE), kit::tone(ui, fullapp_ui::chrome::TEXT));
+    let g = ui.painter().text(r.left_center(), Align2::LEFT_CENTER, title, kit::bold(kit::SECTION_SIZE), color(ui, Role::Text));
     paint_count(ui, r, g.width(), count);
 }
 
 fn paint_count(ui: &Ui, r: Rect, title_w: f32, count: usize) {
-    ui.painter().text(pos2(r.min.x + title_w + 5.0, r.center().y), Align2::LEFT_CENTER, format!("({count})"), kit::body(kit::SECTION_SIZE), kit::tone(ui, fullapp_ui::chrome::MUTED));
+    ui.painter().text(pos2(r.min.x + title_w + 5.0, r.center().y), Align2::LEFT_CENTER, format!("({count})"), kit::body(kit::SECTION_SIZE), color(ui, Role::TextMuted));
 }
 
 fn head_plus(ui: &mut Ui, r: Rect, id: egui::Id, tip: &str) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, CONTROL_RADIUS, kit::tone(ui, PANEL2));
+        ui.painter().rect_filled(r, CONTROL_RADIUS, color(ui, Role::SurfaceRaised));
     }
-    let colour = kit::tone(ui, if resp.hovered() { fullapp_ui::chrome::TEXT } else { fullapp_ui::chrome::MUTED });
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, icons::lucide_char("plus"), glyph_font(16.0), colour);
+    let colour = color(ui, if resp.hovered() { Role::Text } else { Role::TextMuted });
+    let plus = icons::lucide_char("plus");
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, plus, glyph_font(16.0), colour);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
     resp.on_hover_text(tip)
 }
@@ -76,20 +79,19 @@ fn layer_icon(n: &Node) -> &'static str {
 
 impl App {
     pub fn left_panel(&mut self, ui: &mut Ui, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
         let full = ui.max_rect();
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let inner = full.shrink(PANEL_MARGIN as f32);
         let mut top = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
         top.spacing_mut().item_spacing = vec2(2.0, 0.0);
         top.horizontal(|ui| {
-            for (i, (name, tip)) in [("smartphone", "Frames"), ("component", "Components"), ("palette", "Theme")].iter().enumerate() {
+            for (i, (name, tip)) in [("smartphone", &t!("design-frames")), ("component", &t!("design-components")), ("palette", &t!("design-theme"))].iter().enumerate() {
                 let on = self.left_tab == i;
                 let (cell, resp) = ui.allocate_exact_size(vec2(32.0, 30.0), Sense::click());
                 if on || resp.hovered() {
-                    ui.painter().rect_filled(cell, CONTROL_RADIUS, kit::tone(ui, PANEL2));
+                    ui.painter().rect_filled(cell, CONTROL_RADIUS, color(ui, Role::SurfaceRaised));
                 }
-                let colour = kit::tone(ui, if on { fullapp_ui::chrome::TEXT } else { fullapp_ui::chrome::MUTED });
+                let colour = color(ui, if on { Role::Text } else { Role::TextMuted });
                 ui.painter().text(cell.center(), Align2::CENTER_CENTER, icons::lucide_char(name), glyph_font(16.0), colour);
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, *tip));
                 if resp.on_hover_text(*tip).clicked() {
@@ -97,10 +99,10 @@ impl App {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if icon_button(ui, "panel-left", "Hide left panel").clicked() {
+                if icon_button(ui, "panel-left", &t!("design-hide-left-panel")).clicked() {
                     self.want.push(Action::ToggleLeft);
                 }
-                if icon_button(ui, "search", "Search actions and frames (⌘K)").clicked() {
+                if icon_button(ui, "search", &t!("design-search-actions-and-frames-k")).clicked() {
                     self.want.push(Action::OpenPalette);
                 }
             });
@@ -125,15 +127,15 @@ impl App {
             let (_, name) = kit::dropdown_button(&mut top, &snap.name);
             egui::Popup::menu(&name).show(|ui| {
                 ui.set_style(self.ui_style());
-                if ui.button("Rename").clicked() {
+                if ui.button(&t!("rename")).clicked() {
                     self.renaming = Some((snap.id, snap.name.clone()));
                     ui.close();
                 }
-                if ui.button("Import Design…").clicked() {
+                if ui.button(&t!("design-import-design-ellipsis")).clicked() {
                     self.want.push(Action::ImportLegacy);
                     ui.close();
                 }
-                if ui.button("Settings…").clicked() {
+                if ui.button(&t!("design-settings")).clicked() {
                     self.want.push(Action::OpenSettings);
                     ui.close();
                 }
@@ -165,7 +167,6 @@ impl App {
                     });
                 });
             }
-            let _ = p;
             return;
         }
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -188,14 +189,14 @@ impl App {
     }
 
     fn frames_block(&mut self, ui: &mut Ui, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let open_id = ui.id().with("frames_open");
         let mut open = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(open_id, || true));
         ui.add_space(4.0);
-        let (head, hr, title_w) = kit::section_head(ui, "Frames", open);
+        let (head, hr, title_w) = kit::section_head(ui, &t!("design-frames"), open);
         paint_count(ui, hr, title_w, snap.frames.len());
         let plus = Rect::from_center_size(pos2(hr.max.x - 34.0, hr.center().y), vec2(24.0, 24.0));
-        let presp = head_plus(ui, plus, open_id.with("plus"), "Create Blank Frame");
+        let presp = head_plus(ui, plus, open_id.with("plus"), &t!("design-create-blank-frame"));
         if presp.clicked() {
             self.want.push(Action::NewBlankFrame);
         } else if head.clicked() {
@@ -234,17 +235,17 @@ impl App {
                 self.list_hover_frame = Some(id);
             }
             if selected || also {
-                ui.painter().rect_filled(rect, CONTROL_RADIUS, p.row_sel);
+                ui.painter().rect_filled(rect, CONTROL_RADIUS, color(&dark_ui, Role::Selection));
             } else if resp.hovered() || self.hover_frame == Some(id) {
-                ui.painter().rect_filled(rect, CONTROL_RADIUS, p.band);
+                ui.painter().rect_filled(rect, CONTROL_RADIUS, color(&dark_ui, Role::SurfaceRaised));
             }
-            icons::lucide(ui.painter(), pos2(rect.min.x + 14.0, rect.center().y), 14.0, "smartphone", p.weak);
-            ui.painter().text(pos2(rect.min.x + 28.0, rect.center().y), Align2::LEFT_CENTER, &name, kit::body(kit::ROW_SIZE), p.text);
+            icons::lucide(ui.painter(), pos2(rect.min.x + 14.0, rect.center().y), 14.0, "smartphone", color(&dark_ui, Role::TextMuted));
+            ui.painter().text(pos2(rect.min.x + 28.0, rect.center().y), Align2::LEFT_CENTER, &name, kit::body(kit::ROW_SIZE), color(&dark_ui, Role::Text));
             let mut trash_hit = false;
             if selected || resp.hovered() {
                 let tr = Rect::from_center_size(pos2(rect.max.x - 15.0, rect.center().y), vec2(20.0, 20.0));
                 let over = resp.hover_pos().is_some_and(|pp| tr.contains(pp));
-                icons::lucide(ui.painter(), tr.center(), 14.0, "trash-2", if over { p.text } else { p.weak });
+                icons::lucide(ui.painter(), tr.center(), 14.0, "trash-2", if over { color(&dark_ui, Role::Text) } else { color(&dark_ui, Role::TextMuted) });
                 trash_hit = resp.clicked() && resp.interact_pointer_pos().map(|pp| tr.contains(pp)).unwrap_or(false);
             }
             if trash_hit {
@@ -258,25 +259,25 @@ impl App {
                 self.renaming = Some((id, name.clone()));
             }
             resp.context_menu(|ui| {
-                if ui.button("Rename").clicked() {
+                if ui.button(&t!("rename")).clicked() {
                     self.renaming = Some((id, name.clone()));
                     ui.close();
                 }
-                if ui.button("Duplicate Frame").clicked() {
+                if ui.button(&t!("design-duplicate-frame")).clicked() {
                     self.sel_frame = Some(id);
                     self.sel_node = None;
                     self.want.push(Action::Duplicate);
                     ui.close();
                 }
-                if ui.button("Move up").clicked() {
+                if ui.button(&t!("design-move-up-frame")).clicked() {
                     self.reorder_frame(id, -1);
                     ui.close();
                 }
-                if ui.button("Move down").clicked() {
+                if ui.button(&t!("design-move-down-frame")).clicked() {
                     self.reorder_frame(id, 1);
                     ui.close();
                 }
-                if ui.button("Delete Frame").clicked() {
+                if ui.button(&t!("design-delete-frame")).clicked() {
                     self.sel_frame = Some(id);
                     self.sel_node = None;
                     self.want.push(Action::Delete);
@@ -297,16 +298,16 @@ impl App {
     fn layers_header(&mut self, ui: &mut Ui, snap: &Design) {
         let Some(r) = self.current_root().cloned() else { return };
         ui.add_space(4.0);
-        let hr = header_count(ui, "Layers", listed_count(&r));
+        let hr = header_count(ui, &t!("design-layers"), listed_count(&r));
         let plus = Rect::from_center_size(pos2(hr.max.x - 10.0, hr.center().y), vec2(24.0, 24.0));
-        let resp = head_plus(ui, plus, ui.id().with("layers_plus"), "Search node or component...");
+        let resp = head_plus(ui, plus, ui.id().with("layers_plus"), &t!("design-search-node-or-component"));
         self.insert_popup(&resp, snap);
         ui.add_space(2.0);
     }
 
     fn layer_drop(&mut self, ui: &mut Ui, root: &Node) {
         let Some(dragged) = self.layer_drag else { return };
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let (pos, released) = ui.input(|i| (i.pointer.interact_pos(), i.pointer.any_released() || !i.pointer.any_down()));
         let mut spot: Option<(DropSpot, Option<(f32, f32, f32)>, Option<Rect>)> = None;
         if let Some(pp) = pos {
@@ -332,22 +333,22 @@ impl App {
         let painter = ui.painter().clone();
         if let Some((_, line, row)) = &spot {
             if let Some(rr) = row {
-                painter.rect_filled(*rr, 6, p.accent.gamma_multiply(0.12));
+                painter.rect_filled(*rr, 6, color(&dark_ui, Role::Accent).gamma_multiply(0.12));
             }
             if let Some((x0, x1, y)) = line {
-                painter.line_segment([pos2(*x0, *y), pos2(*x1, *y)], Stroke::new(2.0, p.accent));
+                painter.line_segment([pos2(*x0, *y), pos2(*x1, *y)], Stroke::new(2.0, color(&dark_ui, Role::Accent)));
             }
         }
         self.drop_spot = spot.map(|s| s.0);
         if let (Some(pp), Some(n)) = (pos, root.find(dragged)) {
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("layer_ghost")));
-            let g = lp.layout_no_wrap(n.name.clone(), fullapp_ui::body(fullapp_ui::BODY_SIZE), p.text);
+            let g = lp.layout_no_wrap(n.name.clone(), fullapp_ui::body(fullapp_ui::BODY_SIZE), color(&dark_ui, Role::Text));
             let r = Rect::from_min_size(pp + vec2(12.0, -2.0), vec2(g.size().x + 40.0, 28.0));
-            lp.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(30) }.as_shape(r, CornerRadius::same(6)));
-            lp.rect_filled(r, 6, p.field);
-            lp.rect_stroke(r, 6, Stroke::new(1.0, p.field_border), egui::StrokeKind::Inside);
-            icons::paint_kind(&lp, Rect::from_center_size(pos2(r.min.x + 16.0, r.center().y), vec2(13.0, 13.0)), n.kind, p.text);
-            lp.galley(pos2(r.min.x + 30.0, r.center().y - g.size().y / 2.0), g, p.text);
+            lp.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: color(&dark_ui, Role::DesignShadowSoft) }.as_shape(r, CornerRadius::same(6)));
+            lp.rect_filled(r, 6, color(&dark_ui, Role::SurfaceRaised));
+            lp.rect_stroke(r, 6, Stroke::new(1.0, color(&dark_ui, Role::Line)), egui::StrokeKind::Inside);
+            icons::paint_kind(&lp, Rect::from_center_size(pos2(r.min.x + 16.0, r.center().y), vec2(13.0, 13.0)), n.kind, color(&dark_ui, Role::Text));
+            lp.galley(pos2(r.min.x + 30.0, r.center().y - g.size().y / 2.0), g, color(&dark_ui, Role::Text));
         }
         if released {
             if let Some(sp) = self.drop_spot.take() {
@@ -358,7 +359,7 @@ impl App {
     }
 
     fn layer_rows(&mut self, ui: &mut Ui, n: &Node, depth: usize, is_root: bool) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         if n.name == "$divider" {
             return;
         }
@@ -384,26 +385,26 @@ impl App {
         self.layer_rows_info.push((n.id, rect, depth, container));
         let painter = ui.painter().clone();
         if selected && !dragging_me {
-            painter.rect_filled(rect, CONTROL_RADIUS, p.row_sel);
+            painter.rect_filled(rect, CONTROL_RADIUS, color(&dark_ui, Role::Selection));
         } else if self.layer_drag.is_none() && (resp.hovered() || self.hover_node == Some(n.id)) {
-            painter.rect_filled(rect, CONTROL_RADIUS, p.band);
+            painter.rect_filled(rect, CONTROL_RADIUS, color(&dark_ui, Role::SurfaceRaised));
         }
         let tc = if dragging_me {
-            p.faint.gamma_multiply(0.6)
+            color(&dark_ui, Role::TextMuted).gamma_multiply(0.6)
         } else if instance {
-            p.pink
+            color(&dark_ui, Role::DesignComponent)
         } else if n.props.visible {
-            p.text
+            color(&dark_ui, Role::Text)
         } else {
-            p.faint
+            color(&dark_ui, Role::TextMuted)
         };
         let xc = rect.min.x + 12.0 + depth as f32 * INDENT;
         let arrow_rect = Rect::from_center_size(pos2(xc, rect.center().y), vec2(16.0, ROW_H));
         if has_kids {
             let arrow = if collapsed { "chevron-right" } else { "chevron-down" };
-            icons::lucide(&painter, arrow_rect.center(), 12.0, arrow, p.weak);
+            icons::lucide(&painter, arrow_rect.center(), 12.0, arrow, color(&dark_ui, Role::TextMuted));
         }
-        let ic_col = if instance || !n.props.visible { tc } else { p.weak };
+        let ic_col = if instance || !n.props.visible { tc } else { color(&dark_ui, Role::TextMuted) };
         let ic_name = if is_root { "frame" } else { layer_icon(n) };
         icons::lucide(&painter, pos2(xc + 20.0, rect.center().y), 14.0, ic_name, ic_col);
         let label = match n.name.as_str() {
@@ -454,15 +455,15 @@ impl App {
     }
 
     fn components_tab(&mut self, ui: &mut Ui, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         ui.add_space(4.0);
-        let hr = header_count(ui, "Components", snap.components.len());
+        let hr = header_count(ui, &t!("design-components"), snap.components.len());
         let plus = Rect::from_center_size(pos2(hr.max.x - 10.0, hr.center().y), vec2(24.0, 24.0));
-        if head_plus(ui, plus, ui.id().with("comp_plus"), "Create shared component from the selected layer").clicked() {
+        if head_plus(ui, plus, ui.id().with("comp_plus"), &t!("design-create-shared-component-from-the-selected")).clicked() {
             self.want.push(Action::CreateComponent);
         }
         ui.add_space(2.0);
-        let tc = p.text;
+        let tc = color(&dark_ui, Role::Text);
         let mut project: Vec<(String, u64)> = Vec::new();
         let mut standard: Vec<(String, u64)> = Vec::new();
         for c in &snap.components {
@@ -472,13 +473,13 @@ impl App {
                 project.push((c.name.clone(), c.id));
             }
         }
-        for (title, list) in [("Project", &mut project), ("Standard", &mut standard)] {
+        for (title, list) in [(&t!("design-project"), &mut project), (&t!("design-standard"), &mut standard)] {
             if list.is_empty() {
                 continue;
             }
             list.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
             let (sr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
-            ui.painter().text(pos2(sr.min.x + 4.0, sr.center().y + 1.5), Align2::LEFT_CENTER, title.to_uppercase(), kit::body(kit::SMALL_SIZE), p.weak);
+            ui.painter().text(pos2(sr.min.x + 4.0, sr.center().y + 1.5), Align2::LEFT_CENTER, title.to_uppercase(), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
             let names: Vec<String> = list.iter().map(|x| x.0.clone()).collect();
             for (i, (name, cid)) in list.iter().enumerate() {
                 let same = names.iter().filter(|n| *n == name).count();
@@ -490,20 +491,20 @@ impl App {
                 };
                 let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                 if r.hovered() {
-                    ui.painter().rect_filled(rect, CONTROL_RADIUS, p.band);
+                    ui.painter().rect_filled(rect, CONTROL_RADIUS, color(&dark_ui, Role::SurfaceRaised));
                 }
-                icons::lucide(ui.painter(), pos2(rect.min.x + 14.0, rect.center().y), 14.0, "component", p.weak);
+                icons::lucide(ui.painter(), pos2(rect.min.x + 14.0, rect.center().y), 14.0, "component", color(&dark_ui, Role::TextMuted));
                 ui.painter().text(pos2(rect.min.x + 28.0, rect.center().y), Align2::LEFT_CENTER, &label, kit::body(kit::ROW_SIZE), tc);
                 let cid = *cid;
                 if r.clicked() {
                     self.want.push(Action::OpenStudio(cid));
                 }
                 r.context_menu(|ui| {
-                    if ui.button("Open in Studio").clicked() {
+                    if ui.button(&t!("design-open-in-studio")).clicked() {
                         self.want.push(Action::OpenStudio(cid));
                         ui.close();
                     }
-                    if ui.button("Delete Component").clicked() {
+                    if ui.button(&t!("design-delete-component")).clicked() {
                         if let Some(d) = self.design_mut() {
                             d.components.retain(|x| x.id != cid);
                         }
@@ -513,12 +514,12 @@ impl App {
             }
         }
         if snap.components.is_empty() {
-            ui.label(RichText::new("No components yet").size(kit::BODY_SIZE).color(p.faint));
+            ui.label(RichText::new(&t!("design-no-components-yet")).size(kit::BODY_SIZE).color(color(&dark_ui, Role::TextMuted)));
         }
     }
 
     pub fn right_panel(&mut self, ui: &mut Ui, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
+        let dark_ui = self.settings.dark_ui;
         let target = self.target();
         let node = target.and_then(|t| self.read_target(t));
         let full = ui.max_rect().shrink(PANEL_MARGIN as f32);
@@ -532,17 +533,17 @@ impl App {
         } else if let Some(c) = self.studio.and_then(|c| snap.component(c)) {
             (c.name.clone(), Some("diamond"))
         } else if n_frames > 1 {
-            (format!("{} frames", n_frames), Some("frame"))
+            (t!("design-frame-count", count = n_frames), Some("frame"))
         } else if let Some(f) = self.sel_frame.and_then(|f| snap.frame(f)) {
             (f.name.clone(), Some("frame"))
         } else {
-            ("Properties".to_string(), None)
+            (t!("design-properties"), None)
         };
-        let tc = p.text;
+        let tc = color(&dark_ui, Role::Text);
         let cy = hr.center().y;
         let tx = match icon {
             Some(i) => {
-                icons::lucide(ui.painter(), pos2(hr.min.x + 8.0, cy), 15.0, i, p.weak);
+                icons::lucide(ui.painter(), pos2(hr.min.x + 8.0, cy), 15.0, i, color(&dark_ui, Role::TextMuted));
                 hr.min.x + 22.0
             }
             None => hr.min.x,
@@ -550,7 +551,7 @@ impl App {
         let clip = Rect::from_min_max(hr.min, pos2(hr.max.x - 32.0, hr.max.y));
         ui.painter().with_clip_rect(clip).text(pos2(tx, cy), Align2::LEFT_CENTER, &title, kit::bold(kit::HEADING_SIZE), tc);
         let mut toggle = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(hr.max.x - 28.0, hr.min.y), hr.max)).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        if icon_button(&mut toggle, "panel-right", "Hide right panel").clicked() {
+        if icon_button(&mut toggle, "panel-right", &t!("design-hide-right-panel")).clicked() {
             self.want.push(Action::ToggleRight);
         }
         ui.add_space(4.0);
@@ -576,8 +577,8 @@ impl App {
                     let area = ui.max_rect();
                     let cy = 50.0 + (ui.ctx().content_rect().height() - 50.0) / 2.0;
                     let x = area.center().x;
-                    ui.painter().text(pos2(x, cy - 10.0), Align2::CENTER_CENTER, "No selection", kit::body(kit::BODY_SIZE), tc);
-                    ui.painter().text(pos2(x, cy + 10.0), Align2::CENTER_CENTER, "Select a node to view properties", kit::body(kit::SMALL_SIZE), p.weak);
+                    ui.painter().text(pos2(x, cy - 10.0), Align2::CENTER_CENTER, &t!("design-no-selection"), kit::body(kit::BODY_SIZE), tc);
+                    ui.painter().text(pos2(x, cy + 10.0), Align2::CENTER_CENTER, &t!("design-select-a-node-to-view-properties"), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
                 }
                 ui.add_space(40.0);
             });
@@ -591,17 +592,17 @@ impl App {
         let mut detach = false;
         ui.horizontal(|ui| {
             let w = (ui.available_width() - 8.0) / 2.0;
-            if ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, None, "Edit")).inner.clicked() {
+            if ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, None, &t!("edit"))).inner.clicked() {
                 self.want.push(Action::OpenStudio(comp.id));
             }
             ui.add_space(8.0);
-            if ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, None, "Detach")).inner.clicked() {
+            if ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, None, &t!("design-detach"))).inner.clicked() {
                 detach = true;
             }
         });
         let mut size_req: Option<(bool, Size)> = None;
-        section(ui, "Layout", |ui| {
-            kit::field_label(ui, "Dimensions");
+        panel_section(ui, &t!("design-layout"), |ui| {
+            kit::field_label(ui, &t!("design-dimensions"));
             ui.horizontal(|ui| {
                 let w = (ui.available_width() - 8.0) / 2.0;
                 for (is_w, prefix) in [(true, "W"), (false, "H")] {
@@ -615,9 +616,9 @@ impl App {
                 }
             });
         });
-        section(ui, "Appearance", |ui| {
-            bool_switch(ui, "Visible", &mut n.props.visible);
-            kit::field_label(ui, "Opacity");
+        panel_section(ui, &t!("design-appearance"), |ui| {
+            bool_switch(ui, &t!("design-visible"), &mut n.props.visible);
+            kit::field_label(ui, &t!("design-opacity"));
             ui.horizontal(|ui| {
                 let mut pct = (n.props.opacity * 100.0).round();
                 let w = ui.available_width() - 104.0;
@@ -628,7 +629,7 @@ impl App {
             });
         });
         if !comp.axes.is_empty() {
-            section(ui, "Style Dimensions", |ui| {
+            panel_section(ui, &t!("design-style-dimensions"), |ui| {
                 if n.props.variant.len() < comp.axes.len() {
                     n.props.variant = comp.default_choice();
                 }
@@ -662,7 +663,7 @@ impl App {
             });
         }
         if !comp.params.is_empty() {
-            section(ui, "Parameters", |ui| {
+            panel_section(ui, &t!("design-parameters"), |ui| {
                 for prm in &comp.params {
                     kit::field_label(ui, &prm.name);
                     let mut v = n
@@ -724,24 +725,23 @@ pub fn opacity_slider(ui: &mut Ui, pct: &mut f32, w: f32) {
 }
 
 pub fn dim_box(ui: &mut Ui, prefix: &str, cur: Size, w: f32) -> Option<Size> {
-    let p = pal(ui.visuals().dark_mode);
     let (r, resp) = ui.allocate_exact_size(vec2(w, kit::FIELD_HEIGHT), Sense::click());
-    let edge = if resp.hovered() { kit::FIELD_EDGE_HOVER } else { kit::FIELD_EDGE };
-    ui.painter().rect(r, kit::FIELD_RADIUS, Color32::TRANSPARENT, Stroke::new(1.0, kit::tone(ui, edge)), egui::StrokeKind::Inside);
-    ui.painter().text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, prefix, kit::body(kit::LABEL_SIZE), p.weak);
+    let edge = if resp.hovered() { Role::FieldEdgeHover } else { Role::FieldEdge };
+    ui.painter().rect(r, kit::FIELD_RADIUS, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, edge)), egui::StrokeKind::Inside);
+    ui.painter().text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, prefix, kit::body(kit::LABEL_SIZE), color(ui, Role::TextMuted));
     let label = match cur {
         Size::Fixed(v) => format!("{:.0}", v),
-        other => other.label().to_string(),
+        other => crate::ui_panels::size_label(other.label()),
     };
-    ui.painter().text(pos2(r.min.x + 27.0, r.center().y), Align2::LEFT_CENTER, label, egui::FontId::proportional(kit::SECTION_SIZE), p.text);
-    ui.painter().text(r.right_center() - vec2(16.0, 0.0), Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), p.weak);
+    ui.painter().text(pos2(r.min.x + 27.0, r.center().y), Align2::LEFT_CENTER, label, egui::FontId::proportional(kit::SECTION_SIZE), color(ui, Role::Text));
+    ui.painter().text(r.right_center() - vec2(16.0, 0.0), Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), color(ui, Role::TextMuted));
     let mut out = None;
     egui::Popup::menu(&resp).show(|ui| {
         for (l, s) in [("Hug", Size::Hug), ("Fill", Size::Fill), ("Fixed", Size::Fixed(match cur {
             Size::Fixed(v) => v,
             _ => 100.0,
         }))] {
-            if ui.selectable_label(cur.label() == l, l).clicked() {
+            if ui.selectable_label(cur.label() == l, crate::ui_panels::size_label(l)).clicked() {
                 out = Some(s);
                 ui.close();
             }

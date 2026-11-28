@@ -1,3 +1,4 @@
+use fullapp_i18n::t;
 use super::preview::spawn_renderer;
 use super::{AssetTarget, Event, RenderRequest, Studio};
 use crate::{model::*, render, services, storage};
@@ -102,11 +103,11 @@ impl Studio {
                         }
                     };
                     if rev != self.revision {
-                        self.message("Project changed during generation. AI result was discarded to preserve your edits.",true)
+                        self.message(&t!("screen-project-changed-during-generation-ai-result"),true)
                     } else if self.project().id == project {
                         services::apply_patches(&mut self.document.project, patches);
                         self.changed(true);
-                        self.message("AI text applied — Undo is available", false)
+                        self.message(&t!("screen-ai-text-applied-undo-is-available"), false)
                     }
                 }
                 Ok(Event::Translation(patches)) => match patches {
@@ -115,7 +116,7 @@ impl Studio {
                 },
                 Ok(Event::Catalog(fonts)) => {
                     self.font_catalog = fonts;
-                    self.message("Font catalog ready", false)
+                    self.message(&t!("screen-font-catalog-ready"), false)
                 }
                 Ok(Event::Font(family)) => {
                     self.local_fonts = render::text::Typography::default().families();
@@ -123,7 +124,7 @@ impl Studio {
                     self.font_previews.clear();
                     self.font_search = family.clone();
                     self.restart_renderer(ctx);
-                    self.message(format!("Font installed: {family}"), false)
+                    self.message(t!("screen-font-installed", family = family.as_str()), false)
                 }
                 Ok(Event::PickerIcons(icons)) => {
                     self.cache_picker_icons(ctx, icons);
@@ -183,7 +184,7 @@ impl Studio {
                 }
                 Err(e) => {
                     self.rendered_revision = self.revision;
-                    self.message(format!("Preview: {e:#}"), true)
+                    self.message(t!("screen-preview-failed", error = format!("{e:#}")), true)
                 }
             }
         }
@@ -233,11 +234,11 @@ impl Studio {
                 }
                 Ok((_, Err(error))) => {
                     self.last_edit = Instant::now();
-                    self.message(format!("Autosave failed: {error:#}"), true);
+                    self.message(t!("screen-autosave-failed", error = format!("{error:#}")), true);
                 }
                 Err(_) => {
                     self.last_edit = Instant::now();
-                    self.message("Screens autosave stopped unexpectedly", true);
+                    self.message(&t!("screen-screens-autosave-stopped-unexpectedly"), true);
                 }
             }
         }

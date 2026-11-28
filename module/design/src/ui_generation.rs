@@ -1,3 +1,4 @@
+use fullapp_i18n::t;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, TryRecvError};
 
@@ -20,26 +21,26 @@ impl App {
             ui.set_style(style);
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 8.0;
-            kit::heading(ui, "Generate an app");
+            kit::heading(ui, &t!("design-generate-an-app-title"));
             ui.add(
                 egui::TextEdit::multiline(&mut self.generation_prompt)
                     .desired_width(f32::INFINITY)
                     .desired_rows(3)
-                    .hint_text("Describe the app and the screens you want to add…"),
+                    .hint_text(&t!("design-describe-the-app-and-the-screens")),
             );
-            let device = kit::segmented(ui, "design_generation_device", &[(None, "Mobile"), (None, "Desktop")], self.generation_desktop as usize);
+            let device = kit::segmented(ui, "design_generation_device", &[(None, &t!("design-mobile")), (None, &t!("design-desktop"))], self.generation_desktop as usize);
             self.generation_desktop = device == 1;
             let enabled = self.ai_enabled();
             ui.add_enabled_ui(enabled, |ui| {
                 let mode = self.generation_mode.min(1);
-                let picked = kit::segmented(ui, "design_generation_mode", &[(None, "Explore Styles"), (None, "Instant Generation")], mode);
+                let picked = kit::segmented(ui, "design_generation_mode", &[(None, &t!("design-explore-styles")), (None, &t!("design-instant-generation"))], mode);
                 if picked != mode {
                     self.generation_mode = picked;
                 }
             });
             if self.design().is_some_and(|design| design.frames.is_empty()) {
                 let presets = crate::theme::presets();
-                kit::field_label(ui, "Starting theme");
+                kit::field_label(ui, &t!("design-starting-theme"));
                 kit::dropdown(ui, &presets[self.generation_theme].name, |ui| {
                     for (index, preset) in presets.iter().enumerate() {
                         ui.selectable_value(&mut self.generation_theme, index, &preset.name);
@@ -57,7 +58,7 @@ impl App {
                         .and_then(|name| name.to_str())
                         .unwrap_or("image");
                     let x = crate::icons::lucide_char("x");
-                    if kit::icon_button(ui, x, crate::ui_left::glyph_font(14.0), &format!("Remove {name}")).clicked() {
+                    if kit::icon_button(ui, x, crate::ui_left::glyph_font(14.0), &t!("design-remove-name", name = name)).clicked() {
                         self.generation_attachments.retain(|path| path != &relative);
                     }
                 }
@@ -65,7 +66,7 @@ impl App {
             ui.horizontal(|ui| {
                 let attach = ui
                     .add_enabled_ui(self.attach_rx.is_none(), |ui| {
-                        ui.allocate_ui(egui::vec2(140.0, 34.0), |ui| kit::outline_button(ui, None, "Attach image…")).inner
+                        ui.allocate_ui(egui::vec2(140.0, 34.0), |ui| kit::outline_button(ui, None, &t!("design-attach-image"))).inner
                     })
                     .inner;
                 if attach.clicked() {
@@ -76,10 +77,10 @@ impl App {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                cancel = ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::outline_button(ui, None, "Cancel")).inner.clicked();
+                cancel = ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::outline_button(ui, None, &t!("cancel"))).inner.clicked();
                 generate = ui
                     .add_enabled_ui(!self.generation_prompt.trim().is_empty(), |ui| {
-                        ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::accent_button(ui, None, "Generate")).inner
+                        ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::accent_button(ui, None, &t!("design-generate"))).inner
                     })
                     .inner
                     .clicked();
@@ -98,8 +99,8 @@ impl App {
         self.attach_rx = Some(rx);
         std::thread::spawn(move || {
             let paths = rfd::FileDialog::new()
-                .set_title("Attach images")
-                .add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp"])
+                .set_title(&t!("design-attach-images"))
+                .add_filter(&t!("design-images"), &["png", "jpg", "jpeg", "gif", "webp"])
                 .pick_files()
                 .unwrap_or_default();
             let _ = tx.send(paths);

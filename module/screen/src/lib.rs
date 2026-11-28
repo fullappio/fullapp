@@ -5,6 +5,8 @@ pub mod services;
 pub mod storage;
 
 use fullapp_module::{Module, ProjectDirs};
+
+static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!("screen");
 use std::path::Path;
 
 pub fn module() -> Box<dyn Module> {

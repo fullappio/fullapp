@@ -150,7 +150,7 @@ pub fn paint(p: &Painter, r: Rect, ic: Ic, color: Color32) {
             p.add(Shape::convex_polygon(vec![at(8.0, 1.5), at(14.0, 8.0), at(8.0, 14.5), at(2.0, 8.0)], color, Stroke::NONE));
             p.add(Shape::convex_polygon(
                 vec![at(8.0, 5.0), at(11.0, 8.0), at(8.0, 11.0), at(5.0, 8.0)],
-                Color32::from_white_alpha(200),
+                fullapp_theme::color(p.ctx(), fullapp_theme::Role::DesignBrandInner),
                 Stroke::NONE,
             ));
         }

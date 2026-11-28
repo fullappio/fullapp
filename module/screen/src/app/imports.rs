@@ -1,3 +1,4 @@
+use fullapp_i18n::t;
 use super::{AssetTarget, Event, PendingImport, Studio};
 use crate::{model::*, storage};
 use anyhow::{Result, ensure};
@@ -6,12 +7,12 @@ impl Studio {
     pub(super) fn pick_images(&mut self, ctx: &egui::Context, target: AssetTarget) {
         if let Some(paths) = rfd::FileDialog::new()
             .add_filter(
-                "Images",
+                &t!("screen-images"),
                 &["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "svg"],
             )
             .pick_files()
         {
-            self.job(ctx, "Importing images…", move || {
+            self.job(ctx, &t!("screen-importing-images"), move || {
                 let assets = paths
                     .iter()
                     .map(|p| storage::read_asset(p))
@@ -54,7 +55,7 @@ impl Studio {
                 self.add_asset(asset, lang);
             }
         }
-        self.message("Images imported", false);
+        self.message(&t!("screen-images-imported"), false);
     }
 
     pub(super) fn add_asset(&mut self, asset: Asset, lang: String) {

@@ -31,6 +31,12 @@ pub use app::register_fonts;
 pub use mcp::MCP_TOOLS;
 pub use transfer::frame_for_build;
 
+static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!("design");
+
+fn tr(key: &str) -> String {
+    fullapp_i18n::tr(&LOCALE, key)
+}
+
 pub fn module() -> Box<dyn fullapp_module::Module> {
     Box::new(app::App::new())
 }
