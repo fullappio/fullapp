@@ -1,5 +1,6 @@
 pub(crate) use crate::widget::expandable::*;
 use crate::core::model::{ColorRef, Kind, Node, VarType, WidgetProps};
+use crate::editor::tone::ff;
 use egui::{Rect, Ui};
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::strip::{HALF, Strip};
@@ -13,15 +14,15 @@ static SECTIONS: [Section; 2] = [
 ];
 fn spec_switch(ui: &mut Ui, s: &mut Strip, p: &mut WidgetProps, kind: Kind, key: &'static str, label: &str, bound: bool) {
     let mut on = crate::editor::property::widget_specs::on(p, kind, key);
-    if s.switch(ui, label, bound.then_some((key, VarType::Boolean)), "", &mut on) { p.spec.insert(key.into(), on.to_string()); }
+    if s.switch(ui, &ff(label), bound.then_some((key, VarType::Boolean)), "", &mut on) { p.spec.insert(key.into(), on.to_string()); }
 }
 fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let k = ctx.kind;
     let p = &mut *ctx.props;
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 8.0);
-    s.label(ui, s.x, "Active View", None, "");
+    s.label(ui, s.x, &ff("Active View"), None, "");
     let expanded = crate::editor::property::widget_specs::text(p, k, "view") == "Expanded";
-    if let Some(i) = s.select(ui, "view", &["Collapsed", "Expanded"], usize::from(expanded)) { p.spec.insert("view".into(), VIEWS[i].0.into()); }
+    if let Some(i) = s.select(ui, "view", &[ff("Collapsed").as_str(), ff("Expanded").as_str()], usize::from(expanded)) { p.spec.insert("view".into(), VIEWS[i].0.into()); }
     s.ink += 72.0;
     spec_switch(ui, &mut s, p, k, "initial", "Initially Expanded", false);
     s.ink += 42.0;
@@ -38,13 +39,14 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
     s.size_pair(ui, p, true);
     s.ink += 64.0;
-    s.label(ui, s.x, "Background Color", Some(("background", VarType::Color)), "");
+    s.label(ui, s.x, &ff("Background Color"), Some(("background", VarType::Color)), "");
     let mut c = crate::editor::property::widget_specs::color(p, k, "background");
     if s.color(ui, s.x, Some("background"), "background", &mut c, theme, ColorRef::None, true) { p.spec.insert("background".into(), crate::editor::property::widget_specs::encode_color(&c)); }
     s.ink += 63.0;
-    s.label(ui, s.x, "Header Alignment", None, "");
+    s.label(ui, s.x, &ff("Header Alignment"), None, "");
     let at = ALIGNS.iter().position(|(l, _)| *l == crate::editor::property::widget_specs::text(p, k, "header_align")).unwrap_or(0);
-    let names: Vec<&str> = ALIGNS.iter().map(|(l, _)| *l).collect();
+    let names: Vec<String> = ALIGNS.iter().map(|(l, _)| ff(l)).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     if let Some(i) = s.select(ui, "header-align", &names, at) { p.spec.insert("header_align".into(), ALIGNS[i].0.into()); }
     s.finish(ui, 60.0);
 }
@@ -56,7 +58,7 @@ fn icons(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !crate::editor::property::widget_specs::on(p, k, "has_icon") { s.finish(ui, 30.0); return; }
     for (label, key) in [("Collapsed Icon", "collapsed_icon"), ("Expanded Icon", "expanded_icon")] {
         s.ink += if key == "collapsed_icon" { 33.0 } else { 63.0 };
-        s.label(ui, s.x, label, None, "");
+        s.label(ui, s.x, &ff(label), None, "");
         let rect = Rect::from_min_size(egui::pos2(s.x, s.ink + 18.0), egui::vec2(HALF, 32.0));
         let mut value = crate::editor::property::widget_specs::text(p, k, key);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -64,8 +66,8 @@ fn icons(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     s.ink += 63.0;
     let right = s.right();
-    s.label(ui, s.x, "Icon Size", Some(("icon_size", VarType::Double)), "");
-    s.label(ui, right, "Icon Color", Some(("icon_color", VarType::Color)), "");
+    s.label(ui, s.x, &ff("Icon Size"), Some(("icon_size", VarType::Double)), "");
+    s.label(ui, right, &ff("Icon Color"), Some(("icon_color", VarType::Color)), "");
     let mut size = crate::editor::property::widget_specs::opt(p, k, "icon_size");
     if s.optional(ui, s.x, HALF, Some("icon_size"), "icon-size", "", &mut size) {
         match size { Some(v) => { p.spec.insert("icon_size".into(), v.to_string()); } None => { p.spec.remove("icon_size"); } }
@@ -76,7 +78,7 @@ fn icons(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut pad = crate::editor::property::widget_specs::pad(p, k, "icon_padding");
     let before = pad;
     let bar_x = s.x + 70.0;
-    let bottom = s.padding(ui, &["Icon", "Padding"], "icon-padding", bar_x, 38.0, &mut pad, tokens);
+    let bottom = s.padding(ui, &[ff("Icon").as_str(), ff("Padding").as_str()], "icon-padding", bar_x, 38.0, &mut pad, tokens);
     if pad != before { p.spec.insert("icon_padding".into(), format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
     s.ink = bottom;
     s.finish(ui, 9.0);

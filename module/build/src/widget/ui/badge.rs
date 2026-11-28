@@ -1,6 +1,8 @@
 use crate::core::model::{Node, TextAlignment};
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
+use crate::editor::tone::ff;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Badge, panel: &PANEL, sections: &[], build: Some(build) };
 
@@ -10,8 +12,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     use egui::{pos2, vec2, Id, Rect};
     use crate::core::model::VarType;
     fine::body(ui, |ui, lay: &mut Lay| {
-        if fine::sub_head(ui, lay, Id::new(("badge-text", ctx.id)), "Text", fine::TEXT, true) {
-            fine::label(ui, ctx, lay.x, lay.y, "Text", Some(("text", VarType::String)));
+        let ink = color(ui, Role::FormText);
+        if fine::sub_head(ui, lay, Id::new(("badge-text", ctx.id)), &ff("Text"), ink, true) {
+            fine::label(ui, ctx, lay.x, lay.y, &ff("Text"), Some(("text", VarType::String)));
             let field = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
             if !crate::editor::property::text_panel::bound_chip(ui, field, (ctx.id, "text"), ctx.bindings, "text") {
                 if let Some(t) = fine::text_field(ui, field, Id::new(("badge-text-field", ctx.id)), ctx.props.text(), "") { *ctx.props.text_mut() = t; }
@@ -20,9 +23,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             fine::text_block(ui, lay, ctx, fine::TextBlock { styling: false, color: "White" });
         }
         let mut show = ctx.props.form().show_badge;
-        if fine::check_row(ui, lay, ctx, "Show Badge", Some(("show_badge", VarType::Boolean)), &mut show) { ctx.props.form_mut().show_badge = show; }
-        fine::label(ui, ctx, lay.col(0), lay.y, "Badge Color", Some(("fill", VarType::Color)));
-        fine::label(ui, ctx, lay.col(1), lay.y, "Elevation", Some(("elevation", VarType::Double)));
+        if fine::check_row(ui, lay, ctx, &ff("Show Badge"), Some(("show_badge", VarType::Boolean)), &mut show) { ctx.props.form_mut().show_badge = show; }
+        fine::label(ui, ctx, lay.col(0), lay.y, &ff("Badge Color"), Some(("fill", VarType::Color)));
+        fine::label(ui, ctx, lay.col(1), lay.y, &ff("Elevation"), Some(("elevation", VarType::Double)));
         let color_r = Rect::from_min_size(pos2(lay.col(0), lay.y + UNDER), vec2(HALF, FIELD));
         if !crate::editor::property::text_panel::bound_chip(ui, color_r, (ctx.id, "fill"), ctx.bindings, "fill") {
             let default = crate::core::model::ColorRef::theme("Primary");
@@ -35,16 +38,16 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             if let Some(v) = fine::number_field(ui, elevation_r, Id::new(("badge-elevation", ctx.id)), &fine::decimal(ctx.props.elevation())) { *ctx.props.elevation_mut() = v.unwrap_or(0.0).max(0.0); }
         }
         lay.next(ROW);
-        crate::editor::property::text_panel::label(ui, lay.x, lay.y, "Position (Start or End)");
+        crate::editor::property::text_panel::label(ui, lay.x, lay.y, &ff("Position (Start or End)"));
         let bar = Rect::from_min_size(pos2(lay.x, lay.y + UNDER + 5.0), vec2(lay.w, FIELD));
         let at = if ctx.props.form().badge_start { 0 } else { 1 };
-        if let Some(i) = fine::icon_bar(ui, bar, Id::new(("badge-pos", ctx.id)), &[('\u{e274}', "Start"), ('\u{e273}', "End")], at) { ctx.props.form_mut().badge_start = i == 0; }
+        if let Some(i) = fine::icon_bar(ui, bar, Id::new(("badge-pos", ctx.id)), &[('\u{e274}', ff("Start").as_str()), ('\u{e273}', ff("End").as_str())], at) { ctx.props.form_mut().badge_start = i == 0; }
         lay.next(ROW + 3.0);
         let mut padding = ctx.props.form().badge_padding;
-        fine::padding_row(ui, lay, ctx, "Padding", "badge", &mut padding, false);
+        fine::padding_row(ui, lay, ctx, &ff("Padding"), "badge", &mut padding, false);
         if padding != ctx.props.form().badge_padding { ctx.props.form_mut().badge_padding = padding; }
         let mut animate = ctx.props.form().animate;
-        if fine::switch_row(ui, lay, ctx, "Animate", Some(("animate", VarType::Boolean)), &mut animate, true) { ctx.props.form_mut().animate = animate; }
+        if fine::switch_row(ui, lay, ctx, &ff("Animate"), Some(("animate", VarType::Boolean)), &mut animate, true) { ctx.props.form_mut().animate = animate; }
     });
 }
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {

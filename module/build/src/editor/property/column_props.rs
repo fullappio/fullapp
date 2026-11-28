@@ -1,19 +1,9 @@
 use crate::core::bindings::{Bindings, Choice};
 use crate::core::model::{CrossAxis, Kind, MainAxis, ScrollPhysics, VarType};
 use crate::widget::ui::panel::PanelCtx;
+use crate::editor::tone::ff;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
-
-pub const TEXT: Color32 = fullapp_ui::control::TEXT;
-pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
-const CHOSEN: Color32 = fullapp_ui::control::PANEL;
-const TIP_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-const FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-const BOX_FILL: Color32 = Color32::from_rgb(0x12, 0x13, 0x15);
-const OPEN_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x1C);
-const FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xEF);
-const SWITCH_ON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-const SWITCH_OFF: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
+use fullapp_theme::{color, Role};
 const LABEL: f32 = 13.0;
 const BAR: f32 = 32.0;
 const HALF: f32 = 132.0;
@@ -80,7 +70,9 @@ pub fn tip(ui: &Ui, id: Id, hover: Rect, anchor: Rect, text: &str, wrap: f32, be
     if !hovered || text.is_empty() { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
     let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
     if now - since < 0.5 { ui.ctx().request_repaint(); return; }
-    let mut job = egui::text::LayoutJob::simple(text.to_string(), font(fullapp_ui::control::TIP), TEXT, wrap);
+    let tone = ui.ctx();
+    let text = ff(text);
+    let mut job = egui::text::LayoutJob::simple(text, font(fullapp_ui::control::TIP), color(tone, Role::FormText), wrap);
     for s in &mut job.sections { s.format.line_height = Some(16.0); }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let pad_y = if below { 6.0 } else { 5.0 };
@@ -90,14 +82,14 @@ pub fn tip(ui: &Ui, id: Id, hover: Rect, anchor: Rect, text: &str, wrap: f32, be
     let y = if below { anchor.bottom() + 8.0 } else { anchor.top() - 9.0 - size.y };
     let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
-    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
-    painter.rect(rect, 4, fullapp_ui::control::PANEL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, pad_y), galley, TEXT);
+    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: color(tone, Role::ShadowTip) }.as_shape(rect, 4));
+    painter.rect(rect, 4, color(tone, Role::FormSurface), Stroke::new(1.0, color(tone, Role::BuildPanelEdge)), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(7.0, pad_y), galley, color(tone, Role::FormText));
 }
 
 pub(crate) fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &[&str], selected: usize, turned: bool) -> Option<usize> {
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, CornerRadius::same(8), WELL);
+    painter.rect_filled(rect, CornerRadius::same(8), color(ui, Role::BuildPanelSegmentWell));
     let n = glyphs.len().max(1) as f32;
     let w = (rect.width() - 4.0) / n;
     let mut picked = None;
@@ -105,8 +97,8 @@ pub(crate) fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &
         let cell = Rect::from_min_size(pos2(rect.left() + 2.0 + w * i as f32, rect.top() + 2.0), vec2(w, rect.height() - 4.0));
         let response = ui.interact(cell, id.with(i), Sense::click());
         let on = i == selected;
-        if on { painter.rect_filled(cell, CornerRadius::same(6), CHOSEN); }
-        let color = if on || response.hovered() { TEXT } else { MUTED };
+        if on { painter.rect_filled(cell, CornerRadius::same(6), color(ui, Role::FormSurface)); }
+        let color = color(ui, if on || response.hovered() { Role::FormText } else { Role::FormTextMuted });
         let galley = painter.layout_no_wrap(glyph.to_string(), fullapp_ui::lucide(14.0), color);
         let size = galley.size();
         let c = cell.center();
@@ -116,7 +108,8 @@ pub(crate) fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &
         } else {
             painter.galley(c - size / 2.0, galley, color);
         }
-        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, tips.get(i).copied().unwrap_or_default()));
+        let shown_tip = ff(tips.get(i).copied().unwrap_or_default());
+        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &shown_tip));
         tip(ui, id.with(("tip", i)), cell, Rect::from_x_y_ranges(cell.x_range(), rect.y_range()), tips.get(i).copied().unwrap_or_default(), 350.0, true);
         if response.clicked() && !on { picked = Some(i); }
     }
@@ -128,16 +121,16 @@ pub fn switch(ui: &mut Ui, id: Id, right: f32, cy: f32, on: &mut bool) -> egui::
     let mut response = ui.interact(track.expand(2.0), id, Sense::click());
     if response.clicked() { *on = !*on; response.mark_changed(); }
     let p = ui.painter();
-    p.rect_filled(track, CornerRadius::same(9), if *on { SWITCH_ON } else { SWITCH_OFF });
+    p.rect_filled(track, CornerRadius::same(9), color(ui, if *on { Role::FormAccent } else { Role::FormSwitchOff }));
     let x = if *on { track.right() - 8.0 } else { track.left() + 8.0 };
-    p.circle_filled(pos2(x, cy), 7.0, Color32::WHITE);
+    p.circle_filled(pos2(x, cy), 7.0, color(ui, Role::Knob));
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, ""));
     response
 }
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn label_line(ui: &mut Ui, ink: f32, x: f32, label: &str, binding: Option<(&'static str, VarType)>, tip_text: &str, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
-    let r = label_at(ui, x, ink, label, MUTED);
+    let r = label_at(ui, x, ink, label, color(ui, Role::FormTextMuted));
     if let Some((key, ty)) = binding {
         let button = Rect::from_center_size(pos2(r.right() + 11.0, ink + 6.0), vec2(20.0, 21.0));
         crate::core::bindings::variable_button_at(ui, button, label, node, key, ty, bindings, choices);
@@ -171,7 +164,7 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let base = Id::new(("column-props", node));
 
     {
-        label_line(ui, ink, x, "Main Axis Size", Some(("main_axis_size", VarType::String)), "", node, ctx.bindings, ctx.choices);
+        label_line(ui, ink, x, &ff("Main Axis Size"), Some(("main_axis_size", VarType::String)), "", node, ctx.bindings, ctx.choices);
         let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
         if !bound_chip(ui, bar, "main_axis_size", VarType::String, ctx.bindings) {
             let min = ctx.props.spec.get("mainAxisSize").is_some_and(|v| v == "min");
@@ -182,7 +175,7 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         ink += 71.0;
     }
 
-    label_line(ui, ink, x, "Main Axis Alignment", Some(("main_axis", VarType::String)), "", node, ctx.bindings, ctx.choices);
+    label_line(ui, ink, x, &ff("Main Axis Alignment"), Some(("main_axis", VarType::String)), "", node, ctx.bindings, ctx.choices);
     let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
     if !bound_chip(ui, bar, "main_axis", VarType::String, ctx.bindings) {
         let at = MAIN_VALUES.iter().position(|m| *m == ctx.props.main_axis()).unwrap_or(0);
@@ -190,7 +183,7 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     ink += 71.0;
 
-    label_line(ui, ink, x, "Cross Axis Alignment", Some(("cross_axis", VarType::String)), "", node, ctx.bindings, ctx.choices);
+    label_line(ui, ink, x, &ff("Cross Axis Alignment"), Some(("cross_axis", VarType::String)), "", node, ctx.bindings, ctx.choices);
     let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
     if !bound_chip(ui, bar, "cross_axis", VarType::String, ctx.bindings) {
         let at = CROSS_VALUES.iter().position(|c| *c == ctx.props.cross_axis()).unwrap_or(0);
@@ -199,7 +192,7 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     ink += 71.0;
 
-    label_at(ui, x, ink, "Scrollable", MUTED);
+    label_at(ui, x, ink, &ff("Scrollable"), color(ui, Role::FormTextMuted));
     let bar = Rect::from_min_size(pos2(x, ink + 23.0), vec2(width, BAR));
     let crashes_when_scrolled = ctx.children.iter().any(|c| c.props.flex > 0 || c.kind == Kind::Spacer);
     let scrollable = ctx.props.scroll().scrollable;
@@ -208,27 +201,29 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     if ctx.props.scroll().scrollable && row {
         ink += 75.0;
-        let r = label_at(ui, x, ink, "Scroll Physics", MUTED);
+        let r = label_at(ui, x, ink, &ff("Scroll Physics"), color(ui, Role::FormTextMuted));
         let hover = ui.interact(r, base.with("physics-label"), Sense::hover());
         tip(ui, hover.id, r, r, ROW_PHYSICS_TIP, 279.0, false);
         let field_rect = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
-        let names: Vec<&str> = PHYSICS.iter().map(|(_, n)| *n).collect();
+        let physics_names: Vec<String> = PHYSICS.iter().map(|(_, n)| ff(n)).collect();
+        let names: Vec<&str> = physics_names.iter().map(String::as_str).collect();
         let at = PHYSICS.iter().position(|(p, _)| *p == ctx.props.scroll().physics).unwrap_or(0);
         if let Some(i) = search_dropdown(ui, base.with("physics"), field_rect, &names, at) { ctx.props.scroll_mut().physics = PHYSICS[i].0; }
         ink += 71.0;
     } else if ctx.props.scroll().scrollable {
         ink += 82.0;
-        let r = label_at(ui, x, ink, "Primary", MUTED);
+        let r = label_at(ui, x, ink, &ff("Primary"), color(ui, Role::FormTextMuted));
         let hover = ui.interact(r, base.with("primary-label"), Sense::hover());
         tip(ui, hover.id, r, r, PRIMARY_TIP, 279.0, false);
         let mut primary = ctx.props.scroll().primary;
         if switch(ui, base.with("primary"), x + width, ink + 5.0, &mut primary).changed() { ctx.props.scroll_mut().primary = primary; }
         ink += 41.0;
-        let r = label_at(ui, x, ink, "Scroll Physics", MUTED);
+        let r = label_at(ui, x, ink, &ff("Scroll Physics"), color(ui, Role::FormTextMuted));
         let hover = ui.interact(r, base.with("physics-label"), Sense::hover());
         tip(ui, hover.id, r, r, PHYSICS_TIP, 279.0, false);
         let field_rect = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
-        let names: Vec<&str> = PHYSICS.iter().map(|(_, n)| *n).collect();
+        let physics_names: Vec<String> = PHYSICS.iter().map(|(_, n)| ff(n)).collect();
+        let names: Vec<&str> = physics_names.iter().map(String::as_str).collect();
         let at = PHYSICS.iter().position(|(p, _)| *p == ctx.props.scroll().physics).unwrap_or(0);
         if let Some(i) = search_dropdown(ui, base.with("physics"), field_rect, &names, at) { ctx.props.scroll_mut().physics = PHYSICS[i].0; }
         ink += 71.0;
@@ -236,7 +231,7 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         ink += 75.0;
     }
 
-    label_line(ui, ink, x, "Items Spacing", Some(("spacing", VarType::Double)), ITEMS_SPACING_TIP, node, ctx.bindings, ctx.choices);
+    label_line(ui, ink, x, &ff("Items Spacing"), Some(("spacing", VarType::Double)), ITEMS_SPACING_TIP, node, ctx.bindings, ctx.choices);
     let boxed = Rect::from_min_size(pos2(x, ink + 20.0), vec2(HALF, 30.0));
     if !bound_chip(ui, Rect::from_min_size(boxed.min, vec2(width, 32.0)), "spacing", VarType::Double, ctx.bindings) {
         let mut v = ctx.props.spacing();
@@ -244,14 +239,14 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     ink += 70.0;
 
-    label_line(ui, ink, x, "Apply to Start & End", None, APPLY_TIP, node, ctx.bindings, ctx.choices);
+    label_line(ui, ink, x, &ff("Apply to Start & End"), None, APPLY_TIP, node, ctx.bindings, ctx.choices);
     let mut apply = ctx.props.list_view().apply_to_start_end;
     if switch(ui, base.with("apply"), x + width, ink + 5.0, &mut apply).changed() { ctx.props.list_view_mut().apply_to_start_end = apply; }
     if !ctx.props.list_view().apply_to_start_end {
         ink += 41.0;
         let right_x = x + width - HALF;
-        label_line(ui, ink, x, "Start Spacing", Some(("start_spacing", VarType::Double)), START_TIP, node, ctx.bindings, ctx.choices);
-        label_line(ui, ink, right_x, "End Spacing", Some(("end_spacing", VarType::Double)), END_TIP, node, ctx.bindings, ctx.choices);
+        label_line(ui, ink, x, &ff("Start Spacing"), Some(("start_spacing", VarType::Double)), START_TIP, node, ctx.bindings, ctx.choices);
+        label_line(ui, ink, right_x, &ff("End Spacing"), Some(("end_spacing", VarType::Double)), END_TIP, node, ctx.bindings, ctx.choices);
         for (key, at, salt) in [("start_spacing", x, "start-spacing"), ("end_spacing", right_x, "end-spacing")] {
             let boxed = Rect::from_min_size(pos2(at, ink + 20.0), vec2(HALF, 30.0));
             if bound_chip(ui, Rect::from_min_size(boxed.min, vec2(HALF, 32.0)), key, VarType::Double, ctx.bindings) { continue; }
@@ -264,8 +259,8 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         ink += 48.0;
     }
 
-    let (name, intrinsic_tip) = if row { ("Use Intrinsic Height", ROW_INTRINSIC_TIP) } else { ("Use Intrinsic Width", INTRINSIC_TIP) };
-    label_line(ui, ink, x, name, None, intrinsic_tip, node, ctx.bindings, ctx.choices);
+    let (name, intrinsic_tip) = if row { (ff("Use Intrinsic Height"), ROW_INTRINSIC_TIP) } else { (ff("Use Intrinsic Width"), INTRINSIC_TIP) };
+    label_line(ui, ink, x, &name, None, intrinsic_tip, node, ctx.bindings, ctx.choices);
     let mut intrinsic = ctx.props.scroll().intrinsic;
     if switch(ui, base.with("intrinsic"), x + width, ink + 5.0, &mut intrinsic).changed() { ctx.props.scroll_mut().intrinsic = intrinsic; }
     take(ui, ink + LAST - top);
@@ -286,9 +281,9 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
     let mut picked = None;
     if !open {
         let response = ui.interact(rect, id, Sense::click());
-        painter.rect(rect, CornerRadius::same(8), BOX_FILL, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside);
-        painter.text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, current, font(LABEL), TEXT);
-        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), fullapp_ui::lucide(14.0), MUTED);
+        painter.rect(rect, CornerRadius::same(8), color(ui, Role::BuildPropsBoxFill), Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
+        painter.text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, current, font(LABEL), color(ui, Role::FormText));
+        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), fullapp_ui::lucide(14.0), color(ui, Role::FormTextMuted));
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, current));
         if response.clicked() {
             open = true;
@@ -298,17 +293,17 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
     }
     let pass = ui.ctx().cumulative_pass_nr();
     ui.ctx().data_mut(|d| d.insert_temp(Id::new(SEARCH_DROPDOWN_OPEN), pass));
-    painter.rect(rect, CornerRadius::same(8), OPEN_FILL, Stroke::new(1.5, FOCUS), StrokeKind::Inside);
+    painter.rect(rect, CornerRadius::same(8), color(ui, Role::BuildPanelOpenFill), Stroke::new(1.5, color(ui, Role::BuildPanelFocus)), StrokeKind::Inside);
     let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or_else(|| current.to_string());
     let edit_rect = Rect::from_min_max(pos2(rect.left() + 10.0, rect.top() + 1.0), pos2(rect.right() - 30.0, rect.bottom() - 1.0));
-    let edit = field(ui, edit_rect, |ui| ui.add_sized(edit_rect.size(), egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(font(LABEL)).text_color(TEXT).vertical_align(egui::Align::Center).margin(vec2(0.0, 0.0))));
+    let edit = field(ui, edit_rect, |ui| ui.add_sized(edit_rect.size(), egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(font(LABEL)).text_color(color(ui, Role::FormText)).vertical_align(egui::Align::Center).margin(vec2(0.0, 0.0))));
     if ui.data(|d| d.get_temp::<bool>(id.with("focus")).unwrap_or(false)) && !ui.input(|i| i.pointer.any_click() || i.pointer.any_released()) {
         edit.request_focus();
         ui.data_mut(|d| d.remove::<bool>(id.with("focus")));
     }
     let clear = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
     let clear_response = ui.interact(clear, id.with("clear"), Sense::click());
-    painter.text(clear.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
+    painter.text(clear.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::lucide(14.0), color(ui, if clear_response.hovered() { Role::FormText } else { Role::FormTextMuted }));
     if clear_response.clicked() { text.clear(); ui.memory_mut(|m| m.request_focus(id.with("edit"))); }
     let query = text.trim().to_lowercase();
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
@@ -316,18 +311,18 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
     let list = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 5.0), vec2(rect.width(), visible * 30.0 + 12.0));
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
-        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(list, 8));
-        p.rect(list, CornerRadius::same(8), fullapp_ui::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
+        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: color(ui, Role::Shadow) }.as_shape(list, 8));
+        p.rect(list, CornerRadius::same(8), color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::BuildPropsListEdge)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(list.size(), Sense::hover());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner.shrink2(vec2(4.0, 6.0))));
         egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(visible * 30.0).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), fullapp_ui::control::MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(row.left() + 11.0, row.center().y), Align2::LEFT_CENTER, options[i], font(LABEL), TEXT);
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), color(ui, Role::FormHover)); }
+                ui.painter().text(pos2(row.left() + 11.0, row.center().y), Align2::LEFT_CENTER, options[i], font(LABEL), color(ui, Role::FormText));
                 if i == selected {
-                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK.to_string(), fullapp_ui::lucide(14.0), TEXT);
+                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK.to_string(), fullapp_ui::lucide(14.0), color(ui, Role::FormText));
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, i == selected, options[i]));
                 if response.clicked() { picked = Some(i); }

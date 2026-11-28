@@ -1,5 +1,8 @@
 pub(crate) use crate::widget::carousel::*;
-use crate::studio::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, MUTED, TEXT};
+use crate::studio::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::model::{Node, VarType};
 use crate::editor::property::title_info;
 use egui::{Align2, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -14,20 +17,20 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
     s.size_pair(ui, p, true);
     s.ink += 64.0;
-    s.label(ui, s.x, "Axis", None, "");
+    s.label(ui, s.x, &ff("Axis"), None, "");
     let c = p.carousel_mut();
-    if let Some(i) = s.select(ui, "axis", &["Vertical", "Horizontal"], usize::from(!c.vertical)) { c.vertical = i == 0; }
+    if let Some(i) = s.select(ui, "axis", &[ff("Vertical").as_str(), ff("Horizontal").as_str()], usize::from(!c.vertical)) { c.vertical = i == 0; }
     s.ink += 63.0;
-    s.label(ui, s.x, "Initial index", Some(("initial_index", VarType::Integer)), "");
+    s.label(ui, s.x, &ff("Initial index"), Some(("initial_index", VarType::Integer)), "");
     s.integer(ui, s.x, HALF, Some("initial_index"), "initial", &mut c.initial_index);
     s.ink += 70.0;
-    s.switch(ui, "Loop carousel contents", None, "Have the contents of the carousel loop continuously.", &mut c.loop_items);
+    s.switch(ui, &ff("Loop carousel contents"), None, &t!("build-panel-carousel-loop-tip"), &mut c.loop_items);
     s.ink += 40.0;
-    s.switch(ui, "Wrap items in Center widget", Some(("center_items", VarType::Boolean)), "Wrap the items of this carousel with a Center widget.", &mut c.center_items);
+    s.switch(ui, &ff("Wrap items in Center widget"), Some(("center_items", VarType::Boolean)), &t!("build-panel-carousel-center-tip"), &mut c.center_items);
     s.ink += 33.0;
     let right = s.right();
-    s.label(ui, s.x, "Viewport fraction", Some(("viewport_fraction", VarType::Double)), "");
-    s.label(ui, right, "Shrink factor", Some(("shrink_factor", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Viewport fraction"), Some(("viewport_fraction", VarType::Double)), "");
+    s.label(ui, right, &ff("Shrink factor"), Some(("shrink_factor", VarType::Double)), "");
     s.double(ui, s.x, HALF, Some("viewport_fraction"), "viewport", &mut c.viewport_fraction);
     s.double(ui, right, HALF, Some("shrink_factor"), "shrink", &mut c.shrink_factor);
     s.ink += 71.0;
@@ -35,26 +38,27 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
     let head = Rect::from_min_size(pos2(s.x, s.ink - 7.0), vec2(s.w, 24.0));
     let response = ui.interact(head, fold.with("head"), Sense::click());
-    let title = ui.painter().text(pos2(s.x, head.center().y), Align2::LEFT_CENTER, "Auto Play Properties", FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), TEXT);
-    ui.painter().text(head.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
-    title_info(ui, head, ui.rect_contains_pointer(head), title.width(), "Auto Play Options.");
+    let (ink, muted) = (color(ui, Role::Text), color(ui, Role::TextMuted));
+    let title = ui.painter().text(pos2(s.x, head.center().y), Align2::LEFT_CENTER, ff("Auto Play Properties"), FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), ink);
+    ui.painter().text(head.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { ink } else { muted });
+    title_info(ui, head, ui.rect_contains_pointer(head), title.width(), &t!("build-panel-carousel-auto-play-tip"));
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
     if !open { s.finish(ui, 31.0); return; }
     s.ink += 30.0;
-    s.label(ui, s.x, "Enable auto play", Some(("auto_play", VarType::Boolean)), "Enable the auto play feature of the carousel.");
+    s.label(ui, s.x, &ff("Enable auto play"), Some(("auto_play", VarType::Boolean)), &t!("build-panel-carousel-enable-auto-play-tip"));
     if !s.bound(ui, Rect::from_min_size(pos2(s.x, s.ink + 19.0), vec2(s.w, 32.0)), "auto_play") {
-        checkbox(ui, egui::Id::new(("carousel-autoplay-check", s.node)), s.x, s.ink + 34.0, "Enable auto play", &mut c.auto_play);
+        checkbox(ui, egui::Id::new(("carousel-autoplay-check", s.node)), s.x, s.ink + 34.0, &ff("Enable auto play"), &mut c.auto_play);
     }
     s.ink += 61.0;
-    ui.painter().text(pos2(s.x, s.ink - 3.0), Align2::LEFT_TOP, "Animation Settings", FontId::new(12.5, crate::render::bold_family()), MUTED);
+    ui.painter().text(pos2(s.x, s.ink - 3.0), Align2::LEFT_TOP, ff("Animation Settings"), FontId::new(12.5, crate::render::bold_family()), muted);
     s.ink += 26.0;
-    s.label(ui, s.x, "Duration", Some(("auto_play_duration", VarType::Integer)), "");
-    s.label(ui, right, "Delay", Some(("auto_play_delay", VarType::Integer)), "");
+    s.label(ui, s.x, &ff("Duration"), Some(("auto_play_duration", VarType::Integer)), "");
+    s.label(ui, right, &ff("Delay"), Some(("auto_play_delay", VarType::Integer)), "");
     s.integer(ui, s.x, HALF, Some("auto_play_duration"), "duration", &mut c.auto_play_duration_ms);
     s.integer(ui, right, HALF, Some("auto_play_delay"), "delay", &mut c.auto_play_delay_ms);
     if c.loop_items { s.finish(ui, 60.0); return; }
     s.ink += 70.0;
-    s.switch(ui, "Replay after last item", None, "", &mut c.replay);
+    s.switch(ui, &ff("Replay after last item"), None, "", &mut c.replay);
     s.finish(ui, 30.0);
 }
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {

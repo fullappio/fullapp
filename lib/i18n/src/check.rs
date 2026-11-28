@@ -145,7 +145,12 @@ const LABEL_CALLS: [&str; 24] = [
     "switch_line(", "section(", "field_label(",
 ];
 
+const TRANSPARENT: [&str; 6] = ["format!(", "unwrap_or(", "String::from(", "Some(", "concat!(", "into("];
+
 fn wordy(text: &str) -> bool {
+    if text.contains('_') && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.') {
+        return false;
+    }
     let chars: Vec<char> = text.chars().collect();
     chars.windows(2).any(|pair| pair[0].is_ascii_alphabetic() && pair[1].is_ascii_alphabetic() && (pair[0].is_ascii_lowercase() || pair[1].is_ascii_lowercase()))
 }
@@ -185,18 +190,26 @@ pub fn hardcoded_labels(dir: &Path) -> Vec<String> {
                 let start = from + at;
                 from = start + call.len();
                 let before = code[..start].chars().next_back();
-                if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') || (!call.contains("::") && code[..start].ends_with("::")) {
                     continue;
                 }
                 let open = start + call.len() - 1;
                 let end = arguments_end(&code, open);
                 let mut i = open + 1;
+                let mut calls: Vec<usize> = Vec::new();
                 while i < end {
-                    if code.as_bytes()[i] == b'"' {
+                    let byte = code.as_bytes()[i];
+                    if byte == b'(' {
+                        calls.push(i);
+                    } else if byte == b')' {
+                        calls.pop();
+                    }
+                    if byte == b'"' {
                         let Some((text, after)) = literal_at(&code, i) else { break };
                         let lead = code[..i].trim_end();
-                        let keyed = ["t!(", "Id::new(", "with(", "salt(", "id(", "push_id(", "Name("].iter().any(|k| lead.ends_with(k));
-                        if wordy(&text) && !keyed {
+                        let keyed = ["t!(", "ff(", "Id::new(", "with(", "salt(", "id(", "push_id(", "Name("].iter().any(|k| lead.ends_with(k));
+                        let direct = calls.last().is_none_or(|inner| TRANSPARENT.iter().any(|wrapper| code[..=*inner].ends_with(wrapper)));
+                        if wordy(&text) && !keyed && direct {
                             let line = code[..start].lines().count();
                             found.push(format!("{}:{line}: {call}… \"{text}\"", path.display()));
                         }
@@ -220,7 +233,25 @@ fn without_tests(text: &str) -> String {
         code.push_str(&rest[..at]);
         let after = rest[at + "#[cfg(test)]".len()..].trim_start();
         if after.starts_with("mod ") && after.find('{').is_some_and(|brace| after.find(';').is_none_or(|semi| brace < semi)) {
-            return code;
+            let open = after.find('{').unwrap_or(0);
+            let mut depth = 0usize;
+            let mut end = after.len();
+            for (i, c) in after.char_indices().skip_while(|(i, _)| *i < open) {
+                match c {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = i + 1;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            code.extend(after[..end].chars().filter(|c| *c == '\n'));
+            rest = &after[end..];
+            continue;
         }
         rest = &rest[at + "#[cfg(test)]".len()..];
     }

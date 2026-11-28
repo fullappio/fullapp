@@ -1,6 +1,8 @@
 use crate::core::model::{ColorRef, Node, VarType};
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
+use crate::editor::tone::ff;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::ProgressBar, panel: &PANEL, sections: &[], build: Some(build) };
 
@@ -12,19 +14,20 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
     let mut f = ff::Form::begin(ui);
     let cap = f.line();
-    ff::label_var(ui, f.x, cap, "Progress Value", Some(("value", VarType::Double)), id, ctx.bindings, ctx.choices);
+    ff::label_var(ui, f.x, cap, &ff("Progress Value"), Some(("value", VarType::Double)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !ff::bound_chip(ui, cell, "value", VarType::Double, ctx.bindings) {
         if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-value", id)), &ff::decimal(ctx.props.value() as f64), 0.0) { if let Ok(v) = t.parse() { *ctx.props.value_mut() = v; } }
     }
     let cap = f.line();
-    ff::label(ui, f.x, cap, "Progress Bar Shape", ff::MUTED);
-    let shapes = ["Circular", "Linear"];
+    ff::label(ui, f.x, cap, &ff("Progress Bar Shape"), color(ui, Role::FormTextMuted));
+    let names = ["Circular", "Linear"].map(ff);
+    let shapes = [names[0].as_str(), names[1].as_str()];
     if let Some(i) = ff::dropdown(ui, Id::new(("pb-shape", id)), f.full(cap + 19.0), &shapes, usize::from(!ctx.props.circular())) { *ctx.props.circular_mut() = i == 0; }
     let circular = ctx.props.circular();
     let cap = f.line_of(20.0, ff::FIELD);
     let size_label = if circular { "Diameter" } else { "Width" };
-    ff::label_var(ui, f.x, cap, size_label, Some(("diameter", VarType::Double)), id, ctx.bindings, ctx.choices);
+    ff::label_var(ui, f.x, cap, &ff(size_label), Some(("diameter", VarType::Double)), id, ctx.bindings, ctx.choices);
     let mut pct = ctx.props.spec.get("diameter_unit").is_some_and(|u| u == "%");
     if ff::units(ui, Id::new(("pb-units", id)), f.x + ff::HALF - 9.0, cap, &mut pct) {
         if pct { ctx.props.spec.insert("diameter_unit".into(), "%".into()); } else { ctx.props.spec.remove("diameter_unit"); }
@@ -34,7 +37,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         let d = ctx.props.form().diameter;
         if let Some(v) = ff::size_field(ui, cell, Id::new(("pb-diameter", id)), (d > 0.0).then_some(d), false, "") { ctx.props.form_mut().diameter = v.filter(|x| x.is_finite()).unwrap_or(0.0); }
     }
-    ff::label(ui, f.right_x(), cap, "Thickness", ff::MUTED);
+    ff::label(ui, f.right_x(), cap, &ff("Thickness"), color(ui, Role::FormTextMuted));
     let cell = Rect::from_min_size(pos2(f.right_x(), cap + 20.0), vec2(ff::HALF, ff::FIELD));
     if !ff::bound_chip(ui, cell, "height", VarType::Double, ctx.bindings) {
         if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-thickness", id)), &ff::decimal(ctx.props.height as f64), 0.0) { if let Ok(v) = t.parse() { ctx.props.height = v; } }
@@ -42,13 +45,13 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let cap = f.line();
     let cell = f.left(cap + 19.0);
     if circular {
-        ff::label_var(ui, f.x, cap, "Start Angle (degree)", Some(("start_angle", VarType::Double)), id, ctx.bindings, ctx.choices);
+        ff::label_var(ui, f.x, cap, &ff("Start Angle (degree)"), Some(("start_angle", VarType::Double)), id, ctx.bindings, ctx.choices);
         if !ff::bound_chip(ui, cell, "start_angle", VarType::Double, ctx.bindings) {
             let shown = ctx.props.form().start_angle.map(|a| ff::decimal(a as f64)).unwrap_or_default();
             if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-angle", id)), &shown, 0.0) { ctx.props.form_mut().start_angle = t.parse().ok(); }
         }
     } else {
-        ff::label_var(ui, f.x, cap, "End Radius", Some(("end_radius", VarType::Double)), id, ctx.bindings, ctx.choices);
+        ff::label_var(ui, f.x, cap, &ff("End Radius"), Some(("end_radius", VarType::Double)), id, ctx.bindings, ctx.choices);
         if !ff::bound_chip(ui, cell, "end_radius", VarType::Double, ctx.bindings) {
             let shown = ctx.props.spec.get("end_radius").cloned().unwrap_or_default();
             if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-end-radius", id)), &shown, 0.0) {
@@ -57,25 +60,25 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
     }
     let cap = f.switch();
-    ff::switch_label(ui, f.x, cap, "Animate Progress", Some(("animate", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    ff::switch_label(ui, f.x, cap, &ff("Animate Progress"), Some(("animate", VarType::Boolean)), id, ctx.bindings, ctx.choices);
     if !ctx.bindings.contains_key("animate") {
         let mut on = ctx.props.form().animate;
         if ff::switch(ui, Id::new(("pb-animate", id)), f.x + f.w, cap + 4.5, &mut on).changed() { ctx.props.form_mut().animate = on; }
     }
     let cap = f.line();
-    ff::label_var(ui, f.x, cap, "Progress Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
-    ff::label_var(ui, f.right_x(), cap, "Background Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    ff::label_var(ui, f.x, cap, &ff("Progress Color"), Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    ff::label_var(ui, f.right_x(), cap, &ff("Background Color"), Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
     if !ff::bound_chip(ui, f.left(cap + 19.0), "color", VarType::Color, ctx.bindings) {
         if let Some(c) = ff::color_cell(ui, f.left(cap + 19.0), ("pc", id), &ctx.props.color().clone(), theme, ColorRef::None, false) { *ctx.props.color_mut() = c; }
     }
     if !ff::bound_chip(ui, f.right(cap + 19.0), "fill", VarType::Color, ctx.bindings) {
         if let Some(c) = ff::color_cell(ui, f.right(cap + 19.0), ("pt", id), &ctx.props.fill().clone(), theme, ColorRef::None, false) { *ctx.props.fill_mut() = c; }
     }
-    let (open, title) = ff::sub_title(ui, &mut f, id, "Text", 18.0, true);
+    let (open, title) = ff::sub_title(ui, &mut f, id, &ff("Text"), 18.0, true);
     if open {
         f.end = title + 18.0;
         let cap = f.line();
-        ff::label_var(ui, f.x, cap, "Text", Some(("text", VarType::String)), id, ctx.bindings, ctx.choices);
+        ff::label_var(ui, f.x, cap, &ff("Text"), Some(("text", VarType::String)), id, ctx.bindings, ctx.choices);
         let cell = f.full(cap + 19.0);
         if !ff::bound_chip(ui, cell, "text", VarType::String, ctx.bindings) {
             let mut text = ctx.props.text().clone();
@@ -86,30 +89,30 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         let right = x + ff::HALF + ff::GAP;
         let p = &mut *ctx.props;
         if p.style().is_empty() { *p.style_mut() = "Headline Small".into(); }
-        tp::label(ui, x, t - 22.0, "Theme Text Style");
+        tp::label(ui, x, t - 22.0, &ff("Theme Text Style"));
         tp::theme_style(ui, Rect::from_min_size(pos2(x, t), vec2(w, ff::FIELD)), id, p, theme);
         let r = t + 63.0;
-        tp::label(ui, x, r - 22.0, "Font Family");
+        tp::label(ui, x, r - 22.0, &ff("Font Family"));
         let family_rect = Rect::from_min_size(pos2(x, r), vec2(w, ff::FIELD));
         tp::font_family(ui, family_rect, id, p, theme);
         let family = if p.button().font_family.is_empty() { theme.heading_font.clone() } else { p.button().font_family.clone() };
-        let shown = if p.button().font_family.is_empty() || p.button().font_family == theme.heading_font { "Primary Family".to_string() }
-            else if p.button().font_family == theme.body_font { "Secondary Family".to_string() } else { p.button().font_family.clone() };
+        let shown = if p.button().font_family.is_empty() || p.button().font_family == theme.heading_font { ff("Primary Family") }
+            else if p.button().font_family == theme.body_font { ff("Secondary Family") } else { p.button().font_family.clone() };
         if let Some(font) = ff::family_font(ui.ctx(), &family, 13.0) {
             let inner = Rect::from_min_max(pos2(family_rect.left() + 2.0, family_rect.top() + 2.0), pos2(family_rect.right() - 30.0, family_rect.bottom() - 2.0));
-            ui.painter().rect_filled(inner, 6, ff::PANEL);
-            ui.painter().text(pos2(family_rect.left() + 11.0, family_rect.center().y), egui::Align2::LEFT_CENTER, shown, font, ff::TEXT);
+            ui.painter().rect_filled(inner, 6, color(ui, Role::FormSurface));
+            ui.painter().text(pos2(family_rect.left() + 11.0, family_rect.center().y), egui::Align2::LEFT_CENTER, shown, font, color(ui, Role::FormText));
         }
         let r = t + 127.0;
-        tp::label(ui, x, r - 22.0, "Font Weight");
-        tp::label(ui, x + 168.0, r - 21.0, "Styling");
+        tp::label(ui, x, r - 22.0, &ff("Font Weight"));
+        tp::label(ui, x + 168.0, r - 21.0, &ff("Styling"));
         tp::font_weight(ui, Rect::from_min_size(pos2(x, r), vec2(154.0, ff::FIELD)), id, p, theme);
         tp::styling(ui, Rect::from_min_size(pos2(x + 168.0, r), vec2(w - 168.0, ff::FIELD)), id, p);
         let r = t + 191.0;
-        let l = tp::label(ui, x, r - 22.0, "Font Size");
-        tp::variable(ui, l, "Font Size", id, "font_size", VarType::Double, ctx.bindings, ctx.choices);
-        let l = tp::label(ui, right, r - 22.0, "Text Color");
-        tp::variable(ui, l, "Text Color", id, "text_color", VarType::Color, ctx.bindings, ctx.choices);
+        let l = tp::label(ui, x, r - 22.0, &ff("Font Size"));
+        tp::variable(ui, l, &ff("Font Size"), id, "font_size", VarType::Double, ctx.bindings, ctx.choices);
+        let l = tp::label(ui, right, r - 22.0, &ff("Text Color"));
+        tp::variable(ui, l, &ff("Text Color"), id, "text_color", VarType::Color, ctx.bindings, ctx.choices);
         let size_r = Rect::from_min_size(pos2(x, r), vec2(ff::HALF, ff::FIELD));
         if !ff::bound_chip(ui, size_r, "font_size", VarType::Double, ctx.bindings) {
             let style_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
@@ -130,10 +133,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             ui.data_mut(|d| d.remove::<bool>(Id::new("color_chip_inherit")));
         }
         let r = t + 258.0;
-        let l = tp::label(ui, x, r - 22.0, "Line Height");
-        tp::variable(ui, l, "Line Height", id, "line_height", VarType::Double, ctx.bindings, ctx.choices);
-        let l = tp::label(ui, right, r - 22.0, "Letter Spacing");
-        tp::variable(ui, l, "Letter Spacing", id, "letter_spacing", VarType::Double, ctx.bindings, ctx.choices);
+        let l = tp::label(ui, x, r - 22.0, &ff("Line Height"));
+        tp::variable(ui, l, &ff("Line Height"), id, "line_height", VarType::Double, ctx.bindings, ctx.choices);
+        let l = tp::label(ui, right, r - 22.0, &ff("Letter Spacing"));
+        tp::variable(ui, l, &ff("Letter Spacing"), id, "letter_spacing", VarType::Double, ctx.bindings, ctx.choices);
         for (c, key) in ["line_height", "letter_spacing"].into_iter().enumerate() {
             let cell = Rect::from_min_size(pos2(if c == 0 { x } else { right }, r), vec2(ff::HALF, ff::FIELD));
             if ff::bound_chip(ui, cell, key, VarType::Double, ctx.bindings) { continue; }
@@ -145,10 +148,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             }
         }
         let r = t + 321.0;
-        tp::label(ui, x, r - 22.0, "Text Align");
+        tp::label(ui, x, r - 22.0, &ff("Text Align"));
         tp::text_align(ui, Rect::from_min_size(pos2(x, r), vec2(ff::HALF, ff::FIELD)), id, p);
         let shadows_top = t + 397.0;
-        ui.painter().text(pos2(x, shadows_top - 28.0), egui::Align2::LEFT_TOP, "Shadows", fullapp_ui::control::semibold(13.0), ff::TEXT);
+        ui.painter().text(pos2(x, shadows_top - 28.0), egui::Align2::LEFT_TOP, ff("Shadows"), fullapp_ui::control::semibold(13.0), color(ui, Role::FormText));
         let mut remove = None;
         for i in 0..p.button().text_shadows.len() {
             let card = Rect::from_min_size(pos2(x, shadows_top + i as f32 * (tp::shadow_card_height() + 9.0)), vec2(w, tp::shadow_card_height()));
@@ -160,7 +163,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             if i < colors.len() { colors.remove(i); }
         }
         let add_top = shadows_top + p.button().text_shadows.len() as f32 * (tp::shadow_card_height() + 9.0);
-        if tp::outlined(ui, Rect::from_min_size(pos2(x, add_top), vec2(ff::HALF + 1.0, ff::FIELD)), Id::new(("pb-add-shadow", id)), "Add Shadow").clicked() {
+        if tp::outlined(ui, Rect::from_min_size(pos2(x, add_top), vec2(ff::HALF + 1.0, ff::FIELD)), Id::new(("pb-add-shadow", id)), &ff("Add Shadow")).clicked() {
             let b = p.button_mut();
             let n = b.text_shadows.len();
             b.text_shadow_colors.resize(n, ColorRef::None);
@@ -169,12 +172,13 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
         f.end = add_top + ff::FIELD;
         let cap = f.line();
-        tp::label(ui, x, cap - 3.0, "Text Overflow Replacement");
+        tp::label(ui, x, cap - 3.0, &ff("Text Overflow Replacement"));
         let or = f.full(cap + 19.0);
         let shown = p.text_overflow().map(|m| if m == crate::core::model::TextOverflowMode::Ellipsis { "Ellipsis (...)" } else { m.label() }).unwrap_or("Unspecified");
         let oid = Id::new(("pb-text-overflow", id));
-        tp::select(ui, or, oid, tp::DARK, shown);
-        let rows: Vec<String> = ["Unspecified", "Clip", "Ellipsis (...)", "Fade", "Visible"].iter().map(|s| s.to_string()).collect();
+        let fill = color(ui, Role::FieldFillDeep);
+        tp::select(ui, or, oid, fill, &super::text_rows::overflow_name(shown));
+        let rows: Vec<String> = ["Unspecified", "Clip", "Ellipsis (...)", "Fade", "Visible"].iter().map(|s| super::text_rows::overflow_name(s)).collect();
         let current = p.text_overflow().map(|m| 1 + crate::core::model::TextOverflowMode::ALL.iter().position(|x| *x == m).unwrap_or(0)).unwrap_or(0);
         if let Some(i) = tp::list(ui, oid, or, w, &rows, Some(current), 5) { *p.text_overflow_mut() = if i == 0 { None } else { Some(crate::core::model::TextOverflowMode::ALL[i - 1]) }; }
     }

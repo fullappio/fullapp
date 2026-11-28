@@ -2,6 +2,7 @@ pub(crate) use crate::widget::pin_code::*;
 use crate::export::codegen::Gen;
 use crate::core::model::{Kind, Node, VarType};
 use crate::editor::property::widget_specs::{CURVES, MAIN6};
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row, Section};
 
@@ -16,13 +17,13 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let k = Kind::PinCode;
     fine::body(ui, |ui, lay| {
         let len = ctx.props.columns() as f32;
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Pin Length", Some(("columns", VarType::Integer)), Some(len), true) { *ctx.props.columns_mut() = v.max(1.0) as _; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Pin Length"), Some(("columns", VarType::Integer)), Some(len), true) { *ctx.props.columns_mut() = v.max(1.0) as _; }
         lay.next(ROW);
         for (label, key, options) in [("Keyboard Type", "keyboard", &["Number", "Visible Password"][..]), ("Animation", "animation", &["Slide", "Fade", "Scale", "None"][..]), ("Animation Curve", "curve", CURVES)] {
             choice(ui, lay, ctx, label, key, options);
         }
         let duration = ws::opt(ctx.props, k, "duration");
-        if let Some(v) = b::slider_row(ui, lay, ctx, "Animation Duration (ms)", Some(("duration", VarType::Integer)), duration, 2000.0) {
+        if let Some(v) = b::slider_row(ui, lay, ctx, &ff("Animation Duration (ms)"), Some(("duration", VarType::Integer)), duration, 2000.0) {
             ctx.props.spec.insert("duration".into(), v.map(|v| (v as i64).to_string()).unwrap_or_default());
         }
         switch(ui, lay, ctx, "Obscure Text", "obscure", true);
@@ -34,11 +35,13 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         if ws::on(ctx.props, k, "hint") { choice(ui, lay, ctx, "Hint Character", "hint_char", &["●", "*", "-", "_"]); }
         switch(ui, lay, ctx, "Auto Focus", "autofocus", false);
         switch(ui, lay, ctx, "Auto Fill", "autofill", false);
-        crate::editor::property::text_panel::label(ui, lay.x, lay.y, "Pin Code Alignment");
+        crate::editor::property::text_panel::label(ui, lay.x, lay.y, &ff("Pin Code Alignment"));
         let current = ws::text(ctx.props, k, "align");
         let at = MAIN6.iter().position(|(_, l)| *l == current).unwrap_or(3);
         let bar = egui::Rect::from_min_size(egui::pos2(lay.x, lay.y + 18.0), egui::vec2(lay.w, 30.0));
-        if let Some(i) = fine::icon_bar(ui, bar, egui::Id::new(("pin-align", ctx.id)), MAIN6, at) { ctx.props.spec.insert("align".into(), MAIN6[i].1.into()); }
+        let tips: Vec<String> = MAIN6.iter().map(|(_, l)| ff(l)).collect();
+        let shown: Vec<(char, &str)> = MAIN6.iter().zip(&tips).map(|((g, _), t)| (*g, t.as_str())).collect();
+        if let Some(i) = fine::icon_bar(ui, bar, egui::Id::new(("pin-align", ctx.id)), &shown, at) { ctx.props.spec.insert("align".into(), MAIN6[i].1.into()); }
         lay.next(58.0);
         choice(ui, lay, ctx, "Pin Field Shape", "shape", &["Box", "Circle", "Underline"]);
         let r = b::right(lay);
@@ -82,22 +85,24 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn choice(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, label: &str, key: &str, options: &[&str]) {
     let current = crate::editor::property::widget_specs::text(ctx.props, Kind::PinCode, key);
     let at = options.iter().position(|o| *o == current).unwrap_or(0);
-    if let Some(i) = super::form_b::list_row(ui, lay, ctx, label, None, options, at) { ctx.props.spec.insert(key.into(), options[i].into()); }
+    let shown: Vec<String> = options.iter().map(|o| ff(o)).collect();
+    let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+    if let Some(i) = super::form_b::list_row(ui, lay, ctx, &ff(label), None, &shown, at) { ctx.props.spec.insert(key.into(), options[i].into()); }
 }
 fn switch(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, label: &str, key: &'static str, var: bool) {
     let mut on = crate::editor::property::widget_specs::on(ctx.props, Kind::PinCode, key);
-    if super::form_b::switch(ui, lay, ctx, label, var.then_some((key, VarType::Boolean)), &mut on) { ctx.props.spec.insert(key.into(), on.to_string()); }
+    if super::form_b::switch(ui, lay, ctx, &ff(label), var.then_some((key, VarType::Boolean)), &mut on) { ctx.props.spec.insert(key.into(), on.to_string()); }
 }
 fn number(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str, var: bool, whole: bool) {
     let value = crate::editor::property::widget_specs::opt(ctx.props, Kind::PinCode, key);
     let ty = if whole { VarType::Integer } else { VarType::Double };
-    if let Some(v) = super::form_b::number(ui, lay, ctx, x, super::fine::HALF, label, var.then_some((key, ty)), value, whole) {
+    if let Some(v) = super::form_b::number(ui, lay, ctx, x, super::fine::HALF, &ff(label), var.then_some((key, ty)), value, whole) {
         ctx.props.spec.insert(key.into(), v.map(|v| if whole { (v as i64).to_string() } else { v.to_string() }).unwrap_or_default());
     }
 }
 fn color(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str) {
     let mut c = crate::editor::property::widget_specs::color(ctx.props, Kind::PinCode, key);
-    if super::form_b::color(ui, lay, ctx, x, label, Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), crate::editor::property::widget_specs::encode_color(&c)); }
+    if super::form_b::color(ui, lay, ctx, x, &ff(label), Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), crate::editor::property::widget_specs::encode_color(&c)); }
 }
 fn text_style(ui: &mut Ui, ctx: &mut PanelCtx) {
     super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: true, color: "Primary Text" }));
@@ -169,7 +174,7 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
                 None => None,
             };
             if let Some(t) = shown {
-                let c = if ch.is_some() { text_col } else { egui::Color32::from_rgb(0x9E, 0x9E, 0x9E) };
+                let c = if ch.is_some() { text_col } else { super::content_c::PIN_CODE_HINT };
                 if ch.is_none() && t == "●" { painter.circle_filled(r.center(), 6.0 * s, c); }
                 else { painter.text(r.center(), Align2::CENTER_CENTER, t, crate::render::atlas_safe_font(painter.ctx(), FontId::proportional(font_px)), c); }
             }

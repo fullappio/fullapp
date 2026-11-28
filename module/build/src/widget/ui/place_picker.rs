@@ -1,5 +1,6 @@
 use crate::core::model::{ColorRef, Kind, Node, VarType};
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::PlacePicker, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -20,7 +21,7 @@ fn panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
             let mut value = if raw.trim() == "inf" { Some(f32::INFINITY) } else { raw.trim().trim_end_matches('%').parse::<f32>().ok() };
             let unit_key = format!("{key}_unit");
             let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
-            if fine::size_cell(ui, ctx, x, HALF, lay.y, label, Some((key, VarType::Double)), &mut value, &mut percent, true) {
+            if fine::size_cell(ui, ctx, x, HALF, lay.y, &ff(label), Some((key, VarType::Double)), &mut value, &mut percent, true) {
                 ctx.props.spec.insert(key.into(), match value { Some(v) if v.is_infinite() => "inf".into(), Some(v) => v.to_string(), None => String::new() });
                 if percent { ctx.props.spec.insert(unit_key, "%".into()); } else { ctx.props.spec.remove(&unit_key); }
             }
@@ -43,7 +44,7 @@ fn button_text(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     use super::fine::{self, HALF, ROW, UNDER};
     use super::form_b as b;
     fine::body(ui, |ui, lay| {
-        crate::editor::property::text_panel::label(ui, lay.x, lay.y, "Text");
+        crate::editor::property::text_panel::label(ui, lay.x, lay.y, &ff("Text"));
         let r = b::field(lay, lay.x, lay.w);
         if !crate::editor::property::text_panel::bound_chip(ui, r, (ctx.id, "text"), ctx.bindings, "text") {
             let current = ctx.props.text().clone();
@@ -79,18 +80,18 @@ fn icon_section(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
         lay.next(ROW);
         lay.space(2.0);
         let mut pad = ws::pad(ctx.props, k, "btn_pad");
-        if b::padding(ui, lay, ctx, &["Icon", "Padding"], "place-picker-icon-padding", &mut pad) {
+        if b::padding(ui, lay, ctx, &[ff("Icon").as_str(), ff("Padding").as_str()], "place-picker-icon-padding", &mut pad) {
             ctx.props.spec.insert("btn_pad".into(), pad.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
         }
     });
 }
 fn color_cell(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str) {
     let mut c = crate::editor::property::widget_specs::color(ctx.props, Kind::PlacePicker, key);
-    if super::form_b::color(ui, lay, ctx, x, label, Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), crate::editor::property::widget_specs::encode_color(&c)); }
+    if super::form_b::color(ui, lay, ctx, x, &ff(label), Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), crate::editor::property::widget_specs::encode_color(&c)); }
 }
 fn number_cell(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str) {
     let value = crate::editor::property::widget_specs::opt(ctx.props, Kind::PlacePicker, key);
-    if let Some(v) = super::form_b::number(ui, lay, ctx, x, super::fine::HALF, label, Some((key, VarType::Double)), value, false) {
+    if let Some(v) = super::form_b::number(ui, lay, ctx, x, super::fine::HALF, &ff(label), Some((key, VarType::Double)), value, false) {
         ctx.props.spec.insert(key.into(), v.map(|v| v.to_string()).unwrap_or_default());
     }
 }

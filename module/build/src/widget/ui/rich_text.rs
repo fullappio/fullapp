@@ -1,4 +1,7 @@
-use crate::studio::{LUCIDE_TRASH, MUTED, TEXT as TEXT_COLOR};
+use crate::studio::LUCIDE_TRASH;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::export::codegen::app_text_selection;
 use crate::core::model::{Kind, Node, TextAlignment, VarType};
 use crate::editor::property::section;
@@ -27,8 +30,6 @@ fn rich_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 static SPAN_PANEL: [Row; 0] = [];
 static SPAN_SECTIONS: [Section; 0] = [];
-const ADD_ORANGE: Color32 = Color32::from_rgb(0xEE, 0x8B, 0x5A);
-const TRASH_RED: Color32 = Color32::from_rgb(0xEE, 0x64, 0x5A);
 pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     use crate::editor::property::text_panel as tp;
     let Some(rich) = editor.selected_node() else { return };
@@ -40,26 +41,28 @@ pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     let mut delete = None;
     let mut add = false;
     let mut moved: Option<(u64, u64)> = None;
-    section(ui, &q, "Rich Text Content", "text span spans add textspan", |ui| {
+    let terms = "text span spans add textspan";
+    section(ui, &q, &ff("Rich Text Content"), terms, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let top = ui.cursor().top();
         let (x, w) = (ui.max_rect().left(), ui.available_width());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 20000.0))));
         let height = { let ui = &mut child;
+        let (text_color, muted) = (color(ui, Role::Text), color(ui, Role::TextMuted));
         let fx = x + 32.0;
         let field_w = 191.0;
         let mut cap = top + 7.0;
         for (i, span_id) in spans.iter().enumerate() {
             let Some(mut span_part) = editor.find_widget_mut(*span_id) else { continue };
             let span = &mut *span_part;
-            let name = format!("TextSpan {}", i + 1);
+            let name = t!("build-panel-rich-text-span", number = (i + 1).to_string());
             let l = tp::label(ui, fx, cap - 3.0, &name);
             let mut bindings = span.props.bindings.clone();
             tp::variable(ui, l, &name, *span_id, "text", VarType::String, &mut bindings, &choices);
             if bindings != span.props.bindings { span.props.bindings = bindings.clone(); }
             let field_top = cap + 18.0;
             let wrap = field_w - 42.0;
-            let galley = ui.painter().layout(span.props.text().clone(), egui::FontId::proportional(13.0), TEXT_COLOR, wrap);
+            let galley = ui.painter().layout(span.props.text().clone(), egui::FontId::proportional(13.0), text_color, wrap);
             let lines = galley.rows.len().max(1) as f32;
             let h = (16.0 * lines + 8.0).max(32.0);
             let field = egui::Rect::from_min_size(egui::pos2(fx, field_top), vec2(field_w, h));
@@ -69,12 +72,12 @@ pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
                 tp::frame(ui, field, Color32::TRANSPARENT, focused);
                 let inner = egui::Rect::from_min_max(egui::pos2(field.left() + 10.0, field.top() + if lines > 1.0 { 4.0 } else { 8.0 }), egui::pos2(field.left() + 10.0 + wrap, field.bottom() - 4.0));
                 let mut text = span.props.text().clone();
-                ui.put(inner, egui::TextEdit::multiline(&mut text).id(edit_id).frame(false).font(egui::FontId::proportional(13.0)).text_color(TEXT_COLOR)
-                    .margin(egui::Margin::ZERO).desired_rows(1).desired_width(wrap).hint_text("Type something..."));
+                ui.put(inner, egui::TextEdit::multiline(&mut text).id(edit_id).frame(false).font(egui::FontId::proportional(13.0)).text_color(text_color)
+                    .margin(egui::Margin::ZERO).desired_rows(1).desired_width(wrap).hint_text(t!("build-panel-rich-text-type-something")));
                 if text != *span.props.text() { *span.props.text_mut() = text.replace(['\n', '\r'], ""); }
                 let clear = egui::Rect::from_center_size(egui::pos2(field.right() - 17.0, field.center().y), vec2(20.0, 20.0));
                 let cr = ui.interact(clear, egui::Id::new(("rich-span-clear", *span_id)), egui::Sense::click());
-                ui.painter().text(clear.center(), egui::Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::control::lucide(14.0), if cr.hovered() { TEXT_COLOR } else { MUTED });
+                ui.painter().text(clear.center(), egui::Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::control::lucide(14.0), if cr.hovered() { text_color } else { muted });
                 if cr.clicked() { span.props.text_mut().clear(); }
             }
             let row_y = field_top + 14.0;
@@ -82,7 +85,7 @@ pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
             let drag = ui.interact(handle, egui::Id::new(("rich-span-drag", *span_id)), egui::Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab);
             if drag.drag_started() { egui::DragAndDrop::set_payload(ui.ctx(), *span_id); }
             for (dx, dy) in [(-3.0, -5.5), (3.0, -5.5), (-3.0, 0.0), (3.0, 0.0), (-3.0, 5.5), (3.0, 5.5)] {
-                ui.painter().circle_filled(handle.center() + vec2(dx, dy), 1.7, MUTED);
+                ui.painter().circle_filled(handle.center() + vec2(dx, dy), 1.7, muted);
             }
             let row_rect = egui::Rect::from_min_max(egui::pos2(x, field_top), egui::pos2(x + w, field_top + h));
             if let Some(source) = ui.interact(row_rect, egui::Id::new(("rich-span-row", *span_id)), egui::Sense::hover()).dnd_release_payload::<u64>() {
@@ -90,16 +93,16 @@ pub fn spans_editor(editor: &mut crate::editor::Editor, ui: &mut Ui) {
             }
             let a = egui::Rect::from_center_size(egui::pos2(x + 241.5, row_y), vec2(22.0, 22.0));
             let ar = ui.interact(a, egui::Id::new(("rich-span-style", *span_id)), egui::Sense::click());
-            ui.painter().text(a.center(), egui::Align2::CENTER_CENTER, '\u{e64a}'.to_string(), egui::FontId::new(18.0, egui::FontFamily::Name("material".into())), TEXT_COLOR);
+            ui.painter().text(a.center(), egui::Align2::CENTER_CENTER, '\u{e64a}'.to_string(), egui::FontId::new(18.0, egui::FontFamily::Name("material".into())), text_color);
             if ar.clicked() { select = Some(*span_id); }
             let t = egui::Rect::from_center_size(egui::pos2(x + 268.0, row_y), vec2(22.0, 22.0));
             let trash = ui.interact(t, egui::Id::new(("rich-span-delete", *span_id)), egui::Sense::click());
-            ui.painter().text(t.center(), egui::Align2::CENTER_CENTER, LUCIDE_TRASH.to_string(), fullapp_ui::control::lucide(16.0), TRASH_RED);
+            ui.painter().text(t.center(), egui::Align2::CENTER_CENTER, LUCIDE_TRASH.to_string(), fullapp_ui::control::lucide(16.0), color(ui, Role::BuildPanelRichTextTrash));
             if trash.clicked() { delete = Some(*span_id); }
             cap = field.bottom() + 9.0;
         }
         let add_cap = cap + 12.0;
-        let g = ui.painter().text(egui::pos2(fx, add_cap - 3.0), egui::Align2::LEFT_TOP, "Add TextSpan", fullapp_ui::control::semibold(13.0), ADD_ORANGE);
+        let g = ui.painter().text(egui::pos2(fx, add_cap - 3.0), egui::Align2::LEFT_TOP, ff("Add TextSpan"), fullapp_ui::control::semibold(13.0), color(ui, Role::BuildPanelWarm));
         if ui.interact(g.expand(3.0), egui::Id::new(("rich-add-span", rich_id)), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { add = true; }
         add_cap + 28.0 - top };
         ui.allocate_exact_size(vec2(w, height), egui::Sense::hover());
@@ -143,8 +146,9 @@ pub fn span_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     {
         let row = egui::Rect::from_min_size(egui::pos2(x, top + 9.0), vec2(w, 24.0));
         ui.allocate_exact_size(vec2(w, 41.0), egui::Sense::hover());
-        let arrow = ui.painter().text(egui::pos2(x + 9.0, row.center().y), egui::Align2::CENTER_CENTER, '\u{e048}'.to_string(), fullapp_ui::control::lucide(16.0), TEXT_COLOR);
-        let label = ui.painter().text(egui::pos2(x + 24.0, row.center().y), egui::Align2::LEFT_CENTER, "Back to RichText", fullapp_ui::control::semibold(13.0), TEXT_COLOR);
+        let text_color = color(ui, Role::Text);
+        let arrow = ui.painter().text(egui::pos2(x + 9.0, row.center().y), egui::Align2::CENTER_CENTER, '\u{e048}'.to_string(), fullapp_ui::control::lucide(16.0), text_color);
+        let label = ui.painter().text(egui::pos2(x + 24.0, row.center().y), egui::Align2::LEFT_CENTER, t!("build-panel-rich-text-back"), fullapp_ui::control::semibold(13.0), text_color);
         if parent.is_some() && ui.interact(arrow.union(label).expand(4.0), egui::Id::new("rich-span-back"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { back = true; }
         crate::editor::property::section_rule(ui);
     }
@@ -156,14 +160,14 @@ pub fn span_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     let mut bindings = n.props.bindings.clone();
     {
         let (r, _) = ui.allocate_exact_size(vec2(w, 75.0), egui::Sense::hover());
-        let l = tp::label(ui, x, r.top() + 11.0, "TextSpan");
+        let l = tp::label(ui, x, r.top() + 11.0, &ff("TextSpan"));
         tp::variable(ui, l, "TextSpan", id, "text", VarType::String, &mut bindings, &choices);
         let field = egui::Rect::from_min_size(egui::pos2(x, r.top() + 33.0), vec2(w, 32.0));
         if !tp::bound_chip(ui, field, (id, "text"), &mut bindings, "text") {
             let edit_id = egui::Id::new(("rich-span-field", id));
             if focus == Some(id) { ui.memory_mut(|m| m.request_focus(edit_id)); }
             let mut text = n.props.text().clone();
-            if tp::line(ui, field, edit_id, &mut text, "Type something...").changed() { *n.props.text_mut() = text; }
+            if tp::line(ui, field, edit_id, &mut text, &t!("build-panel-rich-text-type-something")).changed() { *n.props.text_mut() = text; }
         }
         let gap = field.bottom() + 11.0 - ui.cursor().top();
         ui.add_space(gap);
@@ -172,7 +176,7 @@ pub fn span_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     let mut sp = n.props.clone();
     if sp.bold() { *sp.bold_mut() = false; sp.button_mut().font_weight = 700; }
     if sp.style().is_empty() { *sp.style_mut() = "Body Medium".into(); }
-    crate::editor::property::section(ui, &q, "Text Style", "text style font color size bold italic underline", |ui| {
+    crate::editor::property::section(ui, &q, &ff("Text Style"), "text style font color size bold italic underline", |ui| {
         use super::text_rows::{self as tr, Rows};
         ui.spacing_mut().item_spacing.y = 0.0;
         let top = ui.cursor().top();
@@ -189,7 +193,7 @@ pub fn span_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     if n.props.style().is_empty() && sp.style() == "Body Medium" { sp.style_mut().clear(); }
     sp.bindings = bindings;
     if sp != n.props { n.props = sp; }
-    crate::editor::property::section(ui, &q, "Additional Flutter Properties", "additional flutter properties", |ui| { let _ = ui; });
+    crate::editor::property::section(ui, &q, &ff("Additional Flutter Properties"), "additional flutter properties", |ui| { let _ = ui; });
 }
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::compose;

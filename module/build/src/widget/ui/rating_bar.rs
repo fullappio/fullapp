@@ -10,33 +10,34 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     use super::fine::{self, HALF, ROW};
     use super::form_b as b;
+    use crate::editor::tone::ff;
     fine::body(ui, |ui, lay| {
         let r = b::right(lay);
         let interactive = ctx.props.form().interactive;
         let v = ctx.props.value();
-        let name = if interactive { "Initial Rating" } else { "Rating" };
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, name, Some(("value", VarType::Double)), Some(v), false) { *ctx.props.value_mut() = v; }
+        let name = if interactive { ff("Initial Rating") } else { ff("Rating") };
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &name, Some(("value", VarType::Double)), Some(v), false) { *ctx.props.value_mut() = v; }
         lay.next(ROW);
         let mut on = interactive;
-        if b::switch(ui, lay, ctx, "Interactive", None, &mut on) { ctx.props.form_mut().interactive = on; }
+        if b::switch(ui, lay, ctx, &ff("Interactive"), None, &mut on) { ctx.props.form_mut().interactive = on; }
         let (count, size) = (ctx.props.max(), ctx.props.icon_size());
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Icon Count", Some(("max", VarType::Integer)), Some(count), true) { *ctx.props.max_mut() = v.max(1.0); }
-        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Icon Size", Some(("icon_size", VarType::Double)), Some(size), false) { *ctx.props.icon_size_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Icon Count"), Some(("max", VarType::Integer)), Some(count), true) { *ctx.props.max_mut() = v.max(1.0); }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, &ff("Icon Size"), Some(("icon_size", VarType::Double)), Some(size), false) { *ctx.props.icon_size_mut() = v; }
         lay.next(ROW);
-        crate::editor::property::text_panel::label(ui, lay.x, lay.y, "Icon Selector");
+        crate::editor::property::text_panel::label(ui, lay.x, lay.y, &ff("Icon Selector"));
         let mut glyph = if ctx.props.icon().is_empty() { "star_rounded".to_string() } else { ctx.props.icon().clone() };
         if b::icon(ui, b::field(lay, lay.x, HALF), ("rating-icon", ctx.id), &mut glyph, ctx.custom_icons, false) { *ctx.props.icon_mut() = glyph; }
         lay.next(ROW + 3.0);
         let mut rated = ctx.props.color().clone();
-        if b::color(ui, lay, ctx, lay.x, "Rated Color", Some(("color", VarType::Color)), &mut rated) { *ctx.props.color_mut() = rated; }
+        if b::color(ui, lay, ctx, lay.x, &ff("Rated Color"), Some(("color", VarType::Color)), &mut rated) { *ctx.props.color_mut() = rated; }
         let mut unrated = ctx.props.form().unrated_color.clone();
-        if b::color(ui, lay, ctx, r, "Unrated Color", Some(("unrated_color", VarType::Color)), &mut unrated) { ctx.props.form_mut().unrated_color = unrated; }
+        if b::color(ui, lay, ctx, r, &ff("Unrated Color"), Some(("unrated_color", VarType::Color)), &mut unrated) { ctx.props.form_mut().unrated_color = unrated; }
         lay.next(ROW);
         let mut pad = ctx.props.form().icon_padding;
-        if b::padding(ui, lay, ctx, &["Icon", "Padding"], "rating-icon-padding", &mut pad) { ctx.props.form_mut().icon_padding = pad; }
+        if b::padding(ui, lay, ctx, &[ff("Icon").as_str(), ff("Padding").as_str()], "rating-icon-padding", &mut pad) { ctx.props.form_mut().icon_padding = pad; }
         lay.space(2.0);
         let vertical = ctx.props.form().vertical;
-        if let Some(i) = b::list_row(ui, lay, ctx, "Axis", None, &["Vertical", "Horizontal"], if vertical { 0 } else { 1 }) { ctx.props.form_mut().vertical = i == 0; }
+        if let Some(i) = b::list_row(ui, lay, ctx, &ff("Axis"), None, &[ff("Vertical").as_str(), ff("Horizontal").as_str()], if vertical { 0 } else { 1 }) { ctx.props.form_mut().vertical = i == 0; }
         lay.space(-2.0);
     });
 }

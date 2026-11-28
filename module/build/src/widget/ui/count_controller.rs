@@ -1,6 +1,7 @@
 pub(crate) use crate::widget::count_controller::*;
 use crate::export::codegen::Gen;
 use crate::core::model::{Node, VarType};
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row, Section};
 
@@ -19,14 +20,14 @@ fn count_limits(ui: &mut Ui, ctx: &mut PanelCtx) {
     fine::body(ui, |ui, lay| {
         let r = b::right(lay);
         let (value, step) = (ctx.props.value(), ctx.props.step());
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Initial Count", Some(("value", VarType::Integer)), Some(value), true) { *ctx.props.value_mut() = v; }
-        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Step Size", None, Some(step), true) { *ctx.props.step_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Initial Count"), Some(("value", VarType::Integer)), Some(value), true) { *ctx.props.value_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, &ff("Step Size"), None, Some(step), true) { *ctx.props.step_mut() = v; }
         lay.next(ROW);
         let p = &*ctx.props;
         let legacy = p.limit() && p.form().count_min.is_none() && p.form().count_max.is_none();
         let (min, max) = if legacy { (Some(p.min()), Some(p.max())) } else { (p.form().count_min, p.form().count_max) };
-        let new_min = b::number(ui, lay, ctx, lay.x, HALF, "Minimum", Some(("count_min", VarType::Integer)), min, true);
-        let new_max = b::number(ui, lay, ctx, r, HALF, "Maximum", Some(("count_max", VarType::Integer)), max, true);
+        let new_min = b::number(ui, lay, ctx, lay.x, HALF, &ff("Minimum"), Some(("count_min", VarType::Integer)), min, true);
+        let new_max = b::number(ui, lay, ctx, r, HALF, &ff("Maximum"), Some(("count_max", VarType::Integer)), max, true);
         if new_min.is_some() || new_max.is_some() {
             let f = ctx.props.form_mut();
             f.count_min = new_min.unwrap_or(min);
@@ -45,7 +46,7 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
         for decrement in [true, false] {
           ui.push_id(decrement, |ui| {
             let (title, icon_key, color_key) = if decrement { ("Decrement Icon", "decrement_icon", "decrement_color") } else { ("Increment Icon", "increment_icon", "increment_color") };
-            if b::sub_head(ui, lay, ctx, title, Some((icon_key, VarType::String))) {
+            if b::sub_head(ui, lay, ctx, &ff(title), Some((icon_key, VarType::String))) {
                 lay.y -= 4.0;
                 let r = b::field(lay, lay.x, HALF).translate(egui::vec2(0.0, -22.0));
                 let f = ctx.props.form_mut();
@@ -53,12 +54,12 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
                 b::icon(ui, r, ("cc-icon", title, ctx.id), icon, ctx.custom_icons, false);
                 lay.next(32.0 - 9.0 + 6.0);
                 let (key, size) = if decrement { ("control_icon_size", ctx.props.form().control_icon_size) } else { ("inc_icon_size", increment_size(ctx.props)) };
-                if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Icon Size", Some((key, VarType::Double)), Some(size), false) {
+                if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Icon Size"), Some((key, VarType::Double)), Some(size), false) {
                     if decrement { ctx.props.form_mut().control_icon_size = v; } else { ctx.props.spec.insert("inc_icon_size".into(), v.to_string()); }
                 }
                 let mut c = if decrement { ctx.props.form().decrement_color.clone() } else { ctx.props.form().increment_color.clone() };
                 let x = b::right(lay);
-                if b::color(ui, lay, ctx, x, "Icon Color", Some((color_key, VarType::Color)), &mut c) {
+                if b::color(ui, lay, ctx, x, &ff("Icon Color"), Some((color_key, VarType::Color)), &mut c) {
                     if decrement { ctx.props.form_mut().decrement_color = c; } else { ctx.props.form_mut().increment_color = c; }
                 }
                 lay.next(ROW);
@@ -67,7 +68,7 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
           });
         }
         let mut c = ctx.props.form().disabled_icon_color.clone();
-        if b::color(ui, lay, ctx, lay.x, "Disabled Icon Color", Some(("disabled_icon_color", VarType::Color)), &mut c) { ctx.props.form_mut().disabled_icon_color = c; }
+        if b::color(ui, lay, ctx, lay.x, &ff("Disabled Icon Color"), Some(("disabled_icon_color", VarType::Color)), &mut c) { ctx.props.form_mut().disabled_icon_color = c; }
         lay.next(ROW);
         lay.space(-14.0);
     });
@@ -76,7 +77,7 @@ fn count_text(ui: &mut Ui, ctx: &mut PanelCtx) {
     super::fine::body(ui, |ui, lay| {
         super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: false, color: "Primary Text" });
         let mut pad = ctx.props.form().content_padding;
-        if super::form_b::padding_at(ui, lay, ctx, &["Content", "Padding"], "cc-content-padding", &mut pad, 59.0) { ctx.props.form_mut().content_padding = pad; }
+        if super::form_b::padding_at(ui, lay, ctx, &[ff("Content").as_str(), ff("Padding").as_str()], "cc-content-padding", &mut pad, 59.0) { ctx.props.form_mut().content_padding = pad; }
     });
 }
 fn container(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -85,14 +86,14 @@ fn container(ui: &mut Ui, ctx: &mut PanelCtx) {
     fine::body(ui, |ui, lay| {
         let shape = egui::Rect::from_min_size(egui::pos2(lay.x, lay.y - 2.0), egui::vec2(80.0, 32.0));
         let circle = ctx.props.circular();
-        if let Some(i) = crate::editor::property::layout_props::bar(ui, egui::Id::new(("cc-shape", ctx.id)), shape, &[crate::studio::LUCIDE_SQUARE, '\u{e076}'], &["Rectangular Shape", "Circular Shape"], usize::from(circle)) {
+        if let Some(i) = crate::editor::property::layout_props::bar(ui, egui::Id::new(("cc-shape", ctx.id)), shape, &[crate::studio::LUCIDE_SQUARE, '\u{e076}'], &[fullapp_i18n::t!("build-panel-count-controller-rectangular").as_str(), fullapp_i18n::t!("build-panel-count-controller-circular").as_str()], usize::from(circle)) {
             *ctx.props.circular_mut() = i == 1;
         }
         lay.next(31.0);
         b::size_pair(ui, lay, ctx);
         for (label, key) in [("Fill Color", "fill"), ("Border Color", "border_color")] {
             let mut c = if key == "fill" { ctx.props.fill().clone() } else { ctx.props.border_color().clone() };
-            if b::color(ui, lay, ctx, lay.x, label, Some((key, VarType::Color)), &mut c) {
+            if b::color(ui, lay, ctx, lay.x, &ff(label), Some((key, VarType::Color)), &mut c) {
                 if key == "fill" { *ctx.props.fill_mut() = c; } else { *ctx.props.border_color_mut() = c; }
             }
             lay.next(ROW);
@@ -100,9 +101,9 @@ fn container(ui: &mut Ui, ctx: &mut PanelCtx) {
         if !ctx.props.circular() { b::radius(ui, lay, ctx); }
         let r = b::right(lay);
         let bw = (ctx.props.border_width() > 0.0).then_some(ctx.props.border_width());
-        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Border Width", Some(("border_width", VarType::Double)), bw, false) { *ctx.props.border_width_mut() = v.unwrap_or(0.0).max(0.0); }
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Border Width"), Some(("border_width", VarType::Double)), bw, false) { *ctx.props.border_width_mut() = v.unwrap_or(0.0).max(0.0); }
         let el = (ctx.props.elevation() > 0.0).then_some(ctx.props.elevation());
-        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Elevation", Some(("elevation", VarType::Double)), el, false) { *ctx.props.elevation_mut() = v.unwrap_or(0.0).max(0.0); }
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, &ff("Elevation"), Some(("elevation", VarType::Double)), el, false) { *ctx.props.elevation_mut() = v.unwrap_or(0.0).max(0.0); }
         lay.next(ROW);
         lay.space(-2.0);
     });

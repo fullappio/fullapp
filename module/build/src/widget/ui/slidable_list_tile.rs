@@ -1,24 +1,26 @@
 pub(crate) use crate::widget::slidable_list_tile::*;
-use crate::studio::{ACCENT, MUTED};
 use crate::export::codegen::Gen;
 use crate::core::model::{Kind, Node};
 use crate::editor::property::{color_field, row, section};
-use egui::{Color32, RichText, Ui};
+use egui::{RichText, Ui};
 use super::list_tile;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::SlidableListTile, panel: &list_tile::PANEL, sections: &list_tile::LIST_TILE_SECTIONS, build: Some(build) };
 pub(crate) static ACTION: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::SlidableActionWidget, panel: &[], sections: &ACTION_SECTIONS, build: None };
 
 static ACTION_SECTIONS: [Section; 1] = [Section::Titled("Slidable Action Widget Properties", "text color icon", &[
-    Row::Editor(Editor::Custom(|ui, _| { ui.label(RichText::new("Appearance properties for this Slidable Action Widget.").color(MUTED).size(12.0)); })),
-    Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Text", |ui| { ui.text_edit_singleline(ctx.props.text_mut()); }))),
-    Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Color", |ui| color_field(ui, ("sa-color", ctx.id), ctx.props.color_mut(), ctx.theme, false)))),
+    Row::Editor(Editor::Custom(|ui, _| { ui.label(RichText::new(t!("build-panel-slidable-list-tile-appearance-properties-for-this-slidable-action-widget")).color(color(ui, Role::TextMuted)).size(12.0)); })),
+    Row::Editor(Editor::Custom(|ui, ctx| row(ui, &ff("Text"), |ui| { ui.text_edit_singleline(ctx.props.text_mut()); }))),
+    Row::Editor(Editor::Custom(|ui, ctx| row(ui, &ff("Color"), |ui| color_field(ui, ("sa-color", ctx.id), ctx.props.color_mut(), ctx.theme, false)))),
     Row::Editor(Editor::Custom(action_icon)),
 ])];
 fn action_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, p) = (ctx.id, &mut *ctx.props);
-    row(ui, "Icon", |ui| {
+    row(ui, &ff("Icon"), |ui| {
         let mut has = !p.icon().is_empty();
         if ui.checkbox(&mut has, "").changed() {
             *p.icon_mut() = if has { "delete_outline_rounded".into() } else { String::new() };
@@ -33,12 +35,13 @@ pub fn slidable_properties(ui: &mut Ui, q: &str, n: &mut Node) {
     let mut slidable = n.kind == Kind::SlidableListTile;
     let mut add = false;
     let id = n.id;
-    section(ui, &q, "Slidable Properties", "slidable action add open", |ui| {
+    let terms = "slidable action add open";
+    section(ui, &q, &ff("Slidable Properties"), terms, |ui| {
         use super::ff_rows::{self as fr, Form};
         let mut f = Form::begin(ui);
         let cap = f.switch();
-        fr::label(ui, f.x, cap, "Slidable", fr::MUTED);
-        fr::switch(ui, egui::Id::new(("slidable-switch", id)), f.x + f.w, cap + 4.5, &mut slidable).on_hover_text("Toggle whether this ListTile is slidable and add slidable actions.");
+        fr::label(ui, f.x, cap, &ff("Slidable"), color(ui, Role::FormTextMuted));
+        fr::switch(ui, egui::Id::new(("slidable-switch", id)), f.x + f.w, cap + 4.5, &mut slidable).on_hover_text(&t!("build-panel-slidable-list-tile-toggle-whether-this-listtile-is-slidable-and"));
         f.space(1.0);
         if slidable {
             let open_id = egui::Id::new(("slidable-open", id));
@@ -47,12 +50,14 @@ pub fn slidable_properties(ui: &mut Ui, q: &str, n: &mut Node) {
             let button = |ui: &mut Ui, x: f32, text: &str, key: &str| -> bool {
                 let r = egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(fr::HALF, 36.0));
                 let resp = ui.interact(r, egui::Id::new(("slidable-button", id, key)), egui::Sense::click());
-                ui.painter().rect_filled(r, 8, if resp.hovered() { fullapp_ui::control::ACCENT_HOVER } else { ACCENT });
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, text, fullapp_ui::control::semibold(13.0), Color32::WHITE);
+                ui.painter().rect_filled(r, 8, if resp.hovered() { color(ui, Role::FormAccentHover) } else { color(ui, Role::Accent) });
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, text, fullapp_ui::control::semibold(13.0), color(ui, Role::AccentText));
                 resp.clicked()
             };
-            if button(ui, f.x, if open { "Close Slidable" } else { "Open Slidable" }, "open") { ui.ctx().data_mut(|d| d.insert_temp(open_id, !open)); }
-            add = button(ui, f.right_x(), "Add Action", "add");
+            let toggle = if open { ff("Close Slidable") } else { ff("Open Slidable") };
+            let (open_salt, add_salt) = ("open", "add");
+            if button(ui, f.x, &toggle, open_salt) { ui.ctx().data_mut(|d| d.insert_temp(open_id, !open)); }
+            add = button(ui, f.right_x(), &ff("Add Action"), add_salt);
             f.end = top + 36.0;
             f.space(1.0);
         }

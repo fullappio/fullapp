@@ -1,3 +1,6 @@
+pub mod content_a;
+pub mod content_b;
+pub mod content_c;
 pub mod animation;
 pub mod aspect_ratio;
 pub mod audio_player;

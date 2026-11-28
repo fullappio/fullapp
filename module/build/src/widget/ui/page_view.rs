@@ -1,8 +1,10 @@
-use crate::studio::{MUTED, TEXT};
 use crate::core::model::{ColorRef, Node, VarType};
 use egui::{FontId, Ui, vec2};
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::strip::{HALF, Strip};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::PageView, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -12,12 +14,12 @@ pub fn active_page(ui: &mut Ui, n: &mut Node) {
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add_space(14.0);
     let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), egui::Sense::hover());
-    ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, "Active Page", FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), TEXT);
+    ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, ff("Active Page"), FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), color(ui, Role::Text));
     ui.add_space(8.0);
     let (list, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::hover());
     let pages = n.children.len().max(1);
     let active: usize = n.props.spec.get("active_page").and_then(|v| v.parse().ok()).unwrap_or(0).min(pages - 1);
-    let names: Vec<String> = (1..=pages).map(|i| format!("Page {i}")).collect();
+    let names: Vec<String> = (1..=pages).map(|i| t!("build-panel-page-view-page-number", number = i.to_string())).collect();
     let options: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
     let active = crate::editor::property::column_props::search_dropdown(ui, egui::Id::new(("active-page", n.id)), list, &options, active).unwrap_or(active);
     if active == 0 { n.props.spec.remove("active_page"); } else { n.props.spec.insert("active_page".into(), active.to_string()); }
@@ -30,20 +32,20 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
     s.size_pair(ui, p, true);
     s.ink += 64.0;
-    s.label(ui, s.x, "Axis", None, "");
+    s.label(ui, s.x, &ff("Axis"), None, "");
     let v = p.page_view_mut();
-    if let Some(i) = s.select(ui, "axis", &["Vertical", "Horizontal"], usize::from(!v.vertical)) { v.vertical = i == 0; }
+    if let Some(i) = s.select(ui, "axis", &[ff("Vertical").as_str(), ff("Horizontal").as_str()], usize::from(!v.vertical)) { v.vertical = i == 0; }
     s.ink += 70.0;
-    s.switch(ui, "Allow swipe scrolling", None, "Whether to allow the user to scroll the PageView by swiping.", &mut v.allow_swipe);
+    s.switch(ui, &ff("Allow swipe scrolling"), None, &t!("build-panel-page-view-whether-to-allow-the-user-to-scroll"), &mut v.allow_swipe);
     s.ink += 40.0;
-    s.switch(ui, "Keep Page State Alive", None, "Whether to keep each page's state alive when it is swiped off-screen, instead of rebuilding it when the user swipes back. This keeps things like form input and scroll position.", &mut v.keep_alive);
+    s.switch(ui, &ff("Keep Page State Alive"), None, &t!("build-panel-page-view-whether-to-keep-each-page-s-state"), &mut v.keep_alive);
     s.ink += 40.0;
-    s.switch(ui, "Update Page on Swipe", None, "Whether to update the pageview on a swipe action, which may be useful if you are displaying or otherwise using the current page index. For more fine-grained control on swipe, use the \"On Page Swipe\" trigger.", &mut v.update_on_swipe);
+    s.switch(ui, &ff("Update Page on Swipe"), None, &t!("build-panel-page-view-whether-to-update-the-pageview-on-a"), &mut v.update_on_swipe);
     s.ink += 35.0;
     let bar_x = s.x + 60.0;
-    s.padding(ui, &["Margin"], "margin", bar_x, 22.0, &mut v.margin, tokens);
+    s.padding(ui, &[ff("Margin").as_str()], "margin", bar_x, 22.0, &mut v.margin, tokens);
     s.ink += 164.0;
-    s.label(ui, s.x, "Initial Page Index", Some(("initial_page_index", VarType::Integer)), "");
+    s.label(ui, s.x, &ff("Initial Page Index"), Some(("initial_page_index", VarType::Integer)), "");
     s.integer(ui, s.x, HALF, Some("initial_page_index"), "initial", &mut v.initial_index);
     s.finish(ui, 60.0);
 }
@@ -52,38 +54,38 @@ fn indicator_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 14.0);
     let v = p.page_view_mut();
-    s.switch(ui, "Show Indicator", None, "", &mut v.show_indicator);
+    s.switch(ui, &ff("Show Indicator"), None, "", &mut v.show_indicator);
     if !v.show_indicator { s.finish(ui, 30.0); return; }
     s.ink += 33.0;
-    let r = s.label(ui, s.x, "Indicator Alignment", None, "Where to position the indicator within the page view.");
+    let r = s.label(ui, s.x, &ff("Indicator Alignment"), None, &t!("build-panel-page-view-where-to-position-the-indicator-within-the"));
     let _ = r;
     s.ink += 23.0;
     let mut point = (v.indicator_x, v.indicator_y);
     if alignment(ui, &mut s, &mut point) { v.indicator_x = point.0; v.indicator_y = point.1; }
     s.ink += 128.0;
     let bar_x = s.x + 60.0;
-    s.padding(ui, &["Padding"], "indicator-padding", bar_x, 23.0, &mut v.indicator_padding, tokens);
+    s.padding(ui, &[ff("Padding").as_str()], "indicator-padding", bar_x, 23.0, &mut v.indicator_padding, tokens);
     s.ink += 164.0;
     let right = s.right();
-    s.label(ui, s.x, "Active Color", Some(("indicator_active", VarType::Color)), "");
-    s.label(ui, right, "Inactive Color", Some(("indicator_inactive", VarType::Color)), "");
+    s.label(ui, s.x, &ff("Active Color"), Some(("indicator_active", VarType::Color)), "");
+    s.label(ui, right, &ff("Inactive Color"), Some(("indicator_inactive", VarType::Color)), "");
     s.color(ui, s.x, Some("indicator_active"), "active", &mut v.active_color, theme, ColorRef::theme("Primary"), false);
     s.color(ui, right, Some("indicator_inactive"), "inactive", &mut v.inactive_color, theme, ColorRef::theme("Accent 1"), false);
     s.ink += 63.0;
-    s.label(ui, s.x, "Dot Width", Some(("dot_width", VarType::Double)), "");
-    s.label(ui, right, "Dot Height", Some(("dot_height", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Dot Width"), Some(("dot_width", VarType::Double)), "");
+    s.label(ui, right, &ff("Dot Height"), Some(("dot_height", VarType::Double)), "");
     s.double(ui, s.x, HALF, Some("dot_width"), "dot-width", &mut v.dot_width);
     s.double(ui, right, HALF, Some("dot_height"), "dot-height", &mut v.dot_height);
     s.ink += 63.0;
-    s.label(ui, s.x, "Expansion Factor", None, "");
-    s.label(ui, right, "Spacing", Some(("dot_spacing", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Expansion Factor"), None, "");
+    s.label(ui, right, &ff("Spacing"), Some(("dot_spacing", VarType::Double)), "");
     s.double(ui, s.x, HALF, Some("expansion_factor"), "expansion", &mut v.expansion_factor);
     s.double(ui, right, HALF, Some("dot_spacing"), "spacing", &mut v.spacing);
     s.ink += 63.0;
-    s.label(ui, s.x, "Border Radius", Some(("dot_radius", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Border Radius"), Some(("dot_radius", VarType::Double)), "");
     s.double(ui, s.x, HALF, Some("dot_radius"), "radius", &mut v.radius);
     s.ink += 70.0;
-    s.switch(ui, "Outline", None, "", &mut v.outline);
+    s.switch(ui, &ff("Outline"), None, "", &mut v.outline);
     s.finish(ui, 30.0);
 }
 pub fn alignment(ui: &mut Ui, s: &mut Strip, point: &mut (f32, f32)) -> bool {
@@ -91,16 +93,16 @@ pub fn alignment(ui: &mut Ui, s: &mut Strip, point: &mut (f32, f32)) -> bool {
     let id = egui::Id::new(("strip-alignment", s.node));
     for (i, axis) in ["X", "Y"].into_iter().enumerate() {
         let ink = s.ink + 63.0 * i as f32;
-        let r = crate::editor::property::column_props::label_at(ui, s.x, ink, axis, crate::widget::ui::strip::MUTED);
-        ui.painter().text(egui::pos2(r.right() + 9.0, ink + 5.0), egui::Align2::CENTER_CENTER, '\u{e986}', FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Color32::from_rgb(0xF0, 0x9A, 0x6A));
+        let r = crate::editor::property::column_props::label_at(ui, s.x, ink, axis, color(ui, Role::FormTextMuted));
+        ui.painter().text(egui::pos2(r.right() + 9.0, ink + 5.0), egui::Align2::CENTER_CENTER, '\u{e986}', FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())), color(ui, Role::BuildPanelAxisGlyph));
         let field = egui::Rect::from_min_size(egui::pos2(s.x, ink + 19.0), vec2(169.0, 32.0));
         let value = if i == 0 { &mut point.0 } else { &mut point.1 };
         let mut v = *value;
         if crate::widget::ui::strip::double_field(ui, field, id.with(axis), &mut v) { *value = v.clamp(-1.0, 1.0); changed = true; }
     }
-    if crate::widget::ui::strip::reset(ui, id.with("reset"), egui::pos2(s.x + s.w - 12.0, s.ink + 3.0), "Reset Alignment") { *point = (0.0, 0.0); changed = true; }
+    if crate::widget::ui::strip::reset(ui, id.with("reset"), egui::pos2(s.x + s.w - 12.0, s.ink + 3.0), &ff("Reset Alignment")) { *point = (0.0, 0.0); changed = true; }
     let grid = egui::Rect::from_min_size(egui::pos2(s.x + s.w - 95.0, s.ink + 19.0), vec2(95.0, 95.0));
-    ui.painter().rect_filled(grid, 8, egui::Color32::from_rgb(0x22, 0x27, 0x2C));
+    ui.painter().rect_filled(grid, 8, color(ui, Role::BuildPanelAlignmentGrid));
     for dy in -1i8..=1 {
         for dx in -1i8..=1 {
             let c = grid.center() + vec2(dx as f32 * 29.0, dy as f32 * 29.0);
@@ -108,12 +110,12 @@ pub fn alignment(ui: &mut Ui, s: &mut Strip, point: &mut (f32, f32)) -> bool {
             let response = ui.interact(hit, id.with(("point", dx, dy)), egui::Sense::click());
             let on = (point.0, point.1) == (dx as f32, dy as f32);
             if on {
-                ui.painter().rect_filled(egui::Rect::from_center_size(c, vec2(12.0, 4.0)), 2, crate::studio::ACCENT);
+                ui.painter().rect_filled(egui::Rect::from_center_size(c, vec2(12.0, 4.0)), 2, color(ui, Role::Accent));
             } else if response.hovered() {
-                ui.painter().rect_filled(hit.shrink(1.0), 5, crate::editor::left::CARD_FILL);
-                ui.painter().circle_filled(c, 2.0, TEXT);
+                ui.painter().rect_filled(hit.shrink(1.0), 5, color(ui, Role::FormSurface));
+                ui.painter().circle_filled(c, 2.0, color(ui, Role::Text));
             } else {
-                ui.painter().circle_filled(c, 1.5, MUTED.gamma_multiply(0.6));
+                ui.painter().circle_filled(c, 1.5, color(ui, Role::TextMuted).gamma_multiply(0.6));
             }
             if response.clicked() { *point = (dx as f32, dy as f32); changed = true; }
         }

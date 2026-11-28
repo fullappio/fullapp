@@ -13,7 +13,7 @@ fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
 pub(crate) fn type_and_value(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut super::panel::PanelCtx, value: Option<&R>) {
     use super::fine;
     use egui::{pos2, vec2, Id, Rect};
-    crate::editor::property::text_panel::label(ui, lay.x, lay.y, "Type");
+    crate::editor::property::text_panel::label(ui, lay.x, lay.y, &crate::editor::tone::ff("Type"));
     let r = Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), vec2(lay.w, fine::FIELD));
     let current = crate::editor::property::widget_specs::text(ctx.props, ctx.kind, "type");
     if let Some(i) = fine::type_select(ui, r, Id::new(("drag-type", ctx.id)), &current) { ctx.props.spec.insert("type".into(), fine::DATA_TYPES[i].0.into()); }

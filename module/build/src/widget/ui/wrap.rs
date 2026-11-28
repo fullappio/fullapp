@@ -1,5 +1,6 @@
 pub(crate) use crate::widget::wrap::*;
 use crate::core::model::{Node, VarType};
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 use super::strip::{HALF, Strip};
@@ -11,8 +12,8 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
     let right = s.right();
-    s.label(ui, s.x, "Spacing", Some(("spacing", VarType::Double)), "");
-    s.label(ui, right, "Run Spacing", Some(("run_spacing", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Spacing"), Some(("spacing", VarType::Double)), "");
+    s.label(ui, right, &ff("Run Spacing"), Some(("run_spacing", VarType::Double)), "");
     let mut spacing = p.spacing();
     if s.double(ui, s.x, HALF, Some("spacing"), "spacing", &mut spacing) { *p.spacing_mut() = spacing.max(0.0); }
     let f = p.form_mut();
@@ -20,9 +21,11 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     if s.double(ui, right, HALF, Some("run_spacing"), "run-spacing", &mut run) { f.run_spacing = run.max(0.0); }
     let list = |ui: &mut Ui, s: &mut Strip, label: &str, options: &[&str], current: &str| -> Option<usize> {
         s.ink += 63.0;
-        s.label(ui, s.x, label, None, "");
+        s.label(ui, s.x, &ff(label), None, "");
         let at = options.iter().position(|o| *o == current).unwrap_or(0);
-        s.select(ui, label, options, at)
+        let shown: Vec<String> = options.iter().map(|o| ff(o)).collect();
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+        s.select(ui, label, &shown, at)
     };
     if let Some(i) = list(ui, &mut s, "Direction", &DIRECTION_LIST, if f.wrap_vertical { "Vertical" } else { "Horizontal" }) { f.wrap_vertical = i == 0; }
     let alignment = f.wrap_alignment.clone();

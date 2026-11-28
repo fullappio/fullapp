@@ -1,10 +1,12 @@
 pub(crate) use crate::widget::data_table::*;
-use crate::studio::MUTED;
 use crate::core::model::{ColorRef, Kind, Node, SizeMode, VarType};
 use crate::editor::property::{color_field, row, toggle};
 use egui::{RichText, Ui};
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::strip::{HALF, Strip};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::PaginatedDataTable, panel: &[], sections: &SECTIONS, build: Some(build) };
 pub(crate) static HEADER: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::DataTableHeader, panel: &[], sections: &HEADER_SECTIONS, build: Some(build_header) };
@@ -20,37 +22,37 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let headers = ctx.children.iter().filter(|c| c.kind == Kind::DataTableHeader).count();
     let mut columns = headers as u32;
     let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
-    s.label(ui, s.x, "Number of Columns", Some(("num_columns", VarType::Integer)), "If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
+    s.label(ui, s.x, &ff("Number of Columns"), Some(("num_columns", VarType::Integer)), &t!("build-panel-data-table-if-the-number-of-columns-is-set"));
     s.integer(ui, s.x, HALF, Some("num_columns"), "columns", &mut columns);
     let dynamic = s.bindings.contains_key("num_columns");
     let t = ctx.props.data_table_mut();
     s.ink += 63.0;
-    s.label(ui, s.x, "Number of Rows (Optional)", Some(("num_rows", VarType::Integer)), "Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
+    s.label(ui, s.x, &ff("Number of Rows (Optional)"), Some(("num_rows", VarType::Integer)), &t!("build-panel-data-table-specify-the-total-number-of-rows-in"));
     let mut total = t.num_rows.map(|v| v as f32);
-    if s.optional(ui, s.x, HALF, Some("num_rows"), "rows", "Unset", &mut total) { t.num_rows = total.map(|v| v.round() as u32).filter(|v| *v > 0); }
+    if s.optional(ui, s.x, HALF, Some("num_rows"), "rows", &ff("Unset"), &mut total) { t.num_rows = total.map(|v| v.round() as u32).filter(|v| *v > 0); }
     s.ink += 63.0;
-    s.label(ui, s.x, "UI Builder Number of Rows (Optional)", None, "In order to visualize, you can edit the number of rows to display in the builder (defaults to 4). This does not affect the actual application.");
+    s.label(ui, s.x, &ff("UI Builder Number of Rows (Optional)"), None, &t!("build-panel-data-table-in-order-to-visualize-you-can-edit"));
     let mut shown = (t.builder_rows != 4).then_some(t.builder_rows as f32);
     if s.optional(ui, s.x, HALF, None, "builder-rows", "", &mut shown) { t.builder_rows = shown.map(|v| (v.round() as u32).clamp(1, 50)).unwrap_or(4); }
     if dynamic {
         s.ink += 63.0;
-        s.label(ui, s.x, "UI Builder Number of Columns (Optional)", None, "");
+        s.label(ui, s.x, &ff("UI Builder Number of Columns (Optional)"), None, "");
         let mut builder_columns = t.builder_columns.map(|v| v as f32);
         if s.optional(ui, s.x, HALF, None, "builder-columns", "", &mut builder_columns) { t.builder_columns = builder_columns.map(|v| (v.round() as u32).min(50)); }
     }
     s.ink += 70.0;
-    s.switch(ui, "Paginated", None, "Whether this table is paginated. Despite the name, this table works for non-paginated use cases as well.", &mut t.paginated);
+    s.switch(ui, &ff("Paginated"), None, &t!("build-panel-data-table-whether-this-table-is-paginated-despite-the"), &mut t.paginated);
     s.ink += 40.0;
-    s.switch(ui, "Selectable", None, "Whether rows are selectable via a checkbox.", &mut t.selectable);
+    s.switch(ui, &ff("Selectable"), None, &t!("build-panel-data-table-whether-rows-are-selectable-via-a-checkbox"), &mut t.selectable);
     if t.selectable {
         s.ink += 40.0;
-        s.switch(ui, "Rebuild Page on Select", None, "Whether to rebuild the page when a row is selected.", &mut t.rebuild_on_select);
+        s.switch(ui, &ff("Rebuild Page on Select"), None, &t!("build-panel-data-table-whether-to-rebuild-the-page-when-a"), &mut t.rebuild_on_select);
     }
     if t.paginated {
         s.ink += 40.0;
-        s.switch(ui, "Hide Paginator", Some(("hide_paginator", VarType::Boolean)), "Whether to hide the pagination widget at the bottom.", &mut t.hide_paginator);
+        s.switch(ui, &ff("Hide Paginator"), Some(("hide_paginator", VarType::Boolean)), &t!("build-panel-data-table-whether-to-hide-the-pagination-widget-at"), &mut t.hide_paginator);
         s.ink += 40.0;
-        s.switch(ui, "Show First And Last Buttons", Some(("show_first_last", VarType::Boolean)), "Whether to also show first and last page buttons alongside the previous and next buttons.", &mut t.show_first_last);
+        s.switch(ui, &ff("Show First And Last Buttons"), Some(("show_first_last", VarType::Boolean)), &t!("build-panel-data-table-whether-to-also-show-first-and-last"), &mut t.show_first_last);
     }
     s.finish(ui, 31.0);
     if columns as usize != headers && columns > 0 {
@@ -59,7 +61,7 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 #[allow(clippy::too_many_arguments)]
 fn table_size(ui: &mut Ui, s: &mut Strip, x: f32, w: f32, label: &str, key: &'static str, value: &mut Option<f32>, spec: &mut std::collections::BTreeMap<String, String>, tip: &str) {
-    let l = s.label(ui, x, label, Some((key, VarType::Double)), tip);
+    let l = s.label(ui, x, &ff(label), Some((key, VarType::Double)), tip);
     let unit_key = format!("{key}_unit");
     let percent = spec.get(&unit_key).is_some_and(|u| u == "%");
     let end = (x + w).max(l.right() + super::strip::GEAR + 58.0);
@@ -79,14 +81,14 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
     table_size(ui, &mut s, right, HALF, "Table Height", "table_height", &mut t.table_height, spec, "");
     s.ink += 64.0;
     let w = s.w;
-    table_size(ui, &mut s, left, w, "Min Width", "min_width", &mut t.min_width, spec, "The minimum width of the data table. If set and the contents exceed this width, the table will become horizontally scrollable.");
+    table_size(ui, &mut s, left, w, "Min Width", "min_width", &mut t.min_width, spec, &t!("build-panel-data-table-the-minimum-width-of-the-data-table"));
     s.ink += 64.0;
-    s.label(ui, s.x, "Header Row Height", Some(("heading_row_height", VarType::Double)), "");
-    s.label(ui, right, "Data Row Height", Some(("data_row_height", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Header Row Height"), Some(("heading_row_height", VarType::Double)), "");
+    s.label(ui, right, &ff("Data Row Height"), Some(("data_row_height", VarType::Double)), "");
     s.double(ui, s.x, HALF, Some("heading_row_height"), "heading-height", &mut t.heading_row_height);
     s.double(ui, right, HALF, Some("data_row_height"), "row-height", &mut t.data_row_height);
     s.ink += 63.0;
-    s.label(ui, s.x, "Column Spacing", Some(("column_spacing", VarType::Double)), "");
+    s.label(ui, s.x, &ff("Column Spacing"), Some(("column_spacing", VarType::Double)), "");
     s.double(ui, s.x, HALF, Some("column_spacing"), "column-spacing", &mut t.column_spacing);
     s.finish(ui, 60.0);
     if table != *p.data_table() { *p.data_table_mut() = table; }
@@ -95,24 +97,24 @@ fn border_radius(ui: &mut Ui, s: &mut Strip, radius: &mut ([f32; 4], bool)) -> (
     use egui::{pos2, vec2, Align2, Rect, Sense};
     let id = egui::Id::new(("dt-radius", s.node));
     let mid = s.ink + 5.0;
-    s.label(ui, s.x, "Border Radius", None, "");
+    s.label(ui, s.x, &ff("Border Radius"), None, "");
     let (r, unlocked) = radius;
     let set = r.iter().any(|v| *v != 0.0);
     let end = s.x + s.w;
-    if crate::editor::property::common_props::icon_button(ui, pos2(end - 15.0, mid), '\u{e148}', fullapp_ui::lucide(14.0), id.with("reset"), "Reset Border Radius").clicked() { *r = [0.0; 4]; }
-    crate::editor::property::common_props::icon_button(ui, pos2(end - 45.0, mid), '\u{e0f3}', fullapp_ui::lucide(14.0), id.with("token"), "Set from radius design token");
-    if set && crate::editor::property::common_props::icon_button(ui, pos2(end - 75.0, mid), '\u{e09e}', fullapp_ui::lucide(14.0), id.with("copy"), "Copy").clicked() {
+    if crate::editor::property::common_props::icon_button(ui, pos2(end - 15.0, mid), '\u{e148}', fullapp_ui::lucide(14.0), id.with("reset"), &ff("Reset Border Radius")).clicked() { *r = [0.0; 4]; }
+    crate::editor::property::common_props::icon_button(ui, pos2(end - 45.0, mid), '\u{e0f3}', fullapp_ui::lucide(14.0), id.with("token"), &ff("Set from radius design token"));
+    if set && crate::editor::property::common_props::icon_button(ui, pos2(end - 75.0, mid), '\u{e09e}', fullapp_ui::lucide(14.0), id.with("copy"), &t!("copy")).clicked() {
         ui.ctx().copy_text(format!("BorderRadius.only(topLeft: Radius.circular({}), topRight: Radius.circular({}), bottomLeft: Radius.circular({}), bottomRight: Radius.circular({}))", r[0], r[1], r[2], r[3]));
     }
     let track = Rect::from_min_size(pos2(end - if set { 166.0 } else { 144.0 }, mid - 12.0), vec2(80.0, 24.0));
-    ui.painter().rect_filled(track, 6, egui::Color32::from_rgb(0x1B, 0x1E, 0x22));
+    ui.painter().rect_filled(track, 6, color(ui, Role::BuildPanelFineWell));
     for (i, (glyph, tip, each)) in [('\u{e10c}', "Each corner", true), ('\u{e10b}', "All corners", false)].into_iter().enumerate() {
         let cell = Rect::from_min_size(track.min + vec2(2.0 + 40.0 * i as f32, 2.0), vec2(36.0, 20.0));
         let response = ui.interact(cell, id.with(("lock", i)), Sense::click());
         let on = *unlocked == each;
-        if on { ui.painter().rect_filled(cell, 5, crate::editor::left::CARD_FILL); }
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph, fullapp_ui::lucide(15.0), if on || response.hovered() { super::strip::TEXT } else { super::strip::MUTED });
-        crate::editor::property::panel_tip(ui, &response, tip);
+        if on { ui.painter().rect_filled(cell, 5, color(ui, Role::FormSurface)); }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph, fullapp_ui::lucide(15.0), if on || response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+        crate::editor::property::panel_tip(ui, &response, &ff(tip));
         if response.clicked() && !on { *unlocked = each; if !each { *r = [r[0]; 4]; } }
     }
     if !*unlocked {
@@ -121,11 +123,11 @@ fn border_radius(ui: &mut Ui, s: &mut Strip, radius: &mut ([f32; 4], bool)) -> (
         crate::editor::property::common_props::padding_uniform(ui, id.with("all"), row, &mut all);
         if all != *r { *r = all; }
         let gear = Rect::from_center_size(pos2(row.right() - 16.0, row.center().y), vec2(20.0, 21.0));
-        crate::core::bindings::variable_button_at(ui, gear, "Border Radius", s.node, "radius", VarType::Double, s.bindings, s.choices);
+        crate::core::bindings::variable_button_at(ui, gear, &ff("Border Radius"), s.node, "radius", VarType::Double, s.bindings, s.choices);
         return (0.0, false);
     }
     let glyph = Rect::from_center_size(pos2(s.x + s.w / 2.0, s.ink + 55.0), vec2(50.0, 50.0));
-    let stroke = egui::Stroke::new(1.5, egui::Color32::from_rgb(0x90, 0x99, 0xA3));
+    let stroke = egui::Stroke::new(1.5, color(ui, Role::BuildPanelRadiusGlyph));
     for (a, b, c) in [(glyph.left_top() + vec2(0.0, 18.0), glyph.left_top(), glyph.left_top() + vec2(18.0, 0.0)), (glyph.right_top() - vec2(18.0, 0.0), glyph.right_top(), glyph.right_top() + vec2(0.0, 18.0)),
         (glyph.left_bottom() - vec2(0.0, 18.0), glyph.left_bottom(), glyph.left_bottom() + vec2(18.0, 0.0)), (glyph.right_bottom() - vec2(18.0, 0.0), glyph.right_bottom(), glyph.right_bottom() - vec2(0.0, 18.0))] {
         ui.painter().line(vec![a, b, c], stroke);
@@ -136,10 +138,10 @@ fn border_radius(ui: &mut Ui, s: &mut Strip, radius: &mut ([f32; 4], bool)) -> (
         if !s.bound(ui, field, key) {
             let mut v = Some(r[i]).filter(|v| *v != 0.0);
             if super::strip::optional_field(ui, Rect::from_min_max(field.min, pos2(field.right() - 24.0, field.bottom())), id.with(("corner", i)), "", &mut v) { r[i] = v.unwrap_or(0.0); }
-            ui.painter().rect_stroke(field, 8, egui::Stroke::new(1.0, super::strip::EDGE), egui::StrokeKind::Inside);
+            ui.painter().rect_stroke(field, 8, egui::Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), egui::StrokeKind::Inside);
         }
         let gear = Rect::from_center_size(pos2(field.right() - 16.0, field.center().y), vec2(20.0, 21.0));
-        crate::core::bindings::variable_button_at(ui, gear, "Border Radius", s.node, key, VarType::Double, s.bindings, s.choices);
+        crate::core::bindings::variable_button_at(ui, gear, &ff("Border Radius"), s.node, key, VarType::Double, s.bindings, s.choices);
     }
     (48.0, true)
 }
@@ -154,10 +156,11 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
     let mut radius = (corners.unwrap_or([p.data_table().border_radius; 4]), corners.is_some());
     let t = p.data_table_mut();
-    for (i, (label, key, tip)) in [("Header Row Color", "heading_row_color", ""), ("Row Color", "row_color", ""), ("Alternate Row Color", "alternate_row_color", "If set, the rows will alternate colors."),
-        ("Sort Icon Color", "sort_icon_color", "The color of the sort icon for any columns that are sortable.")].into_iter().enumerate() {
+    for (i, (label, key)) in [("Header Row Color", "heading_row_color"), ("Row Color", "row_color"), ("Alternate Row Color", "alternate_row_color"),
+        ("Sort Icon Color", "sort_icon_color")].into_iter().enumerate() {
         if i > 0 { s.ink += 63.0; }
-        s.label(ui, s.x, label, Some((key, VarType::Color)), tip);
+        let tip = match i { 2 => t!("build-panel-data-table-if-set-the-rows-will-alternate-colors"), 3 => t!("build-panel-data-table-the-color-of-the-sort-icon-for"), _ => String::new() };
+        s.label(ui, s.x, &ff(label), Some((key, VarType::Color)), &tip);
         let c = match i { 0 => &mut t.heading_row_color, 1 => &mut t.row_color, 2 => &mut t.alternate_row_color, _ => &mut t.sort_icon_color };
         s.color(ui, s.x, Some(key), key, c, theme, ColorRef::None, true);
     }
@@ -168,21 +171,21 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
     if unlocked { p.spec.insert("radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); } else { p.spec.remove("radii"); }
     let t = p.data_table_mut();
     s.ink += 72.0 + extra;
-    s.switch(ui, "Add Horizontal Dividers", Some(("add_horizontal_dividers", VarType::Boolean)), "", &mut t.add_horizontal_dividers);
+    s.switch(ui, &ff("Add Horizontal Dividers"), Some(("add_horizontal_dividers", VarType::Boolean)), "", &mut t.add_horizontal_dividers);
     let divider = |ui: &mut Ui, s: &mut Strip, color_key: &'static str, thickness_key: &'static str, c: &mut ColorRef, thickness: &mut f32| {
         s.ink += 33.0;
-        s.label(ui, s.x, "Color", Some((color_key, VarType::Color)), "");
-        s.label(ui, right, "Thickness", Some((thickness_key, VarType::Double)), "");
+        s.label(ui, s.x, &ff("Color"), Some((color_key, VarType::Color)), "");
+        s.label(ui, right, &ff("Thickness"), Some((thickness_key, VarType::Double)), "");
         s.color(ui, s.x, Some(color_key), color_key, c, theme, ColorRef::None, true);
         s.double(ui, right, HALF, Some(thickness_key), thickness_key, thickness);
         s.ink += 70.0;
     };
     if t.add_horizontal_dividers { divider(ui, &mut s, "horizontal_divider_color", "horizontal_divider_thickness", &mut t.horizontal_divider_color, &mut t.horizontal_divider_thickness); } else { s.ink += 40.0; }
-    s.switch(ui, "Add Bottom Horizontal Divider", Some(("add_bottom_divider", VarType::Boolean)), "Whether to also add the horizontal divider below the last row.", &mut t.add_bottom_divider);
+    s.switch(ui, &ff("Add Bottom Horizontal Divider"), Some(("add_bottom_divider", VarType::Boolean)), &t!("build-panel-data-table-whether-to-also-add-the-horizontal-divider"), &mut t.add_bottom_divider);
     s.ink += 40.0;
-    s.switch(ui, "Hide Default Dividers", Some(("hide_default_dividers", VarType::Boolean)), "Whether to hide the default dividers typically present in the data table.", &mut t.hide_default_dividers);
+    s.switch(ui, &ff("Hide Default Dividers"), Some(("hide_default_dividers", VarType::Boolean)), &t!("build-panel-data-table-whether-to-hide-the-default-dividers-typically"), &mut t.hide_default_dividers);
     s.ink += 40.0;
-    s.switch(ui, "Add Vertical Dividers", Some(("add_vertical_dividers", VarType::Boolean)), "", &mut t.add_vertical_dividers);
+    s.switch(ui, &ff("Add Vertical Dividers"), Some(("add_vertical_dividers", VarType::Boolean)), "", &mut t.add_vertical_dividers);
     if t.add_vertical_dividers {
         divider(ui, &mut s, "vertical_divider_color", "vertical_divider_thickness", &mut t.vertical_divider_color, &mut t.vertical_divider_thickness);
         s.finish(ui, -9.0);
@@ -193,18 +196,18 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn checkbox_colors(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
     let t = ctx.props.data_table_mut();
-    row(ui, "Selected Fill Color", |ui| color_field(ui, ("dt-cbsf", id), &mut t.checkbox_selected_fill, theme, false));
-    row(ui, "Unselected Fill Color", |ui| color_field(ui, ("dt-cbuf", id), &mut t.checkbox_unselected_fill, theme, false));
-    row(ui, "Unselected Border Color", |ui| color_field(ui, ("dt-cbub", id), &mut t.checkbox_unselected_border, theme, false));
-    row(ui, "Selected Border Color", |ui| color_field(ui, ("dt-cbsb", id), &mut t.checkbox_selected_border, theme, false));
-    row(ui, "Check Color", |ui| color_field(ui, ("dt-cbc", id), &mut t.checkbox_check, theme, false));
+    row(ui, &ff("Selected Fill Color"), |ui| color_field(ui, ("dt-cbsf", id), &mut t.checkbox_selected_fill, theme, false));
+    row(ui, &ff("Unselected Fill Color"), |ui| color_field(ui, ("dt-cbuf", id), &mut t.checkbox_unselected_fill, theme, false));
+    row(ui, &ff("Unselected Border Color"), |ui| color_field(ui, ("dt-cbub", id), &mut t.checkbox_unselected_border, theme, false));
+    row(ui, &ff("Selected Border Color"), |ui| color_field(ui, ("dt-cbsb", id), &mut t.checkbox_selected_border, theme, false));
+    row(ui, &ff("Check Color"), |ui| color_field(ui, ("dt-cbc", id), &mut t.checkbox_check, theme, false));
 }
 static HEADER_SECTIONS: [Section; 1] = [Section::Titled("Data Table Header Properties", "width sortable", &[Row::Editor(Editor::Custom(header_width)), Row::Editor(Editor::Custom(header_sortable))])];
 fn header_width(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     let mut fixed = p.width_mode == SizeMode::Fixed;
-    row(ui, "Width", |ui| {
-        if ui.checkbox(&mut fixed, "").on_hover_text("Use this to set an explicit width for your Data Table Header.").changed() {
+    row(ui, &ff("Width"), |ui| {
+        if ui.checkbox(&mut fixed, "").on_hover_text(&t!("build-panel-data-table-use-this-to-set-an-explicit-width")).changed() {
             p.width_mode = if fixed { SizeMode::Fixed } else { SizeMode::Auto };
             if fixed && p.width <= 0.0 {
                 p.width = 100.0;
@@ -217,8 +220,8 @@ fn header_width(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 fn header_sortable(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    row(ui, "Sortable", |ui| {
-        toggle(ui, p.sortable_mut()).on_hover_text("Whether this column is sortable. If so, it will display a sort icon next to it.\nNOTE: You must handle sorting on your own by using the \"On Sort Changed\" action on the data table. This will not be taken care of automatically.");
+    row(ui, &ff("Sortable"), |ui| {
+        toggle(ui, p.sortable_mut()).on_hover_text(&t!("build-panel-data-table-whether-this-column-is-sortable-if-so"));
     });
 }
 pub fn header_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
@@ -237,9 +240,9 @@ pub fn header_panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
 static DATA_TABLE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(columns_and_rows))];
 fn columns_and_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    ui.label(RichText::new("Columns").color(MUTED).size(12.0));
+    ui.label(RichText::new(ff("Columns")).color(color(ui, Role::TextMuted)).size(12.0));
     crate::editor::property::options_editor(ui, p.options_mut());
-    crate::core::bindings::row(ui, "Rows", ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| {
+    crate::core::bindings::row(ui, &ff("Rows"), ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| {
         ui.add(egui::Slider::new(p.columns_mut(), 1..=12));
     });
 }

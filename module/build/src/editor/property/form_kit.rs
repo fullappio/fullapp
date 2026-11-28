@@ -2,7 +2,10 @@ use crate::core::bindings::{Bindings, Choice};
 use crate::core::model::{ColorRef, TextOverflowMode, Theme, VarType, WidgetProps};
 use crate::editor::property::text_panel as tp;
 pub use crate::editor::property::widget_specs::{prefixed, style_color, StyleKeys};
+use crate::editor::tone::ff;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color as paint, Role};
 
 pub const FIELD: f32 = 32.0;
 pub const HALF: f32 = 132.0;
@@ -13,9 +16,7 @@ pub const SWITCH_PITCH: f32 = 40.0;
 pub const FIRST: f32 = 7.0;
 pub const END_FIELD: f32 = 9.0;
 pub const END_SWITCH: f32 = 30.0;
-const TEXT: Color32 = fullapp_ui::control::TEXT;
-const MUTED: Color32 = fullapp_ui::control::MUTED;
-const ORANGE: Color32 = Color32::from_rgb(0xDD, 0x97, 0x6D);
+const LUCIDE: &str = "lucide-light";
 
 pub fn body(ui: &mut Ui, h: f32, add: impl FnOnce(&mut Ui, f32, f32, f32)) {
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -28,8 +29,10 @@ pub fn body(ui: &mut Ui, h: f32, add: impl FnOnce(&mut Ui, f32, f32, f32)) {
 
 pub fn label(ui: &Ui, x: f32, ink: f32, s: &str) -> Rect { tp::label(ui, x, ink - 3.0, s) }
 
+fn caption(ui: &Ui, x: f32, ink: f32, s: &str) -> Rect { label(ui, x, ink, s) }
+
 pub fn title(ui: &Ui, x: f32, ink: f32, s: &str) -> Rect {
-    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, s, FontId::new(13.0, crate::render::bold_family()), TEXT)
+    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, ff(s), FontId::new(13.0, crate::render::bold_family()), paint(ui, Role::FormText))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -60,7 +63,7 @@ pub fn number_in(ui: &mut Ui, r: Rect, frame: Rect, id: Id, value: Option<f32>, 
     tp::frame(ui, frame, Color32::TRANSPARENT, focused);
     let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 1.0), pos2(r.right() - 8.0, r.bottom() - 1.0));
     let font = FontId::proportional(13.0);
-    let resp = ui.put(inner, egui::TextEdit::singleline(&mut text).id(id).frame(false).font(font).text_color(TEXT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+    let resp = ui.put(inner, egui::TextEdit::singleline(&mut text).id(id).frame(false).font(font).text_color(paint(ui, Role::FormText)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
     let mut out = None;
     if resp.changed() {
         let t = text.trim();
@@ -75,7 +78,7 @@ pub fn integer(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>) -> Option<Optio
 pub fn clear_button(ui: &mut Ui, r: Rect, id: Id) -> bool {
     let x = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(20.0, 20.0));
     let resp = ui.interact(x, id, Sense::click());
-    ui.painter().text(x.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::control::lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
+    ui.painter().text(x.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::control::lucide(13.0), if resp.hovered() { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
     resp.clicked()
 }
 
@@ -90,7 +93,7 @@ pub fn text_clearable(ui: &mut Ui, r: Rect, id: Id, text: &mut String) -> (bool,
     let focused = ui.memory(|m| m.has_focus(id));
     tp::frame(ui, r, Color32::TRANSPARENT, focused);
     let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 1.0), pos2(r.right() - 34.0, r.bottom() - 1.0));
-    let resp = ui.put(inner, egui::TextEdit::singleline(text).id(id).frame(false).font(FontId::proportional(13.0)).text_color(TEXT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+    let resp = ui.put(inner, egui::TextEdit::singleline(text).id(id).frame(false).font(FontId::proportional(13.0)).text_color(paint(ui, Role::FormText)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
     (resp.changed(), clear_button(ui, r, id.with("clear")))
 }
 
@@ -101,7 +104,8 @@ pub fn switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &s
     let s = Rect::from_min_size(pos2(x + w - 30.0, ink + 5.0 - 9.0), vec2(30.0, 18.0));
     let resp = ui.interact(s.expand(3.0), Id::new(("form-switch", salt)), Sense::click());
     tp::paint_switch(ui, s, *on, true);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, name));
+    let shown = ff(name);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, &shown));
     if resp.clicked() { *on = !*on; return true; }
     false
 }
@@ -110,13 +114,13 @@ pub fn check(ui: &mut Ui, x: f32, ink: f32, salt: (u64, &str), name: &str, on: &
     let b = Rect::from_min_size(pos2(x, ink + 5.0 - 8.0), vec2(16.0, 16.0));
     let l = label(ui, x + 24.0, ink, name);
     let resp = ui.interact(b.union(l), Id::new(("form-check", salt)), Sense::click());
-    if *on { fullapp_ui::control::paint_checkbox(ui, b, true); } else { ui.painter().rect(b, 3, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x5A, 0x60, 0x68)), StrokeKind::Inside); }
+    if *on { fullapp_ui::control::paint_checkbox(ui, b, true); } else { ui.painter().rect(b, 3, Color32::TRANSPARENT, Stroke::new(1.0, paint(ui, Role::BuildPropsCheckboxEdge)), StrokeKind::Inside); }
     if resp.clicked() { *on = !*on; return true; }
     false
 }
 
 pub fn select(ui: &mut Ui, r: Rect, id: Id, shown: &str, rows: &[&str], current: Option<usize>, visible: usize) -> Option<usize> {
-    tp::select(ui, r, id, tp::DARK, shown);
+    tp::select(ui, r, id, paint(ui, Role::FieldFillDeep), shown);
     let rows: Vec<String> = rows.iter().map(|s| s.to_string()).collect();
     ui.data_mut(|d| d.insert_temp(Id::new("list_room_under"), 300.0f32));
     let picked = tp::list(ui, id, r, r.width(), &rows, current, visible);
@@ -137,13 +141,13 @@ pub fn sub_head(ui: &mut Ui, x: f32, w: f32, ink: f32, id: Id, name: &str) -> (b
     let resp = ui.interact(row, id.with("head"), Sense::click());
     let t = title(ui, x, ink, name);
     let chevron = if open { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT };
-    ui.painter().text(pos2(x + w - 8.0, ink + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if resp.hovered() { TEXT } else { MUTED });
+    ui.painter().text(pos2(x + w - 8.0, ink + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name(LUCIDE.into())), if resp.hovered() { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(id, !open)); return (!open, t); }
     (open, t)
 }
 
 pub fn link(ui: &mut Ui, x: f32, ink: f32, id: Id, name: &str) -> bool {
-    let r = ui.painter().text(pos2(x, ink - 3.0), Align2::LEFT_TOP, name, FontId::proportional(13.0), ORANGE);
+    let r = ui.painter().text(pos2(x, ink - 3.0), Align2::LEFT_TOP, ff(name), FontId::proportional(13.0), paint(ui, Role::BuildPropsLink));
     ui.interact(r.expand(3.0), id, Sense::click()).clicked()
 }
 
@@ -153,12 +157,12 @@ pub fn size(ui: &mut Ui, x: f32, ink: f32, id: u64, name: &str, key: &'static st
     gear(ui, l, name, id, key, VarType::Double, bindings, choices);
     let mut changed = false;
     let track = Rect::from_min_size(pos2(l.right() + 21.0, ink - 6.0), vec2(48.0, 22.0));
-    ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
+    ui.painter().rect_filled(track, 6, paint(ui, Role::BuildPropsTrack));
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
         let r = Rect::from_min_size(track.min + vec2(2.0 + i as f32 * 23.0, 2.0), vec2(22.0, 18.0));
         let on = *percent == pct;
-        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x0F, 0x11, 0x13)); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(r, 5, paint(ui, Role::BuildPropsUnitChosen)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), if on { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
         if ui.interact(r, Id::new(("form-size-unit", id, key, i)), Sense::click()).clicked() && *percent != pct { *percent = pct; changed = true; }
     }
     let r = field(x, ink, HALF);
@@ -168,32 +172,33 @@ pub fn size(ui: &mut Ui, x: f32, ink: f32, id: u64, name: &str, key: &'static st
     let fid = Id::new(("form-size", id, key));
     if infinite {
         tp::frame(ui, r, Color32::TRANSPARENT, false);
-        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, "inf", FontId::proportional(13.0), TEXT);
+        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, t!("build-props-inf"), FontId::proportional(13.0), paint(ui, Role::FormText));
     } else if let Some(v) = number_in(ui, inner, r, fid, *value, false) { *value = v; changed = true; }
     let inf = Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), vec2(22.0, 22.0));
     let resp = ui.interact(inf, Id::new(("form-size-inf", id, key)), Sense::click());
-    ui.painter().text(inf.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite || resp.hovered() { TEXT } else { MUTED });
-    fullapp_ui::control::hover_tip(ui, &resp, if name == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" });
+    ui.painter().text(inf.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite || resp.hovered() { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
+    let tip = if name == "Width" { t!("build-props-infinity-width") } else { t!("build-props-infinity-height") };
+    fullapp_ui::control::hover_tip(ui, &resp, &tip);
     if resp.clicked() { *value = if infinite { None } else { Some(f32::INFINITY) }; changed = true; }
     changed
 }
 
 #[allow(clippy::too_many_arguments)]
 pub fn radius(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str, value: &mut f32, bindings: &mut Bindings, choices: &[Choice]) -> bool {
-    label(ui, x, ink, "Border Radius");
+    caption(ui, x, ink, "Border Radius");
     let rid = Id::new(("form-radius", id, key));
     let cy = ink + 5.0;
     let mut changed = false;
     let track = Rect::from_min_size(pos2(x + w - 167.0, cy - 12.0), vec2(80.0, 24.0));
-    ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
+    ui.painter().rect_filled(track, 6, paint(ui, Role::BuildPropsTrack));
     let lit = Rect::from_min_size(track.min + vec2(42.0, 2.0), vec2(36.0, 20.0));
-    ui.painter().rect_filled(lit, 5, crate::editor::left::CARD_FILL);
-    let lucide = |s: f32| FontId::new(s, egui::FontFamily::Name("lucide-light".into()));
-    ui.painter().text(pos2(track.left() + 20.0, cy), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK_OPEN.to_string(), lucide(14.0), MUTED);
-    ui.painter().text(lit.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK.to_string(), lucide(14.0), TEXT);
-    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 75.0, cy), fullapp_ui::control::icon::COPY, lucide(14.0), rid.with("copy"), "Copy");
-    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
-    if crate::editor::property::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset").clicked() { *value = 0.0; changed = true; }
+    ui.painter().rect_filled(lit, 5, paint(ui, Role::FormSurface));
+    let lucide = |s: f32| FontId::new(s, egui::FontFamily::Name(LUCIDE.into()));
+    ui.painter().text(pos2(track.left() + 20.0, cy), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK_OPEN.to_string(), lucide(14.0), paint(ui, Role::FormTextMuted));
+    ui.painter().text(lit.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK.to_string(), lucide(14.0), paint(ui, Role::FormText));
+    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 75.0, cy), fullapp_ui::control::icon::COPY, lucide(14.0), rid.with("copy"), &t!("copy"));
+    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), &t!("build-props-set-from-radius-token"));
+    if crate::editor::property::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), &t!("build-props-reset")).clicked() { *value = 0.0; changed = true; }
     let row = Rect::from_min_size(pos2(x, ink + UNDER + 2.0), vec2(w, FIELD));
     let fr = Rect::from_min_max(pos2(row.right() - 96.0, row.top()), row.max);
     if !bound(ui, fr, id, key, bindings) {
@@ -207,28 +212,28 @@ pub fn radius(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str,
             if let Ok(v) = text.trim().parse::<f32>() { if v.is_finite() { *value = v.max(0.0); changed = true; } }
         }
         let at = Rect::from_center_size(pos2(fr.right() - 16.0, fr.center().y), vec2(20.0, 20.0));
-        crate::core::bindings::variable_button_at(ui, at, "Border Radius", id, key, VarType::Double, bindings, choices);
+        crate::core::bindings::variable_button_at(ui, at, &ff("Border Radius"), id, key, VarType::Double, bindings, choices);
     }
     changed
 }
 
 pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &mut Bindings, choices: &[Choice]) -> Option<serde_json::Value> {
-    label(ui, x, ink, "Border Radius");
+    caption(ui, x, ink, "Border Radius");
     let rid = Id::new(("form-radius-unset", id));
     let cy = ink + 5.0;
     let mut set = None;
-    let lucide = |s: f32| FontId::new(s, egui::FontFamily::Name("lucide-light".into()));
+    let lucide = |s: f32| FontId::new(s, egui::FontFamily::Name(LUCIDE.into()));
     let track = Rect::from_min_size(pos2(x + w - 143.0, cy - 12.0), vec2(80.0, 24.0));
-    ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
+    ui.painter().rect_filled(track, 6, paint(ui, Role::BuildPropsTrack));
     let lit = Rect::from_min_size(track.min + vec2(2.0, 2.0), vec2(36.0, 20.0));
-    ui.painter().rect_filled(lit, 5, crate::editor::left::CARD_FILL);
-    ui.painter().text(lit.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK_OPEN.to_string(), lucide(14.0), TEXT);
+    ui.painter().rect_filled(lit, 5, paint(ui, Role::FormSurface));
+    ui.painter().text(lit.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK_OPEN.to_string(), lucide(14.0), paint(ui, Role::FormText));
     let all = Rect::from_min_size(track.min + vec2(42.0, 2.0), vec2(36.0, 20.0));
-    let all_resp = ui.interact(all, rid.with("all"), Sense::click()).on_hover_text("All corners");
-    ui.painter().text(all.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK.to_string(), lucide(14.0), if all_resp.hovered() { TEXT } else { MUTED });
+    let all_resp = ui.interact(all, rid.with("all"), Sense::click()).on_hover_text(t!("build-props-all-corners"));
+    ui.painter().text(all.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::LOCK.to_string(), lucide(14.0), if all_resp.hovered() { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
     if all_resp.clicked() { set = Some(serde_json::json!(0.0)); }
-    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
-    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset");
+    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), &t!("build-props-set-from-radius-token"));
+    crate::editor::property::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), &t!("build-props-reset"));
     let names = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
     for (slot, name) in names.iter().enumerate() {
         let left = if slot % 2 == 0 { x } else { x + w - 105.0 };
@@ -245,10 +250,10 @@ pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &m
             }
         }
         let at = Rect::from_center_size(pos2(fr.right() - 16.0, fr.center().y), vec2(20.0, 20.0));
-        crate::core::bindings::variable_button_at(ui, at, &format!("Border Radius {name}"), id, key, VarType::Double, bindings, choices);
+        crate::core::bindings::variable_button_at(ui, at, &format!("{} {name}", ff("Border Radius")), id, key, VarType::Double, bindings, choices);
     }
     let mark = Rect::from_min_size(pos2(x + 113.0, ink + 34.0), vec2(50.0, 50.0));
-    let stroke = Stroke::new(1.5, MUTED);
+    let stroke = Stroke::new(1.5, paint(ui, Role::FormTextMuted));
     for (c, dx, dy) in [(mark.left_top(), 1.0, 1.0), (mark.right_top(), -1.0, 1.0), (mark.left_bottom(), 1.0, -1.0), (mark.right_bottom(), -1.0, -1.0)] {
         ui.painter().line_segment([c, c + vec2(14.0 * dx, 0.0)], stroke);
         ui.painter().line_segment([c, c + vec2(0.0, 14.0 * dy)], stroke);
@@ -275,18 +280,18 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
     let lift = if styling { 0.0 } else { 2.0 };
     let gid = id ^ salt;
     let right = x + RIGHT;
-    label(ui, x, t - UNDER, "Theme Text Style");
+    caption(ui, x, t - UNDER, "Theme Text Style");
     tp::theme_style(ui, Rect::from_min_size(pos2(x, t), vec2(w, FIELD)), gid, p, theme);
-    label(ui, x, t + 63.0 - UNDER, "Font Family");
+    caption(ui, x, t + 63.0 - UNDER, "Font Family");
     let unset = p.button().font_family.is_empty();
     let heading = theme.style(p.style()).heading_font;
     if unset && !heading { p.button_mut().font_family = theme.body_font.clone(); }
     tp::font_family(ui, Rect::from_min_size(pos2(x, t + 63.0), vec2(w, FIELD)), gid, p, theme);
     if unset && !heading && p.button().font_family == theme.body_font { p.button_mut().font_family.clear(); }
     let fw = t + 127.0;
-    label(ui, x, fw - UNDER, "Font Weight");
+    caption(ui, x, fw - UNDER, "Font Weight");
     if styling {
-        label(ui, x + 168.0, fw - UNDER + 1.0, "Styling");
+        caption(ui, x + 168.0, fw - UNDER + 1.0, "Styling");
         tp::font_weight(ui, Rect::from_min_size(pos2(x, fw), vec2(154.0, FIELD)), gid, p, theme);
         tp::styling(ui, Rect::from_min_size(pos2(x + 168.0, fw), vec2(w - 168.0, FIELD)), gid, p);
     } else {
@@ -327,12 +332,12 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
     let mut last = lh + FIELD;
     if align {
         let ta = t + 321.0;
-        label(ui, x, ta - UNDER, "Text Align");
+        caption(ui, x, ta - UNDER, "Text Align");
         tp::text_align(ui, Rect::from_min_size(pos2(x, ta), vec2(HALF, FIELD)), gid, p);
         last = ta + FIELD;
     }
     let shadows_ink = last + if align { 18.0 } else { 26.0 };
-    ui.painter().text(pos2(x, shadows_ink - 3.0), Align2::LEFT_TOP, "Shadows", fullapp_ui::control::semibold(13.0), TEXT);
+    ui.painter().text(pos2(x, shadows_ink - 3.0), Align2::LEFT_TOP, t!("build-props-shadows"), fullapp_ui::control::semibold(13.0), paint(ui, Role::FormText));
     let top = shadows_ink + 26.0;
     let mut remove = None;
     for i in 0..p.button().text_shadows.len() {
@@ -353,11 +358,13 @@ pub fn style_group_with(ui: &mut Ui, x: f32, w: f32, t: f32, id: u64, salt: u64,
         b.text_shadow_colors.push(ColorRef::theme("Secondary Text"));
     }
     let oi = add_top + FIELD + 12.0;
-    label(ui, x, oi, "Text Overflow Replacement");
+    caption(ui, x, oi, "Text Overflow Replacement");
     let or = field(x, oi, w);
-    let shown = p.text_overflow().map(|m| if m == TextOverflowMode::Ellipsis { "Ellipsis (...)" } else { m.label() }).unwrap_or("Unspecified");
+    let shown = ff(p.text_overflow().map(|m| if m == TextOverflowMode::Ellipsis { "Ellipsis (...)" } else { m.label() }).unwrap_or("Unspecified"));
     let current = p.text_overflow().map(|m| 1 + TextOverflowMode::ALL.iter().position(|x| *x == m).unwrap_or(0)).unwrap_or(0);
-    if let Some(i) = select(ui, or, Id::new(("form-overflow", gid)), shown, &["Unspecified", "Clip", "Ellipsis (...)", "Fade", "Visible"], Some(current), 5) {
+    let names: Vec<String> = tp::OVERFLOW_NAMES.iter().map(|s| ff(s)).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    if let Some(i) = select(ui, or, Id::new(("form-overflow", gid)), &shown, &names, Some(current), 5) {
         *p.text_overflow_mut() = if i == 0 { None } else { Some(TextOverflowMode::ALL[i - 1]) };
     }
     or.bottom()
@@ -401,7 +408,8 @@ pub fn options(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, salt: &str, opts:
         let key = OPTION_KEYS.get(i).copied().unwrap_or("option_n");
         let r = if labels {
             let li = ink + i as f32 * PITCH;
-            labelled(ui, x, li, &format!("Option {}", i + 1), Some((id, key, VarType::String)), bindings, choices);
+            let index = (i + 1).to_string();
+            labelled(ui, x, li, &t!("build-props-option-n", number = index), Some((id, key, VarType::String)), bindings, choices);
             field(x, li, w)
         } else { Rect::from_min_size(pos2(x, ink + i as f32 * 40.0), vec2(w, FIELD)) };
         if !bound(ui, r, id, key, bindings) && text_clearable(ui, r, Id::new(("form-option", salt, id, i)), opt).1 { remove = Some(i); }
@@ -416,25 +424,26 @@ pub fn head_icons(ui: &mut Ui, id: Id, glyphs: &[(char, &str, &str)]) -> Option<
     for (i, (glyph, font, tip)) in glyphs.iter().enumerate() {
         let c = pos2(r.right() - 40.0 - 28.0 * (glyphs.len() - 1 - i) as f32, r.center().y);
         let f = FontId::new(15.0, egui::FontFamily::Name((*font).into()));
-        if crate::editor::property::common_props::icon_button(ui, c, *glyph, f, id.with(i), tip).clicked() { clicked = Some(i); }
+        if crate::editor::property::common_props::icon_button(ui, c, *glyph, f, id.with(i), &ff(tip)).clicked() { clicked = Some(i); }
     }
     clicked
 }
 
 pub fn title_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &str, on: &mut bool) -> bool {
-    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, name, fullapp_ui::control::semibold(13.0), TEXT);
+    let name = ff(name);
+    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, &name, fullapp_ui::control::semibold(13.0), paint(ui, Role::FormText));
     let s = Rect::from_min_size(pos2(x + w - 30.0, ink + 5.0 - 9.0), vec2(30.0, 18.0));
     let resp = ui.interact(s.expand(3.0), Id::new(("form-title-switch", salt)), Sense::click());
     tp::paint_switch(ui, s, *on, true);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, name));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, &name));
     if resp.clicked() { *on = !*on; return true; }
     false
 }
 
 pub fn unset_box(ui: &mut Ui, r: Rect, id: Id) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, Color32::from_rgb(0x22, 0x26, 0x2B)), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, "Unset", FontId::proportional(13.0), crate::editor::property::UNSET_RED);
+    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, paint(ui, Role::BuildPropsUnsetEdge)), StrokeKind::Inside);
+    ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, t!("build-props-unset"), FontId::proportional(13.0), paint(ui, Role::BuildPanelUnset));
     resp
 }
 
@@ -443,12 +452,12 @@ pub fn size_cell(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, name: &str, key
     labelled(ui, x, ink, name, Some((id, key, VarType::Double)), bindings, choices);
     let mut changed = false;
     let track = Rect::from_min_size(pos2(x + w - 48.0, ink - 6.0), vec2(48.0, 22.0));
-    ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
+    ui.painter().rect_filled(track, 6, paint(ui, Role::BuildPropsTrack));
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
         let r = Rect::from_min_size(track.min + vec2(2.0 + i as f32 * 23.0, 2.0), vec2(22.0, 18.0));
         let on = *percent == pct;
-        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x0F, 0x11, 0x13)); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(r, 5, paint(ui, Role::BuildPropsUnitChosen)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), if on { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
         if ui.interact(r, Id::new(("form-cell-unit", id, key, i)), Sense::click()).clicked() && *percent != pct { *percent = pct; changed = true; }
     }
     let r = field(x, ink, w);
@@ -458,12 +467,12 @@ pub fn size_cell(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, name: &str, key
     let fid = Id::new(("form-cell", id, key));
     if infinite {
         tp::frame(ui, r, Color32::TRANSPARENT, false);
-        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, "inf", FontId::proportional(13.0), TEXT);
+        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, t!("build-props-inf"), FontId::proportional(13.0), paint(ui, Role::FormText));
     } else if let Some(v) = number_in(ui, inner, r, fid, *value, false) { *value = v; changed = true; }
     if infinity {
         let inf = Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), vec2(22.0, 22.0));
         let resp = ui.interact(inf, Id::new(("form-cell-inf", id, key)), Sense::click());
-        ui.painter().text(inf.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite || resp.hovered() { TEXT } else { MUTED });
+        ui.painter().text(inf.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite || resp.hovered() { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });
         if resp.clicked() { *value = if infinite { None } else { Some(f32::INFINITY) }; changed = true; }
     }
     changed

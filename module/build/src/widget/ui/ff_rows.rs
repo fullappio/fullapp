@@ -3,21 +3,12 @@ use crate::core::model::{ColorRef, Kind, VarType};
 use crate::editor::property::widget_specs as ws;
 use crate::editor::property::widget_specs::{F, R};
 use crate::widget::ui::panel::PanelCtx;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use crate::editor::tone::ff;
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 pub use crate::widget::code::{corners, decimal};
 
-pub const TEXT: Color32 = fullapp_ui::control::TEXT;
-pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-pub const LIST_FILL: Color32 = Color32::from_rgb(0x11, 0x13, 0x15);
-pub const WELL: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
-pub const PANEL: Color32 = fullapp_ui::control::PANEL;
-pub const FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xEF);
-pub const OPEN_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x1C);
-pub const SWITCH_ON: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
-pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-pub const UNSET_RED: Color32 = crate::editor::property::UNSET_RED;
-pub const VARIABLE_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 pub const HALF: f32 = 132.0;
 pub const GAP: f32 = 12.0;
 pub const FIELD: f32 = 32.0;
@@ -65,7 +56,7 @@ pub fn label(ui: &Ui, x: f32, cap: f32, text: &str, color: Color32) -> Rect {
 }
 #[allow(clippy::too_many_arguments)]
 pub fn label_var(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'static str, VarType)>, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
-    let r = label(ui, x, cap, text, MUTED);
+    let r = label(ui, x, cap, text, color(ui, Role::FormTextMuted));
     if let Some((key, ty)) = bind {
         let button = Rect::from_center_size(pos2(r.right() + 13.0, cap + 5.5), vec2(20.0, 20.0));
         crate::core::bindings::variable_button_at(ui, button, text, node, key, ty, bindings, choices);
@@ -74,7 +65,7 @@ pub fn label_var(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'stat
 }
 #[allow(clippy::too_many_arguments)]
 pub fn switch_label(ui: &mut Ui, x: f32, cap: f32, text: &str, bind: Option<(&'static str, VarType)>, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
-    let r = label(ui, x, cap, text, MUTED);
+    let r = label(ui, x, cap, text, color(ui, Role::FormTextMuted));
     if let Some((key, ty)) = bind {
         let button = Rect::from_center_size(pos2(r.right() + 17.0, cap + 5.5), vec2(20.0, 20.0));
         crate::core::bindings::variable_button_at(ui, button, text, node, key, ty, bindings, choices);
@@ -89,8 +80,8 @@ pub fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, ty: VarType, bindings: &mu
     true
 }
 pub fn frame(ui: &Ui, r: Rect, fill: Color32, focused: bool) {
-    ui.painter().rect(r, 8, fill, Stroke::new(1.0, if focused { FOCUS } else { EDGE }), StrokeKind::Inside);
-    if focused { ui.painter().rect_stroke(r.shrink(1.0), 7, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x36, 0x7C)), StrokeKind::Inside); }
+    ui.painter().rect(r, 8, fill, Stroke::new(1.0, if focused { color(ui, Role::BuildPanelFocus) } else { color(ui, Role::BuildPanelEdge) }), StrokeKind::Inside);
+    if focused { ui.painter().rect_stroke(r.shrink(1.0), 7, Stroke::new(1.0, color(ui, Role::BuildPanelFocusInner)), StrokeKind::Inside); }
 }
 pub fn text_field(ui: &mut Ui, r: Rect, id: Id, text: &mut String, hint: &str, right: f32) -> egui::Response {
     let focused = ui.memory(|m| m.has_focus(id));
@@ -98,8 +89,8 @@ pub fn text_field(ui: &mut Ui, r: Rect, id: Id, text: &mut String, hint: &str, r
     let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 1.0), pos2(r.right() - 8.0 - right, r.bottom() - 1.0));
     let center = ui.data(|d| d.get_temp::<bool>(Id::new("ff_center_text"))).unwrap_or(false);
     let align = if center { egui::Align::Center } else { egui::Align::Min };
-    ui.put(inner, egui::TextEdit::singleline(text).id(id).frame(false).font(font(13.0)).text_color(TEXT).margin(egui::Margin::ZERO).horizontal_align(align)
-        .vertical_align(egui::Align::Center).hint_text(egui::RichText::new(hint).font(font(13.0)).color(MUTED)))
+    ui.put(inner, egui::TextEdit::singleline(text).id(id).frame(false).font(font(13.0)).text_color(color(ui, Role::FormText)).margin(egui::Margin::ZERO).horizontal_align(align)
+        .vertical_align(egui::Align::Center).hint_text(egui::RichText::new(hint).font(font(13.0)).color(color(ui, Role::FormTextMuted))))
 }
 pub fn number_field(ui: &mut Ui, r: Rect, id: Id, value: &str, right: f32) -> Option<String> {
     let key = id.with("draft");
@@ -121,25 +112,30 @@ pub fn switch_look(ui: &mut Ui, id: Id, right: f32, cy: f32, on: &mut bool, dim:
     let mut response = ui.interact(track.expand(2.0), id, Sense::click());
     if response.clicked() { *on = !*on; response.mark_changed(); }
     let p = ui.painter();
-    let fill = match (*on, dim) { (true, false) => SWITCH_ON, (true, true) => Color32::from_rgb(0x2B, 0x26, 0x78), _ => SWITCH_OFF };
+    let fill = match (*on, dim) { (true, false) => color(ui, Role::FormAccent), (true, true) => color(ui, Role::BuildPanelSwitchDim), _ => color(ui, Role::FormSwitchOff) };
     p.rect_filled(track, CornerRadius::same(9), fill);
     let x = if *on { track.right() - 9.0 } else { track.left() + 9.0 };
-    p.circle_filled(pos2(x, cy), 7.0, if dim { Color32::from_rgb(0x80, 0x82, 0x83) } else { Color32::WHITE });
+    p.circle_filled(pos2(x, cy), 7.0, if dim { color(ui, Role::BuildPanelKnobDim) } else { color(ui, Role::Knob) });
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, ""));
     response
 }
 pub fn checkbox(ui: &mut Ui, id: Id, x: f32, top: f32, on: bool, text: &str) -> Option<bool> {
     let square = Rect::from_min_size(pos2(x, top), vec2(16.0, 16.0));
-    let label = ui.painter().text(pos2(x + 22.0, square.center().y), Align2::LEFT_CENTER, text, font(13.0), TEXT);
+    let label = ui.painter().text(pos2(x + 22.0, square.center().y), Align2::LEFT_CENTER, text, font(13.0), color(ui, Role::FormText));
     let response = ui.interact(square.union(label).expand(2.0), id, Sense::click());
     let p = ui.painter();
     if on {
-        p.rect_filled(square, 3, SWITCH_ON);
-        p.text(square.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK, lucide(12.0), Color32::WHITE);
+        p.rect_filled(square, 3, color(ui, Role::FormAccent));
+        p.text(square.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK, lucide(12.0), color(ui, Role::AccentText));
     } else {
-        p.rect_stroke(square, 3, Stroke::new(1.0, if response.hovered() { MUTED } else { Color32::from_rgb(0x4A, 0x4F, 0x57) }), StrokeKind::Inside);
+        p.rect_stroke(square, 3, Stroke::new(1.0, if response.hovered() { color(ui, Role::FormTextMuted) } else { color(ui, Role::BuildPanelCheckboxEdge) }), StrokeKind::Inside);
     }
     response.clicked().then_some(!on)
+}
+pub fn dropdown_named(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) -> Option<usize> {
+    let names: Vec<String> = options.iter().map(|o| ff(o)).collect();
+    let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+    dropdown(ui, id, rect, &shown, selected)
 }
 pub fn dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) -> Option<usize> {
     dropdown_shown(ui, id, rect, options, selected, None)
@@ -152,20 +148,20 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
     let painter = ui.painter().clone();
     if !open {
         let response = ui.interact(rect, id, Sense::click());
-        painter.rect(rect, CornerRadius::same(8), LIST_FILL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-        painter.with_clip_rect(rect.shrink2(vec2(10.0, 0.0))).text(pos2(rect.left() + 10.0, rect.center().y - 1.0), Align2::LEFT_CENTER, current, font(13.0), TEXT);
-        painter.text(pos2(rect.right() - 15.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), lucide(14.0), MUTED);
+        painter.rect(rect, CornerRadius::same(8), color(ui, Role::BuildPanelListFill), Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
+        painter.with_clip_rect(rect.shrink2(vec2(10.0, 0.0))).text(pos2(rect.left() + 10.0, rect.center().y - 1.0), Align2::LEFT_CENTER, current, font(13.0), color(ui, Role::FormText));
+        painter.text(pos2(rect.right() - 15.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), lucide(14.0), color(ui, Role::FormTextMuted));
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, current));
         if response.clicked() {
             ui.data_mut(|d| { d.insert_temp(open_id, true); d.insert_temp(text_id, current.to_string()); d.insert_temp(id.with("focus"), true); });
         }
         return None;
     }
-    painter.rect(rect, CornerRadius::same(8), OPEN_FILL, Stroke::new(1.5, FOCUS), StrokeKind::Inside);
+    painter.rect(rect, CornerRadius::same(8), color(ui, Role::BuildPanelOpenFill), Stroke::new(1.5, color(ui, Role::BuildPanelFocus)), StrokeKind::Inside);
     let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or_else(|| current.to_string());
     let edit_rect = Rect::from_min_max(pos2(rect.left() + 10.0, rect.top() + 1.0), pos2(rect.right() - 30.0, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(edit_rect));
-    let edit = child.add_sized(edit_rect.size(), egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(font(13.0)).text_color(TEXT)
+    let edit = child.add_sized(edit_rect.size(), egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(font(13.0)).text_color(color(ui, Role::FormText))
         .vertical_align(egui::Align::Center).margin(vec2(0.0, 0.0)));
     if ui.data(|d| d.get_temp::<bool>(id.with("focus")).unwrap_or(false)) && !ui.input(|i| i.pointer.any_click() || i.pointer.any_released()) {
         edit.request_focus();
@@ -173,7 +169,7 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
     }
     let clear = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
     let clear_response = ui.interact(clear, id.with("clear"), Sense::click());
-    painter.text(clear.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
+    painter.text(clear.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), lucide(14.0), if clear_response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     if clear_response.clicked() { text.clear(); ui.memory_mut(|m| m.request_focus(id.with("edit"))); }
     let query = text.trim().to_lowercase();
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
@@ -185,8 +181,8 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
     let mut picked = None;
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
-        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(list, 8));
-        p.rect(list, CornerRadius::same(8), PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
+        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: color(ui, Role::Shadow) }.as_shape(list, 8));
+        p.rect(list, CornerRadius::same(8), color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::BuildPanelPopupEdge)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(list.size(), Sense::hover());
         let inner = inner.shrink2(vec2(4.0, 4.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
@@ -196,10 +192,10 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), fullapp_ui::control::MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, options[i], font(13.0), TEXT);
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), color(ui, Role::FormHover)); }
+                ui.painter().text(pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, options[i], font(13.0), color(ui, Role::FormText));
                 if i == selected && shown_is_value(options, selected, current) {
-                    ui.painter().text(pos2(row.right() - 15.0, row.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK.to_string(), lucide(14.0), TEXT);
+                    ui.painter().text(pos2(row.right() - 15.0, row.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK.to_string(), lucide(14.0), color(ui, Role::FormText));
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, i == selected, options[i]));
                 if response.clicked() { picked = Some(i); }
@@ -218,18 +214,18 @@ pub fn dropdown_shown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selecte
 }
 fn shown_is_value(options: &[&str], selected: usize, current: &str) -> bool { options.get(selected).is_some_and(|o| *o == current) }
 pub fn unset_box(ui: &Ui, r: Rect) {
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, VARIABLE_EDGE), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, "Unset", font(13.0), UNSET_RED);
+    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, color(ui, Role::BuildPanelVariableEdge)), StrokeKind::Inside);
+    ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, ff("Unset"), font(13.0), color(ui, Role::BuildPanelUnset));
 }
 pub fn units(ui: &mut Ui, id: Id, right: f32, cap: f32, percent: &mut bool) -> bool {
     let well = Rect::from_min_size(pos2(right - 50.0, cap - 6.0), vec2(50.0, 20.0));
-    ui.painter().rect_filled(well, 5, WELL);
+    ui.painter().rect_filled(well, 5, color(ui, Role::BuildPanelWell));
     let mut changed = false;
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
         let r = Rect::from_min_size(pos2(well.left() + 2.0 + 24.0 * i as f32, well.top() + 2.0), vec2(24.0, 16.0));
         let on = *percent == pct;
-        if on { ui.painter().rect_filled(r, 4, PANEL); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.0, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(r, 4, color(ui, Role::FormSurface)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.0, crate::render::bold_family()), if on { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
         if ui.interact(r, id.with(i), Sense::click()).clicked() && !on { *percent = pct; changed = true; }
     }
     changed
@@ -242,21 +238,21 @@ pub fn size_field(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>, infinity: bo
         let hit = Rect::from_center_size(c, vec2(20.0, 20.0));
         let response = ui.interact(hit, id.with("inf"), Sense::click()).on_hover_text(tip);
         let lit = value.is_some_and(|v| v.is_infinite()) || response.hovered();
-        ui.painter().text(c, Align2::CENTER_CENTER, '\u{e1e7}'.to_string(), fullapp_ui::control::lucide(13.0), if lit { TEXT } else { MUTED });
+        ui.painter().text(c, Align2::CENTER_CENTER, '\u{e1e7}'.to_string(), fullapp_ui::control::lucide(13.0), if lit { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
         if response.clicked() { out = Some(if value.is_some_and(|v| v.is_infinite()) { None } else { Some(f32::INFINITY) }); }
     }
     out
 }
 pub fn fit_bar(ui: &mut Ui, id: Id, x: f32, top: f32, selected: usize) -> Option<usize> {
     let well = Rect::from_min_size(pos2(x, top), vec2(214.0, 30.0));
-    ui.painter().rect_filled(well, 8, WELL);
+    ui.painter().rect_filled(well, 8, color(ui, Role::BuildPanelWell));
     let mut picked = None;
     for (i, (glyph, name)) in ws::FIT_ICONS.iter().enumerate() {
         let cell = Rect::from_min_size(pos2(x + 2.0 + 30.0 * i as f32, top), vec2(30.0, 30.0));
-        let response = ui.interact(cell, id.with(i), Sense::click()).on_hover_text(*name);
+        let response = ui.interact(cell, id.with(i), Sense::click()).on_hover_text(ff(name));
         let on = i == selected;
-        if on { ui.painter().rect_filled(cell.shrink2(vec2(0.0, 2.0)), 6, PANEL); }
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if on || response.hovered() { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(cell.shrink2(vec2(0.0, 2.0)), 6, color(ui, Role::FormSurface)); }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if on || response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
         if response.clicked() && !on { picked = Some(i); }
     }
     picked
@@ -271,9 +267,9 @@ pub fn slider_look(ui: &mut Ui, id: Id, x: f32, w: f32, cy: f32, value: f32, ran
     let (lo, hi) = (*range.start(), *range.end());
     let t = if hi > lo { ((value - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.0 };
     let knob = x + t * w;
-    ui.painter().rect_filled(track, 1, EDGE);
-    ui.painter().rect_filled(Rect::from_min_max(track.min, pos2(knob, track.max.y)), 1, if set { SWITCH_ON } else { Color32::from_rgb(0x44, 0x4B, 0x4F) });
-    ui.painter().circle_filled(pos2(knob, cy), 7.0, Color32::WHITE);
+    ui.painter().rect_filled(track, 1, color(ui, Role::BuildPanelEdge));
+    ui.painter().rect_filled(Rect::from_min_max(track.min, pos2(knob, track.max.y)), 1, if set { color(ui, Role::FormAccent) } else { color(ui, Role::BuildPanelSliderUnset) });
+    ui.painter().circle_filled(pos2(knob, cy), 7.0, color(ui, Role::Knob));
     if response.dragged() || response.clicked() {
         if let Some(p) = response.interact_pointer_pos() {
             let t = ((p.x - x) / w).clamp(0.0, 1.0);
@@ -284,15 +280,15 @@ pub fn slider_look(ui: &mut Ui, id: Id, x: f32, w: f32, cy: f32, value: f32, ran
 }
 pub fn head(ui: &mut Ui, f: &mut Form, node: u64, title: &str) -> bool {
     let rule = f.end + f.tail;
-    ui.painter().hline((f.x - 12.0)..=(f.x + f.w + 12.0), rule + 0.5, Stroke::new(1.0, crate::editor::property::SECTION_RULE));
+    ui.painter().hline((f.x - 12.0)..=(f.x + f.w + 12.0), rule + 0.5, Stroke::new(1.0, color(ui, Role::BuildPanelSectionRule)));
     let head = Rect::from_min_size(pos2(f.x, rule + 15.0), vec2(f.w, 24.0));
     let id = Id::new(("ff-head", node, title));
     let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
     let response = ui.interact(head, id.with("click"), Sense::click());
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
-    ui.painter().text(head.left_center(), Align2::LEFT_CENTER, title, FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), TEXT);
+    ui.painter().text(head.left_center(), Align2::LEFT_CENTER, title, FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), color(ui, Role::FormText));
     let chevron = if open { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT };
-    ui.painter().text(head.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
+    ui.painter().text(head.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     f.end = head.bottom() + 6.0 - 5.0;
     f.tail = 10.0;
     if !open { f.end = head.bottom() + 15.0 - f.tail; }
@@ -305,12 +301,12 @@ fn binding(kind: Kind, row: &R) -> Option<(&'static str, VarType)> {
         F::Switch(_) | F::Check(_) => VarType::Boolean, _ => VarType::Double };
     Some((row.key, ty))
 }
-pub fn hint(kind: Kind, key: &str) -> &'static str {
+pub fn hint(kind: Kind, key: &str) -> String {
     match (kind, key) {
-        (Kind::StaticMap, "key") => "Get it from mapbox.com",
-        (Kind::StaticMap, "marker_url") => "Marker will not be resized from URL",
-        (Kind::WebView, "html") => "Your HTML string",
-        _ => "",
+        (Kind::StaticMap, "key") => t!("build-panel-ff-rows-get-it-from-mapbox"),
+        (Kind::StaticMap, "marker_url") => t!("build-panel-ff-rows-marker-not-resized"),
+        (Kind::WebView, "html") => t!("build-panel-ff-rows-your-html-string"),
+        _ => String::new(),
     }
 }
 fn choice_alias(kind: Kind, key: &str, value: &str) -> String {
@@ -339,7 +335,7 @@ pub fn draw(ui: &mut Ui, ctx: &mut PanelCtx) {
     while i < rows.len() {
         let row = &rows[i];
         if matches!(row.f, F::Head) {
-            open = head(ui, &mut f, ctx.id, row.label);
+            open = head(ui, &mut f, ctx.id, &ff(row.label));
             i += 1;
             continue;
         }
@@ -360,7 +356,7 @@ pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
             let cap = f.line();
             for (c, r) in run.iter().enumerate() {
                 let x = f.x + [0.0, 95.0, 175.0].get(c).copied().unwrap_or(175.0 + 80.0 * (c as f32 - 2.0));
-                label_var(ui, x, cap, r.label, binding(k, r), ctx.id, ctx.bindings, ctx.choices);
+                label_var(ui, x, cap, &ff(r.label), binding(k, r), ctx.id, ctx.bindings, ctx.choices);
                 let cell = Rect::from_min_size(pos2(x, cap + 19.0), vec2(60.0, FIELD));
                 ui.data_mut(|d| d.insert_temp(Id::new("ff_center_text"), true));
                 value_control(ui, ctx, r, cell);
@@ -382,7 +378,7 @@ pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
                     size_cell(ui, ctx, f, x, cap, r);
                     continue;
                 }
-                if !r.label.trim().is_empty() { label_var(ui, x, cap, r.label, binding(k, r), ctx.id, ctx.bindings, ctx.choices); }
+                if !r.label.trim().is_empty() { label_var(ui, x, cap, &ff(r.label), binding(k, r), ctx.id, ctx.bindings, ctx.choices); }
                 value_control(ui, ctx, r, cell);
             }
             i += run.len();
@@ -394,7 +390,7 @@ pub fn rows_in(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, rows: &[R]) {
 }
 fn size_cell(ui: &mut Ui, ctx: &mut PanelCtx, f: &Form, x: f32, cap: f32, r: &R) {
     let k = ctx.kind;
-    label_var(ui, x, cap, r.label, binding(k, r), ctx.id, ctx.bindings, ctx.choices);
+    label_var(ui, x, cap, &ff(r.label), binding(k, r), ctx.id, ctx.bindings, ctx.choices);
     let unit_key = format!("{}_unit", r.key);
     let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
     if units(ui, Id::new(("ff-units", ctx.id, r.key)), x + HALF, cap, &mut percent) {
@@ -404,9 +400,9 @@ fn size_cell(ui: &mut Ui, ctx: &mut PanelCtx, f: &Form, x: f32, cap: f32, r: &R)
     if bound_chip(ui, cell, r.key, VarType::Double, ctx.bindings) { return; }
     let raw = ws::raw(ctx.props, k, r.key);
     let value = if raw.trim() == "inf" { Some(f32::INFINITY) } else { raw.trim().parse::<f32>().ok() };
-    let tip = if r.label == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
+    let tip = if r.label == "Width" { t!("build-panel-ff-rows-infinity-width") } else { t!("build-panel-ff-rows-infinity-height") };
     let infinity = !matches!(k, Kind::LottieAnimation | Kind::WebView);
-    if let Some(v) = size_field(ui, cell, Id::new(("ff-size", ctx.id, r.key)), value, infinity, tip) {
+    if let Some(v) = size_field(ui, cell, Id::new(("ff-size", ctx.id, r.key)), value, infinity, &tip) {
         ctx.props.spec.insert(r.key.into(), match v { Some(v) if v.is_infinite() => "inf".into(), Some(v) => v.to_string(), None => String::new() });
     }
     let _ = f;
@@ -417,7 +413,7 @@ pub fn stored_size(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, labels: bool) 
     for (c, (label_text, key)) in [("Width", "width"), ("Height", "height")].into_iter().enumerate() {
         let x = if c == 0 { f.x } else { f.right_x() };
         let bind = if labels { crate::core::bindings::field(ctx.kind, label_text).map(|(k, t)| (k, t)) } else { None };
-        label_var(ui, x, cap, label_text, bind, ctx.id, ctx.bindings, ctx.choices);
+        label_var(ui, x, cap, &ff(label_text), bind, ctx.id, ctx.bindings, ctx.choices);
         let unit_key = format!("{key}_unit");
         let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
         if units(ui, Id::new(("ff-units", ctx.id, key)), x + HALF, cap, &mut percent) {
@@ -428,9 +424,9 @@ pub fn stored_size(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, labels: bool) 
         let p = &mut *ctx.props;
         let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
         let value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
-        let tip = if c == 0 { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
+        let tip = if c == 0 { t!("build-panel-ff-rows-infinity-width") } else { t!("build-panel-ff-rows-infinity-height") };
         let infinity = ctx.kind != crate::core::model::Kind::WebView;
-        if let Some(new) = size_field(ui, cell, Id::new(("ff-stored-size", ctx.id, key)), value, infinity, tip) {
+        if let Some(new) = size_field(ui, cell, Id::new(("ff-stored-size", ctx.id, key)), value, infinity, &tip) {
             let (m, val) = match new { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
             if c == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
         }
@@ -446,7 +442,7 @@ fn value_control(ui: &mut Ui, ctx: &mut PanelCtx, r: &R, cell: Rect) {
         F::Choice(options, _) => {
             let current = choice_alias(k, r.key, &ws::text(ctx.props, k, r.key));
             let at = options.iter().position(|o| *o == current).unwrap_or(0);
-            if let Some(i) = dropdown(ui, id, cell, options, at) { ctx.props.spec.insert(r.key.into(), options[i].to_string()); }
+            if let Some(i) = dropdown_named(ui, id, cell, options, at) { ctx.props.spec.insert(r.key.into(), options[i].to_string()); }
         }
         F::Color(_) => {
             let mut c = ws::color(ctx.props, k, r.key);
@@ -457,7 +453,7 @@ fn value_control(ui: &mut Ui, ctx: &mut PanelCtx, r: &R, cell: Rect) {
         }
         F::Text(_) => {
             let mut s = ws::text(ctx.props, k, r.key);
-            if text_field(ui, cell, id, &mut s, hint(k, r.key), 0.0).changed() { ctx.props.spec.insert(r.key.into(), s); }
+            if text_field(ui, cell, id, &mut s, &hint(k, r.key), 0.0).changed() { ctx.props.spec.insert(r.key.into(), s); }
         }
         F::Num(_) | F::Int(_) | F::Dec(_) | F::Opt => {
             let raw = ws::raw(ctx.props, k, r.key);
@@ -477,10 +473,11 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
         F::Head => {}
         F::Switch(_) => {
             let cap = f.switch();
-            let l = label(ui, f.x, cap, row.label, MUTED);
+            let name = ff(row.label);
+            let l = label(ui, f.x, cap, &name, color(ui, Role::FormTextMuted));
             if let Some((key, ty)) = binding(k, row) {
                 let button = Rect::from_center_size(pos2(l.right() + 17.0, cap + 5.5), vec2(20.0, 20.0));
-                crate::core::bindings::variable_button_at(ui, button, row.label, ctx.id, key, ty, ctx.bindings, ctx.choices);
+                crate::core::bindings::variable_button_at(ui, button, &name, ctx.id, key, ty, ctx.bindings, ctx.choices);
             }
             if ctx.bindings.contains_key(row.key) {
                 let chip = Rect::from_min_size(pos2(f.x + f.w - HALF, cap - 11.0), vec2(HALF, FIELD));
@@ -490,32 +487,33 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
             let mut v = ws::on(ctx.props, k, row.key);
             if (k, row.key) == (Kind::PdfViewer, "custom_proxy") && !ws::on(ctx.props, k, "proxy") {
                 let track = Rect::from_min_max(pos2(f.x + f.w - 30.0, cap + 4.5 - 9.0), pos2(f.x + f.w, cap + 4.5 + 9.0));
-                ui.painter().rect_filled(track, 9, Color32::from_rgb(0x23, 0x27, 0x2E));
-                ui.painter().circle_filled(pos2(if v { track.right() - 9.0 } else { track.left() + 9.0 }, track.center().y), 7.0, Color32::from_rgb(0x5E, 0x63, 0x6A));
+                ui.painter().rect_filled(track, 9, color(ui, Role::BuildPanelWell));
+                ui.painter().circle_filled(pos2(if v { track.right() - 9.0 } else { track.left() + 9.0 }, track.center().y), 7.0, color(ui, Role::BuildPanelKnobOff));
                 return;
             }
             if switch(ui, id, f.x + f.w, cap + 4.5, &mut v).changed() { ctx.props.spec.insert(row.key.into(), v.to_string()); }
         }
         F::Check(_) => {
             let cap = f.custom(12.0, 26.0 + 25.0, 9.0);
-            label_var(ui, f.x, cap, row.label, binding(k, row), ctx.id, ctx.bindings, ctx.choices);
+            let name = ff(row.label);
+            label_var(ui, f.x, cap, &name, binding(k, row), ctx.id, ctx.bindings, ctx.choices);
             let on = ws::on(ctx.props, k, row.key);
-            if let Some(v) = checkbox(ui, id, f.x, cap + 26.0, on, row.label) { ctx.props.spec.insert(row.key.into(), v.to_string()); }
+            if let Some(v) = checkbox(ui, id, f.x, cap + 26.0, on, &name) { ctx.props.spec.insert(row.key.into(), v.to_string()); }
         }
         F::Fit(_) => {
             let cap = f.custom(12.0, 24.0 + 30.0, 11.0);
-            label(ui, f.x, cap, row.label, MUTED);
+            label(ui, f.x, cap, &ff(row.label), color(ui, Role::FormTextMuted));
             let current = ws::text(ctx.props, k, row.key);
             let at = ws::FIT_ICONS.iter().position(|(_, l)| *l == current).unwrap_or(2);
             if let Some(i) = fit_bar(ui, id, f.x, cap + 24.0, at) { ctx.props.spec.insert(row.key.into(), ws::FIT_ICONS[i].1.to_string()); }
         }
         F::Path(_) => {
             let text = ws::text(ctx.props, k, row.key);
-            let galley = fullapp_ui::control::flutter_wrapped(ui, &text, font(13.0), TEXT, f.w - 20.0);
+            let galley = fullapp_ui::control::flutter_wrapped(ui, &text, font(13.0), color(ui, Role::FormText), f.w - 20.0);
             let lines = galley.rows.len().max(1) as f32;
             let h = (8.0 + 16.0 * lines).max(FIELD);
             let cap = f.line_of(19.0, h);
-            label_var(ui, f.x, cap, row.label, binding(k, row), ctx.id, ctx.bindings, ctx.choices);
+            label_var(ui, f.x, cap, &ff(row.label), binding(k, row), ctx.id, ctx.bindings, ctx.choices);
             let field = Rect::from_min_size(pos2(f.x, cap + 19.0), vec2(f.w, h));
             if let Some((key, ty)) = binding(k, row) { if bound_chip(ui, Rect::from_min_size(field.min, vec2(f.w, FIELD)), key, ty, ctx.bindings) { return; } }
             let focused = ui.memory(|m| m.has_focus(id));
@@ -524,13 +522,13 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
             let pad = (h - 16.0 * lines) / 2.0;
             let inner = Rect::from_min_max(pos2(field.left() + 10.0, field.top() + pad), pos2(field.right() - 10.0, field.bottom() - pad));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-            let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| fullapp_ui::control::flutter_wrapped(ui, buf.as_str(), font(13.0), TEXT, wrap);
+            let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| fullapp_ui::control::flutter_wrapped(ui, buf.as_str(), font(13.0), color(ui, Role::FormText), wrap);
             let response = child.add_sized(inner.size(), egui::TextEdit::multiline(&mut s).id(id).frame(false).margin(egui::Margin::ZERO).desired_rows(1).layouter(&mut layouter));
             if response.changed() { ctx.props.spec.insert(row.key.into(), s.replace(['\n', '\r'], "")); }
         }
         F::Long(_) if k == Kind::GoogleMap => {
             let cap = f.line();
-            label_var(ui, f.x, cap, row.label, None, ctx.id, ctx.bindings, ctx.choices);
+            label_var(ui, f.x, cap, &ff(row.label), None, ctx.id, ctx.bindings, ctx.choices);
             let cell = f.full(cap + 19.0);
             if bound_chip(ui, cell, row.key, VarType::String, ctx.bindings) { return; }
             unset_box(ui, cell);
@@ -539,12 +537,12 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
         }
         F::Note => {
             let cap = f.custom(4.0, 12.0, 10.0);
-            ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, row.label, font(12.0), MUTED);
+            ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, ff(row.label), font(12.0), color(ui, Role::FormTextMuted));
         }
         F::Size => stored_size(ui, ctx, f, true),
         F::RiveArtboard(_) => {
             let cap = f.line();
-            label(ui, f.x, cap, row.label, MUTED);
+            label(ui, f.x, cap, &ff(row.label), color(ui, Role::FormTextMuted));
             let current = ws::text(ctx.props, k, row.key);
             let state = crate::render::rive::file::contents(ui.ctx(), &ws::text(ctx.props, k, "path"));
             let names: Vec<String> = match &state { crate::render::rive::file::State::Ready(boards) => boards.iter().map(|b| b.name.clone()).collect(), _ => vec![current.clone()] };
@@ -555,7 +553,7 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
         F::RiveAnimations(_) => rive_animations(ui, ctx, f, row),
         _ => {
             let cap = f.line();
-            if !row.label.trim().is_empty() { label_var(ui, f.x, cap, row.label, binding(k, row), ctx.id, ctx.bindings, ctx.choices); }
+            if !row.label.trim().is_empty() { label_var(ui, f.x, cap, &ff(row.label), binding(k, row), ctx.id, ctx.bindings, ctx.choices); }
             let half = ws::plain_half(k, row.key);
             let cell = if half { f.left(cap + 19.0) } else { f.full(cap + 19.0) };
             value_control(ui, ctx, row, cell);
@@ -569,10 +567,10 @@ pub fn sub_title(ui: &mut Ui, f: &mut Form, node: u64, title: &str, gap: f32, fo
     let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
     let response = ui.interact(row, id.with("click"), if fold { Sense::click() } else { Sense::hover() });
     if fold && response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
-    ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, title, FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), TEXT);
+    ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, title, FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), color(ui, Role::FormText));
     if fold {
         let chevron = if open { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT };
-        ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
+        ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     }
     f.end = cap + 10.0;
     f.tail = 10.0;
@@ -580,7 +578,7 @@ pub fn sub_title(ui: &mut Ui, f: &mut Form, node: u64, title: &str, gap: f32, fo
 }
 fn rive_animations(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
     let k = ctx.kind;
-    let (open, title) = sub_title(ui, f, ctx.id, row.label, 18.0, true);
+    let (open, title) = sub_title(ui, f, ctx.id, &ff(row.label), 18.0, true);
     if !open { return; }
     let state = crate::render::rive::file::contents(ui.ctx(), &ws::text(ctx.props, k, "path"));
     let mut chosen: Vec<String> = ws::text(ctx.props, k, row.key).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
@@ -605,8 +603,8 @@ fn rive_animations(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
     if changed { ctx.props.spec.insert(row.key.into(), chosen.join(",")); }
     let button = Rect::from_min_size(pos2(f.x, last + 29.0), vec2(f.w, 36.0));
     let response = ui.interact(button, Id::new(("ff-rive-preview", ctx.id)), Sense::click());
-    ui.painter().rect_filled(button, 8, if response.hovered() { Color32::from_rgb(0x55, 0x4A, 0xF0) } else { Color32::from_rgb(0x41, 0x36, 0xE5) });
-    ui.painter().text(button.center(), Align2::CENTER_CENTER, "Preview Animations", FontId::new(13.0, crate::render::bold_family()), Color32::WHITE);
+    ui.painter().rect_filled(button, 8, if response.hovered() { color(ui, Role::BuildPanelButtonHover) } else { color(ui, Role::BuildPanelButton) });
+    ui.painter().text(button.center(), Align2::CENTER_CENTER, ff("Preview Animations"), FontId::new(13.0, crate::render::bold_family()), color(ui, Role::AccentText));
     if response.clicked() {
         let on = ws::on(ctx.props, k, "preview");
         ctx.props.spec.insert("preview".into(), (!on).to_string());
@@ -621,27 +619,28 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
     let lock_id = Id::new(("ff-radius-locked", node, key));
     let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(locked_default);
     let cap = if locked { f.custom(14.0, 53.0, 10.0) } else { f.custom(14.0, 94.0, 10.0) };
-    label(ui, f.x, cap, "Border Radius", MUTED);
+    let radius_name = ff("Border Radius");
+    label(ui, f.x, cap, &radius_name, color(ui, Role::FormTextMuted));
     let narrow = if ctx.kind == crate::core::model::Kind::Button { 12.0 } else { 0.0 };
     let right = f.x + f.w - narrow;
-    let icons: Vec<(char, &str)> = if copy { vec![(icon::COPY, "Copy"), ('\u{e0f3}', "Set from radius design token"), ('\u{e148}', "Reset Border Radius")] }
-        else { vec![('\u{e0f3}', "Set from radius design token"), ('\u{e148}', "Reset Border Radius")] };
+    let icons: Vec<(char, String)> = if copy { vec![(icon::COPY, t!("copy")), ('\u{e0f3}', t!("build-panel-ff-rows-radius-token")), ('\u{e148}', t!("build-panel-ff-rows-reset-border-radius"))] }
+        else { vec![('\u{e0f3}', t!("build-panel-ff-rows-radius-token")), ('\u{e148}', t!("build-panel-ff-rows-reset-border-radius"))] };
     let n = icons.len();
     let mut reset = false;
     for (i, (glyph, tip)) in icons.iter().enumerate() {
         let c = pos2(right - 15.0 - 30.0 * (n - 1 - i) as f32, cap + 5.5);
-        let response = ui.interact(Rect::from_center_size(c, vec2(22.0, 22.0)), Id::new(("ff-radius-icon", node, key, i)), Sense::click()).on_hover_text(*tip);
-        ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), fullapp_ui::control::lucide(14.0), if response.hovered() { TEXT } else { MUTED });
-        if *tip == "Reset Border Radius" && response.clicked() { reset = true; }
+        let response = ui.interact(Rect::from_center_size(c, vec2(22.0, 22.0)), Id::new(("ff-radius-icon", node, key, i)), Sense::click()).on_hover_text(tip.as_str());
+        ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), fullapp_ui::control::lucide(14.0), if response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+        if i + 1 == n && response.clicked() { reset = true; }
     }
     let well = if copy { Rect::from_min_size(pos2(f.x + 111.0 - narrow, cap - 6.0), vec2(78.0, 23.0)) } else { Rect::from_min_size(pos2(f.x + 132.0, cap - 6.0), vec2(80.0, 23.0)) };
-    ui.painter().rect_filled(well, 7, Color32::from_rgb(0x1B, 0x1E, 0x22));
-    for (i, (glyph, value, tip)) in [(icon::LOCK_OPEN, false, "Each corner"), (icon::LOCK, true, "All corners")].into_iter().enumerate() {
+    ui.painter().rect_filled(well, 7, color(ui, Role::BuildPanelFineWell));
+    for (i, (glyph, value, tip)) in [(icon::LOCK_OPEN, false, t!("build-panel-ff-rows-each-corner")), (icon::LOCK, true, t!("build-panel-ff-rows-all-corners"))].into_iter().enumerate() {
         let cell = Rect::from_min_size(pos2(well.left() + 1.0 + (well.width() - 2.0) / 2.0 * i as f32, well.top() + 1.0), vec2((well.width() - 2.0) / 2.0, well.height() - 2.0));
         let on = locked == value;
-        let response = ui.interact(cell, Id::new(("ff-radius-lock", node, key, i)), Sense::click()).on_hover_text(tip);
-        if on { ui.painter().rect_filled(cell, 6, PANEL); }
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), fullapp_ui::control::lucide(14.0), if on || response.hovered() { TEXT } else { MUTED });
+        let response = ui.interact(cell, Id::new(("ff-radius-lock", node, key, i)), Sense::click()).on_hover_text(tip.as_str());
+        if on { ui.painter().rect_filled(cell, 6, color(ui, Role::FormSurface)); }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph.to_string(), fullapp_ui::control::lucide(14.0), if on || response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
         if response.clicked() { locked = value; }
     }
     ui.data_mut(|d| d.insert_temp(lock_id, locked));
@@ -662,11 +661,11 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
                 ctx.props.spec.remove("radii");
             }
             let button = Rect::from_center_size(pos2(cell.right() - 17.0, cell.center().y), vec2(20.0, 20.0));
-            crate::core::bindings::variable_button_at(ui, button, "Border Radius", node, key, VarType::Double, ctx.bindings, ctx.choices);
+            crate::core::bindings::variable_button_at(ui, button, &radius_name, node, key, VarType::Double, ctx.bindings, ctx.choices);
         }
     } else {
         let mark = Rect::from_min_size(pos2(f.x + 113.0, cap + 33.0), vec2(49.0, 49.0));
-        let s = Stroke::new(2.0, Color32::from_rgb(0x8A, 0x90, 0x98));
+        let s = Stroke::new(2.0, color(ui, Role::BuildPanelCornerMark));
         for (corner, dx, dy) in [(mark.left_top(), 1.0, 1.0), (mark.right_top(), -1.0, 1.0), (mark.left_bottom(), 1.0, -1.0), (mark.right_bottom(), -1.0, -1.0)] {
             ui.painter().line_segment([corner, corner + vec2(19.0 * dx, 0.0)], s);
             ui.painter().line_segment([corner, corner + vec2(0.0, 19.0 * dy)], s);
@@ -682,7 +681,7 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
                 changed = true;
             }
             let button = Rect::from_center_size(pos2(cell.right() - 20.0, cell.center().y), vec2(20.0, 20.0));
-            crate::core::bindings::variable_button_at(ui, button, "Border Radius", node, bkey, VarType::Double, ctx.bindings, ctx.choices);
+            crate::core::bindings::variable_button_at(ui, button, &radius_name, node, bkey, VarType::Double, ctx.bindings, ctx.choices);
         }
         if changed {
             if values.iter().all(|v| *v == values[0]) {
@@ -724,13 +723,13 @@ pub fn slider_row(ui: &mut Ui, f: &mut Form, node: u64, salt: &str, label_text: 
 }
 pub fn bold_switch(ui: &mut Ui, f: &mut Form, id: Id, title: &str, on: bool, chevron: bool) -> Option<bool> {
     let cap = f.switch();
-    ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, title, FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), TEXT);
+    ui.painter().text(pos2(f.x, cap - INK), Align2::LEFT_TOP, title, FontId::new(crate::editor::property::SECTION_TITLE, crate::render::bold_family()), color(ui, Role::FormText));
     let right = if chevron { f.x + f.w - 22.0 } else { f.x + f.w };
     let mut v = on;
     let changed = switch(ui, id, right, cap + 4.5, &mut v).changed();
     if chevron {
         let chevron = if v { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT };
-        ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        ui.painter().text(pos2(f.x + f.w - 8.0, cap + 5.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), color(ui, Role::FormTextMuted));
     }
     changed.then_some(v)
 }

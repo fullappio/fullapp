@@ -1,10 +1,12 @@
 pub(crate) use crate::widget::chart::*;
-use crate::studio::MUTED;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::dart::Call;
 use crate::core::model::{Kind, Node, VarType, WidgetProps};
 use crate::editor::property::widget_specs::{F, R};
 use egui::{FontId, RichText, Sense, Ui};
 use super::panel::{Editor, PanelCtx, Row};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Chart, panel: &PANEL, sections: &[
         super::panel::Section::Titled("Chart Properties", "width height legend", &[Row::Editor(Editor::Custom(|ui, ctx| chart_section(ui, ctx, "Chart Properties")))]),
@@ -18,21 +20,22 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(series_panel))];
 pub(crate) fn data_source(ui: &mut Ui, p: &mut WidgetProps, bindings: &mut crate::core::bindings::Bindings, choices: &[crate::core::bindings::Choice], row: &R, salt: (&str, u64, &str)) {
     use crate::editor::property::widget_specs as ws;
     let (k, key) = (Kind::Chart, row.key);
-    ui.label(RichText::new(row.label).color(MUTED).size(12.5));
+    let tint = color(ui, Role::TextMuted);
+    ui.label(RichText::new(ff(row.label)).color(tint).size(12.5));
     let current = ws::text(p, k, key);
     let bound = bindings.get(key).map(|b| b.name.clone());
     let typed = bound.is_none() && !current.trim().is_empty();
-    let shown = bound.clone().unwrap_or_else(|| if typed { "Values".into() } else { "Unset".into() });
+    let shown = bound.clone().unwrap_or_else(|| if typed { ff("Values") } else { ff("Unset") });
     let lists: Vec<&crate::core::bindings::Choice> = choices.iter().filter(|c| c.is_list && matches!(c.ty, VarType::Double | VarType::Integer)).collect();
     crate::editor::property::dropdown(ui, &shown, |ui| {
-        if ui.selectable_label(!typed && bound.is_none(), "Unset").clicked() { p.spec.remove(key); bindings.remove(key); ui.close(); }
+        if ui.selectable_label(!typed && bound.is_none(), ff("Unset")).clicked() { p.spec.remove(key); bindings.remove(key); ui.close(); }
         for c in &lists {
-            if ui.selectable_label(bound.as_deref() == Some(c.binding.name.as_str()), &c.label).on_hover_text(c.binding.source.label()).clicked() {
+            if ui.selectable_label(bound.as_deref() == Some(c.binding.name.as_str()), &c.label).on_hover_text(ff(c.binding.source.label())).clicked() {
                 bindings.insert(key.into(), c.binding.clone());
                 ui.close();
             }
         }
-        if ui.selectable_label(typed, "Values").on_hover_text("Type the values, comma separated").clicked() {
+        if ui.selectable_label(typed, ff("Values")).on_hover_text(t!("build-panel-chart-type-values")).clicked() {
             bindings.remove(key);
             if !typed { p.spec.insert(key.into(), if p.options().is_empty() { "3, 7, 4, 9, 6".into() } else { p.options().join(", ") }); }
             ui.close();
@@ -60,19 +63,21 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     fine::body(ui, |ui, lay| {
         lay.y += 2.0;
         fine::spec_rows(ui, lay, ctx, &rows[..data_at]);
-        if !fine::sub_head(ui, lay, Id::new(("chart-data", id)), "Chart Data", fine::TEXT, true) { return; }
+        let ink = color(ui, Role::FormText);
+        if !fine::sub_head(ui, lay, Id::new(("chart-data", id)), &ff("Chart Data"), ink, true) { return; }
         lay.y -= 3.0;
         let kind_name = ws::text(ctx.props, Kind::Chart, "type");
         for i in 0..count {
             let top = lay.y;
             let mut inner = Lay { x: lay.x + 13.0, w: lay.w - 26.0, y: top + 7.0, ..Lay::new(ui) };
             inner.first = false;
-            let open = fine::sub_head(ui, &mut inner, Id::new(("chart-series", id, i)), &format!("[{kind_name}] Chart Data {}", i + 1), fine::ORANGE, true);
+            let warm = color(ui, Role::BuildPanelWarm);
+            let open = fine::sub_head(ui, &mut inner, Id::new(("chart-series", id, i)), &t!("build-panel-chart-series-title", kind = ff(&kind_name), number = (i + 1).to_string()), warm, true);
             inner.y -= 1.0;
             let menu = Rect::from_center_size(pos2(lay.x + lay.w - 42.0, top + 19.0), vec2(20.0, 20.0));
-            ui.painter().text(menu.center(), egui::Align2::CENTER_CENTER, '\u{e0b7}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fine::MUTED);
+            ui.painter().text(menu.center(), egui::Align2::CENTER_CENTER, '\u{e0b7}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), color(ui, Role::FormTextMuted));
             let resp = ui.interact(menu, Id::new(("chart-series-menu", id, i)), Sense::click());
-            egui::Popup::menu(&resp).show(|ui| { if ui.add_enabled(count > 1, egui::Button::new("Delete")).clicked() { remove = Some(i); ui.close(); } });
+            egui::Popup::menu(&resp).show(|ui| { if ui.add_enabled(count > 1, egui::Button::new(t!("delete"))).clicked() { remove = Some(i); ui.close(); } });
             if open {
                 let rows: Vec<R> = series_rows.iter().map(|row| {
                     let mut r = **row;
@@ -85,7 +90,7 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
                     r
                 }).collect();
                 let source = &rows[0];
-                crate::editor::property::text_panel::label(ui, inner.x, inner.y, source.label);
+                crate::editor::property::text_panel::label(ui, inner.x, inner.y, &ff(source.label));
                 let field = Rect::from_min_size(pos2(inner.x, inner.y + fine::UNDER), vec2(inner.w, fine::FIELD));
                 data_source_box(ui, field, ctx, source.key, i);
                 inner.next(fine::ROW);
@@ -93,7 +98,8 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
                 while j < rows.len() {
                     if matches!(rows[j].f, F::Head) {
                         inner.y -= 4.0;
-                        let open = fine::sub_head(ui, &mut inner, Id::new(("chart-series-sub", id, i, rows[j].label)), rows[j].label, fine::ORANGE, true);
+                        let warm = color(ui, Role::BuildPanelWarm);
+                        let open = fine::sub_head(ui, &mut inner, Id::new(("chart-series-sub", id, i, rows[j].label)), &ff(rows[j].label), warm, true);
                         let end = rows[j + 1..].iter().position(|r| matches!(r.f, F::Head)).map_or(rows.len(), |e| j + 1 + e);
                         if open { fine::spec_rows(ui, &mut inner, ctx, &rows[j + 1..end]); }
                         j = end;
@@ -104,10 +110,10 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
                 }
             }
             let bottom = inner.end() + 13.0;
-            ui.painter().rect_stroke(Rect::from_min_max(pos2(lay.x, top), pos2(lay.x + lay.w, bottom)), 8, egui::Stroke::new(1.0, fine::EDGE), egui::StrokeKind::Inside);
+            ui.painter().rect_stroke(Rect::from_min_max(pos2(lay.x, top), pos2(lay.x + lay.w, bottom)), 8, egui::Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), egui::StrokeKind::Inside);
             lay.y = bottom + 9.0;
         }
-        let add = ui.painter().text(pos2(lay.x + 8.0, lay.y + 5.0), egui::Align2::LEFT_TOP, "Add Data", fullapp_ui::control::semibold(13.5), fine::ORANGE);
+        let add = ui.painter().text(pos2(lay.x + 8.0, lay.y + 5.0), egui::Align2::LEFT_TOP, ff("Add Data"), fullapp_ui::control::semibold(13.5), color(ui, Role::BuildPanelWarm));
         if ui.interact(add.expand(3.0), Id::new(("chart-add-data", id)), Sense::click()).clicked() { ctx.props.spec.insert("series".into(), (count + 1).to_string()); }
         lay.next(6.0);
     });
@@ -118,11 +124,11 @@ fn data_source_box(ui: &mut Ui, field: egui::Rect, ctx: &mut PanelCtx, key: &'st
     let current = ws::text(ctx.props, Kind::Chart, key);
     let bound = ctx.bindings.get(key).map(|b| b.name.clone());
     let typed = bound.is_none() && !current.trim().is_empty();
-    let shown = bound.clone().unwrap_or_else(|| if typed { "Values".into() } else { "Unset".into() });
+    let shown = bound.clone().unwrap_or_else(|| if typed { ff("Values") } else { ff("Unset") });
     let lists: Vec<crate::core::bindings::Choice> = ctx.choices.iter().filter(|c| c.is_list && matches!(c.ty, VarType::Double | VarType::Integer)).cloned().collect();
-    let mut options: Vec<String> = vec!["Unset".into()];
+    let mut options: Vec<String> = vec![ff("Unset")];
     options.extend(lists.iter().map(|c| c.label.clone()));
-    options.push("Values".into());
+    options.push(ff("Values"));
     let labels: Vec<&str> = options.iter().map(String::as_str).collect();
     if let Some(picked) = super::fine::select(ui, field, egui::Id::new(("chart-source", ctx.id, i)), &shown, &labels) {
         if picked == 0 { ctx.props.spec.remove(key); ctx.bindings.remove(key); }
@@ -148,7 +154,7 @@ fn chart_section(ui: &mut Ui, ctx: &mut PanelCtx, head: &str) {
         lay.y += 12.0;
         super::fine::spec_rows(ui, lay, ctx, &rows[..find("legend_x")]);
         let y0 = lay.y;
-        crate::editor::property::text_panel::label(ui, lay.x, y0, "Legend Alignment");
+        crate::editor::property::text_panel::label(ui, lay.x, y0, &ff("Legend Alignment"));
         let (lx, ly) = (ws::num(ctx.props, Kind::Chart, "legend_x"), ws::num(ctx.props, Kind::Chart, "legend_y"));
         for (i, (name, key, v)) in [("X", "legend_x", lx), ("Y", "legend_y", ly)].into_iter().enumerate() {
             let top = y0 + 23.0 + 63.0 * i as f32;
@@ -159,18 +165,18 @@ fn chart_section(ui: &mut Ui, ctx: &mut PanelCtx, head: &str) {
             }
         }
         let reset = Rect::from_center_size(pos2(lay.x + lay.w - 11.0, y0 + 33.0), vec2(20.0, 20.0));
-        ui.painter().text(reset.center(), egui::Align2::CENTER_CENTER, '\u{e149}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        ui.painter().text(reset.center(), egui::Align2::CENTER_CENTER, '\u{e149}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), color(ui, Role::TextMuted));
         if ui.interact(reset, Id::new(("chart-legend-reset", ctx.id)), Sense::click()).clicked() { ctx.props.spec.remove("legend_x"); ctx.props.spec.remove("legend_y"); }
         let grid = Rect::from_min_max(pos2(lay.x + lay.w - 95.0, y0 + 44.0), pos2(lay.x + lay.w, y0 + 139.0));
-        ui.painter().rect_filled(grid, 8, egui::Color32::from_rgb(0x23, 0x27, 0x2E));
+        ui.painter().rect_filled(grid, 8, color(ui, Role::BuildPanelWell));
         for r in 0..3 {
             for c in 0..3 {
                 let at = pos2(grid.left() + grid.width() * (c as f32 + 0.5) / 3.0, grid.top() + grid.height() * (r as f32 + 0.5) / 3.0);
                 let (vx, vy) = (c as f32 - 1.0, r as f32 - 1.0);
                 if (vx - lx).abs() < 0.01 && (vy - ly).abs() < 0.01 {
-                    ui.painter().rect_filled(Rect::from_center_size(at, vec2(12.0, 3.0)), 1, egui::Color32::from_rgb(0x4B, 0x39, 0xEF));
+                    ui.painter().rect_filled(Rect::from_center_size(at, vec2(12.0, 3.0)), 1, color(ui, Role::Accent));
                 } else {
-                    ui.painter().circle_filled(at, 1.5, egui::Color32::from_rgb(0x5A, 0x60, 0x68));
+                    ui.painter().circle_filled(at, 1.5, color(ui, Role::BuildPanelGridDot));
                 }
                 if ui.interact(Rect::from_center_size(at, vec2(24.0, 24.0)), Id::new(("chart-legend-dot", ctx.id, r, c)), Sense::click()).clicked() {
                     ctx.props.spec.insert("legend_x".into(), vx.to_string());
@@ -187,26 +193,27 @@ fn chart_section(ui: &mut Ui, ctx: &mut PanelCtx, head: &str) {
 fn legend_radius(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     use super::fine::{self, FIELD};
     use fullapp_ui::control::{icon, lucide};
-    use egui::{pos2, vec2, Align2, Color32, Id, Rect, Stroke};
+    use egui::{pos2, vec2, Align2, Id, Rect, Stroke};
     let (x, w, id) = (lay.x, lay.w, ctx.id);
     let right = x + w;
     let top = lay.y + 3.0;
-    crate::editor::property::text_panel::label(ui, x, top, "Border Radius");
+    let radius_name = ff("Border Radius");
+    crate::editor::property::text_panel::label(ui, x, top, &radius_name);
     let cy = top + 8.0;
     let lock_id = Id::new(("chart-legend-lock", id));
     let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(false);
     let well = Rect::from_min_size(pos2(right - 145.0, cy - 12.0), vec2(80.0, 24.0));
-    ui.painter().rect_filled(well, 6, fine::WELL);
+    ui.painter().rect_filled(well, 6, color(ui, Role::BuildPanelFineWell));
     let seg = |i: usize| Rect::from_min_size(well.min + vec2(2.0 + 40.0 * i as f32, 2.0), vec2(36.0, 20.0));
-    ui.painter().rect_filled(seg(usize::from(locked)), 5, crate::editor::left::CARD_FILL);
+    ui.painter().rect_filled(seg(usize::from(locked)), 5, color(ui, Role::FormSurface));
     for (i, glyph) in [icon::LOCK_OPEN, icon::LOCK].into_iter().enumerate() {
         let r = seg(i);
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if (i == 1) == locked { fine::TEXT } else { fine::MUTED });
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), color(ui, if (i == 1) == locked { Role::FormText } else { Role::FormTextMuted }));
         if ui.interact(r, lock_id.with(i), Sense::click()).clicked() { locked = i == 1; ui.data_mut(|d| d.insert_temp(lock_id, locked)); }
     }
     let rid = Id::new(("chart-legend-radius", id));
-    crate::editor::property::common_props::icon_button(ui, pos2(right - 46.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
-    let reset = crate::editor::property::common_props::icon_button(ui, pos2(right - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset").clicked();
+    crate::editor::property::common_props::icon_button(ui, pos2(right - 46.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), &t!("build-panel-ff-rows-radius-token"));
+    let reset = crate::editor::property::common_props::icon_button(ui, pos2(right - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), &t!("build-panel-ff-rows-reset")).clicked();
     let corners = legend_corners(ctx.props);
     let mut typed: Option<(usize, Option<f32>)> = None;
     for (i, key) in CORNERS.into_iter().enumerate() {
@@ -220,10 +227,10 @@ fn legend_radius(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
             if t.is_empty() { typed = Some((i, None)); } else if let Ok(v) = t.parse::<f32>() { if v.is_finite() { typed = Some((i, Some(v.max(0.0)))); } }
         }
         let at = Rect::from_center_size(pos2(fr.right() - 16.0, fr.center().y), vec2(20.0, 20.0));
-        crate::core::bindings::variable_button_at(ui, at, "Border Radius", id, key, VarType::Double, ctx.bindings, ctx.choices);
+        crate::core::bindings::variable_button_at(ui, at, &radius_name, id, key, VarType::Double, ctx.bindings, ctx.choices);
     }
     let (gx0, gx1, gy0, gy1) = (x + 113.0, right - 114.0, top + 34.0, top + 83.0);
-    let ink = Stroke::new(2.0, Color32::from_rgb(0x8B, 0x91, 0x99));
+    let ink = Stroke::new(2.0, color(ui, Role::BuildPanelCornerMarkAlt));
     for (cx, cy, dx, dy) in [(gx0, gy0, 1.0, 1.0), (gx1, gy0, -1.0, 1.0), (gx0, gy1, 1.0, -1.0), (gx1, gy1, -1.0, -1.0)] {
         ui.painter().line_segment([pos2(cx, cy), pos2(cx + 17.0 * dx, cy)], ink);
         ui.painter().line_segment([pos2(cx, cy), pos2(cx, cy + 20.0 * dy)], ink);

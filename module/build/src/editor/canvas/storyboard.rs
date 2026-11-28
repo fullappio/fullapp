@@ -2,6 +2,8 @@ use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2};
+use fullapp_i18n::t;
+use fullapp_theme::{color, colors, Role, Surface};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const CARD_W: f32 = 240.0;
@@ -46,8 +48,11 @@ impl EdgeKind {
             EdgeKind::BottomSheet => "Bottom Sheet",
         }
     }
-    pub fn color(self) -> Color32 {
-        Color32::from_rgb(0x34, 0x38, 0x3D)
+    pub fn shown(self) -> String {
+        crate::editor::tone::ff(self.label())
+    }
+    pub fn color(self, on: &(impl Surface + ?Sized)) -> Color32 {
+        color(on, Role::BuildCanvasStoryEdge)
     }
 }
 
@@ -134,10 +139,10 @@ impl EdgeTier {
         }
     }
 
-    fn color(self, base: Color32) -> Color32 {
+    fn color(self, base: Color32, on: &(impl Surface + ?Sized)) -> Color32 {
         match self {
             Self::Normal => base,
-            Self::Highlighted => Color32::from_rgb(0x4B, 0x9B, 0xFF),
+            Self::Highlighted => color(on, Role::BuildCanvasStoryEdgeHighlight),
             Self::Faded => {
                 let [r, g, b, alpha] = base.to_srgba_unmultiplied();
                 Color32::from_rgba_unmultiplied(r, g, b, (f32::from(alpha) * EDGE_FADED_ALPHA).round() as u8)
@@ -200,7 +205,7 @@ pub fn edges(p: &Project, show_nav: bool, show_components: bool) -> Vec<Edge> {
         }
     };
     for pg in &p.pages {
-        add_from(pg.id, None, "On Page Load", None, &pg.on_load, &mut out);
+        add_from(pg.id, None, &crate::editor::tone::ff("On Page Load"), None, &pg.on_load, &mut out);
         pg.root.walk(&mut |n| {
             for f in &n.flows {
                 add_from(pg.id, Some(n.id), &n.display_name(), Some(f.trigger), &f.actions, &mut out);
@@ -391,7 +396,7 @@ fn dist_to(points: &[Pos2], q: Pos2) -> f32 {
 
 fn name_of(p: &Project, id: u64) -> String {
     if id == NAV_HUB {
-        return "Navigation Bar".into();
+        return crate::editor::tone::ff("Navigation Bar");
     }
     p.page(id).map(|x| x.name.clone()).or_else(|| p.components.iter().find(|c| c.id == id).map(|c| c.name.clone())).unwrap_or_default()
 }
@@ -423,11 +428,13 @@ fn toolbar_icon(ui: &mut Ui, glyph: char, label: &str, enabled: bool) -> egui::R
 }
 
 pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
+    let [bg, text, muted, panel, panel2, border, accent, accent_hi, green] = colors(ui, [Role::BgWindow, Role::Text, Role::TextMuted, Role::SurfacePanel, Role::SurfaceRaised, Role::Line, Role::Accent, Role::AccentHover, Role::BuildEditorGreen]);
+    let edge_color = EdgeKind::Navigate.color(ui);
     ui.style_mut().override_font_id = Some(FontId::new(13.0, egui::FontFamily::Name("storyboard".into())));
     let full = ui.available_rect_before_wrap();
     let (card, dev) = card_size(canvas);
     let painter = ui.painter_at(full);
-    painter.rect_filled(full, CornerRadius::ZERO, BG);
+    painter.rect_filled(full, CornerRadius::ZERO, bg);
 
     let bar = Rect::from_min_size(full.min + vec2(20.0, 6.0), vec2(full.width() - 36.0, 38.0));
     let mut fit_now = false;
@@ -436,43 +443,44 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.allocate_ui_with_layout(vec2(bar.width(), 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.label(egui::RichText::new("Storyboard").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+            ui.label(egui::RichText::new(t!("build-canvas-storyboard")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
             if story.show_legend && !story.search_open && story.search.is_empty() && full.width() >= 1000.0 {
                 ui.add_space(16.0);
-                for (label, dashed) in [("Navigate", false), ("Bottom Sheet / Custom Dialog", true)] {
+                for (label, dashed) in [(t!("build-canvas-legend-navigate"), false), (t!("build-canvas-legend-sheet-dialog"), true)] {
                     if dashed { ui.add_space(8.0); }
                     let (line, _) = ui.allocate_exact_size(vec2(25.0, 20.0), Sense::hover());
                     let y = line.center().y;
                     if dashed {
                         ui.painter().extend(Shape::dashed_line(
                             &[pos2(line.left(), y), pos2(line.right(), y)],
-                            Stroke::new(1.0, MUTED), EDGE_DASH_LENGTH, EDGE_DASH_LENGTH));
+                            Stroke::new(1.0, muted), EDGE_DASH_LENGTH, EDGE_DASH_LENGTH));
                     } else {
-                        ui.painter().line_segment([pos2(line.left(), y), pos2(line.right(), y)], Stroke::new(1.0, MUTED));
+                        ui.painter().line_segment([pos2(line.left(), y), pos2(line.right(), y)], Stroke::new(1.0, muted));
                     }
-                    ui.label(egui::RichText::new(label).color(MUTED).size(13.0));
+                    ui.label(egui::RichText::new(label).color(muted).size(13.0));
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let pill = || egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER))
+                let pill = || egui::Frame::new().fill(panel).stroke(Stroke::new(1.0, border))
                     .corner_radius(18).inner_margin(egui::Margin::symmetric(11, 3));
                 pill().show(ui, |ui| {
-                    if toolbar_icon(ui, '\u{e514}', "Rebuild the storyboard from the current project", true).clicked() {
+                    if toolbar_icon(ui, '\u{e514}', &t!("build-canvas-rebuild-the-storyboard"), true).clicked() {
                         story.fitted = false;
                         fit_now = true;
                     }
-                    if toolbar_icon(ui, '\u{e68c}', "Undo the last page move", editor.project.can_undo()).clicked() {
+                    if toolbar_icon(ui, '\u{e68c}', &t!("build-canvas-undo-the-last-page-move"), editor.project.can_undo()).clicked() {
                         editor.do_undo();
                         story.fitted = false;
                     }
-                    if ui.add(egui::Button::new("Auto-arrange").frame(false))
-                        .on_hover_text("Discard the manual arrangement and lay every page out\nagain as a left-to-right flow").clicked() {
+                    if ui.add(egui::Button::new(t!("build-canvas-auto-arrange")).frame(false))
+                        .on_hover_text(t!("build-canvas-auto-arrange-tip")).clicked() {
                         rearrange = true;
                     }
-                    ui.label(egui::RichText::new("\u{e0bb}").family(egui::FontFamily::Name("material".into())).size(17.0));
+                    let spark = "\u{e0bb}";
+                    ui.label(egui::RichText::new(spark).family(egui::FontFamily::Name("material".into())).size(17.0));
                 });
                 pill().show(ui, |ui| {
-                    if toolbar_icon(ui, '\u{e2cb}', "Zoom to fit all pages and components", true).clicked() {
+                    if toolbar_icon(ui, '\u{e2cb}', &t!("build-canvas-zoom-to-fit-all-pages"), true).clicked() {
                         fit_now = true;
                     }
                     ui.separator();
@@ -482,17 +490,17 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
                     if ui.add(egui::Button::new("−").frame(false)).clicked() { requested_zoom = Some(story.zoom * ZOOM_OUT); }
                 });
                 pill().show(ui, |ui| {
-                    let r = ui.add(egui::Button::new("View").frame(false));
+                    let r = ui.add(egui::Button::new(t!("build-canvas-view")).frame(false));
                     egui::Popup::menu(&r).show(|ui| {
                         let used: HashSet<u64> = editor.project.pages.iter().flat_map(|p| { let mut v = vec![]; p.root.walk(&mut |n| if n.kind == Kind::ComponentRef { v.push(n.props.component()); }); v }).collect();
                         let unused_components = editor.project.components.iter().filter(|c| !used.contains(&c.id)).count();
                         let linked = edges(&editor.project, true, false);
                         let unused_pages = editor.project.pages.iter().filter(|p| p.id != editor.project.initial_page && !linked.iter().any(|e| e.from == p.id || e.to == p.id)).count();
                         let described = editor.project.pages.iter().filter(|p| !p.description.trim().is_empty()).count();
-                        ui.add_enabled_ui(!used.is_empty(), |ui| { fit_now |= ui.checkbox(&mut story.show_components, "Components").changed(); });
+                        ui.add_enabled_ui(!used.is_empty(), |ui| { fit_now |= ui.checkbox(&mut story.show_components, t!("build-canvas-components")).changed(); });
                         let unused: Vec<u64> = editor.project.components.iter().filter(|c| !used.contains(&c.id)).map(|c| c.id).collect();
                         let mut unused_on = !unused.is_empty() && story.show_components && unused.iter().all(|id| editor.project.storyboard_components.contains(id));
-                        if ui.add_enabled(!unused.is_empty(), egui::Checkbox::new(&mut unused_on, format!("Unused components ({unused_components})"))).changed() {
+                        if ui.add_enabled(!unused.is_empty(), egui::Checkbox::new(&mut unused_on, t!("build-canvas-unused-components", count = unused_components.to_string()))).changed() {
                             if unused_on {
                                 story.show_components = true;
                                 for id in &unused { if !editor.project.storyboard_components.contains(id) { editor.project.scope().storyboard_components.push(*id); } }
@@ -501,22 +509,23 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
                             }
                             fit_now = true;
                         }
-                        if ui.checkbox(&mut story.show_unconnected, format!("Unused pages ({unused_pages})")).changed() { fit_now = true; }
+                        if ui.checkbox(&mut story.show_unconnected, t!("build-canvas-unused-pages", count = unused_pages.to_string())).changed() { fit_now = true; }
                         let descriptions = egui::Id::new(DESCRIPTIONS);
                         let mut on = ui.ctx().data(|d| d.get_temp::<bool>(descriptions).unwrap_or(false));
-                        if ui.checkbox(&mut on, format!("Descriptions ({described})")).changed() { ui.ctx().data_mut(|d| d.insert_temp(descriptions, on)); }
+                        if ui.checkbox(&mut on, t!("build-canvas-descriptions-count", count = described.to_string())).changed() { ui.ctx().data_mut(|d| d.insert_temp(descriptions, on)); }
                     });
-                    ui.label(egui::RichText::new("\u{f4a1}").family(egui::FontFamily::Name("material".into())).size(16.0));
-                    let search = toolbar_icon(ui, crate::render::nav_icons::glyph("search"), "Search pages and components", true);
+                    let divider = "\u{f4a1}";
+                    ui.label(egui::RichText::new(divider).family(egui::FontFamily::Name("material".into())).size(16.0));
+                    let search = toolbar_icon(ui, crate::render::nav_icons::glyph("search"), &t!("build-canvas-search-pages-and-components"), true);
                     egui::Popup::menu(&search).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                         ui.set_width(250.0);
-                        let r = ui.add(egui::TextEdit::singleline(&mut story.search).hint_text("Search pages...").desired_width(f32::INFINITY));
+                        let r = ui.add(egui::TextEdit::singleline(&mut story.search).hint_text(t!("build-canvas-search-pages-dots")).desired_width(f32::INFINITY));
                         if r.changed() { fit_now = true; story.edge = None; }
                         let query = story.search.to_lowercase();
                         let mut names: Vec<(u64, String)> = editor.project.pages.iter().filter(|p| p.name.to_lowercase().contains(&query)).map(|p| (p.id, p.name.clone())).collect();
                         names.sort_by_key(|(_, n)| n.to_lowercase());
                         for (id, name) in names {
-                            if ui.add(egui::Button::new(crate::render::widget_icons::PAGE.text(&name, 13.0, TEXT)).frame(false)).clicked() {
+                            if ui.add(egui::Button::new(crate::render::widget_icons::PAGE.text(&name, 13.0, color(ui, Role::Text))).frame(false)).clicked() {
                                 story.selected = [id].into_iter().collect();
                                 story.fitted = false;
                                 ui.close();
@@ -538,7 +547,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     let pos = positions(editor, card);
 
     if editor.project.pages.is_empty() {
-        painter.text(area.center(), Align2::CENTER_CENTER, "No pages yet", FontId::proportional(18.0), MUTED);
+        painter.text(area.center(), Align2::CENTER_CENTER, t!("build-canvas-no-pages-yet"), FontId::proportional(18.0), muted);
         return;
     }
     let mut cards: Vec<(u64, bool)> = editor.project.pages.iter().map(|p| (p.id, false)).collect();
@@ -610,6 +619,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     };
 
     let step = (40.0 * z).max(28.0);
+    let [dot, faded_title, entry_text, component_fill, component_text, card_veil, card_edge, minimap, minimap_card] = colors(ui, [Role::BuildCanvasStoryDot, Role::BuildCanvasStoryFadedTitle, Role::BuildCanvasStoryEntryText, Role::BuildCanvasStoryComponent, Role::AccentText, Role::BuildCanvasStoryVeil, Role::BuildCanvasStoryCardEdge, Role::BuildCanvasStoryMinimap, Role::BuildCanvasStoryMinimapCard]);
     {
         let ox = pan.x.rem_euclid(step);
         let oy = pan.y.rem_euclid(step);
@@ -617,7 +627,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         while x < area.right() {
             let mut y = area.top() + oy;
             while y < area.bottom() {
-                painter.circle_filled(pos2(x, y), 1.0, Color32::from_rgb(0x29, 0x2C, 0x30));
+                painter.circle_filled(pos2(x, y), 1.0, dot);
                 y += step;
             }
             x += step;
@@ -645,22 +655,24 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         let fs = (13.0 * z).clamp(7.0, 18.0);
         if !is_comp && painter.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(DESCRIPTIONS)).unwrap_or(false)) {
             if let Some(page) = editor.project.page(*id).filter(|p| !p.description.trim().is_empty()) {
-                let galley = painter.layout(page.description.clone(), FontId::proportional((11.0 * z).clamp(6.0, 14.0)), MUTED, r.width());
-                painter.galley(pos2(r.left(), r.bottom() + 6.0 * z), galley, MUTED);
+                let galley = painter.layout(page.description.clone(), FontId::proportional((11.0 * z).clamp(6.0, 14.0)), muted, r.width());
+                painter.galley(pos2(r.left(), r.bottom() + 6.0 * z), galley, muted);
             }
         }
-        let tcol = if fade { Color32::from_gray(90) } else { TEXT };
+        let tcol = if fade { faded_title } else { text };
         let mut tx = head.left() + 4.0;
         if entry {
-            let badge = painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, "Entry page", FontId::proportional((fs * 0.8).max(6.0)), Color32::from_rgb(0x10, 0x30, 0x20));
-            painter.rect_filled(badge.expand2(vec2(4.0, 2.0)), CornerRadius::same(4), GREEN);
-            painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, "Entry page", FontId::proportional((fs * 0.8).max(6.0)), Color32::from_rgb(0x10, 0x30, 0x20));
+            let entry_label = t!("build-canvas-entry-page");
+            let badge = painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, &entry_label, FontId::proportional((fs * 0.8).max(6.0)), entry_text);
+            painter.rect_filled(badge.expand2(vec2(4.0, 2.0)), CornerRadius::same(4), green);
+            painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, &entry_label, FontId::proportional((fs * 0.8).max(6.0)), entry_text);
             tx = badge.right() + 10.0;
         }
         if *is_comp {
-            let badge = painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, "Component", FontId::proportional((fs * 0.8).max(6.0)), Color32::WHITE);
-            painter.rect_filled(badge.expand2(vec2(4.0, 2.0)), CornerRadius::same(4), Color32::from_rgb(0x8A, 0x4F, 0xD8));
-            painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, "Component", FontId::proportional((fs * 0.8).max(6.0)), Color32::WHITE);
+            let component_label = t!("build-canvas-component");
+            let badge = painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, &component_label, FontId::proportional((fs * 0.8).max(6.0)), component_text);
+            painter.rect_filled(badge.expand2(vec2(4.0, 2.0)), CornerRadius::same(4), component_fill);
+            painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, &component_label, FontId::proportional((fs * 0.8).max(6.0)), component_text);
             tx = badge.right() + 10.0;
         }
         painter.text(pos2(tx, head.center().y), Align2::LEFT_CENTER, &title, FontId::new(fs, crate::render::bold_family()), tcol);
@@ -690,9 +702,9 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
             }
         }
         if fade {
-            painter.rect_filled(body, CornerRadius::same(rad), Color32::from_black_alpha(150));
+            painter.rect_filled(body, CornerRadius::same(rad), card_veil);
         }
-        let border = if sel { ACCENT_HI } else { Color32::from_gray(60) };
+        let border = if sel { accent_hi } else { card_edge };
         painter.rect_stroke(body, CornerRadius::same(rad), Stroke::new(if sel { 2.5 } else { 1.0 }, border), StrokeKind::Outside);
         card_hits.push((*id, r, head));
     }
@@ -702,10 +714,10 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         let left = targets.iter().map(|r| r.left()).fold(f32::MAX, f32::min);
         let mid = targets.iter().map(|r| r.top() + HEADER * z * 0.5).sum::<f32>() / targets.len().max(1) as f32;
         let c = pos2(left - 120.0 * z - 50.0, mid);
-        let galley = painter.layout_no_wrap("Navigation Bar".into(), FontId::proportional((12.0 * z).clamp(8.0, 14.0)), TEXT);
+        let galley = painter.layout_no_wrap(crate::editor::tone::ff("Navigation Bar"), FontId::proportional((12.0 * z).clamp(8.0, 14.0)), text);
         let r = Rect::from_center_size(c, galley.size() + vec2(16.0, 10.0));
-        painter.rect_filled(r, CornerRadius::same(12), EdgeKind::NavBar.color());
-        painter.galley(r.center() - galley.size() / 2.0, galley, TEXT);
+        painter.rect_filled(r, CornerRadius::same(12), edge_color);
+        painter.galley(r.center() - galley.size() / 2.0, galley, text);
         Some(r)
     } else {
         None
@@ -730,7 +742,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         if edge_hidden_at_overview(tier, z, &pts) { continue; }
         let on = story.edge.as_ref() == Some(e);
         let fade = tier == EdgeTier::Faded;
-        let col = tier.color(e.kind.color());
+        let col = tier.color(edge_color, &*ui);
         let w = tier.width();
         if matches!(e.kind, EdgeKind::NavBar | EdgeKind::Dialog | EdgeKind::BottomSheet) {
             painter.extend(Shape::dashed_line(&pts, Stroke::new(w, col), EDGE_DASH_LENGTH, EDGE_DASH_LENGTH));
@@ -751,10 +763,10 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         }
         if (on || z >= 0.55) && !fade && e.from != NAV_HUB {
             let mid = pts[pts.len() / 2];
-            let g = painter.layout_no_wrap(e.anchor_name.clone(), FontId::proportional(11.0), TEXT);
+            let g = painter.layout_no_wrap(e.anchor_name.clone(), FontId::proportional(11.0), text);
             let lr = Rect::from_center_size(mid, g.size() + vec2(10.0, 6.0));
-            painter.rect(lr, CornerRadius::same(6), PANEL2, Stroke::new(1.0, col), StrokeKind::Inside);
-            painter.galley(lr.center() - g.size() / 2.0, g, TEXT);
+            painter.rect(lr, CornerRadius::same(6), panel2, Stroke::new(1.0, col), StrokeKind::Inside);
+            painter.galley(lr.center() - g.size() / 2.0, g, text);
         }
     }
 
@@ -791,7 +803,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     }
     if let Some((a, b)) = story.marquee {
         let m = Rect::from_two_pos(a, b);
-        painter.rect(m, CornerRadius::same(2), ACCENT.gamma_multiply(0.15), Stroke::new(1.0, ACCENT_HI), StrokeKind::Inside);
+        painter.rect(m, CornerRadius::same(2), accent.gamma_multiply(0.15), Stroke::new(1.0, accent_hi), StrokeKind::Inside);
         if resp.drag_stopped() {
             story.selected = card_hits.iter().filter(|(_, r, _)| m.intersects(*r)).map(|c| c.0).collect();
             story.marquee = None;
@@ -835,11 +847,11 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         let entry = id == editor.project.initial_page;
         let _ = (is_page, entry);
         resp.context_menu(|ui| {
-            if ui.button("✎  Open in UI Builder").clicked() {
+            if ui.button(t!("build-canvas-open-in-ui-builder")).clicked() {
                 menu_action = Some(("open", id));
                 ui.close();
             }
-            if ui.button("⛶  Focus flow").clicked() {
+            if ui.button(t!("build-canvas-focus-flow")).clicked() {
                 story.focus_flow = true;
                 story.selected = [id].into_iter().collect();
                 ui.close();
@@ -870,17 +882,17 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         let r = Rect::from_min_size(pos2(area.center().x - 200.0, area.top() + 8.0), vec2(400.0, 64.0));
         let mut jump = false;
         ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
-            egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, e.kind.color())).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+            egui::Frame::new().fill(panel).stroke(Stroke::new(1.0, edge_color)).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(380.0);
-                ui.label(egui::RichText::new(format!("{}: {} → {}", e.kind.label(), name_of(&editor.project, e.from), name_of(&editor.project, e.to))).strong());
+                ui.label(egui::RichText::new(format!("{}: {} → {}", e.kind.shown(), name_of(&editor.project, e.from), name_of(&editor.project, e.to))).strong());
                 ui.horizontal(|ui| {
                     if !e.anchor_name.is_empty() {
-                        ui.label(egui::RichText::new(format!("from {}", e.anchor_name)).color(MUTED).size(12.0));
+                        ui.label(egui::RichText::new(t!("build-canvas-from-anchor", anchor = e.anchor_name.clone())).color(muted).size(12.0));
                     }
                     if let Some(trigger) = e.trigger {
-                        ui.label(egui::RichText::new(trigger.label()).color(MUTED).size(12.0));
+                        ui.label(egui::RichText::new(crate::editor::tone::ff(trigger.label())).color(muted).size(12.0));
                     }
-                    if e.action.is_some() && ui.button(if e.anchor.is_some() { "Jump to widget" } else { "Go to action" }).clicked() {
+                    if e.action.is_some() && ui.button(if e.anchor.is_some() { t!("build-canvas-jump-to-widget") } else { t!("build-canvas-go-to-action") }).clicked() {
                         jump = true;
                     }
                     if ui.small_button("✕").clicked() {
@@ -898,10 +910,10 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
     if hidden_count > 0 {
         let notice = Rect::from_min_size(area.min + vec2(12.0, 8.0), vec2(230.0, 36.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(notice), |ui| {
-            egui::Frame::new().fill(PANEL).corner_radius(6).inner_margin(8).show(ui, |ui| {
+            egui::Frame::new().fill(panel).corner_radius(6).inner_margin(8).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(format!("{hidden_count} hidden"));
-                    if ui.button("Show all").clicked() {
+                    ui.label(t!("build-canvas-hidden-count", count = hidden_count.to_string()));
+                    if ui.button(t!("build-canvas-show-all")).clicked() {
                         story.show_unconnected = true;
                         story.fitted = false;
                     }
@@ -912,7 +924,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
 
     if story.show_minimap {
         let mm = Rect::from_min_size(pos2(area.right() - MINIMAP_SIZE.x - 20.0, area.bottom() - MINIMAP_SIZE.y - 16.0), MINIMAP_SIZE);
-        painter.rect(mm, CornerRadius::same(14), Color32::from_rgb(0x1A, 0x1B, 0x2D), Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        painter.rect(mm, CornerRadius::same(14), minimap, Stroke::new(1.0, border), StrokeKind::Inside);
         let map_painter = painter.with_clip_rect(mm.shrink(2.0));
         let inner = mm.shrink(8.0);
         let k = (inner.width() / bounds.width()).min(inner.height() / bounds.height());
@@ -920,11 +932,11 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         let map = |p: Pos2| pos2(p.x * k + off.x, p.y * k + off.y);
         for (id, _) in &cards {
             let w = world_rect(*id);
-            let col = if story.selected.contains(id) { ACCENT_HI } else { Color32::from_rgb(0x27, 0x29, 0x3E) };
+            let col = if story.selected.contains(id) { accent_hi } else { minimap_card };
             map_painter.rect_filled(Rect::from_min_max(map(w.min), map(w.max)), CornerRadius::same(1), col);
         }
         let view = Rect::from_min_max(map(to_world(area.min)), map(to_world(area.max))).intersect(mm.shrink(3.0));
-        map_painter.rect_stroke(view, CornerRadius::same(2), Stroke::new(1.0, ACCENT), StrokeKind::Inside);
+        map_painter.rect_stroke(view, CornerRadius::same(2), Stroke::new(1.0, accent), StrokeKind::Inside);
         let mresp = ui.interact(mm, ui.id().with("story_minimap"), Sense::click_and_drag());
         if mresp.clicked() || mresp.dragged() {
             if let Some(p) = mresp.interact_pointer_pos() {
@@ -972,10 +984,12 @@ pub fn focus_on(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Edito
 }
 
 pub fn side_panel(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
-    ui.label(egui::RichText::new("Storyboard").strong().size(15.0).color(TEXT));
-    ui.label(egui::RichText::new("Every page as a card. Arrows are the navigation: Navigate To actions, the navigation bar and, when shown, components opened as a dialog or bottom sheet.").color(MUTED).size(12.0));
+    let [text, muted] = colors(ui, [Role::Text, Role::TextMuted]);
+    let edge_color = EdgeKind::Navigate.color(ui);
+    ui.label(egui::RichText::new(t!("build-canvas-storyboard")).strong().size(15.0).color(text));
+    ui.label(egui::RichText::new(t!("build-canvas-storyboard-help")).color(muted).size(12.0));
     ui.add_space(6.0);
-    crate::editor::left::search_box(ui, &mut story.search, "Search pages…");
+    crate::editor::left::search_box(ui, &mut story.search, &t!("build-canvas-search-pages-ellipsis"));
     ui.add_space(6.0);
     let all_edges = edges(&editor.project, true, story.show_components);
     let focus = story.focus_neighborhood(&all_edges);
@@ -996,11 +1010,11 @@ pub fn side_panel(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Edi
                     jump = Some(*id);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{ins} in · {outs} out")).color(MUTED).size(11.5));
+                    ui.label(egui::RichText::new(t!("build-canvas-in-out", ins = ins.to_string(), outs = outs.to_string())).color(muted).size(11.5));
                 });
             });
             for e in es.iter().filter(|e| e.from == *id) {
-                ui.label(egui::RichText::new(format!("    → {}  ({})", name_of(&editor.project, e.to), if e.anchor_name.is_empty() { e.kind.label().to_string() } else { e.anchor_name.clone() })).color(e.kind.color()).size(12.0));
+                ui.label(egui::RichText::new(format!("    → {}  ({})", name_of(&editor.project, e.to), if e.anchor_name.is_empty() { e.kind.shown() } else { e.anchor_name.clone() })).color(edge_color).size(12.0));
             }
         }
     });

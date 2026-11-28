@@ -1,6 +1,7 @@
 pub(crate) use crate::widget::embed::*;
 use crate::export::codegen::Gen;
 use crate::core::model::Node;
+use crate::editor::tone::ff;
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row};
 
@@ -11,42 +12,42 @@ static AD_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(ad_panel))];
 static AD_DIMENSIONS: [Row; 1] = [Row::Editor(Editor::Custom(ad_dimensions))];
 static AD_SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Ad Banner Dimensions", "width height size", &AD_DIMENSIONS)];
 fn ad_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    use super::ff_rows as ff;
+    use super::ff_rows as fr;
     use crate::core::model::VarType;
-    let mut f = ff::Form::begin(ui);
+    let mut f = fr::Form::begin(ui);
     for (label, key) in [("iOS Ad Unit ID", "ios_ad_unit"), ("Android Ad Unit ID", "android_ad_unit")] {
         let cap = f.line();
-        ff::label_var(ui, f.x, cap, label, Some((key, VarType::String)), ctx.id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, f.x, cap, &ff(label), Some((key, VarType::String)), ctx.id, ctx.bindings, ctx.choices);
         let cell = f.full(cap + 19.0);
-        if ff::bound_chip(ui, cell, key, VarType::String, ctx.bindings) { continue; }
+        if fr::bound_chip(ui, cell, key, VarType::String, ctx.bindings) { continue; }
         let mut value = ctx.props.spec.get(key).cloned().unwrap_or_default();
-        if ff::text_field(ui, cell, egui::Id::new(("ad-unit", ctx.id, key)), &mut value, "", 0.0).changed() {
+        if fr::text_field(ui, cell, egui::Id::new(("ad-unit", ctx.id, key)), &mut value, "", 0.0).changed() {
             if value.is_empty() { ctx.props.spec.remove(key); } else { ctx.props.spec.insert(key.into(), value); }
         }
     }
     f.finish(ui);
 }
 fn ad_dimensions(ui: &mut Ui, ctx: &mut PanelCtx) {
-    use super::ff_rows as ff;
+    use super::ff_rows as fr;
     use crate::core::model::{SizeMode, VarType};
     use egui::{pos2, vec2, Id, Rect};
-    let mut f = ff::Form::begin(ui);
-    let cap = f.line_of(20.0, ff::FIELD);
+    let mut f = fr::Form::begin(ui);
+    let cap = f.line_of(20.0, fr::FIELD);
     for (c, (label, key)) in [("Width", "width"), ("Height", "height")].into_iter().enumerate() {
         let x = if c == 0 { f.x } else { f.right_x() };
         let bind = (c == 1).then_some(("height", VarType::Double));
-        ff::label_var(ui, x, cap, label, bind, ctx.id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, x, cap, &ff(label), bind, ctx.id, ctx.bindings, ctx.choices);
         let unit_key = format!("{key}_unit");
         let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
-        if ff::units(ui, Id::new(("ad-units", ctx.id, key)), x + ff::HALF, cap, &mut percent) {
+        if fr::units(ui, Id::new(("ad-units", ctx.id, key)), x + fr::HALF, cap, &mut percent) {
             if percent { ctx.props.spec.insert(unit_key.clone(), "%".into()); } else { ctx.props.spec.remove(&unit_key); }
         }
-        let cell = Rect::from_min_size(pos2(x, cap + 20.0), vec2(ff::HALF, ff::FIELD));
-        if bind.is_some() && ff::bound_chip(ui, cell, "height", VarType::Double, ctx.bindings) { continue; }
+        let cell = Rect::from_min_size(pos2(x, cap + 20.0), vec2(fr::HALF, fr::FIELD));
+        if bind.is_some() && fr::bound_chip(ui, cell, "height", VarType::Double, ctx.bindings) { continue; }
         let p = &mut *ctx.props;
         let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
         let value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
-        if let Some(new) = ff::size_field(ui, cell, Id::new(("ad-size", ctx.id, key)), value, c == 1, "Set to infinity (fill the available height)") {
+        if let Some(new) = fr::size_field(ui, cell, Id::new(("ad-size", ctx.id, key)), value, c == 1, &fullapp_i18n::t!("build-panel-embed-infinite-height")) {
             let (m, val) = match new { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
             if c == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
         }

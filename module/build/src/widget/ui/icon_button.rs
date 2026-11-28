@@ -1,5 +1,6 @@
 use crate::core::model::{ColorRef, Node, VarType};
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::IconButton, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -13,27 +14,27 @@ fn default_style(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let mut f = Form::begin(ui);
     let cap = f.line_of(19.0, FIELD);
-    fr::label_var(ui, f.x, cap, "Button Size", Some(("width", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Button Size"), Some(("width", VarType::Double)), id, ctx.bindings, ctx.choices);
     let mut percent = ctx.props.spec.get("width_unit").is_some_and(|u| u == "%");
     if fr::units(ui, egui::Id::new(("ib-units", id)), f.x + f.w, cap, &mut percent) {
         if percent { ctx.props.spec.insert("width_unit".into(), "%".into()); } else { ctx.props.spec.remove("width_unit"); }
     }
     let cell = f.full(cap + 19.0);
     if !fr::bound_chip(ui, cell, "width", VarType::Double, ctx.bindings) {
-        if let Some(Some(v)) = fr::size_field(ui, cell, egui::Id::new(("ib-size", id)), Some(ctx.props.width), true, "Set to infinity (fill the available width)") {
+        if let Some(Some(v)) = fr::size_field(ui, cell, egui::Id::new(("ib-size", id)), Some(ctx.props.width), true, &fullapp_i18n::t!("build-panel-ff-rows-infinity-width")) {
             if v.is_finite() { ctx.props.width = v; }
         }
     }
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Fill Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Fill Color"), Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "fill", VarType::Color, ctx.bindings) {
         let mut c = ctx.props.fill().clone();
         if super::fine::color(ui, cell, egui::Id::new(("ib-fill", id)), &mut c, ctx.theme, ColorRef::None, true) { *ctx.props.fill_mut() = c; }
     }
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Border Color", Some(("border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-    fr::label_var(ui, f.right_x(), cap, "Border Width", Some(("border_width", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Border Color"), Some(("border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, &ff("Border Width"), Some(("border_width", VarType::Double)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "border_color", VarType::Color, ctx.bindings) {
         let mut c = ctx.props.border_color().clone();
@@ -47,7 +48,7 @@ fn default_style(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
         }
     }
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Border Radius", Some(("radius", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Border Radius"), Some(("radius", VarType::Double)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "radius", VarType::Double, ctx.bindings) {
         if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("ib-radius", id)), &fr::decimal(ctx.props.radius() as f64), 0.0) {
@@ -63,13 +64,13 @@ fn icon_properties(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     if !super::button::icon_head(ui, ctx, "Icon Properties", ("icon", VarType::String)) { crate::editor::property::section_rule(ui); return; }
     let mut f = Form::begin(ui);
     let cap = f.custom(12.0, 22.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Icon"), fullapp_theme::color(ui, fullapp_theme::Role::FormTextMuted));
     let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 22.0), egui::vec2(132.0, FIELD));
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
     crate::editor::property::icon_picker::button(&mut c, ("icon-button", id), ctx.props.icon_mut(), ctx.custom_icons);
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
-    fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Icon Size"), Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, &ff("Icon Color"), Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
         let v = ctx.props.icon_size();
@@ -93,7 +94,7 @@ fn state_rows(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(w, 2000.0))));
     let u = &mut child;
     let cap = top + 21.0;
-    fr::label_var(u, x, cap, "Show Loading Indicator", Some(("show_loading", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    fr::label_var(u, x, cap, &ff("Show Loading Indicator"), Some(("show_loading", VarType::Boolean)), id, ctx.bindings, ctx.choices);
     let mut on = ctx.props.form().loading;
     if fr::switch(u, egui::Id::new(("ib-loading", id)), x + w, cap + 4.5, &mut on).changed() { ctx.props.form_mut().loading = on; }
     let mut y = cap + 31.0;
@@ -108,10 +109,10 @@ fn state_rows(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
         crate::core::bindings::condition_box(&mut c, id, "disabled", ctx.bindings, ctx.choices);
         let check = r.bottom() + 26.0;
         let preview = ctx.props.button().disable_preview;
-        if let Some(v) = fr::checkbox(u, egui::Id::new(("ib-preview", id)), x + 1.0, check - 8.0, preview, "Preview in UI Builder") { ctx.props.button_mut().disable_preview = v; }
+        if let Some(v) = fr::checkbox(u, egui::Id::new(("ib-preview", id)), x + 1.0, check - 8.0, preview, &ff("Preview in UI Builder")) { ctx.props.button_mut().disable_preview = v; }
         let ccap = check + 31.0;
-        fr::label_var(u, x, ccap, "Fill Color", Some(("disabled_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-        fr::label_var(u, x + w - HALF, ccap, "Icon Color", Some(("disabled_icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(u, x, ccap, &ff("Fill Color"), Some(("disabled_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(u, x + w - HALF, ccap, &ff("Icon Color"), Some(("disabled_icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
         state_color(u, ctx, egui::Rect::from_min_size(egui::pos2(x, ccap + 18.0), egui::vec2(HALF, FIELD)), 0);
         state_color(u, ctx, egui::Rect::from_min_size(egui::pos2(x + w - HALF, ccap + 18.0), egui::vec2(HALF, FIELD)), 1);
         y = ccap + 18.0 + FIELD + 10.0;
@@ -123,12 +124,12 @@ fn state_rows(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     y = cap + 21.0;
     if on {
         let c1 = cap + 35.0;
-        fr::label_var(u, x, c1, "Fill Color", Some(("hover_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-        fr::label_var(u, x + w - HALF, c1, "Border Color", Some(("hover_border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(u, x, c1, &ff("Fill Color"), Some(("hover_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(u, x + w - HALF, c1, &ff("Border Color"), Some(("hover_border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
         state_color(u, ctx, egui::Rect::from_min_size(egui::pos2(x, c1 + 18.0), egui::vec2(HALF, FIELD)), 2);
         state_color(u, ctx, egui::Rect::from_min_size(egui::pos2(x + w - HALF, c1 + 18.0), egui::vec2(HALF, FIELD)), 3);
         let c2 = c1 + 18.0 + FIELD + 15.0;
-        fr::label_var(u, x, c2, "Icon Color", Some(("hover_icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(u, x, c2, &ff("Icon Color"), Some(("hover_icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
         state_color(u, ctx, egui::Rect::from_min_size(egui::pos2(x, c2 + 18.0), egui::vec2(HALF, FIELD)), 4);
         y = c2 + 18.0 + FIELD;
     }

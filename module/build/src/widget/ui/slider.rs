@@ -1,6 +1,8 @@
 use crate::core::model::{Node, SizeMode, VarType};
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Slider, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -12,43 +14,43 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     fine::body(ui, |ui, lay| {
         let r = b::right(lay);
         let v = ctx.props.value();
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Initial Value", Some(("value", VarType::Double)), Some(v), false) { *ctx.props.value_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Initial Value"), Some(("value", VarType::Double)), Some(v), false) { *ctx.props.value_mut() = v; }
         lay.next(ROW);
         let (min, max) = (ctx.props.min(), ctx.props.max());
-        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Minimum", Some(("min", VarType::Double)), Some(min), false) { *ctx.props.min_mut() = v; }
-        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Maximum", Some(("max", VarType::Double)), Some(max), false) { *ctx.props.max_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Minimum"), Some(("min", VarType::Double)), Some(min), false) { *ctx.props.min_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, &ff("Maximum"), Some(("max", VarType::Double)), Some(max), false) { *ctx.props.max_mut() = v; }
         lay.next(ROW);
         let step = ctx.props.form().step;
-        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Step Size", None, step, false) { ctx.props.form_mut().step = v.filter(|v| *v > 0.0); }
-        fine::label(ui, ctx, r, lay.y, "Width", Some(("width", VarType::Double)));
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Step Size"), None, step, false) { ctx.props.form_mut().step = v.filter(|v| *v > 0.0); }
+        fine::label(ui, ctx, r, lay.y, &ff("Width"), Some(("width", VarType::Double)));
         let field = b::field(lay, r, HALF);
         if !crate::editor::property::text_panel::bound_chip(ui, field, (ctx.id, "width"), ctx.bindings, "width") {
             let p = &mut *ctx.props;
             let value = match p.width_mode { SizeMode::Auto => None, SizeMode::Fixed => Some(p.width), SizeMode::Fill => Some(f32::INFINITY) };
-            if let Some(nv) = crate::editor::property::layout_props::infinite_number(ui, field, egui::Id::new(("slider-width", ctx.id)), value, "Set to infinity (fill the available width)") {
+            if let Some(nv) = crate::editor::property::layout_props::infinite_number(ui, field, egui::Id::new(("slider-width", ctx.id)), value, &t!("build-panel-slider-set-to-infinity-fill-the-available-width")) {
                 match nv { None => p.width_mode = SizeMode::Auto, Some(w) if w.is_infinite() => p.width_mode = SizeMode::Fill, Some(w) => { p.width_mode = SizeMode::Fixed; p.width = w; } }
             }
         }
         lay.next(ROW);
         let mut active = ctx.props.color().clone();
-        if b::color(ui, lay, ctx, lay.x, "Active Color", Some(("color", VarType::Color)), &mut active) { *ctx.props.color_mut() = active; }
+        if b::color(ui, lay, ctx, lay.x, &ff("Active Color"), Some(("color", VarType::Color)), &mut active) { *ctx.props.color_mut() = active; }
         let mut inactive = ctx.props.form().inactive_color.clone();
-        if b::color(ui, lay, ctx, r, "Inactive Color", Some(("inactive_color", VarType::Color)), &mut inactive) { ctx.props.form_mut().inactive_color = inactive; }
+        if b::color(ui, lay, ctx, r, &ff("Inactive Color"), Some(("inactive_color", VarType::Color)), &mut inactive) { ctx.props.form_mut().inactive_color = inactive; }
         lay.next(ROW);
         let mut on = ctx.props.form().show_value;
-        if b::switch(ui, lay, ctx, "Show Value", None, &mut on) { ctx.props.form_mut().show_value = on; }
+        if b::switch(ui, lay, ctx, &ff("Show Value"), None, &mut on) { ctx.props.form_mut().show_value = on; }
         let mut on = ctx.props.form().round_value;
-        if b::switch(ui, lay, ctx, "Round Value", None, &mut on) { ctx.props.form_mut().round_value = on; }
+        if b::switch(ui, lay, ctx, &ff("Round Value"), None, &mut on) { ctx.props.form_mut().round_value = on; }
         if ctx.props.form().round_value {
             let d = ctx.props.form().decimals as f32;
-            if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Num Decimal Places", None, Some(d), true) { ctx.props.form_mut().decimals = v.clamp(0.0, 255.0) as u8; }
+            if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Num Decimal Places"), None, Some(d), true) { ctx.props.form_mut().decimals = v.clamp(0.0, 255.0) as u8; }
             lay.next(ROW);
         }
     });
 }
 fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut on = ctx.props.form().disabled;
-    super::form_b::switch_section(ui, ctx, "Disable", "disabled", &mut on, |_, _, _| 0.0);
+    super::form_b::switch_section(ui, ctx, &ff("Disable"), "disabled", &mut on, |_, _, _| 0.0);
     if on != ctx.props.form().disabled { ctx.props.form_mut().disabled = on; }
 }
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {

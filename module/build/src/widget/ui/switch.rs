@@ -4,6 +4,7 @@ use crate::editor::property::form_kit as kit;
 use crate::core::model::{ColorRef, Kind, Node};
 use super::panel::{Editor, Row, Section};
 use super::{list_tile, toggle};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Switch, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 pub(crate) static LIST_TILE: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::SwitchListTile, panel: &TILE_PANEL, sections: &list_tile::SECTIONS, build: Some(tile_build) };
@@ -13,14 +14,14 @@ static SECTIONS: [Section; 1] = [Section::Always(&[Row::Editor(Editor::Custom(|u
 fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     let first = kit::FIRST + 29.0 + 34.0;
     kit::body(ui, first + 3.0 * kit::PITCH + kit::UNDER + kit::FIELD + 10.0, |ui, x, _w, top| {
-        toggle::initial_rows(ui, ctx, x, top + kit::FIRST, "Switch Initial Value");
+        toggle::initial_rows(ui, ctx, x, top + kit::FIRST, &ff("Switch Initial Value"));
         for (i, (name, prop, key)) in [("Active Color", "activeColor", "color"), ("Active Track Color", "activeTrackColor", "active_track"),
             ("Inactive Track Color", "inactiveTrackColor", "inactive_track"), ("Inactive Thumb Color", "inactiveThumbColor", "inactive_thumb")].into_iter().enumerate() {
-            toggle::color_row(ui, ctx, x, top + first + i as f32 * kit::PITCH, name, prop, key);
+            toggle::color_row(ui, ctx, x, top + first + i as f32 * kit::PITCH, &ff(name), prop, key);
         }
     });
 }
-static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, "Switch Initial Value", &[(0, 0, "Active Thumb Color", "activeThumbColor", "color"), (0, 1, "Track Color", "activeTrackColor", "active_track"), (1, 0, "Inactive Thumb Color", "inactiveThumbColor", "inactive_thumb"), (1, 1, "Inactive Track Color", "inactiveTrackColor", "inactive_track")], false, false, toggle::SWITCH_TILE_DISABLE)))];
+static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, &ff("Switch Initial Value"), &[(0, 0, "Active Thumb Color", "activeThumbColor", "color"), (0, 1, "Track Color", "activeTrackColor", "active_track"), (1, 0, "Inactive Thumb Color", "inactiveThumbColor", "inactive_thumb"), (1, 1, "Inactive Track Color", "inactiveTrackColor", "inactive_track")], false, false, toggle::SWITCH_TILE_DISABLE)))];
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::forms as f;
     let d = f::Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();

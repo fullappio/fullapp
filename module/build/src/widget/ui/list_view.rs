@@ -1,5 +1,7 @@
 pub(crate) use crate::widget::list_view::*;
-use crate::studio::MUTED;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::model::{DragHandle, Node};
 use crate::editor::property::{dropdown, field_choice, optional_box, switch_line};
 use egui::{RichText, Ui};
@@ -8,40 +10,43 @@ use super::panel::{Editor, PanelCtx, Row, Section};
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::ListView, panel: &PANEL, sections: &[], build: Some(lower) };
 
 pub fn physics_choice(ui: &mut Ui, salt: &'static str, id: u64, fields: &mut crate::widget::field::FieldsMut<'_>) {
-    field_choice(ui, (salt, id), fields, "physics", "Scroll Physics", "Default", &PHYSICS);
+    field_choice(ui, (salt, id), fields, "physics", &ff("Scroll Physics"), "Default", &PHYSICS);
 }
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::editor::property::layout_props::list_view))];
 pub static EMPTY: [Section; 1] = [Section::Titled("Empty List Widget", "empty list widget component image", &[Row::Editor(Editor::Custom(empty_list_widget))])];
 fn empty_list_widget(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, components) = (ctx.id, ctx.components);
     let lv = ctx.props.list_view_mut();
-    switch_line(ui, "Show Empty List Widget", false, &mut lv.show_empty);
+    switch_line(ui, &ff("Show Empty List Widget"), false, &mut lv.show_empty);
     if !lv.show_empty {
         return;
     }
     let image = lv.empty_kind == "Image";
-    ui.label(RichText::new("Widget Type").color(MUTED).size(12.5));
-    dropdown(ui, if image { "Image" } else { "Component" }, |ui| {
-        for kind in ["Image", "Component"] { if ui.selectable_label((kind == "Image") == image, kind).clicked() { lv.empty_kind = kind.into(); ui.close(); } }
+    ui.label(RichText::new(ff("Widget Type")).color(color(ui, Role::TextMuted)).size(12.5));
+    let kind_shown = ff(if image { "Image" } else { "Component" });
+    dropdown(ui, &kind_shown, |ui| {
+        for kind in ["Image", "Component"] { if ui.selectable_label((kind == "Image") == image, ff(kind)).clicked() { lv.empty_kind = kind.into(); ui.close(); } }
     });
-    switch_line(ui, "View in UI Builder", false, &mut lv.empty_view_in_builder);
+    switch_line(ui, &ff("View in UI Builder"), false, &mut lv.empty_view_in_builder);
     if image {
-        ui.label(RichText::new("Image Path").color(MUTED).size(12.5));
-        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut lv.empty_image).hint_text("https://… or an asset").vertical_align(egui::Align::Center));
+        ui.label(RichText::new(ff("Image Path")).color(color(ui, Role::TextMuted)).size(12.5));
+        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut lv.empty_image).hint_text(t!("build-panel-list-view-image-hint")).vertical_align(egui::Align::Center));
     } else {
-        ui.label(RichText::new("Select Component").color(MUTED).size(12.5));
+        ui.label(RichText::new(ff("Select Component")).color(color(ui, Role::TextMuted)).size(12.5));
         let current = component_name(components, lv.empty_component);
         dropdown(ui, &current, |ui| {
             for (cid, name) in components { if ui.selectable_value(&mut lv.empty_component, *cid, name).clicked() { ui.close(); } }
         });
     }
     ui.columns(2, |cols| {
-        cols[0].label(RichText::new("Width").color(MUTED).size(12.5));
+        let muted = color(&cols[0], Role::TextMuted);
+        cols[0].label(RichText::new(ff("Width")).color(muted).size(12.5));
         optional_box(&mut cols[0], ("empty-width", id), &mut lv.empty_width);
-        cols[1].label(RichText::new("Height").color(MUTED).size(12.5));
+        cols[1].label(RichText::new(ff("Height")).color(muted).size(12.5));
         optional_box(&mut cols[1], ("empty-height", id), &mut lv.empty_height);
     });
-    switch_line(ui, if image { "Center Image" } else { "Center Component" }, false, &mut lv.empty_center);
+    let center = if image { "Center Image" } else { "Center Component" };
+    switch_line(ui, &ff(center), false, &mut lv.empty_center);
 }
 pub fn lower(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::compose;

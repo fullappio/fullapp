@@ -8,7 +8,7 @@ mod role;
 mod theme;
 
 pub use appearance::Appearance;
-pub use exempt::{exempt, exempt_of_last_pass, plain, themed, Exempt, Span};
+pub use exempt::{exempt, exempt_of_last_pass, plain, themed, themed_on, Exempt, Span};
 pub use paint::Paint;
 pub use recolour::recolour;
 pub use role::Role;

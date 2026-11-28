@@ -35,7 +35,7 @@ pub(crate) fn render(
         || height < 1.0
         || width * height > 64_000_000.0
     {
-        return Err("Invalid capture dimensions or pixel scale.".into());
+        return Err(fullapp_i18n::t!("build-canvas-invalid-capture-dimensions"));
     }
 
     let ctx = egui::Context::default();
@@ -100,7 +100,7 @@ pub(crate) fn render(
         }
     }
     crate::gate::audit::rasterize(&jobs, &textures, width as u32, height as u32)
-        .map_err(|error| format!("Could not render this page to PNG: {error}"))
+        .map_err(|error| fullapp_i18n::t!("build-canvas-could-not-render-png", error = error.to_string()))
 }
 
 #[derive(Default)]
@@ -156,7 +156,7 @@ impl State {
         };
         let modal = egui::Modal::new(egui::Id::new("build-screen-capture")).show(ctx, |ui| {
             ui.set_min_width(320.0);
-            ui.heading("Send page to Screen");
+            ui.heading(fullapp_i18n::t!("build-canvas-send-page-to-screen"));
             ui.label(&page.name);
             egui::ComboBox::from_id_salt("capture-device")
                 .selected_text(settings.device.name)
@@ -178,20 +178,20 @@ impl State {
                     }
                 });
             ui.horizontal(|ui| {
-                ui.label("Pixel scale");
+                ui.label(fullapp_i18n::t!("build-canvas-pixel-scale"));
                 for scale in [1, 2, 3] {
                     ui.selectable_value(&mut settings.scale, scale, format!("{scale}×"));
                 }
             });
             ui.horizontal(|ui| {
-                ui.checkbox(&mut settings.landscape, "Landscape");
-                ui.checkbox(&mut settings.safe_area, "Safe area");
-                ui.checkbox(&mut settings.dark, "Dark");
+                ui.checkbox(&mut settings.landscape, fullapp_i18n::t!("build-canvas-landscape"));
+                ui.checkbox(&mut settings.safe_area, fullapp_i18n::t!("build-canvas-safe-area"));
+                ui.checkbox(&mut settings.dark, fullapp_i18n::t!("build-canvas-dark"));
             });
             ui.horizontal(|ui| {
                 (
-                    ui.button("Cancel").clicked(),
-                    ui.button("Send to Screen").clicked(),
+                    ui.button(fullapp_i18n::t!("cancel")).clicked(),
+                    ui.button(fullapp_i18n::t!("build-canvas-send-to-screen")).clicked(),
                 )
             })
             .inner
@@ -221,7 +221,7 @@ impl State {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return None,
             Err(TryRecvError::Disconnected) => {
-                Err("The page capture stopped before completion.".into())
+                Err(fullapp_i18n::t!("build-canvas-capture-stopped"))
             }
         };
         self.job = None;
@@ -236,7 +236,7 @@ fn render_screenshot(
 ) -> Result<Screenshot, String> {
     let page = project
         .page(page_id)
-        .ok_or("The page is no longer available.")?;
+        .ok_or_else(|| fullapp_i18n::t!("build-canvas-page-no-longer-available"))?;
     let size = crate::editor::canvas::screen::device_size(&settings.device, settings.landscape);
     let image = crate::localization::with_running_language(settings.language.clone(), || {
         render(

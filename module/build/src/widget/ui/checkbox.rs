@@ -4,6 +4,7 @@ use crate::editor::property::form_kit as kit;
 use crate::core::model::Node;
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{list_tile, toggle};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::Checkbox, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 pub(crate) static LIST_TILE: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::CheckboxListTile, panel: &TILE_PANEL, sections: &list_tile::SECTIONS, build: Some(tile_build) };
@@ -18,24 +19,25 @@ fn panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     let circular = radius + 72.0;
     let density = circular + 33.0;
     kit::body(ui, density + kit::UNDER + kit::FIELD + 10.0, |ui, x, w, top| {
-        toggle::initial_rows(ui, ctx, x, top + ink, "Checkbox Initial Value");
-        toggle::color_row(ui, ctx, x, top + colors, "Checked Color", "activeColor", "color");
-        toggle::color_row(ui, ctx, x + kit::RIGHT, top + colors, "Check Border Color", "borderColor", "check_border");
-        toggle::color_row(ui, ctx, x, top + check, "Check Color", "checkColor", "check_color");
+        toggle::initial_rows(ui, ctx, x, top + ink, &ff("Checkbox Initial Value"));
+        toggle::color_row(ui, ctx, x, top + colors, &ff("Checked Color"), "activeColor", "color");
+        toggle::color_row(ui, ctx, x + kit::RIGHT, top + colors, &ff("Check Border Color"), "borderColor", "check_border");
+        toggle::color_row(ui, ctx, x, top + check, &ff("Check Color"), "checkColor", "check_color");
         let mut corners = check_corners(ctx.props);
         if kit::radius(ui, x, w, top + radius, ctx.id, "radius", &mut corners[0], ctx.bindings, ctx.choices) { set_check_corners(ctx.props, [corners[0]; 4]); }
         let mut on = ctx.props.form().circular_check;
         let mut none = crate::core::bindings::Bindings::new();
-        if kit::switch(ui, x, w, top + circular, (ctx.id, "circular"), "Circular Check", None, &mut none, ctx.choices, &mut on) { ctx.props.form_mut().circular_check = on; }
-        kit::label(ui, x, top + density, "Density");
+        if kit::switch(ui, x, w, top + circular, (ctx.id, "circular"), &ff("Circular Check"), None, &mut none, ctx.choices, &mut on) { ctx.props.form_mut().circular_check = on; }
+        kit::label(ui, x, top + density, &ff("Density"));
         let current = DENSITY_LIST.iter().position(|(_, v)| *v == ctx.props.form().density).unwrap_or(0);
-        let labels: Vec<&str> = DENSITY_LIST.iter().map(|(l, _)| *l).collect();
-        if let Some(i) = kit::select(ui, kit::field(x, top + density, w), egui::Id::new(("ck-density", ctx.id)), DENSITY_LIST[current].0, &labels, Some(current), 3) {
+        let names: Vec<String> = DENSITY_LIST.iter().map(|(l, _)| ff(l)).collect();
+        let labels: Vec<&str> = names.iter().map(String::as_str).collect();
+        if let Some(i) = kit::select(ui, kit::field(x, top + density, w), egui::Id::new(("ck-density", ctx.id)), &names[current], &labels, Some(current), 3) {
             ctx.props.form_mut().density = DENSITY_LIST[i].1.into();
         }
     });
 }
-static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, "Checkbox Initial Value", &[(0, 0, "Checked Color", "activeColor", "color"), (0, 1, "Unchecked Color", "borderColor", "check_border"), (1, 0, "Check Color", "checkColor", "check_color")], true, true, toggle::CHECK_DISABLE)))];
+static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, &ff("Checkbox Initial Value"), &[(0, 0, "Checked Color", "activeColor", "color"), (0, 1, "Unchecked Color", "borderColor", "check_border"), (1, 0, "Check Color", "checkColor", "check_color")], true, true, toggle::CHECK_DISABLE)))];
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::forms as f;
     let d = f::Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();

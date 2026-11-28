@@ -113,7 +113,7 @@ pub fn paint(painter: &egui::Painter, project: &Project, bar: &AppBar, at: egui:
     let galley = painter.layout_job(job(color));
     let rect = align.anchor_size(at, galley.size());
     for (i, shadow) in b.text_shadows.iter().enumerate() {
-        let c = b.text_shadow_colors.get(i).filter(|c| **c != ColorRef::None).map(&resolve).unwrap_or(egui::Color32::from_black_alpha(64));
+        let c = b.text_shadow_colors.get(i).filter(|c| **c != ColorRef::None).map(&resolve).unwrap_or(crate::editor::property::content_props::TEXT_SHADOW);
         painter.galley(rect.min + egui::vec2(shadow[0], shadow[1]) * s, painter.layout_job(job(c)), c);
     }
     painter.galley(rect.min, galley, color);

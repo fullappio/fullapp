@@ -1,5 +1,7 @@
 pub(crate) use crate::widget::tab_bar::*;
-use crate::studio::MUTED;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::model::{ColorRef, Kind, Node, TabBarStyle, VarType};
 use crate::editor::property::{color_field, padding_editor, row, toggle};
 use egui::{RichText, Ui};
@@ -37,16 +39,17 @@ pub fn active_tab(editor: &mut crate::editor::Editor, ui: &mut Ui) {
 }
 fn tab_label(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    crate::core::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| { ui.text_edit_singleline(p.text_mut()); });
-    if ui.button("Edit Label Style").on_hover_text("You can edit the label style from the TabBar properties. Click here to do so.").clicked() {
+    crate::core::bindings::row_keyed(ui, &ff("Text"), ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| { ui.text_edit_singleline(p.text_mut()); });
+    if ui.button(t!("build-panel-tab-bar-edit-label-style")).on_hover_text(t!("build-panel-tab-bar-edit-label-style-tip")).clicked() {
         ctx.select_parent = true;
     }
 }
 fn tab_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
     let p = &mut *ctx.props;
-    ui.label(RichText::new("Tab icon type, size, and color.").color(MUTED).size(12.0));
-    row(ui, "Icon", |ui| {
+    let muted = color(ui, Role::TextMuted);
+    ui.label(RichText::new(t!("build-panel-tab-bar-icon-help")).color(muted).size(12.0));
+    row(ui, &ff("Icon"), |ui| {
         let mut has = !p.icon().is_empty();
         if ui.checkbox(&mut has, "").changed() {
             *p.icon_mut() = if has { "add".into() } else { String::new() };
@@ -56,10 +59,10 @@ fn tab_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
     });
     if !p.icon().is_empty() {
-        row(ui, "Icon Size", |ui| { ui.add(egui::DragValue::new(p.icon_size_mut()).range(4.0..=96.0)); });
-        row(ui, "Icon Color", |ui| color_field(ui, ("tab-icon-color", id), p.color_mut(), theme, true));
-        row(ui, "Align Horizontally", |ui| { toggle(ui, p.icon_inline_mut()).on_hover_text("By default the icon is rendered above the label. Check this button to align it to the left instead."); });
-        ui.label(RichText::new("Icon Margin").color(MUTED).size(12.0));
+        row(ui, &ff("Icon Size"), |ui| { ui.add(egui::DragValue::new(p.icon_size_mut()).range(4.0..=96.0)); });
+        row(ui, &ff("Icon Color"), |ui| color_field(ui, ("tab-icon-color", id), p.color_mut(), theme, true));
+        row(ui, &ff("Align Horizontally"), |ui| { toggle(ui, p.icon_inline_mut()).on_hover_text(t!("build-panel-tab-bar-align-horizontally-tip")); });
+        ui.label(RichText::new(ff("Icon Margin")).color(muted).size(12.0));
         padding_editor(ui, &mut p.padding, &[]);
     }
 }

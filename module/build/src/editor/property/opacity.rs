@@ -1,17 +1,21 @@
 pub use fullapp_build_core::editor::property::opacity::*;
 use crate::{core::{bindings::{Choice, Input}, model::Project}, render::Runtime};
 use egui::{Context, Id, Ui, Vec2};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
     if opacity.value.variable.is_some() {
-        crate::editor::property::inspector::input_ui(ui, "Opacity", &mut opacity.value, choices);
+        crate::editor::property::inspector::input_ui(ui, &ff("Opacity"), &mut opacity.value, choices);
     } else {
+        let [muted, glyph_color] = fullapp_theme::colors(ui, [Role::TextMuted, Role::BuildPropsBindGlyph]);
         fullapp_ui::control::horizontal(ui, 16.0, |ui| {
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.x = 6.0;
-            let label = ui.add(egui::Label::new(egui::RichText::new("Opacity").color(crate::studio::MUTED).size(crate::editor::property::ROW_LABEL)).sense(egui::Sense::click()));
+            let label = ui.add(egui::Label::new(egui::RichText::new(t!("build-props-opacity")).color(muted).size(crate::editor::property::ROW_LABEL)).sense(egui::Sense::click()));
             let bind = egui::RichText::new('\u{e986}'.to_string()).font(egui::FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())))
-                .color(egui::Color32::from_rgb(0xF0, 0x9A, 0x6A));
+                .color(glyph_color);
             let glyph = ui.add(egui::Button::new(bind).frame(false));
             crate::editor::property::page_panel::opacity_variable(ui, &label.union(glyph.clone()), glyph.rect.center(), opacity, choices);
         });
@@ -21,12 +25,12 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
         let field_rect = egui::Rect::from_min_max(egui::pos2(row.right() - 97.0, row.top()), egui::pos2(row.right() - 1.0, row.bottom()));
         let rail = egui::Rect::from_min_max(egui::pos2(row.left() + 2.0, row.center().y - 10.0), egui::pos2(field_rect.left() - 5.0, row.center().y + 10.0));
         let slider = ui.new_child(egui::UiBuilder::new().max_rect(rail)).scope(|ui| { ui.spacing_mut().slider_width = rail.width(); slider(ui, &mut value) }).inner;
-        ui.painter().rect_stroke(field_rect, 8, egui::Stroke::new(1.0, crate::editor::property::HEAD_FIELD_EDGE), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(field_rect, 8, egui::Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), egui::StrokeKind::Inside);
         let draft_id = egui::Id::new(("opacity-field-draft", ui.id()));
         let focused = ui.memory(|m| m.focused()).is_some_and(|f| ui.data(|d| d.get_temp::<egui::Id>(draft_id.with("edit"))) == Some(f));
         let mut text = if focused { ui.data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| format!("{value:.1}")) } else { format!("{value:.1}") };
         let field = ui.new_child(egui::UiBuilder::new().max_rect(field_rect.shrink2(egui::vec2(11.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
-            ui.visuals_mut().override_text_color = Some(crate::studio::TEXT);
+            ui.visuals_mut().override_text_color = Some(color(ui, Role::Text));
             ui.add(egui::TextEdit::singleline(&mut text).id_salt("opacity-field").return_key(None).frame(false).margin(egui::Margin::ZERO).font(egui::FontId::proportional(13.0)).desired_width(field_rect.width() - 22.0))
         }).inner;
         ui.data_mut(|d| d.insert_temp(draft_id.with("edit"), field.id));
@@ -35,17 +39,17 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
         if slider.changed() || field.changed() { opacity.value.value = value.to_string(); }
     }
     if let Some(animation) = opacity.animation.as_mut() {
-        crate::editor::property::inspector::input_ui(ui, "Duration (ms)", &mut animation.duration, choices);
-        egui::ComboBox::from_id_salt("opacity-curve").selected_text(&animation.curve).show_ui(ui, |ui| {
-            for curve in crate::editor::property::inspector::ANIMATION_CURVES { ui.selectable_value(&mut animation.curve, (*curve).into(), *curve); }
+        crate::editor::property::inspector::input_ui(ui, &ff("Duration (ms)"), &mut animation.duration, choices);
+        egui::ComboBox::from_id_salt("opacity-curve").selected_text(ff(&animation.curve)).show_ui(ui, |ui| {
+            for curve in crate::editor::property::inspector::ANIMATION_CURVES { ui.selectable_value(&mut animation.curve, (*curve).into(), ff(curve)); }
         });
-        if ui.small_button("Remove Animated Opacity").clicked() { opacity.set_animated(false); }
+        if ui.small_button(t!("build-props-remove-animated-opacity")).clicked() { opacity.set_animated(false); }
     } else {
         let bound = opacity.value.variable.is_some();
         ui.add_space(8.0 - ui.spacing().item_spacing.y);
-        let response = fullapp_ui::control::add_animated(ui, "Add Animated Opacity", bound);
+        let response = fullapp_ui::control::add_animated(ui, &t!("build-props-add-animated-opacity"), bound);
         if response.clicked() { opacity.set_animated(true); }
-        if !bound { crate::editor::property::panel_tip_wrapped(ui, response.id, response.rect, response.hovered(), "Only opacity values set from variables can be animated", 400.0, false); }
+        if !bound { crate::editor::property::panel_tip_wrapped(ui, response.id, response.rect, response.hovered(), &t!("build-props-only-variable-opacity-animates"), 400.0, false); }
     }
 }
 

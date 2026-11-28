@@ -1,8 +1,10 @@
 pub(crate) use crate::widget::custom_widget::*;
-use crate::studio::{MUTED, RED};
 use crate::core::model::{Node, Trigger};
 use egui::{RichText, Ui};
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::CustomWidget, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -15,7 +17,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(p.custom_name()).show_ui(ui, |ui| {
             for file in sources.iter().filter(|f| f.category == "Widgets") { ui.selectable_value(p.custom_name_mut(), file.name.clone(), &file.name); }
         });
-        ui.colored_label(RED, "Missing custom widget definition");
+        ui.colored_label(color(ui, Role::BuildEditorRed), t!("build-panel-custom-widget-missing-definition"));
         return;
     };
     let choices = ctx.choices;
@@ -52,7 +54,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
                 }
             } else {
                 ui.add(egui::TextEdit::singleline(&mut value).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center)
-                    .hint_text(if arg.nullable { "Optional" } else { "" }));
+                    .hint_text(if arg.nullable { ff("Optional") } else { String::new() }));
             }
             if stored.as_ref() != Some(&value) && !(stored.is_none() && value.is_empty()) { ctx.props.custom_args_mut().insert(arg.name.clone(), value); }
         });
@@ -61,17 +63,18 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let count = callbacks.len();
     for (i, arg) in callbacks.into_iter().enumerate() {
         ui.add_space(2.0);
-        ui.label(RichText::new(&arg.name).font(egui::FontId::new(13.5, crate::render::bold_family())).color(crate::studio::TEXT));
+        ui.label(RichText::new(&arg.name).font(egui::FontId::new(13.5, crate::render::bold_family())).color(color(ui, Role::Text)));
         ui.add_space(4.0);
         let trigger = ctx.props.custom_args().get(&arg.name).and_then(|v| Trigger::from_label(v));
         let actions = trigger.and_then(|t| ctx.flows.iter().find(|f| f.trigger == t)).map(|f| configured(&f.actions)).unwrap_or(0);
         let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 52.0), egui::Sense::click());
+        let [text, muted, raised, edge] = fullapp_theme::colors(ui, [Role::Text, Role::TextMuted, Role::SurfaceRaised, Role::BuildPanelEdge]);
         let painter = ui.painter();
-        painter.rect(rect, 8, if response.hovered() { crate::studio::PANEL2 } else { egui::Color32::TRANSPARENT }, egui::Stroke::new(1.0, egui::Color32::from_rgb(46, 51, 58)), egui::StrokeKind::Inside);
-        painter.text(rect.left_top() + egui::vec2(12.0, 17.0), egui::Align2::LEFT_CENTER, "Open Action Flow Editor", egui::FontId::new(13.0, crate::render::bold_family()), crate::studio::TEXT);
-        let configured = match actions { 0 => "No actions configured".to_string(), 1 => "1 action configured".to_string(), n => format!("{n} actions configured") };
-        painter.text(rect.left_top() + egui::vec2(12.0, 36.0), egui::Align2::LEFT_CENTER, configured, egui::FontId::proportional(11.5), MUTED);
-        painter.text(egui::pos2(rect.right() - 18.0, rect.center().y), egui::Align2::CENTER_CENTER, "\u{e04d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        painter.rect(rect, 8, if response.hovered() { raised } else { egui::Color32::TRANSPARENT }, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+        painter.text(rect.left_top() + egui::vec2(12.0, 17.0), egui::Align2::LEFT_CENTER, t!("build-panel-custom-widget-open-action-flow-editor"), egui::FontId::new(13.0, crate::render::bold_family()), text);
+        let configured = match actions { 0 => t!("build-panel-custom-widget-no-actions-configured"), 1 => t!("build-panel-custom-widget-one-action-configured"), n => t!("build-panel-custom-widget-actions-configured", count = n.to_string()) };
+        painter.text(rect.left_top() + egui::vec2(12.0, 36.0), egui::Align2::LEFT_CENTER, configured, egui::FontId::proportional(11.5), muted);
+        painter.text(egui::pos2(rect.right() - 18.0, rect.center().y), egui::Align2::CENTER_CENTER, "\u{e04d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), muted);
         if response.clicked() {
             let trigger = trigger.unwrap_or_else(|| { let t = Trigger::callbacks(count).nth(i).unwrap_or(Trigger::OnTap); ctx.props.custom_args_mut().insert(arg.name.clone(), t.label().to_string()); t });
             ctx.open_flow = Some(trigger);
@@ -82,12 +85,12 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn enforce(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.add_space(2.0);
     let row = ui.horizontal(|ui| {
-        crate::editor::property::square_check(ui, ctx.props.enforce_custom_widget_dimensions_mut(), "Enforce Width and Height", crate::studio::TEXT);
+        crate::editor::property::square_check(ui, ctx.props.enforce_custom_widget_dimensions_mut(), &ff("Enforce Width and Height"), Role::Text);
         let (r, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
-        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), color(ui, Role::TextMuted));
         ui.interact(r, ui.id().with("enforce_info"), egui::Sense::hover())
     });
-    row.inner.on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
+    row.inner.on_hover_text(&t!("build-panel-custom-widget-wrap-this-custom-widget-in-a-container"));
 }
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::reserved::Dim;

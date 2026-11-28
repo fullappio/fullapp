@@ -1,17 +1,29 @@
 pub use fullapp_build_core::editor::property::page_panel::*;
 use crate::studio::FlowApp;
-use fullapp_ui::control::{glyph, regular, text, FIELD_BORDER, MENU_HIGHLIGHT as HOVER, MUTED, TEXT as BRIGHT};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use fullapp_ui::control::{glyph, regular, text};
 use crate::core::model::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::Editor;
 
 fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
-fn light(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("lucide-light".into())) }
-fn ff_icon(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("flutterflow-icons".into())) }
+const LUCIDE: &str = "lucide-light";
+const FLUTTERFLOW_ICONS: &str = "flutterflow-icons";
+const VISIBILITY: (&str, &str) = ("Visibility", "opacity add animated opacity");
+const SCAFFOLD_TITLE: &str = "Page (Scaffold) Properties";
+const NAV_TITLE: &str = "Nav Bar Item Properties";
+const ADDITIONAL_TITLE: &str = "Additional Flutter Properties";
+const SCAFFOLD_CODE: &str = "Scaffold(";
+
+fn light(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name(LUCIDE.into())) }
+fn ff_icon(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name(FLUTTERFLOW_ICONS.into())) }
 fn mono(size: f32) -> FontId { FontId::monospace(size) }
 
 fn tip_box(ctx: &egui::Context, at: egui::Pos2, align: Align2, id: impl std::hash::Hash, s: &str) {
-    let mut job = egui::text::LayoutJob::simple(s.to_string(), regular(13.0), BRIGHT, 280.0);
+    let bright = color(ctx, Role::FormText);
+    let mut job = egui::text::LayoutJob::simple(ff(s), regular(13.0), bright, 280.0);
     for sec in &mut job.sections { sec.format.line_height = Some(16.0); }
     let galley = ctx.fonts_mut(|f| f.layout_job(job));
     let size = vec2(galley.size().x + 16.0, galley.size().y + 8.0);
@@ -20,8 +32,8 @@ fn tip_box(ctx: &egui::Context, at: egui::Pos2, align: Align2, id: impl std::has
     let rect = rect.translate(vec2((screen.right() - 11.0 - rect.right()).min(0.0) + (screen.left() + 4.0 - rect.left()).max(0.0), 0.0));
     let rect = Rect::from_min_size(rect.min.round(), rect.size());
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new(("page_tip", id))));
-    painter.rect(rect, 6, crate::editor::left::CARD_FILL, Stroke::new(1.0, Color32::from_rgb(0x28, 0x2C, 0x32)), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(8.0, 4.0), galley, BRIGHT);
+    painter.rect(rect, 6, color(ctx, Role::FormSurface), Stroke::new(1.0, color(ctx, Role::BuildPropsTipEdge)), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(8.0, 4.0), galley, bright);
 }
 
 fn tip_under_at(ui: &Ui, anchor: Rect, center_x: f32, id: impl std::hash::Hash, s: &str) {
@@ -41,29 +53,30 @@ fn rested(ui: &Ui, response: &Response) -> bool {
     true
 }
 
-fn label_text(ui: &Ui, pos: egui::Pos2, align: Align2, s: &str, q: &str, size: f32, color: Color32) -> Rect {
+fn label_text(ui: &Ui, pos: egui::Pos2, align: Align2, s: &str, q: &str, size: f32, tone: Color32) -> Rect {
     let found = (!q.is_empty()).then(|| s.to_lowercase().find(&q.to_lowercase())).flatten();
-    let Some(start) = found else { return text(ui, pos, align, s, regular(size), color) };
+    let Some(start) = found else { return text(ui, pos, align, s, regular(size), tone) };
     let end = start + q.len();
     let mut job = egui::text::LayoutJob::default();
-    for (part, font, c) in [(&s[..start], regular(size), color), (&s[start..end], bold(size), FOUND), (&s[end..], regular(size), color)] {
+    let hit = color(ui, Role::BuildPropsSearchHit);
+    for (part, font, c) in [(&s[..start], regular(size), tone), (&s[start..end], bold(size), hit), (&s[end..], regular(size), tone)] {
         if !part.is_empty() { job.append(part, 0.0, egui::TextFormat { font_id: font, color: c, ..Default::default() }); }
     }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let rect = align.anchor_size(pos, galley.size());
-    ui.painter().galley(rect.min, galley, color);
+    ui.painter().galley(rect.min, galley, tone);
     rect
 }
 
 #[allow(clippy::too_many_arguments)]
 fn field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, error: bool, font: FontId, pad: f32) -> Response {
     let focused = ui.memory(|m| m.has_focus(id));
-    let edge = if error { RED } else if focused { FOCUS_EDGE } else { FIELD_BORDER };
-    ui.painter().rect(rect, 8, DARK, Stroke::new(1.0, edge), StrokeKind::Inside);
+    let edge = if error { color(ui, Role::BuildPropsDanger) } else if focused { color(ui, Role::BuildPropsFocusEdge) } else { color(ui, Role::FormFieldEdge) };
+    ui.painter().rect(rect, 8, color(ui, Role::BuildPropsCardFill), Stroke::new(1.0, edge), StrokeKind::Inside);
     let inner = Rect::from_min_max(pos2(rect.left() + pad, rect.top() + 1.0), pos2(rect.right() - pad, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    child.add_sized(inner.size(), egui::TextEdit::singleline(value).id(id).frame(false).font(font.clone()).text_color(BRIGHT)
-        .hint_text(egui::RichText::new(hint).font(font).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center))
+    child.add_sized(inner.size(), egui::TextEdit::singleline(value).id(id).frame(false).font(font.clone()).text_color(color(ui, Role::FormText))
+        .hint_text(egui::RichText::new(hint).font(font).color(color(ui, Role::FormTextMuted))).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center))
 }
 
 fn switch(ui: &mut Ui, right: f32, cy: f32, on: bool, id: Id) -> Response {
@@ -74,36 +87,43 @@ fn switch(ui: &mut Ui, right: f32, cy: f32, on: bool, id: Id) -> Response {
 }
 
 fn switch_row(ui: &mut Ui, label: &str, on: &mut bool, tip_text: &str, q: &str) -> bool {
+    let key = label;
+    let shown = ff(label);
+    let label = shown.as_str();
     let width = ui.available_width();
     let (row, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
     let room = width - 46.0;
-    let galley = ui.fonts_mut(|f| f.layout(label.to_string(), regular(LABEL), MUTED, room));
+    let galley = ui.fonts_mut(|f| f.layout(label.to_string(), regular(LABEL), color(ui, Role::FormTextMuted), room));
     let label_rect = if galley.rows.len() > 1 || q.is_empty() {
         let r = Rect::from_min_size(pos2(row.left(), row.center().y - galley.size().y / 2.0), galley.size());
-        if q.is_empty() { ui.painter().galley(r.min, galley, MUTED); r }
-        else { label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, q, LABEL, MUTED) }
-    } else { label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, q, LABEL, MUTED) };
-    let lr = ui.interact(label_rect, ui.id().with(("switch-label", label)), Sense::click());
-    if !tip_text.is_empty() && rested(ui, &lr) { tip_above(ui, label_rect, ("switch-tip", label), tip_text); }
-    let sw = switch(ui, row.right(), row.center().y, *on, ui.id().with(("switch", label)));
+        if q.is_empty() { ui.painter().galley(r.min, galley, color(ui, Role::FormTextMuted)); r }
+        else { label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, q, LABEL, color(ui, Role::FormTextMuted)) }
+    } else { label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, q, LABEL, color(ui, Role::FormTextMuted)) };
+    let lr = ui.interact(label_rect, ui.id().with(("switch-label", key)), Sense::click());
+    if !tip_text.is_empty() && rested(ui, &lr) { tip_above(ui, label_rect, ("switch-tip", key), tip_text); }
+    let sw = switch(ui, row.right(), row.center().y, *on, ui.id().with(("switch", key)));
     sw.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, label));
     if sw.clicked() || lr.clicked() { *on = !*on; return true; }
     false
 }
 
 fn label_row(ui: &mut Ui, label: &str, q: &str) -> Rect {
+    let label = ff(label);
+    let label = label.as_str();
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
-    label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, q, LABEL, MUTED)
+    label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, q, LABEL, color(ui, Role::FormTextMuted))
 }
 
 fn add_button(ui: &mut Ui, rect: Rect, label: &str, id: Id, strong: bool) -> Response {
+    let label = ff(label);
+    let label = label.as_str();
     let response = ui.interact(rect, id, Sense::click());
-    ui.painter().rect_filled(rect, 8, if response.hovered() { Color32::from_rgb(0x1C, 0x1F, 0x24) } else { DARK });
+    ui.painter().rect_filled(rect, 8, color(ui, if response.hovered() { Role::BuildPropsAddHover } else { Role::BuildPropsCardFill }));
     let font = if strong { bold(13.0) } else { regular(13.0) };
     let w = fullapp_ui::control::width(ui, label, font.clone()) + 22.0;
     let x = rect.center().x - w / 2.0;
-    glyph(ui, pos2(x + 6.0, rect.center().y), PLUS, 14.0, BRIGHT);
-    text(ui, pos2(x + 22.0, rect.center().y), Align2::LEFT_CENTER, label, font, BRIGHT);
+    glyph(ui, pos2(x + 6.0, rect.center().y), PLUS, 14.0, color(ui, Role::FormText));
+    text(ui, pos2(x + 22.0, rect.center().y), Align2::LEFT_CENTER, label, font, color(ui, Role::FormText));
     response
 }
 
@@ -113,22 +133,24 @@ fn discard_save(ui: &mut Ui, right: f32, top: f32, id: Id, strong: bool) -> (boo
     let discard = Rect::from_min_size(pos2(save.left() - 95.0, top), vec2(86.0, 30.0));
     let d = ui.interact(discard, id.with("discard"), Sense::click());
     let s = ui.interact(save, id.with("save"), Sense::click());
-    ui.painter().rect_filled(discard, 8, if d.hovered() { Color32::from_rgb(0x1C, 0x1F, 0x24) } else { DARK });
-    text(ui, discard.center(), Align2::CENTER_CENTER, "Discard", font.clone(), BRIGHT);
-    ui.painter().rect_filled(save, 8, if s.hovered() { Color32::from_rgb(0x5C, 0x52, 0xE9) } else { ACCENT });
-    text(ui, save.center(), Align2::CENTER_CENTER, "Save", font, Color32::WHITE);
+    ui.painter().rect_filled(discard, 8, color(ui, if d.hovered() { Role::BuildPropsAddHover } else { Role::BuildPropsCardFill }));
+    text(ui, discard.center(), Align2::CENTER_CENTER, &t!("build-props-discard"), font.clone(), color(ui, Role::FormText));
+    ui.painter().rect_filled(save, 8, color(ui, if s.hovered() { Role::BuildPropsSaveHover } else { Role::Accent }));
+    text(ui, save.center(), Align2::CENTER_CENTER, &t!("save"), font, color(ui, Role::AccentText));
     (d.clicked(), s.clicked())
 }
 
 fn checkbox(ui: &mut Ui, left: f32, cy: f32, on: bool, label: &str, id: Id) -> (bool, f32) {
     let bx = Rect::from_min_size(pos2(left, cy - 8.0), vec2(16.0, 16.0));
-    let label_rect = text(ui, pos2(bx.right() + 8.0, cy), Align2::LEFT_CENTER, label, regular(LABEL), MUTED);
+    let label = ff(label);
+    let label = label.as_str();
+    let label_rect = text(ui, pos2(bx.right() + 8.0, cy), Align2::LEFT_CENTER, label, regular(LABEL), color(ui, Role::FormTextMuted));
     let response = ui.interact(bx.union(label_rect), id, Sense::click());
     if on {
-        ui.painter().rect_filled(bx, 4, Color32::from_rgb(0x42, 0x36, 0xE6));
-        glyph(ui, bx.center(), CHECK, 12.0, Color32::WHITE);
+        ui.painter().rect_filled(bx, 4, color(ui, Role::BuildPropsCheckOn));
+        glyph(ui, bx.center(), CHECK, 12.0, color(ui, Role::AccentText));
     } else {
-        ui.painter().rect(bx, 4, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x4F, 0x54, 0x5B)), StrokeKind::Inside);
+        ui.painter().rect(bx, 4, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::BuildPropsCheckOff)), StrokeKind::Inside);
     }
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, label));
     (response.clicked(), label_rect.right())
@@ -163,24 +185,24 @@ pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
     let bg = ui.painter().add(egui::Shape::Noop);
     for i in 0..3 {
         let row = Rect::from_min_max(pos2(left, y), pos2(right, y + 41.0));
-        let title = ["Page Parameters", "Route Settings", "Page Imports"][i];
+        let title = ff(["Page Parameters", "Route Settings", "Page Imports"][i]);
         let response = ui.interact(row, id.with(("row", i)), Sense::click());
         if !cards.open[i] && ui.rect_contains_pointer(row) {
             let corners = if i == 0 { egui::CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 } } else { egui::CornerRadius::ZERO };
-            ui.painter().rect_filled(row, corners, Color32::from_rgb(0x1B, 0x1E, 0x22));
+            ui.painter().rect_filled(row, corners, color(ui, Role::BuildPropsRowHover));
         }
-        text(ui, pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, title, bold(12.7), BRIGHT);
+        text(ui, pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, &title, bold(12.7), color(ui, Role::FormText));
         let icon = Rect::from_center_size(pos2(row.right() - 20.0, row.center().y), vec2(22.0, 22.0));
         let icon_response = ui.interact(icon, id.with(("icon", i)), Sense::click());
         let open = cards.open[i];
         if open {
-            glyph(ui, icon.center(), MINUS, 15.0, BRIGHT);
-            if rested(ui, &icon_response) { tip_under(ui, icon, id.with(("tip", i)), "Minimize"); }
+            glyph(ui, icon.center(), MINUS, 15.0, color(ui, Role::FormText));
+            if rested(ui, &icon_response) { tip_under(ui, icon, id.with(("tip", i)), &t!("build-props-minimize")); }
         } else {
-            if i == 1 { text(ui, pos2(row.right() - 33.0, row.center().y), Align2::RIGHT_CENTER, &page.route, regular(12.0), MUTED); }
+            if i == 1 { text(ui, pos2(row.right() - 33.0, row.center().y), Align2::RIGHT_CENTER, &page.route, regular(12.0), color(ui, Role::FormTextMuted)); }
             let lit = response.hovered() || icon_response.hovered();
-            ui.painter().text(icon.center(), Align2::CENTER_CENTER, PENCIL.to_string(), light(15.0), if lit { BRIGHT } else { MUTED });
-            if rested(ui, &icon_response) { tip_under(ui, icon, id.with(("tip", i)), "Edit"); }
+            ui.painter().text(icon.center(), Align2::CENTER_CENTER, PENCIL.to_string(), light(15.0), if lit { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+            if rested(ui, &icon_response) { tip_under(ui, icon, id.with(("tip", i)), &t!("edit")); }
         }
         if icon_response.clicked() || (!open && response.clicked()) {
             cards.open[i] = !open;
@@ -201,7 +223,7 @@ pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
         }
     }
     let card = Rect::from_min_max(pos2(left, top), pos2(right, y + 1.0));
-    ui.painter().set(bg, egui::Shape::rect_filled(card.with_max_y(y + 14.0), egui::CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 }, HEAD_FILL));
+    ui.painter().set(bg, egui::Shape::rect_filled(card.with_max_y(y + 14.0), egui::CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 }, color(ui, Role::BuildPropsHeadFill)));
     ui.allocate_rect(Rect::from_min_max(pos2(ui.max_rect().left(), top - 6.0), pos2(right, y + 1.0)), Sense::hover());
     ui.data_mut(|d| d.insert_temp(id, cards));
     ui.add_space(-ui.spacing().item_spacing.y);
@@ -214,33 +236,33 @@ fn parameter_card(ui: &mut Ui, v: &mut Variable, n: usize, folded: &mut bool, fo
     let head = Rect::from_min_size(pos2(left, top), vec2(width, 42.0));
     let mut remove = false;
     let bg = ui.painter().add(egui::Shape::Noop);
-    let title = if v.name.trim().is_empty() { format!("Parameter {n}") } else { v.name.clone() };
-    text(ui, pos2(head.left() + 13.0, head.center().y), Align2::LEFT_CENTER, &title, fullapp_ui::control::semibold(13.0), BRIGHT);
+    let title = if v.name.trim().is_empty() { t!("build-props-parameter-n", number = n.to_string()) } else { v.name.clone() };
+    text(ui, pos2(head.left() + 13.0, head.center().y), Align2::LEFT_CENTER, &title, fullapp_ui::control::semibold(13.0), color(ui, Role::FormText));
     let trash = Rect::from_center_size(pos2(head.right() - 46.0, head.center().y), vec2(24.0, 24.0));
     let tr = ui.interact(trash, id.with("trash"), Sense::click());
-    if tr.hovered() { ui.painter().rect_filled(trash, 5, Color32::from_rgb(0x3A, 0x1F, 0x22)); }
-    glyph(ui, trash.center(), TRASH, 14.0, if tr.hovered() { RED } else { MUTED });
-    if rested(ui, &tr) { tip_under(ui, trash, id.with("trash-tip"), "Remove"); }
+    if tr.hovered() { ui.painter().rect_filled(trash, 5, color(ui, Role::BuildPropsTrashHover)); }
+    glyph(ui, trash.center(), TRASH, 14.0, if tr.hovered() { color(ui, Role::BuildPropsDanger) } else { color(ui, Role::FormTextMuted) });
+    if rested(ui, &tr) { tip_under(ui, trash, id.with("trash-tip"), &t!("remove")); }
     if tr.clicked() { remove = true; }
     let chevron = Rect::from_center_size(pos2(head.right() - 20.0, head.center().y), vec2(22.0, 22.0));
     let cr = ui.interact(chevron, id.with("fold"), Sense::click());
-    glyph(ui, chevron.center(), if *folded { CHEVRON_UP } else { CHEVRON_DOWN }, 14.0, if cr.hovered() { BRIGHT } else { MUTED });
+    glyph(ui, chevron.center(), if *folded { CHEVRON_UP } else { CHEVRON_DOWN }, 14.0, if cr.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     if cr.clicked() { *folded = !*folded; }
     let mut bottom = head.bottom();
     if !*folded {
-        ui.painter().hline(head.x_range(), head.bottom(), Stroke::new(1.0, RULE));
+        ui.painter().hline(head.x_range(), head.bottom(), Stroke::new(1.0, color(ui, Role::BuildPropsCardRule)));
         let x = left + 12.0;
         let w = width - 24.0;
         let mut y = head.bottom();
-        text(ui, pos2(x, y + 21.0), Align2::LEFT_CENTER, "Parameter Name", regular(LABEL), MUTED);
+        text(ui, pos2(x, y + 21.0), Align2::LEFT_CENTER, &t!("build-props-parameter-name"), regular(LABEL), color(ui, Role::FormTextMuted));
         let name_id = id.with("name");
         let r = field(ui, Rect::from_min_size(pos2(x, y + 34.0), vec2(w, 31.0)), name_id, &mut v.name, "", false, regular(LABEL), 10.0);
         if focus { r.request_focus(); }
         y += 65.0;
-        text(ui, pos2(x, y + 21.0), Align2::LEFT_CENTER, "Description", regular(LABEL), MUTED);
+        text(ui, pos2(x, y + 21.0), Align2::LEFT_CENTER, &t!("build-props-description"), regular(LABEL), color(ui, Role::FormTextMuted));
         field(ui, Rect::from_min_size(pos2(x, y + 34.0), vec2(w, 34.0)), id.with("description"), &mut v.description, "", false, regular(LABEL), 10.0);
         y += 68.0;
-        text(ui, pos2(x, y + 21.0), Align2::LEFT_CENTER, "Type", regular(LABEL), MUTED);
+        text(ui, pos2(x, y + 21.0), Align2::LEFT_CENTER, &t!("build-props-type"), regular(LABEL), color(ui, Role::FormTextMuted));
         let select = Rect::from_min_size(pos2(x, y + 34.0), vec2(w, 31.0));
         type_select(ui, select, v, id.with("type"), types);
         y += 65.0;
@@ -251,7 +273,7 @@ fn parameter_card(ui: &mut Ui, v: &mut Variable, n: usize, folded: &mut bool, fo
         bottom = y + 57.0;
     }
     let card = Rect::from_min_max(pos2(left, top), pos2(left + width, bottom));
-    ui.painter().set(bg, egui::Shape::Rect(egui::epaint::RectShape::new(card, 8, DARK, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside)));
+    ui.painter().set(bg, egui::Shape::Rect(egui::epaint::RectShape::new(card, 8, color(ui, Role::BuildPropsCardFill), Stroke::new(1.0, color(ui, Role::BuildPropsCardEdgeStrong)), StrokeKind::Inside)));
     ui.allocate_rect(card, Sense::hover());
     remove
 }
@@ -262,26 +284,26 @@ fn type_select(ui: &mut Ui, rect: Rect, v: &mut Variable, id: Id, types: &[(Stri
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
     if response.clicked() { open = !open; }
     let chosen = v.data_type != "__unset";
-    ui.painter().rect(rect, 8, DARK, Stroke::new(1.0, if open { FOCUS_EDGE } else { FIELD_BORDER }), StrokeKind::Inside);
-    let shown = if chosen { type_label(v, types).unwrap_or_else(|| v.ty.label().to_string()) } else { "Select".into() };
-    text(ui, pos2(rect.left() + 10.0, rect.center().y), Align2::LEFT_CENTER, &shown, regular(LABEL), if chosen { BRIGHT } else { MUTED });
-    glyph(ui, pos2(rect.right() - 14.0, rect.center().y), CHEVRON_DOWN, 13.0, MUTED);
+    ui.painter().rect(rect, 8, color(ui, Role::BuildPropsCardFill), Stroke::new(1.0, if open { color(ui, Role::BuildPropsFocusEdge) } else { color(ui, Role::FormFieldEdge) }), StrokeKind::Inside);
+    let shown = if chosen { ff(&type_label(v, types).unwrap_or_else(|| v.ty.label().to_string())) } else { t!("build-props-select") };
+    text(ui, pos2(rect.left() + 10.0, rect.center().y), Align2::LEFT_CENTER, &shown, regular(LABEL), if chosen { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+    glyph(ui, pos2(rect.right() - 14.0, rect.center().y), CHEVRON_DOWN, 13.0, color(ui, Role::FormTextMuted));
     if open {
         let list = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 6.0), vec2(rect.width(), 12.0 + 30.0 * types.len() as f32));
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (r, _) = ui.allocate_exact_size(list.size(), Sense::hover());
-            ui.painter().rect(r, 8, DARK, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
+            ui.painter().rect(r, 8, color(ui, Role::BuildPropsCardFill), Stroke::new(1.0, color(ui, Role::BuildPropsCardEdgeStrong)), StrokeKind::Inside);
             for (i, (name, ty, g)) in types.iter().enumerate() {
                 let row = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 6.0 + 30.0 * i as f32), vec2(r.width() - 8.0, 30.0));
                 let rr = ui.interact(row, id.with(("item", i)), Sense::click());
-                if rr.hovered() { ui.painter().rect_filled(row, 5, HOVER); }
+                if rr.hovered() { ui.painter().rect_filled(row, 5, color(ui, Role::FormHover)); }
                 let gc = pos2(row.left() + 20.0, row.center().y);
                 if g.chars().count() == 1 && (*g as &str).chars().next().is_some_and(|c| c as u32 >= 0xe000) {
-                    glyph(ui, gc, g.chars().next().unwrap_or(' '), 14.0, MUTED);
+                    glyph(ui, gc, g.chars().next().unwrap_or(' '), 14.0, color(ui, Role::FormTextMuted));
                 } else {
-                    text(ui, gc, Align2::CENTER_CENTER, g, regular(13.0), MUTED);
+                    text(ui, gc, Align2::CENTER_CENTER, g, regular(13.0), color(ui, Role::FormTextMuted));
                 }
-                text(ui, pos2(row.left() + 38.0, row.center().y), Align2::LEFT_CENTER, name, regular(LABEL), BRIGHT);
+                text(ui, pos2(row.left() + 38.0, row.center().y), Align2::LEFT_CENTER, &ff(name), regular(LABEL), color(ui, Role::FormText));
                 if rr.clicked() { v.ty = *ty; v.data_type.clear(); open = false; }
             }
         });
@@ -309,7 +331,7 @@ fn parameters_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Ca
     cards.focus_param = false;
     if let Some(i) = remove { params.remove(i); cards.folded.remove(i); }
     let (button, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
-    if add_button(ui, button, "Add Parameter", id.with("add"), true).clicked() {
+    if add_button(ui, button, &t!("build-props-add-parameter"), id.with("add"), true).clicked() {
         params.push(new_parameter());
         cards.folded.push(false);
         cards.focus_param = true;
@@ -326,7 +348,7 @@ fn parameters_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Ca
                 if let Some(pg) = editor.page_mut() { pg.params = saved.clone(); }
                 params = saved;
             } else {
-                fullapp_ui::control::show_toast_kind(ui.ctx(), "Current parameters are not properly set.", true);
+                fullapp_ui::control::show_toast_kind(ui.ctx(), &t!("build-props-parameters-not-properly-set"), true);
             }
         }
     }
@@ -340,18 +362,18 @@ fn route_body(editor: &mut Editor, ui: &mut Ui, page: &Page) {
     let right = ui.max_rect().right();
     ui.add_space(1.0);
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::hover());
-    text(ui, pos2(left - 1.0, row.center().y), Align2::LEFT_CENTER, "Route:", regular(LABEL), MUTED);
-    text(ui, pos2(left + 45.0, row.center().y), Align2::LEFT_CENTER, "/", bold(14.0), MUTED);
+    text(ui, pos2(left - 1.0, row.center().y), Align2::LEFT_CENTER, &t!("build-props-route"), regular(LABEL), color(ui, Role::FormTextMuted));
+    text(ui, pos2(left + 45.0, row.center().y), Align2::LEFT_CENTER, "/", bold(14.0), color(ui, Role::FormTextMuted));
     let id = Id::new(("page_route_field", page.id));
     let draft_id = id.with("draft");
     let current = page.route.trim_start_matches('/').to_string();
     let mut draft = ui.data(|d| d.get_temp::<(String, String)>(draft_id)).filter(|(s, _)| *s == current).map(|(_, d)| d).unwrap_or_else(|| current.clone());
     let rect = Rect::from_min_max(pos2(left + 61.0, row.top()), pos2(right + 1.0, row.bottom()));
     let focused = ui.memory(|m| m.has_focus(id));
-    ui.painter().rect(rect, 8, DARK, Stroke::new(1.0, if focused { FOCUS_EDGE } else { DARK }), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, color(ui, Role::BuildPropsCardFill), Stroke::new(1.0, if focused { color(ui, Role::BuildPropsFocusEdge) } else { color(ui, Role::BuildPropsCardFill) }), StrokeKind::Inside);
     let inner = rect.shrink2(vec2(10.0, 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let out = egui::TextEdit::singleline(&mut draft).id(id).frame(false).font(regular(LABEL)).text_color(BRIGHT)
+    let out = egui::TextEdit::singleline(&mut draft).id(id).frame(false).font(regular(LABEL)).text_color(color(ui, Role::FormText))
         .margin(egui::Margin::ZERO).vertical_align(egui::Align::Center).desired_width(inner.width()).show(&mut child);
     if out.response.gained_focus() {
         let mut state = out.state.clone();
@@ -382,10 +404,11 @@ fn imports_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Cards
     ui.add_space(1.0);
     let height = 19.0 * lines.len() as f32 + 25.0;
     let (bx, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-    ui.painter().rect(bx, 8, Color32::from_rgb(0x1B, 0x1F, 0x24), Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2F, 0x36)), StrokeKind::Inside);
+    ui.painter().rect(bx, 8, color(ui, Role::BuildPropsImportsFill), Stroke::new(1.0, color(ui, Role::BuildPropsImportsEdge)), StrokeKind::Inside);
     let clip = ui.painter().with_clip_rect(bx.shrink2(vec2(1.0, 1.0)));
+    let import_text = color(ui, Role::BuildPropsImportsText);
     for (i, line) in lines.iter().enumerate() {
-        clip.text(pos2(bx.left() + 12.0, bx.top() + 22.5 + 19.0 * i as f32), Align2::LEFT_CENTER, line, mono(12.0), Color32::from_rgb(0xAE, 0xB4, 0xBA));
+        clip.text(pos2(bx.left() + 12.0, bx.top() + 22.5 + 19.0 * i as f32), Align2::LEFT_CENTER, line, mono(12.0), import_text);
     }
     let mut imports = cards.imports.clone().unwrap_or_default();
     let mut remove = None;
@@ -403,19 +426,19 @@ fn imports_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Cards
         if !line.is_empty() {
             let x = Rect::from_center_size(pos2(r.right() - 17.0, r.center().y), vec2(20.0, 20.0));
             let xr = ui.interact(x, fid.with("x"), Sense::click());
-            glyph(ui, x.center(), X, 13.0, if xr.hovered() { BRIGHT } else { MUTED });
+            glyph(ui, x.center(), X, 13.0, if xr.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
             if xr.clicked() { remove = Some(i); }
         }
         if let Some(e) = error {
             let (er, _) = ui.allocate_exact_size(vec2(width, 27.0), Sense::hover());
-            text(ui, pos2(left + 10.0, er.top() + 17.0), Align2::LEFT_CENTER, e, regular(12.0), RED);
+            text(ui, pos2(left + 10.0, er.top() + 17.0), Align2::LEFT_CENTER, e, regular(12.0), color(ui, Role::BuildPropsDanger));
         }
     }
     cards.focus_import = false;
     if let Some(i) = remove { imports.remove(i); }
     ui.add_space(12.0);
     let (button, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    if add_button(ui, button, "Add Import", id.with("add"), false).clicked() {
+    if add_button(ui, button, &t!("build-props-add-import"), id.with("add"), false).clicked() {
         imports.push(String::new());
         cards.focus_import = true;
     }
@@ -427,7 +450,7 @@ fn imports_body(editor: &mut Editor, ui: &mut Ui, page: &Page, cards: &mut Cards
         if save {
             if any_error {
                 for i in 0..imports.len() { ui.data_mut(|d| d.insert_temp(id.with(("field", i)).with("touched"), true)); }
-                fullapp_ui::control::show_toast_kind(ui.ctx(), "Please fix the invalid imports before saving.", true);
+                fullapp_ui::control::show_toast_kind(ui.ctx(), &t!("build-props-fix-invalid-imports"), true);
             } else {
                 if let Some(pg) = editor.page_mut() { pg.imports.extend(imports.iter().map(|s| s.trim().to_string())); }
                 imports.clear();
@@ -453,8 +476,8 @@ pub fn head(editor: &mut Editor, ui: &mut Ui) {
     });
     let _ = scope;
     if let Some(r) = max_response {
-        glyph(ui, max_rect.center(), MAXIMIZE, 14.0, if r.hovered() { BRIGHT } else { MUTED });
-        if rested(ui, &r) { tip_under_at(ui, max_rect.translate(vec2(0.0, 4.0)), top.max(0.0) * 0.0 + ui.max_rect().center().x, ("page_maximize_tip", page.id), "Maximize properties"); }
+        glyph(ui, max_rect.center(), MAXIMIZE, 14.0, if r.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+        if rested(ui, &r) { tip_under_at(ui, max_rect.translate(vec2(0.0, 4.0)), top.max(0.0) * 0.0 + ui.max_rect().center().x, ("page_maximize_tip", page.id), &t!("build-props-maximize-properties")); }
         if r.clicked() {
             let id = cards_id(page.id);
             let mut cards: Cards = ui.data(|d| d.get_temp(id)).unwrap_or_default();
@@ -475,18 +498,18 @@ pub fn head(editor: &mut Editor, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.x = 0.0;
         let w = (ui.available_width() - 2.0 * 38.0).max(80.0);
         let r = crate::editor::property::name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut draft).id(fid).frame(false).desired_width(w)
-            .hint_text(egui::RichText::new("Name your widget").color(MUTED))));
+            .hint_text(egui::RichText::new(t!("build-props-name-your-widget")).color(color(ui, Role::FormTextMuted)))));
         name_rect = Rect::from_min_size(pos2(ui.max_rect().left(), ui.max_rect().top()), vec2(w, 32.0));
         focused = r.has_focus();
         response = Some(r);
-        duplicate = crate::editor::property::head_button(ui, COPY_PLUS, "", "Duplicate this page.").clicked();
-        delete = crate::editor::property::head_button(ui, TRASH, "", "Delete this page.").clicked();
+        duplicate = crate::editor::property::head_button(ui, COPY_PLUS, "", &t!("build-props-duplicate-this-page")).clicked();
+        delete = crate::editor::property::head_button(ui, TRASH, "", &t!("build-props-delete-this-page")).clicked();
     });
     let Some(response) = response else { return };
     if response.changed() { draft = clean_name(&draft); }
     let error = name_error(&editor.project, &draft, page.id).filter(|_| draft != page.name);
-    if error.is_some() { ui.painter().rect_stroke(name_rect, 8, Stroke::new(1.0, RED), StrokeKind::Inside); }
-    else if focused { ui.painter().rect_stroke(name_rect, 8, Stroke::new(1.0, FOCUS_EDGE), StrokeKind::Inside); }
+    if error.is_some() { ui.painter().rect_stroke(name_rect, 8, Stroke::new(1.0, color(ui, Role::BuildPropsDanger)), StrokeKind::Inside); }
+    else if focused { ui.painter().rect_stroke(name_rect, 8, Stroke::new(1.0, color(ui, Role::BuildPropsFocusEdge)), StrokeKind::Inside); }
     let commit = response.lost_focus() || (response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
     if commit && error.is_none() && draft != page.name {
         if let Some(pg) = editor.page_mut() {
@@ -509,12 +532,12 @@ pub fn head(editor: &mut Editor, ui: &mut Ui) {
             while shown.chars().count() > 1 && fullapp_ui::control::width(ui, &format!("{shown}..."), font.clone()) > room { shown.pop(); }
             shown = format!("{shown}...");
         }
-        text(ui, pos2(er.left() + 10.0, name_rect.bottom() + 16.0), Align2::LEFT_CENTER, &shown, font, RED);
+        text(ui, pos2(er.left() + 10.0, name_rect.bottom() + 16.0), Align2::LEFT_CENTER, &shown, font, color(ui, Role::BuildPropsDanger));
     }
     ui.add_space(4.0);
     let (drow, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
     let mut description = page.description.clone();
-    if field(ui, drow, Id::new(("page_description", page.id)), &mut description, "Describe your page here...", false, regular(LABEL), 10.0).changed() {
+    if field(ui, drow, Id::new(("page_description", page.id)), &mut description, &t!("build-props-describe-your-page"), false, regular(LABEL), 10.0).changed() {
         if let Some(pg) = editor.page_mut() { pg.description = description; }
     }
     if ui.data(|d| d.get_temp::<bool>(dialog_id).unwrap_or(false)) {
@@ -531,23 +554,23 @@ fn delete_dialog(ctx: &egui::Context, name: &str, allowed: bool) -> Option<bool>
     let mut answer = None;
     egui::Area::new(Id::new("page_delete_dim")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
         let (r, response) = ui.allocate_exact_size(screen.size(), Sense::click());
-        ui.painter().rect_filled(r, 0, Color32::from_black_alpha(156));
+        ui.painter().rect_filled(r, 0, color(ui, Role::BuildPropsDialogVeil));
         if response.clicked() { answer = Some(false); }
     });
     let size = vec2(400.0, 120.0);
     let rect = Rect::from_center_size(screen.center(), size);
     egui::Area::new(Id::new("page_delete_dialog")).order(egui::Order::Tooltip).fixed_pos(rect.min).show(ctx, |ui| {
         let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-        ui.painter().rect(r, 12, fullapp_ui::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x27, 0x2D)), StrokeKind::Inside);
-        text(ui, pos2(r.left() + 23.0, r.top() + 35.0), Align2::LEFT_CENTER, &format!("Delete {name}?"), bold(14.0), BRIGHT);
+        ui.painter().rect(r, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::BuildPropsDialogEdge)), StrokeKind::Inside);
+        text(ui, pos2(r.left() + 23.0, r.top() + 35.0), Align2::LEFT_CENTER, &t!("build-props-delete-name", name = name), bold(14.0), color(ui, Role::FormText));
         let no = Rect::from_min_size(pos2(r.left() + 262.0, r.top() + 65.0), vec2(55.0, 31.0));
         let yes = Rect::from_min_size(pos2(r.left() + 321.0, r.top() + 65.0), vec2(55.0, 31.0));
         let nr = ui.interact(no, Id::new("page_delete_no"), Sense::click());
         let yr = ui.interact(yes, Id::new("page_delete_yes"), Sense::click());
-        ui.painter().rect(no, 6, if nr.hovered() { HOVER } else { DARK }, Stroke::new(1.0, Color32::from_rgb(0x23, 0x27, 0x2D)), StrokeKind::Inside);
-        text(ui, no.center(), Align2::CENTER_CENTER, "No", regular(LABEL), BRIGHT);
-        ui.painter().rect_filled(yes, 6, if yr.hovered() { Color32::from_rgb(0xC0, 0x3B, 0x2E) } else { Color32::from_rgb(0xD5, 0x4A, 0x36) });
-        text(ui, yes.center(), Align2::CENTER_CENTER, "Yes", regular(LABEL), Color32::WHITE);
+        ui.painter().rect(no, 6, if nr.hovered() { color(ui, Role::FormHover) } else { color(ui, Role::BuildPropsCardFill) }, Stroke::new(1.0, color(ui, Role::BuildPropsDialogEdge)), StrokeKind::Inside);
+        text(ui, no.center(), Align2::CENTER_CENTER, &t!("no"), regular(LABEL), color(ui, Role::FormText));
+        ui.painter().rect_filled(yes, 6, color(ui, if yr.hovered() { Role::BuildPropsDestructiveHover } else { Role::BuildPropsDestructive }));
+        text(ui, yes.center(), Align2::CENTER_CENTER, &t!("yes"), regular(LABEL), color(ui, Role::AccentText));
         if nr.clicked() { answer = Some(false); }
         if yr.clicked() { answer = Some(allowed); }
     });
@@ -560,17 +583,19 @@ pub fn props(app: &mut FlowApp, ui: &mut Ui) {
     let choices = crate::editor::property::inspector::scoped_choices(app);
     if let Some(rq) = section_query(&q, "Visibility", VISIBILITY_ROWS) {
         let _ = rq;
-        crate::editor::property::section(ui, &q, "Visibility", "opacity add animated opacity", |ui| visibility(app, ui, &choices));
+        crate::editor::property::section(ui, &q, VISIBILITY.0, VISIBILITY.1, |ui| visibility(app, ui, &choices));
         visibility_summary(app, ui);
     }
-    if let Some(rq) = section_query(&q, "Page (Scaffold) Properties", SCAFFOLD_ROWS) {
-        crate::editor::property::section(ui, &q, "Page (Scaffold) Properties", &SCAFFOLD_ROWS.replace('\n', " "), |ui| scaffold(app, ui, &rq, &choices));
+    if let Some(rq) = section_query(&q, SCAFFOLD_TITLE, SCAFFOLD_ROWS) {
+        let rows = SCAFFOLD_ROWS.replace('\n', " ");
+        crate::editor::property::section(ui, &q, SCAFFOLD_TITLE, &rows, |ui| scaffold(app, ui, &rq, &choices));
     }
-    if let Some(rq) = section_query(&q, "Nav Bar Item Properties", NAV_ROWS) {
-        crate::editor::property::section(ui, &q, "Nav Bar Item Properties", &NAV_ROWS.replace('\n', " "), |ui| nav_bar(app, ui, &rq));
+    if let Some(rq) = section_query(&q, NAV_TITLE, NAV_ROWS) {
+        let rows = NAV_ROWS.replace('\n', " ");
+        crate::editor::property::section(ui, &q, NAV_TITLE, &rows, |ui| nav_bar(app, ui, &rq));
     }
-    if q.is_empty() || shows(&q, "Additional Flutter Properties") {
-        crate::editor::property::section(ui, &q, "Additional Flutter Properties", "", |ui| additional_flutter(app, ui));
+    if q.is_empty() || shows(&q, ADDITIONAL_TITLE) {
+        crate::editor::property::section(ui, &q, ADDITIONAL_TITLE, "", |ui| additional_flutter(app, ui));
     }
     ui.add_space(300.0);
     fullapp_ui::control::toasts(ui.ctx());
@@ -583,14 +608,14 @@ fn visibility_summary(editor: &mut Editor, ui: &mut Ui) {
     let Some((head, _)) = ui.data(|d| d.get_temp::<(Rect, f32)>(Id::new("section_head"))) else { return };
     let Some(pg) = editor.page() else { return };
     let chip = Rect::from_min_max(pos2(head.left() + 91.0, head.center().y - 15.5), pos2(head.right() - 22.0, head.center().y + 15.5));
-    ui.painter().rect(chip, 8, Color32::TRANSPARENT, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(chip, 8, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
     let sw = Rect::from_center_size(pos2(chip.left() + 16.0, chip.center().y), vec2(15.0, 15.0));
-    ui.painter().rect_filled(sw, 4, Color32::from_rgb(0xE0, 0x8C, 0x5F));
-    let value = if pg.opacity.value.variable.is_some() { "Custom".to_string() } else {
+    ui.painter().rect_filled(sw, 4, color(ui, Role::BuildPropsOpacitySwatch));
+    let value = if pg.opacity.value.variable.is_some() { ff("Custom") } else {
         format!("{}%", (pg.opacity.value.value.parse::<f64>().unwrap_or(1.0) * 100.0).round() as i64)
     };
-    text(ui, pos2(chip.left() + 32.0, chip.center().y), Align2::LEFT_CENTER, &value, regular(LABEL), BRIGHT);
-    glyph(ui, pos2(chip.right() - 15.0, chip.center().y), CHEVRON_DOWN, 12.0, MUTED);
+    text(ui, pos2(chip.left() + 32.0, chip.center().y), Align2::LEFT_CENTER, &value, regular(LABEL), color(ui, Role::FormText));
+    glyph(ui, pos2(chip.right() - 15.0, chip.center().y), CHEVRON_DOWN, 12.0, color(ui, Role::FormTextMuted));
     if ui.interact(chip, Id::new(("visibility_summary", pg.id)), Sense::click()).clicked() {
         ui.data_mut(|d| d.insert_temp(open_id, true));
     }
@@ -599,7 +624,7 @@ fn visibility_summary(editor: &mut Editor, ui: &mut Ui) {
 fn variable_glyph(ui: &mut Ui, center: egui::Pos2, id: Id) -> Response {
     let rect = Rect::from_center_size(center, vec2(18.0, 18.0));
     let response = ui.interact(rect, id, Sense::click());
-    ui.painter().text(center, Align2::CENTER_CENTER, "\u{e986}", ff_icon(14.0), VARIABLE);
+    ui.painter().text(center, Align2::CENTER_CENTER, "\u{e986}", ff_icon(14.0), color(ui, Role::Variable));
     response
 }
 
@@ -623,10 +648,10 @@ pub(crate) fn variable_popup(ui: &mut Ui, opener: &Response, anchor: egui::Pos2,
     let at = pos2(panel_left + 3.0 - size.x, top);
     let before = bindings.get(key).cloned();
     let area = egui::Area::new(popup.with("area")).order(egui::Order::Foreground).fixed_pos(at).show(ui.ctx(), |ui| {
-        egui::Frame::new().fill(fullapp_ui::control::PANEL).stroke(Stroke::new(1.0, CARD_EDGE)).corner_radius(10).inner_margin(egui::Margin { left: 11, right: 11, top: 7, bottom: 8 }).show(ui, |ui| {
+        egui::Frame::new().fill(color(ui, Role::FormSurface)).stroke(Stroke::new(1.0, color(ui, Role::BuildPropsCardEdgeStrong))).corner_radius(10).inner_margin(egui::Margin { left: 11, right: 11, top: 7, bottom: 8 }).show(ui, |ui| {
             ui.set_width(size.x - 22.0);
             ui.set_height(size.y - 18.0);
-            crate::editor::data::variable_sources::picker(ui, expected, key, bindings, choices, "Set from Variable");
+            crate::editor::data::variable_sources::picker(ui, expected, key, bindings, choices, &t!("build-props-set-from-variable"));
         });
     });
     let closed = ui.ctx().data(|d| d.get_temp::<bool>(Id::new("variable_popup_closed"))).unwrap_or(false);
@@ -672,7 +697,8 @@ pub fn color_row(app: &mut FlowApp, ui: &mut Ui, rect: Rect, color: &mut ColorRe
     settings.insert(draft.name().to_string(), color_value(color));
     app.project.swap_settings(&mut settings);
     ui.data_mut(|d| d.insert_temp(Id::new("color_field_panel"), true));
-    crate::setting::control::color_field_at(app, ui, &draft, rect, "", "Unset", true, ui.clip_rect().left() - 3.0);
+    let unset = t!("build-props-unset");
+    crate::setting::control::color_field_at(app, ui, &draft, rect, "", &unset, true, ui.clip_rect().left() - 3.0);
     ui.data_mut(|d| d.remove::<bool>(Id::new("color_field_panel")));
     app.project.swap_settings(&mut settings);
     let value = settings.remove(draft.name()).unwrap_or_default();
@@ -730,42 +756,43 @@ fn scaffold(app: &mut FlowApp, ui: &mut Ui, q: &str, choices: &[crate::core::bin
 fn safe_area(ui: &mut Ui, pg: &mut Page, q: &str) {
     let width = ui.available_width();
     let (row, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
-    let label = label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, "Safe Area", q, LABEL, MUTED);
+    let label = label_text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, "Safe Area", q, LABEL, color(ui, Role::FormTextMuted));
     let lr = ui.interact(label, Id::new(("page_safe_label", pg.id)), Sense::click());
     if rested(ui, &lr) { tip_above(ui, label, "page-safe-tip", TIP_SAFE_AREA); }
     let mut on = pg.effective_safe_area_edges().any();
     let sw = switch(ui, row.right(), row.center().y, on, Id::new(("page_safe_switch", pg.id)));
-    sw.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, "Safe Area"));
+    let safe_label = ff("Safe Area");
+    sw.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &safe_label));
     if sw.clicked() || lr.clicked() { on = !on; pg.set_safe_area_enabled(on); }
     let group = Rect::from_min_size(pos2(row.right() - 102.0, row.center().y - 16.0), vec2(64.0, 32.0));
-    ui.painter().rect_filled(group, 8, HEAD_FILL);
+    ui.painter().rect_filled(group, 8, color(ui, Role::BuildPropsHeadFill));
     let independent = pg.safe_area_edges.is_some();
-    for (i, (glyph_char, tip_text, mode)) in [(crate::studio::LUCIDE_SCAN, "Independent Safe Area", true), (crate::studio::LUCIDE_SQUARE, "Uniform Safe Area", false)].into_iter().enumerate() {
+    for (i, (glyph_char, tip_text, mode)) in [(crate::studio::LUCIDE_SCAN, t!("build-props-independent-safe-area"), true), (crate::studio::LUCIDE_SQUARE, t!("build-props-uniform-safe-area"), false)].into_iter().enumerate() {
         let cell = Rect::from_min_size(pos2(group.left() + 2.0 + 30.0 * i as f32, group.top() + 2.0), vec2(30.0, 28.0));
         let r = ui.interact(cell, Id::new(("page_safe_mode", pg.id, i)), Sense::click());
         let selected = independent == mode;
-        if selected { ui.painter().rect_filled(cell, 6, DARK); }
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph_char.to_string(), light(15.0), if selected || r.hovered() { BRIGHT } else { MUTED });
-        if rested(ui, &r) { tip_under(ui, cell.with_max_y(group.bottom() + 5.0), ("page-safe-mode-tip", i), tip_text); }
-        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, selected, tip_text));
+        if selected { ui.painter().rect_filled(cell, 6, color(ui, Role::BuildPropsCardFill)); }
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph_char.to_string(), light(15.0), if selected || r.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+        if rested(ui, &r) { tip_under(ui, cell.with_max_y(group.bottom() + 5.0), ("page-safe-mode-tip", i), &tip_text); }
+        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, selected, &tip_text));
         if r.clicked() && !selected { pg.select_safe_area_mode(mode); }
     }
     let Some(edges) = pg.safe_area_edges.as_mut() else { return };
     ui.add_space(1.0);
     let (bx, _) = ui.allocate_exact_size(vec2(width, 106.0), Sense::hover());
-    ui.painter().rect_stroke(bx, 8, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect_stroke(bx, 8, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
     let cx = bx.center().x;
     let spots = [(0usize, pos2(cx, bx.top() + 22.0)), (1, pos2(bx.left() + 14.0, bx.top() + 53.0)), (2, pos2(bx.right() - 10.0, bx.top() + 53.0)), (3, pos2(cx, bx.top() + 84.0))];
     for (edge, c) in spots {
         let on = match edge { 0 => edges.top, 1 => edges.left, 2 => edges.right, _ => edges.bottom };
         let hit = Rect::from_center_size(c, vec2(22.0, 22.0));
         let r = ui.interact(hit, Id::new(("page_safe_edge", edge)), Sense::click());
-        if r.hovered() { ui.painter().rect_filled(hit, 4, Color32::from_rgb(0x2E, 0x33, 0x3A)); }
-        let color = if r.hovered() { Color32::from_rgb(0xC9, 0xCE, 0xD4) } else if on { Color32::from_rgb(0x4B, 0x39, 0xEF) } else { MUTED };
-        edge_mark(ui, c, edge, color);
+        if r.hovered() { ui.painter().rect_filled(hit, 4, color(ui, Role::BuildPropsEdgeHover)); }
+        let mark = color(ui, if r.hovered() { Role::BuildPropsEdgeLit } else if on { Role::Accent } else { Role::FormTextMuted });
+        edge_mark(ui, c, edge, mark);
         if rested(ui, &r) {
             tip_box(ui.ctx(), pos2(cx, bx.center().y + 10.0), Align2::CENTER_CENTER, ("page-safe-edge-tip", edge),
-                if on { "Safe area on for this edge" } else { "Safe area off for this edge" });
+                &if on { t!("build-props-safe-area-on-for-edge") } else { t!("build-props-safe-area-off-for-edge") });
         }
         if r.clicked() {
             match edge { 0 => edges.top = !on, 1 => edges.left = !on, 2 => edges.right = !on, _ => edges.bottom = !on }
@@ -788,11 +815,11 @@ fn edge_mark(ui: &Ui, c: egui::Pos2, edge: usize, color: Color32) {
 fn sub_head(ui: &mut Ui, title: &str, info: &str, id: Id) -> bool {
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(true));
-    let t = text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, title, bold(13.0), Color32::from_rgb(0xC9, 0xCE, 0xD4));
-    glyph(ui, pos2(row.right() - 8.0, row.center().y), if open { CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT }, 13.0, if response.hovered() { BRIGHT } else { MUTED });
+    let t = text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, &ff(title), bold(13.0), color(ui, Role::BuildPropsSubTitle));
+    glyph(ui, pos2(row.right() - 8.0, row.center().y), if open { CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT }, 13.0, if response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     if response.hovered() && !info.is_empty() {
         let c = pos2(t.right() + 10.0, row.center().y);
-        let r = fullapp_ui::control::info(ui, c, id.with("info"), info);
+        let r = fullapp_ui::control::info(ui, c, id.with("info"), &ff(info));
         let _ = r;
     }
     if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
@@ -835,9 +862,9 @@ fn nav_bar(editor: &mut Editor, ui: &mut Ui, q: &str) {
             ui.add_space(4.0);
             let (note, response) = ui.allocate_exact_size(vec2(width - 12.0, 48.0), Sense::hover());
             let hovered = response.hovered();
-            ui.painter().rect(note, 8, if hovered { Color32::from_rgb(0x23, 0x27, 0x2D) } else { ORANGE },
-                Stroke::new(1.0, if hovered { CARD_EDGE } else { Color32::from_rgb(0xC7, 0x74, 0x1F) }), StrokeKind::Inside);
-            text(ui, note.center(), Align2::CENTER_CENTER, "Nav Bar is currently off in app settings.", fullapp_ui::control::semibold(12.3), Color32::WHITE);
+            ui.painter().rect(note, 8, color(ui, if hovered { Role::BuildPropsNoteHover } else { Role::BuildPropsNavOff }),
+                Stroke::new(1.0, color(ui, if hovered { Role::BuildPropsCardEdgeStrong } else { Role::BuildPropsNavOffEdge })), StrokeKind::Inside);
+            text(ui, note.center(), Align2::CENTER_CENTER, &t!("build-props-nav-bar-off"), fullapp_ui::control::semibold(12.3), color(ui, Role::AccentText));
         }
         if shows(q, "Label") {
             ui.add_space(8.0);
@@ -849,7 +876,8 @@ fn nav_bar(editor: &mut Editor, ui: &mut Ui, q: &str) {
         if shows(q, "Nav Bar Icon") || shows(q, "Icon Size") || shows(q, "Different Active Icon") || shows(q, "Active Icon") {
             ui.add_space(5.0);
             if sub_head(ui, "Nav Bar Icon", "The icon shown for this page in the Nav Bar.", Id::new(("page_nav_icon_open", pg.id))) {
-                ui.allocate_ui(vec2(132.0, 31.0), |ui| crate::editor::property::icon_picker::button(ui, ("navico", pg.id), &mut item.icon, &custom));
+                let salt = ("navico", pg.id);
+                ui.allocate_ui(vec2(132.0, 31.0), |ui| crate::editor::property::icon_picker::button(ui, salt, &mut item.icon, &custom));
                 ui.add_space(8.0);
                 label_row(ui, "Icon Size", q);
                 ui.add_space(4.0);
@@ -859,7 +887,8 @@ fn nav_bar(editor: &mut Editor, ui: &mut Ui, q: &str) {
                 if style.different_active_icon {
                     if style.active_icon.is_empty() { style.active_icon = "home".into(); }
                     if sub_head(ui, "Active Icon", "The icon shown for this page while it is the page shown.", Id::new(("page_nav_active_open", pg.id))) {
-                        ui.allocate_ui(vec2(132.0, 31.0), |ui| crate::editor::property::icon_picker::button(ui, ("navactive", pg.id), &mut style.active_icon, &custom));
+                        let salt = ("navactive", pg.id);
+                        ui.allocate_ui(vec2(132.0, 31.0), |ui| crate::editor::property::icon_picker::button(ui, salt, &mut style.active_icon, &custom));
                         ui.add_space(8.0);
                         label_row(ui, "Icon Size", q);
                         ui.add_space(4.0);
@@ -885,26 +914,27 @@ fn additional_flutter(editor: &mut Editor, ui: &mut Ui) {
     let lines = extra.lines().count().max(1) + usize::from(extra.ends_with('\n'));
     let band_h = 18.0 * lines as f32;
     let (bx, _) = ui.allocate_exact_size(vec2(width, 63.0 + band_h), Sense::hover());
-    ui.painter().rect(bx, 8, DARK, Stroke::new(1.0, Color32::from_rgb(0x23, 0x27, 0x2C)), StrokeKind::Inside);
-    let code = Color32::from_rgb(0x4E, 0x9E, 0x7E);
+    ui.painter().rect(bx, 8, color(ui, Role::BuildPropsCardFill), Stroke::new(1.0, color(ui, Role::BuildPropsCodeBoxEdge)), StrokeKind::Inside);
+    let code = color(ui, Role::BuildPropsCodeGreen);
     let gutter = bx.left() + 40.0;
     let band = Rect::from_min_size(pos2(gutter, bx.top() + 41.0), vec2(bx.right() - 1.0 - gutter, band_h));
-    ui.painter().rect_filled(band, 0, Color32::from_rgb(0x1E, 0x22, 0x27));
-    ui.painter().vline(gutter, (bx.top() + 23.0)..=band.bottom(), Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x46)));
-    text(ui, pos2(gutter, bx.top() + 14.0), Align2::LEFT_CENTER, "Scaffold(", mono(12.0), code);
-    text(ui, pos2(gutter + 15.0, bx.top() + 33.0), Align2::LEFT_CENTER, "...", mono(12.0), MUTED);
-    for i in 0..lines { text(ui, pos2(bx.left() + 31.0, band.top() + 9.0 + 18.0 * i as f32), Align2::RIGHT_CENTER, &format!("{}", i + 1), mono(12.0), Color32::from_rgb(0xC9, 0xCE, 0xD4)); }
+    ui.painter().rect_filled(band, 0, color(ui, Role::BuildPropsCodeBand));
+    ui.painter().vline(gutter, (bx.top() + 23.0)..=band.bottom(), Stroke::new(1.0, color(ui, Role::BuildPropsCodeGutter)));
+    text(ui, pos2(gutter, bx.top() + 14.0), Align2::LEFT_CENTER, SCAFFOLD_CODE, mono(12.0), code);
+    text(ui, pos2(gutter + 15.0, bx.top() + 33.0), Align2::LEFT_CENTER, "...", mono(12.0), color(ui, Role::FormTextMuted));
+    let line_number = color(ui, Role::BuildPropsCodeLineNumber);
+    for i in 0..lines { text(ui, pos2(bx.left() + 31.0, band.top() + 9.0 + 18.0 * i as f32), Align2::RIGHT_CENTER, &format!("{}", i + 1), mono(12.0), line_number); }
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(band.with_min_x(gutter + 6.0).with_min_y(band.top() + 1.0)).layout(egui::Layout::top_down(egui::Align::Min)));
     child.spacing_mut().item_spacing.y = 0.0;
     let mut job_font = mono(12.0);
     job_font.size = 12.0;
     let response = child.add(egui::TextEdit::multiline(&mut extra).id(Id::new(("page_extra_properties", page_id))).frame(false).font(job_font)
-        .text_color(BRIGHT).margin(egui::Margin::ZERO).desired_width(band.width() - 10.0).desired_rows(lines));
-    text(ui, pos2(gutter + 1.0, band.bottom() + 9.0), Align2::LEFT_CENTER, ")", mono(12.0), MUTED);
+        .text_color(color(ui, Role::FormText)).margin(egui::Margin::ZERO).desired_width(band.width() - 10.0).desired_rows(lines));
+    text(ui, pos2(gutter + 1.0, band.bottom() + 9.0), Align2::LEFT_CENTER, ")", mono(12.0), color(ui, Role::FormTextMuted));
     let (note, _) = ui.allocate_exact_size(vec2(width, 48.0), Sense::hover());
-    let note_color = Color32::from_rgb(0xB4, 0xBA, 0xC0);
-    text(ui, pos2(note.left() + 1.0, note.top() + 21.0), Align2::LEFT_CENTER, "... stands for the properties set in FullApp.", regular(11.6), note_color);
-    text(ui, pos2(note.left() + 1.0, note.top() + 37.0), Align2::LEFT_CENTER, "Add extra properties on the highlighted lines.", regular(11.6), note_color);
+    let note_color = color(ui, Role::BuildPropsCodeNote);
+    text(ui, pos2(note.left() + 1.0, note.top() + 21.0), Align2::LEFT_CENTER, &t!("build-props-dots-stand-for-properties"), regular(11.6), note_color);
+    text(ui, pos2(note.left() + 1.0, note.top() + 37.0), Align2::LEFT_CENTER, &t!("build-props-add-extra-properties"), regular(11.6), note_color);
     ui.add_space(14.0);
     if response.changed() { if let Some(pg) = editor.page_mut() { pg.extra_properties = extra; } }
 }

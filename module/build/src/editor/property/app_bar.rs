@@ -6,8 +6,20 @@ use crate::core::model::*;
 use crate::editor::property::{color_chip, matches_query, section, toggle};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::Editor;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 pub use crate::core::model::page_options::AppBarOptions as Options;
+
+const VISIBILITY: (&str, &str) = ("Visibility", "conditional");
+const APP_BAR: (&str, &str) = ("\0AppBar", "background color elevation show default button color");
+const BEHAVIOR: (&str, &str) = ("AppBar Behavior", "collapsible sliverappbar pinned floating");
+const LAYOUT: (&str, &str) = ("Layout Properties", "appbar height toolbar expanded collapsed bottom section");
+const TITLE: (&str, &str) = ("Title Properties", "center title use flexible space title padding");
+const BACKGROUND: (&str, &str) = ("Background Properties", "add background widget edit in ui builder");
+const ADDITIONAL: (&str, &str) = ("Additional Flutter Properties", "flutter");
+const CODE_OPEN: &str = "AppBar(";
 
 pub fn selected(editor: &Editor, ctx: &egui::Context) -> bool {
     editor.selected.is_none() && editor.page().is_some_and(|pg| pg.app_bar.is_some()
@@ -31,10 +43,11 @@ pub fn current_name(editor: &Editor) -> String {
 fn label_font() -> FontId { FontId::proportional(LABEL) }
 
 fn label(ui: &mut Ui, text: &str, tip: Option<&str>) -> egui::Response {
-    let r = ui.add(egui::Label::new(RichText::new(text).color(MUTED).font(label_font())).selectable(false).sense(Sense::click()));
+    let muted = color(ui, Role::TextMuted);
+    let r = ui.add(egui::Label::new(RichText::new(ff(text)).color(muted).font(label_font())).selectable(false).sense(Sense::click()));
     if let Some(tip) = tip {
         let at = pos2(r.rect.center().x, r.rect.top() - 6.0);
-        crate::editor::left::tip_at(ui, &r, tip, at, Align2::CENTER_BOTTOM, TIP_WRAP);
+        crate::editor::left::tip_at(ui, &r, &ff(tip), at, Align2::CENTER_BOTTOM, TIP_WRAP);
     }
     r
 }
@@ -51,17 +64,19 @@ fn switch_row_locked(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u6
         let l = label(ui, text, tip);
         let bound = match var {
             Some((id, key, bindings, choices)) => {
-                crate::core::bindings::variable_button(ui, text, id, key, VarType::Boolean, bindings, choices);
+                crate::core::bindings::variable_button(ui, &ff(text), id, key, VarType::Boolean, bindings, choices);
                 bindings.get(key).cloned()
             }
             None => None,
         };
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if let Some(b) = bound {
-                ui.label(RichText::new(crate::core::bindings::describe(&b)).color(ACCENT_HI).size(12.0));
+                let accent = color(ui, Role::AccentHover);
+                ui.label(RichText::new(crate::core::bindings::describe(&b)).color(accent).size(12.0));
             } else {
                 let r = ui.add_enabled_ui(!locked, |ui| toggle(ui, on)).inner;
-                r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, !locked, *on, text));
+                let shown = ff(text);
+                r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, !locked, *on, &shown));
                 if r.changed() { changed = true; }
                 if l.clicked() && !locked { *on = !*on; changed = true; }
             }
@@ -70,12 +85,12 @@ fn switch_row_locked(ui: &mut Ui, text: &str, tip: Option<&str>, var: Option<(u6
     changed
 }
 
-fn field_label(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType, &mut Bindings, &[Choice])>) {
+fn field_title(ui: &mut Ui, text: &str, var: Option<(u64, &'static str, VarType, &mut Bindings, &[Choice])>) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         label(ui, text, None);
         if let Some((id, key, ty, bindings, choices)) = var {
-            crate::core::bindings::variable_button(ui, text, id, key, ty, bindings, choices);
+            crate::core::bindings::variable_button(ui, &ff(text), id, key, ty, bindings, choices);
         }
     });
 }
@@ -94,14 +109,15 @@ fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, 
     fullapp_ui::control::horizontal(ui, 21.0, |ui| { label(ui, text, tip); });
     let mut percent = in_percent(bar, key);
     let seg = Rect::from_min_size(pos2(top.x + width - 49.0, top.y + 2.0), vec2(49.0, 21.0));
-    ui.painter().rect_filled(seg, 6, PANEL2);
+    ui.painter().rect_filled(seg, 6, color(ui, Role::SurfaceRaised));
     for (i, (unit, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
         let r = Rect::from_min_size(seg.min + vec2(2.0 + i as f32 * 23.0, 2.0), vec2(22.0, 17.0));
         let on = percent == pct;
-        if on { ui.painter().rect_filled(r, 4, Color32::from_rgb(0x11, 0x12, 0x15)); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, unit, FontId::new(10.5, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(r, 4, color(ui, Role::BuildPanelChosen)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, unit, FontId::new(10.5, crate::render::bold_family()), color(ui, if on { Role::Text } else { Role::TextMuted }));
         let resp = ui.interact(r, ui.make_persistent_id(("app-bar-unit", page, key, i)), Sense::click());
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, format!("{text} {unit}")));
+        let shown = ff(text);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, format!("{shown} {unit}")));
         if resp.clicked() && !on { percent = pct; }
     }
     let current = height(bar, key);
@@ -111,7 +127,7 @@ fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, 
     let shown = value.map(|v| crate::render::shaders::dart_double(v as f64)).unwrap_or_default();
     let mut text_value: String = ui.data(|d| d.get_temp(edit_key)).unwrap_or(shown);
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(if infinity { 30.0 } else { 6.0 }, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text_value).frame(false).vertical_align(egui::Align::Center).id(edit_key.with("edit")));
@@ -125,8 +141,9 @@ fn height_cell(ui: &mut Ui, bar: &mut AppBar, page: u64, key: &str, text: &str, 
     if infinity {
         let r = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(22.0, 22.0));
         let resp = ui.interact(r, ui.make_persistent_id(("app-bar-infinity", page, key)), Sense::click());
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite_now { TEXT } else { MUTED });
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, infinite_now, format!("{text} ∞")));
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), color(ui, if infinite_now { Role::Text } else { Role::TextMuted }));
+        let shown = ff(text);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, infinite_now, format!("{shown} ∞")));
         if resp.clicked() { infinite_now = !infinite_now; if infinite_now { value = None; } }
     }
     if percent != in_percent(bar, key) || infinite_now != infinite || value != match current { Some(Height::Px(v) | Height::Percent(v)) => Some(v), _ => None } {
@@ -138,7 +155,7 @@ fn number_field(ui: &mut Ui, salt: impl std::hash::Hash, width: f32, value: &mut
     let key = ui.make_persistent_id(("app-bar-number", salt));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::render::shaders::dart_double(*value as f64));
     let (rect, _) = ui.allocate_exact_size(vec2(width, 30.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     let field = Rect::from_min_max(rect.min + vec2(6.0, 0.0), rect.max - vec2(6.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let response = child.add_sized(field.size(), egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center).id(key.with("edit")));
@@ -162,7 +179,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
     let Some(bar) = pg.app_bar.as_mut() else { return };
     let mut background_added = false;
 
-    section(ui, &q, "Visibility", "conditional", |ui| {
+    let add = |ui: &mut Ui| {
         ui.add_space(-6.0);
         let mut on = bar.options.conditional;
         if switch_row(ui, "Conditional", None, None, &mut on) {
@@ -172,12 +189,13 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
         if bar.options.conditional {
             crate::core::bindings::condition_box(ui, page, VISIBLE, bindings, &choices);
         }
-    });
+    };
+    section(ui, &q, VISIBILITY.0, VISIBILITY.1, add);
 
-    section(ui, &q, "\0AppBar", "background color elevation show default button color", |ui| {
+    let add = |ui: &mut Ui| {
         ui.add_space(1.0);
         if matches_query(&q, "Background Color") || matches_query(&q, "AppBar") {
-            field_label(ui, "Background Color", Some((page, FILL, VarType::Color, bindings, &choices)));
+            field_title(ui, "Background Color", Some((page, FILL, VarType::Color, bindings, &choices)));
             if !bound_chip(ui, FILL, VarType::Color, bindings) {
                 ui.add_space(-3.0);
                 ui.allocate_ui(vec2(131.0, 30.0), |ui| color_chip(ui, ("app-bar-fill", page), &mut bar.fill, &theme, ColorRef::theme("Primary")));
@@ -185,7 +203,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
             ui.add_space(2.0);
         }
         if matches_query(&q, "Elevation") || matches_query(&q, "AppBar") {
-            field_label(ui, "Elevation", Some((page, ELEVATION, VarType::Double, bindings, &choices)));
+            field_title(ui, "Elevation", Some((page, ELEVATION, VarType::Double, bindings, &choices)));
             if !bound_chip(ui, ELEVATION, VarType::Double, bindings) {
                 ui.add_space(-2.0);
                 number_field(ui, ("app-bar-elevation", page), 131.0, &mut bar.elevation);
@@ -195,7 +213,7 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
         if matches_query(&q, "Show Default Button") || matches_query(&q, "AppBar") {
             switch_row(ui, "Show Default Button", Some(SHOW_DEFAULT_BUTTON_TIP), Some((page, BACK_BUTTON, bindings, &choices)), &mut bar.back_button);
             if bar.back_button || bindings.contains_key(BACK_BUTTON) {
-                field_label(ui, "Default Button Color", Some((page, BUTTON_COLOR, VarType::Color, bindings, &choices)));
+                field_title(ui, "Default Button Color", Some((page, BUTTON_COLOR, VarType::Color, bindings, &choices)));
                 if !bound_chip(ui, BUTTON_COLOR, VarType::Color, bindings) {
                     ui.add_space(-5.0);
                     ui.allocate_ui(vec2(131.0, 30.0), |ui| color_chip(ui, ("app-bar-button", page), &mut bar.button_color, &theme, ColorRef::None));
@@ -203,9 +221,10 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
             }
         }
         ui.add_space(if bar.back_button || bindings.contains_key(BACK_BUTTON) { -7.0 } else { LAST_ROW - 9.0 });
-    });
+    };
+    section(ui, &q, APP_BAR.0, APP_BAR.1, add);
 
-    section(ui, &q, "AppBar Behavior", "collapsible sliverappbar pinned floating", |ui| {
+    let add = |ui: &mut Ui| {
         switch_row(ui, "Collapsible (SliverAppBar)", Some(COLLAPSIBLE_TIP), None, &mut bar.options.collapsible);
         if bar.options.collapsible {
             switch_row(ui, "Pinned", Some(PINNED_TIP), Some((page, PINNED, bindings, &choices)), &mut bar.options.pinned);
@@ -213,9 +232,10 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
             if bar.options.floating { switch_row(ui, "Snap", Some(SNAP_TIP), None, &mut bar.options.snap); }
         }
         ui.add_space(LAST_ROW);
-    });
+    };
+    section(ui, &q, BEHAVIOR.0, BEHAVIOR.1, add);
 
-    section(ui, &q, "Layout Properties", "appbar height toolbar expanded collapsed bottom section", |ui| {
+    let add = |ui: &mut Ui| {
         if bar.options.collapsible {
             height_cell(ui, bar, page, "expanded", "Expanded Height", Some(EXPANDED_HEIGHT_TIP), true);
             height_cell(ui, bar, page, "collapsed", "Collapsed Height", Some(COLLAPSED_HEIGHT_TIP), true);
@@ -229,9 +249,10 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
             if bottom { set_height(bar, "bottom", Some(BOTTOM_HEIGHT), false, false); } else { set_height(bar, "bottom", None, false, false); }
         }
         if bottom { height_cell(ui, bar, page, "bottom", "Bottom Height", None, false); }
-    });
+    };
+    section(ui, &q, LAYOUT.0, LAYOUT.1, add);
 
-    section(ui, &q, "Title Properties", "center title use flexible space title padding", |ui| {
+    let add = |ui: &mut Ui| {
         switch_row(ui, "Center Title", None, Some((page, CENTER_TITLE, bindings, &choices)), &mut bar.center_title);
         if switch_row(ui, "Use Flexible Space", None, None, &mut bar.options.flexible_space) && !bar.options.flexible_space {
             bar.options.title_padding = None;
@@ -239,14 +260,15 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
         if bar.options.flexible_space {
             let mut padding = bar.options.title_padding.unwrap_or_else(|| default_title_padding(bar.center_title));
             let before = padding;
-            crate::editor::property::padding_editor_labeled(ui, Some("Title\nPadding"), &mut padding, &spacing_tokens);
+            crate::editor::property::padding_editor_labeled(ui, Some(t!("build-props-title-padding").as_str()), &mut padding, &spacing_tokens);
             if padding != before { bar.options.title_padding = Some(padding); }
         } else {
             ui.add_space(LAST_ROW);
         }
-    });
+    };
+    section(ui, &q, TITLE.0, TITLE.1, add);
 
-    section(ui, &q, "Background Properties", "add background widget edit in ui builder", |ui| {
+    let add = |ui: &mut Ui| {
         let mut on = bar.options.background.is_some();
         if on {
             switch_row_locked(ui, "Add Background Widget", Some(BACKGROUND_TIP), None, &mut on, true);
@@ -256,35 +278,40 @@ pub fn properties(editor: &mut Editor, ui: &mut Ui) {
             background_added = true;
         }
         ui.add_space(LAST_ROW);
-    });
+    };
+    section(ui, &q, BACKGROUND.0, BACKGROUND.1, add);
 
-    section(ui, &q, "Additional Flutter Properties", "flutter", |ui| {
+    let add = |ui: &mut Ui| {
         additional_editor(ui, &mut bar.options.additional);
-    });
+    };
+    section(ui, &q, ADDITIONAL.0, ADDITIONAL.1, add);
     let _ = background_added;
 }
 
 fn additional_editor(ui: &mut Ui, text: &mut String) {
     let mono = FontId::monospace(12.0);
-    egui::Frame::new().fill(Color32::from_rgb(0x14, 0x18, 0x1A)).stroke(Stroke::new(1.0, Color32::from_rgb(0x26, 0x2B, 0x32)))
+    let [fill, edge, keyword, muted] = fullapp_theme::colors(ui, [Role::BuildPropsCodeFill, Role::BuildPropsCodeEdge, Role::BuildPropsCodeKeyword, Role::BuildPropsCodeMuted]);
+    egui::Frame::new().fill(fill).stroke(Stroke::new(1.0, edge))
         .corner_radius(8).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 5 }).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new("AppBar(").font(mono.clone()).color(Color32::from_rgb(0x2E, 0x81, 0x72)));
-        ui.label(RichText::new("  ...").font(mono.clone()).color(Color32::from_rgb(0x8A, 0x8B, 0x8C)));
+        ui.label(RichText::new(CODE_OPEN).font(mono.clone()).color(keyword));
+        ui.label(RichText::new("  ...").font(mono.clone()).color(muted));
         ui.add(egui::TextEdit::multiline(text).frame(false).font(mono.clone()).desired_rows(1).desired_width(f32::INFINITY));
-        ui.label(RichText::new(")").font(mono).color(Color32::from_rgb(0x2E, 0x81, 0x72)));
+        ui.label(RichText::new(")").font(mono).color(keyword));
     });
 }
 
 pub fn actions(editor: &mut Editor, ui: &mut Ui) {
     ui.add_space(2.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-    ui.painter().rect(rect, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x34, 0x3B)), StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
     let font = FontId::new(13.0, crate::render::bold_family());
-    let w = ui.painter().layout_no_wrap("Action Blocks".into(), font.clone(), TEXT).size().x;
+    let text = color(ui, Role::Text);
+    let blocks = t!("build-props-action-blocks");
+    let w = ui.painter().layout_no_wrap(blocks.clone(), font.clone(), text).size().x;
     let start = rect.center().x - (w + 22.0) / 2.0;
-    ui.painter().text(pos2(start + 7.0, rect.center().y), Align2::CENTER_CENTER, "\u{e914}", FontId::new(14.0, egui::FontFamily::Name("flutterflow-icons".into())), TEXT);
-    ui.painter().text(pos2(start + 22.0, rect.center().y), Align2::LEFT_CENTER, "Action Blocks", font, TEXT);
+    ui.painter().text(pos2(start + 7.0, rect.center().y), Align2::CENTER_CENTER, "\u{e914}", FontId::new(14.0, egui::FontFamily::Name("flutterflow-icons".into())), text);
+    ui.painter().text(pos2(start + 22.0, rect.center().y), Align2::LEFT_CENTER, blocks, font, text);
     ui.add_space(12.0);
     crate::editor::property::action_blocks_view(editor, ui);
 }
@@ -292,10 +319,10 @@ pub fn actions(editor: &mut Editor, ui: &mut Ui) {
 pub fn animations(ui: &mut Ui) {
     ui.add_space(3.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
-    let amber = Color32::from_rgb(0xF5, 0x9E, 0x0B);
-    ui.painter().rect(rect, CornerRadius::same(8), Color32::from_rgb(0x26, 0x21, 0x18), Stroke::new(1.0, Color32::from_rgb(0x4A, 0x3A, 0x1C)), StrokeKind::Inside);
+    let amber = color(ui, Role::Warning);
+    ui.painter().rect(rect, CornerRadius::same(8), color(ui, Role::BuildPropsNoticeFill), Stroke::new(1.0, color(ui, Role::BuildPropsNoticeEdge)), StrokeKind::Inside);
     ui.painter().text(rect.left_center() + vec2(20.0, 0.0), Align2::CENTER_CENTER, "\u{e193}", FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), amber);
-    ui.painter().text(rect.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, "Animations not allowed for AppBar", FontId::proportional(13.0), TEXT);
+    ui.painter().text(rect.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, t!("build-props-animations-not-allowed-for-appbar"), FontId::proportional(13.0), color(ui, Role::Text));
 }
 
 pub fn convert_to_component(editor: &mut Editor) {
@@ -320,7 +347,7 @@ pub fn convert_to_component(editor: &mut Editor) {
     }
     let name = crate::core::document_names::unique(&editor.project, "AppBarComponent", "Component", false);
     editor.project.scope().components.push(Component { id: new_id(), name: name.clone(), root });
-    editor.toast(format!("Converted the AppBar to {name}"));
+    editor.toast(t!("build-props-converted-appbar-to", name = name));
 }
 
 pub fn save_as_template(editor: &mut Editor) {
@@ -329,7 +356,7 @@ pub fn save_as_template(editor: &mut Editor) {
     template.name = name(page.app_bar.as_ref().expect("selected")).to_string();
     template.root = Node::new(Kind::Column);
     match crate::marketplace::save(&editor.project, crate::marketplace::ItemKind::Page, &template.name.clone(), "", crate::marketplace::Content::Page(template)) {
-        Ok(name) => editor.toast(format!("Saved template {name}")),
+        Ok(name) => editor.toast(t!("build-props-saved-template", name = name)),
         Err(error) => editor.toast(error),
     }
 }
@@ -353,12 +380,12 @@ pub fn paint_background(painter: &egui::Painter, bar: &AppBar, rect: Rect, corne
 }
 
 pub fn paint_selection(painter: &egui::Painter, rect: Rect, name: &str) {
-    let teal = crate::editor::canvas::SELECTION_TEAL;
+    let [teal, white] = fullapp_theme::colors(painter.ctx(), [Role::BuildCanvasSelectionTeal, Role::AccentText]);
     painter.rect_stroke(rect, CornerRadius::same(2), Stroke::new(1.0, teal), StrokeKind::Inside);
-    let g = painter.layout_no_wrap(name.to_string(), FontId::new(11.5, crate::render::bold_family()), Color32::WHITE);
+    let g = painter.layout_no_wrap(name.to_string(), FontId::new(11.5, crate::render::bold_family()), white);
     let tag = Rect::from_min_size(rect.min, g.size() + vec2(12.0, 2.0));
     painter.rect_filled(tag, CornerRadius { nw: 2, ne: 0, sw: 0, se: 4 }, teal);
-    painter.galley(tag.min + vec2(6.0, 1.0), g, Color32::WHITE);
+    painter.galley(tag.min + vec2(6.0, 1.0), g, white);
 }
 
 #[cfg(test)]

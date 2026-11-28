@@ -4,6 +4,8 @@ use crate::core::model::{ColorRef, VarType};
 use egui::Ui;
 use serde_json::json;
 use super::panel::PanelCtx;
+use crate::editor::tone::ff;
+use fullapp_theme::{color, Role};
 
 pub(crate) fn prop_color(ui: &mut Ui, r: egui::Rect, ctx: &mut PanelCtx, prop: &str, key: &str) {
     if kit::bound(ui, r, ctx.id, key, ctx.bindings) { return; }
@@ -32,10 +34,10 @@ pub(crate) fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec
         let id = ctx.id;
         let ink = top + 22.0;
         let mut value = on;
-        if kit::title_switch(ui, x, w, ink, (id, title), title, &mut value) { ctx.props.form_mut().disable_options = value; }
+        if kit::title_switch(ui, x, w, ink, (id, title), &ff(title), &mut value) { ctx.props.form_mut().disable_options = value; }
         let head = egui::Rect::from_min_size(egui::pos2(x, ink - 7.0), egui::vec2(w - 40.0, 24.0));
         let resp = ui.interact(head, egui::Id::new(("disable-tip", id)), egui::Sense::hover());
-        fullapp_ui::control::hover_tip(ui, &resp, tip);
+        fullapp_ui::control::hover_tip(ui, &resp, &ff(tip));
         if !on { return; }
         let r = egui::Rect::from_min_size(egui::pos2(x, ink + 32.0), egui::vec2(w, kit::FIELD));
         if !kit::bound(ui, r, id, "disabled", ctx.bindings) {
@@ -43,10 +45,10 @@ pub(crate) fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec
             crate::editor::property::page_panel::variable_popup(ui, &resp, r.left_center(), egui::Id::new(("disable-popup", id)), VarType::Boolean, "disabled", ctx.bindings, ctx.choices);
         }
         let mut preview = ctx.props.form().disable_preview;
-        if kit::check(ui, x, ink + 84.0, (id, "disable-preview"), "Preview in UI Builder", &mut preview) { ctx.props.form_mut().disable_preview = preview; }
+        if kit::check(ui, x, ink + 84.0, (id, "disable-preview"), &ff("Preview in UI Builder"), &mut preview) { ctx.props.form_mut().disable_preview = preview; }
         for (i, (label, slot)) in colors.iter().enumerate() {
             let li = ink + 119.0 + i as f32 * 65.0;
-            kit::labelled(ui, x, li, label, Some((id, DISABLED_KEYS[*slot], VarType::Color)), ctx.bindings, ctx.choices);
+            kit::labelled(ui, x, li, &ff(label), Some((id, DISABLED_KEYS[*slot], VarType::Color)), ctx.bindings, ctx.choices);
             let r = kit::field(x, li, kit::HALF);
             if kit::bound(ui, r, id, DISABLED_KEYS[*slot], ctx.bindings) { continue; }
             let theme = ctx.theme;
@@ -78,13 +80,13 @@ pub(crate) fn tile_panel(ui: &mut Ui, ctx: &mut PanelCtx, initial: &str, colors:
         let id = ctx.id;
         let k = ctx.kind;
         initial_rows(ui, ctx, x, top + kit::FIRST, initial);
-        color_row(ui, ctx, x, top + tile, "Tile Color", "tileColor", "fill");
+        color_row(ui, ctx, x, top + tile, &ff("Tile Color"), "tileColor", "fill");
         for (row, col, name, prop, key) in colors {
-            color_row(ui, ctx, x + *col as f32 * kit::RIGHT, top + tile + kit::PITCH * (*row as f32 + 1.0), name, prop, key);
+            color_row(ui, ctx, x + *col as f32 * kit::RIGHT, top + tile + kit::PITCH * (*row as f32 + 1.0), &ff(name), prop, key);
         }
         let ci = top + content;
-        kit::label(ui, x, ci, "Content");
-        kit::label(ui, x, ci + 19.0, "Padding");
+        kit::label(ui, x, ci, &ff("Content"));
+        kit::label(ui, x, ci + 19.0, &ff("Padding"));
         let mut pad: [f32; 4] = serde_json::from_value(super::panel::get(k, ctx.props, "contentPadding")).unwrap_or([0.0; 4]);
         let before = pad;
         let pid = egui::Id::new(("tile-padding", id));
@@ -102,29 +104,31 @@ pub(crate) fn tile_panel(ui: &mut Ui, ctx: &mut PanelCtx, initial: &str, colors:
         let mut none = crate::core::bindings::Bindings::new();
         if circular {
             let mut v = ctx.props.form().circular_check;
-            if kit::switch(ui, x, w, top + circular_ink, (id, "tile-circular"), "Circular Check", None, &mut none, ctx.choices, &mut v) { ctx.props.form_mut().circular_check = v; }
+            if kit::switch(ui, x, w, top + circular_ink, (id, "tile-circular"), &ff("Circular Check"), None, &mut none, ctx.choices, &mut v) { ctx.props.form_mut().circular_check = v; }
         }
         let mut v = super::panel::get(k, ctx.props, "dense").as_bool().unwrap_or(false);
-        if kit::switch(ui, x, w, top + dense, (id, "tile-dense"), "Dense", None, &mut none, ctx.choices, &mut v) { super::panel::set_if_changed(k, ctx.props, "dense", json!(v)); }
+        if kit::switch(ui, x, w, top + dense, (id, "tile-dense"), &ff("Dense"), None, &mut none, ctx.choices, &mut v) { super::panel::set_if_changed(k, ctx.props, "dense", json!(v)); }
         let mut v = super::panel::get(k, ctx.props, "controlAffinity").as_str() == Some("leading");
-        if kit::switch(ui, x, w, top + leading, (id, "tile-leading"), "Leading", None, &mut none, ctx.choices, &mut v) {
+        if kit::switch(ui, x, w, top + leading, (id, "tile-leading"), &ff("Leading"), None, &mut none, ctx.choices, &mut v) {
             super::panel::set_if_changed(k, ctx.props, "controlAffinity", json!(if v { "leading" } else { "trailing" }));
         }
         if density {
-            kit::label(ui, x, top + density_ink, "Checkbox Density");
+            kit::label(ui, x, top + density_ink, &ff("Checkbox Density"));
             let list = [("Dense", "Dense"), ("Padded", "Standard"), ("Platform Default", "Platform")];
             let current = list.iter().position(|(_, v)| *v == ctx.props.form().density).unwrap_or(0);
-            if let Some(i) = kit::select(ui, kit::field(x, top + density_ink, w), egui::Id::new(("tile-density", id)), list[current].0, &["Dense", "Padded", "Platform Default"], Some(current), 3) {
+            let names = list.map(|(name, _)| ff(name));
+            let shown = [names[0].as_str(), names[1].as_str(), names[2].as_str()];
+            if let Some(i) = kit::select(ui, kit::field(x, top + density_ink, w), egui::Id::new(("tile-density", id)), shown[current], &shown, Some(current), 3) {
                 ctx.props.form_mut().density = list[i].1.into();
             }
         }
-        ui.painter().hline((x - 12.0)..=(x + w + 12.0), top + rule + 0.5, egui::Stroke::new(1.0, crate::editor::property::SECTION_RULE));
+        ui.painter().hline((x - 12.0)..=(x + w + 12.0), top + rule + 0.5, egui::Stroke::new(1.0, color(ui, Role::BuildPanelSectionRule)));
         let hi = top + head;
         let mut value = on;
-        if kit::title_switch(ui, x, w, hi, (id, title), title, &mut value) { ctx.props.form_mut().disable_options = value; }
+        if kit::title_switch(ui, x, w, hi, (id, title), &ff(title), &mut value) { ctx.props.form_mut().disable_options = value; }
         let hr = egui::Rect::from_min_size(egui::pos2(x, hi - 7.0), egui::vec2(w - 40.0, 24.0));
         let resp = ui.interact(hr, egui::Id::new(("tile-disable-tip", id)), egui::Sense::hover());
-        fullapp_ui::control::hover_tip(ui, &resp, tip);
+        fullapp_ui::control::hover_tip(ui, &resp, &ff(tip));
         if !on { return; }
         let r = egui::Rect::from_min_size(egui::pos2(x, hi + 32.0), egui::vec2(w, kit::FIELD));
         if !kit::bound(ui, r, id, "disabled", ctx.bindings) {
@@ -132,10 +136,10 @@ pub(crate) fn tile_panel(ui: &mut Ui, ctx: &mut PanelCtx, initial: &str, colors:
             crate::editor::property::page_panel::variable_popup(ui, &resp, r.left_center(), egui::Id::new(("tile-popup", id)), VarType::Boolean, "disabled", ctx.bindings, ctx.choices);
         }
         let mut preview = ctx.props.form().disable_preview;
-        if kit::check(ui, x, hi + 84.0, (id, "tile-preview"), "Preview in UI Builder", &mut preview) { ctx.props.form_mut().disable_preview = preview; }
+        if kit::check(ui, x, hi + 84.0, (id, "tile-preview"), &ff("Preview in UI Builder"), &mut preview) { ctx.props.form_mut().disable_preview = preview; }
         for (i, (label, slot)) in dcolors.iter().enumerate() {
             let li = hi + 119.0 + i as f32 * 65.0;
-            kit::labelled(ui, x, li, label, Some((id, DISABLED_KEYS[*slot], VarType::Color)), ctx.bindings, ctx.choices);
+            kit::labelled(ui, x, li, &ff(label), Some((id, DISABLED_KEYS[*slot], VarType::Color)), ctx.bindings, ctx.choices);
             let r = kit::field(x, li, kit::HALF);
             if kit::bound(ui, r, id, DISABLED_KEYS[*slot], ctx.bindings) { continue; }
             let theme = ctx.theme;

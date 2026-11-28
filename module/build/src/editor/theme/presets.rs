@@ -1,6 +1,9 @@
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{vec2, Color32, RichText, Stroke, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use crate::editor::tone::ff;
 use crate::editor::Editor;
 
 pub struct Preset {
@@ -144,15 +147,15 @@ pub fn import_coolors(theme: &mut Theme, entries: &[(String, [u8; 4])]) {
 }
 
 pub fn extract_from_image(editor: &mut Editor, ctx: &egui::Context) {
-    let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]).pick_file() else { return };
+    let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter(t!("build-theme-images"), &["png", "jpg", "jpeg", "webp", "gif", "bmp"]).pick_file() else { return };
     match image::open(&path) {
         Ok(img) => {
             let colors = extract_colors(&img.into_rgba8(), 4);
-            if colors.is_empty() { editor.toast("No distinct colours found in this image."); return; }
+            if colors.is_empty() { editor.toast(t!("build-theme-no-distinct-colours")); return; }
             let theme = apply_palette(&editor.project.theme, &colors);
             open_preview(ctx, &theme, editor.project.initial_page, 0);
         }
-        Err(error) => editor.toast(format!("Couldn't read the image: {error}")),
+        Err(error) => editor.toast(t!("build-theme-unreadable-image", error = error.to_string())),
     }
 }
 
@@ -168,19 +171,20 @@ fn coolors_dialog(editor: &mut Editor, ctx: &egui::Context) {
     egui::Modal::new(id.with("modal")).show(ctx, |ui| {
         ui.set_width(1000.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Import Palette from Coolors").font(fullapp_ui::control::bold(15.0)).color(TEXT));
+            ui.label(RichText::new(t!("build-theme-import-palette")).font(fullapp_ui::control::bold(15.0)).color(color(ui, Role::Text)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("✕").color(TEXT)).frame(false)).clicked() { close = true; }
+                if ui.add(egui::Button::new(RichText::new("✕").color(color(ui, Role::Text))).frame(false)).clicked() { close = true; }
             });
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            ui.label(RichText::new("Import your color palette from").color(TEXT).size(13.5));
-            if ui.add(egui::Label::new(RichText::new("Coolors").size(13.5).color(ACCENT_HI)).sense(egui::Sense::click())).clicked() {
+            ui.label(RichText::new(t!("build-theme-import-palette-from")).color(color(ui, Role::Text)).size(13.5));
+            let coolors = "Coolors";
+            if ui.add(egui::Label::new(RichText::new(coolors).size(13.5).color(color(ui, Role::AccentHover))).sense(egui::Sense::click())).clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://coolors.co"));
             }
-            ui.label(RichText::new("using the Object code export format.").color(TEXT).size(13.5));
+            ui.label(RichText::new(t!("build-theme-object-export-format")).color(color(ui, Role::Text)).size(13.5));
         });
         ui.add_space(16.0);
         let entries = parse_coolors_object(&text);
@@ -202,7 +206,7 @@ fn coolors_dialog(editor: &mut Editor, ctx: &egui::Context) {
         });
         ui.add_space(14.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add_enabled(!entries.is_empty(), egui::Button::new(RichText::new("Import").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(80.0, 34.0))).clicked() {
+            if ui.add_enabled(!entries.is_empty(), egui::Button::new(RichText::new(t!("build-theme-import")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent)).min_size(vec2(80.0, 34.0))).clicked() {
                 import_coolors(&mut *editor.project.part(|p| &mut p.theme), &entries);
                 close = true;
             }
@@ -211,17 +215,17 @@ fn coolors_dialog(editor: &mut Editor, ctx: &egui::Context) {
     ctx.data_mut(|d| if close { d.remove::<String>(id); } else { d.insert_temp(id, text); });
 }
 
-fn color_card(ui: &mut Ui, width: f32, name: &str, color: &mut [u8; 4]) {
+fn color_card(ui: &mut Ui, width: f32, name: &str, rgba: &mut [u8; 4]) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 82.0), egui::Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_CARD_BORDER), egui::StrokeKind::Inside);
+    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::PanelCardEdge)), egui::StrokeKind::Inside);
     let swatch = egui::Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(rect.width() - 12.0, 38.0));
-    painter.rect(swatch, 6, crate::render::c32(*color), Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
-    painter.text(rect.left_top() + vec2(8.0, 56.0), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), TEXT);
-    painter.text(rect.left_top() + vec2(8.0, 72.0), egui::Align2::LEFT_CENTER, hex(*color), egui::FontId::proportional(11.5), MUTED);
+    painter.rect(swatch, 6, crate::render::c32(*rgba), Stroke::new(1.0, color(ui, Role::PanelFieldEdge)), egui::StrokeKind::Inside);
+    painter.text(rect.left_top() + vec2(8.0, 56.0), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), color(ui, Role::Text));
+    painter.text(rect.left_top() + vec2(8.0, 72.0), egui::Align2::LEFT_CENTER, hex(*rgba), egui::FontId::proportional(11.5), color(ui, Role::TextMuted));
     egui::Popup::menu(&response).show(|ui| {
-        let mut c = crate::render::c32(*color);
-        if egui::color_picker::color_picker_color32(ui, &mut c, egui::color_picker::Alpha::OnlyBlend) { *color = c.to_srgba_unmultiplied(); }
+        let mut c = crate::render::c32(*rgba);
+        if egui::color_picker::color_picker_color32(ui, &mut c, egui::color_picker::Alpha::OnlyBlend) { *rgba = c.to_srgba_unmultiplied(); }
     });
 }
 
@@ -238,11 +242,11 @@ fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
         ui.set_height(height);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Preview Theme Colors").font(fullapp_ui::control::bold(16.0)).color(TEXT));
-                fullapp_ui::control::note(ui, "Preview your existing theme colors and add new ones.");
+                ui.label(RichText::new(t!("build-theme-preview-colors")).font(fullapp_ui::control::bold(16.0)).color(color(ui, Role::Text)));
+                fullapp_ui::control::note(ui, &t!("build-theme-preview-colors-help"));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                ui.allocate_ui(vec2(150.0, 34.0), |ui| crate::editor::canvas::workspace::segmented_full(ui, &mut draft.tab, &["Edit", "Explore"]));
+                ui.allocate_ui(vec2(150.0, 34.0), |ui| crate::editor::canvas::workspace::segmented_full(ui, &mut draft.tab, &[t!("edit").as_str(), t!("build-theme-explore").as_str()]));
             });
         });
         ui.add_space(12.0);
@@ -250,7 +254,7 @@ fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(330.0);
-                ui.label(RichText::new("Select page").size(12.0).color(MUTED));
+                ui.label(RichText::new(t!("build-theme-select-page")).size(12.0).color(color(ui, Role::TextMuted)));
                 let name = editor.project.page(draft.page).map(|p| p.name.clone()).unwrap_or_default();
                 egui::ComboBox::from_id_salt("theme-preview-page").width(150.0).selected_text(name).show_ui(ui, |ui| {
                     for page in &editor.project.pages { ui.selectable_value(&mut draft.page, page.id, &page.name); }
@@ -274,18 +278,18 @@ fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(if draft.dark { "Dark Mode Theme" } else { "Light Mode Theme" }).font(fullapp_ui::control::bold(14.0)).color(TEXT));
-                        fullapp_ui::control::note(ui, if draft.dark { "App theme when the user has dark mode enabled." } else { "App theme when the user has light mode enabled." });
+                        ui.label(RichText::new(if draft.dark { t!("build-theme-dark-mode-theme") } else { t!("build-theme-light-mode-theme") }).font(fullapp_ui::control::bold(14.0)).color(color(ui, Role::Text)));
+                        fullapp_ui::control::note(ui, &if draft.dark { t!("build-theme-dark-mode-note") } else { t!("build-theme-light-mode-note") });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if fullapp_ui::control::square_icon_button(ui, LUCIDE_ROTATE_CW, "Reset").clicked() {
+                        if fullapp_ui::control::square_icon_button(ui, LUCIDE_ROTATE_CW, &t!("build-theme-reset")).clicked() {
                             draft.theme = editor.project.theme.clone();
                             draft.preset = None;
                         }
                         for (glyph, dark) in [('\u{e11e}', true), ('\u{e178}', false)] {
                             let (rect, r) = ui.allocate_exact_size(vec2(26.0, 26.0), egui::Sense::click());
-                            if draft.dark == dark { ui.painter().rect_filled(rect, 6, PANEL2); }
-                            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
+                            if draft.dark == dark { ui.painter().rect_filled(rect, 6, color(ui, Role::SurfaceRaised)); }
+                            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), color(ui, Role::Text));
                             if r.clicked() { draft.dark = dark; }
                         }
                     });
@@ -297,8 +301,8 @@ fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
             });
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Max), |ui| {
-            if fullapp_ui::control::filled_button(ui, None, "Save Changes").clicked() { save = true; close = true; }
-            if fullapp_ui::control::outlined_button(ui, None, "Cancel", 30.0).clicked() { close = true; }
+            if fullapp_ui::control::filled_button(ui, None, &t!("build-theme-save-changes")).clicked() { save = true; close = true; }
+            if fullapp_ui::control::outlined_button(ui, None, &t!("cancel"), 30.0).clicked() { close = true; }
         });
     });
     if save { editor.project.scope().theme = draft.theme.clone(); }
@@ -308,31 +312,31 @@ fn preview_dialog(editor: &mut Editor, ctx: &egui::Context) {
 fn edit_tab(ui: &mut Ui, draft: &mut Draft, project: &Project) {
     let dark = draft.dark;
     for (title, names) in [
-        ("Brand Colors", ["Primary", "Secondary", "Tertiary", "Alternate"]),
-        ("Utility Colors", ["Primary Text", "Secondary Text", "Primary Background", "Secondary Background"]),
-        ("Accent Colors", ["Accent 1", "Accent 2", "Accent 3", "Accent 4"]),
-        ("Semantic Colors", ["Success", "Error", "Warning", "Info"]),
+        (t!("build-theme-brand-colors"), ["Primary", "Secondary", "Tertiary", "Alternate"]),
+        (t!("build-theme-utility-colors"), ["Primary Text", "Secondary Text", "Primary Background", "Secondary Background"]),
+        (t!("build-theme-accent-colors"), ["Accent 1", "Accent 2", "Accent 3", "Accent 4"]),
+        (t!("build-theme-semantic-colors"), ["Success", "Error", "Warning", "Info"]),
     ] {
-        ui.label(RichText::new(title).size(13.0).color(MUTED));
+        ui.label(RichText::new(title).size(13.0).color(color(ui, Role::TextMuted)));
         ui.add_space(4.0);
         let width = ((ui.available_width() - 24.0) / 4.0).max(90.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             for name in names {
                 if let Some(c) = draft.theme.colors.iter_mut().find(|c| c.name == name) {
-                    let label = if name == "Primary Background" { "Primary Backgr…" } else if name == "Secondary Background" { "Secondary Ba…" } else { name };
-                    ui.push_id(name, |ui| color_card(ui, width, label, if dark { &mut c.dark } else { &mut c.light }));
+                    let label = if name == "Primary Background" { t!("build-theme-primary-background-short") } else if name == "Secondary Background" { t!("build-theme-secondary-background-short") } else { ff(name) };
+                    ui.push_id(name, |ui| color_card(ui, width, &label, if dark { &mut c.dark } else { &mut c.light }));
                 }
             }
         });
         ui.add_space(12.0);
     }
-    ui.label(RichText::new("Common Colors").font(fullapp_ui::control::bold(13.0)).color(TEXT));
+    ui.label(RichText::new(t!("build-theme-common-colors")).font(fullapp_ui::control::bold(13.0)).color(color(ui, Role::Text)));
     ui.add_space(8.0);
     let id = ui.make_persistent_id("theme-common-colors");
     let mut found: Option<Vec<[u8; 4]>> = ui.data(|d| d.get_temp(id));
     ui.vertical_centered(|ui| {
-        if fullapp_ui::control::outlined_button(ui, Some('\u{e13d}'), "Find Common Colors", 32.0).clicked() {
+        if fullapp_ui::control::outlined_button(ui, Some('\u{e13d}'), &t!("build-theme-find-common-colors"), 32.0).clicked() {
             let json = serde_json::to_string(&project.pages).unwrap_or_default();
             let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
             for part in json.split('"') {
@@ -346,12 +350,12 @@ fn edit_tab(ui: &mut Ui, draft: &mut Draft, project: &Project) {
         }
     });
     if let Some(colors) = &found {
-        if colors.is_empty() { fullapp_ui::control::note(ui, "No colours outside the theme are used on your pages."); }
+        if colors.is_empty() { fullapp_ui::control::note(ui, &t!("build-theme-no-outside-colours")); }
         ui.horizontal_wrapped(|ui| {
             for c in colors {
                 let (rect, r) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::click());
                 ui.painter().rect_filled(rect, 6, crate::render::c32(*c));
-                if r.on_hover_text(format!("Add {} as a custom colour", hex(*c))).clicked() {
+                if r.on_hover_text(t!("build-theme-add-custom-colour", hex = hex(*c))).clicked() {
                     let n = draft.theme.colors.len().saturating_sub(15);
                     draft.theme.colors.push(ThemeColor { name: format!("Custom Color {n}"), light: *c, dark: *c });
                 }
@@ -366,7 +370,7 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
     egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 14)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.label(RichText::new(title).font(fullapp_ui::control::bold(13.0)).color(TEXT));
+            ui.label(RichText::new(title).font(fullapp_ui::control::bold(13.0)).color(color(ui, Role::Text)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let mut on = selected;
                 if ui.checkbox(&mut on, "").clicked() { clicked = true; }
@@ -376,56 +380,56 @@ fn preset_card(ui: &mut Ui, title: &str, heading: &str, body: &str, colors: [[u8
         let half = (ui.available_width() - 8.0) / 2.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            for (font, role, bold) in [(heading, "Headers", true), (body, "Body Font", false)] {
+            for (font, role, bold) in [(heading, t!("build-theme-headers"), true), (body, t!("build-theme-body-font"), false)] {
                 let (rect, _) = ui.allocate_exact_size(vec2(half, 64.0), egui::Sense::hover());
-                ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_CARD_BORDER), egui::StrokeKind::Inside);
+                ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::PanelCardEdge)), egui::StrokeKind::Inside);
                 ui.painter().text(rect.left_top() + vec2(10.0, 22.0), egui::Align2::LEFT_CENTER, font,
-                    if bold { fullapp_ui::control::bold(18.0) } else { egui::FontId::proportional(16.0) }, TEXT);
-                ui.painter().text(rect.left_top() + vec2(10.0, 47.0), egui::Align2::LEFT_CENTER, role, egui::FontId::proportional(12.0), MUTED);
+                    if bold { fullapp_ui::control::bold(18.0) } else { egui::FontId::proportional(16.0) }, color(ui, Role::Text));
+                ui.painter().text(rect.left_top() + vec2(10.0, 47.0), egui::Align2::LEFT_CENTER, role, egui::FontId::proportional(12.0), color(ui, Role::TextMuted));
             }
         });
-        for (caption, start) in [("Brand Colors", 0usize), ("Utility Colors", 4)] {
+        for (caption, start) in [(t!("build-theme-brand-colors"), 0usize), (t!("build-theme-utility-colors"), 4)] {
             ui.add_space(10.0);
-            ui.label(RichText::new(caption).size(12.5).color(MUTED));
+            ui.label(RichText::new(caption).size(12.5).color(color(ui, Role::TextMuted)));
             for row in 0..2 {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     for col in 0..2 {
                         let i = start + if start == 0 { row * 2 + col } else { [[0, 1], [2, 3]][row][col] };
                         let (rect, _) = ui.allocate_exact_size(vec2(half, 44.0), egui::Sense::hover());
-                        ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_CARD_BORDER), egui::StrokeKind::Inside);
-                        ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, BRAND[i], egui::FontId::proportional(13.0), TEXT);
+                        ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::PanelCardEdge)), egui::StrokeKind::Inside);
+                        ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, ff(BRAND[i]), egui::FontId::proportional(13.0), color(ui, Role::Text));
                         let sw = egui::Rect::from_center_size(rect.right_center() - vec2(22.0, 0.0), vec2(24.0, 24.0));
-                        ui.painter().rect(sw, 6, crate::render::c32(colors[i]), Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), egui::StrokeKind::Inside);
+                        ui.painter().rect(sw, 6, crate::render::c32(colors[i]), Stroke::new(1.0, color(ui, Role::PanelFieldEdge)), egui::StrokeKind::Inside);
                     }
                 });
             }
         }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Accent Colors").size(12.5).color(MUTED));
+            ui.label(RichText::new(t!("build-theme-accent-colors")).size(12.5).color(color(ui, Role::TextMuted)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(LUCIDE_CHEVRON_RIGHT.to_string()).font(egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into()))).color(MUTED));
+                ui.label(RichText::new(LUCIDE_CHEVRON_RIGHT.to_string()).font(egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into()))).color(color(ui, Role::TextMuted)));
             });
         });
     });
     let r = ui.available_rect_before_wrap();
-    ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, fullapp_ui::control::EDITOR_CARD_BORDER));
+    ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, color(ui, Role::PanelCardEdge)));
     clicked
 }
 
 fn explore_tab(ui: &mut Ui, draft: &mut Draft, current: &Theme) {
     let order = ["Primary", "Secondary", "Tertiary", "Alternate", "Primary Text", "Primary Background", "Secondary Text", "Secondary Background"];
     let pick = |theme: &Theme| order.map(|n| theme.colors.iter().find(|c| c.name == n).map(|c| c.light).unwrap_or([0, 0, 0, 255]));
-    egui::Frame::new().stroke(Stroke::new(1.0, fullapp_ui::control::EDITOR_CARD_BORDER)).corner_radius(10).show(ui, |ui| {
+    egui::Frame::new().stroke(Stroke::new(1.0, color(ui, Role::PanelCardEdge))).corner_radius(10).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        if preset_card(ui, "Current Theme", &current.heading_font, &current.body_font, pick(current), draft.preset.is_none()) {
+        if preset_card(ui, &t!("build-theme-current-theme"), &current.heading_font, &current.body_font, pick(current), draft.preset.is_none()) {
             draft.preset = None;
             draft.theme = current.clone();
         }
         for (i, preset) in PRESETS.iter().enumerate() {
             ui.push_id(i, |ui| {
-                if preset_card(ui, preset.name, preset.heading, preset.body, preset.colors.map(rgba), draft.preset == Some(i)) {
+                if preset_card(ui, &ff(preset.name), preset.heading, preset.body, preset.colors.map(rgba), draft.preset == Some(i)) {
                     draft.preset = Some(i);
                     draft.theme = apply_preset(current, preset);
                 }

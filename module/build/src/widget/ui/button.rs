@@ -1,5 +1,7 @@
 pub(crate) use crate::widget::button::*;
-use crate::studio::{MUTED, TEXT as TEXT_COLOR};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::model::{ColorRef, Node, VarType};
 use egui::{FontId, Ui, vec2};
 use super::panel::{Editor, PanelCtx, Row, Section};
@@ -21,11 +23,11 @@ fn button_text(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (x, w) = (ui.max_rect().left(), ui.available_width());
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 3000.0))));
     let field = egui::Rect::from_min_size(egui::pos2(x, top + 25.0), vec2(w, 32.0));
-    let l = tp::label(&child, x, field.top() - 22.0, "Text");
-    tp::variable(&mut child, l, "Text", id, "text", VarType::String, ctx.bindings, ctx.choices);
+    let l = tp::label(&child, x, field.top() - 22.0, &ff("Text"));
+    tp::variable(&mut child, l, &ff("Text"), id, "text", VarType::String, ctx.bindings, ctx.choices);
     if !tp::bound_chip(&mut child, field, (id, "text"), ctx.bindings, "text") {
         let mut text = ctx.props.text().clone();
-        if tp::line(&mut child, field, egui::Id::new(("button-text", id)), &mut text, "Type something...").changed() { *ctx.props.text_mut() = text; }
+        if tp::line(&mut child, field, egui::Id::new(("button-text", id)), &mut text, &t!("build-panel-button-type-something")).changed() { *ctx.props.text_mut() = text; }
     }
     let rows = Rows { styling: true, align: false, max_lines: false, shadows: true, overflow: true, color: "White", keys: [Some("font_size"), Some("color"), Some("line_height"), Some("letter_spacing"), None] };
     let bottom = tr::draw(&mut child, x, w, top + 88.0, id, 0, ctx.props, ctx.theme, ctx.bindings, ctx.choices, rows);
@@ -37,8 +39,8 @@ fn default_style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut f = Form::begin(ui);
     fr::stored_size(ui, ctx, &mut f, true);
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Fill Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
-    fr::label_var(ui, f.right_x(), cap, "Elevation", Some(("elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Fill Color"), Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, &ff("Elevation"), Some(("elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "fill", VarType::Color, ctx.bindings) {
         let default = ColorRef::theme("Primary");
@@ -53,8 +55,8 @@ fn default_style(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
     }
     let cap = f.line();
-    fr::label_var(ui, f.x, cap, "Border Color", Some(("border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-    fr::label_var(ui, f.right_x(), cap, "Border Width", Some(("border_width", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Border Color"), Some(("border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, &ff("Border Width"), Some(("border_width", VarType::Double)), id, ctx.bindings, ctx.choices);
     let cell = f.left(cap + 19.0);
     if !fr::bound_chip(ui, cell, "border_color", VarType::Color, ctx.bindings) {
         let mut c = ctx.props.border_color().clone();
@@ -74,7 +76,7 @@ fn default_style(ui: &mut Ui, ctx: &mut PanelCtx) {
     if after != before { *ctx.props.radius_mut() = after; }
     padding_block(ui, &mut f, egui::Id::new(("button-padding", id)), "Button", &mut ctx.props.padding, ctx.spacing_tokens);
     let cap = f.switch();
-    fr::label_var(ui, f.x, cap, "Show Loading Indicator", Some(("show_loading", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.x, cap, &ff("Show Loading Indicator"), Some(("show_loading", VarType::Boolean)), id, ctx.bindings, ctx.choices);
     let mut on = ctx.props.button().show_loading;
     if fr::switch(ui, egui::Id::new(("button-loading", id)), f.x + f.w, cap + 4.5, &mut on).changed() { ctx.props.button_mut().show_loading = on; }
     f.space(1.0);
@@ -89,8 +91,9 @@ pub(crate) fn padding_block_at(ui: &mut Ui, f: &mut super::ff_rows::Form, id: eg
     use super::ff_rows as fr;
     let top = f.end;
     let center = top + center;
-    fr::label(ui, f.x, center - 14.0, name, fr::MUTED);
-    fr::label(ui, f.x, center + 5.0, "Padding", fr::MUTED);
+    let muted = color(ui, Role::FormTextMuted);
+    fr::label(ui, f.x, center - 14.0, &ff(name), muted);
+    fr::label(ui, f.x, center + 5.0, &ff("Padding"), muted);
     let row = egui::Rect::from_min_size(egui::pos2(f.x, center - 12.0), vec2(f.w, 24.0));
     let uniform = crate::editor::property::common_props::padding_bar(ui, id, row, f.x + 59.0, p, tokens);
     if uniform {
@@ -124,11 +127,11 @@ fn state_blocks(ui: &mut Ui, ctx: &mut PanelCtx) {
         crate::core::bindings::condition_box(&mut c, id, "disabled", ctx.bindings, ctx.choices);
         let mut preview = ctx.props.button().disable_preview;
         let check = r.bottom() + 26.0;
-        if let Some(v) = fr::checkbox(ui2, egui::Id::new(("button-preview", id)), x + 1.0, check - 8.0, preview, "Preview in UI Builder") { preview = v; ctx.props.button_mut().disable_preview = v; }
+        if let Some(v) = fr::checkbox(ui2, egui::Id::new(("button-preview", id)), x + 1.0, check - 8.0, preview, &ff("Preview in UI Builder")) { preview = v; ctx.props.button_mut().disable_preview = v; }
         let _ = preview;
         let ccap = check + 31.0;
-        fr::label_var(ui2, x, ccap, "Disabled Color", Some(("disabled_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-        fr::label_var(ui2, x + w - HALF, ccap, "Text/Icon Color", Some(("disabled_text_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x, ccap, &ff("Disabled Color"), Some(("disabled_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x + w - HALF, ccap, &ff("Text/Icon Color"), Some(("disabled_text_color", VarType::Color)), id, ctx.bindings, ctx.choices);
         chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x, ccap + 18.0), vec2(HALF, FIELD)), "Disabled Color", 0);
         chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x + w - HALF, ccap + 18.0), vec2(HALF, FIELD)), "Text/Icon Color", 1);
         y = ccap + 18.0 + FIELD + 10.0;
@@ -140,13 +143,13 @@ fn state_blocks(ui: &mut Ui, ctx: &mut PanelCtx) {
     y = cap + 30.0;
     if on {
         let c1 = cap + 35.0;
-        fr::label_var(ui2, x, c1, "Fill Color", Some(("hover_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-        fr::label_var(ui2, x + w - HALF, c1, "Border Color", Some(("hover_border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x, c1, &ff("Fill Color"), Some(("hover_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x + w - HALF, c1, &ff("Border Color"), Some(("hover_border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
         chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x, c1 + 18.0), vec2(HALF, FIELD)), "Fill Color", 2);
         chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x + w - HALF, c1 + 18.0), vec2(HALF, FIELD)), "Border Color", 3);
         let c2 = c1 + 18.0 + FIELD + 15.0;
-        fr::label_var(ui2, x, c2, "Text/Icon Color", Some(("hover_text_color", VarType::Color)), id, ctx.bindings, ctx.choices);
-        fr::label_var(ui2, x + w - HALF, c2, "Elevation", Some(("hover_elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x, c2, &ff("Text/Icon Color"), Some(("hover_text_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x + w - HALF, c2, &ff("Elevation"), Some(("hover_elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
         chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x, c2 + 18.0), vec2(HALF, FIELD)), "Text/Icon Color", 4);
         let cell = egui::Rect::from_min_size(egui::pos2(x + w - HALF, c2 + 18.0), vec2(HALF, FIELD));
         let shown = ctx.props.button().hover_elevation.map(|v| fr::decimal(v as f64)).unwrap_or_default();
@@ -157,11 +160,11 @@ fn state_blocks(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.allocate_exact_size(vec2(w, y + 1.0 - top), egui::Sense::hover());
 }
 pub(crate) fn state_rule(ui: &Ui, x: f32, w: f32, y: f32) {
-    ui.painter().hline((x - 12.0)..=(x + w + 12.0), y + 0.5, egui::Stroke::new(1.0, crate::editor::property::SECTION_RULE));
+    ui.painter().hline((x - 12.0)..=(x + w + 12.0), y + 0.5, egui::Stroke::new(1.0, color(ui, Role::BuildPanelSectionRule)));
 }
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn state_head(ui: &mut Ui, x: f32, w: f32, cap: f32, id: u64, title: &str, key: &str, on: &mut bool) -> bool {
-    ui.painter().text(egui::pos2(x, cap - 3.0), egui::Align2::LEFT_TOP, title, fullapp_ui::control::semibold(13.0), TEXT_COLOR);
+    ui.painter().text(egui::pos2(x, cap - 3.0), egui::Align2::LEFT_TOP, ff(title), fullapp_ui::control::semibold(13.0), color(ui, Role::Text));
     super::ff_rows::switch(ui, egui::Id::new(("button-state", id, key)), x + w, cap + 4.5, on).changed()
 }
 pub(crate) fn state_color(ui: &mut Ui, ctx: &mut PanelCtx, r: egui::Rect, which: u8) {
@@ -178,15 +181,15 @@ fn icon_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !open { return; }
     let mut f = Form::begin(ui);
     let cap = f.custom(12.0, 22.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Icon"), color(ui, Role::FormTextMuted));
     let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 22.0), vec2(132.0, FIELD));
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
     let (p, custom_icons) = (&mut *ctx.props, ctx.custom_icons);
     crate::editor::property::icon_picker::button_clearable(&mut c, ("button-icon", id), p.icon_mut(), custom_icons);
     if !ctx.props.icon().is_empty() {
         let cap = f.line();
-        fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
-        fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, f.x, cap, &ff("Icon Size"), Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, f.right_x(), cap, &ff("Icon Color"), Some(("icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
         let cell = f.left(cap + 19.0);
         if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
             let v = ctx.props.icon_size();
@@ -199,9 +202,9 @@ fn icon_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
     }
     let cap = f.custom(15.0, 19.0 + FIELD, 10.0);
-    fr::label(ui, f.x, cap, "Icon Position", fr::MUTED);
+    fr::label(ui, f.x, cap, &ff("Icon Position"), color(ui, Role::FormTextMuted));
     let at = usize::from(ctx.props.button().icon_trailing);
-    if let Some(i) = fr::dropdown(ui, egui::Id::new(("button-icon-position", id)), f.full(cap + 19.0), &["Leading", "Trailing"], at) { ctx.props.button_mut().icon_trailing = i == 1; }
+    if let Some(i) = fr::dropdown(ui, egui::Id::new(("button-icon-position", id)), f.full(cap + 19.0), &[ff("Leading").as_str(), ff("Trailing").as_str()], at) { ctx.props.button_mut().icon_trailing = i == 1; }
     padding_block(ui, &mut f, egui::Id::new(("button-icon-padding", id)), "Icon", &mut ctx.props.button_mut().icon_padding, ctx.spacing_tokens);
     f.space(-10.0);
     f.finish(ui);
@@ -210,13 +213,14 @@ pub fn icon_head(ui: &mut Ui, ctx: &mut PanelCtx, title: &str, bind: (&'static s
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add_space(14.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), egui::Sense::click());
-    let galley = ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, title, fullapp_ui::control::semibold(13.0), MUTED);
+    let shown = ff(title);
+    let galley = ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, &shown, fullapp_ui::control::semibold(13.0), color(ui, Role::TextMuted));
     let key = egui::Id::new(("icon-head", ctx.id, title));
     let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(true);
     let at = egui::Rect::from_center_size(egui::pos2(galley.right() + 13.0, rect.center().y), vec2(20.0, 20.0));
-    crate::core::bindings::variable_button_at(ui, at, title, ctx.id, bind.0, bind.1, ctx.bindings, ctx.choices);
+    crate::core::bindings::variable_button_at(ui, at, &shown, ctx.id, bind.0, bind.1, ctx.bindings, ctx.choices);
     let chevron = if open { fullapp_ui::control::icon::CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT };
-    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT_COLOR } else { MUTED });
+    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
     if response.clicked() && !at.contains(ui.input(|i| i.pointer.interact_pos()).unwrap_or_default()) { open = !open; ui.data_mut(|d| d.insert_temp(key, open)); }
     if !open { ui.add_space(15.0); }
     else { ui.add_space(6.0); }

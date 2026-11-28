@@ -1,16 +1,15 @@
-use crate::studio::{ACCENT, MUTED, RED};
 use crate::editor::code::custom::Parameter;
-use crate::editor::code::file_editor::{FILE_BORDER, FILE_MUTED, FILE_SURFACE, FILE_TEXT};
 use crate::editor::data::sources::SourceFile;
+use crate::editor::tone::ff;
 use egui::{vec2, Align2, Color32, FontId, Rect, RichText, Sense, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, colors, Role};
 use crate::editor::code::check::Checker;
 use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
 use crate::editor::data::schema::SchemaUi;
 
 const LUCIDE: &str = "lucide-light";
-const FIELD: Color32 = Color32::from_rgb(0x2F, 0x34, 0x3A);
-const CARD: Color32 = Color32::from_rgb(0x2A, 0x2D, 0x33);
 
 pub const FUNCTION_TYPES: &[&str] = &["Integer", "Double", "Boolean", "String", "ImagePath", "VideoPath", "AudioPath", "Color", "DocumentReference",
     "Document", "JSON", "DateTime", "TimestampRange", "LatLng", "GooglePlace", "Data Type", "Enum", "SQLiteRow", "UploadedFile", "Built-in Enum"];
@@ -90,71 +89,77 @@ fn lucide(ui: &Ui, pos: egui::Pos2, glyph: char, size: f32, color: Color32) {
 
 fn icon_button(ui: &mut Ui, rect: Rect, glyph: char, tip: &str, id: impl std::hash::Hash) -> egui::Response {
     let r = ui.interact(rect, ui.id().with(("ce-icon", id)), Sense::click());
-    if r.hovered() { ui.painter().rect_filled(rect, 6, Color32::from_rgb(0x26, 0x29, 0x30)); }
-    lucide(ui, rect.center(), glyph, 15.0, if r.hovered() { FILE_TEXT } else { FILE_MUTED });
+    let [hover, text, muted] = colors(ui, [Role::BuildCodeHover, Role::FormText, Role::BuildCodeMuted]);
+    if r.hovered() { ui.painter().rect_filled(rect, 6, hover); }
+    lucide(ui, rect.center(), glyph, 15.0, if r.hovered() { text } else { muted });
     r.on_hover_text(tip)
 }
 
 fn outline(ui: &mut Ui, glyph: char, text: &str) -> egui::Response {
     let font = FontId::proportional(13.0);
-    let w = ui.painter().layout_no_wrap(text.into(), font.clone(), FILE_TEXT).size().x + 50.0;
+    let [ink, hover, edge] = colors(ui, [Role::FormText, Role::BuildCodeOutlineHover, Role::BuildCodeBorder]);
+    let w = ui.painter().layout_no_wrap(text.into(), font.clone(), ink).size().x + 50.0;
     let (rect, r) = ui.allocate_exact_size(vec2(w, 32.0), Sense::click());
-    if r.hovered() { ui.painter().rect_filled(rect, 6, Color32::from_rgb(0x22, 0x25, 0x2B)); }
-    ui.painter().rect_stroke(rect, 6, egui::Stroke::new(1.0, FIELD), egui::StrokeKind::Inside);
-    lucide(ui, egui::pos2(rect.left() + 23.0, rect.center().y), glyph, 14.0, FILE_TEXT);
-    ui.painter().text(egui::pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, text, font, FILE_TEXT);
+    if r.hovered() { ui.painter().rect_filled(rect, 6, hover); }
+    ui.painter().rect_stroke(rect, 6, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    lucide(ui, egui::pos2(rect.left() + 23.0, rect.center().y), glyph, 14.0, ink);
+    ui.painter().text(egui::pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, text, font, ink);
     r
 }
 
 fn section(ui: &mut Ui, title: &str, folded: &mut bool, id: &str) {
     let (row, r) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-    ui.painter().text(row.left_center(), Align2::LEFT_CENTER, title, FontId::new(13.0, crate::render::bold_family()), FILE_TEXT);
-    lucide(ui, egui::pos2(row.right() - 8.0, row.center().y), if *folded { crate::studio::LUCIDE_CHEVRON_RIGHT } else { crate::studio::LUCIDE_CHEVRON_DOWN }, 14.0, FILE_MUTED);
+    let [text, muted] = colors(ui, [Role::FormText, Role::BuildCodeMuted]);
+    ui.painter().text(row.left_center(), Align2::LEFT_CENTER, title, FontId::new(13.0, crate::render::bold_family()), text);
+    lucide(ui, egui::pos2(row.right() - 8.0, row.center().y), if *folded { crate::studio::LUCIDE_CHEVRON_RIGHT } else { crate::studio::LUCIDE_CHEVRON_DOWN }, 14.0, muted);
     if ui.interact(row, ui.id().with(("ce-section", id)), Sense::click()).clicked() || r.clicked() { *folded = !*folded; }
 }
 
 fn small_label(ui: &mut Ui, text: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
-    ui.painter().text(r.left_center(), Align2::LEFT_CENTER, text, FontId::proportional(12.0), FILE_MUTED);
+    ui.painter().text(r.left_center(), Align2::LEFT_CENTER, text, FontId::proportional(12.0), color(ui, Role::BuildCodeMuted));
 }
 
-fn switch_row(ui: &mut Ui, text: &str, bold: bool, tip: Option<&str>, on: &mut bool, height: f32) {
+fn switch_row(ui: &mut Ui, id: &str, text: &str, bold: bool, tip: Option<&str>, on: &mut bool, height: f32) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let font = if bold { FontId::new(13.0, crate::render::bold_family()) } else { FontId::proportional(13.0) };
-    let t = ui.painter().text(row.left_center(), Align2::LEFT_CENTER, text, font, if bold { FILE_TEXT } else { Color32::from_rgb(0xC4, 0xC6, 0xCB) });
-    if let Some(tip) = tip { ui.interact(t, ui.id().with(("ce-switch", text)), Sense::hover()).on_hover_text(tip); }
+    let ink = color(ui, if bold { Role::FormText } else { Role::BuildCodeTextSoft });
+    let t = ui.painter().text(row.left_center(), Align2::LEFT_CENTER, text, font, ink);
+    if let Some(tip) = tip { ui.interact(t, ui.id().with(("ce-switch", id)), Sense::hover()).on_hover_text(tip); }
     let switch = Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), vec2(34.0, 20.0));
     crate::editor::property::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), on);
 }
 
 fn type_field(ui: &mut Ui, value: &mut String, types: &[&str], menu: &str) -> bool {
     let (row, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
-    ui.painter().rect_stroke(row, 6, egui::Stroke::new(1.0, FIELD), egui::StrokeKind::Inside);
+    let [edge, text, muted] = colors(ui, [Role::BuildCodeBorder, Role::FormText, Role::BuildCodeMuted]);
+    ui.painter().rect_stroke(row, 6, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let shown = label(value).to_string();
     if shown.is_empty() {
-        ui.painter().text(row.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, "Select", FontId::proportional(13.0), FILE_TEXT);
+        ui.painter().text(row.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, t!("build-code-select"), FontId::proportional(13.0), text);
     } else {
-        lucide(ui, row.left_center() + vec2(18.0, 0.0), type_icon(&shown), 13.0, FILE_MUTED);
-        ui.painter().text(row.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, &shown, FontId::proportional(13.0), FILE_TEXT);
+        lucide(ui, row.left_center() + vec2(18.0, 0.0), type_icon(&shown), 13.0, muted);
+        ui.painter().text(row.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, ff(&shown), FontId::proportional(13.0), text);
     }
-    lucide(ui, egui::pos2(row.right() - 15.0, row.center().y), crate::studio::LUCIDE_CHEVRON_DOWN, 14.0, FILE_MUTED);
+    lucide(ui, egui::pos2(row.right() - 15.0, row.center().y), crate::studio::LUCIDE_CHEVRON_DOWN, 14.0, muted);
     let open_id = egui::Id::new("custom_editor_open_menu");
     if ui.data(|d| d.get_temp::<String>(open_id)).as_deref() == Some(menu) {
         egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&hit));
         ui.data_mut(|d| d.remove::<String>(open_id));
     }
     let mut changed = false;
-    let frame = egui::Frame::new().fill(Color32::from_rgb(0x1A, 0x1D, 0x22)).stroke(egui::Stroke::new(1.0, CARD)).corner_radius(8).inner_margin(egui::Margin::same(4));
+    let frame = egui::Frame::new().fill(color(ui, Role::BuildCodeMenu)).stroke(egui::Stroke::new(1.0, color(ui, Role::BuildCodeCardEdge))).corner_radius(8).inner_margin(egui::Margin::same(4));
     egui::Popup::menu(&hit).width(row.width()).gap(4.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        let [hover, text, muted] = colors(ui, [Role::BuildCodeHover, Role::FormText, Role::BuildCodeMuted]);
         egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for t in types {
+            for ty in types {
                 let (r, h) = ui.allocate_exact_size(vec2(row.width() - 8.0, 32.0), Sense::click());
-                if h.hovered() || shown == *t { ui.painter().rect_filled(r, 6, Color32::from_rgb(0x26, 0x29, 0x30)); }
-                lucide(ui, egui::pos2(r.left() + 16.0, r.center().y), type_icon(t), 13.0, FILE_MUTED);
-                ui.painter().text(egui::pos2(r.left() + 34.0, r.center().y), Align2::LEFT_CENTER, *t, FontId::proportional(13.0), FILE_TEXT);
-                if shown == *t { ui.painter().text(egui::pos2(r.right() - 16.0, r.center().y), Align2::CENTER_CENTER, "✓", FontId::proportional(13.0), FILE_TEXT); }
-                if h.clicked() { *value = stored(t); changed = true; ui.close(); }
+                if h.hovered() || shown == *ty { ui.painter().rect_filled(r, 6, hover); }
+                lucide(ui, egui::pos2(r.left() + 16.0, r.center().y), type_icon(ty), 13.0, muted);
+                ui.painter().text(egui::pos2(r.left() + 34.0, r.center().y), Align2::LEFT_CENTER, ff(ty), FontId::proportional(13.0), text);
+                if shown == *ty { ui.painter().text(egui::pos2(r.right() - 16.0, r.center().y), Align2::CENTER_CENTER, "✓", FontId::proportional(13.0), text); }
+                if h.clicked() { *value = stored(ty); changed = true; ui.close(); }
             }
         });
     });
@@ -165,8 +170,8 @@ fn checks(ui: &mut Ui, list: &mut bool, nullable: &mut bool) -> bool {
     let before = (*list, *nullable);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 16.0;
-        crate::editor::property::square_check(ui, list, "Is List", Color32::from_rgb(0xC4, 0xC6, 0xCB));
-        crate::editor::property::square_check(ui, nullable, "Nullable", Color32::from_rgb(0xC4, 0xC6, 0xCB));
+        crate::editor::property::square_check(ui, list, &t!("build-code-is-list"), Role::BuildCodeTextSoft);
+        crate::editor::property::square_check(ui, nullable, &t!("build-code-nullable"), Role::BuildCodeTextSoft);
     });
     before != (*list, *nullable)
 }
@@ -199,43 +204,44 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         draft.tab = 0;
     }
 
+    let [surface, border, text, muted, accent, on_accent, edge, red] = colors(ui, [Role::FormSurface, Role::BuildCodeBorder, Role::FormText, Role::BuildCodeMuted, Role::Accent, Role::AccentText, Role::BuildCodeBorder, Role::BuildEditorRed]);
     ui.scope_builder(egui::UiBuilder::new().id_salt(("custom_settings", &path)).max_rect(right), |ui| {
         ui.set_clip_rect(right);
-        egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0, FILE_BORDER)).corner_radius(12).show(ui, |ui| {
+        egui::Frame::new().fill(surface).stroke(egui::Stroke::new(1.0, border)).corner_radius(12).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.set_min_height((right.height() - 2.0).max(0.0));
             ui.set_width((right.width() - 2.0).max(0.0));
             let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
             let mut x = head.left() + 24.0;
             let y = head.center().y;
-            if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e0cb}', "Turn on references to custom code in your project.\n\nThis will highlight any functions, widgets or actions that are not used in your project, and show you where they are used if they are.\n\nTurning this on may increase loading time of the custom code editor.", "refs").clicked() {
+            if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e0cb}', &crate::editor::code::file_editor::references_tip(), "refs").clicked() {
                 editor.file_editor.references = !editor.file_editor.references;
             }
             x += 32.0;
-            if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e129}', "Manage Project Dependencies", "deps").clicked() { toast = Some("Project dependencies are managed in Settings → Project Dependencies.".into()); }
+            if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e129}', &t!("build-code-manage-project-dependencies"), "deps").clicked() { toast = Some(t!("build-code-dependencies-are-managed-in-settings")); }
             x += 32.0;
             let vs = Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0));
             let vr = ui.interact(vs, ui.id().with("ce-vscode"), Sense::click());
-            let stroke = egui::Stroke::new(1.6, if vr.hovered() { FILE_TEXT } else { FILE_MUTED });
+            let stroke = egui::Stroke::new(1.6, if vr.hovered() { text } else { muted });
             let c = vs.center();
             for (a, b) in [((5.0, -7.0), (5.0, 7.0)), ((5.0, -7.0), (-4.0, 1.5)), ((5.0, 7.0), (-4.0, -1.5)), ((-6.5, -3.5), (-4.0, -1.5)), ((-6.5, 3.5), (-4.0, 1.5))] {
                 ui.painter().line_segment([c + vec2(a.0, a.1), c + vec2(b.0, b.1)], stroke);
             }
-            if vr.on_hover_text("Open in VS Code").clicked() { toast = Some("Open in VS Code needs FlutterFlow's VS Code extension, which isn't part of this app.".into()); }
+            if vr.on_hover_text(t!("build-code-open-in-vs-code")).clicked() { toast = Some(t!("build-code-vs-code-needs-extension")); }
             if saved.category != "Functions" {
                 x += 32.0;
-                if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e206}', "View Boilerplate Code", "boiler").clicked() { draft.boilerplate = true; }
+                if icon_button(ui, Rect::from_center_size(egui::pos2(x, y), vec2(26.0, 30.0)), '\u{e206}', &t!("build-code-view-boilerplate-code"), "boiler").clicked() { draft.boilerplate = true; }
             }
             let save_rect = Rect::from_min_size(egui::pos2(head.right() - 70.0, y - 16.0), vec2(62.0, 32.0));
             let s = ui.interact(save_rect, ui.id().with("ce-save"), Sense::click());
-            ui.painter().rect_filled(save_rect, 6, if dirty { ACCENT } else { Color32::from_rgb(0x3A, 0x33, 0x8C) });
-            ui.painter().text(save_rect.center(), Align2::CENTER_CENTER, "Save", FontId::proportional(13.5), if dirty { Color32::WHITE } else { Color32::from_rgb(0x9A, 0x93, 0xD8) });
-            if s.on_hover_text("While editing code, use ⌘ + S to save").clicked() && dirty { save = true; }
+            ui.painter().rect_filled(save_rect, 6, if dirty { accent } else { color(ui, Role::BuildCodeSaveDisabled) });
+            ui.painter().text(save_rect.center(), Align2::CENTER_CENTER, t!("save"), FontId::proportional(13.5), if dirty { on_accent } else { color(ui, Role::BuildCodeSaveDisabledText) });
+            if s.on_hover_text(t!("build-code-save-shortcut")).clicked() && dirty { save = true; }
             if dirty {
                 let cancel = Rect::from_min_size(egui::pos2(save_rect.left() - 84.0, y - 16.0), vec2(76.0, 32.0));
                 let c = ui.interact(cancel, ui.id().with("ce-cancel"), Sense::click());
-                ui.painter().rect_stroke(cancel, 6, egui::Stroke::new(1.0, FIELD), egui::StrokeKind::Inside);
-                ui.painter().text(cancel.center(), Align2::CENTER_CENTER, "Cancel", FontId::proportional(13.5), FILE_TEXT);
+                ui.painter().rect_stroke(cancel, 6, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+                ui.painter().text(cancel.center(), Align2::CENTER_CENTER, t!("cancel"), FontId::proportional(13.5), text);
                 if c.clicked() { draft.discard_prompt = true; }
             }
             if ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) && dirty { save = true; }
@@ -248,7 +254,7 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
                     } else {
                         settings(ui, &mut draft, noun, &mut duplicate);
                     }
-                    if let Some(error) = &draft.error { ui.add_space(8.0); ui.colored_label(RED, RichText::new(error).size(12.0)); }
+                    if let Some(error) = &draft.error { ui.add_space(8.0); ui.colored_label(red, RichText::new(error).size(12.0)); }
                 });
             });
         });
@@ -256,48 +262,50 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
 
     ui.scope_builder(egui::UiBuilder::new().id_salt(("custom_code", &path)).max_rect(left), |ui| {
         ui.set_clip_rect(left);
-        egui::Frame::new().fill(FILE_SURFACE).stroke(egui::Stroke::new(1.0, FILE_BORDER)).corner_radius(12).show(ui, |ui| {
+        egui::Frame::new().fill(surface).stroke(egui::Stroke::new(1.0, border)).corner_radius(12).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.set_min_height((left.height() - 2.0).max(0.0));
             ui.set_width((left.width() - 2.0).max(0.0));
             let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
-            let second = if widget { "Preview widget" } else { "Code Copilot" };
+            let second = if widget { t!("build-code-preview-widget") } else { t!("build-code-code-copilot") };
+            let first = match noun { "Widget" => t!("build-code-widget-code"), "Function" => t!("build-code-function-code"), _ => t!("build-code-action-code") };
             let mut tx = bar.left() + 16.0;
-            for (i, name) in [format!("{noun} code"), second.to_string()].iter().enumerate() {
+            for (i, name) in [first, second].iter().enumerate() {
                 let on = draft.tab == i;
                 let font = if on { FontId::new(13.0, crate::render::bold_family()) } else { FontId::proportional(13.0) };
-                let w = ui.painter().layout_no_wrap(name.clone(), font.clone(), FILE_TEXT).size().x;
+                let w = ui.painter().layout_no_wrap(name.clone(), font.clone(), text).size().x;
                 let r = Rect::from_min_size(egui::pos2(tx, bar.top()), vec2(w, bar.height()));
-                ui.painter().text(egui::pos2(tx, bar.center().y - 2.0), Align2::LEFT_CENTER, name, font, if on { FILE_TEXT } else { FILE_MUTED });
-                if on { ui.painter().line_segment([egui::pos2(tx, bar.bottom() - 1.0), egui::pos2(tx + w, bar.bottom() - 1.0)], egui::Stroke::new(2.0, ACCENT)); }
+                ui.painter().text(egui::pos2(tx, bar.center().y - 2.0), Align2::LEFT_CENTER, name, font, if on { text } else { muted });
+                if on { ui.painter().line_segment([egui::pos2(tx, bar.bottom() - 1.0), egui::pos2(tx + w, bar.bottom() - 1.0)], egui::Stroke::new(2.0, accent)); }
                 if ui.interact(r, ui.id().with(("ce-tab", i)), Sense::click()).clicked() { draft.tab = i; }
                 tx += w + 24.0;
             }
             let iy = bar.center().y;
             if widget && draft.tab == 1 {
-                icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e145}', "Recompile preview", "recompile");
+                icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e145}', &t!("build-code-recompile-preview"), "recompile");
             } else {
                 let analyzer = match &check_state {
-                    crate::editor::code::check::State::Idle => "Dart's analyzer checks the code when you save it".to_string(),
-                    crate::editor::code::check::State::Running => "Checking the code with Dart's analyzer…".to_string(),
-                    crate::editor::code::check::State::Done { errors: 0, .. } => "Code analyzer: no errors".to_string(),
-                    crate::editor::code::check::State::Done { errors, .. } => format!("Code analyzer: {errors} error{} in the custom code", if *errors == 1 { "" } else { "s" }),
-                    crate::editor::code::check::State::NoSdk => crate::editor::code::check::NO_SDK_NOTE.to_string(),
-                    crate::editor::code::check::State::Failed(e) => format!("The code couldn't be checked: {e}"),
+                    crate::editor::code::check::State::Idle => t!("build-code-analyzer-checks-on-save"),
+                    crate::editor::code::check::State::Running => t!("build-code-analyzer-checking"),
+                    crate::editor::code::check::State::Done { errors: 0, .. } => t!("build-code-analyzer-no-errors"),
+                    crate::editor::code::check::State::Done { errors: 1, .. } => t!("build-code-analyzer-one-error"),
+                    crate::editor::code::check::State::Done { errors, .. } => t!("build-code-analyzer-errors", count = errors.to_string()),
+                    crate::editor::code::check::State::NoSdk => no_sdk_note(),
+                    crate::editor::code::check::State::Failed(e) => t!("build-code-analyzer-failed", error = e.clone()),
                 };
                 let analyzer_rect = Rect::from_center_size(egui::pos2(bar.right() - 104.0, iy), vec2(28.0, 28.0));
                 if check_state == crate::editor::code::check::State::Running {
-                    egui::Spinner::new().size(14.0).color(FILE_MUTED).paint_at(ui, Rect::from_center_size(analyzer_rect.center(), vec2(14.0, 14.0)));
+                    egui::Spinner::new().size(14.0).color(muted).paint_at(ui, Rect::from_center_size(analyzer_rect.center(), vec2(14.0, 14.0)));
                     ui.interact(analyzer_rect, ui.id().with("ce-analyzer-busy"), Sense::hover()).on_hover_text(&analyzer);
                 } else {
                     icon_button(ui, analyzer_rect, '\u{e06c}', &analyzer, "analyzer");
                 }
-                if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 64.0, iy), vec2(28.0, 28.0)), '\u{e148}', "Restart Dart Code Analyzer", "restart").clicked() { recheck = true; }
-                if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e182}', "Format Code (⌘ + Shift + F)", "format").clicked() {
+                if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 64.0, iy), vec2(28.0, 28.0)), '\u{e148}', &t!("build-code-restart-analyzer"), "restart").clicked() { recheck = true; }
+                if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e182}', &t!("build-code-format-code"), "format").clicked() {
                     draft.file.source = draft.file.source.lines().map(|l| l.trim_end()).collect::<Vec<_>>().join("\n") + "\n";
                 }
             }
-            ui.painter().hline(bar.left()..=bar.right(), bar.bottom(), egui::Stroke::new(1.0, FILE_BORDER));
+            ui.painter().hline(bar.left()..=bar.right(), bar.bottom(), egui::Stroke::new(1.0, border));
             if draft.tab == 0 {
                 let mut marks: std::collections::BTreeMap<usize, Vec<String>> = std::collections::BTreeMap::new();
                 if draft.file.source == saved.source {
@@ -315,8 +323,8 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
                     let message = error.split_once(": ").map(|(_, m)| m.to_string()).unwrap_or(error.clone());
                     marks.entry(line).or_default().push(message);
                 }
-                let note = (check_state == crate::editor::code::check::State::NoSdk).then_some(crate::editor::code::check::NO_SDK_NOTE);
-                code(ui, &mut draft.file.source, &path, &marks, note, goto);
+                let note = (check_state == crate::editor::code::check::State::NoSdk).then(no_sdk_note);
+                code(ui, &mut draft.file.source, &path, &marks, note.as_deref(), goto);
             } else if widget {
                 preview(ui, &mut toast);
             } else {
@@ -329,11 +337,12 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         let mut close = false;
         egui::Modal::new(egui::Id::new(("ce-discard", &path))).show(ui.ctx(), |ui| {
             ui.set_width(330.0);
-            ui.label(RichText::new("Discard current changes to custom code?").font(FontId::new(14.0, crate::render::bold_family())).color(FILE_TEXT));
+            let [text, accent, on_accent] = colors(ui, [Role::FormText, Role::Accent, Role::AccentText]);
+            ui.label(RichText::new(t!("build-code-discard-current-changes")).font(FontId::new(14.0, crate::render::bold_family())).color(text));
             ui.add_space(16.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Yes").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(54.0, 32.0))).clicked() { draft.file = saved.clone(); draft.folded = vec![false; saved.parameters.len()]; draft.error = None; close = true; }
-                if ui.add(egui::Button::new("Cancel").min_size(vec2(76.0, 32.0))).clicked() { close = true; }
+                if ui.add(egui::Button::new(RichText::new(t!("yes")).color(on_accent)).fill(accent).min_size(vec2(54.0, 32.0))).clicked() { draft.file = saved.clone(); draft.folded = vec![false; saved.parameters.len()]; draft.error = None; close = true; }
+                if ui.add(egui::Button::new(t!("cancel")).min_size(vec2(76.0, 32.0))).clicked() { close = true; }
             });
         });
         if close { draft.discard_prompt = false; }
@@ -342,11 +351,13 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         let mut close = false;
         egui::Modal::new(egui::Id::new(("ce-duplicate", &path))).show(ui.ctx(), |ui| {
             ui.set_width(350.0);
-            ui.label(RichText::new(format!("Duplicate the {lower} {}?", saved.name)).font(FontId::new(14.0, crate::render::bold_family())).color(FILE_TEXT));
+            let [text, accent, on_accent] = colors(ui, [Role::FormText, Role::Accent, Role::AccentText]);
+            let question = match lower { "widget" => t!("build-code-duplicate-widget-question", name = saved.name.clone()), "function" => t!("build-code-duplicate-function-question", name = saved.name.clone()), _ => t!("build-code-duplicate-action-question", name = saved.name.clone()) };
+            ui.label(RichText::new(question).font(FontId::new(14.0, crate::render::bold_family())).color(text));
             ui.add_space(16.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Yes").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(54.0, 32.0))).clicked() { duplicate = true; close = true; }
-                if ui.add(egui::Button::new("Cancel").min_size(vec2(76.0, 32.0))).clicked() { close = true; }
+                if ui.add(egui::Button::new(RichText::new(t!("yes")).color(on_accent)).fill(accent).min_size(vec2(54.0, 32.0))).clicked() { duplicate = true; close = true; }
+                if ui.add(egui::Button::new(t!("cancel")).min_size(vec2(76.0, 32.0))).clicked() { close = true; }
             });
         });
         if close { draft.duplicate_prompt = false; }
@@ -356,14 +367,16 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         let shown = if widget { let mut c = saved.name.chars(); c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default() } else { saved.name.clone() };
         egui::Modal::new(egui::Id::new(("ce-delete", &path))).show(ui.ctx(), |ui| {
             ui.set_width(350.0);
-            ui.label(RichText::new(format!("Are you sure you want to delete the {lower} {shown}?")).font(FontId::new(14.0, crate::render::bold_family())).color(FILE_TEXT));
-            if draft.uses > 0 { ui.add_space(6.0); ui.label(RichText::new(format!("{} use(s)", draft.uses)).size(12.5).color(MUTED)); }
+            let [text, soft, on_accent, danger] = colors(ui, [Role::FormText, Role::TextMuted, Role::AccentText, Role::BuildCodeDanger]);
+            let question = match lower { "widget" => t!("build-code-delete-widget-question", name = shown.clone()), "function" => t!("build-code-delete-function-question", name = shown.clone()), _ => t!("build-code-delete-action-question", name = shown.clone()) };
+            ui.label(RichText::new(question).font(FontId::new(14.0, crate::render::bold_family())).color(text));
+            if draft.uses > 0 { ui.add_space(6.0); ui.label(RichText::new(t!("build-code-uses", count = draft.uses.to_string())).size(12.5).color(soft)); }
             ui.add_space(16.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let delete = ui.add_enabled(draft.uses == 0, egui::Button::new(RichText::new("Delete").color(Color32::WHITE)).fill(Color32::from_rgb(0xC9, 0x4B, 0x3B)).min_size(vec2(72.0, 32.0)))
-                    .on_disabled_hover_text("Remove existing uses, including unsaved main.dart startup actions, before deleting this source.");
+                let delete = ui.add_enabled(draft.uses == 0, egui::Button::new(RichText::new(t!("delete")).color(on_accent)).fill(danger).min_size(vec2(72.0, 32.0)))
+                    .on_disabled_hover_text(t!("build-code-remove-uses-before-deleting"));
                 if delete.clicked() { remove = true; close = true; }
-                if ui.add(egui::Button::new("Cancel").min_size(vec2(76.0, 32.0))).clicked() { close = true; }
+                if ui.add(egui::Button::new(t!("cancel")).min_size(vec2(76.0, 32.0))).clicked() { close = true; }
             });
         });
         if close { draft.delete_prompt = false; }
@@ -373,43 +386,50 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
         let code_text = crate::editor::code::custom::boilerplate(&crate::export::codegen::Names::STANDARD, &draft.file);
         egui::Modal::new(egui::Id::new(("ce-boilerplate", &path))).show(ui.ctx(), |ui| {
             ui.set_width(786.0);
+            let [text, muted, soft, edge, accent, on_accent] = colors(ui, [Role::FormText, Role::BuildCodeMuted, Role::BuildCodeTextSoft, Role::BuildCodeBorder, Role::Accent, Role::AccentText]);
+            let (title, signature) = match lower {
+                "widget" => (t!("build-code-boilerplate-widget-code"), t!("build-code-widget-signature-expected")),
+                "function" => (t!("build-code-boilerplate-function-code"), t!("build-code-function-signature-expected")),
+                _ => (t!("build-code-boilerplate-action-code"), t!("build-code-action-signature-expected")),
+            };
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("Boilerplate {lower} code")).font(FontId::new(19.0, crate::render::bold_family())).color(FILE_TEXT));
+                ui.label(RichText::new(title).font(FontId::new(19.0, crate::render::bold_family())).color(text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new(crate::studio::LUCIDE_X.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(16.0).color(FILE_MUTED)).frame(false)).clicked() { close = true; }
+                    if ui.add(egui::Button::new(RichText::new(crate::studio::LUCIDE_X.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(16.0).color(muted)).frame(false)).clicked() { close = true; }
                 });
             });
             ui.add_space(14.0);
-            ui.label(RichText::new(format!("This is the {lower} signature that FullApp expects. You can modify the code freely, but the final {lower} must keep the same name and parameters. If you use other pub.dev packages, include their imports in the code.")).size(13.0).color(Color32::from_rgb(0xC4, 0xC6, 0xCB)));
+            ui.label(RichText::new(signature).size(13.0).color(soft));
             ui.add_space(14.0);
-            let orange = Color32::from_rgb(0xE8, 0x9B, 0x3A);
+            let orange = color(ui, Role::BuildCodeCaution);
             egui::Frame::new().fill(orange.gamma_multiply(0.08)).stroke(egui::Stroke::new(1.0, orange.gamma_multiply(0.35))).corner_radius(8).inner_margin(egui::Margin { left: 14, right: 14, top: 11, bottom: 11 }).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(crate::studio::LUCIDE_TRIANGLE_ALERT.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(15.0).color(orange));
-                    ui.label(RichText::new("This replaces all existing code.").size(13.0).color(FILE_TEXT));
+                    ui.label(RichText::new(t!("build-code-replaces-all-existing-code")).size(13.0).color(text));
                 });
             });
             ui.add_space(16.0);
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, FIELD)).corner_radius(8).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(1.0, edge)).corner_radius(8).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(450.0);
                 egui::ScrollArea::vertical().id_salt("ce-boilerplate-scroll").max_height(450.0).auto_shrink([false, true]).show(ui, |ui| ui.horizontal_top(|ui| {
                     let numbers = (1..=code_text.lines().count().max(1)).map(|n| n.to_string()).collect::<Vec<_>>().join("\n");
-                    let mut job = egui::text::LayoutJob::simple(numbers, FontId::monospace(12.0), FILE_MUTED, f32::INFINITY);
+                    let mut job = egui::text::LayoutJob::simple(numbers, FontId::monospace(12.0), muted, f32::INFINITY);
                     job.sections[0].format.line_height = Some(18.0);
                     ui.label(job);
                     ui.add_space(18.0);
-                    ui.add(egui::Label::new(crate::editor::code::file_editor::source_highlight(&code_text)));
+                    let highlighted = crate::editor::code::file_editor::source_highlight(ui.visuals(), &code_text);
+                    ui.add(egui::Label::new(highlighted));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                        if ui.add(egui::Button::new(RichText::new(crate::studio::LUCIDE_COPY.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(14.0).color(FILE_MUTED))).on_hover_text("Copy").clicked() { ui.ctx().copy_text(code_text.clone()); }
+                        if ui.add(egui::Button::new(RichText::new(crate::studio::LUCIDE_COPY.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(14.0).color(muted))).on_hover_text(t!("copy")).clicked() { ui.ctx().copy_text(code_text.clone()); }
                     });
                 }));
             });
             ui.add_space(24.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("‹›  Copy to editor").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(140.0, 32.0))).clicked() { draft.file.source = code_text.clone(); draft.tab = 0; close = true; }
-                if ui.add(egui::Button::new("Cancel").min_size(vec2(76.0, 32.0))).clicked() { close = true; }
+                if ui.add(egui::Button::new(RichText::new(t!("build-code-copy-to-editor")).color(on_accent)).fill(accent).min_size(vec2(140.0, 32.0))).clicked() { draft.file.source = code_text.clone(); draft.tab = 0; close = true; }
+                if ui.add(egui::Button::new(t!("cancel")).min_size(vec2(76.0, 32.0))).clicked() { close = true; }
             });
         });
         if close { draft.boilerplate = false; }
@@ -418,7 +438,7 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
     if let Some(text) = toast { editor.toast(text); }
     if recheck {
         crate::editor::code::check::request_for_app(local, code_check, editor, true, Some(ui.ctx().clone()));
-        editor.toast("Dart code analyzer restarted");
+        editor.toast(t!("build-code-analyzer-restarted"));
     }
     if remove {
         editor.project.scope().custom_code.remove(index);
@@ -446,7 +466,7 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, code_check: &mut C
             let (text, changes) = crate::export::codegen::custom_rewrite::to_standard(&editor.project, &file.source);
             if !changes.is_empty() {
                 file.source = text;
-                editor.toast(format!("Saved with the standard names: {}", changes.join(", ")));
+                editor.toast(t!("build-code-saved-with-standard-names", names = changes.join(", ")));
             }
         }
         let others: Vec<SourceFile> = editor.project.custom_code.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, f)| f.clone()).chain(std::iter::once(file.clone())).collect();
@@ -477,53 +497,60 @@ fn settings(ui: &mut Ui, draft: &mut Draft, noun: &str, _duplicate: &mut bool) {
     let file = &mut draft.file;
     let (title, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
     let glyph = match file.category.as_str() { "Widgets" => '\u{e29c}', "Functions" => '\u{e22d}', _ => '\u{e425}' };
-    lucide(ui, egui::pos2(title.left() + 7.0, title.center().y), glyph, 14.0, FILE_TEXT);
-    ui.painter().text(egui::pos2(title.left() + 22.0, title.center().y), Align2::LEFT_CENTER, format!("Custom {noun}"), FontId::new(14.0, crate::render::bold_family()), FILE_TEXT);
+    let [text, muted, edge] = colors(ui, [Role::FormText, Role::BuildCodeMuted, Role::BuildCodeBorder]);
+    let (heading, duplicate, delete) = match noun {
+        "Widget" => (t!("build-code-custom-widget"), t!("build-code-duplicate-widget"), t!("build-code-delete-widget")),
+        "Function" => (t!("build-code-custom-function-title"), t!("build-code-duplicate-function"), t!("build-code-delete-function")),
+        _ => (t!("build-code-custom-action"), t!("build-code-duplicate-action"), t!("build-code-delete-action")),
+    };
+    lucide(ui, egui::pos2(title.left() + 7.0, title.center().y), glyph, 14.0, text);
+    ui.painter().text(egui::pos2(title.left() + 22.0, title.center().y), Align2::LEFT_CENTER, heading, FontId::new(14.0, crate::render::bold_family()), text);
     ui.add_space(4.0);
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let name_rect = Rect::from_min_max(row.min, egui::pos2(row.right() - 76.0, row.bottom()));
     ui.put(name_rect, egui::TextEdit::singleline(&mut file.name).id(egui::Id::new(("source_name_input", draft.index))).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(9, 0)));
-    for (k, (glyph, tip)) in [(crate::studio::LUCIDE_COPY, format!("Duplicate {noun}")), (crate::studio::LUCIDE_TRASH, format!("Delete {noun}"))].iter().enumerate() {
+    for (k, (glyph, tip)) in [(crate::studio::LUCIDE_COPY, duplicate), (crate::studio::LUCIDE_TRASH, delete)].iter().enumerate() {
         let r = Rect::from_min_size(egui::pos2(row.right() - 68.0 + k as f32 * 36.0, row.top()), vec2(32.0, 32.0));
         let h = ui.interact(r, ui.id().with(("ce-namebtn", k)), Sense::click());
-        ui.painter().rect_stroke(r, 6, egui::Stroke::new(1.0, FIELD), egui::StrokeKind::Inside);
-        lucide(ui, r.center(), *glyph, 14.0, if h.hovered() { FILE_TEXT } else { FILE_MUTED });
+        ui.painter().rect_stroke(r, 6, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+        lucide(ui, r.center(), *glyph, 14.0, if h.hovered() { text } else { muted });
         if h.on_hover_text(tip).clicked() { if k == 0 { draft.duplicate_prompt = true; } else { draft.delete_prompt = true; } }
     }
     ui.add_space(12.0);
     let file = &mut draft.file;
-    ui.add_sized([ui.available_width(), 63.0], egui::TextEdit::multiline(&mut file.description).desired_rows(2).hint_text("Describe your custom code here...").margin(egui::Margin::symmetric(9, 8)));
+    ui.add_sized([ui.available_width(), 63.0], egui::TextEdit::multiline(&mut file.description).desired_rows(2).hint_text(t!("build-code-describe-your-custom-code")).margin(egui::Margin::symmetric(9, 8)));
     ui.add_space(if file.category == "Functions" { 14.0 } else { 9.0 });
     match file.category.as_str() {
         "Functions" => {
-            section(ui, "Return Value", &mut draft.return_folded, "return");
+            let salt = "return";
+            section(ui, &t!("build-code-return-value"), &mut draft.return_folded, salt);
             if !draft.return_folded {
                 ui.add_space(5.0);
-                small_label(ui, "Type");
+                small_label(ui, &t!("build-code-type"));
                 ui.add_space(1.0);
                 type_field(ui, &mut file.return_type, FUNCTION_TYPES, "return");
                 ui.add_space(15.0);
                 checks(ui, &mut file.return_list, &mut file.return_nullable);
             }
             ui.add_space(16.0);
-            arguments(ui, draft, "Define Arguments", None, "Arguments", FUNCTION_TYPES, 1);
+            arguments(ui, draft, &t!("build-code-define-arguments"), None, false, FUNCTION_TYPES, 1);
         }
         "Widgets" => {
-            switch_row(ui, "Exclude from compilation", false, Some(EXCLUDE_TIP), &mut file.exclude, 40.0);
+            switch_row(ui, "Exclude from compilation", &t!("build-code-exclude-from-compilation"), false, Some(t!("build-code-exclude-tip").as_str()), &mut file.exclude, 40.0);
             ui.add_space(6.0);
-            arguments(ui, draft, "Define Parameters", Some("Note: Widget must accept these named parameters."), "Parameters", WIDGET_TYPES, 2);
+            arguments(ui, draft, &t!("build-code-define-parameters"), Some(t!("build-code-widget-must-accept-parameters").as_str()), true, WIDGET_TYPES, 2);
         }
         _ => {
-            switch_row(ui, "Exclude from compilation", false, Some(EXCLUDE_TIP), &mut file.exclude, 40.0);
+            switch_row(ui, "Exclude from compilation", &t!("build-code-exclude-from-compilation"), false, Some(t!("build-code-exclude-tip").as_str()), &mut file.exclude, 40.0);
             ui.add_space(4.0);
-            switch_row(ui, "Include BuildContext", false, Some("Whether to pass in the BuildContext of the widget calling this custom action as an argument."), &mut file.include_context, 40.0);
+            switch_row(ui, "Include BuildContext", &t!("build-code-include-build-context"), false, Some(t!("build-code-include-build-context-tip").as_str()), &mut file.include_context, 40.0);
             let mut on = file.return_type != "void";
             let before = on;
             ui.add_space(-3.0);
-            switch_row(ui, "Return Value", true, None, &mut on, 34.0);
+            switch_row(ui, "Return Value", &t!("build-code-return-value"), true, None, &mut on, 34.0);
             if on != before { file.return_type = if on { String::new() } else { "void".into() }; file.return_list = false; file.return_nullable = false; }
             if on {
-                small_label(ui, "Type");
+                small_label(ui, &t!("build-code-type"));
                 ui.add_space(1.0);
                 type_field(ui, &mut file.return_type, FUNCTION_TYPES, "return");
                 ui.add_space(15.0);
@@ -531,50 +558,56 @@ fn settings(ui: &mut Ui, draft: &mut Draft, noun: &str, _duplicate: &mut bool) {
                 ui.add_space(14.0);
             }
             ui.add_space(6.0);
-            arguments(ui, draft, "Define Arguments", Some("Note: Action must accept these as parameters."), "Arguments", ACTION_TYPES, 1);
+            arguments(ui, draft, &t!("build-code-define-arguments"), Some(t!("build-code-action-must-accept-parameters").as_str()), false, ACTION_TYPES, 1);
         }
     }
 }
 
-const EXCLUDE_TIP: &str = "If for some reason this action fails to compile but you still want to compile the others, turn this on and it will be excluded from the compile process.";
+fn no_sdk_note() -> String {
+    t!("build-code-no-sdk-note")
+}
 
-fn arguments(ui: &mut Ui, draft: &mut Draft, title: &str, note: Option<&str>, card_name: &str, types: &[&str], first: usize) {
-    section(ui, title, &mut draft.arguments_folded, "arguments");
+fn arguments(ui: &mut Ui, draft: &mut Draft, title: &str, note: Option<&str>, parameters: bool, types: &[&str], first: usize) {
+    let [text, muted, soft, card] = colors(ui, [Role::FormText, Role::BuildCodeMuted, Role::BuildCodeTextSoft, Role::BuildCodeCardEdge]);
+    let salt = "arguments";
+    section(ui, title, &mut draft.arguments_folded, salt);
     if draft.arguments_folded { return; }
     match note { Some(note) => { ui.add_space(5.0); small_label(ui, note); ui.add_space(8.0); } None => ui.add_space(6.0) }
     if draft.file.category == "Widgets" {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
-        ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, CARD), egui::StrokeKind::Inside);
-        ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "Width and Height (required)", FontId::proportional(13.0), Color32::from_rgb(0xC4, 0xC6, 0xCB));
+        ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, card), egui::StrokeKind::Inside);
+        ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, t!("build-code-width-and-height-required"), FontId::proportional(13.0), soft);
         ui.add_space(8.0);
     }
     draft.folded.resize(draft.file.parameters.len(), false);
     let mut remove = None;
     for i in 0..draft.file.parameters.len() {
         ui.push_id(("ce-arg", i), |ui| {
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, CARD)).corner_radius(10).show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(1.0, card)).corner_radius(10).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
-                ui.painter().text(head.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, format!("{card_name} {}", i + first), FontId::new(13.0, crate::render::bold_family()), FILE_TEXT);
+                let number = (i + first).to_string();
+                let card_title = if parameters { t!("build-code-parameter-number", number = number) } else { t!("build-code-argument-number", number = number) };
+                ui.painter().text(head.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, card_title, FontId::new(13.0, crate::render::bold_family()), text);
                 let chevron = Rect::from_center_size(egui::pos2(head.right() - 20.0, head.center().y), vec2(22.0, 22.0));
-                lucide(ui, chevron.center(), if draft.folded[i] { crate::studio::LUCIDE_CHEVRON_RIGHT } else { crate::studio::LUCIDE_CHEVRON_DOWN }, 14.0, FILE_MUTED);
+                lucide(ui, chevron.center(), if draft.folded[i] { crate::studio::LUCIDE_CHEVRON_RIGHT } else { crate::studio::LUCIDE_CHEVRON_DOWN }, 14.0, muted);
                 if ui.interact(chevron, ui.id().with("fold"), Sense::click()).clicked() { draft.folded[i] = !draft.folded[i]; }
                 if !draft.folded[i] {
                     let trash = Rect::from_center_size(egui::pos2(head.right() - 46.0, head.center().y), vec2(22.0, 22.0));
                     let t = ui.interact(trash, ui.id().with("trash"), Sense::click());
-                    lucide(ui, trash.center(), crate::studio::LUCIDE_TRASH, 13.0, if t.hovered() { FILE_TEXT } else { FILE_MUTED });
-                    if t.on_hover_text("Remove").clicked() { remove = Some(i); }
-                    ui.painter().hline(head.left()..=head.right(), head.bottom(), egui::Stroke::new(1.0, CARD));
+                    lucide(ui, trash.center(), crate::studio::LUCIDE_TRASH, 13.0, if t.hovered() { text } else { muted });
+                    if t.on_hover_text(t!("remove")).clicked() { remove = Some(i); }
+                    ui.painter().hline(head.left()..=head.right(), head.bottom(), egui::Stroke::new(1.0, card));
                     egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 12, bottom: 14 }).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = 0.0;
                         let p = &mut draft.file.parameters[i];
-                        small_label(ui, "Name");
+                        small_label(ui, &t!("build-code-name"));
                         ui.add_space(6.0);
                         ui.add_sized([ui.available_width(), 31.0], egui::TextEdit::singleline(&mut p.name).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(9, 0)));
                         ui.add_space(14.0);
-                        small_label(ui, "Type");
+                        small_label(ui, &t!("build-code-type"));
                         ui.add_space(6.0);
                         type_field(ui, &mut p.ty, types, &format!("arg{i}"));
                         ui.add_space(10.0);
@@ -586,8 +619,8 @@ fn arguments(ui: &mut Ui, draft: &mut Draft, title: &str, note: Option<&str>, ca
         ui.add_space(8.0);
     }
     if let Some(i) = remove { draft.file.parameters.remove(i); draft.folded.remove(i); }
-    let add = if draft.file.category == "Widgets" { "Add Parameters" } else { "Add Arguments" };
-    if outline(ui, '\u{e13d}', add).clicked() {
+    let add = if draft.file.category == "Widgets" { t!("build-code-add-parameters") } else { t!("build-code-add-arguments") };
+    if outline(ui, '\u{e13d}', &add).clicked() {
         draft.file.parameters.push(Parameter { name: String::new(), ty: "String".into(), is_list: false, nullable: true });
         draft.folded.push(false);
     }
@@ -595,17 +628,18 @@ fn arguments(ui: &mut Ui, draft: &mut Draft, title: &str, note: Option<&str>, ca
 
 fn preview_settings(ui: &mut Ui, draft: &mut Draft) {
     let (title, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
-    lucide(ui, egui::pos2(title.left() + 7.0, title.center().y), '\u{e29c}', 14.0, FILE_TEXT);
-    ui.painter().text(egui::pos2(title.left() + 22.0, title.center().y), Align2::LEFT_CENTER, "Custom Widget", FontId::proportional(13.5), FILE_TEXT);
-    small_label(ui, "Set the parameter values for the widget preview.");
+    let [text, soft] = colors(ui, [Role::FormText, Role::BuildCodeTextSoft]);
+    lucide(ui, egui::pos2(title.left() + 7.0, title.center().y), '\u{e29c}', 14.0, text);
+    ui.painter().text(egui::pos2(title.left() + 22.0, title.center().y), Align2::LEFT_CENTER, t!("build-code-custom-widget"), FontId::proportional(13.5), text);
+    small_label(ui, &t!("build-code-set-preview-parameter-values"));
     ui.add_space(20.0);
     let (h, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
-    ui.painter().text(h.left_center(), Align2::LEFT_CENTER, "Parameter Values", FontId::new(14.5, crate::render::bold_family()), FILE_TEXT);
+    ui.painter().text(h.left_center(), Align2::LEFT_CENTER, t!("build-code-parameter-values"), FontId::new(14.5, crate::render::bold_family()), text);
     ui.add_space(8.0);
     ui.columns(2, |cols| {
-        for (k, label) in ["Width [Double]", "Height [Double]"].iter().enumerate() {
+        for (k, label) in [t!("build-code-width-double"), t!("build-code-height-double")].iter().enumerate() {
             cols[k].spacing_mut().item_spacing.y = 0.0;
-            cols[k].label(RichText::new(*label).size(13.0).color(Color32::from_rgb(0xC4, 0xC6, 0xCB)));
+            cols[k].label(RichText::new(label).size(13.0).color(soft));
             cols[k].add_space(6.0);
             cols[k].add_sized([cols[k].available_width(), 31.0], egui::TextEdit::singleline(&mut draft.preview[k]).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(9, 0)));
         }
@@ -613,17 +647,18 @@ fn preview_settings(ui: &mut Ui, draft: &mut Draft) {
 }
 
 fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>, note: Option<&str>, goto: Option<usize>) {
+    let [red, muted] = colors(ui, [Role::BuildEditorRed, Role::BuildCodeMuted]);
     if !marks.is_empty() || note.is_some() {
-        egui::Frame::new().fill(RED.gamma_multiply(0.08)).inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
+        egui::Frame::new().fill(red.gamma_multiply(0.08)).inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 3.0;
             for (line, messages) in marks.iter().take(8) {
                 for m in messages {
-                    ui.label(RichText::new(format!("Line {line}: {m}")).size(12.0).color(RED));
+                    ui.label(RichText::new(t!("build-code-line-message", line = line.to_string(), message = m.clone())).size(12.0).color(red));
                 }
             }
-            if marks.len() > 8 { ui.label(RichText::new(format!("… and {} more lines", marks.len() - 8)).size(12.0).color(RED)); }
-            if let Some(note) = note { ui.label(RichText::new(note).size(11.5).color(FILE_MUTED)); }
+            if marks.len() > 8 { ui.label(RichText::new(t!("build-code-and-more-lines", count = (marks.len() - 8).to_string())).size(12.0).color(red)); }
+            if let Some(note) = note { ui.label(RichText::new(note).size(11.5).color(muted)); }
         });
     }
     egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 12, bottom: 12 }).show(ui, |ui| {
@@ -632,7 +667,7 @@ fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::
                 let lines = source.lines().count().max(1);
                 let mut job = egui::text::LayoutJob::default();
                 for n in 1..=lines {
-                    let color = if marks.contains_key(&n) { RED } else { FILE_MUTED };
+                    let color = if marks.contains_key(&n) { red } else { muted };
                     let text = if n == lines { format!("{n:>3}") } else { format!("{n:>3}\n") };
                     job.append(&text, 0.0, egui::TextFormat { font_id: FontId::monospace(12.0), color, line_height: Some(18.0), ..Default::default() });
                 }
@@ -644,7 +679,10 @@ fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::
                     }
                 }
                 ui.add_space(24.0);
-                let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _w: f32| ui.fonts_mut(|f| f.layout_job(underline_lines(crate::editor::code::file_editor::source_highlight(text.as_str()), text.as_str(), marks)));
+                let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _w: f32| {
+                    let job = underline_lines(crate::editor::code::file_editor::source_highlight(ui.visuals(), text.as_str()), text.as_str(), marks, red);
+                    ui.fonts_mut(|f| f.layout_job(job))
+                };
                 let id = egui::Id::new(("ce-source", path));
                 let out = egui::TextEdit::multiline(source).id(id).code_editor().frame(false).font(FontId::monospace(13.0))
                     .layouter(&mut layouter).desired_width((ui.available_width() - 8.0).max(240.0)).desired_rows(40).margin(egui::Margin::ZERO).show(ui);
@@ -673,7 +711,7 @@ pub(crate) fn line_start(text: &str, line: usize) -> usize {
     text.chars().count()
 }
 
-fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>) -> egui::text::LayoutJob {
+fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>, red: Color32) -> egui::text::LayoutJob {
     if marks.is_empty() {
         return job;
     }
@@ -681,7 +719,7 @@ fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::coll
     for section in &mut job.sections {
         let line = starts.partition_point(|s| *s <= section.byte_range.start);
         if marks.contains_key(&line) && !text[section.byte_range.clone()].trim().is_empty() {
-            section.format.underline = egui::Stroke::new(1.0, RED);
+            section.format.underline = egui::Stroke::new(1.0, red);
         }
     }
     job
@@ -690,51 +728,59 @@ fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::coll
 fn copilot(ui: &mut Ui, prompt: &mut String, lower: &str, toast: &mut Option<String>) {
     egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 22, bottom: 12 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
+        let [text, soft, accent, on_accent, faint, hovered, hint] = colors(ui, [Role::FormText, Role::BuildCodeTextSoft, Role::Accent, Role::AccentText, Role::TextMuted, Role::BuildCodeTextHover, Role::BuildCodeHint]);
+        let (describe, describe_first) = match lower {
+            "widget" => (t!("build-code-describe-the-widget"), t!("build-code-describe-the-widget-first")),
+            "function" => (t!("build-code-describe-the-function"), t!("build-code-describe-the-function-first")),
+            _ => (t!("build-code-describe-the-action"), t!("build-code-describe-the-action-first")),
+        };
         ui.horizontal(|ui| {
-            ui.label(RichText::new('\u{e412}'.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(15.0).color(FILE_TEXT));
-            ui.label(RichText::new("AI code assistant").font(FontId::new(15.0, crate::render::bold_family())).color(FILE_TEXT));
+            ui.label(RichText::new('\u{e412}'.to_string()).family(egui::FontFamily::Name(LUCIDE.into())).size(15.0).color(text));
+            ui.label(RichText::new(t!("build-code-ai-code-assistant")).font(FontId::new(15.0, crate::render::bold_family())).color(text));
         });
         ui.add_space(10.0);
-        ui.add(egui::Label::new(RichText::new("Every app building hero needs a sidekick. Just describe your desired functionality and we'll generate the Dart code for you.").size(13.0).color(Color32::from_rgb(0xC4, 0xC6, 0xCB))).wrap());
+        ui.add(egui::Label::new(RichText::new(t!("build-code-copilot-sidekick")).size(13.0).color(soft)).wrap());
         ui.add_space(16.0);
         ui.horizontal(|ui| {
             let w = ui.available_width() - 120.0;
-            ui.add_sized([w, 32.0], egui::TextEdit::singleline(prompt).hint_text(format!("Describe the {lower}")).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(12, 0)));
-            if ui.add(egui::Button::new(RichText::new(format!("{}  Generate", '\u{e412}')).color(Color32::WHITE)).fill(ACCENT).min_size(vec2(110.0, 32.0))).clicked() {
-                *toast = Some(if prompt.trim().is_empty() { format!("Describe the {lower} first.") } else { "Code Copilot needs FlutterFlow's AI service, which isn't part of this app.".into() });
+            ui.add_sized([w, 32.0], egui::TextEdit::singleline(prompt).hint_text(describe).vertical_align(egui::Align::Center).margin(egui::Margin::symmetric(12, 0)));
+            let generate = t!("build-code-generate", glyph = '\u{e412}'.to_string());
+            if ui.add(egui::Button::new(RichText::new(generate).color(on_accent)).fill(accent).min_size(vec2(110.0, 32.0))).clicked() {
+                *toast = Some(if prompt.trim().is_empty() { describe_first } else { t!("build-code-copilot-needs-ai-service") });
             }
         });
         ui.add_space(30.0);
-        ui.label(RichText::new("Examples").font(FontId::new(13.0, crate::render::bold_family())).color(FILE_TEXT));
+        ui.label(RichText::new(t!("build-code-examples")).font(FontId::new(13.0, crate::render::bold_family())).color(text));
         ui.add_space(8.0);
-        for example in ["Get the distance between two points", "Check if a string is a palindrome", "Get average rating to one decimal point from a list of reviews"] {
+        for example in [t!("build-code-example-distance"), t!("build-code-example-palindrome"), t!("build-code-example-average-rating")] {
             let (r, h) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
-            lucide(ui, egui::pos2(r.left() + 6.0, r.center().y), '\u{e0a2}', 13.0, MUTED);
-            ui.painter().text(egui::pos2(r.left() + 21.0, r.center().y), Align2::LEFT_CENTER, example, FontId::proportional(13.0), if h.hovered() { Color32::WHITE } else { FILE_TEXT });
-            if h.clicked() { *prompt = example.to_string(); }
+            lucide(ui, egui::pos2(r.left() + 6.0, r.center().y), '\u{e0a2}', 13.0, faint);
+            ui.painter().text(egui::pos2(r.left() + 21.0, r.center().y), Align2::LEFT_CENTER, &example, FontId::proportional(13.0), if h.hovered() { hovered } else { text });
+            if h.clicked() { *prompt = example.clone(); }
         }
         ui.add_space(10.0);
-        if outline(ui, '\u{e145}', "More examples").clicked() { *toast = Some("More examples come from FlutterFlow's AI service.".into()); }
+        if outline(ui, '\u{e145}', &t!("build-code-more-examples")).clicked() { *toast = Some(t!("build-code-more-examples-come-from-ai")); }
         ui.add_space(26.0);
-        ui.label(RichText::new("Results also depend on the function name, parameter names and types, and return type.").size(12.0).color(Color32::from_rgb(0xA8, 0xAD, 0xB4)));
+        ui.label(RichText::new(t!("build-code-results-also-depend")).size(12.0).color(hint));
     });
 }
 
 fn preview(ui: &mut Ui, toast: &mut Option<String>) {
     let rect = ui.available_rect_before_wrap();
     let c = rect.center();
-    lucide(ui, c + vec2(0.0, -40.0), crate::studio::LUCIDE_EYE, 26.0, FILE_TEXT);
-    ui.painter().text(c + vec2(0.0, -2.0), Align2::CENTER_CENTER, "Preview not ready", FontId::new(16.0, crate::render::bold_family()), FILE_TEXT);
-    let job = egui::text::LayoutJob::simple("Compile this widget to preview it here with sample parameter values.".into(), FontId::proportional(14.0), Color32::from_rgb(0xC4, 0xC6, 0xCB), 420.0);
+    let [text, soft, accent, accent_hover, on_accent] = colors(ui, [Role::FormText, Role::BuildCodeTextSoft, Role::Accent, Role::AccentHover, Role::AccentText]);
+    lucide(ui, c + vec2(0.0, -40.0), crate::studio::LUCIDE_EYE, 26.0, text);
+    ui.painter().text(c + vec2(0.0, -2.0), Align2::CENTER_CENTER, t!("build-code-preview-not-ready"), FontId::new(16.0, crate::render::bold_family()), text);
+    let job = egui::text::LayoutJob::simple(t!("build-code-compile-to-preview"), FontId::proportional(14.0), soft, 420.0);
     let galley = ui.painter().layout_job(job);
     let mut job2 = (*galley.job).clone();
     job2.halign = egui::Align::Center;
     let g = ui.painter().layout_job(job2);
-    ui.painter().galley(c + vec2(0.0, 17.0), g, Color32::from_rgb(0xC4, 0xC6, 0xCB));
+    ui.painter().galley(c + vec2(0.0, 17.0), g, soft);
     let button = Rect::from_center_size(c + vec2(0.0, 86.0), vec2(82.0, 32.0));
     let b = ui.interact(button, ui.id().with("ce-compile"), Sense::click());
-    ui.painter().rect_filled(button, 6, if b.hovered() { crate::studio::ACCENT_HI } else { ACCENT });
-    ui.painter().text(button.center(), Align2::CENTER_CENTER, "Compile", FontId::proportional(13.5), Color32::WHITE);
-    if b.clicked() { *toast = Some("Compiling a widget preview needs the Flutter toolchain; export the project to run it.".into()); }
+    ui.painter().rect_filled(button, 6, if b.hovered() { accent_hover } else { accent });
+    ui.painter().text(button.center(), Align2::CENTER_CENTER, t!("build-code-compile"), FontId::proportional(13.5), on_accent);
+    if b.clicked() { *toast = Some(t!("build-code-compiling-needs-flutter")); }
     ui.allocate_rect(rect, Sense::hover());
 }

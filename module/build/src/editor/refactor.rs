@@ -1,8 +1,9 @@
-use crate::studio::*;
 use crate::core::model::Project;
 use egui::RichText;
 use std::collections::BTreeMap;
 use crate::editor::Editor;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 #[derive(Clone, Default)]
 pub struct State {
@@ -39,13 +40,13 @@ pub fn pattern(query: &str, case: bool, word: bool, regex: bool) -> Result<regex
 pub fn keys(project: &Project) -> Vec<(String, String, &'static str)> {
     let mut v = vec![];
     for p in &project.pages {
-        v.push((format!("Page {}", p.name), format!("Scaffold_{}", crate::export::project_yaml::key(p.id)), "page"));
+        v.push((t!("build-editor-key-page", name = p.name.clone()), format!("Scaffold_{}", crate::export::project_yaml::key(p.id)), "page"));
     }
     for c in &project.components {
-        v.push((format!("Component {}", c.name), format!("Container_{}", crate::export::project_yaml::key(c.id)), "component"));
+        v.push((t!("build-editor-key-component", name = c.name.clone()), format!("Container_{}", crate::export::project_yaml::key(c.id)), "component"));
     }
     for d in &project.data_types {
-        v.push((format!("Data Type {}", d.name), crate::export::project_yaml::name_key(&d.name), "data type"));
+        v.push((t!("build-editor-key-data-type", name = d.name.clone()), crate::export::project_yaml::name_key(&d.name), "data type"));
     }
     v
 }
@@ -107,28 +108,28 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     let re = pattern(&st.query, st.case, st.word, st.regex);
     let results = re.as_ref().map(|re| search(&files, re, &st.query)).unwrap_or_default();
     let size = ctx.content_rect().size() * egui::vec2(0.9, 0.88);
-    let frame = egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(16));
+    let frame = egui::Frame::new().fill(fullapp_theme::color(ctx, Role::SurfacePanel)).stroke(egui::Stroke::new(1.0, fullapp_theme::color(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(16));
     egui::Modal::new(egui::Id::new("refactor_project_modal")).frame(frame).show(ctx, |ui| {
         ui.set_width(size.x);
         ui.set_height(size.y);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Refactor Project").font(egui::FontId::new(17.0, crate::render::bold_family())).color(TEXT));
-                ui.label(RichText::new("Edit your project YAMLs directly.").size(12.5).color(MUTED));
+                ui.label(RichText::new(t!("build-editor-refactor-project")).font(egui::FontId::new(17.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
+                ui.label(RichText::new(t!("build-editor-refactor-help")).size(12.5).color(fullapp_theme::color(ui, Role::TextMuted)));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let n = st.drafts.len();
-                let commit = ui.add_enabled(n > 0, egui::Button::new(RichText::new(format!("Create Commit ({n})")).color(egui::Color32::WHITE)).fill(ACCENT)).on_disabled_hover_text("No changes to commit.");
+                let commit = ui.add_enabled(n > 0, egui::Button::new(RichText::new(t!("build-editor-create-commit-count", count = n.to_string())).color(fullapp_theme::color(ui, Role::AccentText))).fill(fullapp_theme::color(ui, Role::Accent))).on_disabled_hover_text(t!("build-editor-no-changes"));
                 if commit.clicked() {
                     st.commit = Some(String::new());
                 }
-                if ui.button("Cancel refactor").clicked() {
+                if ui.button(t!("build-editor-cancel-refactor")).clicked() {
                     st.confirm_cancel = true;
                 }
             });
         });
         if let Some((ok, message)) = &st.message {
-            ui.colored_label(if *ok { egui::Color32::from_rgb(0x39, 0xD2, 0xC0) } else { RED }, message);
+            ui.colored_label(if *ok { fullapp_theme::color(ui, Role::ToastCheck) } else { fullapp_theme::color(ui, Role::BuildEditorRed) }, message);
         }
         ui.add_space(8.0);
         let body = ui.available_rect_before_wrap();
@@ -136,11 +137,11 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
         let editor_rect = egui::Rect::from_min_max(egui::pos2(side.right() + 12.0, body.top()), body.max);
         ui.scope_builder(egui::UiBuilder::new().max_rect(side), |ui| {
             ui.horizontal(|ui| {
-                ui.toggle_value(&mut st.keys, "Find key references").on_hover_text("Pick a page, component, data type or enum to see every file that uses its key.");
+                ui.toggle_value(&mut st.keys, t!("build-editor-find-key-references")).on_hover_text(t!("build-editor-find-key-references-tip"));
             });
             let all_keys = keys(&editor.project);
             if st.keys {
-                let shown = all_keys.iter().find(|k| k.1 == st.query).map(|k| k.0.clone()).unwrap_or_else(|| "Search for key across files...".into());
+                let shown = all_keys.iter().find(|k| k.1 == st.query).map(|k| k.0.clone()).unwrap_or_else(|| t!("build-editor-search-key"));
                 egui::ComboBox::from_id_salt("refactor_key").selected_text(shown).width(ui.available_width() - 8.0).show_ui(ui, |ui| {
                     for (label, key, _) in &all_keys {
                         if ui.selectable_label(st.query == *key, label).clicked() {
@@ -153,18 +154,18 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
                 });
             }
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(if st.replace_open { "⌄" } else { "›" }).frame(false)).on_hover_text("Toggle replace").clicked() {
+                if ui.add(egui::Button::new(if st.replace_open { "⌄" } else { "›" }).frame(false)).on_hover_text(t!("build-editor-toggle-replace")).clicked() {
                     st.replace_open = !st.replace_open;
                 }
-                ui.add(egui::TextEdit::singleline(&mut st.query).hint_text("Search across files...").desired_width(ui.available_width() - 96.0));
-                ui.toggle_value(&mut st.case, "Aa").on_hover_text("Match Case");
-                ui.toggle_value(&mut st.word, "ab").on_hover_text("Match Whole Word");
-                ui.toggle_value(&mut st.regex, ".*").on_hover_text("Use Regular Expression");
+                ui.add(egui::TextEdit::singleline(&mut st.query).hint_text(t!("build-editor-search-files")).desired_width(ui.available_width() - 96.0));
+                ui.toggle_value(&mut st.case, "Aa").on_hover_text(t!("build-editor-match-case"));
+                ui.toggle_value(&mut st.word, "ab").on_hover_text(t!("build-editor-match-whole-word"));
+                ui.toggle_value(&mut st.regex, ".*").on_hover_text(t!("build-editor-use-regex"));
             });
             if st.replace_open && st.keys {
                 let ty = all_keys.iter().find(|k| k.1 == st.query).map(|k| k.2);
-                ui.checkbox(&mut st.same_type, "Only show keys of the same type").on_hover_text("Only show items having same type as search key");
-                let shown = all_keys.iter().find(|k| k.1 == st.replace).map(|k| k.0.clone()).unwrap_or_else(|| "Replace with key...".into());
+                ui.checkbox(&mut st.same_type, t!("build-editor-same-type-keys")).on_hover_text(t!("build-editor-same-type-keys-tip"));
+                let shown = all_keys.iter().find(|k| k.1 == st.replace).map(|k| k.0.clone()).unwrap_or_else(|| t!("build-editor-replace-with-key"));
                 egui::ComboBox::from_id_salt("refactor_replace_key").selected_text(shown).width(ui.available_width() - 8.0).show_ui(ui, |ui| {
                     for (label, key, kind) in all_keys.iter().filter(|k| !st.same_type || Some(k.2) == ty) {
                         let _ = kind;
@@ -175,21 +176,21 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
             if st.replace_open {
                 ui.horizontal(|ui| {
                     ui.add_space(20.0);
-                    ui.add(egui::TextEdit::singleline(&mut st.replace).hint_text("Replace with...").desired_width(ui.available_width() - 96.0));
+                    ui.add(egui::TextEdit::singleline(&mut st.replace).hint_text(t!("build-editor-replace-with")).desired_width(ui.available_width() - 96.0));
                     let ready = re.is_ok() && st.query.chars().count() >= 3;
-                    let button = ui.add_enabled(ready && !results.is_empty(), egui::Button::new("Replace All"));
-                    let button = if ready { button } else { button.on_disabled_hover_text("Replace all (Search something to enable)") };
+                    let button = ui.add_enabled(ready && !results.is_empty(), egui::Button::new(t!("build-editor-replace-all")));
+                    let button = if ready { button } else { button.on_disabled_hover_text(t!("build-editor-replace-all-disabled")) };
                     if button.clicked() {
                         if let Ok(re) = &re {
                             let n = replace_all(&editor.project, &mut st.drafts, re, &st.replace, st.regex);
-                            st.message = Some((true, format!("Replaced {n} match{}.", if n == 1 { "" } else { "es" })));
+                            st.message = Some((true, t!("build-editor-replaced-matches", count = n)));
                         }
                     }
                 });
             }
             if let Err(e) = &re {
                 if !st.query.is_empty() {
-                    ui.colored_label(RED, e);
+                    ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorRed), e);
                 }
             }
             ui.add_space(6.0);
@@ -203,12 +204,12 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
                         }
                     }
                 } else if st.query.chars().count() < 3 {
-                    ui.label(RichText::new("Type at least 3 characters to search every file.").color(MUTED).size(12.0));
+                    ui.label(RichText::new(t!("build-editor-type-three-characters")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
                 } else if results.is_empty() {
-                    ui.label(RichText::new("No results").color(TEXT));
-                    ui.label(RichText::new(format!("Nothing matches \"{}\"", st.query)).color(MUTED).size(12.0));
+                    ui.label(RichText::new(t!("build-editor-no-results")).color(fullapp_theme::color(ui, Role::Text)));
+                    ui.label(RichText::new(t!("build-editor-nothing-matches", query = st.query.clone())).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
                 } else {
-                    ui.label(RichText::new(format!("{} file{}", results.len(), if results.len() == 1 { "" } else { "s" })).color(MUTED).size(12.0));
+                    ui.label(RichText::new(t!("build-editor-file-count", count = results.len())).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
                     for (path, n) in &results {
                         if ui.selectable_label(st.path.as_deref() == Some(path.as_str()), RichText::new(format!("{path}  ({n})")).size(12.5)).clicked() {
                             st.path = Some(path.clone());
@@ -219,18 +220,18 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
         });
         ui.scope_builder(egui::UiBuilder::new().max_rect(editor_rect), |ui| {
             let Some(path) = st.path.clone() else {
-                ui.centered_and_justified(|ui| ui.label(RichText::new("Pick a file to edit it, or search across files.").color(MUTED)));
+                ui.centered_and_justified(|ui| ui.label(RichText::new(t!("build-editor-pick-file")).color(fullapp_theme::color(ui, Role::TextMuted))));
                 return;
             };
             let Some(mut text) = files.iter().find(|(p, _)| *p == path).map(|(_, t)| t.clone()) else { return };
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&path).monospace().size(12.0).color(TEXT));
-                if st.drafts.contains_key(&path) && ui.button("Discard changes").clicked() {
+                ui.label(RichText::new(&path).monospace().size(12.0).color(fullapp_theme::color(ui, Role::Text)));
+                if st.drafts.contains_key(&path) && ui.button(t!("build-editor-discard-changes")).clicked() {
                     st.drafts.remove(&path);
                 }
             });
             for e in crate::editor::data::yaml_edit::validate(&path, &text) {
-                ui.label(RichText::new(e).size(12.0).color(RED));
+                ui.label(RichText::new(e).size(12.0).color(fullapp_theme::color(ui, Role::BuildEditorRed)));
             }
             egui::ScrollArea::both().id_salt(("refactor_editor", &path)).auto_shrink([false, false]).show(ui, |ui| {
                 if ui.add(egui::TextEdit::multiline(&mut text).code_editor().font(egui::FontId::monospace(13.0)).desired_width(f32::INFINITY).desired_rows(30)).changed() {
@@ -243,15 +244,15 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
     if st.confirm_cancel {
         egui::Modal::new(egui::Id::new("refactor_cancel")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.label(RichText::new("Cancel the project refactor?").strong().size(15.0));
-            ui.label(RichText::new("Are you sure you want to cancel the project refactor?").color(TEXT));
-            ui.label(RichText::new("All refactor progress will be lost.").color(MUTED));
+            ui.label(RichText::new(t!("build-editor-cancel-refactor-title")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-editor-cancel-refactor-question")).color(fullapp_theme::color(ui, Role::Text)));
+            ui.label(RichText::new(t!("build-editor-refactor-lost")).color(fullapp_theme::color(ui, Role::TextMuted)));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Keep refactor").clicked() {
+                if ui.button(t!("build-editor-keep-refactor")).clicked() {
                     st.confirm_cancel = false;
                 }
-                if ui.add(egui::Button::new(RichText::new("Cancel refactor").color(egui::Color32::WHITE)).fill(RED)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("build-editor-cancel-refactor")).color(fullapp_theme::color(ui, Role::AccentText))).fill(fullapp_theme::color(ui, Role::BuildEditorRed))).clicked() {
                     st = State::default();
                 }
             });
@@ -263,15 +264,15 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
         egui::Modal::new(egui::Id::new("refactor_commit")).show(ctx, |ui| {
             ui.set_width(420.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Create Commit").strong().size(16.0).color(TEXT));
+                ui.label(RichText::new(t!("build-editor-create-commit")).strong().size(16.0).color(fullapp_theme::color(ui, Role::Text)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| if ui.add(egui::Button::new("×").frame(false)).clicked() { close = true; });
             });
-            ui.add(egui::TextEdit::singleline(&mut message).hint_text("Commit message here...").desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::singleline(&mut message).hint_text(t!("build-editor-commit-message")).desired_width(f32::INFINITY));
             if message.trim().is_empty() {
-                ui.label(RichText::new("Commit message cannot be empty").color(MUTED).size(11.5));
+                ui.label(RichText::new(t!("build-editor-commit-message-empty")).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.5));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                commit = ui.add_enabled(!message.trim().is_empty(), egui::Button::new(RichText::new("Commit").color(egui::Color32::WHITE)).fill(ACCENT)).clicked();
+                commit = ui.add_enabled(!message.trim().is_empty(), egui::Button::new(RichText::new(t!("build-editor-commit")).color(fullapp_theme::color(ui, Role::AccentText))).fill(fullapp_theme::color(ui, Role::Accent))).clicked();
             });
         });
         st.commit = if close { None } else { Some(message.clone()) };
@@ -283,9 +284,9 @@ pub fn window(editor: &mut Editor, ctx: &egui::Context) {
                         editor.save();
                     }
                     match editor.path.clone().map(|path| crate::editor::versions::capture(&path, &editor.project, message.trim(), false)) {
-                        Some(Ok(())) => editor.toast(format!("Committed: {}", message.trim())),
-                        Some(Err(e)) => editor.toast(format!("Couldn't commit: {e}")),
-                        None => editor.toast("Save the project first"),
+                        Some(Ok(())) => editor.toast(t!("build-editor-committed", message = message.trim().to_string())),
+                        Some(Err(e)) => editor.toast(t!("build-editor-commit-failed", error = e.to_string())),
+                        None => editor.toast(t!("build-editor-save-project-first")),
                     }
                     st = State::default();
                 }

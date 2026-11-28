@@ -45,7 +45,7 @@ fn counts(ctx: &Context) -> Vec<(LayerId, usize)> {
     ctx.graphics(|graphics| layers.iter().map(|layer| (*layer, graphics.get(*layer).map_or(0, |list| list.next_idx().0))).collect())
 }
 
-fn painted<R>(ctx: &Context, hole: bool, paint: impl FnOnce() -> R) -> R {
+fn painted<R>(ctx: &Context, hole: bool, only: Option<LayerId>, paint: impl FnOnce() -> R) -> R {
     let before = counts(ctx);
     let out = paint();
     let after = counts(ctx);
@@ -53,7 +53,7 @@ fn painted<R>(ctx: &Context, hole: bool, paint: impl FnOnce() -> R) -> R {
         .into_iter()
         .filter_map(|(layer, end)| {
             let start = before.iter().find(|(seen, _)| *seen == layer).map_or(0, |(_, count)| *count);
-            (end > start).then_some((layer, start, end))
+            (end > start && only.is_none_or(|only| only == layer)).then_some((layer, start, end))
         })
         .collect();
     let spans: Vec<Span> = ctx.graphics(|graphics| {
@@ -83,11 +83,15 @@ fn painted<R>(ctx: &Context, hole: bool, paint: impl FnOnce() -> R) -> R {
 }
 
 pub fn themed<R>(ctx: &Context, paint: impl FnOnce() -> R) -> R {
-    painted(ctx, false, paint)
+    painted(ctx, false, None, paint)
+}
+
+pub fn themed_on<R>(ctx: &Context, layer: LayerId, paint: impl FnOnce() -> R) -> R {
+    painted(ctx, false, Some(layer), paint)
 }
 
 pub fn plain<R>(ctx: &Context, paint: impl FnOnce() -> R) -> R {
-    painted(ctx, true, paint)
+    painted(ctx, true, None, paint)
 }
 
 fn recorded(ctx: &Context, pass: u64) -> Exempt {

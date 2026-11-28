@@ -57,7 +57,25 @@ fn without_tests(text: &str) -> String {
         code.push_str(&rest[..at]);
         let after = rest[at + "#[cfg(test)]".len()..].trim_start();
         if after.starts_with("mod ") && after.find('{').is_some_and(|brace| after.find(';').is_none_or(|semi| brace < semi)) {
-            return code;
+            let open = after.find('{').unwrap_or(0);
+            let mut depth = 0usize;
+            let mut end = after.len();
+            for (i, c) in after.char_indices().skip_while(|(i, _)| *i < open) {
+                match c {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = i + 1;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            code.extend(after[..end].chars().filter(|c| *c == '\n'));
+            rest = &after[end..];
+            continue;
         }
         rest = &rest[at + "#[cfg(test)]".len()..];
     }

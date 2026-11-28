@@ -4,8 +4,6 @@ use std::sync::Arc;
 
 use fullapp_platform::native_window::{self, DEFAULT_INTERFACE_SCALE};
 
-pub(crate) static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!("build", ["build-setting", "build-studio"]);
-
 mod verified {
 #[cfg(target_os = "macos")]
     pub const SYNTHETIC_PASTE_INTERVAL: f64 = 0.3;
@@ -13,6 +11,11 @@ mod verified {
     pub const STORYBOARD_ARROW_HALF_WIDTH: f32 = 5.4;
     pub const PALETTE_TILE_ASPECT: f32 = 1.15;
 }
+
+pub(crate) static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::Catalog::new(
+    "build",
+    [include_str!(concat!(env!("OUT_DIR"), "/locale/en.ftl")), include_str!(concat!(env!("OUT_DIR"), "/locale/fr.ftl"))],
+);
 
 pub(crate) fn interface_scale(value: Option<&str>) -> f32 {
     let requested = value.and_then(|v| v.parse::<f64>().ok())

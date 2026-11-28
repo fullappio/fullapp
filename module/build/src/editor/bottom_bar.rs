@@ -3,19 +3,8 @@ use crate::core::diagnostics::{Diagnostic, Place, Severity};
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
-
-pub const TEXT: Color32 = fullapp_ui::control::TEXT;
-pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
-pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-pub const HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-pub const RULE: Color32 = Color32::from_rgb(0x22, 0x27, 0x2D);
-pub const CHIP: Color32 = Color32::from_rgb(0x1E, 0x21, 0x26);
-pub const TABS: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-pub const TAB_ON: Color32 = Color32::from_rgb(0x16, 0x17, 0x1A);
-pub const RED: Color32 = Color32::from_rgb(0xCF, 0x5E, 0x51);
-pub const GREEN: Color32 = Color32::from_rgb(0x41, 0x90, 0x86);
-pub const ORANGE: Color32 = Color32::from_rgb(0xFB, 0x8C, 0x00);
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 
 const WRENCH: char = '\u{e1b1}';
 const CHECK: char = '\u{e06c}';
@@ -48,23 +37,28 @@ pub fn set_open(ctx: &egui::Context, o: Open) {
     ctx.data_mut(|d| { d.insert_temp(open_id(), o); d.remove::<f32>(scroll_id()); });
 }
 
-pub fn chip(ui: &mut Ui, id: Id, glyph: char, glyph_color: Color32, label: &str, color: Color32, on: bool) -> Response {
+pub fn chip(ui: &mut Ui, id: Id, glyph: char, glyph_color: Color32, label: &str, colour: Color32, on: bool) -> Response {
     let font = regular(12.5);
-    let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), color).size().x;
+    let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), colour).size().x;
     let (rect, response) = ui.allocate_exact_size(vec2(8.0 + 14.0 + 6.0 + w + 7.0, 22.0), Sense::click());
     let response = ui.interact(rect, id, Sense::click()).union(response);
-    if on { ui.painter().rect_filled(rect, 4, CHIP); }
+    if on { ui.painter().rect_filled(rect, 4, color(ui, Role::BuildEditorChip)); }
     ui.painter().text(pos2(rect.left() + 15.0, rect.center().y), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), glyph_color);
-    ui.painter().text(pos2(rect.left() + 28.0, rect.center().y), Align2::LEFT_CENTER, label, font, color);
+    ui.painter().text(pos2(rect.left() + 28.0, rect.center().y), Align2::LEFT_CENTER, label, font, colour);
     response
 }
 
 pub fn environment(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    crate::editor::tone::region(ui, |ui| environment_body(schema, editor, ui))
+}
+
+fn environment_body(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let active = crate::setting::project_setup::environment::page::active(&editor.project);
     let showing = ctx.data(|d| d.get_temp::<bool>(menu_id()).unwrap_or(false));
-    let button = chip(ui, Id::new("bottom-bar-environment"), WRENCH, if showing { TEXT } else { MUTED }, &active, if showing { TEXT } else { MUTED }, showing);
-    let button = if showing { button } else { button.on_hover_text("Switch environment") };
+    let tone = color(ui, if showing { Role::FormText } else { Role::FormTextMuted });
+    let button = chip(ui, Id::new("bottom-bar-environment"), WRENCH, tone, &active, tone, showing);
+    let button = if showing { button } else { button.on_hover_text(t!("build-editor-switch-environment")) };
     let mut showing = showing;
     if button.clicked() { showing = !showing; }
     if showing {
@@ -76,12 +70,13 @@ pub fn environment(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         let mut manage = false;
         let area = egui::Area::new(menu_id()).order(egui::Order::Foreground).fixed_pos(rect.min).show(&ctx, |ui| {
             ui.allocate_rect(rect, Sense::click());
+            let [ink, muted, surface, edge, hover, menu_rule] = fullapp_theme::colors(ui, [Role::FormText, Role::FormTextMuted, Role::FormSurface, Role::BuildPanelEdge, Role::FormHover, Role::BuildEditorMenuRule]);
             let p = ui.painter();
-            p.rect(rect, 8, PANEL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+            p.rect(rect, 8, surface, Stroke::new(1.0, edge), StrokeKind::Inside);
             let mut job = egui::text::LayoutJob::default();
-            job.append("ENVIRONMENT", 0.0, egui::TextFormat { font_id: semibold(11.0), color: MUTED, extra_letter_spacing: 1.0, ..Default::default() });
+            job.append(&t!("build-editor-environment-heading"), 0.0, egui::TextFormat { font_id: semibold(11.0), color: muted, extra_letter_spacing: 1.0, ..Default::default() });
             let galley = ui.fonts_mut(|f| f.layout_job(job));
-            p.galley(pos2(rect.left() + 13.0, rect.top() + 18.5 - galley.size().y / 2.0), galley, MUTED);
+            p.galley(pos2(rect.left() + 13.0, rect.top() + 18.5 - galley.size().y / 2.0), galley, muted);
             let rows: Vec<Rect> = (0..names.len()).map(|i| Rect::from_min_size(pos2(rect.left() + 5.0, rect.top() + 32.0 + 31.0 * i as f32), vec2(230.0, 30.0))).collect();
             let rule = rect.top() + 32.0 + 31.0 * names.len() as f32 + 3.0;
             let manage_row = Rect::from_min_size(pos2(rect.left() + 5.0, rule + 5.0), vec2(230.0, 30.0));
@@ -89,15 +84,15 @@ pub fn environment(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             let any = hovered.iter().any(|h| *h);
             for (i, (name, r)) in names.iter().zip(&rows).enumerate() {
                 let current = *name == active;
-                if hovered[i] || (!any && current) { ui.painter().rect_filled(*r, 6, HOVER); }
-                ui.painter().text(pos2(r.left() + 8.0, r.center().y), Align2::LEFT_CENTER, name, regular(13.0), TEXT);
-                if current { ui.painter().text(pos2(r.right() - 15.0, r.center().y), Align2::CENTER_CENTER, CHECK.to_string(), lucide(14.0), TEXT); }
+                if hovered[i] || (!any && current) { ui.painter().rect_filled(*r, 6, hover); }
+                ui.painter().text(pos2(r.left() + 8.0, r.center().y), Align2::LEFT_CENTER, name, regular(13.0), ink);
+                if current { ui.painter().text(pos2(r.right() - 15.0, r.center().y), Align2::CENTER_CENTER, CHECK.to_string(), lucide(14.0), ink); }
                 if ui.interact(*r, menu_id().with(i), Sense::click()).clicked() { choose = Some(name.clone()); }
             }
-            ui.painter().hline(rect.x_range().shrink(1.0), rule, Stroke::new(1.0, Color32::from_rgb(0x24, 0x26, 0x2D)));
-            if hovered[names.len()] { ui.painter().rect_filled(manage_row, 6, HOVER); }
-            ui.painter().text(pos2(manage_row.left() + 16.0, manage_row.center().y), Align2::CENTER_CENTER, SETTINGS_2.to_string(), lucide(14.0), TEXT);
-            ui.painter().text(pos2(manage_row.left() + 34.0, manage_row.center().y), Align2::LEFT_CENTER, "Manage environments", regular(13.0), TEXT);
+            ui.painter().hline(rect.x_range().shrink(1.0), rule, Stroke::new(1.0, menu_rule));
+            if hovered[names.len()] { ui.painter().rect_filled(manage_row, 6, hover); }
+            ui.painter().text(pos2(manage_row.left() + 16.0, manage_row.center().y), Align2::CENTER_CENTER, SETTINGS_2.to_string(), lucide(14.0), ink);
+            ui.painter().text(pos2(manage_row.left() + 34.0, manage_row.center().y), Align2::LEFT_CENTER, t!("build-editor-manage-environments"), regular(13.0), ink);
             if ui.interact(manage_row, menu_id().with(names.len()), Sense::click()).clicked() { manage = true; }
         });
         if let Some(name) = choose {
@@ -126,6 +121,10 @@ pub fn count(n: usize, singular: &str, plural: &str) -> String {
 }
 
 pub fn issues(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnostics: &[Diagnostic]) {
+    crate::editor::tone::region(ui, |ui| issues_body(schema, editor, ui, diagnostics))
+}
+
+fn issues_body(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnostics: &[Diagnostic]) {
     let ctx = ui.ctx().clone();
     let errors = diagnostics.iter().filter(|d| d.severity == Severity::Error).count();
     let warnings = diagnostics.iter().filter(|d| d.severity == Severity::Warning).count();
@@ -135,41 +134,42 @@ pub fn issues(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnosti
         if state == Open::None { state = Open::Issues { errors: level == 2 }; }
     }
     let issues_open = matches!(state, Open::Issues { .. });
+    let [ink, muted, red, green, orange] = fullapp_theme::colors(ui, [Role::FormText, Role::FormTextMuted, Role::BuildEditorError, Role::BuildEditorSuccess, Role::BuildEditorWarning]);
     let anchor;
     if errors == 0 && warnings == 0 {
-        let r = chip(ui, Id::new("bottom-bar-no-issues"), CIRCLE_CHECK, GREEN, "No issues", if issues_open { TEXT } else { MUTED }, issues_open);
+        let r = chip(ui, Id::new("bottom-bar-no-issues"), CIRCLE_CHECK, green, &t!("build-editor-no-issues"), if issues_open { ink } else { muted }, issues_open);
         if r.clicked() { state = if issues_open { Open::None } else { Open::Issues { errors: true } }; }
         anchor = r.rect;
     } else {
         let on = state == Open::Issues { errors: true };
-        let label = count(errors, "Error", "Errors");
-        let color = if errors > 0 { RED } else { MUTED };
+        let label = count(errors, &t!("build-editor-error"), &t!("build-editor-errors"));
+        let color = if errors > 0 { red } else { muted };
         let e = chip(ui, Id::new("bottom-bar-errors"), CIRCLE_ALERT, color, &label, color, on);
         if e.clicked() { state = if on { Open::None } else { Open::Issues { errors: true } }; }
         ui.add_space(2.0);
         let on = state == Open::Issues { errors: false };
-        let label = count(warnings, "Warning", "Warnings");
-        let color = if warnings > 0 { ORANGE } else { MUTED };
-        let w = chip(ui, Id::new("bottom-bar-warnings"), TRIANGLE_ALERT, color, &label, if warnings > 0 { color } else if on { TEXT } else { MUTED }, on);
+        let label = count(warnings, &t!("build-editor-warning"), &t!("build-editor-warnings"));
+        let color = if warnings > 0 { orange } else { muted };
+        let w = chip(ui, Id::new("bottom-bar-warnings"), TRIANGLE_ALERT, color, &label, if warnings > 0 { color } else if on { ink } else { muted }, on);
         if w.clicked() { state = if on { Open::None } else { Open::Issues { errors: false } }; }
         anchor = e.rect;
     }
     ui.add_space(2.0);
     let on = state == Open::Suggestions;
-    let s = chip(ui, Id::new("bottom-bar-suggestions"), LIGHTBULB, if on { TEXT } else { MUTED },
-        &crate::render::status_rules::issue_label(suggestions, "Suggestion", "Suggestions"), if on { TEXT } else { MUTED }, on);
+    let s = chip(ui, Id::new("bottom-bar-suggestions"), LIGHTBULB, if on { ink } else { muted },
+        &crate::render::status_rules::issue_label(suggestions, &t!("build-editor-suggestion"), &t!("build-editor-suggestions")), if on { ink } else { muted }, on);
     if s.clicked() { state = if on { Open::None } else { Open::Suggestions }; }
     let bar_top = ui.max_rect().top();
     match state {
         Open::Issues { errors: tab } => {
             let rect = Rect::from_min_max(pos2(anchor.right() - 400.0, bar_top - 401.0), pos2(anchor.right(), bar_top));
             let list: Vec<&Diagnostic> = diagnostics.iter().filter(|d| d.severity == if tab { Severity::Error } else { Severity::Warning }).collect();
-            panel(schema, editor, &ctx, rect, &mut state, "Issues", Some(errors + warnings), Some((warnings, errors, tab)), &list);
+            panel(schema, editor, &ctx, rect, &mut state, &t!("build-editor-issues"), Some(errors + warnings), Some((warnings, errors, tab)), &list);
         }
         Open::Suggestions => {
             let rect = Rect::from_min_max(pos2(s.rect.right() - 400.0, bar_top - 421.0), pos2(s.rect.right(), bar_top));
             let list: Vec<&Diagnostic> = diagnostics.iter().filter(|d| d.severity == Severity::Suggestion).collect();
-            panel(schema, editor, &ctx, rect, &mut state, "Suggestions", Some(suggestions), None, &list);
+            panel(schema, editor, &ctx, rect, &mut state, &t!("build-editor-suggestions"), Some(suggestions), None, &list);
         }
         Open::None => {}
     }
@@ -181,58 +181,59 @@ fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: 
     let mut go = None;
     egui::Area::new(Id::new("bottom-bar-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
-        ui.painter().rect(rect, 10, PANEL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+        let [ink, muted, surface, edge, hover, rule, tab_well, tab_on, red, green, orange] = fullapp_theme::colors(ui, [Role::FormText, Role::FormTextMuted, Role::FormSurface, Role::BuildPanelEdge, Role::FormHover, Role::FormCardLine, Role::BuildEditorTabs, Role::BuildEditorTabOn, Role::BuildEditorError, Role::BuildEditorSuccess, Role::BuildEditorWarning]);
+        ui.painter().rect(rect, 10, surface, Stroke::new(1.0, edge), StrokeKind::Inside);
         let x = rect.left() + 17.0;
         let head = rect.top() + 28.0;
-        let t = ui.painter().text(pos2(x, head), Align2::LEFT_CENTER, title, semibold(14.0), TEXT);
+        let t = ui.painter().text(pos2(x, head), Align2::LEFT_CENTER, title, semibold(14.0), ink);
         if let Some(n) = count.filter(|n| *n > 0) {
-            ui.painter().text(pos2(t.right() + 8.0, head + 1.0), Align2::LEFT_CENTER, n.to_string(), regular(12.0), MUTED);
+            ui.painter().text(pos2(t.right() + 8.0, head + 1.0), Align2::LEFT_CENTER, n.to_string(), regular(12.0), muted);
         }
         let close = Rect::from_center_size(pos2(rect.right() - 25.0, head), vec2(22.0, 22.0));
         let close_response = ui.interact(close, Id::new("bottom-bar-panel-close"), Sense::click());
-        if close_response.hovered() { ui.painter().rect_filled(close, 4, HOVER); }
-        ui.painter().text(close.center(), Align2::CENTER_CENTER, X.to_string(), lucide(14.0), if close_response.hovered() { TEXT } else { MUTED });
+        if close_response.hovered() { ui.painter().rect_filled(close, 4, hover); }
+        ui.painter().text(close.center(), Align2::CENTER_CENTER, X.to_string(), lucide(14.0), if close_response.hovered() { ink } else { muted });
         if close_response.clicked() { *state = Open::None; }
         let mut top = rect.top() + 52.0;
         if let Some((warnings, errors, tab)) = tabs {
             let strip = Rect::from_min_max(pos2(x, top), pos2(rect.right() - 9.0, top + 32.0));
-            ui.painter().rect(strip, 6, TABS, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+            ui.painter().rect(strip, 6, tab_well, Stroke::new(1.0, edge), StrokeKind::Inside);
             let inner = strip.shrink(3.0);
-            for (i, (name, n)) in [("Warnings", warnings), ("Errors", errors)].into_iter().enumerate() {
+            for (i, (name, n)) in [(t!("build-editor-warnings"), warnings), (t!("build-editor-errors"), errors)].into_iter().enumerate() {
                 let half = Rect::from_min_size(pos2(inner.left() + inner.width() / 2.0 * i as f32, inner.top()), vec2(inner.width() / 2.0, inner.height()));
                 let on = (i == 1) == tab;
-                if on { ui.painter().rect(half, 5, TAB_ON, Stroke::new(1.0, EDGE), StrokeKind::Inside); }
+                if on { ui.painter().rect(half, 5, tab_on, Stroke::new(1.0, edge), StrokeKind::Inside); }
                 let font = if on { semibold(13.0) } else { regular(13.0) };
-                let wn = ui.painter().layout_no_wrap(name.to_string(), font.clone(), TEXT).size().x;
-                let wc = ui.painter().layout_no_wrap(n.to_string(), regular(11.5), MUTED).size().x;
+                let wn = ui.painter().layout_no_wrap(name.to_string(), font.clone(), ink).size().x;
+                let wc = ui.painter().layout_no_wrap(n.to_string(), regular(11.5), muted).size().x;
                 let left = half.center().x - (wn + 6.0 + wc) / 2.0;
-                ui.painter().text(pos2(left, half.center().y), Align2::LEFT_CENTER, name, font, if on { TEXT } else { MUTED });
-                ui.painter().text(pos2(left + wn + 6.0, half.center().y + 0.5), Align2::LEFT_CENTER, n.to_string(), regular(11.5), MUTED);
+                ui.painter().text(pos2(left, half.center().y), Align2::LEFT_CENTER, &name, font, if on { ink } else { muted });
+                ui.painter().text(pos2(left + wn + 6.0, half.center().y + 0.5), Align2::LEFT_CENTER, n.to_string(), regular(11.5), muted);
                 if ui.interact(half, Id::new(("bottom-bar-tab", i)), Sense::click()).clicked() { *state = Open::Issues { errors: i == 1 }; }
             }
             top = strip.bottom() + 12.0;
-            ui.painter().hline(rect.x_range().shrink(1.0), top, Stroke::new(1.0, RULE));
+            ui.painter().hline(rect.x_range().shrink(1.0), top, Stroke::new(1.0, rule));
         } else {
             top = rect.top() + 52.0;
-            ui.painter().hline(rect.x_range().shrink(1.0), top, Stroke::new(1.0, RULE));
+            ui.painter().hline(rect.x_range().shrink(1.0), top, Stroke::new(1.0, rule));
         }
         let area = Rect::from_min_max(pos2(rect.left() + 1.0, top + 1.0), pos2(rect.right() - 1.0, rect.bottom() - 1.0));
         if list.is_empty() {
-            let (head, sub) = match (title, tabs) {
-                (_, Some((.., false))) => ("No warnings", "Nothing will hurt the user experience."),
-                (_, Some((.., true))) => ("No errors", "Nothing will stop your app from running."),
-                _ => ("No suggestions", "Nothing to improve for now."),
+            let (head, sub) = match tabs {
+                Some((.., false)) => (t!("build-editor-no-warnings"), t!("build-editor-no-warnings-detail")),
+                Some((.., true)) => (t!("build-editor-no-errors"), t!("build-editor-no-errors-detail")),
+                None => (t!("build-editor-no-suggestions"), t!("build-editor-no-suggestions-detail")),
             };
             let mid = area.center().y;
-            ui.painter().text(pos2(area.center().x, mid - 25.0), Align2::CENTER_CENTER, CIRCLE_CHECK.to_string(), lucide(22.0), GREEN);
-            ui.painter().text(pos2(area.center().x, mid + 4.5), Align2::CENTER_CENTER, head, semibold(13.0), TEXT);
-            ui.painter().text(pos2(area.center().x, mid + 26.5), Align2::CENTER_CENTER, sub, regular(12.0), MUTED);
+            ui.painter().text(pos2(area.center().x, mid - 25.0), Align2::CENTER_CENTER, CIRCLE_CHECK.to_string(), lucide(22.0), green);
+            ui.painter().text(pos2(area.center().x, mid + 4.5), Align2::CENTER_CENTER, head, semibold(13.0), ink);
+            ui.painter().text(pos2(area.center().x, mid + 26.5), Align2::CENTER_CENTER, sub, regular(12.0), muted);
             return;
         }
         let entries: Vec<_> = list.iter().map(|d| (crate::core::diagnostics::entry(&editor.project, d), d.severity)).collect();
         let wrap = rect.width() - 88.0;
         let galleys: Vec<_> = entries.iter().map(|(e, _)| {
-            let mut job = egui::text::LayoutJob::single_section(e.message.clone(), egui::TextFormat { font_id: regular(12.0), color: MUTED, line_height: Some(17.0), ..Default::default() });
+            let mut job = egui::text::LayoutJob::single_section(e.message.clone(), egui::TextFormat { font_id: regular(12.0), color: muted, line_height: Some(17.0), ..Default::default() });
             job.wrap.max_width = wrap;
             ui.fonts_mut(|f| f.layout_job(job))
         }).collect();
@@ -252,13 +253,13 @@ fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: 
             if row.bottom() < area.top() || row.top() > area.bottom() { continue; }
             let response = ui.interact(row.intersect(area), Id::new(("bottom-bar-issue", i)), Sense::click());
             if response.hovered() {
-                painter.rect_filled(row, 6, HOVER);
-                painter.text(pos2(row.right() - 19.0, row.top() + 16.0), Align2::CENTER_CENTER, CHEVRON_RIGHT.to_string(), lucide(14.0), MUTED);
+                painter.rect_filled(row, 6, hover);
+                painter.text(pos2(row.right() - 19.0, row.top() + 16.0), Align2::CENTER_CENTER, CHEVRON_RIGHT.to_string(), lucide(14.0), muted);
             }
-            let (glyph, color) = match severity { Severity::Error => (CIRCLE_ALERT, RED), Severity::Warning => (TRIANGLE_ALERT, ORANGE), Severity::Suggestion => (LIGHTBULB, MUTED) };
+            let (glyph, color) = match severity { Severity::Error => (CIRCLE_ALERT, red), Severity::Warning => (TRIANGLE_ALERT, orange), Severity::Suggestion => (LIGHTBULB, muted) };
             painter.text(pos2(row.left() + 19.0, row.top() + 16.0), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), color);
-            painter.text(pos2(row.left() + 35.0, row.top() + 16.5), Align2::LEFT_CENTER, &e.title, semibold(13.0), TEXT);
-            painter.galley(pos2(row.left() + 34.0, row.top() + 30.5), galley, MUTED);
+            painter.text(pos2(row.left() + 35.0, row.top() + 16.5), Align2::LEFT_CENTER, &e.title, semibold(13.0), ink);
+            painter.galley(pos2(row.left() + 34.0, row.top() + 30.5), galley, muted);
             if response.clicked() { go = Some(e.place.clone()); }
         }
     });

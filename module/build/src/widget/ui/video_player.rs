@@ -2,6 +2,7 @@ pub(crate) use crate::widget::video_player::*;
 use crate::core::model::{Kind, Node};
 use crate::editor::property::widget_specs::R;
 use super::panel::{Editor, PanelCtx, Row};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::VideoPlayer, panel: &PANEL, sections: &[], build: Some(build_video) };
 pub(crate) static MEDIA: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::MediaDisplay, panel: &MEDIA_PANEL, sections: &MEDIA_SECTIONS, build: Some(build_media) };
@@ -18,7 +19,7 @@ fn media_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
     use crate::core::model::VarType;
     let mut f = ff::Form::begin(ui);
     let cap = f.line();
-    ff::label_var(ui, f.x, cap, "Media Path", Some(("path", VarType::String)), ctx.id, ctx.bindings, ctx.choices);
+    ff::label_var(ui, f.x, cap, &ff("Media Path"), Some(("path", VarType::String)), ctx.id, ctx.bindings, ctx.choices);
     let cell = f.full(cap + 19.0);
     if !ff::bound_chip(ui, cell, "path", VarType::String, ctx.bindings) {
         let path = crate::editor::property::widget_specs::text(ctx.props, ctx.kind, "path");
@@ -26,7 +27,7 @@ fn media_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
             ff::unset_box(ui, cell);
         } else {
             ff::frame(ui, cell, egui::Color32::TRANSPARENT, false);
-            ui.painter().with_clip_rect(cell.shrink(2.0)).text(egui::pos2(cell.left() + 11.0, cell.center().y), egui::Align2::LEFT_CENTER, path, ff::font(13.0), ff::TEXT);
+            ui.painter().with_clip_rect(cell.shrink(2.0)).text(egui::pos2(cell.left() + 11.0, cell.center().y), egui::Align2::LEFT_CENTER, path, ff::font(13.0), fullapp_theme::color(ui, fullapp_theme::Role::FormText));
         }
         let response = ui.interact(cell, egui::Id::new(("media-path-box", ctx.id)), egui::Sense::click());
         crate::core::bindings::variable_popup(ui, &response, ctx.id, "path", VarType::String, ctx.bindings, ctx.choices);

@@ -1,6 +1,8 @@
 use crate::studio::*;
 use crate::core::model::*;
 use egui::{pos2, vec2, Color32, CornerRadius, Rect, RichText, Stroke, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, colors, Role};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
 
@@ -9,8 +11,13 @@ pub fn is_builder_tab(t: LeftTab) -> bool {
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
+    crate::editor::tone::set_light(ui.ctx(), app.dashboard.light);
+    crate::editor::tone::region(ui, |ui| page_body(app, ui))
+}
+
+fn page_body(app: &mut FlowApp, ui: &mut Ui) {
     let full = ui.available_rect_before_wrap();
-    ui.painter().rect_filled(full, CornerRadius::ZERO, BG);
+    ui.painter().rect_filled(full, CornerRadius::ZERO, color(ui, Role::BgWindow));
     if app.left == LeftTab::Storyboard {
         crate::editor::canvas::storyboard::board(&mut app.story, &mut app.canvas, &mut app.editor, ui);
         return;
@@ -38,11 +45,11 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 crate::editor::data::schema::group_editor(&mut app.schema, &mut app.editor, ui);
             } else {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Define API Call").family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+                    ui.label(RichText::new(t!("build-canvas-define-api-call")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
                     ui.add_space(0.0);
                     docs_pill(ui, "https://docs.flutterflow.io/resources/backend-logic/rest-api/");
                 });
-                ui.label(RichText::new("Provide the name and configuration for this API call.").color(MUTED));
+                ui.label(RichText::new(t!("build-canvas-provide-the-name-and-configuration")).color(color(ui, Role::TextMuted)));
                 if app.project.api_calls.is_empty() && app.project.api_groups.is_empty() {
                     ui.add_space(32.0);
                     ui.vertical_centered(|ui| {
@@ -50,12 +57,12 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                         let (rect, _) = ui.allocate_exact_size(vec2(360.0, 190.0), egui::Sense::hover());
                         crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
                         ui.add_space(2.0);
-                        ui.label(RichText::new("You haven't defined an API call yet.").strong().size(15.0));
+                        ui.label(RichText::new(t!("build-canvas-no-api-call-yet")).strong().size(15.0));
                         ui.add_space(2.0);
-                        ui.label(RichText::new("Click + in the API Calls panel to add your first one.").color(MUTED));
+                        ui.label(RichText::new(t!("build-canvas-click-plus-in-the-api-calls-panel")).color(color(ui, Role::TextMuted)));
                     });
                 } else {
-                    empty(ui, "Select an API call, or add one with + Add.");
+                    empty(ui, &t!("build-canvas-select-an-api-call"));
                 }
             }
         }),
@@ -71,12 +78,13 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                     pos2(icon.x - 9.0, icon.y + 2.0),
                 ];
                 points.push(points[0]);
-                ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, egui::Color32::from_rgb(0x6E, 0x73, 0x7B))));
-                ui.painter().text(pos2(c.x, c.y - 23.0), egui::Align2::CENTER_CENTER, "No app events", font(15.0, true), TEXT);
-                ui.painter().text(pos2(c.x, c.y + 3.5), egui::Align2::CENTER_CENTER, "App events let one part of your app notify others when", font(13.0, false), MUTED);
-                ui.painter().text(pos2(c.x, c.y + 22.0), egui::Align2::CENTER_CENTER, "something happens.", font(13.0, false), MUTED);
+                ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, color(ui, Role::BuildCanvasEmptyIcon))));
+                let [text, muted] = colors(ui, [Role::Text, Role::TextMuted]);
+                ui.painter().text(pos2(c.x, c.y - 23.0), egui::Align2::CENTER_CENTER, t!("build-canvas-no-app-events"), font(15.0, true), text);
+                ui.painter().text(pos2(c.x, c.y + 3.5), egui::Align2::CENTER_CENTER, t!("build-canvas-app-events-let-one-part"), font(13.0, false), muted);
+                ui.painter().text(pos2(c.x, c.y + 22.0), egui::Align2::CENTER_CENTER, t!("build-canvas-something-happens"), font(13.0, false), muted);
                 let button = Rect::from_center_size(pos2(c.x, c.y + 64.0), vec2(146.0, 32.0));
-                let create = ui.put(button, egui::Button::new(RichText::new("+ New app event").color(Color32::WHITE)).fill(ACCENT)).clicked();
+                let create = ui.put(button, egui::Button::new(RichText::new(t!("build-canvas-new-app-event-button")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent))).clicked();
                 if create {
                     let n = app.project.app_events.len() + 1;
                     app.project.scope().app_events.push(crate::editor::data::schema::AppEvent { name: format!("New app event {n}"), ..Default::default() });
@@ -91,12 +99,13 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             if app.project.ai_agents.is_empty() {
                 ui.add_space((ui.available_height() / 2.0 - 68.0).max(20.0));
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("\u{f3a8}").family(egui::FontFamily::Name("material".into())).size(30.0).color(MUTED));
+                    let robot = "\u{f3a8}";
+                    ui.label(RichText::new(robot).family(egui::FontFamily::Name("material".into())).size(30.0).color(color(ui, Role::TextMuted)));
                     ui.add_space(8.0);
-                    ui.label(RichText::new("No AI agents yet").family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
-                    ui.label(RichText::new("Create an agent to add AI responses to your app.").color(MUTED));
+                    ui.label(RichText::new(t!("build-canvas-no-ai-agents-yet")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+                    ui.label(RichText::new(t!("build-canvas-create-an-agent-to-add-ai")).color(color(ui, Role::TextMuted)));
                     ui.add_space(10.0);
-                    if ui.add(egui::Button::new(RichText::new("Create agent").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(t!("build-canvas-create-agent")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent))).clicked() {
                         app.project.scope().ai_agents.push(crate::editor::data::schema::AiAgent { name: "Agent1".into(), ..Default::default() });
                         app.schema.agent_open = Some(0);
                     }
@@ -129,6 +138,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 pub(crate) fn resource_style(ui: &mut Ui) {
+    let [panel, panel2, border] = colors(ui, [Role::SurfacePanel, Role::SurfaceRaised, Role::Line]);
     let style = ui.style_mut();
     for font in style.text_styles.values_mut() {
         if font.family != egui::FontFamily::Monospace {
@@ -140,11 +150,11 @@ pub(crate) fn resource_style(ui: &mut Ui) {
     style.spacing.interact_size.y = 32.0;
     style.spacing.button_padding = vec2(12.0, 7.0);
     style.spacing.item_spacing = vec2(8.0, 8.0);
-    style.visuals.extreme_bg_color = PANEL;
-    style.visuals.selection.bg_fill = PANEL2;
-    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
-    style.visuals.widgets.inactive.weak_bg_fill = PANEL;
-    style.visuals.widgets.inactive.bg_fill = PANEL;
+    style.visuals.extreme_bg_color = panel;
+    style.visuals.selection.bg_fill = panel2;
+    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, border);
+    style.visuals.widgets.inactive.weak_bg_fill = panel;
+    style.visuals.widgets.inactive.bg_fill = panel;
 }
 
 pub(crate) fn nav_header(ui: &mut Ui, title: &str) -> egui::Response {
@@ -169,11 +179,12 @@ pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Respo
 
 pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(64.0, 27.0), egui::Sense::click());
-    ui.painter().rect(rect, CornerRadius::same(14), Color32::TRANSPARENT, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    let [border, muted] = colors(ui, [Role::Line, Role::TextMuted]);
+    ui.painter().rect(rect, CornerRadius::same(14), Color32::TRANSPARENT, Stroke::new(1.0, border), egui::StrokeKind::Inside);
     ui.painter().text(egui::pos2(rect.left() + 13.0, rect.center().y), egui::Align2::CENTER_CENTER,
-        "\u{e05f}", egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        "\u{e05f}", egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), muted);
     ui.painter().text(egui::pos2(rect.left() + 26.0, rect.center().y), egui::Align2::LEFT_CENTER,
-        "Docs", egui::FontId::new(12.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+        t!("build-canvas-docs"), egui::FontId::new(12.5, egui::FontFamily::Name("storyboard".into())), muted);
     if response.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
     response
 }
@@ -199,13 +210,14 @@ pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip:
 }
 
 pub(crate) fn segmented_full(ui: &mut Ui, selected: &mut usize, names: &[&str]) {
-    egui::Frame::new().fill(PANEL2).corner_radius(6).inner_margin(3).show(ui, |ui| {
+    let [panel2, text, muted, bg] = colors(ui, [Role::SurfaceRaised, Role::Text, Role::TextMuted, Role::BgWindow]);
+    egui::Frame::new().fill(panel2).corner_radius(6).inner_margin(3).show(ui, |ui| {
         let width = (ui.available_width() / names.len() as f32).floor();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             for (index, name) in names.iter().enumerate() {
-                if ui.add_sized([width, 28.0], egui::Button::new(RichText::new(*name).color(if *selected == index { TEXT } else { MUTED }))
-                    .fill(if *selected == index { BG } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
+                if ui.add_sized([width, 28.0], egui::Button::new(RichText::new(*name).color(if *selected == index { text } else { muted }))
+                    .fill(if *selected == index { bg } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
                     *selected = index;
                 }
             }
@@ -214,12 +226,13 @@ pub(crate) fn segmented_full(ui: &mut Ui, selected: &mut usize, names: &[&str]) 
 }
 
 pub(crate) fn segmented(ui: &mut Ui, selected: &mut usize, names: &[&str]) {
-    egui::Frame::new().fill(PANEL2).corner_radius(6).inner_margin(3).show(ui, |ui| {
+    let [panel2, text, muted, bg] = colors(ui, [Role::SurfaceRaised, Role::Text, Role::TextMuted, Role::BgWindow]);
+    egui::Frame::new().fill(panel2).corner_radius(6).inner_margin(3).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             for (index, name) in names.iter().enumerate() {
-                if ui.add(egui::Button::new(RichText::new(*name).color(if *selected == index { TEXT } else { MUTED }))
-                    .fill(if *selected == index { BG } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(*name).color(if *selected == index { text } else { muted }))
+                    .fill(if *selected == index { bg } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
                     *selected = index;
                 }
             }
@@ -241,11 +254,12 @@ pub(crate) fn code_empty_image(ui: &mut Ui) {
 
 fn empty(ui: &mut Ui, text: &str) {
     ui.add_space(40.0);
-    ui.vertical_centered(|ui| ui.label(RichText::new(text).color(MUTED).size(14.0)));
+    let muted = color(ui, Role::TextMuted);
+    ui.vertical_centered(|ui| ui.label(RichText::new(text).color(muted).size(14.0)));
 }
 
-fn card_frame() -> egui::Frame {
-    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12))
+fn card_frame(ui: &Ui) -> egui::Frame {
+    egui::Frame::new().fill(color(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, color(ui, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(12))
 }
 
 fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
@@ -259,9 +273,11 @@ fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: im
         right = Rect::from_min_max(pos2(left.right() + 6.0, full.top() + 2.0), pos2(full.right() - 10.0, left.bottom()));
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("settings_card_rect"), right));
     }
-    let frame = |column: bool| if resource { card_frame() } else {
-        if column { card_frame().fill(egui::Color32::from_rgb(0x15, 0x18, 0x1B)).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3A))).corner_radius(10) }
-        else { card_frame().fill(fullapp_ui::control::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
+    let card = card_frame(ui);
+    let [column_fill, column_edge, card_fill, card_edge] = colors(ui, [Role::BuildCanvasSettingsColumn, Role::BuildPanelEdge, Role::FormSurface, Role::BuildCanvasSettingsCardEdge]);
+    let frame = |column: bool| if resource { card } else {
+        if column { card.fill(column_fill).stroke(Stroke::new(1.0, column_edge)).corner_radius(10) }
+        else { card.fill(card_fill).stroke(Stroke::new(1.0, card_edge)).corner_radius(10) }
     };
     ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
         frame(true).show(ui, |ui| {
@@ -293,7 +309,7 @@ fn single(app: &mut FlowApp, ui: &mut Ui, body: Rect, max_w: f32, content: impl 
     let r = Rect::from_min_size(pos2(body.center().x - w / 2.0, body.top()), vec2(w, body.height()));
     ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
         let margin = if matches!(app.left, LeftTab::AppState | LeftTab::Media | LeftTab::TestMode) { 20 } else { 12 };
-        let frame = if app.left == LeftTab::TestMode { egui::Frame::new().fill(BG) } else { card_frame() };
+        let frame = if app.left == LeftTab::TestMode { egui::Frame::new().fill(color(ui, Role::BgWindow)) } else { card_frame(ui) };
         frame.inner_margin(egui::Margin::same(margin)).show(ui, |ui| {
             let padding = margin as f32 * 2.0 + if matches!(app.left, LeftTab::AppState | LeftTab::Media) { 2.0 } else { 0.0 };
             ui.set_min_size(r.size() - vec2(padding, padding));
@@ -307,41 +323,44 @@ fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Re
     let w = ui.available_width();
     let (r, resp) = ui.allocate_exact_size(vec2(w, 40.0), egui::Sense::click());
     let p = ui.painter();
+    let [row_on, panel2, red, ink, muted] = colors(ui, [Role::BuildCanvasListRowOn, Role::SurfaceRaised, Role::BuildEditorRed, Role::Text, Role::TextMuted]);
     if on {
-        p.rect_filled(r, CornerRadius::same(6), egui::Color32::from_rgb(0x1B, 0x1E, 0x22));
+        p.rect_filled(r, CornerRadius::same(6), row_on);
     } else if resp.hovered() {
-        p.rect_filled(r, CornerRadius::same(6), PANEL2);
+        p.rect_filled(r, CornerRadius::same(6), panel2);
     }
-    let col = if bad { RED } else if on { TEXT } else { MUTED };
+    let col = if bad { red } else if on { ink } else { muted };
     if sub.is_empty() {
         p.text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
     } else {
         p.text(pos2(r.left() + 18.0, r.top() + 13.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
-        p.text(pos2(r.left() + 18.0, r.top() + 29.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), MUTED);
+        p.text(pos2(r.left() + 18.0, r.top() + 29.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), muted);
     }
     resp
 }
 
 fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
-    let add = nav_header_tip(ui, "Data Schema", "Add");
+    let add = nav_header_tip(ui, &t!("build-canvas-data-schema"), &t!("add"));
     egui::Popup::menu(&add).show(|ui| {
+        let text = color(ui, Role::Text);
         if schema.schema_tab == 0 {
-            if menu_item(ui, '\u{e176}', "Add Data Type", TEXT).clicked() { open_data_type_dialog(ui.ctx(), None, String::new(), String::new()); ui.close(); }
-            if menu_item(ui, '\u{e190}', "Create Data Type from JSON", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FROM_JSON), String::new())); ui.close(); }
-        } else if menu_item(ui, '\u{e176}', "Add Enum", TEXT).clicked() {
+            if menu_item(ui, '\u{e176}', &t!("build-canvas-add-data-type"), text).clicked() { open_data_type_dialog(ui.ctx(), None, String::new(), String::new()); ui.close(); }
+            if menu_item(ui, '\u{e190}', &t!("build-canvas-create-data-type-from-json"), text).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FROM_JSON), String::new())); ui.close(); }
+        } else if menu_item(ui, '\u{e176}', &t!("build-canvas-add-enum"), text).clicked() {
             let name = (1..).map(|n| format!("Status{n}")).find(|name| !editor.project.enums.iter().any(|e| &e.name == name)).unwrap();
             editor.project.scope().enums.push(crate::editor::data::schema::EnumDef { name, ..Default::default() });
             schema.enum_sel = editor.project.enums.len() - 1;
             schema.schema_tab = 1;
             ui.close();
         }
-        if menu_item(ui, '\u{e2a3}', "Add Folder", TEXT).clicked() { schema.new_folder = Some(String::new()); ui.close(); }
+        if menu_item(ui, '\u{e2a3}', &t!("build-canvas-add-folder"), text).clicked() { schema.new_folder = Some(String::new()); ui.close(); }
     });
     data_type_dialogs(schema, editor, ui.ctx());
-    segmented_full(ui, &mut schema.schema_tab, &["Data Types", "Enums"]);
+    let (types_tab, enums_tab) = (t!("build-canvas-data-types"), t!("build-canvas-enums"));
+    segmented_full(ui, &mut schema.schema_tab, &[types_tab.as_str(), enums_tab.as_str()]);
     if schema.schema_tab == 0 {
         ui.add_space(12.0);
-        crate::editor::left::search_box(ui, &mut schema.schema_query, "Search Data Types...");
+        crate::editor::left::search_box(ui, &mut schema.schema_query, &t!("build-canvas-search-data-types"));
         ui.add_space(8.0);
     } else {
         ui.add_space(12.0);
@@ -349,9 +368,9 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let mut create: Option<String> = None;
     if let Some(name) = schema.new_folder.as_mut() {
         ui.horizontal(|ui| {
-            let r = ui.add(egui::TextEdit::singleline(name).hint_text("New Folder Name...").desired_width(150.0));
+            let r = ui.add(egui::TextEdit::singleline(name).hint_text(t!("build-canvas-new-folder-name")).desired_width(150.0));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (ui.small_button("Create").clicked() || enter) && !name.trim().is_empty() {
+            if (ui.small_button(t!("build-canvas-create")).clicked() || enter) && !name.trim().is_empty() {
                 create = Some(name.trim().to_string());
             }
             if ui.small_button("✕").clicked() {
@@ -376,12 +395,12 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     for kind in [kind] {
         let is_enum = kind == 1;
         let items: Vec<(usize, String, String, String, bool)> = if is_enum {
-            editor.project.enums.iter().enumerate().map(|(i, e)| (i, e.name.clone(), format!("{} values", e.values.len()), e.folder.clone(), crate::editor::data::schema::enum_error(e, &editor.project.enums).is_some())).collect()
+            editor.project.enums.iter().enumerate().map(|(i, e)| (i, e.name.clone(), t!("build-canvas-values-count", count = e.values.len().to_string()), e.folder.clone(), crate::editor::data::schema::enum_error(e, &editor.project.enums).is_some())).collect()
         } else {
-            editor.project.data_types.iter().enumerate().map(|(i, d)| (i, d.name.clone(), format!("{} fields", d.fields.len()), d.folder.clone(), false)).collect()
+            editor.project.data_types.iter().enumerate().map(|(i, d)| (i, d.name.clone(), t!("build-canvas-fields-count", count = d.fields.len().to_string()), d.folder.clone(), false)).collect()
         };
         if items.is_empty() && !is_enum {
-            ui.label(RichText::new("No data types yet.").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-canvas-no-data-types-yet")).color(color(ui, Role::TextMuted)).size(12.0));
         }
         let groups: Vec<String> = std::iter::once(String::new()).chain(folders.iter().cloned()).collect();
         for g in groups {
@@ -392,7 +411,7 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                 }
                 ui.horizontal(|ui| {
                     folder_icon(ui);
-                    ui.label(RichText::new(&g).color(MUTED).size(12.5));
+                    ui.label(RichText::new(&g).color(color(ui, Role::TextMuted)).size(12.5));
                 });
             }
             for (i, name, _, _, bad) in in_g.into_iter().cloned() {
@@ -411,11 +430,12 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                         schema.schema_tab = kind;
                     }
                     resp.context_menu(|ui| {
+                        let [text, red] = colors(ui, [Role::Text, Role::BuildEditorRed]);
                         if !is_enum {
                             data_type_menu(editor, ui, i, false);
                         }
-                        if !folders.is_empty() { ui.menu_button("Move to folder...", |ui| {
-                            if ui.button("No folder").clicked() {
+                        if !folders.is_empty() { ui.menu_button(t!("build-canvas-move-to-folder"), |ui| {
+                            if ui.button(t!("build-canvas-no-folder")).clicked() {
                                 moves.push((is_enum, i, String::new()));
                                 ui.close();
                             }
@@ -426,12 +446,12 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                                 }
                             }
                         }); }
-                        if menu_item(ui, '\u{e19e}', "Move to New Folder", TEXT).clicked() {
+                        if menu_item(ui, '\u{e19e}', &t!("build-canvas-move-to-new-folder"), text).clicked() {
                             let n = (1..).map(|k| format!("Folder {k}")).find(|f| !folders.contains(f)).unwrap_or_default();
                             moves.push((is_enum, i, n));
                             ui.close();
                         }
-                        if !is_enum && menu_item(ui, '\u{e1b9}', "Delete Data Type", crate::studio::RED).clicked() {
+                        if !is_enum && menu_item(ui, '\u{e1b9}', &t!("build-canvas-delete-data-type"), red).clicked() {
                             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DELETE_TYPE), i));
                             ui.close();
                         }
@@ -446,8 +466,8 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         for f in empty_folders {
             ui.horizontal(|ui| {
                 folder_icon(ui);
-                ui.label(RichText::new(format!("{f}  (empty)")).color(MUTED).size(12.5));
-                if ui.small_button("🗑").on_hover_text("Delete folder").clicked() {
+                ui.label(RichText::new(t!("build-canvas-folder-empty", folder = f.clone())).color(color(ui, Role::TextMuted)).size(12.5));
+                if ui.small_button("🗑").on_hover_text(t!("build-canvas-delete-folder")).clicked() {
                     editor.project.scope().schema_folders.retain(|x| *x != f);
                 }
             });
@@ -467,7 +487,8 @@ fn schema_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
 
 fn folder_icon(ui: &mut Ui) {
     let ch = crate::editor::left::material_icon("folder").map(|c| c.to_string()).unwrap_or_default();
-    ui.label(RichText::new(ch).family(egui::FontFamily::Name("material".into())).size(16.0).color(MUTED));
+    let muted = color(ui, Role::TextMuted);
+    ui.label(RichText::new(ch).family(egui::FontFamily::Name("material".into())).size(16.0).color(muted));
 }
 
 const DATA_TYPE_DIALOG: &str = "data_type_dialog";
@@ -484,23 +505,24 @@ pub(crate) fn menu_item(ui: &mut Ui, icon: char, text: &str, color: egui::Color3
     let galley = ui.painter().layout_no_wrap(text.to_string(), font, color);
     let width = (30.0 + galley.size().x + 46.0).max(235.0);
     let (rect, response) = ui.allocate_exact_size(vec2(width, 26.0), egui::Sense::click());
-    if response.hovered() { ui.painter().rect_filled(rect, CornerRadius::same(4), PANEL2); }
+    if response.hovered() { ui.painter().rect_filled(rect, CornerRadius::same(4), fullapp_theme::color(ui, Role::SurfaceRaised)); }
     ui.painter().text(egui::pos2(rect.left() + 10.0, rect.center().y), egui::Align2::CENTER_CENTER,
-        icon.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), MUTED);
+        icon.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), fullapp_theme::color(ui, Role::TextMuted));
     ui.painter().galley(egui::pos2(rect.left() + 30.0, rect.center().y - galley.size().y / 2.0), galley, color);
     response
 }
 
 fn data_type_menu(editor: &mut Editor, ui: &mut Ui, i: usize, _kebab: bool) {
     let Some(dt) = editor.project.data_types.get(i).cloned() else { return };
-    if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() {
+    let text = color(ui, Role::Text);
+    if menu_item(ui, '\u{e21a}', &t!("build-canvas-edit-data-type"), text).clicked() {
         let description = crate::core::project_setting::datatype::description(&dt.name).raw(&editor.project).cloned().unwrap_or_default();
         open_data_type_dialog(ui.ctx(), Some(i), dt.name.clone(), description);
         ui.close();
     }
-    if menu_item(ui, '\u{e190}', "Copy Data Type", TEXT).clicked() { ui.ctx().copy_text(serde_json::to_string(&dt).unwrap_or_default()); ui.close(); }
-    if menu_item(ui, '\u{e0bb}', "Copy AI Selector", TEXT).clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
-    if menu_item(ui, '\u{e190}', "Duplicate Data Type", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), i)); ui.close(); }
+    if menu_item(ui, '\u{e190}', &t!("build-canvas-copy-data-type"), text).clicked() { ui.ctx().copy_text(serde_json::to_string(&dt).unwrap_or_default()); ui.close(); }
+    if menu_item(ui, '\u{e0bb}', &t!("build-canvas-copy-ai-selector"), text).clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
+    if menu_item(ui, '\u{e190}', &t!("build-canvas-duplicate-data-type"), text).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), i)); ui.close(); }
 }
 
 fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
@@ -518,31 +540,35 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
     let key = egui::Id::new(DATA_TYPE_DIALOG);
     if let Some((index, mut name, mut description)) = ctx.data(|d| d.get_temp::<(Option<usize>, String, String)>(key)) {
         let mut done = None;
-        let frame = egui::Frame::new().fill(crate::studio::PANEL).stroke(egui::Stroke::new(1.0, crate::studio::BORDER)).corner_radius(12).inner_margin(egui::Margin::same(22));
+        let [panel, border] = colors(&true, [Role::SurfacePanel, Role::Line]);
+        let frame = egui::Frame::new().fill(panel).stroke(egui::Stroke::new(1.0, border)).corner_radius(12).inner_margin(egui::Margin::same(22));
         egui::Modal::new(egui::Id::new("data_type_modal")).frame(frame).show(ctx, |ui| {
             ui.set_width(436.0);
-            ui.label(RichText::new(if index.is_some() { "Confirm Data Type" } else { "Create Data Type" }).strong().size(15.0));
+            let [muted, notice_fill, notice_edge, accent, accent_text] = colors(ui, [Role::TextMuted, Role::BuildCanvasNoticeFill, Role::BuildCanvasNoticeEdge, Role::Accent, Role::AccentText]);
+            ui.label(RichText::new(if index.is_some() { t!("build-canvas-confirm-data-type") } else { t!("build-canvas-create-data-type") }).strong().size(15.0));
             ui.add_space(12.0);
-            egui::Frame::new().fill(egui::Color32::from_rgb(0x1C, 0x1D, 0x27)).stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x4B, 0x4C, 0x78))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+            egui::Frame::new().fill(notice_fill).stroke(egui::Stroke::new(1.0, notice_edge)).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("\u{e33d}").family(egui::FontFamily::Name("material".into())).size(16.0).color(MUTED));
-                    ui.label(RichText::new("If you have existing Firestore data, make sure the names\nmatch.").size(13.0));
+                    let info = "\u{e33d}";
+                    ui.label(RichText::new(info).family(egui::FontFamily::Name("material".into())).size(16.0).color(muted));
+                    ui.label(RichText::new(t!("build-canvas-firestore-names-match")).size(13.0));
                 });
             });
             ui.add_space(12.0);
-            ui.label(RichText::new("Data Type Name").size(13.0));
-            let field = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut name).hint_text("DataType Name"));
+            ui.label(RichText::new(t!("build-canvas-data-type-name")).size(13.0));
+            let field = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut name).hint_text(t!("build-canvas-datatype-name-hint")));
             if ui.memory(|m| m.focused().is_none()) { field.request_focus(); }
             ui.add_space(8.0);
-            ui.horizontal(|ui| { ui.label(RichText::new("Description (optional)").size(13.0)); ui.label(RichText::new("\u{e33d}").family(egui::FontFamily::Name("material".into())).size(15.0).color(MUTED)); });
-            ui.add_sized([ui.available_width(), 60.0], egui::TextEdit::multiline(&mut description).hint_text("Enter description"));
+            let info = "\u{e33d}";
+            ui.horizontal(|ui| { ui.label(RichText::new(t!("build-canvas-description-optional")).size(13.0)); ui.label(RichText::new(info).family(egui::FontFamily::Name("material".into())).size(15.0).color(muted)); });
+            ui.add_sized([ui.available_width(), 60.0], egui::TextEdit::multiline(&mut description).hint_text(t!("build-canvas-enter-description")));
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let clash = editor.project.data_types.iter().enumerate().any(|(i, d)| Some(i) != index && d.name == name.trim());
                 let valid = !name.trim().is_empty() && !clash;
-                if ui.add_enabled(valid, egui::Button::new(RichText::new(if index.is_some() { "Confirm" } else { "Create" }).color(egui::Color32::WHITE)).fill(crate::studio::ACCENT).corner_radius(6).min_size(vec2(96.0, 32.0))).clicked() { done = Some(true); }
-                if ui.add(egui::Button::new("Cancel").corner_radius(6).min_size(vec2(86.0, 32.0))).clicked() { done = Some(false); }
+                if ui.add_enabled(valid, egui::Button::new(RichText::new(if index.is_some() { t!("build-canvas-confirm") } else { t!("build-canvas-create") }).color(accent_text)).fill(accent).corner_radius(6).min_size(vec2(96.0, 32.0))).clicked() { done = Some(true); }
+                if ui.add(egui::Button::new(t!("cancel")).corner_radius(6).min_size(vec2(86.0, 32.0))).clicked() { done = Some(false); }
             });
         });
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(false); }
@@ -568,12 +594,13 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
         let mut done = None;
         egui::Modal::new(egui::Id::new("data_type_json_modal")).show(ctx, |ui| {
             ui.set_width(420.0);
-            ui.label(RichText::new("Create Data Type from JSON").strong().size(15.0));
+            ui.label(RichText::new(t!("build-canvas-create-data-type-from-json")).strong().size(15.0));
             ui.add_space(8.0);
-            ui.add_sized([ui.available_width(), 160.0], egui::TextEdit::multiline(&mut text).code_editor().hint_text("{ \"name\": \"value\" }"));
+            let sample = "{ \"name\": \"value\" }";
+            ui.add_sized([ui.available_width(), 160.0], egui::TextEdit::multiline(&mut text).code_editor().hint_text(sample));
             ui.horizontal(|ui| {
-                if ui.button("Cancel").clicked() { done = Some(false); }
-                if ui.button("Create").clicked() { done = Some(true); }
+                if ui.button(t!("cancel")).clicked() { done = Some(false); }
+                if ui.button(t!("build-canvas-create")).clicked() { done = Some(true); }
             });
         });
         match done {
@@ -597,7 +624,7 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
 
 fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     if editor.project.data_types.is_empty() {
-        empty(ui, "No data types yet. Create one with + in Data Schema.");
+        empty(ui, &t!("build-canvas-no-data-types-create-one"));
         return;
     }
     let names = crate::editor::data::values::type_names(&editor.project);
@@ -610,21 +637,23 @@ fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(&dt.name).size(24.0).family(egui::FontFamily::Name("storyboard-bold".into())));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let menu = ui.add(egui::Button::new(RichText::new("\u{e404}")
-                .family(egui::FontFamily::Name("material".into())).size(18.0).color(MUTED)).frame(false));
+            let more = "\u{e404}";
+            let menu = ui.add(egui::Button::new(RichText::new(more)
+                .family(egui::FontFamily::Name("material".into())).size(18.0).color(color(ui, Role::TextMuted))).frame(false));
             egui::Popup::menu(&menu).show(|ui| {
-                if menu_item(ui, '\u{e21a}', "Edit Data Type", TEXT).clicked() { open_data_type_dialog(ui.ctx(), Some(idx), dt.name.clone(),
+                let [text, red] = colors(ui, [Role::Text, Role::BuildEditorRed]);
+                if menu_item(ui, '\u{e21a}', &t!("build-canvas-edit-data-type"), text).clicked() { open_data_type_dialog(ui.ctx(), Some(idx), dt.name.clone(),
                     description.clone()); ui.close(); }
-                if menu_item(ui, '\u{e190}', "Copy Data Type", TEXT).clicked() { ui.ctx().copy_text(serde_json::to_string(&*dt).unwrap_or_default()); ui.close(); }
-                if menu_item(ui, '\u{e0bb}', "Copy AI Selector", TEXT).clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
-                if menu_item(ui, '\u{e190}', "Duplicate Data Type", TEXT).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), idx)); ui.close(); }
-                if menu_item(ui, '\u{e1b9}', "Delete Data Type", crate::studio::RED).clicked() { remove = true; ui.close(); }
+                if menu_item(ui, '\u{e190}', &t!("build-canvas-copy-data-type"), text).clicked() { ui.ctx().copy_text(serde_json::to_string(&*dt).unwrap_or_default()); ui.close(); }
+                if menu_item(ui, '\u{e0bb}', &t!("build-canvas-copy-ai-selector"), text).clicked() { ui.ctx().copy_text(format!("[Data Type \"{}\"]", dt.name)); ui.close(); }
+                if menu_item(ui, '\u{e190}', &t!("build-canvas-duplicate-data-type"), text).clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DUPLICATE_TYPE), idx)); ui.close(); }
+                if menu_item(ui, '\u{e1b9}', &t!("build-canvas-delete-data-type"), red).clicked() { remove = true; ui.close(); }
             });
         });
     });
     crate::editor::data::values::field_table(ui, &mut dt.fields, false, true, &names, &[], "");
     ui.add_space(12.0);
-    if ui.button("+ Add Field").clicked() {
+    if ui.button(t!("build-canvas-add-field")).clicked() {
         let name = (1..).map(|n| format!("field{n}")).find(|name| !dt.fields.iter().any(|f| &f.name == name)).unwrap();
         dt.fields.push(Variable::new(&name, VarType::String, ""));
     }

@@ -1,4 +1,6 @@
-use crate::studio::MUTED;
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
 use crate::core::model::{Kind, Node};
 use crate::editor::property::row;
 use egui::{RichText, Ui};
@@ -10,9 +12,9 @@ static SECTIONS: [Section; 1] = [Section::Titled("Preview Dimensions", "width he
 static PREVIEW: [Row; 1] = [Row::Editor(Editor::Custom(preview))];
 fn preview(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    ui.label(RichText::new("Dimensions of the placeholder shown in the component editor").color(MUTED).size(12.0));
-    row(ui, "Width", |ui| { ui.add(egui::DragValue::new(&mut p.width).range(1.0..=2000.0)); });
-    row(ui, "Height", |ui| { ui.add(egui::DragValue::new(&mut p.height).range(1.0..=2000.0)); });
+    ui.label(RichText::new(t!("build-panel-child-slot-dimensions-help")).color(color(ui, Role::TextMuted)).size(12.0));
+    row(ui, &ff("Width"), |ui| { ui.add(egui::DragValue::new(&mut p.width).range(1.0..=2000.0)); });
+    row(ui, &ff("Height"), |ui| { ui.add(egui::DragValue::new(&mut p.height).range(1.0..=2000.0)); });
 }
 pub fn panel(editor: &mut crate::editor::Editor, ui: &mut Ui) {
     let theme = editor.project.theme.clone();

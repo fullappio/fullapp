@@ -1,13 +1,11 @@
 use crate::core::bindings::{Bindings, Choice};
 use crate::editor::property::column_props::{label_at, switch, tip};
 use crate::core::model::{ColorRef, SizeMode, Theme, VarType, WidgetProps};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use crate::editor::tone::ff;
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-pub const TEXT: Color32 = fullapp_ui::control::TEXT;
-pub const MUTED: Color32 = fullapp_ui::control::MUTED;
-pub const EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-const WELL: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
-const CHOSEN: Color32 = fullapp_ui::control::PANEL;
 pub const HALF: f32 = 132.0;
 pub const GAP: f32 = 12.0;
 pub const GEAR: f32 = 12.0;
@@ -104,18 +102,18 @@ impl<'b> Strip<'b> {
     }
 
     pub fn size_pair(&mut self, ui: &mut Ui, p: &mut WidgetProps, binding: bool) -> bool {
-        let a = self.size(ui, self.x, HALF, "Width", "width", p, binding);
+        let a = self.size(ui, self.x, HALF, &ff("Width"), "width", p, binding);
         let right = self.right();
-        let b = self.size(ui, right, HALF, "Height", "height", p, binding);
+        let b = self.size(ui, right, HALF, &ff("Height"), "height", p, binding);
         a || b
     }
 
     pub fn head(&mut self, ui: &mut Ui, text: &str) -> Rect {
-        ui.painter().text(pos2(self.x, self.ink - 3.0), Align2::LEFT_TOP, text, FontId::new(12.5, crate::render::bold_family()), TEXT)
+        ui.painter().text(pos2(self.x, self.ink - 3.0), Align2::LEFT_TOP, text, FontId::new(12.5, crate::render::bold_family()), color(ui, Role::FormText))
     }
 
     pub fn padding(&mut self, ui: &mut Ui, lines: &[&str], salt: &str, bar_x: f32, frame_gap: f32, value: &mut [f32; 4], tokens: &[(String, f32)]) -> f32 {
-        for (i, line) in lines.iter().enumerate() { label_at(ui, self.x, self.ink + 19.0 * i as f32, line, MUTED); }
+        for (i, line) in lines.iter().enumerate() { label_at(ui, self.x, self.ink + 19.0 * i as f32, line, color(ui, Role::FormTextMuted)); }
         let id = Id::new(("strip-padding", self.node, salt));
         let mid = self.ink + 5.0 + 9.5 * (lines.len().max(1) - 1) as f32;
         let row = Rect::from_min_size(pos2(self.x, mid - 12.0), vec2(self.w, 24.0));
@@ -134,7 +132,7 @@ impl<'b> Strip<'b> {
 
 #[allow(clippy::too_many_arguments)]
 pub fn label_line(ui: &mut Ui, ink: f32, x: f32, label: &str, binding: Option<(&'static str, VarType)>, tip_text: &str, node: u64, bindings: &mut Bindings, choices: &[Choice], gear: f32) -> Rect {
-    let r = label_at(ui, x, ink, label, MUTED);
+    let r = label_at(ui, x, ink, label, color(ui, Role::FormTextMuted));
     if let Some((key, ty)) = binding {
         let button = Rect::from_center_size(pos2(r.right() + gear, ink + 6.0), vec2(20.0, 21.0));
         crate::core::bindings::variable_button_at(ui, button, label, node, key, ty, bindings, choices);
@@ -155,14 +153,14 @@ pub fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, bindings: &mut Bindings) -
 fn text_field(ui: &mut Ui, rect: Rect, id: Id, shown: &str, hint: &str, end: f32, lift: f32) -> Option<String> {
     let edit_id = id.with("text");
     let focused = ui.memory(|m| m.has_focus(edit_id));
-    if hint == "Unset" && shown.is_empty() && !focused { ui.painter().rect_filled(rect, 8, Color32::from_rgb(0x1B, 0x1E, 0x22)); }
-    ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, if focused { crate::studio::ACCENT } else { EDGE }), StrokeKind::Inside);
+    if (hint == "Unset" || hint == ff("Unset")) && shown.is_empty() && !focused { ui.painter().rect_filled(rect, 8, color(ui, Role::BuildPanelFineWell)); }
+    ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, if focused { color(ui, Role::Accent) } else { color(ui, Role::BuildPanelEdge) }), StrokeKind::Inside);
     let mut text: String = if focused { ui.data(|d| d.get_temp(id)).unwrap_or_else(|| shown.to_string()) } else { shown.to_string() };
     let inner = Rect::from_min_max(pos2(rect.left() + 11.0, rect.top() - lift), pos2(rect.right() - end, rect.bottom() - lift));
     let response = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
-        ui.visuals_mut().override_text_color = Some(TEXT);
+        ui.visuals_mut().override_text_color = Some(color(ui, Role::FormText));
         ui.add(egui::TextEdit::singleline(&mut text).id(edit_id).frame(false).margin(egui::Margin::ZERO).font(FontId::proportional(13.0))
-            .desired_width(inner.width()).hint_text(egui::RichText::new(hint).color(MUTED).size(13.0)))
+            .desired_width(inner.width()).hint_text(egui::RichText::new(hint).color(color(ui, Role::FormTextMuted)).size(13.0)))
     }).inner;
     let edited = response.changed().then(|| text.clone());
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(id, text)); } else { ui.data_mut(|d| d.remove::<String>(id)); }
@@ -197,14 +195,14 @@ pub fn optional_field(ui: &mut Ui, rect: Rect, id: Id, hint: &str, value: &mut O
 
 pub fn units(ui: &mut Ui, id: Id, right: f32, ink: f32, percent: bool) -> Option<bool> {
     let well = Rect::from_min_size(pos2(right - 50.0, ink - 4.0), vec2(50.0, 20.0));
-    ui.painter().rect_filled(well, 5, WELL);
+    ui.painter().rect_filled(well, 5, color(ui, Role::BuildPanelStripWell));
     let mut picked = None;
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate() {
         let cell = Rect::from_min_size(pos2(well.left() + 2.0 + 24.0 * i as f32, well.top() + 3.0), vec2(24.0, 14.0));
         let response = ui.interact(cell, id.with(i), Sense::click());
         let on = percent == pct;
-        if on { ui.painter().rect_filled(cell, 3, CHOSEN); }
-        ui.painter().text(cell.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, text, FontId::new(10.0, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(cell, 3, color(ui, Role::FormSurface)); }
+        ui.painter().text(cell.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, text, FontId::new(10.0, crate::render::bold_family()), if on { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
         if response.clicked() && !on { picked = Some(pct); }
     }
     picked
@@ -222,9 +220,9 @@ pub fn size_field(ui: &mut Ui, rect: Rect, id: Id, label: &str, value: &mut Opti
     let infinite = value.is_some_and(|v| v.is_infinite());
     let button = Rect::from_center_size(pos2(rect.right() - 14.0, rect.center().y), vec2(22.0, 22.0));
     let response = ui.interact(button, id.with("inf"), Sense::click());
-    ui.painter().text(button.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if response.hovered() { TEXT } else { MUTED });
-    let tip_text = if label == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
-    tip(ui, response.id, button, button, tip_text, 279.0, false);
+    ui.painter().text(button.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+    let tip_text = if label == "Width" || label == ff("Width") { t!("build-panel-ff-rows-infinity-width") } else { t!("build-panel-ff-rows-infinity-height") };
+    tip(ui, response.id, button, button, &tip_text, 279.0, false);
     if response.clicked() { *value = if infinite { None } else { Some(f32::INFINITY) }; changed = true; }
     changed
 }
@@ -232,11 +230,11 @@ pub fn size_field(ui: &mut Ui, rect: Rect, id: Id, label: &str, value: &mut Opti
 pub fn color_field(ui: &mut Ui, rect: Rect, id: Id, c: &mut ColorRef, theme: &Theme, cleared: ColorRef, clear: bool) -> bool {
     let shown = match c {
         ColorRef::Theme(n) => n.clone(),
-        ColorRef::Custom([255, 255, 255, 255]) => "White".into(),
-        ColorRef::Custom([0, 0, 0, 255]) => "Black".into(),
-        ColorRef::Custom([_, _, _, 0]) => "Transparent".into(),
+        ColorRef::Custom([255, 255, 255, 255]) => ff("White"),
+        ColorRef::Custom([0, 0, 0, 255]) => ff("Black"),
+        ColorRef::Custom([_, _, _, 0]) => ff("Transparent"),
         ColorRef::Custom(v) => format!("#{:02X}{:02X}{:02X}", v[0], v[1], v[2]),
-        ColorRef::None => "Unset".into(),
+        ColorRef::None => ff("Unset"),
     };
     let unset = *c == ColorRef::None;
     let swatch = match c {
@@ -246,18 +244,18 @@ pub fn color_field(ui: &mut Ui, rect: Rect, id: Id, c: &mut ColorRef, theme: &Th
     };
     let response = ui.interact(rect, id, Sense::click());
     let painter = ui.painter();
-    painter.rect_stroke(rect, 8, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    painter.rect_stroke(rect, 8, Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
     let sw = Rect::from_min_size(pos2(rect.left() + 9.0, rect.center().y - 8.0), vec2(16.0, 16.0));
-    if unset { painter.rect_stroke(sw, 4, Stroke::new(1.0, EDGE), StrokeKind::Inside); } else { painter.rect(sw, 4, swatch, Stroke::new(1.0, Color32::from_black_alpha(40)), StrokeKind::Inside); }
+    if unset { painter.rect_stroke(sw, 4, Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside); } else { painter.rect(sw, 4, swatch, Stroke::new(1.0, color(ui, Role::BuildPanelSwatchEdge)), StrokeKind::Inside); }
     let has_x = clear && !unset;
     let room = rect.width() - 33.0 - if has_x { 26.0 } else { 8.0 };
     let font = FontId::proportional(13.0);
     let mut label = shown.clone();
-    while label.chars().count() > 1 && painter.layout_no_wrap(format!("{label}..."), font.clone(), TEXT).size().x > room { label.pop(); }
+    while label.chars().count() > 1 && painter.layout_no_wrap(format!("{label}..."), font.clone(), color(ui, Role::FormText)).size().x > room { label.pop(); }
     if label != shown { label = format!("{}...", label.trim_end()); }
-    painter.text(pos2(rect.left() + 33.0, rect.center().y - 1.0), Align2::LEFT_CENTER, &label, font, if unset { MUTED } else { TEXT });
+    painter.text(pos2(rect.left() + 33.0, rect.center().y - 1.0), Align2::LEFT_CENTER, &label, font, if unset { color(ui, Role::FormTextMuted) } else { color(ui, Role::FormText) });
     let x = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), vec2(20.0, 20.0));
-    if has_x { painter.text(x.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::lucide(14.0), MUTED); }
+    if has_x { painter.text(x.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::lucide(14.0), color(ui, Role::FormTextMuted)); }
     let on_x = has_x && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| x.contains(p));
     let popup = id.with("popup");
     let mut changed = false;
@@ -277,7 +275,7 @@ pub fn color_field(ui: &mut Ui, rect: Rect, id: Id, c: &mut ColorRef, theme: &Th
 
 pub fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &[&str], selected: usize, turned: bool) -> Option<usize> {
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, CornerRadius::same(8), WELL);
+    painter.rect_filled(rect, CornerRadius::same(8), color(ui, Role::BuildPanelStripWell));
     let n = glyphs.len().max(1) as f32;
     let w = (rect.width() - 4.0) / n;
     let mut picked = None;
@@ -285,15 +283,15 @@ pub fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &[&str],
         let cell = Rect::from_min_size(pos2(rect.left() + 2.0 + w * i as f32, rect.top() + 2.0), vec2(w, rect.height() - 4.0));
         let response = ui.interact(cell, id.with(i), Sense::click());
         let on = i == selected;
-        if on { painter.rect_filled(cell, CornerRadius::same(6), CHOSEN); }
-        let color = if on || response.hovered() { TEXT } else { MUTED };
-        let galley = painter.layout_no_wrap(glyph.to_string(), fullapp_ui::lucide(14.0), color);
+        if on { painter.rect_filled(cell, CornerRadius::same(6), color(ui, Role::FormSurface)); }
+        let tint = if on || response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) };
+        let galley = painter.layout_no_wrap(glyph.to_string(), fullapp_ui::lucide(14.0), tint);
         let size = galley.size();
         let c = cell.center();
         if turned {
-            painter.add(egui::epaint::TextShape::new(pos2(c.x + size.y / 2.0, c.y - size.x / 2.0), galley, color).with_angle(std::f32::consts::FRAC_PI_2));
+            painter.add(egui::epaint::TextShape::new(pos2(c.x + size.y / 2.0, c.y - size.x / 2.0), galley, tint).with_angle(std::f32::consts::FRAC_PI_2));
         } else {
-            painter.galley(c - size / 2.0, galley, color);
+            painter.galley(c - size / 2.0, galley, tint);
         }
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, tips.get(i).copied().unwrap_or_default()));
         tip(ui, id.with(("tip", i)), cell, Rect::from_x_y_ranges(cell.x_range(), rect.y_range()), tips.get(i).copied().unwrap_or_default(), 350.0, true);
@@ -304,14 +302,14 @@ pub fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &[&str],
 
 pub fn checkbox(ui: &mut Ui, id: Id, x: f32, cy: f32, text: &str, on: &mut bool) -> bool {
     let b = Rect::from_min_size(pos2(x, cy - 8.0), vec2(16.0, 16.0));
-    let label = ui.painter().text(pos2(b.right() + 8.0, cy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), MUTED);
+    let label = ui.painter().text(pos2(b.right() + 8.0, cy), Align2::LEFT_CENTER, text, FontId::proportional(13.0), color(ui, Role::FormTextMuted));
     let response = ui.interact(b.union(label).expand(2.0), id, Sense::click());
     if *on {
-        ui.painter().rect_filled(b, 4, fullapp_ui::control::ACCENT);
+        ui.painter().rect_filled(b, 4, color(ui, Role::FormAccent));
         let pts = [pos2(b.left() + 3.5, b.center().y), pos2(b.left() + 6.5, b.bottom() - 4.0), pos2(b.right() - 3.5, b.top() + 4.0)];
-        ui.painter().line(pts.to_vec(), Stroke::new(1.6, Color32::WHITE));
+        ui.painter().line(pts.to_vec(), Stroke::new(1.6, color(ui, Role::AccentText)));
     } else {
-        ui.painter().rect_stroke(b, 4, Stroke::new(1.0, Color32::from_rgb(0x5C, 0x63, 0x6B)), StrokeKind::Inside);
+        ui.painter().rect_stroke(b, 4, Stroke::new(1.0, color(ui, Role::TextFaint)), StrokeKind::Inside);
     }
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, text));
     if response.clicked() { *on = !*on; return true; }
@@ -323,9 +321,6 @@ pub fn reset(ui: &mut Ui, id: Id, center: egui::Pos2, tip_text: &str) -> bool {
 }
 
 pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) -> Option<usize> {
-    const BOX_FILL: Color32 = Color32::from_rgb(0x12, 0x13, 0x15);
-    const OPEN_FILL: Color32 = Color32::from_rgb(0x19, 0x1A, 0x1C);
-    const FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xEF);
     let open_id = id.with("open");
     let text_id = id.with("text");
     let open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
@@ -335,18 +330,18 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     let mid = rect.center().y - 1.0;
     if !open {
         let response = ui.interact(rect, id, Sense::click());
-        painter.rect(rect, CornerRadius::same(8), BOX_FILL, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-        painter.text(pos2(rect.left() + 11.0, mid), Align2::LEFT_CENTER, current, FontId::proportional(13.0), TEXT);
-        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), fullapp_ui::lucide(14.0), MUTED);
+        painter.rect(rect, CornerRadius::same(8), color(ui, Role::BuildPanelStripBoxFill), Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
+        painter.text(pos2(rect.left() + 11.0, mid), Align2::LEFT_CENTER, current, FontId::proportional(13.0), color(ui, Role::FormText));
+        painter.text(pos2(rect.right() - 14.5, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHEVRON_DOWN.to_string(), fullapp_ui::lucide(14.0), color(ui, Role::FormTextMuted));
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, current));
         if !response.clicked() { return None; }
         ui.data_mut(|d| { d.insert_temp(open_id, true); d.insert_temp(text_id, current.to_string()); d.insert_temp(id.with("focus"), true); });
     }
-    painter.rect(rect, CornerRadius::same(8), OPEN_FILL, Stroke::new(1.5, FOCUS), StrokeKind::Inside);
+    painter.rect(rect, CornerRadius::same(8), color(ui, Role::BuildPanelOpenFill), Stroke::new(1.5, color(ui, Role::BuildPanelFocus)), StrokeKind::Inside);
     let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or_else(|| current.to_string());
     let edit_rect = Rect::from_min_max(pos2(rect.left() + 10.0, rect.top()), pos2(rect.right() - 30.0, rect.bottom() - 2.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(edit_rect).layout(egui::Layout::top_down(egui::Align::Min)));
-    let edit = child.add(egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(FontId::proportional(13.0)).text_color(TEXT).vertical_align(egui::Align::Center)
+    let edit = child.add(egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(FontId::proportional(13.0)).text_color(color(ui, Role::FormText)).vertical_align(egui::Align::Center)
         .margin(vec2(0.0, 0.0)).desired_width(edit_rect.width()).min_size(edit_rect.size()));
     if ui.data(|d| d.get_temp::<bool>(id.with("focus")).unwrap_or(false)) && !ui.input(|i| i.pointer.any_click() || i.pointer.any_released()) {
         edit.request_focus();
@@ -354,7 +349,7 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     }
     let clear = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
     let clear_response = ui.interact(clear, id.with("clear"), Sense::click());
-    painter.text(clear.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::lucide(14.0), if clear_response.hovered() { TEXT } else { MUTED });
+    painter.text(clear.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::X.to_string(), fullapp_ui::lucide(14.0), if clear_response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     if clear_response.clicked() { text.clear(); ui.memory_mut(|m| m.request_focus(id.with("edit"))); }
     let query = text.trim().to_lowercase();
     let shown: Vec<usize> = (0..options.len()).filter(|i| text == current || query.is_empty() || options[*i].to_lowercase().contains(&query)).collect();
@@ -362,8 +357,8 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
     let area_rect = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), visible * 30.0 + 7.0));
     let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(area_rect.min).show(ui.ctx(), |ui| {
         let p = ui.painter();
-        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(area_rect, 8));
-        p.rect(area_rect, CornerRadius::same(8), fullapp_ui::control::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2D)), StrokeKind::Inside);
+        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: color(ui, Role::Shadow) }.as_shape(area_rect, 8));
+        p.rect(area_rect, CornerRadius::same(8), color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::BuildPanelPopupEdge)), StrokeKind::Inside);
         let (inner, _) = ui.allocate_exact_size(area_rect.size(), Sense::hover());
         let rows = Rect::from_min_size(inner.min + vec2(4.0, 5.0), vec2(inner.width() - 8.0, visible * 30.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rows));
@@ -371,10 +366,10 @@ pub fn list(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], selected: usize) 
             ui.spacing_mut().item_spacing.y = 0.0;
             for &i in &shown {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), fullapp_ui::control::MENU_HIGHLIGHT); }
-                ui.painter().text(pos2(row.left() + 13.0, row.center().y), Align2::LEFT_CENTER, options[i], FontId::proportional(13.0), TEXT);
+                if response.hovered() { ui.painter().rect_filled(row, CornerRadius::same(6), color(ui, Role::FormHover)); }
+                ui.painter().text(pos2(row.left() + 13.0, row.center().y), Align2::LEFT_CENTER, options[i], FontId::proportional(13.0), color(ui, Role::FormText));
                 if i == selected {
-                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK.to_string(), fullapp_ui::lucide(14.0), TEXT);
+                    ui.painter().text(pos2(row.right() - 18.0, row.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::CHECK.to_string(), fullapp_ui::lucide(14.0), color(ui, Role::FormText));
                 }
                 response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, i == selected, options[i]));
                 if response.clicked() { picked = Some(i); }

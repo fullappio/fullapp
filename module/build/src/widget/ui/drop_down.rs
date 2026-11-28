@@ -5,6 +5,8 @@ use crate::core::model::{ColorRef, Kind, Node, SizeMode, VarType};
 use egui::Ui;
 use super::options;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
+use fullapp_i18n::t;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::DropDown, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -25,7 +27,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let labelled = labels_on(ctx.props);
     let from_variable = options::options_from_variable(ui, ctx);
-    if kit::head_icons(ui, egui::Id::new(("dd-head", id)), &[('\u{e148}', "lucide-light", "Reset options"), ('\u{e959}', "flutterflow-icons", "Generate options from a data type")]) == Some(0) {
+    let tips = [ff("Reset options"), ff("Generate options from a data type")];
+    if kit::head_icons(ui, egui::Id::new(("dd-head", id)), &[('\u{e148}', "lucide-light", tips[0].as_str()), ('\u{e959}', "flutterflow-icons", tips[1].as_str())]) == Some(0) {
         *ctx.props.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
     }
     let n = if from_variable { 0 } else { ctx.props.options().len() };
@@ -47,10 +50,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let (_, remove) = if labelled { kit::options(ui, x, w, top + first, id, "dd", &mut opts, false, bindings, choices) } else { kit::options(ui, x, w, top + first, id, "dd", &mut opts, true, bindings, choices) };
             if let Some(i) = remove { opts.remove(i); if i < labels.len() { labels.remove(i); } }
         }
-        if !from_variable && kit::link(ui, x, top + add, egui::Id::new(("dd-add", id)), "Add Option") { opts.push(format!("Option {}", opts.len() + 1)); }
+        if !from_variable && kit::link(ui, x, top + add, egui::Id::new(("dd-add", id)), &ff("Add Option")) { opts.push(format!("Option {}", opts.len() + 1)); }
         if opts != *p.options() { *p.options_mut() = opts; }
         if labelled {
-            kit::label(ui, x, top + data_type, "Option Value Data Type");
+            kit::label(ui, x, top + data_type, &ff("Option Value Data Type"));
             let shown = p.spec.get("option_type").cloned().unwrap_or_else(|| "String".into());
             if let Some(i) = kit::select(ui, kit::field(x, top + data_type, w), egui::Id::new(("dd-type", id)), &shown, &DATA_TYPES, DATA_TYPES.iter().position(|t| *t == shown), 3) {
                 if i == 0 { p.spec.remove("option_type"); } else { p.spec.insert("option_type".into(), DATA_TYPES[i].into()); }
@@ -58,22 +61,22 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
         let mut on = labelled;
         let mut none = crate::core::bindings::Bindings::new();
-        if kit::switch(ui, x, w, top + switch, (id, "dd-labels"), "Add Option Labels", None, &mut none, choices, &mut on) {
+        if kit::switch(ui, x, w, top + switch, (id, "dd-labels"), &ff("Add Option Labels"), None, &mut none, choices, &mut on) {
             p.spec.insert("option_labels".into(), on.to_string());
             if on && labels.iter().all(|l| l.is_empty()) { labels = p.options().clone(); }
         }
         if labelled && on {
             let head = top + labels_head;
-            let (_, t) = kit::sub_head(ui, x, w, head, egui::Id::new(("dd-labels-head", id)), "Define Options Labels");
-            kit::gear(ui, t, "Define Options Labels", id, "option_labels", VarType::String, bindings, choices);
+            let (_, t) = kit::sub_head(ui, x, w, head, egui::Id::new(("dd-labels-head", id)), &ff("Define Options Labels"));
+            kit::gear(ui, t, &ff("Define Options Labels"), id, "option_labels", VarType::String, bindings, choices);
             let lucide = egui::FontId::new(15.0, egui::FontFamily::Name("lucide-light".into()));
-            if crate::editor::property::common_props::icon_button(ui, egui::pos2(x + w - 68.0, head + 5.0), '\u{e148}', lucide, egui::Id::new(("dd-labels-reset", id)), "Reset labels").clicked() { labels = p.options().clone(); }
-            crate::editor::property::common_props::icon_button(ui, egui::pos2(x + w - 40.0, head + 5.0), '\u{e959}', egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Id::new(("dd-labels-type", id)), "Generate labels from a data type");
+            if crate::editor::property::common_props::icon_button(ui, egui::pos2(x + w - 68.0, head + 5.0), '\u{e148}', lucide, egui::Id::new(("dd-labels-reset", id)), &ff("Reset labels")).clicked() { labels = p.options().clone(); }
+            crate::editor::property::common_props::icon_button(ui, egui::pos2(x + w - 40.0, head + 5.0), '\u{e959}', egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Id::new(("dd-labels-type", id)), &ff("Generate labels from a data type"));
             for i in 0..p.options().len() {
                 while labels.len() <= i { labels.push(String::new()); }
                 let li = head + 30.0 + i as f32 * kit::PITCH;
                 let key: &'static str = ["label_0", "label_1", "label_2", "label_3", "label_4", "label_5", "label_6", "label_7", "label_8", "label_9"].get(i).copied().unwrap_or("label_n");
-                kit::labelled(ui, x, li, &format!("Label {}", i + 1), Some((id, key, VarType::String)), bindings, choices);
+                kit::labelled(ui, x, li, &t!("build-panel-drop-down-label-number", number = (i + 1).to_string()), Some((id, key, VarType::String)), bindings, choices);
                 kit::text_field(ui, kit::field(x, li, w), egui::Id::new(("dd-label", id, i)), &mut labels[i], "");
             }
         }
@@ -91,16 +94,16 @@ fn initial_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         let p = &mut *ctx.props;
         let ink = top + kit::FIRST;
         if multi {
-            kit::labelled(ui, x, ink, "Initial Option Values", Some((id, "initial_options", VarType::String)), bindings, choices);
+            kit::labelled(ui, x, ink, &ff("Initial Option Values"), Some((id, "initial_options", VarType::String)), bindings, choices);
             let r = kit::field(x, ink, w);
             if !kit::bound(ui, r, id, "initial_options", bindings) { kit::unset_box(ui, r, egui::Id::new(("dd-initial-values", id))); }
         } else {
-            kit::labelled(ui, x, ink, "Initial Option Value", Some((id, "initial_option", VarType::String)), bindings, choices);
+            kit::labelled(ui, x, ink, &ff("Initial Option Value"), Some((id, "initial_option", VarType::String)), bindings, choices);
             let r = kit::field(x, ink, w);
             if !kit::bound(ui, r, id, "initial_option", bindings) { kit::text_field(ui, r, egui::Id::new(("dd-initial", id)), &mut p.form_mut().initial_option, ""); }
         }
         let ink = ink + kit::PITCH;
-        kit::labelled(ui, x, ink, "Hint Text", Some((id, "hint", VarType::String)), bindings, choices);
+        kit::labelled(ui, x, ink, &ff("Hint Text"), Some((id, "hint", VarType::String)), bindings, choices);
         let r = kit::field(x, ink, w);
         if !kit::bound(ui, r, id, "hint", bindings) { kit::text_field(ui, r, egui::Id::new(("dd-hint", id)), p.hint_mut(), ""); }
     });
@@ -113,7 +116,7 @@ fn disable_section(ui: &mut Ui, ctx: &mut PanelCtx) {
         let (id, choices) = (ctx.id, ctx.choices);
         let ink = top + 21.0;
         let mut value = on;
-        if kit::title_switch(ui, x, w, ink, (id, "dd-disable"), "Disable Dropdown", &mut value) { ctx.props.form_mut().disabled = value; }
+        if kit::title_switch(ui, x, w, ink, (id, "dd-disable"), &ff("Disable Dropdown"), &mut value) { ctx.props.form_mut().disabled = value; }
         if on {
             let r = egui::Rect::from_min_size(egui::pos2(x, ink + 31.0), egui::vec2(w, kit::FIELD));
             if !kit::bound(ui, r, id, "disabled", ctx.bindings) {
@@ -133,7 +136,7 @@ fn bold_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &str, name: 
     on
 }
 fn multi_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    kit::body(ui, 14.0 + kit::END_SWITCH, |ui, x, w, top| { bold_switch(ui, x, w, top + 14.0, ctx.id, "multi", "Allow Multi Select", ctx.props); });
+    kit::body(ui, 14.0 + kit::END_SWITCH, |ui, x, w, top| { bold_switch(ui, x, w, top + 14.0, ctx.id, "multi", &ff("Allow Multi Select"), ctx.props); });
 }
 fn search_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let on = crate::editor::property::widget_specs::on(ctx.props, Kind::DropDown, "search");
@@ -144,10 +147,10 @@ fn search_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let h = if on { t + kit::style_group_height_with(shadows, false, false) + kit::END_FIELD } else { 14.0 + kit::END_SWITCH };
     kit::body(ui, h, |ui, x, w, top| {
         let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
-        bold_switch(ui, x, w, top + 14.0, id, "search", "Is Searchable", ctx.props);
+        bold_switch(ui, x, w, top + 14.0, id, "search", &ff("Is Searchable"), ctx.props);
         if !on { return; }
-        kit::sub_head(ui, x, w, top + head, egui::Id::new(("dd-search-head", id)), "Search Hint Text");
-        kit::labelled(ui, x, top + text, "Text", Some((id, "search_hint", VarType::String)), ctx.bindings, choices);
+        kit::sub_head(ui, x, w, top + head, egui::Id::new(("dd-search-head", id)), &ff("Search Hint Text"));
+        kit::labelled(ui, x, top + text, &ff("Text"), Some((id, "search_hint", VarType::String)), ctx.bindings, choices);
         let r = kit::field(x, top + text, w);
         if !kit::bound(ui, r, id, "search_hint", ctx.bindings) {
             let mut hint = crate::editor::property::widget_specs::text(ctx.props, Kind::DropDown, "search_hint");
@@ -165,7 +168,7 @@ fn label_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let t = text + kit::PITCH + kit::UNDER;
     kit::body(ui, t + kit::style_group_height_with(shadows, false, false) + kit::END_FIELD, |ui, x, w, top| {
         let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
-        kit::labelled(ui, x, top + text, "Text", Some((id, "label_text", VarType::String)), ctx.bindings, choices);
+        kit::labelled(ui, x, top + text, &ff("Text"), Some((id, "label_text", VarType::String)), ctx.bindings, choices);
         let r = kit::field(x, top + text, w);
         if !kit::bound(ui, r, id, "label_text", ctx.bindings) {
             let mut label = crate::editor::property::widget_specs::text(ctx.props, Kind::DropDown, "label_text");
@@ -202,7 +205,7 @@ fn size_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
             let mut value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
             let unit = format!("{key}_unit");
             let mut pct = p.spec.get(&unit).is_some_and(|u| u == "%");
-            if kit::size_cell(ui, x + col as f32 * kit::RIGHT, kit::HALF, top + kit::FIRST, id, name, key, &mut value, &mut pct, true, bindings, choices) {
+            if kit::size_cell(ui, x + col as f32 * kit::RIGHT, kit::HALF, top + kit::FIRST, id, &ff(name), key, &mut value, &mut pct, true, bindings, choices) {
                 let (m, val) = match value { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
                 if col == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
                 if pct { p.spec.insert(unit, "%".into()); } else { p.spec.remove(&unit); }
@@ -210,11 +213,11 @@ fn size_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         }
         let mut value = crate::editor::property::widget_specs::opt(p, Kind::DropDown, "max_h");
         let mut pct = p.spec.get("max_h_unit").is_some_and(|u| u == "%");
-        if kit::size_cell(ui, x, w, top + max, id, "Max Height", "max_height", &mut value, &mut pct, false, bindings, choices) {
+        if kit::size_cell(ui, x, w, top + max, id, &ff("Max Height"), "max_height", &mut value, &mut pct, false, bindings, choices) {
             p.spec.insert("max_h".into(), value.map(|v| v.to_string()).unwrap_or_default());
             if pct { p.spec.insert("max_h_unit".into(), "%".into()); } else { p.spec.remove("max_h_unit"); }
         }
-        kit::label(ui, x, top + margin, "Margin");
+        kit::label(ui, x, top + margin, &ff("Margin"));
         let mut pad = if p.spec.contains_key("margin") { crate::editor::property::widget_specs::pad(p, Kind::DropDown, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
         let before = pad;
         let pid = egui::Id::new(("dd-margin", id));
@@ -253,36 +256,36 @@ fn style_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         let p = &mut *ctx.props;
         let right = x + kit::RIGHT;
         let w = _w;
-        kit::labelled(ui, x, top + rows[0], "Fill Color", Some((id, "fill", VarType::Color)), bindings, choices);
+        kit::labelled(ui, x, top + rows[0], &ff("Fill Color"), Some((id, "fill", VarType::Color)), bindings, choices);
         spec_color(ui, kit::field(x, top + rows[0], kit::HALF), id, "fill", p, theme, bindings);
-        kit::labelled(ui, right, top + rows[0], "Menu Elevation", Some((id, "elevation", VarType::Double)), bindings, choices);
+        kit::labelled(ui, right, top + rows[0], &ff("Menu Elevation"), Some((id, "elevation", VarType::Double)), bindings, choices);
         spec_number(ui, kit::field(right, top + rows[0], kit::HALF), id, "elevation", "elevation", p, bindings);
-        kit::labelled(ui, x, top + rows[1], "Border Color", Some((id, "border_color", VarType::Color)), bindings, choices);
+        kit::labelled(ui, x, top + rows[1], &ff("Border Color"), Some((id, "border_color", VarType::Color)), bindings, choices);
         let r = kit::field(x, top + rows[1], kit::HALF);
         if !kit::bound(ui, r, id, "border_color", bindings) { kit::color(ui, r, ("dd-border", id), p.border_color_mut(), theme, ColorRef::None, false); }
-        kit::labelled(ui, right, top + rows[1], "Border Width", Some((id, "border_w", VarType::Double)), bindings, choices);
+        kit::labelled(ui, right, top + rows[1], &ff("Border Width"), Some((id, "border_w", VarType::Double)), bindings, choices);
         spec_number(ui, kit::field(right, top + rows[1], kit::HALF), id, "border_w", "border_w", p, bindings);
-        kit::labelled(ui, x, top + rows[2], "Border Radius", Some((id, "radius", VarType::Double)), bindings, choices);
+        kit::labelled(ui, x, top + rows[2], &ff("Border Radius"), Some((id, "radius", VarType::Double)), bindings, choices);
         let r = kit::field(x, top + rows[2], kit::HALF);
         if !kit::bound(ui, r, id, "radius", bindings) {
             if let Some(v) = kit::number(ui, r, egui::Id::new(("dd-radius", id)), Some(p.radius())) { *p.radius_mut() = v.unwrap_or(0.0).max(0.0); }
         }
-        kit::labelled(ui, right, top + rows[2], "Focus Border Color", Some((id, "focus_border", VarType::Color)), bindings, choices);
+        kit::labelled(ui, right, top + rows[2], &ff("Focus Border Color"), Some((id, "focus_border", VarType::Color)), bindings, choices);
         spec_color(ui, kit::field(right, top + rows[2], kit::HALF), id, "focus_border", p, theme, bindings);
         let mut on = crate::editor::property::widget_specs::on(p, Kind::DropDown, "hides_underline");
-        if kit::switch(ui, x, w, top + hides, (id, "dd-hides"), "Hides Underline", Some((id, "hides_underline", VarType::Boolean)), bindings, choices, &mut on) { p.spec.insert("hides_underline".into(), on.to_string()); }
+        if kit::switch(ui, x, w, top + hides, (id, "dd-hides"), &ff("Hides Underline"), Some((id, "hides_underline", VarType::Boolean)), bindings, choices, &mut on) { p.spec.insert("hides_underline".into(), on.to_string()); }
         let mut on = fixed;
         let mut none = crate::core::bindings::Bindings::new();
-        if kit::switch(ui, x, w, top + fix, (id, "dd-fix"), "Fix Position", None, &mut none, choices, &mut on) { p.spec.insert("fix_position".into(), on.to_string()); }
+        if kit::switch(ui, x, w, top + fix, (id, "dd-fix"), &ff("Fix Position"), None, &mut none, choices, &mut on) { p.spec.insert("fix_position".into(), on.to_string()); }
         if fixed {
-            let l = kit::label(ui, x, top + offset, "Menu Offset");
-            if crate::editor::property::common_props::icon_button(ui, egui::pos2(l.right() + 13.0, l.center().y), '\u{e148}', egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), egui::Id::new(("dd-offset-reset", id)), "Reset Menu Offset").clicked() {
+            let l = kit::label(ui, x, top + offset, &ff("Menu Offset"));
+            if crate::editor::property::common_props::icon_button(ui, egui::pos2(l.right() + 13.0, l.center().y), '\u{e148}', egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), egui::Id::new(("dd-offset-reset", id)), &ff("Reset Menu Offset")).clicked() {
                 p.spec.remove("offset_x");
                 p.spec.remove("offset_y");
             }
-            kit::labelled(ui, x, top + cells, "Horizontal", Some((id, "offset_x", VarType::Double)), bindings, choices);
+            kit::labelled(ui, x, top + cells, &ff("Horizontal"), Some((id, "offset_x", VarType::Double)), bindings, choices);
             spec_number(ui, kit::field(x, top + cells, kit::HALF), id, "offset_x", "offset_x", p, bindings);
-            kit::labelled(ui, right, top + cells, "Vertical", Some((id, "offset_y", VarType::Double)), bindings, choices);
+            kit::labelled(ui, right, top + cells, &ff("Vertical"), Some((id, "offset_y", VarType::Double)), bindings, choices);
             spec_number(ui, kit::field(right, top + cells, kit::HALF), id, "offset_y", "offset_y", p, bindings);
         }
     });
@@ -290,21 +293,21 @@ fn style_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn icon_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("section_head"))) {
         let after = egui::Rect::from_min_size(egui::pos2(r.left(), r.top()), egui::vec2(w, r.height()));
-        kit::gear(ui, after, "Icon Properties", ctx.id, "icon", VarType::String, ctx.bindings, ctx.choices);
+        kit::gear(ui, after, &ff("Icon Properties"), ctx.id, "icon", VarType::String, ctx.bindings, ctx.choices);
     }
     let size = kit::FIRST + 67.0;
     kit::body(ui, size + kit::UNDER + kit::FIELD + kit::END_FIELD, |ui, x, _w, top| {
         let (id, theme, choices, custom) = (ctx.id, ctx.theme, ctx.choices, ctx.custom_icons);
         let bindings = &mut *ctx.bindings;
         let p = &mut *ctx.props;
-        kit::label(ui, x, top + kit::FIRST, "Icon");
+        kit::label(ui, x, top + kit::FIRST, &ff("Icon"));
         let mut icon = crate::editor::property::widget_specs::text(p, Kind::DropDown, "icon");
         let before = icon.clone();
         kit::icon_chip(ui, kit::field(x, top + kit::FIRST, kit::HALF), ("dd-icon", id), &mut icon, custom);
         if icon != before { p.spec.insert("icon".into(), icon); }
-        kit::labelled(ui, x, top + size, "Icon Size", Some((id, "icon_size", VarType::Double)), bindings, choices);
+        kit::labelled(ui, x, top + size, &ff("Icon Size"), Some((id, "icon_size", VarType::Double)), bindings, choices);
         spec_number(ui, kit::field(x, top + size, kit::HALF), id, "icon_size", "icon_size", p, bindings);
-        kit::labelled(ui, x + kit::RIGHT, top + size, "Icon Color", Some((id, "icon_color", VarType::Color)), bindings, choices);
+        kit::labelled(ui, x + kit::RIGHT, top + size, &ff("Icon Color"), Some((id, "icon_color", VarType::Color)), bindings, choices);
         spec_color(ui, kit::field(x + kit::RIGHT, top + size, kit::HALF), id, "icon_color", p, theme, bindings);
     });
 }

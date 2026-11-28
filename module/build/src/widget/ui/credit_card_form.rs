@@ -3,6 +3,7 @@ use crate::export::codegen::Gen;
 use crate::core::model::{Kind, Node, VarType};
 use egui::Ui;
 use super::panel::{Editor, PanelCtx, Row, Section};
+use crate::editor::tone::ff;
 
 pub(crate) static SPEC: crate::widget::ui::WidgetUi = crate::widget::ui::WidgetUi { kind: crate::core::model::Kind::CreditCardForm, panel: &PANEL, sections: &SECTIONS, build: Some(build) };
 
@@ -21,7 +22,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         switch(ui, lay, ctx, "Obscure CVV", "obscure_cvv", true);
         lay.space(3.0);
         let v = crate::editor::property::widget_specs::opt(ctx.props, Kind::CreditCardForm, "spacing");
-        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Line Spacing", Some(("spacing", VarType::Double)), v, false) {
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Line Spacing"), Some(("spacing", VarType::Double)), v, false) {
             ctx.props.spec.insert("spacing".into(), v.map(|v| v.to_string()).unwrap_or_default());
         }
         lay.next(ROW);
@@ -40,24 +41,26 @@ fn decoration(ui: &mut Ui, ctx: &mut PanelCtx) {
         let types = ["Underline", "Outline", "None"];
         let current = ws::text(ctx.props, k, "border_type");
         let at = types.iter().position(|t| *t == current).unwrap_or(1);
-        if let Some(i) = b::list_row(ui, lay, ctx, "Input Border Type", None, &types, at) { ctx.props.spec.insert("border_type".into(), types[i].into()); }
+        let names = types.map(ff);
+        let shown = [names[0].as_str(), names[1].as_str(), names[2].as_str()];
+        if let Some(i) = b::list_row(ui, lay, ctx, &ff("Input Border Type"), None, &shown, at) { ctx.props.spec.insert("border_type".into(), types[i].into()); }
         switch(ui, lay, ctx, "Filled", "filled", false);
         let mut border = ws::color(ctx.props, k, "border");
-        if b::color(ui, lay, ctx, lay.x, "Border Color", Some(("border", VarType::Color)), &mut border) { ctx.props.spec.insert("border".into(), ws::encode_color(&border)); }
+        if b::color(ui, lay, ctx, lay.x, &ff("Border Color"), Some(("border", VarType::Color)), &mut border) { ctx.props.spec.insert("border".into(), ws::encode_color(&border)); }
         if ws::on(ctx.props, k, "filled") {
             let mut fill = ws::color(ctx.props, k, "fill");
             let r = b::right(lay);
-            if b::color(ui, lay, ctx, r, "Fill Color", None, &mut fill) { ctx.props.spec.insert("fill".into(), ws::encode_color(&fill)); }
+            if b::color(ui, lay, ctx, r, &ff("Fill Color"), None, &mut fill) { ctx.props.spec.insert("fill".into(), ws::encode_color(&fill)); }
         }
         lay.next(ROW);
         let w = ws::opt(ctx.props, k, "border_w");
-        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Border Width", Some(("border_w", VarType::Double)), w, false) {
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, &ff("Border Width"), Some(("border_w", VarType::Double)), w, false) {
             ctx.props.spec.insert("border_w".into(), v.map(|v| v.to_string()).unwrap_or_default());
         }
         lay.next(ROW);
         b::radius_spec(ui, lay, ctx, "radius");
         let mut pad = ws::pad(ctx.props, k, "content_pad");
-        if b::padding(ui, lay, ctx, &["Content", "Padding"], "card-content-padding", &mut pad) {
+        if b::padding(ui, lay, ctx, &[ff("Content").as_str(), ff("Padding").as_str()], "card-content-padding", &mut pad) {
             ctx.props.spec.insert("content_pad".into(), pad.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
         }
         switch(ui, lay, ctx, "Dense", "dense", false);
@@ -65,7 +68,7 @@ fn decoration(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 fn switch(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, label: &str, key: &'static str, var: bool) {
     let mut on = crate::editor::property::widget_specs::on(ctx.props, Kind::CreditCardForm, key);
-    if super::form_b::switch(ui, lay, ctx, label, var.then_some((key, VarType::Boolean)), &mut on) { ctx.props.spec.insert(key.into(), on.to_string()); }
+    if super::form_b::switch(ui, lay, ctx, &ff(label), var.then_some((key, VarType::Boolean)), &mut on) { ctx.props.spec.insert(key.into(), on.to_string()); }
 }
 pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render::layout::BoxId {
     use crate::render::layout::compose;

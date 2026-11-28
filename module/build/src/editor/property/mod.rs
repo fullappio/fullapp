@@ -10,8 +10,17 @@ use crate::editor::canvas::CanvasView;
 use crate::studio::dialogs::Dialogs;
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
+use crate::editor::tone::ff;
+use crate::editor::property::widget_specs::text as spec_text;
+use fullapp_i18n::t;
+use fullapp_theme::Role;
 
 pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
+    crate::editor::tone::set_light(ui.ctx(), app.dashboard.light);
+    crate::editor::tone::region(ui, |ui| panel_body(app, ui))
+}
+
+fn panel_body(app: &mut FlowApp, ui: &mut Ui) {
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new(crate::editor::property::icon_picker::OPEN_CUSTOM_ICONS))).unwrap_or(false) {
         app.left = LeftTab::Theme;
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("theme-open-custom-icons"), true));
@@ -31,11 +40,12 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         if page_id.is_some() && app.selected.is_none() && !app_bar && element_panel.is_none() {
             crate::editor::property::page_panel::header_cards(app, ui);
         }
-        egui::Frame::new().fill(crate::editor::left::CARD_FILL).stroke(Stroke::new(1.0, crate::editor::left::CARD_EDGE)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+        egui::Frame::new().fill(fullapp_theme::color(ui, Role::FormSurface)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::FormSwitchOff))).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
             ui.set_width(ui.available_width());
+            let (field_fill, field_edge) = (fullapp_theme::color(ui, Role::FieldFill), fullapp_theme::color(ui, Role::FieldEdge));
             let v = ui.visuals_mut();
-            v.extreme_bg_color = Color32::from_rgb(0x16, 0x19, 0x1D);
-            v.widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x33, 0x3C, 0x43));
+            v.extreme_bg_color = field_fill;
+            v.widgets.inactive.bg_stroke = Stroke::new(1.0, field_edge);
             v.widgets.inactive.corner_radius = CornerRadius::same(8);
             v.widgets.hovered.corner_radius = CornerRadius::same(8);
             v.widgets.active.corner_radius = CornerRadius::same(8);
@@ -102,16 +112,25 @@ fn document_draft(ui: &mut Ui, id: egui::Id, current: &str, width: f32, framed: 
     (draft, response.lost_focus() || enter)
 }
 
+pub(crate) fn shown_title(title: &str) -> String {
+    let language = fullapp_i18n::language();
+    if crate::LOCALE.has(language, &crate::editor::tone::ff_key(title)) { return ff(title); }
+    match title.strip_suffix(" Properties") {
+        Some(name) if !name.is_empty() => t!("build-property-named-properties", name = ff(name)),
+        _ => ff(title),
+    }
+}
+
 pub(crate) fn head_title(ui: &mut Ui, glyph: crate::render::widget_icons::WidgetIcon, kind: &str, id: Option<&str>) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 17.0), Sense::hover());
     let painter = ui.painter();
-    glyph.paint(painter, egui::pos2(row.left() + 7.0, row.center().y), 14.0, TEXT);
-    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, fullapp_ui::control::semibold(13.0), TEXT);
+    glyph.paint(painter, egui::pos2(row.left() + 7.0, row.center().y), 14.0, fullapp_theme::color(ui, Role::Text));
+    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, fullapp_ui::control::semibold(13.0), fullapp_theme::color(ui, Role::Text));
     let title = egui::Rect::from_min_max(row.min, egui::pos2(text.right(), row.bottom()));
     let Some(id) = id else { return };
     let tip_id = egui::Id::new("panel_head_id_tip");
-    let label = format!("ID: {id}");
-    let galley = ui.painter().layout_no_wrap(label.clone(), FontId::proportional(13.0), TEXT);
+    let label = t!("build-property-id", id = id);
+    let galley = ui.painter().layout_no_wrap(label.clone(), FontId::proportional(13.0), fullapp_theme::color(ui.ctx(), Role::Text));
     let size = vec2(galley.size().x + 8.0 + 30.0, 26.0);
     let tip = egui::Rect::from_min_size(egui::pos2((title.center().x - size.x / 2.0).round(), title.bottom() + 7.0), size);
     let pointer = ui.ctx().pointer_hover_pos();
@@ -123,37 +142,37 @@ pub(crate) fn head_title(ui: &mut Ui, glyph: crate::render::widget_icons::Widget
     if !shown && pointer.is_some_and(|p| title.contains(p)) && now - since >= 0.5 { ui.ctx().data_mut(|d| d.insert_temp(tip_id, true)); }
     if !(shown || ui.ctx().data(|d| d.get_temp::<bool>(tip_id)).unwrap_or(false)) { ui.ctx().request_repaint(); return; }
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, tip_id));
-    painter.rect(tip, 6, crate::editor::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
-    painter.galley(egui::pos2(tip.left() + 7.0, tip.center().y - galley.size().y / 2.0), galley, TEXT);
+    painter.rect(tip, 6, fullapp_theme::color(ui.ctx(), Role::FormSurface), Stroke::new(1.0, fullapp_theme::color(ui.ctx(), Role::BuildPropertyTipEdge)), StrokeKind::Inside);
+    painter.galley(egui::pos2(tip.left() + 7.0, tip.center().y - galley.size().y / 2.0), galley, fullapp_theme::color(ui.ctx(), Role::Text));
     let copy = egui::Rect::from_center_size(egui::pos2(tip.right() - 15.0, tip.center().y), vec2(22.0, 22.0));
     let response = ui.interact(copy, tip_id.with("copy"), Sense::click());
-    painter.text(copy.center(), Align2::CENTER_CENTER, LUCIDE_COPY.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
+    painter.text(copy.center(), Align2::CENTER_CENTER, LUCIDE_COPY.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui.ctx(), Role::Text));
     if response.clicked() { ui.ctx().copy_text(id.to_string()); }
 }
 
 pub(crate) fn prop_search(ui: &mut Ui, query: &mut String) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-    ui.painter().rect(rect, 8, HEAD_FIELD_FILL, Stroke::new(1.0, HEAD_FIELD_EDGE), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, fullapp_theme::color(ui, Role::FieldFillDeep), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
     ui.painter().text(egui::pos2(rect.left() + 21.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::SEARCH.to_string(),
-        FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     let inner = egui::Rect::from_min_max(egui::pos2(rect.left() + 35.0, rect.top()), egui::pos2(rect.right() - 10.0, rect.bottom()));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    child.visuals_mut().override_text_color = Some(TEXT);
+    child.visuals_mut().override_text_color = Some(fullapp_theme::color(ui, Role::Text));
     child.style_mut().override_font_id = Some(FontId::proportional(14.0));
     let response = child.add(egui::TextEdit::singleline(query).id(egui::Id::new("prop_search")).frame(false).margin(egui::Margin::ZERO).desired_width(inner.width())
-        .hint_text(RichText::new("Search properties...").color(MUTED)));
+        .hint_text(RichText::new(t!("build-property-search-properties")).color(fullapp_theme::color(ui, Role::TextMuted))));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("search_box_rect", "Search properties...")), rect));
     if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) { response.request_focus(); }
-    if response.has_focus() { ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, crate::editor::property::page_panel::FOCUS_EDGE), StrokeKind::Inside); }
+    if response.has_focus() { ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyFocusEdge)), StrokeKind::Inside); }
     response
 }
 
 pub(crate) fn name_field<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui, f32) -> R) -> R {
     let (rect, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
-    ui.painter().rect(rect, 8, HEAD_FIELD_FILL, Stroke::new(1.0, HEAD_FIELD_EDGE), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, fullapp_theme::color(ui, Role::FieldFillDeep), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
     let inner = rect.shrink2(vec2(6.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    child.visuals_mut().override_text_color = Some(TEXT);
+    child.visuals_mut().override_text_color = Some(fullapp_theme::color(ui, Role::Text));
     child.style_mut().override_font_id = Some(FontId::proportional(13.0));
     add(&mut child, inner.width())
 }
@@ -162,10 +181,10 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
     let (rect, response) = ui.allocate_exact_size(vec2(if hint.is_empty() && !title.is_empty() { 34.0 } else { 38.0 }, 32.0), Sense::click());
     let on = response.hovered() && ui.is_enabled();
     let center = rect.center() + vec2(if hint.is_empty() && !title.is_empty() { 4.0 } else { 4.0 }, 0.0);
-    if on { ui.painter().rect_filled(egui::Rect::from_center_size(center, vec2(30.0, 31.0)), 6, HEAD_HOVER); }
+    if on { ui.painter().rect_filled(egui::Rect::from_center_size(center, vec2(30.0, 31.0)), 6, fullapp_theme::color(ui, Role::BuildPropertyHeadHover)); }
     let (glyph, family, size) = if glyph == '\u{e242}' { ('\u{e915}', "flutterflow-icons", 17.0) } else { (glyph, "lucide-light", 16.0) };
     ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(),
-        FontId::new(size, egui::FontFamily::Name(family.into())), if !ui.is_enabled() { MUTED.gamma_multiply(0.5) } else if on { TEXT } else { MUTED });
+        FontId::new(size, egui::FontFamily::Name(family.into())), if !ui.is_enabled() { fullapp_theme::color(ui, Role::TextMuted).gamma_multiply(0.5) } else if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
     let tip = if hint.is_empty() { title } else { hint };
     panel_tip_wrapped(ui, response.id, rect.with_max_y(rect.bottom() - 4.0), response.hovered(), tip, 362.0, false);
     response
@@ -174,7 +193,7 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
 pub(crate) fn panel_tip_wrapped(ui: &Ui, id: egui::Id, target: egui::Rect, hovered: bool, text: &str, wrap: f32, above: bool) {
     if text.is_empty() || !hovered { return; }
     if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
-    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(TIP_SIZE), TEXT, wrap);
+    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(TIP_SIZE), fullapp_theme::color(ui.ctx(), Role::Text), wrap);
     for section in &mut job.sections { section.format.line_height = Some(16.0); }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let size = vec2(galley.size().x + 16.0, galley.size().y + 12.0);
@@ -183,21 +202,21 @@ pub(crate) fn panel_tip_wrapped(ui: &Ui, id: egui::Id, target: egui::Rect, hover
     let y = if above { target.top() - 8.0 - size.y } else { target.bottom() + 9.0 };
     let tip = egui::Rect::from_min_size(egui::pos2(x.round(), y.round()), size);
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("panel_tip")));
-    painter.rect(tip, 6, crate::editor::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
-    painter.galley(egui::pos2(tip.left() + 8.0, tip.top() + 6.0), galley, TEXT);
+    painter.rect(tip, 6, fullapp_theme::color(ui.ctx(), Role::FormSurface), Stroke::new(1.0, fullapp_theme::color(ui.ctx(), Role::BuildPropertyTipEdge)), StrokeKind::Inside);
+    painter.galley(egui::pos2(tip.left() + 8.0, tip.top() + 6.0), galley, fullapp_theme::color(ui.ctx(), Role::Text));
 }
 
 pub(crate) fn panel_tip(ui: &Ui, response: &egui::Response, text: &str) {
     if text.is_empty() || !response.hovered() { return; }
     if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
-    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(TIP_SIZE), TEXT);
+    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(TIP_SIZE), fullapp_theme::color(ui.ctx(), Role::Text));
     let size = vec2(galley.size().x + 16.0, 24.0);
     let screen = ui.ctx().content_rect();
     let x = (response.rect.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - 11.0 - size.x);
     let tip = egui::Rect::from_min_size(egui::pos2(x.round(), (response.rect.bottom() + 6.0).round()), size);
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, response.id.with("panel_tip")));
-    painter.rect(tip, 6, crate::editor::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
-    painter.galley(egui::pos2(tip.left() + 8.0, tip.center().y - galley.size().y / 2.0), galley, TEXT);
+    painter.rect(tip, 6, fullapp_theme::color(ui.ctx(), Role::FormSurface), Stroke::new(1.0, fullapp_theme::color(ui.ctx(), Role::BuildPropertyTipEdge)), StrokeKind::Inside);
+    painter.galley(egui::pos2(tip.left() + 8.0, tip.center().y - galley.size().y / 2.0), galley, fullapp_theme::color(ui.ctx(), Role::Text));
 }
 
 fn title_block(editor: &mut Editor, ui: &mut Ui) {
@@ -205,13 +224,13 @@ fn title_block(editor: &mut Editor, ui: &mut Ui) {
     if let Some(element) = crate::editor::left::page_elements::selected(editor, ui.ctx()) { element_head(editor, ui, element); return; }
     if !app_bar && editor.selected.is_none() && matches!(editor.editing, Editing::Page(_)) { crate::editor::property::page_panel::head(editor, ui); return; }
     let (glyph, kind) = match editor.selected_node() {
-        _ if app_bar => (crate::render::widget_icons::page_element("AppBar").unwrap_or(crate::render::widget_icons::PAGE), "AppBar".to_string()),
+        _ if app_bar => (crate::render::widget_icons::page_element("AppBar").unwrap_or(crate::render::widget_icons::PAGE), ff("AppBar")),
         Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&editor.project, n)),
-        Some(n) if n.kind == Kind::SlidableListTile => (Kind::ListTile.icon(), "ListTile".to_string()),
-        Some(n) => (n.kind.icon(), n.kind.label().to_string()),
+        Some(n) if n.kind == Kind::SlidableListTile => (Kind::ListTile.icon(), ff("ListTile")),
+        Some(n) => (n.kind.icon(), ff(n.kind.label())),
         None => match editor.editing {
-            Editing::Page(_) => (crate::render::widget_icons::SCAFFOLD, "Scaffold".to_string()),
-            Editing::Component(_) => (crate::render::widget_icons::COMPONENT, "Component".to_string()),
+            Editing::Page(_) => (crate::render::widget_icons::SCAFFOLD, ff("Scaffold")),
+            Editing::Component(_) => (crate::render::widget_icons::COMPONENT, ff("Component")),
         },
     };
     let id_text = match editor.selected_node() {
@@ -230,10 +249,10 @@ fn title_block(editor: &mut Editor, ui: &mut Ui) {
             let mut name = crate::editor::property::app_bar::current_name(editor);
             let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
             if r.changed() { crate::editor::property::app_bar::rename(editor, &name); }
-            if head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
+            if head_button(ui, '\u{e242}', "", &t!("build-property-convert-to-reusable-custom-component")).clicked() {
                 crate::editor::property::app_bar::convert_to_component(editor);
             }
-            if head_button(ui, '\u{e207}', "", "Save this widget block as a template that you can reuse across projects.").clicked() {
+            if head_button(ui, '\u{e207}', "", &t!("build-property-save-this-widget-block-as-a-template-that-you-can-reuse-acro")).clicked() {
                 crate::editor::property::app_bar::save_as_template(editor);
             }
         } else if editor.selected.is_some() {
@@ -250,19 +269,19 @@ fn title_block(editor: &mut Editor, ui: &mut Ui) {
                     n.name = if name == n.kind.label() || name == default { String::new() } else { name };
                 }
             }
-            if !bare && head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
+            if !bare && head_button(ui, '\u{e242}', "", &t!("build-property-convert-to-reusable-custom-component")).clicked() {
                 editor.convert_to_component();
             }
-            if !bare && head_button(ui, '\u{e207}', "", "Save this widget block as a template that you can reuse across projects.").clicked() {
+            if !bare && head_button(ui, '\u{e207}', "", &t!("build-property-save-this-widget-block-as-a-template-that-you-can-reuse-acro")).clicked() {
                 if let Some(node) = editor.selected_node().cloned() {
                     match crate::marketplace::save(&editor.project, crate::marketplace::ItemKind::Element, &node.display_name(), "", crate::marketplace::Content::Node(node.clone())) {
-                        Ok(name) => editor.toast(format!("Saved template {name}")),
+                        Ok(name) => editor.toast(t!("build-property-saved-template", name = name)),
                         Err(error) => editor.toast(error),
                     }
                 }
             }
             if themed && !bare
-                && head_button(ui, '\u{e59f}', "", "Save this widget as a theme widget that you can reuse across projects.").clicked() {
+                && head_button(ui, '\u{e59f}', "", &t!("build-property-save-this-widget-as-a-theme-widget-that-you-can-reuse-across")).clicked() {
                 editor.save_selected_as_theme_widget();
             }
         } else {
@@ -286,10 +305,10 @@ fn title_block(editor: &mut Editor, ui: &mut Ui) {
             match editor.editing {
                 Editing::Page(id) => {
                     let pages = editor.project.pages.len();
-                    if head_button(ui, LUCIDE_COPY, "Duplicate page", "").clicked() {
+                    if head_button(ui, LUCIDE_COPY, &t!("build-property-duplicate-page"), "").clicked() {
                         editor.duplicate_page(id);
                     }
-                    if ui.add_enabled_ui(pages > 1, |ui| head_button(ui, LUCIDE_TRASH, "Delete page", "")).inner.clicked() {
+                    if ui.add_enabled_ui(pages > 1, |ui| head_button(ui, LUCIDE_TRASH, &t!("build-property-delete-page"), "")).inner.clicked() {
                         editor.delete_page(id);
                     }
                 }
@@ -297,15 +316,15 @@ fn title_block(editor: &mut Editor, ui: &mut Ui) {
             }
         }
     });
-    if let Some(error) = name_error { ui.colored_label(RED, error); }
+    if let Some(error) = name_error { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorRed), error); }
     if editor.selected.is_none() && !app_bar {
         if let Some(pg) = editor.page_mut() {
             ui.add_space(4.0);
-            ui.add(egui::TextEdit::singleline(&mut pg.description).hint_text("Describe your page here...").desired_width(f32::INFINITY).min_size(vec2(0.0, 32.0)).vertical_align(egui::Align::Center));
+            ui.add(egui::TextEdit::singleline(&mut pg.description).hint_text(t!("build-property-describe-your-page-here")).desired_width(f32::INFINITY).min_size(vec2(0.0, 32.0)).vertical_align(egui::Align::Center));
         } else if let Editing::Component(id) = editor.editing {
             if let Some(c) = editor.project.scope().components.iter_mut().find(|c| c.id == id) {
                 ui.add_space(4.0);
-                ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut c.root.inspector.description).hint_text("Describe your component here...").vertical_align(egui::Align::Center));
+                ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut c.root.inspector.description).hint_text(t!("build-property-describe-your-component-here")).vertical_align(egui::Align::Center));
             }
         }
     }
@@ -314,7 +333,7 @@ fn title_block(editor: &mut Editor, ui: &mut Ui) {
 fn element_head(editor: &mut Editor, ui: &mut Ui, element: &str) {
     let glyph = crate::render::widget_icons::page_element(element).unwrap_or(crate::render::widget_icons::PAGE);
     let id_text = editor.page().map(|p| format!("{}_{}", crate::editor::left::page_elements::label(element), crate::export::project_yaml::key(p.id)));
-    head_title(ui, glyph, crate::editor::left::page_elements::label(element), id_text.as_deref());
+    head_title(ui, glyph, &ff(crate::editor::left::page_elements::label(element)), id_text.as_deref());
     ui.add_space(7.0 - ui.spacing().item_spacing.y);
     fullapp_ui::control::horizontal(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -334,19 +353,20 @@ fn tabs(editor: &mut Editor, ui: &mut Ui) {
     }
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 32.0), Sense::hover());
-    ui.painter().rect(r, CornerRadius::same(8), TAB_BAR_FILL, Stroke::new(1.0, TAB_BAR_EDGE), StrokeKind::Inside);
+    ui.painter().rect(r, CornerRadius::same(8), fullapp_theme::color(ui, Role::BuildPropertyTabBar), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyTabBarEdge)), StrokeKind::Inside);
     let tw = w / items.len() as f32;
     for (i, (tab, g, tip)) in items.iter().enumerate() {
         let tr = egui::Rect::from_min_size(r.min + vec2(tw * i as f32, 0.0), vec2(tw, r.height())).shrink(3.0);
         let resp = ui.interact(tr, ui.id().with(("rtab", i)), Sense::click());
         let on = editor.right == *tab;
         if on {
-            ui.painter().rect_filled(tr, CornerRadius::same(6), crate::editor::left::CARD_FILL);
+            ui.painter().rect_filled(tr, CornerRadius::same(6), fullapp_theme::color(ui, Role::FormSurface));
         }
         let family = match tab { RightTab::Animations => "lucide-light", _ => "flutterflow-icons" };
-        ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 16.0 } else { 18.0 }, egui::FontFamily::Name(family.into())), if on { TEXT } else { MUTED });
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, *tip));
-        if resp.on_hover_text(*tip).clicked() {
+        ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 16.0 } else { 18.0 }, egui::FontFamily::Name(family.into())), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+        let tip = ff(tip);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &tip));
+        if resp.on_hover_text(tip).clicked() {
             editor.right = *tab;
         }
     }
@@ -355,7 +375,7 @@ fn tabs(editor: &mut Editor, ui: &mut Ui) {
 pub(crate) fn title_info(ui: &mut Ui, row: egui::Rect, hovered: bool, title_width: f32, info: &str) {
     if !hovered { return; }
     let r = egui::Rect::from_center_size(egui::pos2(row.left() + title_width + 12.0, row.center().y), vec2(16.0, 16.0));
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     ui.interact(r, ui.make_persistent_id(("title-info", row.min.x as i32, row.min.y as i32)), Sense::hover()).on_hover_text(info);
 }
 
@@ -382,31 +402,36 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
     let plain = serde_json::from_value::<Kind>(serde_json::Value::String(kind)).ok().and_then(crate::widget::spec).is_some_and(|s| s.plain_icon_titles);
     let grey = (title.ends_with("Icon Properties") && !plain) || title == "Start Button Icon";
+    let shown = shown_title(title);
     let galley = if grey {
-        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, fullapp_ui::control::semibold(SECTION_TITLE), MUTED)
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, &shown, fullapp_ui::control::semibold(SECTION_TITLE), fullapp_theme::color(ui, Role::TextMuted))
     } else {
-        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT)
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, &shown, FontId::new(SECTION_TITLE, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text))
     };
     if matches!(title, "Expandable Properties" | "Divider Properties" | "VerticalDivider Properties" | "Spacer Properties" | "Blur Properties" | "Transform Properties" | "Conditional Builder Properties") { return (response, rect, galley.width()); }
     let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
-    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
+    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, &shown));
     (response, rect, galley.width())
 }
 
 pub(crate) fn toggle_row(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
     let (row, label_response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let text = ui.painter().text(row.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(ROW_LABEL), MUTED);
-    let tip = match label { "Conditional" => "Set when this widget is visible from a variable.\n\nYou will also be able to toggle this widgets visibility in the UI builder.", _ => "" };
-    panel_tip_wrapped(ui, label_response.id, text, ui.rect_contains_pointer(text), tip, 270.0, true);
+    let text = ui.painter().text(row.left_center(), Align2::LEFT_CENTER, ff(label), FontId::proportional(ROW_LABEL), fullapp_theme::color(ui, Role::TextMuted));
+    let tip = match label { "Conditional" => t!("build-property-conditional-visibility-tip"), _ => String::new() };
+    panel_tip_wrapped(ui, label_response.id, text, ui.rect_contains_pointer(text), &tip, 270.0, true);
     let mut response = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::right_to_left(egui::Align::Center))).scope(|ui| toggle(ui, on)).inner;
     if label_response.clicked() { *on = !*on; response.mark_changed(); }
     response
 }
 
 pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl FnOnce(&mut Ui)) {
+    property_section(ui, q, title, labels, add)
+}
+
+pub(crate) fn property_section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl FnOnce(&mut Ui)) {
     if let Some(name) = title.strip_prefix('\0') {
-        if !matches_query(q, name) && !matches_query(q, labels) { return; }
+        if !matches_query(q, name) && !matches_query(q, labels) && !matches_query(q, &shown_title(name)) { return; }
         ui.add_space(6.0);
         ui.spacing_mut().item_spacing.y = 6.0;
         if name == "AudioPlayer Properties" { ui.data_mut(|d| d.insert_temp(egui::Id::new("sub_section_first"), true)); }
@@ -432,7 +457,7 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
         ui.separator();
         return;
     }
-    if !matches_query(q, title) && !matches_query(q, labels) {
+    if !matches_query(q, title) && !matches_query(q, labels) && !matches_query(q, &shown_title(title)) {
         return;
     }
     let saved = ui.spacing().item_spacing.y;
@@ -476,12 +501,12 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
 
 pub(crate) fn section_rule(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().hline((rect.left() - 12.0)..=(rect.right() + 12.0), rect.center().y, Stroke::new(1.0, SECTION_RULE));
+    ui.painter().hline((rect.left() - 12.0)..=(rect.right() + 12.0), rect.center().y, Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertySectionRule)));
 }
 
 pub(crate) fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.vertical(|ui| {
-        ui.label(RichText::new(label).color(MUTED).size(12.5));
+        ui.label(RichText::new(ff(label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
         ui.horizontal_wrapped(add);
     });
 }
@@ -491,7 +516,7 @@ pub fn color_field(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, them
     let shown = match c {
         ColorRef::Theme(n) => n.clone(),
         ColorRef::Custom(v) => format!("#{:02X}{:02X}{:02X}", v[0], v[1], v[2]),
-        ColorRef::None => "None".into(),
+        ColorRef::None => ff("None"),
     };
     let swatch = match c {
         ColorRef::Theme(n) => c32(theme.color(n, false)),
@@ -500,13 +525,13 @@ pub fn color_field(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, them
     };
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-        ui.painter().rect(r, CornerRadius::same(4), swatch, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        ui.painter().rect(r, CornerRadius::same(4), swatch, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)), StrokeKind::Inside);
         let selector_width = (ui.available_width() - 112.0).max(60.0);
         ui.allocate_ui_with_layout(vec2(selector_width, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.set_width(selector_width);
         egui::ComboBox::from_id_salt(id).width(selector_width)
             .wrap_mode(egui::TextWrapMode::Truncate).selected_text(shown).show_ui(ui, |ui| {
-            if allow_none && ui.selectable_label(*c == ColorRef::None, "None").clicked() {
+            if allow_none && ui.selectable_label(*c == ColorRef::None, ff("None")).clicked() {
                 *c = ColorRef::None;
             }
             for tc in &theme.colors {
@@ -521,7 +546,7 @@ pub fn color_field(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, them
         });
         });
         let mut col = swatch;
-        if egui::color_picker::color_edit_button_srgba(ui, &mut col, egui::color_picker::Alpha::OnlyBlend).on_hover_text("Custom color").changed() {
+        if egui::color_picker::color_edit_button_srgba(ui, &mut col, egui::color_picker::Alpha::OnlyBlend).on_hover_text(t!("build-property-custom-color")).changed() {
             *c = ColorRef::Custom(col.to_srgba_unmultiplied());
         }
         let current = match c { ColorRef::Custom(value) => *value, _ => swatch.to_srgba_unmultiplied() };
@@ -533,26 +558,26 @@ pub fn color_field(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, them
 
 pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String, theme: &Theme) {
     let summary = |name: &str| theme.styles.iter().find(|s| s.name == name)
-        .map(|s| format!("{}, {:.1}px", if s.bold { "Semi Bold" } else { "Normal" }, s.size)).unwrap_or_default();
+        .map(|s| format!("{}, {:.1}px", if s.bold { ff("Semi Bold") } else { ff("Normal") }, s.size)).unwrap_or_default();
     let swatch = |name: &str| c32(theme.color(if name.starts_with("Label") { "Secondary Text" } else { "Primary Text" }, false));
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     let sw = egui::Rect::from_center_size(rect.left_center() + vec2(16.0, 0.0), vec2(12.0, 12.0));
-    painter.rect(sw, 3, swatch(v), Stroke::new(1.0, Color32::from_gray(90)), StrokeKind::Inside);
-    painter.text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, v.as_str(), FontId::new(13.0, crate::render::bold_family()), TEXT);
-    painter.text(rect.right_center() - vec2(30.0, 0.0), Align2::RIGHT_CENTER, summary(v), FontId::proportional(11.5), MUTED);
-    painter.text(rect.right_center() - vec2(14.0, 0.0), Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    painter.rect(sw, 3, swatch(v), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertySwatchEdge)), StrokeKind::Inside);
+    painter.text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, v.as_str(), FontId::new(13.0, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
+    painter.text(rect.right_center() - vec2(30.0, 0.0), Align2::RIGHT_CENTER, summary(v), FontId::proportional(11.5), fullapp_theme::color(ui, Role::TextMuted));
+    painter.text(rect.right_center() - vec2(14.0, 0.0), Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     let _ = ui.make_persistent_id(id);
     egui::Popup::menu(&response).width(rect.width()).show(|ui| {
         for s in &theme.styles {
             let chosen = *v == s.name;
             let (r, row) = ui.allocate_exact_size(vec2(rect.width() - 12.0, 28.0), Sense::click());
-            if chosen || row.hovered() { ui.painter().rect_filled(r, 6, PANEL2); }
+            if chosen || row.hovered() { ui.painter().rect_filled(r, 6, fullapp_theme::color(ui, Role::SurfaceRaised)); }
             let sw = egui::Rect::from_center_size(r.left_center() + vec2(12.0, 0.0), vec2(12.0, 12.0));
-            ui.painter().rect(sw, 3, swatch(&s.name), Stroke::new(1.0, Color32::from_gray(90)), StrokeKind::Inside);
-            ui.painter().text(r.left_center() + vec2(26.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::new(12.5, crate::render::bold_family()), TEXT);
-            ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, summary(&s.name), FontId::proportional(11.0), MUTED);
+            ui.painter().rect(sw, 3, swatch(&s.name), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertySwatchEdge)), StrokeKind::Inside);
+            ui.painter().text(r.left_center() + vec2(26.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::new(12.5, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
+            ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, summary(&s.name), FontId::proportional(11.0), fullapp_theme::color(ui, Role::TextMuted));
             if row.clicked() { *v = s.name.clone(); ui.close(); }
         }
     });
@@ -567,23 +592,23 @@ fn size_cell_with(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, v
     let top = ui.cursor().min;
     let width = ui.available_width();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(label).color(MUTED).size(12.5));
+        ui.label(RichText::new(ff(label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
         binding(ui);
     });
     let units = !ui.data(|d| d.get_temp::<bool>(egui::Id::new("size_cell_no_units"))).unwrap_or(false);
     let seg = egui::Rect::from_min_size(egui::pos2(top.x + width - 52.0, top.y), vec2(52.0, 21.0));
-    if units { ui.painter().rect_filled(seg, 6, PANEL2); }
+    if units { ui.painter().rect_filled(seg, 6, fullapp_theme::color(ui, Role::SurfaceRaised)); }
     for (i, (text, pct)) in [("PX", false), ("%", true)].into_iter().enumerate().filter(|_| units) {
         let r = egui::Rect::from_min_size(seg.min + vec2(2.0 + i as f32 * 24.0, 2.0), vec2(24.0, 17.0));
         let on = *percent == pct;
-        if on { ui.painter().rect_filled(r, 4, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), if on { TEXT } else { MUTED });
+        if on { ui.painter().rect_filled(r, 4, fullapp_theme::color(ui, Role::BuildPropertyUnitOn)); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
         if ui.interact(r, ui.make_persistent_id((salt, "unit", i)), Sense::click()).clicked() && *percent != pct { *percent = pct; changed = true; }
     }
     let edit_key = ui.make_persistent_id((salt, "size-text"));
     let shown = match value { Some(v) if v.is_infinite() => "inf".to_string(), Some(v) => crate::render::shaders::dart_double(*v as f64), None => String::new() };
     let mut text: String = ui.data(|d| d.get_temp(edit_key)).unwrap_or(shown);
-    egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin { left: 8, right: 4, top: 0, bottom: 0 }).show(ui, |ui| {
+    egui::Frame::new().stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::Line))).corner_radius(8).inner_margin(egui::Margin { left: 8, right: 4, top: 0, bottom: 0 }).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             let response = ui.add_sized([ui.available_width() - if infinity { 26.0 } else { 4.0 }, 30.0], egui::TextEdit::singleline(&mut text).frame(false).vertical_align(egui::Align::Center));
@@ -594,8 +619,9 @@ fn size_cell_with(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, v
             }
             if response.has_focus() { ui.data_mut(|d| d.insert_temp(edit_key, text.clone())); } else { ui.data_mut(|d| d.remove::<String>(edit_key)); }
             let infinite = value.is_some_and(|v| v.is_infinite());
-            if infinity && ui.add(egui::Button::new(RichText::new("∞").size(15.0).color(if infinite { TEXT } else { MUTED })).frame(false))
-                .on_hover_text(if label == "Width" { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" }).clicked() {
+            let wide = label == "Width";
+            if infinity && ui.add(egui::Button::new(RichText::new("∞").size(15.0).color(if infinite { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) })).frame(false))
+                .on_hover_text(if wide { t!("build-property-set-to-infinity-fill-the-available-width") } else { t!("build-property-set-to-infinity-fill-the-available-height") }).clicked() {
                 *value = if infinite { None } else { Some(f32::INFINITY) };
                 changed = true;
             }
@@ -615,7 +641,7 @@ pub(crate) fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, bind
             let custom = k == Kind::CustomWidget;
             let button = |ui: &mut Ui| if custom {
                 ui.add_space(-4.0);
-                ui.label(RichText::new("*").color(RED).size(12.5));
+                ui.label(RichText::new("*").color(fullapp_theme::color(ui, Role::BuildEditorRed)).size(12.5));
             } else if let Some((bkey, expected)) = crate::core::bindings::field(k, label) {
                 crate::core::bindings::variable_button(ui, label, id, bkey, expected, bindings, choices);
             };
@@ -639,25 +665,25 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
     ui.horizontal(|ui| {
         if let Some(label) = label {
             ui.allocate_ui_with_layout(vec2(76.0, 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.label(RichText::new(label).color(MUTED).size(12.5));
+                ui.label(RichText::new(label).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
             });
         }
-        egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
+        egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfaceRaised)).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            for (glyph, tip, value) in [(LUCIDE_SCAN, "Independent Padding", true), (LUCIDE_SQUARE, "Uniform Padding", false)] {
+            for (glyph, tip, value) in [(LUCIDE_SCAN, t!("build-property-independent-padding"), true), (LUCIDE_SQUARE, t!("build-property-uniform-padding"), false)] {
                 let on = each == value;
                 let (r, resp) = ui.allocate_exact_size(vec2(36.0, 24.0), Sense::click());
-                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if on { TEXT } else { MUTED });
+                if on { ui.painter().rect_filled(r, 5, fullapp_theme::color(ui, Role::BuildPropertySegmentOn)); }
+                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
                 if resp.on_hover_text(tip).clicked() { each = value; }
             }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(lucide_text('\u{e148}', 13.0).color(MUTED)).frame(false)).on_hover_text("Reset Padding").clicked() { *p = [0.0; 4]; }
-            let hexagon = ui.add(egui::Button::new(lucide_text('\u{e0f3}', 13.0).color(MUTED)).frame(false)).on_hover_text("Set from spacing design token");
-            if label.is_some() && p.iter().any(|v| *v != 0.0) { ui.add(egui::Button::new(lucide_text('\u{e09e}', 13.0).color(MUTED)).frame(false)).on_hover_text("Copy"); }
+            if ui.add(egui::Button::new(lucide_text('\u{e148}', 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-property-reset-padding")).clicked() { *p = [0.0; 4]; }
+            let hexagon = ui.add(egui::Button::new(lucide_text('\u{e0f3}', 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-property-set-from-spacing-design-token"));
+            if label.is_some() && p.iter().any(|v| *v != 0.0) { ui.add(egui::Button::new(lucide_text('\u{e09e}', 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("copy")); }
             egui::Popup::menu(&hexagon).show(|ui| {
-                ui.label(RichText::new("Spacing").strong());
+                ui.label(RichText::new(ff("Spacing")).strong());
                 for (name, value) in tokens {
                     if ui.button(format!("{name} · {value}")).clicked() { *p = [*value; 4]; ui.close(); }
                 }
@@ -666,12 +692,12 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
     });
     ui.data_mut(|d| d.insert_temp(mode_id, each));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 127.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_ui::control::EDITOR_FIELD_BORDER), StrokeKind::Inside);
+    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     for (a, b) in [(rect.center_top() + vec2(-6.0, 6.0), rect.center_top() + vec2(6.0, 6.0)), (rect.center_bottom() + vec2(-6.0, -6.0), rect.center_bottom() + vec2(6.0, -6.0))] {
-        ui.painter().line_segment([a, b], Stroke::new(2.0, MUTED));
+        ui.painter().line_segment([a, b], Stroke::new(2.0, fullapp_theme::color(ui, Role::TextMuted)));
     }
     for (a, b) in [(rect.left_center() + vec2(6.0, -6.0), rect.left_center() + vec2(6.0, 6.0)), (rect.right_center() + vec2(-6.0, -6.0), rect.right_center() + vec2(-6.0, 6.0))] {
-        ui.painter().line_segment([a, b], Stroke::new(2.0, MUTED));
+        ui.painter().line_segment([a, b], Stroke::new(2.0, fullapp_theme::color(ui, Role::TextMuted)));
     }
     let cell = |ui: &mut Ui, center: egui::Pos2, value: &mut f32, hint: &str, salt: &str| -> bool {
         let r = egui::Rect::from_center_size(center, vec2(56.0, 24.0));
@@ -692,7 +718,7 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
         cell(ui, rect.center_bottom() - vec2(0.0, 30.0), b, "B", "b");
     } else {
         let mut all = p[0];
-        if cell(ui, rect.center(), &mut all, "All", "all") { *p = [all; 4]; }
+        if cell(ui, rect.center(), &mut all, &t!("build-property-all"), "all") { *p = [all; 4]; }
     }
 }
 
@@ -702,7 +728,8 @@ pub(crate) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> 
 
 pub(crate) fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool) -> egui::Response {
     fullapp_ui::control::horizontal(ui, 34.0, |ui| {
-        let text = if bold { RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT) } else { RichText::new(label).color(MUTED).size(12.5) };
+        let label = ff(label);
+        let text = if bold { RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)) } else { RichText::new(label).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5) };
         ui.label(text);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| toggle(ui, value)).inner
     }).inner
@@ -717,17 +744,17 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, the
     let style_bold = theme.styles.iter().find(|s| s.name == *p.style()).is_some_and(|s| s.bold);
     let (bold, mut italic, mut underline) = (p.bold(), p.italic(), p.underline());
     let b = p.button_mut();
-    ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-    let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
+    ui.label(RichText::new(ff("Font Family")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
+    let family = if b.font_family.is_empty() { ff("Primary Family") } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
-        if ui.selectable_label(b.font_family.is_empty(), "Primary Family").clicked() { b.font_family.clear(); ui.close(); }
+        if ui.selectable_label(b.font_family.is_empty(), ff("Primary Family")).clicked() { b.font_family.clear(); ui.close(); }
         for name in crate::editor::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
     });
     let shown = if bold { 600 } else if b.font_weight == 0 { if style_bold { 600 } else { 400 } } else { b.font_weight };
     let no_styling = matches!(k, Kind::AudioPlayer | Kind::Badge | Kind::CheckboxGroup | Kind::CountController | Kind::CreditCardForm | Kind::LanguageSelector | Kind::PlacePicker | Kind::RadioButton);
     let mut weight = shown;
     let weight_menu = |ui: &mut Ui, weight: &mut u16| {
-        ui.label(RichText::new("Font Weight").color(MUTED).size(12.5));
+        ui.label(RichText::new(ff("Font Weight")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
         dropdown(ui, &font_weight_label(*weight), |ui| {
             for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(weight, w, font_weight_label(w)).clicked() { ui.close(); } }
         });
@@ -737,15 +764,16 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, the
     } else {
         ui.columns(2, |cols| {
             weight_menu(&mut cols[0], &mut weight);
-            cols[1].label(RichText::new("Styling").color(MUTED).size(12.5));
-            egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[1], |ui| {
+            let muted = fullapp_theme::color(&cols[1], Role::TextMuted);
+            cols[1].label(RichText::new(ff("Styling")).color(muted).size(12.5));
+            egui::Frame::new().fill(fullapp_theme::color(&cols[1], Role::SurfaceRaised)).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[1], |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 ui.horizontal(|ui| {
-                    for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut italic), ('\u{e19a}', "Underline", &mut underline), ('\u{e177}', "Strikethrough", &mut b.strikethrough)] {
+                    for (glyph, tip, value) in [('\u{e0fb}', ff("Italic"), &mut italic), ('\u{e19a}', ff("Underline"), &mut underline), ('\u{e177}', ff("Strikethrough"), &mut b.strikethrough)] {
                         let on = *value;
                         let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
-                        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
+                        if on { ui.painter().rect_filled(r, 5, fullapp_theme::color(ui, Role::BuildPropertySegmentOn)); }
+                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
                         if resp.on_hover_text(tip).clicked() { *value = !on; }
                     }
                 });
@@ -785,7 +813,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, the
         crate::core::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("tb-spacing", id), &mut b.letter_spacing); });
     });
     let align_ui = |ui: &mut Ui, align: &mut TextAlignment| {
-        ui.label(RichText::new("Text Align").color(MUTED).size(12.5));
+        ui.label(RichText::new(ff("Text Align")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
         ui.allocate_ui(vec2(132.0, 32.0), |ui| {
             let aligns = [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")];
             let options: Vec<(char, &str)> = aligns.iter().map(|(_, g, t)| (*g, *t)).collect();
@@ -810,41 +838,40 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, the
         align_ui(ui, p.text_align_mut());
     }
     ui.add_space(8.0);
-    ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
+    ui.label(RichText::new(ff("Shadows")).font(FontId::new(13.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
     let b = p.button_mut();
     let mut remove = None;
     for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
         ui.horizontal(|ui| {
             for (j, label) in ["x", "y", "blur"].iter().enumerate() {
-                ui.label(RichText::new(*label).color(MUTED).size(11.0));
+                ui.label(RichText::new(*label).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.0));
                 ui.add(egui::DragValue::new(&mut shadow[j]).range(if j == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
             }
             if ui.small_button("×").clicked() { remove = Some(i); }
         });
     }
     if let Some(i) = remove { b.text_shadows.remove(i); }
-    if fullapp_ui::control::add_animated(ui, "Add Shadow", true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
+    if fullapp_ui::control::add_animated(ui, &t!("build-property-add-shadow"), true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
     ui.add_space(8.0);
-    ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    let shown = p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified");
-    dropdown(ui, shown, |ui| {
-        if ui.selectable_label(p.text_overflow().is_none(), "Unspecified").clicked() { *p.text_overflow_mut() = None; ui.close(); }
-        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow() == Some(mode), mode.label()).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); } }
+    ui.label(RichText::new(ff("Text Overflow Replacement")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
+    let shown = ff(p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified"));
+    dropdown(ui, &shown, |ui| {
+        if ui.selectable_label(p.text_overflow().is_none(), ff("Unspecified")).clicked() { *p.text_overflow_mut() = None; ui.close(); }
+        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow() == Some(mode), ff(mode.label())).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); } }
     });
 }
 
 #[allow(clippy::too_many_arguments)]
 fn marker_variable_menu(ui: &mut Ui, k: Kind, key: &str, p: &mut WidgetProps, choices: &[crate::core::bindings::Choice]) {
-    use crate::editor::property::widget_specs as ws;
-    let want = if ws::text(p, k, "marker_type") == "Data Type" { VarType::DataType } else { VarType::LatLng };
-    if ws::text(p, k, "marker_type") == "Document" { return; }
-    let list = ws::text(p, k, "markers") == "Multiple";
+    let want = if spec_text(p, k, "marker_type") == "Data Type" { VarType::DataType } else { VarType::LatLng };
+    if spec_text(p, k, "marker_type") == "Document" { return; }
+    let list = spec_text(p, k, "markers") == "Multiple";
     let names: Vec<String> = choices.iter()
         .filter(|c| c.binding.source == crate::core::bindings::Source::AppState && c.ty == want && c.is_list == list)
         .map(|c| c.binding.name.clone()).collect();
-    ui.menu_button(RichText::new("Set from Variable").color(MUTED).size(12.0), |ui| {
+    ui.menu_button(RichText::new(t!("build-property-set-from-variable")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0), |ui| {
         if names.is_empty() {
-            ui.label(RichText::new("No matching app state variables").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-property-no-matching-app-state-variables")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
         }
         for name in names {
             if ui.button(&name).clicked() { p.spec.insert(key.into(), name); ui.close(); }
@@ -908,7 +935,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
     let label = |ui: &mut Ui, bindings: &mut crate::core::bindings::Bindings| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            let shown = ui.label(RichText::new(row.label).color(MUTED).size(12.5));
+            let shown = ui.label(RichText::new(ff(row.label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
             if let Some(tip) = tip { shown.on_hover_text(tip); }
             if bindable { crate::core::bindings::variable_button(ui, row.label, id, key, expected, bindings, choices); }
         });
@@ -917,10 +944,10 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
     match row.f {
         F::Head => {
             ui.add_space(6.0);
-            ui.label(RichText::new(row.label).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+            ui.label(RichText::new(ff(row.label)).font(FontId::new(13.5, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
         }
-        F::Note => { ui.label(RichText::new(row.label).color(MUTED).size(11.5)); }
-        F::Switch(_) if k == Kind::Barcode && key == "show_text" && ws::text(p, k, "dims") == "2D Barcode" => {
+        F::Note => { ui.label(RichText::new(ff(row.label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.5)); }
+        F::Switch(_) if k == Kind::Barcode && key == "show_text" && spec_text(p, k, "dims") == "2D Barcode" => {
             let mut v = ws::on(p, k, key);
             ui.add_enabled_ui(false, |ui| switch_line(ui, row.label, false, &mut v));
         }
@@ -978,8 +1005,8 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
             label(ui, bindings);
             let mut s = ws::text(p, k, key);
             let marker = k == Kind::GoogleMap && key.starts_with("marker_");
-            let hint = if matches!(key, "initial" | "booked") || marker || (k == Kind::Draggable && key == "value") { "Unset" } else { "" };
-            let hint = if marker { RichText::new(hint).color(Color32::from_rgb(0xFF, 0x59, 0x63)) } else { RichText::new(hint) };
+            let hint = if matches!(key, "initial" | "booked") || marker || (k == Kind::Draggable && key == "value") { ff("Unset") } else { String::new() };
+            let hint = if marker { RichText::new(hint).color(fullapp_theme::color(ui, Role::BuildPropertyMarkerUnset)) } else { RichText::new(hint) };
             if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut s).hint_text(hint).vertical_align(egui::Align::Center).id_salt(salt)).changed() {
                 p.spec.insert(key.into(), s);
             }
@@ -988,7 +1015,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
         F::Long(_) => {
             label(ui, bindings);
             let mut s = ws::text(p, k, key);
-            let hint = if k == Kind::GoogleMap && key.starts_with("marker_") { RichText::new("Unset").color(Color32::from_rgb(0xFF, 0x59, 0x63)) } else { RichText::new("") };
+            let hint = if k == Kind::GoogleMap && key.starts_with("marker_") { RichText::new(ff("Unset")).color(fullapp_theme::color(ui, Role::BuildPropertyMarkerUnset)) } else { RichText::new("") };
             if ui.add(egui::TextEdit::multiline(&mut s).hint_text(hint).desired_rows(4).desired_width(f32::INFINITY).code_editor().id_salt(salt)).changed() {
                 p.spec.insert(key.into(), s);
             }
@@ -1012,52 +1039,52 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
         F::Check(_) => {
             label(ui, bindings);
             let mut v = ws::on(p, k, key);
-            if square_check(ui, &mut v, row.label, TEXT).changed() { p.spec.insert(key.into(), v.to_string()); }
+            if square_check(ui, &mut v, &ff(row.label), Role::Text).changed() { p.spec.insert(key.into(), v.to_string()); }
         }
         F::RiveArtboard(_) => {
             label(ui, bindings);
             let current = ws::text(p, k, key);
-            let state = crate::render::rive::file::contents(ui.ctx(), &ws::text(p, k, "path"));
+            let state = crate::render::rive::file::contents(ui.ctx(), &spec_text(p, k, "path"));
             dropdown(ui, &current, |ui| match &state {
                 crate::render::rive::file::State::Ready(boards) => for board in boards.iter() {
                     if ui.selectable_label(current == board.name, &board.name).clicked() { p.spec.insert(key.into(), board.name.clone()); ui.close(); }
                 },
-                crate::render::rive::file::State::Loading => { ui.label(RichText::new("Loading artboards…").color(MUTED).size(12.0)); }
-                crate::render::rive::file::State::Error(e) => { ui.label(RichText::new(e).color(RED).size(12.0)); }
+                crate::render::rive::file::State::Loading => { ui.label(RichText::new(t!("build-property-loading-artboards")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0)); }
+                crate::render::rive::file::State::Error(e) => { ui.label(RichText::new(e).color(fullapp_theme::color(ui, Role::BuildEditorRed)).size(12.0)); }
             });
         }
         F::RiveAnimations(_) => {
             if !sub_section(ui, "", row.label) { return; }
-            let state = crate::render::rive::file::contents(ui.ctx(), &ws::text(p, k, "path"));
+            let state = crate::render::rive::file::contents(ui.ctx(), &spec_text(p, k, "path"));
             let mut chosen: Vec<String> = ws::text(p, k, key).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
             let mut changed = false;
             match &state {
                 crate::render::rive::file::State::Ready(boards) => {
-                    let board = ws::text(p, k, "artboard");
+                    let board = spec_text(p, k, "artboard");
                     let names = boards.iter().find(|b| b.name == board).or(boards.first()).map(|b| b.animations.clone()).unwrap_or_default();
-                    if names.is_empty() { ui.label(RichText::new("No animations in this artboard.").color(MUTED).size(12.0)); }
+                    if names.is_empty() { ui.label(RichText::new(t!("build-property-no-animations-in-this-artboard")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0)); }
                     for name in names {
                         let mut on = chosen.contains(&name);
                         ui.add_space(2.0);
-                        if square_check(ui, &mut on, &name, MUTED).changed() {
+                        if square_check(ui, &mut on, &name, Role::TextMuted).changed() {
                             if on { chosen.push(name); } else { chosen.retain(|c| *c != name); }
                             changed = true;
                         }
                     }
                 }
-                crate::render::rive::file::State::Loading => { ui.label(RichText::new("Loading animations…").color(MUTED).size(12.0)); }
-                crate::render::rive::file::State::Error(e) => { ui.label(RichText::new(e).color(RED).size(12.0)); }
+                crate::render::rive::file::State::Loading => { ui.label(RichText::new(t!("build-property-loading-animations")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0)); }
+                crate::render::rive::file::State::Error(e) => { ui.label(RichText::new(e).color(fullapp_theme::color(ui, Role::BuildEditorRed)).size(12.0)); }
             }
             if changed { p.spec.insert(key.into(), chosen.join(", ")); }
             ui.add_space(6.0);
             let playing = ws::on(p, k, "preview");
-            if accent_wide(ui, None, "Preview Animations").on_hover_text(if playing { "Stop the preview" } else { "Play the chosen animations on the canvas" }).clicked() {
+            if accent_wide(ui, None, &t!("build-property-preview-animations")).on_hover_text(if playing { t!("build-property-stop-the-preview") } else { t!("build-property-play-the-chosen-animations-on-the-canvas") }).clicked() {
                 p.spec.insert("preview".into(), (!playing).to_string());
             }
         }
         F::Shadows => {
             ui.add_space(4.0);
-            ui.label(RichText::new(row.label).font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
+            ui.label(RichText::new(ff(row.label)).font(FontId::new(13.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
             let mut shadows: Vec<[f32; 3]> = ws::text(p, k, key).split(';').filter_map(|s| {
                 let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
                 (v.len() == 3).then(|| [v[0], v[1], v[2]])
@@ -1067,14 +1094,14 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
             for (i, s) in shadows.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
                     for (j, name) in ["x", "y", "blur"].into_iter().enumerate() {
-                        ui.label(RichText::new(name).color(MUTED).size(11.0));
+                        ui.label(RichText::new(name).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.0));
                         ui.add(egui::DragValue::new(&mut s[j]).range(if j == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
                     }
                     if ui.small_button("×").clicked() { remove = Some(i); }
                 });
             }
             if let Some(i) = remove { shadows.remove(i); }
-            if fullapp_ui::control::outlined_button(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { shadows.push([2.0, 2.0, 4.0]); }
+            if fullapp_ui::control::outlined_button(ui, Some('\u{e13d}'), &t!("build-property-add-shadow"), 30.0).clicked() { shadows.push([2.0, 2.0, 4.0]); }
             if shadows != before {
                 p.spec.insert(key.into(), shadows.iter().map(|s| format!("{},{},{}", s[0], s[1], s[2])).collect::<Vec<_>>().join(";"));
             }
@@ -1082,9 +1109,9 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
         F::Choice(options, _) => {
             label(ui, bindings);
             let current = ws::text(p, k, key);
-            dropdown(ui, &current, |ui| {
+            dropdown(ui, &ff(&current), |ui| {
                 for o in options {
-                    if ui.selectable_label(current == *o, *o).clicked() { p.spec.insert(key.into(), o.to_string()); ui.close(); }
+                    if ui.selectable_label(current == *o, ff(o)).clicked() { p.spec.insert(key.into(), o.to_string()); ui.close(); }
                 }
             });
         }
@@ -1120,7 +1147,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
         F::Pad(..) => {
             let mut v = ws::pad(p, k, key);
             let before = v;
-            let two_lines = row.label.replacen(" Padding", "\nPadding", 1);
+            let two_lines = ff(row.label).replacen(" Padding", "\nPadding", 1);
             padding_editor_labeled(ui, Some(&two_lines), &mut v, tokens);
             if v != before { p.spec.insert(key.into(), format!("{},{},{},{}", v[0], v[1], v[2], v[3])); }
         }
@@ -1129,11 +1156,11 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
         F::MainText if k == Kind::PlacePicker => {
             let top = ui.cursor().min;
             let width = ui.available_width();
-            ui.label(RichText::new(row.label).color(MUTED).size(12.5));
+            ui.label(RichText::new(ff(row.label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
             ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).vertical_align(egui::Align::Center).id_salt(salt));
             let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 21.0));
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
-            ui.interact(r, ui.make_persistent_id(("translate", id, "text")), Sense::hover()).on_hover_text("Translate");
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), fullapp_theme::color(ui, Role::TextMuted));
+            ui.interact(r, ui.make_persistent_id(("translate", id, "text")), Sense::hover()).on_hover_text(t!("build-property-translate"));
         }
         F::MainText => {
             crate::core::bindings::row(ui, row.label, k, id, bindings, choices, |ui| {
@@ -1144,18 +1171,19 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
 }
 
 pub(crate) fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &str)], selected: usize) -> Option<usize> {
-    let options: Vec<_> = options.iter().map(|(glyph, tip)| (*glyph, fullapp_ui::lucide(14.0), *tip)).collect();
+    let tips: Vec<String> = options.iter().map(|(_, tip)| ff(tip)).collect();
+    let options: Vec<_> = options.iter().zip(&tips).map(|((glyph, _), tip)| (*glyph, fullapp_ui::lucide(14.0), tip.as_str())).collect();
     fullapp_ui::segmented_icons(ui, id, &options, selected)
 }
 
 pub(crate) fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut crate::widget::field::FieldsMut<'_>, key: &str, label: &str, default: &str, options: &[(&str, &str)]) {
-    ui.label(RichText::new(label).color(MUTED).size(12.5));
+    ui.label(RichText::new(ff(label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
     let current = fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| default.into());
-    let shown = options.iter().find(|(v, _)| *v == current).map(|(_, l)| *l).unwrap_or(current.as_str()).to_string();
+    let shown = ff(options.iter().find(|(v, _)| *v == current).map(|(_, l)| *l).unwrap_or(current.as_str()));
     let _ = ui.make_persistent_id(id);
     dropdown(ui, &shown, |ui| {
         for (value, text) in options {
-            if ui.selectable_label(current == *value, *text).clicked() {
+            if ui.selectable_label(current == *value, ff(text)).clicked() {
                 fields.insert(key, crate::core::bindings::Input::literal(VarType::String, *value));
                 ui.close();
             }
@@ -1204,7 +1232,7 @@ pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
     if let Some(i) = del {
         opts.remove(i);
     }
-    if ui.small_button("+ Add option").clicked() {
+    if ui.small_button(t!("build-property-add-option")).clicked() {
         opts.push(format!("Option {}", opts.len() + 1));
     }
 }
@@ -1225,8 +1253,8 @@ fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -
             ui.set_width(ui.available_width() - grid - 12.0);
             for (axis, value) in [("X", &mut *x), ("Y", &mut *y)] {
                 fullapp_ui::control::horizontal(ui, 16.0, |ui| {
-                    ui.label(RichText::new(axis).color(MUTED).size(12.5));
-                    ui.label(lucide_text('\u{e986}', 12.0).family(egui::FontFamily::Name("flutterflow-icons".into())).color(Color32::from_rgb(0xF0, 0x9A, 0x6A)));
+                    ui.label(RichText::new(axis).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
+                    ui.label(lucide_text('\u{e986}', 12.0).family(egui::FontFamily::Name("flutterflow-icons".into())).color(fullapp_theme::color(ui, Role::BuildPropertyVariableIcon)));
                 });
                 let mut text = if a_center { String::new() } else { format!("{:.1}", *value) };
                 if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center)).changed() {
@@ -1239,17 +1267,17 @@ fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -
             let (reset, response) = ui.allocate_exact_size(vec2(ui.available_width(), 16.0), Sense::click());
             let hovered = response.hovered();
             ui.painter().text(reset.right_center() - vec2(10.0, 0.0), Align2::CENTER_CENTER, '\u{e148}'.to_string(),
-                FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if hovered { TEXT } else { MUTED });
-            if response.on_hover_text("Reset Alignment").clicked() { (*x, *y) = (0.0, 0.0); changed = true; }
+                FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if hovered { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+            if response.on_hover_text(t!("build-property-reset-alignment")).clicked() { (*x, *y) = (0.0, 0.0); changed = true; }
             let (r, _) = ui.allocate_exact_size(vec2(grid, grid), Sense::hover());
-            ui.painter().rect_filled(r, 8, PANEL2);
+            ui.painter().rect_filled(r, 8, fullapp_theme::color(ui, Role::SurfaceRaised));
             for dy in -1i8..=1 {
                 for dx in -1i8..=1 {
                     let c = r.center() + vec2(dx as f32 * 29.0, dy as f32 * 29.0);
                     let hit = egui::Rect::from_center_size(c, vec2(26.0, 26.0));
                     let resp = ui.interact(hit, ui.id().with((key, dx, dy)), Sense::click());
                     let on = *x == dx as f32 && *y == dy as f32 && !(dx == 0 && dy == 0);
-                    if on { ui.painter().circle_filled(c, 4.5, ACCENT_HI); } else { ui.painter().circle_filled(c, 2.0, if resp.hovered() { TEXT } else { MUTED }); }
+                    if on { ui.painter().circle_filled(c, 4.5, fullapp_theme::color(ui, Role::AccentHover)); } else { ui.painter().circle_filled(c, 2.0, if resp.hovered() { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) }); }
                     if resp.clicked() { (*x, *y) = (dx as f32, dy as f32); changed = true; }
                 }
             }
@@ -1287,22 +1315,22 @@ pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius:
     ui.horizontal(|ui| {
         let label_w = (ui.available_width() / 2.0 - ui.spacing().item_spacing.x + 1.0).max(90.0);
         ui.allocate_ui_with_layout(vec2(label_w, 28.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.label(RichText::new("Border Radius").color(MUTED).size(12.5));
+            ui.label(RichText::new(ff("Border Radius")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
         });
-        egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
+        egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfaceRaised)).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            for (glyph, tip, value) in [('\u{e10c}', "Each corner", false), ('\u{e10b}', "All corners", true)] {
+            for (glyph, tip, value) in [('\u{e10c}', t!("build-property-each-corner"), false), ('\u{e10b}', t!("build-property-all-corners"), true)] {
                 let on = locked == value;
                 let (r, resp) = ui.allocate_exact_size(vec2(36.0, 24.0), Sense::click());
-                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if on { TEXT } else { MUTED });
+                if on { ui.painter().rect_filled(r, 5, fullapp_theme::color(ui, Role::BuildPropertySegmentOn)); }
+                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
                 if resp.on_hover_text(tip).clicked() { locked = value; }
             }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(lucide_text('\u{e148}', 13.0).color(MUTED)).frame(false)).on_hover_text("Reset Border Radius").clicked() { *radius = None; }
-            ui.add(egui::Button::new(lucide_text('\u{e0f3}', 13.0).color(MUTED)).frame(false)).on_hover_text("Set from radius design token");
-            ui.add(egui::Button::new(lucide_text('\u{e09e}', 13.0).color(MUTED)).frame(false)).on_hover_text("Copy");
+            if ui.add(egui::Button::new(lucide_text('\u{e148}', 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-property-reset-border-radius")).clicked() { *radius = None; }
+            ui.add(egui::Button::new(lucide_text('\u{e0f3}', 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-property-set-from-radius-design-token"));
+            ui.add(egui::Button::new(lucide_text('\u{e09e}', 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("copy"));
         });
     });
     ui.data_mut(|d| d.insert_temp(mode_id, locked));
@@ -1310,7 +1338,7 @@ pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius:
         ui.horizontal(|ui| {
             let mut all = radius.map(|r| r[0]).unwrap_or(0.0);
             ui.spacing_mut().slider_width = (ui.available_width() - 110.0).max(60.0);
-            ui.visuals_mut().selection.bg_fill = ACCENT;
+            ui.visuals_mut().selection.bg_fill = fullapp_theme::color(ui, Role::Accent);
             if crate::editor::property::opacity::value_slider(ui, &mut all, 24.0, "Border Radius").changed() { *radius = Some([all; 4]); }
             let mut v = radius.map(|r| r[0]).unwrap_or(0.0);
             let top = ui.cursor().min;
@@ -1334,11 +1362,11 @@ pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius:
                         Some((id, bindings, choices)) if bindings.contains_key(RADIUS_KEYS[slot]) => {
                             let name = bindings.get(RADIUS_KEYS[slot]).map(|b| b.name.clone()).unwrap_or_default();
                             let (rect, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
-                            ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, BORDER), StrokeKind::Inside);
-                            ui.painter().with_clip_rect(rect.shrink(4.0)).text(rect.left_center() + vec2(8.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(12.0), ACCENT_HI);
+                            ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)), StrokeKind::Inside);
+                            ui.painter().with_clip_rect(rect.shrink(4.0)).text(rect.left_center() + vec2(8.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(12.0), fullapp_theme::color(ui, Role::AccentHover));
                             let x = egui::Rect::from_min_size(egui::pos2(rect.right() - 46.0, rect.top() + 4.0), vec2(20.0, 22.0));
-                            ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide(12.0), MUTED);
-                            if ui.interact(x, ui.make_persistent_id((salt, "unbind", slot)), Sense::click()).on_hover_text("Remove Variable").clicked() { bindings.remove(RADIUS_KEYS[slot]); }
+                            ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide(12.0), fullapp_theme::color(ui, Role::TextMuted));
+                            if ui.interact(x, ui.make_persistent_id((salt, "unbind", slot)), Sense::click()).on_hover_text(t!("build-property-remove-variable")).clicked() { bindings.remove(RADIUS_KEYS[slot]); }
                             let at = egui::Rect::from_min_size(egui::pos2(rect.right() - 26.0, rect.top() + 4.0), vec2(22.0, 22.0));
                             crate::core::bindings::variable_button_at(ui, at, "Border Radius", *id, RADIUS_KEYS[slot], VarType::Double, bindings, choices);
                         }
@@ -1359,7 +1387,7 @@ pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius:
             }
             let (rect, _) = cols[1].allocate_exact_size(vec2(cols[1].available_width(), 64.0), Sense::hover());
             let b = egui::Rect::from_center_size(rect.center(), vec2(44.0, 44.0));
-            let stroke = Stroke::new(1.5, MUTED);
+            let stroke = Stroke::new(1.5, fullapp_theme::color(&cols[1], Role::TextMuted));
             for (corner, dx, dy) in [(b.left_top(), 1.0, 1.0), (b.right_top(), -1.0, 1.0), (b.left_bottom(), 1.0, -1.0), (b.right_bottom(), -1.0, -1.0)] {
                 cols[1].painter().line_segment([corner, corner + vec2(12.0 * dx, 0.0)], stroke);
                 cols[1].painter().line_segment([corner, corner + vec2(0.0, 12.0 * dy)], stroke);
@@ -1454,7 +1482,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         crate::widget::ui::page_view::active_page(ui, n);
     }
     let p = &mut n.props;
-    section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
+    property_section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let cond_id = ui.make_persistent_id(("conditional-visibility", id));
         let _ = cond_id;
@@ -1470,75 +1498,76 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
                 if chip.removed { bindings.remove("visible"); }
             } else {
                 let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
-                ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, Color32::from_rgb(0x22, 0x26, 0x2B)), StrokeKind::Inside);
-                ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "Unset", FontId::proportional(13.0), UNSET_RED);
-                response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Set from Variable: Conditional"));
+                ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyVariableEdge)), StrokeKind::Inside);
+                ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, ff("Unset"), FontId::proportional(13.0), fullapp_theme::color(ui, Role::BuildPanelUnset));
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-property-set-from-variable-conditional")));
                 crate::editor::property::page_panel::variable_popup(ui, &response, rect.left_center(), ui.make_persistent_id(("visible_variable", id)), VarType::Boolean, "visible", &mut bindings, &binding_choices);
             }
             ui.add_space(9.0);
             let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
             ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
-                square_check(ui, &mut p.show_in_builder, "Show in UI Builder", MUTED);
+                square_check(ui, &mut p.show_in_builder, &ff("Show in UI Builder"), Role::TextMuted);
             });
             ui.add_space(-1.0);
         }
-        if !p.visible { property_row!(ui, "Visible", |ui| { ui.checkbox(&mut p.visible, "Visible"); }); }
+        if !p.visible { property_row!(ui, "Visible", |ui| { ui.checkbox(&mut p.visible, ff("Visible")); }); }
         ui.add_space(9.0);
         crate::export::responsive::visibility_ui(ui, &mut p.responsive_visibility, breakpoints, viewport_width);
         if k != Kind::Spacer { ui.add_space(10.0); crate::editor::property::opacity::ui(ui, &mut p.opacity, &binding_choices); }
         ui.add_space(9.0);
     });
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
-        section(ui, &q, "Platform", "platform type adaptive android", |ui| {
+        property_section(ui, &q, "Platform", "platform type adaptive android", |ui| {
             let f = p.form_mut();
             crate::editor::property::form_kit::body(ui, crate::editor::property::form_kit::FIRST + crate::editor::property::form_kit::UNDER + crate::editor::property::form_kit::FIELD + crate::editor::property::form_kit::END_FIELD, |ui, x, w, top| {
                 let ink = top + crate::editor::property::form_kit::FIRST;
-                crate::editor::property::form_kit::label(ui, x, ink, "Platform Type");
+                crate::editor::property::form_kit::label(ui, x, ink, &ff("Platform Type"));
                 let current = usize::from(f.platform_android);
-                if let Some(i) = crate::editor::property::form_kit::select(ui, crate::editor::property::form_kit::field(x, ink, w), egui::Id::new(("platform-type", id)), ["Adaptive", "Android"][current], &["Adaptive", "Android"], Some(current), 2) { f.platform_android = i == 1; }
+                let platforms = [ff("Adaptive"), ff("Android")];
+                if let Some(i) = crate::editor::property::form_kit::select(ui, crate::editor::property::form_kit::field(x, ink, w), egui::Id::new(("platform-type", id)), &platforms[current], &[platforms[0].as_str(), platforms[1].as_str()], Some(current), 2) { f.platform_android = i == 1; }
             });
         });
     }
     let bare_layout = matches!(k, Kind::Divider | Kind::VerticalDivider | Kind::Spacer);
     if !bare_layout && matches!(parent_kind, Some(Kind::Row) | Some(Kind::Column) | Some(Kind::Flex)) && k != Kind::Spacer && matches_query(&q, "Expansion flex expanded flexible") {
         let vertical = parent_kind != Some(Kind::Row);
-        let axis = if vertical { "vertical" } else { "horizontal" };
+        let axis = if vertical { t!("build-property-axis-vertical") } else { t!("build-property-axis-horizontal") };
         let saved_spacing = ui.spacing().item_spacing.y;
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(11.0);
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-        let title = ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, "Expansion", FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
+        let title = ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, ff("Expansion"), FontId::new(SECTION_TITLE, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
         let bar = egui::Rect::from_min_size(egui::pos2(row.right() - 94.0, row.top()), vec2(94.0, 32.0));
-        ui.painter().rect_filled(bar, 8, Color32::from_rgb(0x23, 0x28, 0x2E));
+        ui.painter().rect_filled(bar, 8, fullapp_theme::color(ui, Role::BuildPropertyModeBar));
         let mode = if p.flex == 0 { 0 } else if p.flexible { 1 } else { 2 };
         let glyphs = if vertical { ['\u{e43c}', '\u{e43e}', '\u{e1c7}'] } else { ['\u{e43b}', '\u{e43d}', '\u{e1c6}'] };
-        let tips = [format!("Default: don't fill the {axis} axis"), format!("Flexible: take up to the available {axis} space"), format!("Expanded: fill the {axis} space")];
+        let tips = [t!("build-property-expansion-default", axis = axis.clone()), t!("build-property-expansion-flexible", axis = axis.clone()), t!("build-property-expansion-expanded", axis = axis.clone())];
         for i in 0..3 {
             let cell = egui::Rect::from_min_size(egui::pos2(bar.left() + 3.0 + 29.0 * i as f32, bar.top() + 3.0), vec2(28.0, 26.0));
             let resp = ui.interact(cell, ui.make_persistent_id(("expansion-mode", id, i)), Sense::click());
-            if mode == i { ui.painter().rect_filled(cell, 6, Color32::from_rgb(0x16, 0x18, 0x1B)); }
-            ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyphs[i].to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if mode == i || resp.hovered() { TEXT } else { MUTED });
+            if mode == i { ui.painter().rect_filled(cell, 6, fullapp_theme::color(ui, Role::FormSurface)); }
+            ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyphs[i].to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if mode == i || resp.hovered() { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
             if resp.on_hover_text(&tips[i]).clicked() {
                 match i { 0 => { p.flex = 0; p.flexible = false; } 1 => { p.flex = p.flex.max(1); p.flexible = true; } _ => { p.flex = p.flex.max(1); p.flexible = false; } }
             }
         }
         let flex_box = egui::Rect::from_min_size(egui::pos2(bar.left() - 64.0, row.top()), vec2(56.0, 32.0));
-        ui.painter().rect_stroke(flex_box, 8, Stroke::new(1.0, if p.flex > 0 { Color32::from_rgb(0x2E, 0x33, 0x3A) } else { Color32::from_rgb(0x1E, 0x22, 0x26) }), StrokeKind::Inside);
+        ui.painter().rect_stroke(flex_box, 8, Stroke::new(1.0, if p.flex > 0 { fullapp_theme::color(ui, Role::BuildPanelEdge) } else { fullapp_theme::color(ui, Role::BuildPropertyFlexEdgeOff) }), StrokeKind::Inside);
         let key = ui.make_persistent_id(("expansion-flex", id));
         let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if p.flex > 1 { p.flex.to_string() } else { String::new() });
         let inner = egui::Rect::from_min_max(egui::pos2(flex_box.left() + 10.0, flex_box.top() + 1.0), egui::pos2(flex_box.right() - 4.0, flex_box.bottom() - 1.0));
-        let response = ui.put(inner, egui::TextEdit::singleline(&mut text).frame(false).interactive(p.flex > 0).font(FontId::proportional(13.0)).text_color(TEXT).margin(egui::Margin::ZERO)
-            .vertical_align(egui::Align::Center).hint_text(RichText::new("Flex").size(13.0).color(MUTED)));
-        let response = if p.flex > 0 { response } else { response.on_hover_text("Disabled.\nOnly applicable when Expansion is set to Flexible or Expanded.") };
+        let response = ui.put(inner, egui::TextEdit::singleline(&mut text).frame(false).interactive(p.flex > 0).font(FontId::proportional(13.0)).text_color(fullapp_theme::color(ui, Role::Text)).margin(egui::Margin::ZERO)
+            .vertical_align(egui::Align::Center).hint_text(RichText::new(ff("Flex")).size(13.0).color(fullapp_theme::color(ui, Role::TextMuted))));
+        let response = if p.flex > 0 { response } else { response.on_hover_text(t!("build-property-flex-disabled")) };
         if response.changed() { if let Ok(v) = text.trim().parse::<u32>() { if (1..=99).contains(&v) { p.flex = v as _; } } }
         if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-        title_info(ui, row, ui.rect_contains_pointer(row), title.width(), "If multiple widgets inside a Row/Column are Expanded, the \"Flex\" dictates the amount of space each widget takes up.\nFor example, if widget A has Flex = 1 and widget B has Flex = 2, then A will be given 1/3 of the available space, and B will be given 2/3 of it.");
+        title_info(ui, row, ui.rect_contains_pointer(row), title.width(), &t!("build-property-flex-info"));
         ui.add_space(10.0);
         section_rule(ui);
         ui.spacing_mut().item_spacing.y = saved_spacing;
     }
     if !bare_layout {
-    section(ui, &q, "Padding", "padding spacing", |ui| {
+    property_section(ui, &q, "Padding", "padding spacing", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         if k == Kind::Button {
             let before = outer_padding(p);
@@ -1551,13 +1580,13 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
             crate::editor::property::common_props::padding(ui, id, &mut p.padding, &spacing_tokens);
         }
     });
-    section(ui, &q, "Alignment", "alignment position padding & alignment", |ui| {
+    property_section(ui, &q, "Alignment", "alignment position padding & alignment", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let mut value = crate::editor::property::common_props::align_self(p);
         crate::editor::property::common_props::alignment(ui, id, &mut value);
         crate::editor::property::common_props::set_align_self(p, value);
     });
-    section(ui, &q, "Value Key", "testing key identifier", |ui| {
+    property_section(ui, &q, "Value Key", "testing key identifier", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         crate::editor::property::common_props::value_key(ui, id, &mut n.inspector.testing_key);
     });
@@ -1589,7 +1618,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     }
     let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer | Kind::Tooltip | Kind::Form | Kind::CreditCardForm) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::editor::property::widget_specs::title(k) { t.to_string() } else if k == Kind::DropDown && p.spec.get("option_labels").is_some_and(|v| v == "true") { "Define Options Values".to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if matches!(k, Kind::ListTile | Kind::SlidableListTile) { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
     let words = if k == Kind::CustomWidget { "width height size enforce parameters callbacks text style color icon value options" } else { "text style color icon value options" };
-    if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, words, |ui| match k {
+    if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { property_section(ui, &q, &title, words, |ui| match k {
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
@@ -1650,7 +1679,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
     if let Some(source) = imported_image { if !editor.project.assets.contains(&source) { editor.project.scope().assets.push(source); } }
     if let Some(error) = image_error { editor.toast(error); }
     if layout_undone {
-        editor.toast(format!("{}\n{}\n\n{} could not be rendered.", crate::studio::UNDONE_TITLE, crate::studio::UNDONE_BODY, k.label()));
+        editor.toast(format!("{}\n{}\n\n{}", crate::studio::UNDONE_TITLE, crate::studio::UNDONE_BODY, t!("build-property-could-not-be-rendered", name = ff(k.label()))));
         editor.selected = None;
     }
     if let Some((id, trigger)) = open_custom_flow {
@@ -1677,7 +1706,8 @@ pub fn select_page_element(ctx: &egui::Context, page: u64, element: Option<&str>
     });
 }
 
-pub(crate) fn square_check(ui: &mut Ui, on: &mut bool, text: &str, color: Color32) -> egui::Response {
+pub(crate) fn square_check(ui: &mut Ui, on: &mut bool, text: &str, role: Role) -> egui::Response {
+    let color = fullapp_theme::color(ui, role);
     let font = FontId::proportional(12.5);
     let text_w = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color).size().x;
     let (rect, mut response) = ui.allocate_exact_size(vec2(26.0 + text_w, 24.0), Sense::click());
@@ -1685,10 +1715,10 @@ pub(crate) fn square_check(ui: &mut Ui, on: &mut bool, text: &str, color: Color3
     let square = egui::Rect::from_center_size(egui::pos2(rect.left() + 8.0, rect.center().y), vec2(16.0, 16.0));
     let painter = ui.painter();
     if *on {
-        painter.rect_filled(square, 3, ACCENT);
-        painter.text(square.center(), Align2::CENTER_CENTER, '\u{e06c}', FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), Color32::WHITE);
+        painter.rect_filled(square, 3, fullapp_theme::color(ui, Role::Accent));
+        painter.text(square.center(), Align2::CENTER_CENTER, '\u{e06c}', FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::AccentText));
     } else {
-        painter.rect_stroke(square.shrink(0.75), 3, Stroke::new(1.5, if response.hovered() { MUTED } else { Color32::from_rgb(0x5d, 0x61, 0x6b) }), egui::StrokeKind::Inside);
+        painter.rect_stroke(square.shrink(0.75), 3, Stroke::new(1.5, if response.hovered() { fullapp_theme::color(ui, Role::TextMuted) } else { fullapp_theme::color(ui, Role::BuildPropertyCheckEdge) }), egui::StrokeKind::Inside);
     }
     painter.text(egui::pos2(rect.left() + 24.0, rect.center().y), Align2::LEFT_CENTER, text, font, color);
     response
@@ -1711,13 +1741,13 @@ pub fn page_element_props(editor: &mut Editor, ui: &mut Ui, element: &str) {
 pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, theme: &Theme, default: ColorRef) {
     let shown = match c {
         ColorRef::Theme(n) => n.clone(),
-        ColorRef::Custom([255, 255, 255, 255]) => "White".into(),
-        ColorRef::Custom([0, 0, 0, 255]) => "Black".into(),
-        ColorRef::Custom([_, _, _, 0]) => "Transparent".into(),
+        ColorRef::Custom([255, 255, 255, 255]) => ff("White"),
+        ColorRef::Custom([0, 0, 0, 255]) => ff("Black"),
+        ColorRef::Custom([_, _, _, 0]) => ff("Transparent"),
         ColorRef::Custom([r, g, b, a]) if *a != 255 => format!("#{a:02X}{r:02X}{g:02X}{b:02X}"),
         ColorRef::Custom(v) if ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_lower"))).unwrap_or(false) => format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2]),
         ColorRef::Custom(v) => format!("#{:02X}{:02X}{:02X}", v[0], v[1], v[2]),
-        ColorRef::None => "Unset".into(),
+        ColorRef::None => ff("Unset"),
     };
     let unset = *c == ColorRef::None;
     let inherited = default != ColorRef::None && *c == default && ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_inherit"))).unwrap_or(false);
@@ -1729,18 +1759,18 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     let popup_id = ui.make_persistent_id(("color_chip", &id));
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_wide"))).unwrap_or(false);
     let (r, resp) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { ui.available_width().min(160.0) }, 30.0), Sense::click());
-    ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, if resp.hovered() { ACCENT } else { fullapp_ui::control::EDITOR_FIELD_BORDER }), StrokeKind::Inside);
+    ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, if resp.hovered() { fullapp_theme::color(ui, Role::Accent) } else { fullapp_theme::color(ui, Role::PanelFieldEdge) }), StrokeKind::Inside);
     if !unset { panel_tip(ui, &resp, &format!("#{:02X}{:02X}{:02X}", swatch.r(), swatch.g(), swatch.b())); }
     let sw = egui::Rect::from_center_size(r.left_center() + vec2(17.0, 0.0), vec2(15.0, 15.0));
-    ui.painter().rect(sw, CornerRadius::same(4), swatch, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+    ui.painter().rect(sw, CornerRadius::same(4), swatch, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)), StrokeKind::Inside);
     let room = r.width() - 33.0 - if unset || inherited { 8.0 } else { 26.0 };
     let mut label = shown.clone();
     let font = fullapp_ui::control::semibold(13.0);
-    while label.chars().count() > 1 && ui.painter().layout_no_wrap(format!("{label}…"), font.clone(), TEXT).size().x > room { label.pop(); }
+    while label.chars().count() > 1 && ui.painter().layout_no_wrap(format!("{label}…"), font.clone(), fullapp_theme::color(ui, Role::Text)).size().x > room { label.pop(); }
     if label != shown { label = format!("{}…", label.trim_end()); }
-    ui.painter().text(r.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, &label, font, if unset { MUTED } else { TEXT });
+    ui.painter().text(r.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, &label, font, if unset { fullapp_theme::color(ui, Role::TextMuted) } else { fullapp_theme::color(ui, Role::Text) });
     let x = egui::Rect::from_center_size(r.right_center() - vec2(15.0, 0.0), vec2(20.0, 20.0));
-    if !unset && !inherited { ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED); }
+    if !unset && !inherited { ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted)); }
     let resp = resp.on_hover_text(&shown);
     let on_x = !unset && !inherited && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| x.contains(p));
     if resp.clicked() && on_x {
@@ -1761,7 +1791,7 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
         }
         ui.separator();
         let mut col = swatch;
-        if egui::color_picker::color_edit_button_srgba(ui, &mut col, egui::color_picker::Alpha::OnlyBlend).on_hover_text("Custom color").changed() {
+        if egui::color_picker::color_edit_button_srgba(ui, &mut col, egui::color_picker::Alpha::OnlyBlend).on_hover_text(t!("build-property-custom-color")).changed() {
             *c = ColorRef::Custom(col.to_srgba_unmultiplied());
         }
     });
@@ -1774,7 +1804,7 @@ fn page_toggle(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
         let width = (ui.available_width() - 34.0 - ui.spacing().item_spacing.x).max(1.0);
         let text = ui.allocate_ui_with_layout(vec2(width, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(width);
-            ui.add(egui::Label::new(RichText::new(label).color(MUTED).size(12.5)).wrap().sense(Sense::click()))
+            ui.add(egui::Label::new(RichText::new(label).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5)).wrap().sense(Sense::click()))
         }).inner;
         if text.clicked() { *on = !*on; }
         let mut response = toggle(ui, on).union(text.clone());
@@ -1897,7 +1927,7 @@ mod scaffold_tests {
 
 fn component_props(editor: &mut Editor, ui: &mut Ui) {
     let types = crate::editor::data::values::type_names(&editor.project);
-    crate::editor::property::inspector::heading(ui, "Component Parameters", "Inputs supplied by each component instance.");
+    crate::editor::property::inspector::heading(ui, &t!("build-property-component-parameters"), &t!("build-property-inputs-supplied-by-each-component-instance"));
     let classes: Vec<(String, String)> = crate::editor::data::custom_classes::classes(&editor.project).into_iter().filter(|c| !c.is_enum).map(|c| (c.import, c.name)).collect();
     if let Some(root) = editor.root_mut() {
         component_parameters_editor(ui, root.id, &mut root.inspector.component_parameters, &types, &classes);
@@ -1906,9 +1936,9 @@ fn component_props(editor: &mut Editor, ui: &mut Ui) {
         crate::widget::child_slot::sync_child_slots(editor.project.scope());
     }
     ui.add_space(8.0);
-    if ui.button("Edit Component State").clicked() { editor.right = RightTab::LocalState; }
+    if ui.button(t!("build-property-edit-component-state")).clicked() { editor.right = RightTab::LocalState; }
     ui.add_space(6.0);
-    if ui.button("← Back to pages").clicked() {
+    if ui.button(t!("build-property-back-to-pages")).clicked() {
         editor.editing = Editing::Page(editor.project.initial_page);
         editor.selected = None;
     }
@@ -1922,68 +1952,68 @@ fn component_parameters_editor(ui: &mut Ui, component: u64, saved: &mut Vec<crat
     let mut remove = None;
     for (i, v) in draft.iter_mut().enumerate() {
         ui.push_id(("component-parameter", i), |ui| {
-            egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+            egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfaceRaised)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::Line))).corner_radius(8).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let title = if v.ty == VarType::ChildWidget { format!("Child Widget {}", i + 1) } else { format!("Parameter {}", i + 1) };
-                    ui.label(RichText::new(title).font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
+                    let title = if v.ty == VarType::ChildWidget { t!("build-property-child-widget-n", number = (i + 1).to_string()) } else { t!("build-property-parameter-n", number = (i + 1).to_string()) };
+                    ui.label(RichText::new(title).font(FontId::new(13.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(lucide_text(LUCIDE_TRASH, 13.0).color(MUTED)).frame(false)).on_hover_text("Delete").clicked() { remove = Some(i); }
+                        if ui.add(egui::Button::new(lucide_text(LUCIDE_TRASH, 13.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("delete")).clicked() { remove = Some(i); }
                     });
                 });
-                ui.label(RichText::new("Parameter Name").color(MUTED).size(12.5));
+                ui.label(RichText::new(ff("Parameter Name")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
                 ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut v.name).vertical_align(egui::Align::Center));
-                ui.label(RichText::new("Description").color(MUTED).size(12.5));
+                ui.label(RichText::new(ff("Description")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
                 ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut v.description).vertical_align(egui::Align::Center));
-                ui.label(RichText::new("Type").color(MUTED).size(12.5));
-                let shown = v.ty.label().to_string();
+                ui.label(RichText::new(ff("Type")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
+                let shown = ff(v.ty.label());
                 dropdown(ui, &shown, |ui| {
                     for ty in VarType::ALL.into_iter().chain([VarType::ChildWidget, VarType::Action]) {
-                        if ui.selectable_label(v.ty == ty, ty.label()).clicked() { v.ty = ty; ui.close(); }
+                        if ui.selectable_label(v.ty == ty, ff(ty.label())).clicked() { v.ty = ty; ui.close(); }
                     }
                 });
                 if matches!(v.ty, VarType::DataType | VarType::Enum) {
                     let is_enum = v.ty == VarType::Enum;
                     let options: Vec<&str> = types.iter().filter(|n| n.starts_with("enum:") == is_enum).map(|n| n.trim_start_matches("enum:")).collect();
-                    ui.label(RichText::new(if is_enum { "Enum" } else { "Data Type Name" }).color(MUTED).size(12.5));
+                    ui.label(RichText::new(if is_enum { ff("Enum") } else { ff("Data Type Name") }).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
                     let current = v.data_type.clone();
-                    dropdown(ui, if current.is_empty() { "Select" } else { &current }, |ui| {
+                    dropdown(ui, &if current.is_empty() { t!("build-property-select") } else { current.clone() }, |ui| {
                         for name in &options { if ui.selectable_label(current == *name, *name).clicked() { v.data_type = name.to_string(); ui.close(); } }
                     });
                 }
                 ui.horizontal(|ui| {
-                    if matches!(v.ty, VarType::ChildWidget | VarType::Action) { v.is_list = false; } else { ui.checkbox(&mut v.is_list, RichText::new("Is List").color(MUTED).size(12.5)); }
-                    ui.checkbox(&mut v.required, RichText::new("Required").color(MUTED).size(12.5));
+                    if matches!(v.ty, VarType::ChildWidget | VarType::Action) { v.is_list = false; } else { ui.checkbox(&mut v.is_list, RichText::new(ff("Is List")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5)); }
+                    ui.checkbox(&mut v.required, RichText::new(ff("Required")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
                 });
                 if v.ty == VarType::Action {
                     let mut remove_arg = None;
                     for (j, a) in v.action_args.iter_mut().enumerate() {
                         ui.push_id(("action-arg", j), |ui| {
-                            egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+                            egui::Frame::new().stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::Line))).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(RichText::new(format!("Action Parameter {}", j + 1)).font(FontId::new(12.5, crate::render::bold_family())).color(TEXT));
+                                    ui.label(RichText::new(t!("build-property-action-parameter-n", number = (j + 1).to_string())).font(FontId::new(12.5, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.add(egui::Button::new(lucide_text(LUCIDE_TRASH, 12.0).color(MUTED)).frame(false)).clicked() { remove_arg = Some(j); }
+                                        if ui.add(egui::Button::new(lucide_text(LUCIDE_TRASH, 12.0).color(fullapp_theme::color(ui, Role::TextMuted))).frame(false)).clicked() { remove_arg = Some(j); }
                                     });
                                 });
-                                ui.label(RichText::new("Parameter Name").color(MUTED).size(12.0));
+                                ui.label(RichText::new(ff("Parameter Name")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
                                 ui.add_sized([ui.available_width(), 28.0], egui::TextEdit::singleline(&mut a.name).vertical_align(egui::Align::Center));
-                                ui.label(RichText::new("Description").color(MUTED).size(12.0));
+                                ui.label(RichText::new(ff("Description")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
                                 ui.add_sized([ui.available_width(), 28.0], egui::TextEdit::singleline(&mut a.description).vertical_align(egui::Align::Center));
-                                ui.label(RichText::new("Type").color(MUTED).size(12.0));
-                                let shown = a.ty.label().to_string();
+                                ui.label(RichText::new(ff("Type")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
+                                let shown = ff(a.ty.label());
                                 dropdown(ui, &shown, |ui| {
-                                    for ty in VarType::ALL { if ui.selectable_label(a.ty == ty, ty.label()).clicked() { a.ty = ty; ui.close(); } }
+                                    for ty in VarType::ALL { if ui.selectable_label(a.ty == ty, ff(ty.label())).clicked() { a.ty = ty; ui.close(); } }
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.checkbox(&mut a.is_list, RichText::new("Is List").color(MUTED).size(12.0));
+                                    ui.checkbox(&mut a.is_list, RichText::new(ff("Is List")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
                                     let mut nullable = !a.required;
-                                    if ui.checkbox(&mut nullable, RichText::new("Nullable").color(MUTED).size(12.0)).changed() { a.required = !nullable; }
+                                    if ui.checkbox(&mut nullable, RichText::new(ff("Nullable")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0)).changed() { a.required = !nullable; }
                                 });
                             });
                         });
                     }
                     if let Some(j) = remove_arg { v.action_args.remove(j); }
-                    if fullapp_ui::control::add_animated(ui, "Add Parameter", true).clicked() {
+                    if fullapp_ui::control::add_animated(ui, &t!("build-property-add-parameter"), true).clicked() {
                         let mut a = Variable::new("", VarType::Integer, "");
                         a.required = false;
                         v.action_args.push(a);
@@ -1991,17 +2021,17 @@ fn component_parameters_editor(ui: &mut Ui, component: u64, saved: &mut Vec<crat
                 }
                 if v.ty == VarType::CustomClass { custom_class_menus(ui, &mut v.data_type, classes); }
                 if v.ty != VarType::ChildWidget && !v.required {
-                    ui.label(RichText::new(if v.is_list { "Default Value (JSON list)" } else { "Default Value" }).color(MUTED).size(12.5));
+                    ui.label(RichText::new(if v.is_list { ff("Default Value (JSON list)") } else { ff("Default Value") }).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
                     ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut v.default).vertical_align(egui::Align::Center));
                 }
-                if !crate::editor::property::inspector::valid_identifier(&v.name) { ui.colored_label(YELLOW, "Enter a valid parameter name."); }
-                if names.iter().filter(|n| **n == v.name).count() > 1 { ui.colored_label(YELLOW, "This parameter name is already in use."); }
+                if !crate::editor::property::inspector::valid_identifier(&v.name) { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-enter-a-valid-parameter-name")); }
+                if names.iter().filter(|n| **n == v.name).count() > 1 { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), t!("build-property-this-parameter-name-is-already-in-use")); }
             });
         });
         ui.add_space(6.0);
     }
     if let Some(i) = remove { draft.remove(i); }
-    if fullapp_ui::control::add_animated(ui, "Add Parameter", true).clicked() {
+    if fullapp_ui::control::add_animated(ui, &t!("build-property-add-parameter"), true).clicked() {
         let mut v = Variable::new("", VarType::String, "");
         v.name = (1..).map(|i| format!("parameter{i}")).find(|n| !names.contains(n)).unwrap_or_default();
         draft.push(v);
@@ -2010,11 +2040,11 @@ fn component_parameters_editor(ui: &mut Ui, component: u64, saved: &mut Vec<crat
     if draft != *saved {
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Save").color(Color32::WHITE).strong()).fill(ACCENT).min_size(vec2(70.0, 30.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(t!("save")).color(fullapp_theme::color(ui, Role::AccentText)).strong()).fill(fullapp_theme::color(ui, Role::Accent)).min_size(vec2(70.0, 30.0))).clicked() {
                     *saved = draft.clone();
                     keep = false;
                 }
-                if ui.add(egui::Button::new(RichText::new("Discard").color(TEXT)).min_size(vec2(80.0, 30.0))).clicked() { keep = false; }
+                if ui.add(egui::Button::new(RichText::new(t!("build-property-discard")).color(fullapp_theme::color(ui, Role::Text))).min_size(vec2(80.0, 30.0))).clicked() { keep = false; }
             });
         });
     }
@@ -2028,15 +2058,15 @@ pub(crate) fn custom_class_menus(ui: &mut Ui, class: &mut String, classes: &[(St
     let mut sources: Vec<&String> = classes.iter().map(|(s, _)| s).collect();
     sources.dedup();
     let file = |s: &str| s.rsplit('/').next().unwrap_or(s).to_string();
-    ui.label(RichText::new("Source").color(MUTED).size(12.5));
-    let shown = source.as_deref().map(file).unwrap_or_else(|| "Select".into());
+    ui.label(RichText::new(ff("Source")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
+    let shown = source.as_deref().map(file).unwrap_or_else(|| t!("build-property-select"));
     dropdown(ui, &shown, |ui| {
-        if sources.is_empty() { ui.label(RichText::new("No custom classes in this project's code").color(MUTED)); }
+        if sources.is_empty() { ui.label(RichText::new(t!("build-property-no-custom-classes-in-this-project-s-code")).color(fullapp_theme::color(ui, Role::TextMuted))); }
         for s in &sources { if ui.selectable_label(source.as_deref() == Some(s.as_str()), file(s)).clicked() { source = Some((*s).clone()); ui.close(); } }
     });
     ui.data_mut(|d| if let Some(s) = &source { d.insert_temp(source_id, s.clone()); });
-    ui.label(RichText::new("Class").color(MUTED).size(12.5));
-    let shown_class = if class.is_empty() { "Select".to_string() } else { class.clone() };
+    ui.label(RichText::new(ff("Class")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5));
+    let shown_class = if class.is_empty() { t!("build-property-select") } else { class.clone() };
     dropdown(ui, &shown_class, |ui| {
         for (s, name) in classes {
             if source.as_deref().is_some_and(|src| src != s) { continue; }
@@ -2046,7 +2076,8 @@ pub(crate) fn custom_class_menus(ui: &mut Ui, class: &mut String, classes: &[(St
 }
 
 pub fn toggle(ui: &mut Ui, on: &mut bool) -> egui::Response {
-    toggle_with_color(ui, on, ACCENT)
+    let accent = fullapp_theme::color(ui, Role::Accent);
+    toggle_with_color(ui, on, accent)
 }
 
 pub fn toggle_with_color(ui: &mut Ui, on: &mut bool, on_color: Color32) -> egui::Response {
@@ -2058,16 +2089,18 @@ pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
     let dialog_id = egui::Id::new("new_action_block_dialog");
     let scope_id = egui::Id::new("action_block_scope_page");
     let mut page_level = ui.data(|d| d.get_temp::<bool>(scope_id)).unwrap_or(false);
-    ui.label(RichText::new("Scope").color(MUTED).size(13.0));
+    ui.label(RichText::new(ff("Scope")).color(fullapp_theme::color(ui, Role::TextMuted)).size(13.0));
     ui.add_space(6.0);
     let (scope_box, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     let list_id = egui::Id::new("action_block_scope_list");
-    crate::editor::property::text_panel::select(ui, scope_box, list_id, crate::editor::property::text_panel::DARK, if page_level { "Page Level" } else { "App Level" });
-    if let Some(i) = crate::editor::property::text_panel::list(ui, list_id, scope_box, scope_box.width(), &["App Level".to_string(), "Page Level".to_string()], Some(usize::from(page_level)), 2) { page_level = i == 1; }
+    let dark = fullapp_theme::color(ui, Role::FieldFillDeep);
+    let scope_names = [ff("App Level"), ff("Page Level")];
+    crate::editor::property::text_panel::select(ui, scope_box, list_id, dark, &scope_names[usize::from(page_level)]);
+    if let Some(i) = crate::editor::property::text_panel::list(ui, list_id, scope_box, scope_box.width(), &scope_names, Some(usize::from(page_level)), 2) { page_level = i == 1; }
     ui.data_mut(|d| d.insert_temp(scope_id, page_level));
     let page = if page_level { Some(match editor.editing { Editing::Page(id) | Editing::Component(id) => id }) } else { None };
     ui.add_space(11.0);
-    ui.label(RichText::new("Action Blocks").color(MUTED).size(13.0));
+    ui.label(RichText::new(ff("Action Blocks")).color(fullapp_theme::color(ui, Role::TextMuted)).size(13.0));
     ui.add_space(6.0);
     let mut open = None;
     let blocks: Vec<&crate::core::model::ActionBlock> = editor.project.action_blocks.iter().filter(|b| b.page == page).collect();
@@ -2075,34 +2108,34 @@ pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 166.0), Sense::hover());
         let p = ui.painter();
         let top = egui::Rect::from_min_size(egui::pos2(rect.center().x - 85.0, rect.top() + 4.0), vec2(170.0, 36.0));
-        p.rect(top, 6, Color32::from_rgb(0x20, 0x1C, 0x4A), Stroke::new(1.5, ACCENT), StrokeKind::Inside);
-        p.text(top.left_center() + vec2(22.0, 0.0), Align2::CENTER_CENTER, "\u{e15c}", FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
-        p.rect_filled(egui::Rect::from_min_size(top.left_center() + vec2(42.0, -6.0), vec2(74.0, 12.0)), 6, TEXT);
+        p.rect(top, 6, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtFill), Stroke::new(1.5, fullapp_theme::color(ui, Role::Accent)), StrokeKind::Inside);
+        p.text(top.left_center() + vec2(22.0, 0.0), Align2::CENTER_CENTER, "\u{e15c}", FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::Text));
+        p.rect_filled(egui::Rect::from_min_size(top.left_center() + vec2(42.0, -6.0), vec2(74.0, 12.0)), 6, fullapp_theme::color(ui, Role::Text));
         let list = egui::Rect::from_min_size(egui::pos2(rect.center().x - 22.0, top.bottom() + 10.0), vec2(112.0, 90.0));
-        p.rect(list, 6, Color32::from_rgb(0x2A, 0x2D, 0x33), Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        p.rect(list, 6, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtList), Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)), StrokeKind::Inside);
         let badge = egui::Rect::from_min_size(list.left_top() + vec2(6.0, 6.0), vec2(22.0, 22.0));
-        p.rect(badge, 4, Color32::from_rgb(0x1E, 0x3A, 0x34), Stroke::new(1.0, Color32::from_rgb(0x3C, 0x8C, 0x7A)), StrokeKind::Inside);
-        p.text(badge.center(), Align2::CENTER_CENTER, "\u{e906}", FontId::new(12.0, egui::FontFamily::Name("flutterflow-icons".into())), TEXT);
-        for i in 0..4 { p.rect_filled(egui::Rect::from_min_size(list.left_top() + vec2(36.0, 8.0 + i as f32 * 20.0), vec2(68.0, 11.0)), 5, Color32::from_rgb(0x46, 0x4A, 0x52)); }
+        p.rect(badge, 4, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtBadge), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtBadgeEdge)), StrokeKind::Inside);
+        p.text(badge.center(), Align2::CENTER_CENTER, "\u{e906}", FontId::new(12.0, egui::FontFamily::Name("flutterflow-icons".into())), fullapp_theme::color(ui, Role::Text));
+        for i in 0..4 { p.rect_filled(egui::Rect::from_min_size(list.left_top() + vec2(36.0, 8.0 + i as f32 * 20.0), vec2(68.0, 11.0)), 5, fullapp_theme::color(ui, Role::BuildPropertyBlocksArtLine)); }
         let x = top.left() + 6.0;
-        p.line_segment([egui::pos2(x, top.bottom()), egui::pos2(x, list.top() + 52.0)], Stroke::new(2.0, ACCENT));
-        p.line_segment([egui::pos2(x, list.top() + 52.0), egui::pos2(list.left(), list.top() + 52.0)], Stroke::new(2.0, ACCENT));
-        p.circle_filled(egui::pos2(list.left(), list.top() + 52.0), 4.0, ACCENT);
+        p.line_segment([egui::pos2(x, top.bottom()), egui::pos2(x, list.top() + 52.0)], Stroke::new(2.0, fullapp_theme::color(ui, Role::Accent)));
+        p.line_segment([egui::pos2(x, list.top() + 52.0), egui::pos2(list.left(), list.top() + 52.0)], Stroke::new(2.0, fullapp_theme::color(ui, Role::Accent)));
+        p.circle_filled(egui::pos2(list.left(), list.top() + 52.0), 4.0, fullapp_theme::color(ui, Role::Accent));
         ui.vertical_centered(|ui| {
             ui.add_space(4.0);
-            ui.label(RichText::new("No Action Blocks").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+            ui.label(RichText::new(t!("build-property-no-action-blocks")).font(FontId::new(13.5, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
             ui.add_space(6.0);
-            ui.label(RichText::new("Create action blocks to easily use\nacross your application.").color(MUTED).size(12.0).line_height(Some(14.0)));
+            ui.label(RichText::new(t!("build-property-create-action-blocks-help")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0).line_height(Some(14.0)));
         });
     } else {
         for b in blocks {
-            let r = ui.add(egui::Button::new(RichText::new(&b.name).color(TEXT)).min_size(vec2(ui.available_width(), 30.0)));
+            let r = ui.add(egui::Button::new(RichText::new(&b.name).color(fullapp_theme::color(ui, Role::Text))).min_size(vec2(ui.available_width(), 30.0)));
             let r = if b.description.is_empty() { r } else { r.on_hover_text(&b.description) };
             if r.clicked() { open = Some(b.id); }
         }
     }
     ui.add_space(24.0);
-    if crate::editor::property::page_tabs::accent(ui, "create-action-block", Some(('\u{e13d}', "lucide-light")), "Create Action Block").clicked() {
+    if crate::editor::property::page_tabs::accent(ui, "create-action-block", Some(('\u{e13d}', "lucide-light")), &t!("build-property-create-action-block")).clicked() {
         ui.data_mut(|d| d.insert_temp(dialog_id, (true, String::new(), String::new())));
     }
     let (shown, mut name, mut description) = ui.data(|d| d.get_temp::<(bool, String, String)>(dialog_id)).unwrap_or_default();
@@ -2110,20 +2143,20 @@ pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
         let mut keep = true;
         egui::Modal::new(egui::Id::new("new_action_block_modal")).show(ui.ctx(), |ui| {
             ui.set_width(350.0);
-            ui.label(RichText::new("New action block").strong().color(TEXT).size(14.0));
+            ui.label(RichText::new(t!("build-property-new-action-block")).strong().color(fullapp_theme::color(ui, Role::Text)).size(14.0));
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text("Action block name").desired_width(f32::INFINITY));
+            let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text(t!("build-property-action-block-name")).desired_width(f32::INFINITY));
             let focused_once = egui::Id::new("new_action_block_focused");
             if !ui.data(|d| d.get_temp::<bool>(focused_once).unwrap_or(false)) {
                 r.request_focus();
                 ui.data_mut(|d| d.insert_temp(focused_once, true));
             }
             ui.add_space(6.0);
-            ui.add(egui::TextEdit::multiline(&mut description).hint_text("Description (optional)").desired_rows(3).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::multiline(&mut description).hint_text(t!("build-property-description-optional")).desired_rows(3).desired_width(f32::INFINITY));
             ui.add_space(10.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let ready = !name.trim().is_empty();
-                if ui.add_enabled(ready, egui::Button::new(RichText::new("Create").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                if ui.add_enabled(ready, egui::Button::new(RichText::new(t!("build-property-create")).color(fullapp_theme::color(ui, Role::AccentText))).fill(fullapp_theme::color(ui, Role::Accent))).clicked() {
                     let base = crate::action::ident(name.trim());
                     let mut unique = base.clone();
                     let mut n = 1;
@@ -2133,7 +2166,7 @@ pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
                     open = Some(id);
                     keep = false;
                 }
-                if ui.button("Cancel").clicked() { keep = false; }
+                if ui.button(t!("cancel")).clicked() { keep = false; }
             });
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) { keep = false; }
         });
@@ -2154,7 +2187,7 @@ fn actions(editor: &mut Editor, ui: &mut Ui) {
     let blocks = ui.data(|d| d.get_temp::<bool>(switch_id)).unwrap_or(false);
     ui.spacing_mut().item_spacing.y = 0.0;
     if editor.selected.is_some() { ui.add_space(4.0); }
-    let blocks = crate::editor::property::page_tabs::seg(ui, "actions-blocks", [(Some(('\u{e906}', "flutterflow-icons")), "Actions"), (Some(('\u{e914}', "flutterflow-icons")), "Action Blocks")], usize::from(blocks)) == 1;
+    let blocks = crate::editor::property::page_tabs::seg(ui, "actions-blocks", [(Some(('\u{e906}', "flutterflow-icons")), ff("Actions").as_str()), (Some(('\u{e914}', "flutterflow-icons")), ff("Action Blocks").as_str())], usize::from(blocks)) == 1;
     ui.data_mut(|d| d.insert_temp(switch_id, blocks));
     ui.add_space(18.0);
     if blocks {
@@ -2162,18 +2195,18 @@ fn actions(editor: &mut Editor, ui: &mut Ui) {
         return;
     }
     let open_card = |ui: &mut Ui| -> bool {
-        let r = egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+        let r = egui::Frame::new().stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::Line))).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Open Action Flow Editor").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-            ui.label(RichText::new("Multiple actions, conditions, and loops").color(MUTED).size(12.0));
+            ui.label(RichText::new(t!("build-property-open-action-flow-editor")).font(FontId::new(13.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
+            ui.label(RichText::new(t!("build-property-multiple-actions-conditions-and-loops")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
         }).response;
-        ui.painter().text(r.rect.right_top() + vec2(-14.0, 16.0), Align2::CENTER_CENTER, '\u{e0e7}'.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-        ui.interact(r.rect, ui.id().with("open-action-flow"), Sense::click()).on_hover_text("Open Action Flow Editor").clicked()
+        ui.painter().text(r.rect.right_top() + vec2(-14.0, 16.0), Align2::CENTER_CENTER, '\u{e0e7}'.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
+        ui.interact(r.rect, ui.id().with("open-action-flow"), Sense::click()).on_hover_text(t!("build-property-open-action-flow-editor")).clicked()
     };
     let project = editor.project.clone();
     if editor.selected.is_none() {
         let Some(pg) = editor.page() else {
-            ui.label(RichText::new("Select a widget to give it actions.").color(MUTED));
+            ui.label(RichText::new(t!("build-property-select-a-widget-to-give-it-actions")).color(fullapp_theme::color(ui, Role::TextMuted)));
             return;
         };
         let pid = pg.id;
@@ -2188,7 +2221,7 @@ fn actions(editor: &mut Editor, ui: &mut Ui) {
     } else {
         let Some(n) = editor.selected_node().cloned() else { return };
         let triggers = crate::editor::property::inspector::triggers(&n);
-        if triggers.is_empty(){ui.label(RichText::new("This widget has no action triggers.").color(MUTED));return;}
+        if triggers.is_empty(){ui.label(RichText::new(t!("build-property-this-widget-has-no-action-triggers")).color(fullapp_theme::color(ui, Role::TextMuted)));return;}
         let triggers: Vec<(Trigger, &'static str, bool)> = triggers.into_iter().map(|t| (t, t.label(), true)).collect();
         if let Some(trigger) = crate::action::define_action_panel(editor, ui, FlowTarget::Widget(n.id), &triggers) { editor.flow_editor = Some(FlowEditor::new(FlowTarget::Widget(n.id), trigger)); }
         if let Some(node) = editor.find_widget_mut(n.id).as_deref_mut() { crate::action::shortcuts::editor(ui, node); }
@@ -2198,16 +2231,16 @@ fn actions(editor: &mut Editor, ui: &mut Ui) {
 fn code_snippet(dialogs: &mut Dialogs, editor: &mut Editor, ui: &mut Ui) {
     let text = editor.generated_screen();
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Generated code for this screen").color(MUTED).size(12.0));
-        if ui.small_button("Copy").clicked() {
+        ui.label(RichText::new(t!("build-property-generated-code-for-this-screen")).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0));
+        if ui.small_button(t!("copy")).clicked() {
             ui.ctx().copy_text(text.to_string());
         }
-        if ui.small_button("Open").clicked() {
+        if ui.small_button(t!("open")).clicked() {
             dialogs.code_open = true;
         }
     });
     egui::ScrollArea::both().max_height(520.0).show(ui, |ui| {
-        ui.add(egui::Label::new(RichText::new(text.as_str()).monospace().size(11.0).color(TEXT)).extend());
+        ui.add(egui::Label::new(RichText::new(text.as_str()).monospace().size(11.0).color(fullapp_theme::color(ui, Role::Text))).extend());
     });
 }
 
@@ -2248,6 +2281,7 @@ mod action_blocks_tab {
     }
 }
 
+pub mod content_props;
 pub mod animation;
 pub mod app_bar;
 pub mod app_bar_title;
