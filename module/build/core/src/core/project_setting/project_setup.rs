@@ -105,7 +105,7 @@ pub mod platform {
     pub const IOS: Flag = Flag::new("platform.ios", true);
     pub const LINUX: Flag = Flag::new("platform.linux", false);
     pub const MACOS: Flag = Flag::new("platform.macos", false);
-    pub const WEB: Flag = Flag::new("platform.web", false);
+    pub const WEB: Flag = Flag::new("platform.web", true);
     pub const WINDOWS: Flag = Flag::new("platform.windows", false);
 }
 

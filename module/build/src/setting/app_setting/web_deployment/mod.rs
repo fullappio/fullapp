@@ -553,10 +553,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn web_is_off_by_default() {
+    fn web_is_on_by_default_like_the_platforms_page() {
         let p = crate::core::model::Project::blank("Blank");
-        assert!(!web_enabled(&p));
-        assert_eq!(setting::platform::WEB.get(&p), "false");
+        assert!(web_enabled(&p));
+        assert_eq!(setting::platform::WEB.get(&p), "true");
+        assert!(crate::setting::platform_settings::enabled(&p).contains(&"web"));
     }
 
     #[test]

@@ -645,7 +645,7 @@ fn styling(app: &mut FlowApp, ui: &mut Ui) {
             edges(app, ui, col(1), y4, &setting::navbar::BUTTON_PADDING, &t!("build-setting-nav-button-padding"), true);
             alignment(app, ui, col(2), y4);
             let y5 = y4 + 189.0;
-            for (i, (key, name, default)) in [(setting::navbar::UNSELECTED_BORDER, t!("build-setting-show-unselected-border"), false), (setting::navbar::HAPTIC, t!("build-setting-haptic-feedback"), false), (setting::navbar::SAFE_AREA, t!("build-setting-safe-area"), false)].into_iter().enumerate() {
+            for (i, (key, name, default)) in [(setting::navbar::UNSELECTED_BORDER, t!("build-setting-show-unselected-border"), true), (setting::navbar::HAPTIC, t!("build-setting-haptic-feedback"), false), (setting::navbar::SAFE_AREA, t!("build-setting-safe-area"), true)].into_iter().enumerate() {
                 text(ui, pos2(col(i), y5), Align2::LEFT_CENTER, &name, regular(BODY), color(ui, Role::FormTextMuted));
                 let on = key.on_or(&app.project, default);
                 if switch(ui, Id::new(("nav-switch", key.name())), pos2(col(i) + FIELD_W - 15.0, y5), on) { key.set(app.project.scope(), !on); }

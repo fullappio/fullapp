@@ -1158,7 +1158,7 @@ impl FlowApp {
         }
         ui.spacing_mut().item_spacing.x = 8.0;
         let versions = self.dart_preview.versions().to_vec();
-        let web = crate::core::project_setting::platform::WEB.on_or(&self.editor.project, true);
+        let web = crate::core::project_setting::platform::WEB.on(&self.editor.project);
         if !self.local.detected {
             self.local.refresh_detection();
         }
