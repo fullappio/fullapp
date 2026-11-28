@@ -156,12 +156,7 @@ fn tab_box(cx: &mut crate::render::layout::BuildCx, bar: &Node, tab: &Node, sele
     let center = compose::align_factors(&mut cx.tree, Alignment::CENTER, None, Some(1.0), Some(padded));
     let semantics = compose::leaf(&mut cx.tree, LeafRule::Smallest);
     let mut stack_children = vec![center, semantics];
-    if selected && t.style == TabBarStyle::Indicator && !material3(cx.project) {
-        let d = Decoration { color: Some(cx.color(&t.indicator_color)), ..Default::default() };
-        let line = compose::proxy(&mut cx.tree, Paint::Decoration(d, Default::default()), None, "UnderlineTabIndicator");
-        let pos = Positioned { left: Some(0.0), right: Some(0.0), bottom: Some(0.0), height: Some(weight), ..Default::default() };
-        stack_children.push(compose::positioned(&mut cx.tree, pos, line));
-    } else if selected && t.style == TabBarStyle::Indicator {
+    if selected && t.style == TabBarStyle::Indicator {
         let thickness = weight.max(M3_INDICATOR_THICKNESS);
         let d = Decoration { color: Some(cx.color(&t.indicator_color)), border_radius: Some([3.0, 3.0, 0.0, 0.0]), ..Default::default() };
         let line = compose::proxy(&mut cx.tree, Paint::Decoration(d, Default::default()), None, "UnderlineTabIndicator");
@@ -171,7 +166,7 @@ fn tab_box(cx: &mut crate::render::layout::BuildCx, bar: &Node, tab: &Node, sele
         stack_children.push(compose::positioned(&mut cx.tree, pos, line));
     }
     let stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &stack_children);
-    let b = if material3(cx.project) || t.style != TabBarStyle::Indicator { compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 0.0, weight), Some(stack)) } else { stack };
+    let b = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 0.0, weight), Some(stack));
     let b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell");
     cx.nodes.push(crate::render::layout::build::NodeBoxes {
         id: tab.id, kind: tab.kind, outer: center, placed: center, own, depth: cx.depth, in_component: cx.in_component, parts: Vec::new(),
@@ -198,8 +193,7 @@ pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render
     }
     cx.depth -= 1;
     let label_bar = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Horizontal, main_axis_size: if t.scrollable { MainAxisSize::Min } else { MainAxisSize::Max }, ..FlexSpec::default() }, &tab_boxes);
-    let divider_color = if material3(cx.project) { M3_OUTLINE_VARIANT } else { 0 };
-    let divider = compose::proxy(&mut cx.tree, Paint::Decoration(Decoration { color: Some(divider_color), ..Default::default() }, Default::default()), None, "Divider");
+    let divider = compose::proxy(&mut cx.tree, Paint::Decoration(Decoration { color: Some(M3_OUTLINE_VARIANT), ..Default::default() }, Default::default()), None, "Divider");
     let divider = compose::positioned(&mut cx.tree, Positioned { left: Some(0.0), right: Some(0.0), bottom: Some(0.0), height: Some(1.0), ..Default::default() }, divider);
     let edges = |e: [f32; 4]| Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64);
     let free = StackSpec { clip: false, ..StackSpec::default() };

@@ -391,10 +391,6 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
 
 pub const M3_INDICATOR_THICKNESS: f64 = 3.0;
 
-pub fn material3(project: &crate::core::model::Project) -> bool {
-    crate::core::project_setting::theme::MATERIAL3.on(project)
-}
-
 pub const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
 
 pub fn default_tab(index: usize) -> Node {

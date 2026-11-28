@@ -173,10 +173,6 @@ pub fn dart_text(cx: &mut BuildCx, style: &str, s: &str, inherit: Inherited) -> 
     text(cx, span, TextAlign::Start, None, true, TextOverflow::Clip)
 }
 
-pub fn canvas_m2(cx: &BuildCx) -> bool {
-    cx.mode == super::Mode::Builder && !cx.preview()
-}
-
 pub fn tap_target_padded(cx: &BuildCx) -> bool {
     matches!(cx.platform, Platform::Android | Platform::Ios)
 }
@@ -213,8 +209,7 @@ pub struct Tile {
 }
 
 pub fn list_tile(cx: &mut BuildCx, t: Tile) -> BoxId {
-    let mut spec = ListTileSpec::m3(t.leading.is_some(), t.subtitle.is_some(), t.trailing.is_some(), t.dense, t.density);
-    if canvas_m2(cx) { spec.min_vertical_padding = 4.0; }
+    let spec = ListTileSpec::m3(t.leading.is_some(), t.subtitle.is_some(), t.trailing.is_some(), t.dense, t.density);
     let kids: Vec<BoxId> = [t.leading, Some(t.title), t.subtitle, t.trailing].into_iter().flatten().collect();
     let tile = compose::multi(&mut cx.tree, Prim::ListTile(spec), &kids, "ListTile");
     let p = t.padding.unwrap_or(Edges::ltrb(16.0, 0.0, 24.0, 0.0));
@@ -273,18 +268,7 @@ pub struct Field {
 pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     let outline = f.border.is_outline();
     let label_size = f.label.as_ref().map_or(16.0, |l| l.font_size);
-    let m2 = canvas_m2(cx);
-    let (padding, floating) = if m2 {
-        let p = match (outline, f.filled, f.dense) {
-            (true, _, true) => Edges::ltrb(12.0, 20.0, 12.0, 12.0),
-            (true, _, false) => Edges::ltrb(12.0, 24.0, 12.0, 16.0),
-            (false, true, true) => Edges::ltrb(12.0, 8.0, 12.0, 8.0),
-            (false, true, false) => Edges::all(12.0),
-            (false, false, true) => Edges::ltrb(0.0, 8.0, 0.0, 8.0),
-            (false, false, false) => Edges::ltrb(0.0, 12.0, 0.0, 12.0),
-        };
-        (p, if outline { 0.0 } else { (4.0 + 0.75 * label_size) * cx.media.text_scale })
-    } else if outline {
+    let (padding, floating) = if outline {
         (if f.dense { Edges::ltrb(12.0, 16.0, 12.0, 8.0) } else { Edges::ltrb(12.0, 20.0, 12.0, 12.0) }, 0.0)
     } else {
         let v = if f.dense { 4.0 } else { 8.0 };
@@ -293,7 +277,6 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     };
     let content_padding = f.content_padding.unwrap_or(padding);
     let input_gap = match f.border {
-        _ if m2 => 0.0,
         FieldBorder::Outline(_, _, gap) => gap,
         _ if f.filled => 4.0,
         _ => 0.0,
@@ -529,10 +512,8 @@ pub fn rt_val<'a>(cx: &'a BuildCx, n: &Node) -> Option<&'a crate::render::RtVal>
 pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Option<String>, part_of: Option<u64>) -> BoxId {
     use super::style::{dart_color, BODY_LARGE};
     let style = field.get("style").map(str::to_string).unwrap_or_else(|| crate::export::codegen::style("bodyLarge"));
-    let m2 = canvas_m2(cx);
-    let body = if m2 { Inherited { height: None, leading_distribution: None, ..BODY_LARGE } } else { BODY_LARGE };
-    let base = dart_span(cx, &style, String::new(), body);
-    let inherit = Inherited { size: base.font_size, letter_spacing: Some(base.letter_spacing.unwrap_or(0.5)), height: if m2 { base.height } else { Some(base.height.unwrap_or(1.5)) }, ..body };
+    let base = dart_span(cx, &style, String::new(), BODY_LARGE);
+    let inherit = Inherited { size: base.font_size, letter_spacing: Some(base.letter_spacing.unwrap_or(0.5)), height: Some(base.height.unwrap_or(1.5)), ..BODY_LARGE };
     let obscure = field.flag("obscureText").unwrap_or(false);
     let shown = if obscure { "•".repeat(value.chars().count()) } else { value.to_string() };
     let align = match field.get("textAlign") {
@@ -607,7 +588,7 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Optio
         border,
         is_empty: value.is_empty(),
         error,
-        density_dy: -8.0,
+        density_dy: 0.0,
     })
 }
 
@@ -642,7 +623,10 @@ mod tests {
         let project = Project::blank("Canvas");
         let mut n = Node::new(kind);
         crate::widget::palette_defaults(&mut n);
-        if dense { n.props.list_tile_mut().dense = true; }
+        if dense {
+            n.props.list_tile_mut().dense = true;
+            n.props.label_mut().clear();
+        }
         let engine = crate::render::layout::text::fixed::FixedTextEngine;
         let media = Media { size: Size::new(390.0, 844.0), padding: crate::render::layout::Edges::ZERO, text_scale: 1.0 };
         let rt = crate::render::Runtime::default();
@@ -682,9 +666,10 @@ mod tests {
     }
 
     #[test]
-    fn the_canvas_lays_fields_and_tiles_out_in_material_2() {
-        assert_eq!([canvas_height(Kind::TextField, true, false), canvas_height(Kind::TextField, false, false),
-            canvas_height(Kind::CheckboxListTile, true, false), canvas_height(Kind::CheckboxListTile, true, true)],
-            [38.0, 37.0, 64.0, 56.0]);
+    fn the_canvas_lays_fields_and_tiles_out_in_material_3() {
+        for builder in [true, false] {
+            assert_eq!([canvas_height(Kind::TextField, builder, false), canvas_height(Kind::CheckboxListTile, builder, false), canvas_height(Kind::CheckboxListTile, builder, true)],
+                [45.0, 66.02, 46.0], "builder {builder}");
+        }
     }
 }

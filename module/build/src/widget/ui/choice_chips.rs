@@ -186,7 +186,7 @@ pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render
     };
     let selected_style = d.call("selectedChipStyle").unwrap_or_default();
     let unselected_style = d.call("unselectedChipStyle").unwrap_or_default();
-    let min = 0.0;
+    let min = if f::tap_target_padded(cx) { 48.0 } else { 0.0 };
     let mut chips = Vec::new();
     for (i, o) in options.iter().enumerate() {
         let on = picked.contains(&i);
@@ -194,7 +194,7 @@ pub fn build(cx: &mut crate::render::layout::BuildCx, n: &Node) -> crate::render
         let span = crate::render::layout::style::dart_span(cx, style.get("textStyle").unwrap_or(""), o.clone(), crate::render::layout::style::LABEL_LARGE);
         let label = f::text(cx, span, crate::render::layout::text::TextAlign::Start, Some(1), false, TextOverflow::Fade);
         let label_padding = style.get("labelPadding").and_then(f::dart_edges).unwrap_or(Edges::ltrb(8.0, 0.0, 8.0, 0.0));
-        let chip = compose::single(&mut cx.tree, Prim::Chip(ChipSpec { padding: Edges::ltrb(4.0, 2.0, 4.0, 2.0), label_padding, density_dy: 0.0 }), Some(label), "ChoiceChip");
+        let chip = compose::single(&mut cx.tree, Prim::Chip(ChipSpec { padding: Edges::all(8.0), label_padding, density_dy: 0.0 }), Some(label), "ChoiceChip");
         let side = style.get("borderColor").and_then(|c| crate::render::layout::style::dart_color(cx, c)).map(|c| BorderSide::solid(style.num("borderWidth").unwrap_or(1.0), c));
         let fill = if on { selected_style.get("backgroundColor") } else { unselected_style.get("backgroundColor") };
         let decoration = Decoration {
