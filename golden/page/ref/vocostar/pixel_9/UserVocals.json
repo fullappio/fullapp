@@ -4,30 +4,11 @@
   "page": "UserVocals",
   "route": "UserVocals",
   "missing_pictures": [],
-  "errors": [],
+  "errors": ["type 'Null' is not a subtype of type 'List<AppBoardStruct>'"],
   "overflows": [],
-  "absent": [226,225,352,356,184,182,181,183],
+  "absent": [360,351,239,238,231,230,229,224,223,226,225,234,233,237,236,235,359,358,355,354,353,352,357,356,184,182,181,183],
   "repeated": [],
   "boxes": [
-    {"id": 360, "kind": "Column", "rect": [0.0, 54.0, 411.0, 768.0]},
-    {"id": 351, "kind": "ComponentRef", "rect": [0.0, 54.0, 411.0, 60.0]},
-    {"id": 239, "kind": "Container", "rect": [0.0, 54.0, 411.0, 60.0]},
-    {"id": 238, "kind": "Row", "rect": [0.0, 54.0, 411.0, 60.0]},
-    {"id": 231, "kind": "Container", "rect": [10.0, 54.0, 45.0, 60.0]},
-    {"id": 230, "kind": "Column", "rect": [10.0, 54.0, 35.0, 60.0]},
-    {"id": 229, "kind": "ConditionalBuilder", "rect": [10.0, 66.5, 35.0, 35.0]},
-    {"id": 224, "kind": "Container", "rect": [10.0, 66.5, 35.0, 35.0]},
-    {"id": 223, "kind": "Icon", "rect": [10.0, 66.5, 35.0, 35.0]},
-    {"id": 234, "kind": "Column", "rect": [118.0, 54.0, 175.0, 60.0]},
-    {"id": 233, "kind": "Image", "rect": [118.0, 63.291666666666664, 175.0, 41.41666666666668]},
-    {"id": 237, "kind": "Container", "rect": [356.0, 54.0, 45.0, 60.0]},
-    {"id": 236, "kind": "Column", "rect": [356.0, 54.0, 35.0, 60.0]},
-    {"id": 235, "kind": "Icon", "rect": [356.0, 64.0, 35.0, 40.0]},
-    {"id": 359, "kind": "Container", "rect": [0.0, 114.0, 411.0, 708.0]},
-    {"id": 358, "kind": "Column", "rect": [10.0, 124.0, 391.0, 698.0]},
-    {"id": 355, "kind": "Row", "rect": [10.0, 124.0, 391.0, 40.0]},
-    {"id": 354, "kind": "Container", "rect": [10.0, 124.0, 391.0, 40.0]},
-    {"id": 353, "kind": "ListView", "rect": [10.0, 124.0, 40.0, 40.0]},
-    {"id": 357, "kind": "GridView", "rect": [10.0, 164.0, 391.0, 658.0]}
+
   ]
 }

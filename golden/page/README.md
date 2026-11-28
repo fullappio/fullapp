@@ -39,6 +39,10 @@ Le banc exporte une copie de chaque projet (`src/pages_bench.rs`, `keyed` puis `
 - un paramètre DateTime que personne ne donne (`widget.x ?? DateTime.now()`) est délié : l'heure courante change d'un
   passage à l'autre (le canevas montre maintenant cette heure, comme l'app).
 
+- ce que `flutter test` n'a pas : l'écran de démarrage (App Assets) et les vues de page de Firebase Analytics sont
+  retirés, `logFirebaseEvent` ne journalise qu'avec une app Firebase, la feuille de style du Markdown est localisée
+  (`ThemeData.localize`, sinon l'assertion de flutter_markdown sur `bodyMedium.fontSize`).
+
 La liste de ce qui a été changé est imprimée à l'export et à la fin de `pages.md`.
 
 Les images des projets viennent du dépôt : `golden/project/<projet>.media/`, désignées dans le projet par un chemin

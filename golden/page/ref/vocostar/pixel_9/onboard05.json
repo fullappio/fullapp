@@ -6,17 +6,9 @@
   "missing_pictures": [],
   "errors": [],
   "overflows": [],
-  "absent": [375,380,381,382,387],
+  "absent": [378,374,375,385,379,380,381,382,390,386,387,392,391],
   "repeated": [],
   "boxes": [
-    {"id": 393, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
-    {"id": 378, "kind": "ConditionalBuilder", "rect": [0.0, 54.0, 411.0, 461.5]},
-    {"id": 374, "kind": "LottieAnimation", "rect": [0.0, 54.0, 411.0, 461.5]},
-    {"id": 385, "kind": "ConditionalBuilder", "rect": [140.3459930419922, 515.5, 130.30801391601562, 26.0]},
-    {"id": 379, "kind": "Text", "rect": [140.3459930419922, 515.5, 130.30801391601562, 26.0]},
-    {"id": 390, "kind": "ConditionalBuilder", "rect": [130.5, 541.5, 150.0, 30.0]},
-    {"id": 386, "kind": "LottieAnimation", "rect": [130.5, 541.5, 150.0, 30.0]},
-    {"id": 392, "kind": "Column", "rect": [0.0, 571.5, 411.0, 327.5]},
-    {"id": 391, "kind": "Button", "rect": [15.0, 824.0, 381.0, 60.0]}
+    {"id": 393, "kind": "Column", "rect": [0.0, 54.0, 0.0, 845.0]}
   ]
 }

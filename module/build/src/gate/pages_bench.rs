@@ -78,6 +78,15 @@ pub(crate) mod tests {
 
     pub fn repaired(p: &mut Project) -> Vec<String> {
         let mut done = vec![];
+        use crate::core::project_setting::{assets::SPLASH_IMAGE, ga::PAGE_VIEW};
+        if !SPLASH_IMAGE.get(p).trim().is_empty() {
+            SPLASH_IMAGE.clear(p);
+            done.push("splash screen removed (the canvas shows the page, not the splash)".to_string());
+        }
+        if PAGE_VIEW.on(p) {
+            PAGE_VIEW.set(p, false);
+            done.push("Firebase Analytics page views off (no Firebase app under flutter test)".to_string());
+        }
         let project = p.clone();
         for page in &mut p.pages {
             without_ungeneratable(&project, &mut page.on_load, &format!("{} › On Page Load", page.name), &mut done);
@@ -326,13 +335,16 @@ pub(crate) mod tests {
         let app = Some(body[run + "runApp(".len()..end].trim().trim_end_matches(',').to_string());
         let body = format!("{}{}", &body[..run], body[end + 1..].trim_start_matches(';'));
         let mut lines = vec![];
+        let mut depth = 0i64;
         for line in body.lines() {
             let t = line.trim();
+            let top = depth == 0;
+            depth += t.matches('{').count() as i64 - t.matches('}').count() as i64;
             if t.is_empty() || t == "WidgetsFlutterBinding.ensureInitialized();" { continue; }
-            if t.starts_with("final ") || t.starts_with("var ") || t.starts_with("late ") || t.starts_with("const ") || !t.ends_with(';') {
-                lines.push(format!("  {t}"));
-            } else if let Some(call) = t.strip_prefix("await ").and_then(|c| c.strip_suffix(';')) {
+            if let Some(call) = t.strip_prefix("await ").and_then(|c| c.strip_suffix(';')) {
                 lines.push(format!("  try {{ await Future.value({call}).timeout(const Duration(seconds: 10)); }} catch (e) {{ debugPrint('pages bench: {}: $e'); }}", call.replace('\'', "").replace('$', "")));
+            } else if !top || t.starts_with('}') || t.starts_with("return ") || t.starts_with("final ") || t.starts_with("var ") || t.starts_with("late ") || t.starts_with("const ") || !t.ends_with(';') {
+                lines.push(format!("  {t}"));
             } else {
                 lines.push(format!("  try {{ {t} }} catch (e) {{ debugPrint('pages bench: $e'); }}"));
             }
@@ -368,7 +380,11 @@ pub(crate) mod tests {
             let files = crate::export::codegen::all_files(&p);
             let keyed_code: String = files.iter().filter(|f| f.path.ends_with(".dart")).map(|f| f.text.as_str()).collect();
             for f in files.iter().filter(|f| f.path.starts_with("lib/") || f.path == "l10n.yaml") {
-                let mut text = f.text.clone();
+                let mut text = f.text.replace("MarkdownStyleSheet.fromTheme(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness))",
+                    "MarkdownStyleSheet.fromTheme(ThemeData.localize(ThemeData(useMaterial3: false, brightness: Theme.of(context).brightness), Typography.englishLike2014))");
+                if text.contains("FirebaseAnalytics.instance.logEvent(") && f.path.ends_with("firebase_analytics/analytics.dart") {
+                    text = format!("import 'package:firebase_core/firebase_core.dart';\n{}", text.replace("FirebaseAnalytics.instance.logEvent(", "if (Firebase.apps.isNotEmpty) FirebaseAnalytics.instance.logEvent("));
+                }
                 if f.path == "lib/main.dart" {
                     text.push_str(&bench_app(&f.text));
                 }

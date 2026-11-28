@@ -4,7 +4,7 @@
   "page": "SettingsTicket",
   "route": "SettingsTicket",
   "missing_pictures": [],
-  "errors": [],
+  "errors": ["FormatException: Unexpected character (at character 1)"],
   "overflows": [],
   "absent": [226,225],
   "repeated": [],
