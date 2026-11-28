@@ -166,9 +166,7 @@ pub(crate) fn tile_build(cx: &mut crate::render::layout::BuildCx, n: &Node, call
         };
         Some(f::text(cx, span, align, None, true, overflow))
     };
-    let m2 = f::canvas_m2(cx);
-    let line = |i: crate::render::layout::style::Inherited| if m2 { crate::render::layout::style::Inherited { height: None, leading_distribution: None, ..i } } else { i };
-    let (body_large, body_medium) = (line(BODY_LARGE), line(BODY_MEDIUM));
+    let (body_large, body_medium) = (BODY_LARGE, BODY_MEDIUM);
     let (title_key, subtitle_key) = ("title", "subtitle");
     let title = match text(cx, title_key, p.text(), body_large) {
         Some(b) => b,
