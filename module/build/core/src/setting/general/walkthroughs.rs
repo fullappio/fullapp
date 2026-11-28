@@ -1,4 +1,6 @@
-use crate::setting::visual::{tour_errors, Tour, TourStep};
+#[cfg(any(test, feature = "test-support"))]
+use crate::setting::visual::TourStep;
+use crate::setting::visual::{tour_errors, Tour};
 use std::collections::BTreeSet;
 
 pub const TIP_PREVIEW: &str = "Click Start preview to play the walkthrough on this page.";

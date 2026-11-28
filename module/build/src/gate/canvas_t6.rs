@@ -1478,11 +1478,10 @@ pub(crate) mod tests {
             if only.as_ref().is_some_and(|o| !o.iter().any(|w| w == case.widget)) {
                 continue;
             }
-            let canvas = render(&project, page, case.size);
+            let (canvas, canvas_boxes) = crate::render::media::with_project_file(Some(crate::repo::root().join("t6.json")), || (render(&project, page, case.size), canvas_boxes(&project, page, case)));
             let file = format!("{}/{}.png", case.widget, case.name);
             std::fs::create_dir_all(out.join("canvas").join(case.widget)).unwrap();
             canvas.save(out.join("canvas").join(&file)).unwrap();
-            let canvas_boxes = canvas_boxes(&project, page, case);
             let dump: Vec<serde_json::Value> = canvas_boxes.iter().map(|b| serde_json::json!({ "id": b.id, "kind": b.kind, "role": b.role, "rect": b.rect })).collect();
             write(&out.join("boxes").join(case.widget).join(format!("{}.json", case.name)), &serde_json::to_string_pretty(&dump).unwrap());
             let Ok(reference) = image::open(refs.join(&file)) else { missing.push(file); continue };

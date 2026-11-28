@@ -10,7 +10,7 @@
    "name": "mytesta"
   },
   "projects": [
-   "../projects/vocostar.json"
+   "../project/vocostar.json"
   ],
   "steps": [
    {
@@ -34,7 +34,7 @@
    "name": "mytesta"
   },
   "projects": [
-   "../projects/vocostar.json"
+   "../project/vocostar.json"
   ],
   "steps": [
    {
