@@ -112,6 +112,7 @@ fn auth_type(p: &Project) -> Option<&'static str> {
     }
     match setting::auth::TYPE.str(p) {
         "Supabase" if supabase(p) => Some("Supabase"),
+        "Appwrite" if crate::setting::integration::appwrite::enabled(p) => Some("Appwrite"),
         "Firebase Auth" if firebase(p) => Some("Firebase"),
         _ => None,
     }
@@ -168,7 +169,7 @@ pub fn uses_records(p: &Project) -> bool {
         }))
 }
 pub fn uses_auth(p: &Project) -> bool {
-    auth_type(p).is_some() && (uses(p, AUTH) || uses(p, &["group_chat", "onesignal"]))
+    auth_type(p) == Some("Appwrite") || (auth_type(p).is_some() && (uses(p, AUTH) || uses(p, &["group_chat", "onesignal"])))
 }
 pub fn uses_media(p: &Project) -> bool {
     uses(p, &["upload_save_media", "clear_uploaded_data"])

@@ -1,0 +1,662 @@
+use crate::core::model::Project;
+use crate::core::project_setting::{self as setting, appwrite};
+use crate::export::codegen::CodeFile;
+
+pub const DOCS: &str = "https://appwrite.io/docs/products/auth";
+pub const EMAIL_DOCS: &str = "https://appwrite.io/docs/products/auth/email-password";
+pub const PLATFORM_DOCS: &str = "https://appwrite.io/docs/quick-starts/flutter";
+pub const PACKAGE: &str = "appwrite";
+pub const VERSION: &str = "28.6.1";
+pub const DESUGAR: &str = "com.android.tools:desugar_jdk_libs:2.1.4";
+
+pub const BACKEND_FILE: &str = "lib/backend/appwrite/appwrite.dart";
+pub const AUTH_FILE: &str = "lib/auth/appwrite_auth/appwrite_auth.dart";
+
+pub const ERROR_ENDPOINT: &str = "Appwrite Setup: Project uses Appwrite but the API endpoint is not specified";
+pub const ERROR_ENDPOINT_URL: &str = "Appwrite Setup: The Appwrite API endpoint must be an http(s) address ending with /v1, e.g. https://appwrite.example.com/v1";
+pub const ERROR_PROJECT_ID: &str = "Appwrite Setup: Project uses Appwrite but the Project ID is not specified";
+pub const ERROR_REDIRECT_URL: &str = "Appwrite Setup: The redirect URL must be an http(s) address";
+
+pub fn enabled(p: &Project) -> bool { appwrite::ENABLED.on(p) }
+
+pub fn auth(p: &Project) -> bool {
+    setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Appwrite" && enabled(p)
+}
+
+pub fn endpoint(p: &Project) -> String { appwrite::ENDPOINT.str(p).trim().trim_end_matches('/').to_string() }
+pub fn project_id(p: &Project) -> String { appwrite::PROJECT_ID.str(p).trim().to_string() }
+pub fn redirect_url(p: &Project) -> String { appwrite::REDIRECT_URL.str(p).trim().to_string() }
+
+fn http_url(value: &str) -> bool {
+    let rest = value.strip_prefix("https://").or_else(|| value.strip_prefix("http://"));
+    rest.is_some_and(|r| !r.is_empty() && !r.starts_with('/') && !r.contains(char::is_whitespace))
+}
+
+pub fn endpoint_valid(value: &str) -> bool { http_url(value) && value.trim_end_matches('/').ends_with("/v1") }
+
+pub fn configured(p: &Project) -> bool {
+    endpoint_valid(&endpoint(p)) && !project_id(p).is_empty()
+}
+
+pub fn issues(p: &Project) -> Vec<(u8, String)> {
+    let mut v = vec![];
+    if !enabled(p) { return v; }
+    let url = endpoint(p);
+    if url.is_empty() { v.push((2, ERROR_ENDPOINT.into())); } else if !endpoint_valid(&url) { v.push((2, ERROR_ENDPOINT_URL.into())); }
+    if project_id(p).is_empty() { v.push((2, ERROR_PROJECT_ID.into())); }
+    let redirect = redirect_url(p);
+    if !redirect.is_empty() && !http_url(&redirect) { v.push((1, ERROR_REDIRECT_URL.into())); }
+    v
+}
+
+pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
+    if enabled(p) { vec![(PACKAGE, VERSION, "Appwrite")] } else { vec![] }
+}
+
+pub fn main_init(p: &Project) -> Vec<(String, String)> {
+    let mut v = vec![];
+    if !enabled(p) { return v; }
+    v.push(("import 'backend/appwrite/appwrite.dart' show AppwriteBackend;".to_string(), "await AppwriteBackend.initialize();".to_string()));
+    if auth(p) {
+        v.push(("import 'auth/appwrite_auth/appwrite_auth.dart' show restoreAppwriteSession;".to_string(), "await restoreAppwriteSession();".to_string()));
+    }
+    v
+}
+
+pub fn export_files(p: &Project) -> Vec<CodeFile> {
+    let mut v = vec![];
+    if !enabled(p) { return v; }
+    let q = crate::localization::dart_string;
+    v.push(CodeFile {
+        path: BACKEND_FILE.into(),
+        text: BACKEND.replace("__ENDPOINT__", &q(&endpoint(p))).replace("__PROJECT__", &q(&project_id(p))).replace("__REDIRECT__", &q(&redirect_url(p))),
+    });
+    if auth(p) {
+        v.push(CodeFile { path: AUTH_FILE.into(), text: AUTH.into() });
+    }
+    v
+}
+
+pub fn platform_file(p: &Project, path: &str, source: String) -> String {
+    if !enabled(p) || path != "android/app/build.gradle" || source.contains("coreLibraryDesugaringEnabled") { return source; }
+    let mut s = source.replacen("    compileOptions {\n", "    compileOptions {\n        coreLibraryDesugaringEnabled true\n", 1);
+    if !s.contains("coreLibraryDesugaringEnabled") { return source; }
+    s.push_str(&format!("dependencies {{ coreLibraryDesugaring '{DESUGAR}' }}\n"));
+    s
+}
+
+const BACKEND: &str = r#"import 'package:appwrite/appwrite.dart';
+import 'package:flutter/foundation.dart';
+export 'package:appwrite/appwrite.dart';
+
+class AppwriteBackend {
+  static const endpoint = String.fromEnvironment('APPWRITE_ENDPOINT', defaultValue: __ENDPOINT__);
+  static const projectId = String.fromEnvironment('APPWRITE_PROJECT_ID', defaultValue: __PROJECT__);
+  static const redirectUrl = __REDIRECT__;
+  static Client client = Client();
+  static Account get account => Account(client);
+  static bool get configured => endpoint.isNotEmpty && projectId.isNotEmpty;
+  static String get redirect => redirectUrl.isNotEmpty ? redirectUrl : (kIsWeb ? Uri.base.origin : 'https://localhost');
+  static Future<void> initialize() async {
+    if (!configured) {
+      debugPrint('Set the Appwrite API endpoint and project ID of this app in Settings › Appwrite.');
+      return;
+    }
+    client = Client(endPoint: endpoint).setProject(projectId);
+  }
+}
+"#;
+
+pub const AUTH: &str = r#"import 'dart:async';
+
+import 'package:appwrite/models.dart' as models;
+
+import '/backend/appwrite/appwrite.dart';
+
+models.User? _currentAppwriteUser;
+final _appwriteUserChanges = StreamController<models.User?>.broadcast();
+
+models.User? get currentAppwriteUser => _currentAppwriteUser;
+Stream<models.User?> get appwriteUserChanges => _appwriteUserChanges.stream;
+
+void _setAppwriteUser(models.User? user) {
+  _currentAppwriteUser = user;
+  _appwriteUserChanges.add(user);
+}
+
+Future<models.User?> restoreAppwriteSession() async {
+  if (!AppwriteBackend.configured) return null;
+  try {
+    _setAppwriteUser(await AppwriteBackend.account.get().timeout(const Duration(seconds: 10)));
+  } catch (_) {
+    _setAppwriteUser(null);
+  }
+  return _currentAppwriteUser;
+}
+
+Future<void> _endSession() async {
+  try {
+    await AppwriteBackend.account.deleteSession(sessionId: 'current');
+  } on AppwriteException catch (e) {
+    if (e.code != 401) rethrow;
+  }
+}
+
+Future<models.User> appwriteSignIn(String email, String password) async {
+  try {
+    await AppwriteBackend.account.createEmailPasswordSession(email: email.trim(), password: password);
+  } on AppwriteException catch (e) {
+    if (e.type != 'user_session_already_exists') rethrow;
+    await _endSession();
+    await AppwriteBackend.account.createEmailPasswordSession(email: email.trim(), password: password);
+  }
+  final user = await AppwriteBackend.account.get();
+  _setAppwriteUser(user);
+  return user;
+}
+
+Future<models.User> appwriteCreateAccount(String email, String password) async {
+  await AppwriteBackend.account.create(userId: ID.unique(), email: email.trim(), password: password);
+  return appwriteSignIn(email, password);
+}
+
+Future<void> appwriteSignOut() async {
+  try {
+    await _endSession();
+  } finally {
+    _setAppwriteUser(null);
+  }
+}
+
+Future<void> appwriteResetPassword(String email) =>
+    AppwriteBackend.account.createRecovery(email: email.trim(), url: AppwriteBackend.redirect);
+
+Future<models.User> appwriteUpdateEmail(String email, String password) async {
+  final user = await AppwriteBackend.account.updateEmail(email: email.trim(), password: password);
+  _setAppwriteUser(user);
+  return user;
+}
+
+Future<models.User> appwriteUpdatePassword(String password, String oldPassword) async {
+  final user = await AppwriteBackend.account.updatePassword(password: password, oldPassword: oldPassword);
+  _setAppwriteUser(user);
+  return user;
+}
+
+Future<void> appwriteSendEmailVerification() =>
+    AppwriteBackend.account.createEmailVerification(url: AppwriteBackend.redirect);
+
+Future<void> appwriteBlockUser() async {
+  await AppwriteBackend.account.updateStatus();
+  _setAppwriteUser(null);
+}
+
+Future<String> appwriteJwt() async {
+  if (_currentAppwriteUser == null) return '';
+  try {
+    return (await AppwriteBackend.account.createJWT()).jwt;
+  } on AppwriteException {
+    return '';
+  }
+}
+"#;
+
+pub const AUTH_UTIL: &str = r#"import 'package:appwrite/appwrite.dart' show AppwriteException;
+import 'package:appwrite/models.dart' as models;
+import 'package:flutter/material.dart';
+
+import 'appwrite_auth/appwrite_auth.dart';
+
+final authManager = AppwriteAuthManager();
+
+String get currentUserUid => currentAppwriteUser?.$id ?? '';
+String get currentUserEmail => currentAppwriteUser?.email ?? '';
+dynamic get currentUserReference => null;
+Map<String, dynamic>? get currentUserDocument => null;
+String get currentUserDisplayName => currentAppwriteUser?.name ?? '';
+String get currentUserPhoto => '';
+String get currentUserPhoneNumber => currentAppwriteUser?.phone ?? '';
+bool get currentUserEmailVerified => currentAppwriteUser?.emailVerification ?? false;
+Future<String> get currentJwtToken => appwriteJwt();
+
+class AppwriteAuthManager {
+  void _error(BuildContext context, Object e) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text('Error: ${e is AppwriteException ? e.message ?? e.type ?? e.code : e}')));
+  }
+
+  Future<models.User?> _signIn(BuildContext context, Future<models.User> Function() signIn) async {
+    try {
+      return await signIn();
+    } catch (e) {
+      if (context.mounted) _error(context, e);
+      return null;
+    }
+  }
+
+  Future<models.User?> signInWithEmail(BuildContext context, String email, String password) =>
+      _signIn(context, () => appwriteSignIn(email, password));
+
+  Future<models.User?> createAccountWithEmail(BuildContext context, String email, String password) =>
+      _signIn(context, () => appwriteCreateAccount(email, password));
+
+  Future signOut() async {
+    try {
+      await appwriteSignOut();
+    } catch (e) {
+      debugPrint('Appwrite sign out: $e');
+    }
+  }
+
+  Future resetPassword({required String email, required BuildContext context}) async {
+    try {
+      await appwriteResetPassword(email);
+    } catch (e) {
+      if (context.mounted) _error(context, e);
+      return;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset email sent')));
+  }
+
+  Future<String?> _currentPassword(BuildContext context) {
+    var password = '';
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Current password'),
+        content: TextField(obscureText: true, autofocus: true, onChanged: (value) => password = value),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(password), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  Future updateEmail({required String email, required BuildContext context}) async {
+    final password = await _currentPassword(context);
+    if (password == null || !context.mounted) return;
+    try {
+      await appwriteUpdateEmail(email, password);
+    } catch (e) {
+      if (context.mounted) _error(context, e);
+    }
+  }
+
+  Future sendEmailVerification() async {
+    try {
+      await appwriteSendEmailVerification();
+    } catch (e) {
+      debugPrint('Appwrite email verification: $e');
+    }
+  }
+
+  Future updatePassword({required String newPassword, required BuildContext context}) async {
+    final password = await _currentPassword(context);
+    if (password == null || !context.mounted) return;
+    try {
+      await appwriteUpdatePassword(newPassword, password);
+    } catch (e) {
+      if (context.mounted) _error(context, e);
+      return;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password updated successfully')));
+  }
+
+  Future deleteUser(BuildContext context) async {
+    try {
+      await appwriteBlockUser();
+    } catch (e) {
+      if (context.mounted) _error(context, e);
+    }
+  }
+}
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::model::*;
+
+    fn sample() -> Project {
+        let mut p = project_from_template("Blank", "mytesta");
+        let mut second = Page::new("SecondPage");
+        second.root.children.push(Node::new(Kind::Text));
+        p.pages.push(second);
+        crate::setting::app_setting::auth::set_enabled(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Appwrite");
+        let (home, second) = (p.pages[0].id, p.pages[1].id);
+        setting::auth::ENTRY_PAGE.set(&mut p, home.to_string());
+        setting::app::LOGGED_IN_PAGE.set(&mut p, second.to_string());
+        p
+    }
+
+    fn file<'a>(files: &'a [CodeFile], path: &str) -> &'a str {
+        files.iter().find(|f| f.path == path).map(|f| f.text.as_str()).unwrap_or_else(|| panic!("no {path}"))
+    }
+
+    #[test]
+    fn the_setup_problems_name_what_is_missing() {
+        let mut p = sample();
+        assert!(issues(&p).is_empty());
+        assert!(crate::setting::app_setting::auth::issues(&p).contains(&(2, crate::setting::app_setting::auth::ERROR_APPWRITE.to_string())));
+        appwrite::ENABLED.set(&mut p, true);
+        assert_eq!(issues(&p), vec![(2, ERROR_ENDPOINT.to_string()), (2, ERROR_PROJECT_ID.to_string())]);
+        appwrite::ENDPOINT.set(&mut p, "appwrite.example.com");
+        assert!(issues(&p).contains(&(2, ERROR_ENDPOINT_URL.to_string())));
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1/");
+        appwrite::PROJECT_ID.set(&mut p, "fullapp-test");
+        assert!(issues(&p).is_empty());
+        assert!(!crate::setting::app_setting::auth::issues(&p).iter().any(|i| i.0 == 2));
+        appwrite::REDIRECT_URL.set(&mut p, "not a url");
+        assert_eq!(issues(&p), vec![(1, ERROR_REDIRECT_URL.to_string())]);
+        assert_eq!(endpoint(&p), "https://appwrite.example.com/v1");
+    }
+
+    #[test]
+    fn the_export_creates_the_client_in_main_and_keeps_the_session_in_the_sdk() {
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "fullapp-test");
+        let files = crate::export::codegen::all_files(&p);
+        let main = file(&files, "lib/main.dart");
+        let init = main.find("await AppwriteBackend.initialize();").expect(main);
+        let restore = main.find("await restoreAppwriteSession();").expect(main);
+        assert!(init < restore && restore < main.find("await AppLanguage.initialize();").unwrap(), "{main}");
+        assert!(main.contains("initialRoute: variableServices.loggedIn ? SecondPage.routeName : HomePage.routeName,"), "{main}");
+        let backend = file(&files, BACKEND_FILE);
+        assert!(backend.contains("defaultValue: 'https://appwrite.example.com/v1'") && backend.contains("defaultValue: 'fullapp-test'"), "{backend}");
+        assert!(!backend.to_lowercase().contains("apikey") && !backend.contains("setKey"), "{backend}");
+        assert!(file(&files, AUTH_FILE).contains("createEmailPasswordSession"));
+        assert!(file(&files, "lib/auth/auth_util.dart").contains("final authManager = AppwriteAuthManager();"));
+        let sources = files.iter().find(|f| f.path.ends_with("variable_sources.dart")).unwrap();
+        assert!(sources.text.contains("bool get loggedIn => currentAppwriteUser != null;") && sources.text.contains("appwriteUserChanges.listen("), "{}", sources.text);
+        let pubspec = file(&files, "pubspec.yaml");
+        assert!(pubspec.contains(&format!("appwrite: {VERSION}")) || pubspec.contains(&format!("appwrite: ^{VERSION}")) || pubspec.contains(&format!("appwrite: \"{VERSION}\"")), "{pubspec}");
+        let platform = crate::editor::code::file_editor::export_files(&p);
+        let gradle = file(&platform, "android/app/build.gradle");
+        assert!(gradle.contains("coreLibraryDesugaringEnabled true") && gradle.contains(DESUGAR), "{gradle}");
+        assert!(!file(&crate::editor::code::file_editor::export_files(&sample()), "android/app/build.gradle").contains("coreLibraryDesugaring"));
+    }
+
+    #[test]
+    fn appwrite_without_its_auth_only_connects_the_client() {
+        let mut p = project_from_template("Blank", "mytesta");
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "fullapp-test");
+        let files = crate::export::codegen::all_files(&p);
+        assert!(files.iter().any(|f| f.path == BACKEND_FILE) && !files.iter().any(|f| f.path == AUTH_FILE));
+        let main = file(&files, "lib/main.dart");
+        assert!(main.contains("await AppwriteBackend.initialize();") && !main.contains("restoreAppwriteSession"), "{main}");
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub const TEST_ENDPOINT: &str = "https://appwrite.example.com/v1";
+#[cfg(any(test, feature = "test-support"))]
+pub const TEST_PROJECT_ID: &str = "fullapp-test-project";
+#[cfg(any(test, feature = "test-support"))]
+pub const TEST_PROJECT_FILE: &str = "golden/project/appwrite_auth.json";
+
+#[cfg(any(test, feature = "test-support"))]
+pub fn test_project() -> Project {
+    use crate::core::bindings::{Binding, Source};
+    use crate::core::model::*;
+    let call = |kind: &str, params: &[(&str, String)]| {
+        let mut c = crate::action::new_call(crate::action::def(kind).unwrap());
+        for (k, v) in params { c.params.insert((*k).into(), v.clone()); }
+        Action::Do(c)
+    };
+    let with_id = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+    let field = |id: u64, label: &str, password: bool| {
+        let mut n = with_id(Kind::TextField, id);
+        *n.props.label_mut() = label.into();
+        *n.props.obscure_mut() = password;
+        n
+    };
+    let button = |id: u64, label: &str, actions: Vec<Action>| {
+        let mut b = with_id(Kind::Button, id);
+        *b.props.text_mut() = label.into();
+        b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions });
+        b
+    };
+    let title = |id: u64, text: &str| { let mut n = with_id(Kind::Text, id); *n.props.text_mut() = text.into(); n };
+    let user = |id: u64, name: &str| {
+        let mut n = with_id(Kind::Text, id);
+        let mut b = Binding::new(Source::Global, name);
+        b.ty = Some(VarType::String);
+        n.props.bindings.insert("text".into(), b);
+        n
+    };
+    let mut p = project_from_template("Blank", "appwrite_auth");
+    let home = p.pages[0].id;
+    let mut login = Page::new("LoginPage");
+    login.id = 9600;
+    let mut sign_up = Page::new("SignUpPage");
+    sign_up.id = 9610;
+    let w = |id: u64| format!("{{{{{}{id}}}}}", crate::editor::data::variable_sources::WIDGET_REF);
+    login.root.children = vec![
+        title(9605, "Sign in"),
+        field(9601, "Email", false),
+        field(9602, "Password", true),
+        button(9603, "Log In", vec![call("login", &[("email", w(9601)), ("password", w(9602)), ("then", home.to_string())])]),
+        button(9604, "Create an account", vec![Action::NavigateTo { page: sign_up.id }]),
+        button(9606, "Forgot password?", vec![call("reset_password", &[("email", w(9601))])]),
+    ];
+    sign_up.root.children = vec![
+        title(9615, "Create your account"),
+        field(9611, "Email", false),
+        field(9612, "Password", true),
+        field(9613, "Confirm password", true),
+        button(9614, "Create Account", vec![call("create_account", &[("email", w(9611)), ("password", w(9612)), ("confirm", w(9613)), ("then", home.to_string())])]),
+        button(9616, "Back to sign in", vec![Action::NavigateTo { page: login.id }]),
+    ];
+    p.pages[0].root.children = vec![
+        title(9620, "Signed in"),
+        user(9621, "Authenticated User / Email"),
+        user(9622, "Authenticated User / User ID"),
+        button(9623, "Log Out", vec![call("logout", &[("then", login.id.to_string())])]),
+    ];
+    let entry = login.id;
+    p.pages.push(login);
+    p.pages.push(sign_up);
+    appwrite::ENABLED.set(&mut p, true);
+    appwrite::ENDPOINT.set(&mut p, TEST_ENDPOINT);
+    appwrite::PROJECT_ID.set(&mut p, TEST_PROJECT_ID);
+    crate::setting::app_setting::auth::set_enabled(&mut p, true);
+    setting::auth::TYPE.set(&mut p, "Appwrite");
+    setting::auth::ENTRY_PAGE.set(&mut p, entry.to_string());
+    p.initial_page = entry;
+    setting::app::LOGGED_IN_PAGE.set(&mut p, home.to_string());
+    p
+}
+
+#[cfg(test)]
+mod project_tests {
+    use super::*;
+
+    fn golden() -> Project {
+        let text = std::fs::read_to_string(crate::repo::root().join(TEST_PROJECT_FILE)).expect(TEST_PROJECT_FILE);
+        crate::core::model::project_from_json(&text).unwrap()
+    }
+
+    #[test]
+    #[ignore = "writes golden/project/appwrite_auth.json from test_project()"]
+    fn write_the_test_project() {
+        std::fs::write(crate::repo::root().join(TEST_PROJECT_FILE), crate::core::model::project_to_json(&test_project())).unwrap();
+    }
+
+    #[test]
+    fn the_test_project_uses_appwrite_with_fake_values_and_exports() {
+        let p = golden();
+        assert!(auth(&p) && configured(&p));
+        assert_eq!((endpoint(&p).as_str(), project_id(&p).as_str()), (TEST_ENDPOINT, TEST_PROJECT_ID));
+        assert!(crate::setting::app_setting::auth::issues(&p).is_empty() && issues(&p).is_empty());
+        let files = crate::export::codegen::all_files(&p);
+        let all: String = files.iter().map(|f| f.text.as_str()).collect();
+        for want in ["authManager.signInWithEmail(context,", "authManager.createAccountWithEmail(context,", "authManager.signOut()", "authManager.resetPassword(", "currentUserEmail", "currentUserUid"] {
+            assert!(all.contains(want), "{want}");
+        }
+        let main = files.iter().find(|f| f.path == "lib/main.dart").unwrap();
+        assert!(main.text.contains("initialRoute: variableServices.loggedIn ? HomePage.routeName : LoginPage.routeName,"), "{}", main.text);
+    }
+
+    #[test]
+    fn appwrite_actions_sign_in_with_email_only() {
+        let mut p = golden();
+        let mut google = crate::action::new_call(crate::action::def("login").unwrap());
+        google.params.insert("provider".into(), "Google".into());
+        assert!(crate::action::export::problems(&google, &p).contains(&crate::action::export::APPWRITE_EMAIL_ONLY.to_string()));
+        let phone = crate::action::new_call(crate::action::def("phone_sign_in").unwrap());
+        assert!(crate::action::export::problems(&phone, &p).contains(&crate::action::export::APPWRITE_EMAIL_ONLY.to_string()));
+        let delete = crate::action::new_call(crate::action::def("delete_user").unwrap());
+        p.pages[0].on_load.push(crate::core::model::Action::Do(delete.clone()));
+        p.pages[0].on_load.push(crate::core::model::Action::Do(google));
+        assert!(crate::action::export::problems(&delete, &p).is_empty());
+        let all: String = crate::export::codegen::all_files(&p).iter().map(|f| f.text.clone()).collect();
+        assert!(all.contains("await authManager.deleteUser(context);") && !all.contains("signInWithGoogle"));
+    }
+}
+
+#[cfg(test)]
+mod end_to_end {
+    use super::*;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    const CONFIG: &str = ".config/fullapp/appwrite-test.env";
+
+    fn config() -> std::collections::BTreeMap<String, String> {
+        let home = std::env::var("HOME").expect("HOME");
+        let text = std::fs::read_to_string(Path::new(&home).join(CONFIG)).unwrap_or_else(|e| panic!("~/{CONFIG}: {e}"));
+        text.lines().filter_map(|l| l.trim().strip_prefix("export ").unwrap_or(l.trim()).split_once('='))
+            .map(|(k, v)| (k.trim().to_string(), v.trim().trim_matches(['"', '\'']).to_string())).collect()
+    }
+
+    fn flutter() -> PathBuf {
+        if let Some(f) = std::env::var_os("FLUTTER") { return f.into(); }
+        let home = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("development/flutter/bin/flutter");
+        if home.is_file() { home } else { "flutter".into() }
+    }
+
+    fn users_api(endpoint: &str, project: &str, key: &str, delete: bool, path: &str) -> Result<serde_json::Value, String> {
+        let client = fullapp_platform::http::client().map_err(|e| e.to_string())?;
+        let url = format!("{endpoint}{path}");
+        let request = if delete { client.delete(url) } else { client.get(url) };
+        let response = request.header("X-Appwrite-Project", project).header("X-Appwrite-Key", key).send().map_err(|e| e.to_string())?;
+        let status = response.status();
+        let body = response.text().map_err(|e| e.to_string())?;
+        if !status.is_success() { return Err(format!("{status}: {body}")); }
+        Ok(serde_json::from_str(&body).unwrap_or(serde_json::Value::Null))
+    }
+
+    fn delete_users(endpoint: &str, project: &str, key: &str, email: &str) -> Vec<String> {
+        let search = format!("/users?search={}", email.replace('@', "%40"));
+        let found = users_api(endpoint, project, key, false, &search).unwrap_or_else(|e| panic!("Users API: {e}"));
+        let ids: Vec<String> = found["users"].as_array().into_iter().flatten().filter(|u| u["email"] == email).filter_map(|u| u["$id"].as_str().map(String::from)).collect();
+        for id in &ids {
+            users_api(endpoint, project, key, true, &format!("/users/{id}")).unwrap_or_else(|e| panic!("delete {id}: {e}"));
+        }
+        ids
+    }
+
+    const DART_TEST: &str = r#"import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:__PACKAGE__/auth/appwrite_auth/appwrite_auth.dart';
+import 'package:__PACKAGE__/auth/auth_util.dart';
+import 'package:__PACKAGE__/backend/appwrite/appwrite.dart';
+
+class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  _Paths(this.dir);
+  final String dir;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => dir;
+  @override
+  Future<String?> getApplicationSupportPath() async => dir;
+  @override
+  Future<String?> getTemporaryPath() async => dir;
+  @override
+  Future<String?> getApplicationCachePath() async => dir;
+}
+
+void main() {
+  test('Appwrite: create an account, sign out, sign in again and read the user', () async {
+    final email = Platform.environment['FULLAPP_APPWRITE_EMAIL']!;
+    final password = Platform.environment['FULLAPP_APPWRITE_PASSWORD']!;
+    final dir = await Directory.systemTemp.createTemp('fullapp-appwrite-');
+    addTearDown(() => dir.delete(recursive: true));
+    PathProviderPlatform.instance = _Paths(dir.path);
+    PackageInfo.setMockInitialValues(appName: 'appwrite_auth', packageName: '__IDENTIFIER__', version: '1.0.0', buildNumber: '1', buildSignature: '');
+    await AppwriteBackend.initialize();
+    expect(await restoreAppwriteSession(), isNull);
+    final created = await appwriteCreateAccount(email, password);
+    expect(created.email, email);
+    expect(currentUserEmail, email);
+    expect(currentUserUid, created.$id);
+    await appwriteSignOut();
+    expect(currentAppwriteUser, isNull);
+    expect(currentUserEmail, '');
+    final again = await appwriteSignIn(email, password);
+    expect(again.$id, created.$id);
+    final restored = await restoreAppwriteSession();
+    expect(restored?.email, email);
+    expect(currentUserUid, created.$id);
+    expect(currentUserEmailVerified, isFalse);
+    expect(currentUserDisplayName, '');
+    stdout.writeln('APPWRITE_E2E_OK ${created.$id}');
+    await appwriteSignOut();
+  });
+}
+"#;
+
+    #[test]
+    #[ignore = "needs ~/.config/fullapp/appwrite-test.env, Flutter and the network: cargo test -p fullapp-build-core appwrite_end_to_end -- --ignored --nocapture"]
+    fn appwrite_end_to_end() {
+        let env = config();
+        let get = |k: &str| env.get(k).cloned().filter(|v| !v.is_empty()).unwrap_or_else(|| panic!("{k} missing from ~/{CONFIG}"));
+        let (url, project, key) = (get("APPWRITE_ENDPOINT").trim_end_matches('/').to_string(), get("APPWRITE_PROJECT_ID"), get("APPWRITE_API_KEY"));
+        let text = std::fs::read_to_string(crate::repo::root().join(TEST_PROJECT_FILE)).unwrap();
+        let mut p = crate::core::model::project_from_json(&text).unwrap();
+        appwrite::ENDPOINT.set(&mut p, url.clone());
+        appwrite::PROJECT_ID.set(&mut p, project.clone());
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+        let dir = std::env::temp_dir().join(format!("fullapp-appwrite-e2e-{stamp}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::export::codegen::export_report(&p, &dir).unwrap_or_else(|e| panic!("export: {e}"));
+        let pubspec_path = dir.join("pubspec.yaml");
+        let pubspec = std::fs::read_to_string(&pubspec_path).unwrap();
+        let package = pubspec.lines().find_map(|l| l.strip_prefix("name: ")).unwrap().trim().to_string();
+        let dev = "dev_dependencies:\n  flutter_test:\n    sdk: flutter\n  package_info_plus: any\n  path_provider_platform_interface: any\n  plugin_platform_interface: any\n";
+        let pubspec = if pubspec.contains("  flutter_test:") { pubspec.replacen("dev_dependencies:\n", "dev_dependencies:\n  package_info_plus: any\n  path_provider_platform_interface: any\n  plugin_platform_interface: any\n", 1) } else { pubspec.replacen("dev_dependencies:\n", dev, 1) };
+        std::fs::write(&pubspec_path, pubspec).unwrap();
+        let identifier = crate::setting::general::app_details::android_package(&p);
+        std::fs::create_dir_all(dir.join("test")).unwrap();
+        std::fs::write(dir.join("test/appwrite_e2e_test.dart"), DART_TEST.replace("__PACKAGE__", &package).replace("__IDENTIFIER__", &identifier)).unwrap();
+        let flutter = flutter();
+        let got = Command::new(&flutter).args(["pub", "get", "--suppress-analytics"]).current_dir(&dir).output().unwrap();
+        assert!(got.status.success(), "flutter pub get: {}{}", String::from_utf8_lossy(&got.stdout), String::from_utf8_lossy(&got.stderr));
+        let email = format!("fullapp-test-{stamp}@example.com");
+        let password = format!("Fa-{stamp}-pw");
+        let run = Command::new(&flutter).args(["test", "--suppress-analytics", "test/appwrite_e2e_test.dart"]).current_dir(&dir)
+            .env("FULLAPP_APPWRITE_EMAIL", &email).env("FULLAPP_APPWRITE_PASSWORD", &password).output().unwrap();
+        let out = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+        let deleted = delete_users(&url, &project, &key, &email);
+        let _ = std::fs::remove_dir_all(&dir);
+        let shown = out.replace(&url, "<endpoint>").replace(&project, "<project>");
+        if out.contains("Invalid Origin") || out.contains("general_unknown_origin") {
+            panic!("Appwrite refused the client: declare a Flutter Linux platform with the identifier \"{identifier}\" (Origin appwrite-linux://{identifier}) in the Appwrite console, then run this test again.\n{shown}");
+        }
+        assert!(run.status.success() && out.contains("APPWRITE_E2E_OK"), "flutter test failed:\n{shown}");
+        assert_eq!(deleted.len(), 1, "the test account {email} is deleted through the Users API");
+        println!("Appwrite end to end: account created, signed out, signed in, user read, then deleted ({email})");
+    }
+}

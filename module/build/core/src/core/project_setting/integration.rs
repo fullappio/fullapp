@@ -18,6 +18,14 @@ pub mod algolia {
     pub const SEARCH_KEY: Text = Text::new("algolia.search_key", "");
 }
 
+pub mod appwrite {
+    use crate::core::project_setting::{Flag, Text};
+    pub const ENABLED: Flag = Flag::new("appwrite.enabled", false);
+    pub const ENDPOINT: Text = Text::new("appwrite.endpoint", "");
+    pub const PROJECT_ID: Text = Text::new("appwrite.project_id", "");
+    pub const REDIRECT_URL: Text = Text::new("appwrite.redirect_url", "");
+}
+
 pub mod ga {
     use crate::core::project_setting::Flag;
     pub const ACTION_START: Flag = Flag::new("ga.action_start", false);

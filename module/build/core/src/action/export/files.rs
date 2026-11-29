@@ -59,7 +59,12 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     add(uses_records(p), "lib/backend/backend.dart", backend_file(p));
     if uses_auth(p) {
         let users = dart_str(setting::auth::USERS_COLLECTION.str(p).trim());
-        add(true, "lib/auth/auth_util.dart", if auth_type(p) == Some("Supabase") { SUPABASE_AUTH.into() } else { FIREBASE_AUTH.replace("USERS_COLLECTION", &users) });
+        let util = match auth_type(p) {
+            Some("Supabase") => SUPABASE_AUTH.into(),
+            Some("Appwrite") => crate::setting::integration::appwrite::AUTH_UTIL.into(),
+            _ => FIREBASE_AUTH.replace("USERS_COLLECTION", &users),
+        };
+        add(true, "lib/auth/auth_util.dart", util);
     } else {
         add(true, "lib/auth/auth_stub.dart", AUTH_STUB.into());
     }

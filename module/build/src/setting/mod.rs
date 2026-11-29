@@ -43,6 +43,7 @@ pub const SECTIONS: &[Section] = &[
     entry("INTEGRATIONS", "Google Maps", None, crate::setting::integration::maps::page),
     entry("INTEGRATIONS", "AdMob", Some(setting::admob::ENABLED), crate::setting::integration::admob::page),
     entry("PROJECT SETUP", "Supabase", Some(setting::supabase::ENABLED), crate::setting::integration::supabase::page::page),
+    entry("INTEGRATIONS", "Appwrite", Some(setting::appwrite::ENABLED), crate::setting::integration::appwrite::page),
     entry("IN APP PURCHASE", "Braintree", Some(setting::braintree::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Braintree)),
     entry("IN APP PURCHASE", "RevenueCat", Some(setting::revenuecat::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::RevenueCat)),
     entry("IN APP PURCHASE", "Razorpay", Some(setting::razorpay::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Razorpay)),
@@ -78,7 +79,7 @@ mod tests {
     #[test]
     fn sections_are_the_originals_with_their_switches() {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-        assert_eq!(names.len(), 35);
+        assert_eq!(names.len(), 36);
         assert_eq!(SECTIONS[index_of("AI Skills").unwrap()].group, "PROJECT SETUP");
         for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
             assert!(names.contains(&want), "{want}");
