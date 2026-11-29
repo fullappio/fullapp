@@ -50,3 +50,11 @@ ajouté à la main) : les 8 que l'archive nomme, pris au stockage de FlutterFlow
 l'archive (authentification personnalisée, Firebase, écran de démarrage, barre d'app…) et toutes ses actions
 (`ff_import_actions` : déclencheurs, chaînes, conditions, valeurs liées, transitions). Les identifiants des pages et des
 widgets sont neufs à chaque import : le code de référence T5 (`golden/code/vocostar/`) change avec eux.
+
+## appwrite_auth.json : l'authentification Appwrite
+
+Fait par `setting::integration::appwrite::test_project()` (cœur de Build) et écrit par
+`cargo test -p fullapp-build-core write_the_test_project -- --ignored` : pages de connexion (`LoginPage`, page
+d'entrée) et d'inscription (`SignUpPage`), page connectée (`HomePage`, l'email et l'ID de l'utilisateur, Log Out). Ses
+valeurs Appwrite sont factices (`https://appwrite.example.com/v1`, `fullapp-test-project`) ; le test de bout en bout
+(voir `AGENTS.md`) les remplace par celles de `~/.config/fullapp/appwrite-test.env`, hors du dépôt.

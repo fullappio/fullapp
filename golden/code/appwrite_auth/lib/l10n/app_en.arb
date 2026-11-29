@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "backToSignIn": "Back to sign in",
+  "confirmPassword": "Confirm password",
+  "createAccount": "Create Account",
+  "createAnAccount": "Create an account",
+  "createYourAccount": "Create your account",
+  "email": "Email",
+  "forgotPassword": "Forgot password?",
+  "helloWorld": "Hello World",
+  "logIn": "Log In",
+  "logOut": "Log Out",
+  "pageTitle": "Page Title",
+  "password": "Password",
+  "signIn": "Sign in",
+  "signedIn": "Signed in"
+}

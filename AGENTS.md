@@ -227,6 +227,25 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 - Les clés de ces émulateurs sont **fausses et locales** : ne jamais y mettre une vraie clé Apple, Google, Stripe,
   Firebase ou AWS, et ne jamais committer de secret.
 
+## Appwrite (authentification des apps créées)
+
+Réglages › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API) et le type
+« Appwrite » de Réglages › Authentication : email et mot de passe seulement. Tout est dans
+`module/build/core/src/setting/integration/appwrite.rs` (clés `appwrite.*`, erreurs, paquet `appwrite`, client créé
+dans `main`, `lib/backend/appwrite/appwrite.dart`, `lib/auth/appwrite_auth/appwrite_auth.dart`, `lib/auth/auth_util.dart`).
+Projet de test : `golden/project/appwrite_auth.json` (valeurs factices), dans la porte T5.
+
+```sh
+# test de bout en bout, ignoré par défaut : exporte le projet de test avec les valeurs de
+# ~/.config/fullapp/appwrite-test.env (APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, APPWRITE_API_KEY ; hors du dépôt),
+# `flutter test` crée fullapp-test-<horodatage>@example.com, se déconnecte, se reconnecte, lit l'utilisateur ; puis le
+# compte est supprimé par l'API Users avec la clé (Rust)
+cargo test -p fullapp-build-core appwrite_end_to_end -- --ignored --nocapture
+```
+
+Appwrite refuse un client dont la plateforme n'est pas déclarée dans la console (« Invalid Origin ») : le test le dit
+et donne l'identifiant à déclarer (plateforme Flutter Linux, identifiant = paquet Android du projet).
+
 ## Marketplace locale : import des modèles (Rust)
 
 FullApp lit elle-même le dossier `marketplace-local` : le catalogue brut `catalog.json` (instantané des fiches publiées)
