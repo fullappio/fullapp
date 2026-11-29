@@ -43,6 +43,11 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         if label == "Current Device Location" { c.hint = "Requires location permission on the running device.".into(); }
         out.push(c);
     }
+    if crate::setting::integration::appwrite::auth(project) {
+        for (label, ty, _) in AUTHENTICATED_USER {
+            out.push(configured(Source::Global, label, ty, vec![]));
+        }
+    }
     if custom_auth(project) {
         for (label, ty) in [("Auth Token", String), ("Auth Refresh Token", String), ("Auth Token Expiry", DateTime), ("Auth User ID", String)] {
             out.push(configured(Source::Global, label, ty, vec![]));
@@ -485,6 +490,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             "Link To Current Page" => "Uri.base.resolve(ModalRoute.of(context)?.settings.name ?? '/').toString()".into(),
             "Current Route Stack" => names.apply("«route_observer».routes"),
             "Is User Logged In" => names.apply("«variable_services».loggedIn"),
+            name if AUTHENTICATED_USER.iter().any(|(label, ..)| *label == name) => AUTHENTICATED_USER.iter().find(|(label, ..)| *label == name).map(|(.., dart)| (*dart).to_string()).unwrap_or_default(),
             "Current Device Location" => names.apply("«variable_services».location"),
             "Auth Token" => names.apply("«variable_services».authToken"),
             "Auth Refresh Token" => names.apply("«variable_services».authRefreshToken"),
@@ -673,11 +679,13 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     let firestore_query = crate::editor::property::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::core::project_setting::auth::TYPE.str(p) == "Supabase" && crate::core::project_setting::supabase::ENABLED.on(p);
+    let appwrite = crate::setting::integration::appwrite::auth(p);
     let firebase_actions = crate::action::online::uses_firebase(p) || crate::action::export::uses_firebase(p);
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
     if remote { text.insert_str(0, "import 'package:firebase_remote_config/firebase_remote_config.dart';\n"); }
     if firebase_auth { text.insert_str(0, "import 'package:firebase_auth/firebase_auth.dart';\n"); }
     if supabase { text.insert_str(0, "import 'package:supabase_flutter/supabase_flutter.dart';\n"); }
+    if appwrite { text.insert_str(0, "import '/auth/appwrite_auth/appwrite_auth.dart';\n"); }
     if revenue { text.insert_str(0, "import 'package:purchases_flutter/purchases_flutter.dart';\n"); }
     if revenue && !text.contains("import 'dart:async';") { text.insert_str(0, "import 'dart:async';\n"); }
     if location { text.insert_str(0, "import 'package:geolocator/geolocator.dart';\n"); }
@@ -689,13 +697,14 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     }
     text.push_str("  String remoteString(String key) => (_remote[key] ?? '').toString();\n  int remoteInt(String key) => (_remote[key] as num?)?.toInt() ?? 0;\n  double remoteDouble(String key) => (_remote[key] as num?)?.toDouble() ?? 0.0;\n  bool remoteBool(String key) => _remote[key] == true;\n  dynamic remoteJson(String key) { final value = _remote[key]; return value is String ? jsonDecode(value) : value; }\n");
     if custom_auth(p) { text.push_str(custom_auth_dart()); }
-    text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else if custom_auth(p) { "  bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;\n" } else { "  bool get loggedIn => false;\n" });
+    text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else if appwrite { "  bool get loggedIn => currentAppwriteUser != null;\n" } else if custom_auth(p) { "  bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;\n" } else { "  bool get loggedIn => false;\n" });
     text.push_str("  Future<void> initialize() async {\n");
     if remote || firebase_auth || firestore_query || firebase_actions {
         text.push_str("    try { if (Firebase.apps.isEmpty) await Firebase.initializeApp(); } catch (error) { debugPrint('Firebase initialization failed: $error'); }\n");
     }
     if firebase_auth { text.push_str("    if (Firebase.apps.isNotEmpty) FirebaseAuth.instance.authStateChanges().listen((_) => notifyListeners());\n"); }
     if supabase { text.push_str("    Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());\n"); }
+    if appwrite { text.push_str("    appwriteUserChanges.listen((_) => notifyListeners());\n"); }
     if location { text.push_str("    refreshLocation();\n"); }
     if remote {
         text.push_str(&format!("    try {{\n      final config = FirebaseRemoteConfig.instance;\n      await config.setDefaults(_remote.map((key, value) => MapEntry(key, value is Map || value is List ? jsonEncode(value) : value)));\n      await config.setConfigSettings(RemoteConfigSettings(fetchTimeout: const Duration(seconds: 30), minimumFetchInterval: const Duration(hours: 1)));\n      await config.fetchAndActivate();\n"));
@@ -759,6 +768,13 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     crate::setting::app_setting::auth::session_dart(p, &mut text);
     crate::export::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }
 }
+
+pub const AUTHENTICATED_USER: [(&str, VarType, &str); 4] = [
+    ("Authenticated User / User ID", VarType::String, "currentUserUid"),
+    ("Authenticated User / Email", VarType::String, "currentUserEmail"),
+    ("Authenticated User / Display Name", VarType::String, "currentUserDisplayName"),
+    ("Authenticated User / Email Verified", VarType::Boolean, "currentUserEmailVerified"),
+];
 
 pub fn custom_auth(p: &Project) -> bool {
     crate::core::project_setting::auth::ENABLED.on(p) && crate::core::project_setting::auth::TYPE.str(p) == "Custom"

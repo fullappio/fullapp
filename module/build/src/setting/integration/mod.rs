@@ -102,6 +102,7 @@ pub(crate) mod tests {
 
 pub mod admob;
 pub mod algolia;
+pub mod appwrite;
 pub mod analytics;
 pub mod github;
 pub mod maps;

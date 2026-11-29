@@ -48,6 +48,7 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("IN APP PURCHASE", "RevenueCat", '\u{e0aa}', &["payment", "in app purchase", "subscription"]),
     ("IN APP PURCHASE", "Razorpay", '\u{e0aa}', &["payment"]),
     ("INTEGRATIONS", "Supabase", '\u{e1b4}', &["database"]),
+    ("INTEGRATIONS", "Appwrite", '\u{e1ff}', &["auth", "self-hosted", "backend"]),
     ("INTEGRATIONS", "SQLite", '\u{e0ad}', &[]),
     ("INTEGRATIONS", "GitHub", '\u{e0e2}', &[]),
     ("INTEGRATIONS", "Algolia", '\u{e151}', &["search"]),
@@ -283,7 +284,9 @@ mod tests {
         assert_eq!(names("fire"), ["Firebase", "Links"]);
         assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
         assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
-        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Firebase", "Mobile Deployment", "Setup", "Links", "RevenueCat"]);
+        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Firebase", "Mobile Deployment", "Setup", "Links", "RevenueCat", "Appwrite"]);
+        assert_eq!(names("appwrite"), ["Appwrite"]);
+        assert_eq!(names("self-hosted"), ["Appwrite"]);
         assert_eq!(names("tab"), ["Firebase", "Supabase"]);
         assert_eq!(names("team"), ["Collaboration", "Setup"]);
         assert_eq!(names("domain"), ["Web Deployment", "Setup"]);

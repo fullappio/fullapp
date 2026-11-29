@@ -646,7 +646,8 @@ pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String 
             source.insert_str(at,&entry_xml(entry));
         }
     }
-    crate::setting::app_setting::auth::platform_file(project, path, substitute(apply_sections(path,source,settings),path,settings))
+    let source = crate::setting::app_setting::auth::platform_file(project, path, substitute(apply_sections(path,source,settings),path,settings));
+    crate::setting::integration::appwrite::platform_file(project, path, source)
 }
 pub fn xml_errors(path: &str, source: &str) -> Vec<String> {
     let mut errors=vec![];

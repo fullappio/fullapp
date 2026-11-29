@@ -27,6 +27,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let (tutorial, docs) = match kind.as_str() {
         "Firebase Auth" => (FIREBASE_TUTORIAL, FIREBASE_DOCS),
         "Supabase" => (SUPABASE_TUTORIAL, SUPABASE_DOCS),
+        "Appwrite" => ("", APPWRITE_DOCS),
         "Custom" => ("", CUSTOM_DOCS),
         _ => ("", DOCS),
     };
@@ -56,6 +57,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         UNSET => Some((t!("build-setting-auth-choose-type"), String::new(), "")),
         "Firebase Auth" if !firebase_set_up(&app.project) => Some((t!("build-setting-auth-firebase-not-set-up"), t!("build-setting-auth-set-up"), "Firebase")),
         "Supabase" if !supabase_set_up(&app.project) => Some((t!("build-setting-auth-supabase-not-set-up"), t!("build-setting-auth-set-up"), "Supabase")),
+        "Appwrite" if !appwrite_set_up(&app.project) => Some((t!("build-setting-auth-appwrite-not-set-up"), t!("build-setting-auth-set-up"), "Appwrite")),
         _ => None,
     };
     if let Some((message, link, section)) = banner_text {
@@ -71,11 +73,10 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         initial_page(app, ui, ix);
     });
     match kind.as_str() {
-        "Firebase Auth" | "Supabase" => {
+        "Firebase Auth" | "Supabase" | "Appwrite" => {
             space(ui, 16.0);
-            let firebase = kind == "Firebase Auth";
             folding_card(ui, x, WIDE, Id::new("auth-providers"), &t!("build-setting-auth-providers"), &t!("build-setting-auth-providers-help"), true, 24.0, FoldingCard::AUTHENTICATION, |ui, ix| {
-                providers(app.project.scope(), ui, ix, firebase);
+                providers(app.project.scope(), ui, ix, &kind);
             });
         }
         "Custom" => {
@@ -160,8 +161,9 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     }
 }
 
-fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
-    let list: &[Provider] = if firebase { &FIREBASE_PROVIDERS } else { &SUPABASE_PROVIDERS };
+fn providers(p: &mut Project, ui: &mut Ui, x: f32, kind: &str) {
+    let firebase = kind == "Firebase Auth";
+    let list = providers_of(kind);
     space(ui, 20.0);
     for (line, chunk) in list.chunks(3).enumerate() {
         if line > 0 { space(ui, 15.0); }
@@ -181,7 +183,7 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, firebase: bool) {
             for (glyph, name, url) in [(icon::PLAY, "Tutorial", provider.tutorial), (icon::BOOK_OPEN, "Docs", provider.docs)] {
                 if url.is_empty() { continue; }
                 let shown = if name == "Tutorial" { t!("build-setting-auth-tutorial") } else { t!("build-setting-auth-docs") };
-                let (cr, clicked) = chip(ui, cx, cy, glyph, &shown, Id::new(("auth-provider-chip", provider.name, name, firebase)));
+                let (cr, clicked) = chip(ui, cx, cy, glyph, &shown, Id::new(("auth-provider-chip", provider.name, name, kind)));
                 if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
                 cx = cr.right() + 8.0;
             }
@@ -314,6 +316,10 @@ pub(crate) mod tests {
         setting::auth::TYPE.set(&mut p, "Supabase");
         assert!(issues(&p).contains(&(2, ERROR_SUPABASE.to_string())));
         setting::supabase::ENABLED.set(&mut p, true);
+        assert!(!issues(&p).iter().any(|i| i.0 == 2));
+        setting::auth::TYPE.set(&mut p, "Appwrite");
+        assert!(issues(&p).contains(&(2, ERROR_APPWRITE.to_string())));
+        setting::appwrite::ENABLED.set(&mut p, true);
         assert!(!issues(&p).iter().any(|i| i.0 == 2));
         setting::auth::TYPE.set(&mut p, "Custom");
         setting::auth::ASSOCIATE_DATA.set(&mut p, true);
@@ -484,6 +490,10 @@ mod ui_tests {
         for s in ["Firebase has not been set up yet.", "Set up", "Sign In Providers", "Anonymous", "Phone", "FACEBOOK", "Facebook Client Token", "Tutorial"] { assert!(has(&t, s), "{s}: {t}"); }
         let t = texts("auth", serde_json::json!({"capture": "auth-supabase", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Supabase"}}));
         assert!(has(&t, "Supabase has not been set up yet.") && has(&t, "Email") && !has(&t, "Phone") && !has(&t, "FACEBOOK"), "{t}");
+        let t = texts("auth", serde_json::json!({"capture": "auth-appwrite", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite"}}));
+        assert!(has(&t, "Appwrite has not been set up yet.") && has(&t, "Set up") && has(&t, "Email") && !has(&t, "Google") && !has(&t, "FACEBOOK"), "{t}");
+        let t = texts("auth", serde_json::json!({"capture": "auth-appwrite-on", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite", "appwrite.enabled": "true"}}));
+        assert!(!has(&t, "Appwrite has not been set up yet.") && has(&t, "Sign In Providers"), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-custom", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Custom", "auth.associate_data": "true"}}));
         assert!(has(&t, "Custom Authentication Settings") && has(&t, "User Data Type") && !has(&t, "Sign In Providers") && !has(&t, "Set up"), "{t}");
     }

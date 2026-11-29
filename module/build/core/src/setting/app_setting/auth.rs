@@ -1,12 +1,13 @@
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
 
-pub const TYPES: [(&str, &str); 3] = [("Firebase Auth", "Firebase"), ("Supabase", "Supabase"), ("Custom", "Custom")];
+pub const TYPES: [(&str, &str); 4] = [("Firebase Auth", "Firebase"), ("Supabase", "Supabase"), ("Appwrite", "Appwrite"), ("Custom", "Custom")];
 pub const UNSET: &str = "Unset";
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/authentication/";
 pub const FIREBASE_DOCS: &str = "https://docs.flutterflow.io/integrations/authentication/firebase/initial-setup/";
 pub const SUPABASE_DOCS: &str = "https://docs.flutterflow.io/integrations/authentication/supabase/initial-setup/";
+pub const APPWRITE_DOCS: &str = crate::setting::integration::appwrite::DOCS;
 pub const CUSTOM_DOCS: &str = "https://docs.flutterflow.io/integrations/authentication/custom-authentication/";
 pub const FIREBASE_TUTORIAL: &str = "https://www.youtube.com/watch?v=tL-sYPDyhNU";
 pub const SUPABASE_TUTORIAL: &str = "https://www.youtube.com/watch?v=QnXNpKWLCOU";
@@ -24,6 +25,7 @@ pub const ERROR_LOGGED_IN: &str = "Auth Page Setup — Project has authenticatio
 pub const WARNING_SAME: &str = "Auth Page Setup — Entry Page and Logged In Page should be different.";
 pub const ERROR_FIREBASE: &str = "Firebase Setup — Project uses Firebase Auth but Firebase config files are not uploaded.";
 pub const ERROR_SUPABASE: &str = "Supabase Setup — Supabase must be enabled in order to use Supabase Auth.";
+pub const ERROR_APPWRITE: &str = "Appwrite Setup — Appwrite must be enabled in order to use Appwrite Auth.";
 pub const ERROR_DATA_TYPE: &str = "Auth Setup — Authentication specifies user data type that does not exist.";
 
 pub struct Provider { pub name: &'static str, pub brand: bool, pub glyph: char, pub tutorial: &'static str, pub docs: &'static str }
@@ -40,6 +42,19 @@ pub const SUPABASE_PROVIDERS: [Provider; 3] = [
     Provider { name: "Apple", brand: true, glyph: '\u{f179}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/apple-auth/" },
     Provider { name: "Email", brand: false, glyph: '\u{e10f}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/email-auth/" },
 ];
+
+pub const APPWRITE_PROVIDERS: [Provider; 1] = [
+    Provider { name: "Email", brand: false, glyph: '\u{e10f}', tutorial: "", docs: crate::setting::integration::appwrite::EMAIL_DOCS },
+];
+
+pub fn providers_of(kind: &str) -> &'static [Provider] {
+    match kind {
+        "Firebase Auth" => &FIREBASE_PROVIDERS,
+        "Supabase" => &SUPABASE_PROVIDERS,
+        "Appwrite" => &APPWRITE_PROVIDERS,
+        _ => &[],
+    }
+}
 
 pub fn enabled(p: &Project) -> bool { setting::auth::ENABLED.on(p) }
 
@@ -108,6 +123,7 @@ pub fn firebase_files(p: &Project) -> bool {
     firebase_set_up(p) && (crate::run::local_backend::firebase(p) || !setting::firebase::ANDROID_CONFIG.is_blank(p) || !setting::firebase::IOS_CONFIG.is_blank(p))
 }
 pub fn supabase_set_up(p: &Project) -> bool { crate::action::online::supabase(p) }
+pub fn appwrite_set_up(p: &Project) -> bool { crate::setting::integration::appwrite::enabled(p) }
 
 pub fn user_data_type(p: &Project) -> Option<&crate::core::model::DataType> {
     if !setting::auth::ASSOCIATE_DATA.on(p) { return None; }
@@ -126,6 +142,7 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     match kind.as_str() {
         "Firebase Auth" if !firebase_files(p) => v.push((2, ERROR_FIREBASE.into())),
         "Supabase" if !supabase_set_up(p) => v.push((2, ERROR_SUPABASE.into())),
+        "Appwrite" if !appwrite_set_up(p) => v.push((2, ERROR_APPWRITE.into())),
         "Custom" if setting::auth::ASSOCIATE_DATA.on(p) && user_data_type(p).is_none() => v.push((2, ERROR_DATA_TYPE.into())),
         _ => {}
     }

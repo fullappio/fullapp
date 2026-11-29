@@ -6,6 +6,7 @@ pub fn firebase_configured(p: &Project) -> bool { crate::setting::project_setup:
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     v.extend(crate::setting::integration::supabase::page::issues(p));
+    v.extend(crate::setting::integration::appwrite::issues(p));
     v.extend(crate::setting::integration::sqlite::issues(p));
     v.extend(crate::setting::integration::algolia::issues(p));
     v.extend(crate::setting::integration::analytics::issues(p));
@@ -21,6 +22,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
         v.push(("path", "^1.9.0", "SQLite"));
     }
     if crate::setting::integration::analytics::exported(p) { v.push(("firebase_analytics", "^12.0.0", "Google Analytics")); }
+    v.extend(crate::setting::integration::appwrite::packages(p));
     v
 }
 
@@ -28,6 +30,7 @@ pub fn export_files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     let mut v = vec![];
     v.extend(crate::setting::integration::sqlite::export_files(p));
     v.extend(crate::setting::integration::analytics::export_file(p));
+    v.extend(crate::setting::integration::appwrite::export_files(p));
     v
 }
 
@@ -36,6 +39,7 @@ pub fn main_init(p: &Project) -> Vec<(String, String)> {
     if crate::setting::integration::sqlite::exported(p) {
         v.push(("import 'backend/sqlite/sqlite_manager.dart';".to_string(), "await SQLiteManager.initialize();".to_string()));
     }
+    v.extend(crate::setting::integration::appwrite::main_init(p));
     v
 }
 
@@ -72,6 +76,7 @@ pub fn gemini_errors(p: &Project) -> Vec<&'static str> {
 
 pub mod admob;
 pub mod algolia;
+pub mod appwrite;
 pub mod analytics;
 pub mod deployment_hash;
 pub mod mux;
