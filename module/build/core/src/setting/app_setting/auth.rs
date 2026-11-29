@@ -43,8 +43,11 @@ pub const SUPABASE_PROVIDERS: [Provider; 3] = [
     Provider { name: "Email", brand: false, glyph: '\u{e10f}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/email-auth/" },
 ];
 
-pub const APPWRITE_PROVIDERS: [Provider; 1] = [
+pub const APPWRITE_PROVIDERS: [Provider; 4] = [
+    Provider { name: "Google", brand: true, glyph: '\u{f1a0}', tutorial: "", docs: crate::setting::integration::appwrite::OAUTH_DOCS },
+    Provider { name: "Apple", brand: true, glyph: '\u{f179}', tutorial: "", docs: crate::setting::integration::appwrite::OAUTH_DOCS },
     Provider { name: "Email", brand: false, glyph: '\u{e10f}', tutorial: "", docs: crate::setting::integration::appwrite::EMAIL_DOCS },
+    Provider { name: "Anonymous", brand: false, glyph: '\u{e19f}', tutorial: "", docs: crate::setting::integration::appwrite::ANONYMOUS_DOCS },
 ];
 
 pub fn providers_of(kind: &str) -> &'static [Provider] {

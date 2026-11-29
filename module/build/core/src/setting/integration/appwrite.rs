@@ -5,12 +5,17 @@ use crate::export::codegen::CodeFile;
 pub const DOCS: &str = "https://appwrite.io/docs/products/auth";
 pub const EMAIL_DOCS: &str = "https://appwrite.io/docs/products/auth/email-password";
 pub const PLATFORM_DOCS: &str = "https://appwrite.io/docs/quick-starts/flutter";
+pub const OAUTH_DOCS: &str = "https://appwrite.io/docs/products/auth/oauth2";
+pub const ANONYMOUS_DOCS: &str = "https://appwrite.io/docs/products/auth/anonymous";
 pub const PACKAGE: &str = "appwrite";
 pub const VERSION: &str = "28.6.1";
 pub const DESUGAR: &str = "com.android.tools:desugar_jdk_libs:2.1.4";
 
 pub const BACKEND_FILE: &str = "lib/backend/appwrite/appwrite.dart";
 pub const AUTH_FILE: &str = "lib/auth/appwrite_auth/appwrite_auth.dart";
+pub const WEB_CALLBACK_FILE: &str = "web/auth.html";
+pub const CALLBACK_ACTIVITY: &str = "com.linusu.flutter_web_auth_2.CallbackActivity";
+pub const OAUTH_PROVIDERS: [(&str, &str); 2] = [("Google", "google"), ("Apple", "apple")];
 
 pub const ERROR_ENDPOINT: &str = "Appwrite Setup: Project uses Appwrite but the API endpoint is not specified";
 pub const ERROR_ENDPOINT_URL: &str = "Appwrite Setup: The Appwrite API endpoint must be an http(s) address ending with /v1, e.g. https://appwrite.example.com/v1";
@@ -36,6 +41,27 @@ pub fn endpoint_valid(value: &str) -> bool { http_url(value) && value.trim_end_m
 
 pub fn configured(p: &Project) -> bool {
     endpoint_valid(&endpoint(p)) && !project_id(p).is_empty()
+}
+
+pub fn supports(kind: &str, provider: &str) -> bool {
+    match kind {
+        "phone_sign_in" | "verify_sms_code" => false,
+        "login" => matches!(provider, "" | "Email" | "Google" | "Apple" | "Anonymous"),
+        _ => true,
+    }
+}
+
+pub fn signs_in_with(p: &Project, providers: &[&str]) -> bool {
+    auth(p) && crate::action::export::calls(p).iter().any(|c| c.kind == "login" && providers.contains(&c.get("provider")))
+}
+
+pub fn oauth(p: &Project) -> bool { signs_in_with(p, &["Google", "Apple"]) }
+pub fn anonymous(p: &Project) -> bool { signs_in_with(p, &["Anonymous"]) }
+
+pub fn callback_scheme(p: &Project) -> String { format!("appwrite-callback-{}", project_id(p)) }
+
+pub fn oauth_redirect(p: &Project, provider: &str) -> Option<String> {
+    configured(p).then(|| format!("{}/account/sessions/oauth2/callback/{provider}/{}", endpoint(p), project_id(p)))
 }
 
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
@@ -72,13 +98,59 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         text: BACKEND.replace("__ENDPOINT__", &q(&endpoint(p))).replace("__PROJECT__", &q(&project_id(p))).replace("__REDIRECT__", &q(&redirect_url(p))),
     });
     if auth(p) {
-        v.push(CodeFile { path: AUTH_FILE.into(), text: AUTH.into() });
+        v.push(CodeFile { path: AUTH_FILE.into(), text: auth_dart(p) });
+    }
+    if oauth(p) {
+        v.push(CodeFile { path: WEB_CALLBACK_FILE.into(), text: WEB_CALLBACK.into() });
     }
     v
 }
 
+pub fn auth_dart(p: &Project) -> String {
+    let mut s = AUTH.to_string();
+    if oauth(p) {
+        s = s.replacen("import 'package:appwrite/models.dart' as models;\n", "import 'package:appwrite/enums.dart' as enums;\nimport 'package:appwrite/models.dart' as models;\nimport 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:flutter/services.dart' show PlatformException;\n", 1);
+        s.push_str(OAUTH_DART);
+    }
+    if anonymous(p) {
+        s = s.replacen(CREATE_ACCOUNT_DART, CONVERT_ACCOUNT_DART, 1);
+        s.push_str(ANONYMOUS_DART);
+    }
+    s
+}
+
+pub fn auth_util(p: &Project) -> String {
+    let mut s = AUTH_UTIL.to_string();
+    let mut methods = String::new();
+    if signs_in_with(p, &["Google"]) { methods.push_str(GOOGLE_UTIL_DART); }
+    if signs_in_with(p, &["Apple"]) { methods.push_str(APPLE_UTIL_DART); }
+    if anonymous(p) {
+        methods.push_str(ANONYMOUS_UTIL_DART);
+        s = s.replacen(PASSWORD_DIALOG_DART, PASSWORD_DIALOG_TITLED_DART, 1).replacen(UPDATE_EMAIL_DIALOG_DART, UPDATE_EMAIL_ANONYMOUS_DART, 1);
+    }
+    s.replacen(CREATE_ACCOUNT_UTIL_DART, &format!("{CREATE_ACCOUNT_UTIL_DART}{methods}"), 1)
+}
+
 pub fn platform_file(p: &Project, path: &str, source: String) -> String {
-    if !enabled(p) || path != "android/app/build.gradle" || source.contains("coreLibraryDesugaringEnabled") { return source; }
+    match path {
+        "android/app/build.gradle" => desugared(p, source),
+        "android/app/src/main/AndroidManifest.xml" => with_callback_activity(p, source),
+        _ => source,
+    }
+}
+
+fn with_callback_activity(p: &Project, source: String) -> String {
+    if !oauth(p) || source.contains(CALLBACK_ACTIVITY) { return source; }
+    let Some(at) = source.rfind("    </application>") else { return source };
+    let scheme = crate::setting::app_setting::auth::xml(&callback_scheme(p));
+    let activity = format!("        <activity android:name=\"{CALLBACK_ACTIVITY}\" android:exported=\"true\" android:taskAffinity=\"\">\n            <intent-filter android:label=\"flutter_web_auth_2\">\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <category android:name=\"android.intent.category.BROWSABLE\" />\n                <data android:scheme=\"{scheme}\" />\n            </intent-filter>\n        </activity>\n");
+    let mut s = source;
+    s.insert_str(at, &activity);
+    s
+}
+
+fn desugared(p: &Project, source: String) -> String {
+    if !enabled(p) || source.contains("coreLibraryDesugaringEnabled") { return source; }
     let mut s = source.replacen("    compileOptions {\n", "    compileOptions {\n        coreLibraryDesugaringEnabled true\n", 1);
     if !s.contains("coreLibraryDesugaringEnabled") { return source; }
     s.push_str(&format!("dependencies {{ coreLibraryDesugaring '{DESUGAR}' }}\n"));
@@ -316,6 +388,86 @@ class AppwriteAuthManager {
 }
 "#;
 
+const CREATE_ACCOUNT_DART: &str = "Future<models.User> appwriteCreateAccount(String email, String password) async {\n  await AppwriteBackend.account.create(";
+const CONVERT_ACCOUNT_DART: &str = "Future<models.User> appwriteCreateAccount(String email, String password) async {\n  if (appwriteUserIsAnonymous) {\n    final user = await AppwriteBackend.account.updateEmail(email: email.trim(), password: password);\n    _setAppwriteUser(user);\n    return user;\n  }\n  await AppwriteBackend.account.create(";
+
+const OAUTH_DART: &str = r#"
+Future<models.User> _appwriteSignInWithOAuth(enums.OAuthProvider provider) async {
+  if (_currentAppwriteUser?.email.isNotEmpty ?? false) await _endSession();
+  try {
+    if (kIsWeb) {
+      final callback = '${Uri.base.origin}/auth.html';
+      final result = await AppwriteBackend.account.createOAuth2Session(provider: provider, success: callback, failure: callback);
+      final error = Uri.tryParse('$result')?.queryParameters['error'];
+      if (error != null && error.isNotEmpty) throw AppwriteException(error);
+    } else {
+      await AppwriteBackend.account.createOAuth2Session(provider: provider);
+    }
+  } on PlatformException catch (e) {
+    throw AppwriteException(e.code == 'CANCELED' ? 'Sign in cancelled' : e.message ?? e.code);
+  }
+  final user = await AppwriteBackend.account.get();
+  _setAppwriteUser(user);
+  return user;
+}
+
+Future<models.User> appwriteSignInWithGoogle() => _appwriteSignInWithOAuth(enums.OAuthProvider.google);
+
+Future<models.User> appwriteSignInWithApple() => _appwriteSignInWithOAuth(enums.OAuthProvider.apple);
+"#;
+
+const ANONYMOUS_DART: &str = r#"
+bool get appwriteUserIsAnonymous => _currentAppwriteUser != null && _currentAppwriteUser!.email.isEmpty;
+
+Future<models.User> appwriteSignInAnonymously() async {
+  final current = _currentAppwriteUser;
+  if (current != null && current.email.isEmpty) return current;
+  try {
+    await AppwriteBackend.account.createAnonymousSession();
+  } on AppwriteException catch (e) {
+    if (e.type != 'user_session_already_exists') rethrow;
+    await _endSession();
+    await AppwriteBackend.account.createAnonymousSession();
+  }
+  final user = await AppwriteBackend.account.get();
+  _setAppwriteUser(user);
+  return user;
+}
+"#;
+
+const CREATE_ACCOUNT_UTIL_DART: &str = "  Future<models.User?> createAccountWithEmail(BuildContext context, String email, String password) =>\n      _signIn(context, () => appwriteCreateAccount(email, password));\n";
+const GOOGLE_UTIL_DART: &str = "\n  Future<models.User?> signInWithGoogle(BuildContext context) => _signIn(context, appwriteSignInWithGoogle);\n";
+const APPLE_UTIL_DART: &str = "\n  Future<models.User?> signInWithApple(BuildContext context) => _signIn(context, appwriteSignInWithApple);\n";
+const ANONYMOUS_UTIL_DART: &str = "\n  Future<models.User?> signInAnonymously(BuildContext context) => _signIn(context, appwriteSignInAnonymously);\n";
+const PASSWORD_DIALOG_DART: &str = "  Future<String?> _currentPassword(BuildContext context) {\n    var password = '';\n    return showDialog<String>(\n      context: context,\n      builder: (dialogContext) => AlertDialog(\n        title: const Text('Current password'),\n";
+const PASSWORD_DIALOG_TITLED_DART: &str = "  Future<String?> _currentPassword(BuildContext context, {String title = 'Current password'}) {\n    var password = '';\n    return showDialog<String>(\n      context: context,\n      builder: (dialogContext) => AlertDialog(\n        title: Text(title),\n";
+const UPDATE_EMAIL_DIALOG_DART: &str = "  Future updateEmail({required String email, required BuildContext context}) async {\n    final password = await _currentPassword(context);\n";
+const UPDATE_EMAIL_ANONYMOUS_DART: &str = "  Future updateEmail({required String email, required BuildContext context}) async {\n    final password = await _currentPassword(context, title: appwriteUserIsAnonymous ? 'Choose a password' : 'Current password');\n";
+
+pub const WEB_CALLBACK: &str = r#"<!DOCTYPE html>
+<title>Authentication complete</title>
+<p>Authentication is complete. If this does not happen automatically, please close the window.</p>
+<script>
+  function postAuthenticationMessage() {
+    const message = {
+      'flutter-web-auth-2': window.location.href
+    };
+
+    if (window.opener) {
+      window.opener.postMessage(message, window.location.origin);
+      window.close();
+    } else if (window.parent && window.parent !== window) {
+      window.parent.postMessage(message, window.location.origin);
+    } else {
+      localStorage.setItem('flutter-web-auth-2', window.location.href);
+      window.close();
+    }
+  }
+
+  postAuthenticationMessage();
+</script>
+"#;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,6 +546,82 @@ mod tests {
         let main = file(&files, "lib/main.dart");
         assert!(main.contains("await AppwriteBackend.initialize();") && !main.contains("restoreAppwriteSession"), "{main}");
     }
+
+    fn signing_in_with(providers: &[&str]) -> Project {
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "fullapp-test");
+        for provider in providers {
+            let mut c = crate::action::new_call(crate::action::def("login").unwrap());
+            c.params.insert("provider".into(), (*provider).into());
+            let mut button = Node::new(Kind::Button);
+            button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(c)] });
+            p.pages[0].root.children.push(button);
+        }
+        p
+    }
+
+    #[test]
+    fn google_and_apple_sign_in_open_an_oauth2_session_and_add_the_callbacks() {
+        let p = signing_in_with(&["Google", "Apple"]);
+        assert!(oauth(&p) && !anonymous(&p));
+        let files = crate::export::codegen::all_files(&p);
+        let auth = file(&files, AUTH_FILE);
+        for want in ["import 'package:appwrite/enums.dart' as enums;", "createOAuth2Session(provider: provider, success: callback, failure: callback)", "createOAuth2Session(provider: provider);", "enums.OAuthProvider.google", "enums.OAuthProvider.apple", "'${Uri.base.origin}/auth.html'"] {
+            assert!(auth.contains(want), "{want}: {auth}");
+        }
+        assert!(!auth.contains("createAnonymousSession"), "{auth}");
+        let util = file(&files, "lib/auth/auth_util.dart");
+        assert!(util.contains("signInWithGoogle(BuildContext context) => _signIn(context, appwriteSignInWithGoogle);") && util.contains("signInWithApple(BuildContext context)") && !util.contains("signInAnonymously"), "{util}");
+        let page = files.iter().find(|f| f.text.contains("await authManager.signInWithGoogle(context);")).expect("the Google button signs in");
+        assert!(page.text.contains("await authManager.signInWithApple(context);"), "{}", page.text);
+        assert_eq!(file(&files, WEB_CALLBACK_FILE), WEB_CALLBACK);
+        assert!(WEB_CALLBACK.contains("'flutter-web-auth-2': window.location.href") && WEB_CALLBACK.contains("window.opener.postMessage(message, window.location.origin);"));
+        let platform = crate::editor::code::file_editor::export_files(&p);
+        let manifest = file(&platform, "android/app/src/main/AndroidManifest.xml");
+        let activity = manifest.find(CALLBACK_ACTIVITY).expect(manifest);
+        assert!(activity < manifest.rfind("</application>").unwrap(), "{manifest}");
+        for want in ["android:exported=\"true\"", "android:taskAffinity=\"\"", "<data android:scheme=\"appwrite-callback-fullapp-test\" />", "android.intent.category.BROWSABLE"] {
+            assert!(manifest[activity..].contains(want), "{want}: {manifest}");
+        }
+        assert_eq!(crate::editor::code::file_editor::xml_errors("android/app/src/main/AndroidManifest.xml", manifest), Vec::<String>::new());
+        let podfile = file(&platform, "ios/Podfile");
+        let ios: f32 = podfile.lines().find_map(|l| l.strip_prefix("platform :ios, '")).and_then(|v| v.trim_end_matches('\'').parse().ok()).expect(podfile);
+        assert!(ios >= 13.0, "flutter_web_auth_2 uses ASWebAuthenticationSession: iOS 13 or later ({podfile})");
+        let all: String = files.iter().chain(platform.iter()).map(|f| f.text.as_str()).collect();
+        assert!(!all.contains("client_secret") && !all.contains("clientSecret") && !all.contains(".p8"));
+    }
+
+    #[test]
+    fn anonymous_sign_in_creates_an_anonymous_session_and_create_account_converts_it() {
+        let p = signing_in_with(&["Anonymous"]);
+        assert!(anonymous(&p) && !oauth(&p));
+        let files = crate::export::codegen::all_files(&p);
+        let auth = file(&files, AUTH_FILE);
+        assert!(auth.contains("await AppwriteBackend.account.createAnonymousSession();") && auth.contains("bool get appwriteUserIsAnonymous"), "{auth}");
+        let create = auth.find("Future<models.User> appwriteCreateAccount").unwrap();
+        assert!(auth[create..].starts_with(CONVERT_ACCOUNT_DART), "{auth}");
+        assert!(!auth.contains("createOAuth2Session") && !auth.contains("package:appwrite/enums.dart"), "{auth}");
+        let util = file(&files, "lib/auth/auth_util.dart");
+        assert!(util.contains("signInAnonymously(BuildContext context) => _signIn(context, appwriteSignInAnonymously);"), "{util}");
+        assert!(util.contains("_currentPassword(context, title: appwriteUserIsAnonymous ? 'Choose a password' : 'Current password')") && util.contains("title: Text(title),"), "{util}");
+        assert!(!files.iter().any(|f| f.path == WEB_CALLBACK_FILE));
+        assert!(!file(&crate::editor::code::file_editor::export_files(&p), "android/app/src/main/AndroidManifest.xml").contains(CALLBACK_ACTIVITY));
+        let sources = files.iter().find(|f| f.path.ends_with("variable_sources.dart")).unwrap();
+        assert!(sources.text.contains("bool get loggedIn => currentAppwriteUser != null;"));
+    }
+
+    #[test]
+    fn the_redirect_uri_is_the_appwrite_callback_of_each_provider() {
+        let mut p = signing_in_with(&[]);
+        assert_eq!(oauth_redirect(&p, "google").as_deref(), Some("https://appwrite.example.com/v1/account/sessions/oauth2/callback/google/fullapp-test"));
+        assert_eq!(oauth_redirect(&p, "apple").as_deref(), Some("https://appwrite.example.com/v1/account/sessions/oauth2/callback/apple/fullapp-test"));
+        assert_eq!(callback_scheme(&p), "appwrite-callback-fullapp-test");
+        appwrite::PROJECT_ID.set(&mut p, "");
+        assert_eq!(oauth_redirect(&p, "google"), None);
+        assert!(supports("login", "Google") && supports("login", "") && supports("logout", "") && !supports("login", "GitHub") && !supports("login", "JWT Token") && !supports("phone_sign_in", ""));
+    }
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -402,9 +630,19 @@ pub const TEST_ENDPOINT: &str = "https://appwrite.example.com/v1";
 pub const TEST_PROJECT_ID: &str = "fullapp-test-project";
 #[cfg(any(test, feature = "test-support"))]
 pub const TEST_PROJECT_FILE: &str = "golden/project/appwrite_auth.json";
+#[cfg(any(test, feature = "test-support"))]
+pub const TEST_OAUTH_PROJECT_FILE: &str = "golden/project/appwrite_oauth.json";
+#[cfg(any(test, feature = "test-support"))]
+pub const TEST_PACKAGE: &str = "com.mycompany.appwriteauth";
 
 #[cfg(any(test, feature = "test-support"))]
-pub fn test_project() -> Project {
+pub fn test_project() -> Project { build_test_project("appwrite_auth", false) }
+
+#[cfg(any(test, feature = "test-support"))]
+pub fn test_oauth_project() -> Project { build_test_project("appwrite_oauth", true) }
+
+#[cfg(any(test, feature = "test-support"))]
+fn build_test_project(name: &str, oauth: bool) -> Project {
     use crate::core::bindings::{Binding, Source};
     use crate::core::model::*;
     let call = |kind: &str, params: &[(&str, String)]| {
@@ -433,7 +671,7 @@ pub fn test_project() -> Project {
         n.props.bindings.insert("text".into(), b);
         n
     };
-    let mut p = project_from_template("Blank", "appwrite_auth");
+    let mut p = project_from_template("Blank", name);
     let home = p.pages[0].id;
     let mut login = Page::new("LoginPage");
     login.id = 9600;
@@ -448,6 +686,11 @@ pub fn test_project() -> Project {
         button(9604, "Create an account", vec![Action::NavigateTo { page: sign_up.id }]),
         button(9606, "Forgot password?", vec![call("reset_password", &[("email", w(9601))])]),
     ];
+    if oauth {
+        for (id, label, provider) in [(9607, "Continue with Google", "Google"), (9608, "Continue with Apple", "Apple"), (9609, "Continue as a guest", "Anonymous")] {
+            login.root.children.push(button(id, label, vec![call("login", &[("provider", provider.to_string()), ("then", home.to_string())])]));
+        }
+    }
     sign_up.root.children = vec![
         title(9615, "Create your account"),
         field(9611, "Email", false),
@@ -462,6 +705,10 @@ pub fn test_project() -> Project {
         user(9622, "Authenticated User / User ID"),
         button(9623, "Log Out", vec![call("logout", &[("then", login.id.to_string())])]),
     ];
+    if oauth {
+        p.pages[0].root.children.push(button(9624, "Save my account", vec![Action::NavigateTo { page: sign_up.id }]));
+        crate::core::project_setting::app::PACKAGE_ID.set(&mut p, TEST_PACKAGE);
+    }
     let entry = login.id;
     p.pages.push(login);
     p.pages.push(sign_up);
@@ -480,15 +727,39 @@ pub fn test_project() -> Project {
 mod project_tests {
     use super::*;
 
-    fn golden() -> Project {
-        let text = std::fs::read_to_string(crate::repo::root().join(TEST_PROJECT_FILE)).expect(TEST_PROJECT_FILE);
+    fn read(file: &str) -> Project {
+        let text = std::fs::read_to_string(crate::repo::root().join(file)).expect(file);
         crate::core::model::project_from_json(&text).unwrap()
+    }
+    fn golden() -> Project { read(TEST_PROJECT_FILE) }
+
+    #[test]
+    #[ignore = "writes golden/project/appwrite_auth.json and appwrite_oauth.json from test_project() and test_oauth_project()"]
+    fn write_the_test_project() {
+        std::fs::write(crate::repo::root().join(TEST_PROJECT_FILE), crate::core::model::project_to_json(&test_project())).unwrap();
+        std::fs::write(crate::repo::root().join(TEST_OAUTH_PROJECT_FILE), crate::core::model::project_to_json(&test_oauth_project())).unwrap();
     }
 
     #[test]
-    #[ignore = "writes golden/project/appwrite_auth.json from test_project()"]
-    fn write_the_test_project() {
-        std::fs::write(crate::repo::root().join(TEST_PROJECT_FILE), crate::core::model::project_to_json(&test_project())).unwrap();
+    fn the_oauth_test_project_signs_in_with_google_apple_and_anonymously() {
+        let p = read(TEST_OAUTH_PROJECT_FILE);
+        assert!(oauth(&p) && anonymous(&p) && crate::setting::app_setting::auth::issues(&p).is_empty() && issues(&p).is_empty());
+        let calls = crate::action::export::calls(&p);
+        assert!(calls.iter().all(|c| crate::action::export::problems(c, &p).is_empty()), "{calls:?}");
+        let files = crate::export::codegen::all_files(&p);
+        let all: String = files.iter().map(|f| f.text.as_str()).collect();
+        for want in ["await authManager.signInWithGoogle(context);", "await authManager.signInWithApple(context);", "await authManager.signInAnonymously(context);", "authManager.signInWithEmail(context,"] {
+            assert!(all.contains(want), "{want}");
+        }
+        assert!(files.iter().any(|f| f.path == WEB_CALLBACK_FILE));
+        let manifest = file_text(&crate::editor::code::file_editor::export_files(&p), "android/app/src/main/AndroidManifest.xml");
+        assert!(manifest.contains(&format!("<data android:scheme=\"appwrite-callback-{TEST_PROJECT_ID}\" />")), "{manifest}");
+        assert_eq!(crate::setting::general::app_details::android_package(&p), TEST_PACKAGE);
+        assert_eq!(crate::setting::general::app_details::android_package(&golden()), TEST_PACKAGE);
+    }
+
+    fn file_text(files: &[CodeFile], path: &str) -> String {
+        files.iter().find(|f| f.path == path).map(|f| f.text.clone()).unwrap_or_else(|| panic!("no {path}"))
     }
 
     #[test]
@@ -507,19 +778,43 @@ mod project_tests {
     }
 
     #[test]
-    fn appwrite_actions_sign_in_with_email_only() {
+    fn appwrite_actions_refuse_github_jwt_and_phone() {
         let mut p = golden();
-        let mut google = crate::action::new_call(crate::action::def("login").unwrap());
-        google.params.insert("provider".into(), "Google".into());
-        assert!(crate::action::export::problems(&google, &p).contains(&crate::action::export::APPWRITE_EMAIL_ONLY.to_string()));
-        let phone = crate::action::new_call(crate::action::def("phone_sign_in").unwrap());
-        assert!(crate::action::export::problems(&phone, &p).contains(&crate::action::export::APPWRITE_EMAIL_ONLY.to_string()));
+        let unsupported = crate::action::export::APPWRITE_UNSUPPORTED.to_string();
+        let login = |provider: &str| {
+            let mut c = crate::action::new_call(crate::action::def("login").unwrap());
+            c.params.insert("provider".into(), provider.into());
+            c
+        };
+        for provider in ["GitHub", "JWT Token"] {
+            assert!(crate::action::export::problems(&login(provider), &p).contains(&unsupported), "{provider}");
+        }
+        for provider in ["Google", "Apple", "Anonymous"] {
+            assert!(!crate::action::export::problems(&login(provider), &p).contains(&unsupported), "{provider}");
+        }
+        for kind in ["phone_sign_in", "verify_sms_code"] {
+            let c = crate::action::new_call(crate::action::def(kind).unwrap());
+            assert!(crate::action::export::problems(&c, &p).contains(&unsupported), "{kind}");
+        }
         let delete = crate::action::new_call(crate::action::def("delete_user").unwrap());
         p.pages[0].on_load.push(crate::core::model::Action::Do(delete.clone()));
-        p.pages[0].on_load.push(crate::core::model::Action::Do(google));
+        p.pages[0].on_load.push(crate::core::model::Action::Do(login("GitHub")));
+        p.pages[0].on_load.push(crate::core::model::Action::Do(login("JWT Token")));
         assert!(crate::action::export::problems(&delete, &p).is_empty());
+        assert!(!oauth(&p) && !anonymous(&p));
         let all: String = crate::export::codegen::all_files(&p).iter().map(|f| f.text.clone()).collect();
-        assert!(all.contains("await authManager.deleteUser(context);") && !all.contains("signInWithGoogle"));
+        assert!(all.contains("await authManager.deleteUser(context);") && !all.contains("signInWithGithub") && !all.contains("signInWithJwtToken"));
+    }
+
+    #[test]
+    fn the_email_test_project_has_no_oauth_code() {
+        let p = golden();
+        assert!(!oauth(&p) && !anonymous(&p));
+        let files = crate::export::codegen::all_files(&p);
+        assert!(!files.iter().any(|f| f.path == WEB_CALLBACK_FILE));
+        let all: String = files.iter().map(|f| f.text.as_str()).collect();
+        assert!(!all.contains("createOAuth2Session") && !all.contains("createAnonymousSession"));
+        assert!(!file_text(&crate::editor::code::file_editor::export_files(&p), "android/app/src/main/AndroidManifest.xml").contains(CALLBACK_ACTIVITY));
     }
 }
 
@@ -553,6 +848,10 @@ mod end_to_end {
         let body = response.text().map_err(|e| e.to_string())?;
         if !status.is_success() { return Err(format!("{status}: {body}")); }
         Ok(serde_json::from_str(&body).unwrap_or(serde_json::Value::Null))
+    }
+
+    fn delete_user(endpoint: &str, project: &str, key: &str, id: &str) -> bool {
+        users_api(endpoint, project, key, true, &format!("/users/{id}")).is_ok()
     }
 
     fn delete_users(endpoint: &str, project: &str, key: &str, email: &str) -> Vec<String> {
@@ -589,14 +888,17 @@ class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
-  test('Appwrite: create an account, sign out, sign in again and read the user', () async {
-    final email = Platform.environment['FULLAPP_APPWRITE_EMAIL']!;
-    final password = Platform.environment['FULLAPP_APPWRITE_PASSWORD']!;
+  setUpAll(() async {
     final dir = await Directory.systemTemp.createTemp('fullapp-appwrite-');
     addTearDown(() => dir.delete(recursive: true));
     PathProviderPlatform.instance = _Paths(dir.path);
     PackageInfo.setMockInitialValues(appName: 'appwrite_auth', packageName: '__IDENTIFIER__', version: '1.0.0', buildNumber: '1', buildSignature: '');
     await AppwriteBackend.initialize();
+  });
+
+  test('Appwrite: create an account, sign out, sign in again and read the user', () async {
+    final email = Platform.environment['FULLAPP_APPWRITE_EMAIL']!;
+    final password = Platform.environment['FULLAPP_APPWRITE_PASSWORD']!;
     expect(await restoreAppwriteSession(), isNull);
     final created = await appwriteCreateAccount(email, password);
     expect(created.email, email);
@@ -615,6 +917,36 @@ void main() {
     stdout.writeln('APPWRITE_E2E_OK ${created.$id}');
     await appwriteSignOut();
   });
+
+  test('Appwrite: sign in anonymously, read the user, sign out, then turn a guest into an email account', () async {
+    final email = Platform.environment['FULLAPP_APPWRITE_GUEST_EMAIL']!;
+    final password = Platform.environment['FULLAPP_APPWRITE_PASSWORD']!;
+    expect(await restoreAppwriteSession(), isNull);
+    final guest = await appwriteSignInAnonymously();
+    stdout.writeln('APPWRITE_ANONYMOUS_USER ${guest.$id}');
+    expect(guest.email, '');
+    expect(appwriteUserIsAnonymous, isTrue);
+    expect(currentUserUid, guest.$id);
+    expect(currentUserEmail, '');
+    expect((await restoreAppwriteSession())?.$id, guest.$id);
+    expect((await appwriteSignInAnonymously()).$id, guest.$id);
+    await appwriteSignOut();
+    expect(currentAppwriteUser, isNull);
+    expect(currentUserUid, '');
+    expect(await restoreAppwriteSession(), isNull);
+    final second = await appwriteSignInAnonymously();
+    stdout.writeln('APPWRITE_ANONYMOUS_USER ${second.$id}');
+    expect(second.$id, isNot(guest.$id));
+    final converted = await appwriteCreateAccount(email, password);
+    expect(converted.$id, second.$id);
+    expect(converted.email, email);
+    expect(appwriteUserIsAnonymous, isFalse);
+    await appwriteSignOut();
+    final again = await appwriteSignIn(email, password);
+    expect(again.$id, second.$id);
+    stdout.writeln('APPWRITE_ANONYMOUS_OK ${guest.$id} ${second.$id}');
+    await appwriteSignOut();
+  });
 }
 "#;
 
@@ -624,7 +956,7 @@ void main() {
         let env = config();
         let get = |k: &str| env.get(k).cloned().filter(|v| !v.is_empty()).unwrap_or_else(|| panic!("{k} missing from ~/{CONFIG}"));
         let (url, project, key) = (get("APPWRITE_ENDPOINT").trim_end_matches('/').to_string(), get("APPWRITE_PROJECT_ID"), get("APPWRITE_API_KEY"));
-        let text = std::fs::read_to_string(crate::repo::root().join(TEST_PROJECT_FILE)).unwrap();
+        let text = std::fs::read_to_string(crate::repo::root().join(TEST_OAUTH_PROJECT_FILE)).unwrap();
         let mut p = crate::core::model::project_from_json(&text).unwrap();
         appwrite::ENDPOINT.set(&mut p, url.clone());
         appwrite::PROJECT_ID.set(&mut p, project.clone());
@@ -645,11 +977,18 @@ void main() {
         let got = Command::new(&flutter).args(["pub", "get", "--suppress-analytics"]).current_dir(&dir).output().unwrap();
         assert!(got.status.success(), "flutter pub get: {}{}", String::from_utf8_lossy(&got.stdout), String::from_utf8_lossy(&got.stderr));
         let email = format!("fullapp-test-{stamp}@example.com");
+        let guest_email = format!("fullapp-test-{stamp}-guest@example.com");
         let password = format!("Fa-{stamp}-pw");
         let run = Command::new(&flutter).args(["test", "--suppress-analytics", "test/appwrite_e2e_test.dart"]).current_dir(&dir)
-            .env("FULLAPP_APPWRITE_EMAIL", &email).env("FULLAPP_APPWRITE_PASSWORD", &password).output().unwrap();
+            .env("FULLAPP_APPWRITE_EMAIL", &email).env("FULLAPP_APPWRITE_GUEST_EMAIL", &guest_email).env("FULLAPP_APPWRITE_PASSWORD", &password).output().unwrap();
         let out = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
         let deleted = delete_users(&url, &project, &key, &email);
+        let mut guests: Vec<String> = out.match_indices("APPWRITE_ANONYMOUS_USER ")
+            .map(|(i, m)| out[i + m.len()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>())
+            .filter(|id| !id.is_empty()).collect();
+        guests.sort();
+        guests.dedup();
+        let guests_deleted = guests.iter().filter(|id| delete_user(&url, &project, &key, id)).count();
         let _ = std::fs::remove_dir_all(&dir);
         let shown = out.replace(&url, "<endpoint>").replace(&project, "<project>");
         if out.contains("Invalid Origin") || out.contains("general_unknown_origin") {
@@ -657,6 +996,8 @@ void main() {
         }
         assert!(run.status.success() && out.contains("APPWRITE_E2E_OK"), "flutter test failed:\n{shown}");
         assert_eq!(deleted.len(), 1, "the test account {email} is deleted through the Users API");
-        println!("Appwrite end to end: account created, signed out, signed in, user read, then deleted ({email})");
+        assert!(out.contains("APPWRITE_ANONYMOUS_OK"), "the anonymous test did not finish:\n{shown}");
+        assert_eq!((guests.len(), guests_deleted), (2, 2), "both anonymous accounts are deleted through the Users API: {guests:?}");
+        println!("Appwrite end to end: account created, signed out, signed in, user read, then deleted ({email}); anonymous session created, user read, signed out, a second guest turned into {guest_email}, then both deleted ({})", guests.join(", "));
     }
 }
