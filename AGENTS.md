@@ -230,16 +230,24 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 ## Appwrite (authentification des apps créées)
 
 Réglages › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API) et le type
-« Appwrite » de Réglages › Authentication : email et mot de passe seulement. Tout est dans
+« Appwrite » de Réglages › Authentication : email et mot de passe, Google, Apple (`createOAuth2Session`) et anonyme
+(`createAnonymousSession` ; Create Account change un invité en compte email par `updateEmail`). GitHub, JWT et
+téléphone restent refusés (`APPWRITE_UNSUPPORTED`). Les identifiants OAuth se règlent dans la console Appwrite, jamais
+dans l'app ; la carte des fournisseurs donne l'URI de redirection de Google et d'Apple
+(`<API>/account/sessions/oauth2/callback/<google|apple>/<ID du projet>`). Seulement quand Google ou Apple sert :
+l'activité de rappel `CallbackActivity` (schéma `appwrite-callback-<ID du projet>`) dans `AndroidManifest.xml` et
+`web/auth.html` ; iOS (≥ 13) et macOS (≥ 10.15, `network.client`) n'ont rien de plus à ajouter. Tout est dans
 `module/build/core/src/setting/integration/appwrite.rs` (clés `appwrite.*`, erreurs, paquet `appwrite`, client créé
 dans `main`, `lib/backend/appwrite/appwrite.dart`, `lib/auth/appwrite_auth/appwrite_auth.dart`, `lib/auth/auth_util.dart`).
-Projet de test : `golden/project/appwrite_auth.json` (valeurs factices), dans la porte T5.
+Projets de test : `golden/project/appwrite_auth.json` (email) et `appwrite_oauth.json` (email, Google, Apple, invité ;
+même identifiant `com.mycompany.appwriteauth`), valeurs factices, dans la porte T5.
 
 ```sh
 # test de bout en bout, ignoré par défaut : exporte le projet de test avec les valeurs de
 # ~/.config/fullapp/appwrite-test.env (APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, APPWRITE_API_KEY ; hors du dépôt),
-# `flutter test` crée fullapp-test-<horodatage>@example.com, se déconnecte, se reconnecte, lit l'utilisateur ; puis le
-# compte est supprimé par l'API Users avec la clé (Rust)
+# `flutter test` crée fullapp-test-<horodatage>@example.com, se déconnecte, se reconnecte, lit l'utilisateur ; puis
+# une session anonyme (lecture, déconnexion) et un second invité changé en compte email ; les comptes sont supprimés
+# par l'API Users avec la clé (Rust). Google et Apple sont couverts par les tests du code généré.
 cargo test -p fullapp-build-core appwrite_end_to_end -- --ignored --nocapture
 ```
 

@@ -1,0 +1,877 @@
+{
+  "ai_agents": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "app_state": [],
+  "assets": [],
+  "collections": [],
+  "components": [],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [],
+  "data_types": [],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 9,
+  "initial_page": 9600,
+  "name": "appwrite_oauth",
+  "package_name": "appwrite_oauth",
+  "pages": [
+    {
+      "app_bar": {
+        "after_body": true,
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 4294967326,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9620,
+            "kind": "Text",
+            "props": {
+              "text": "Signed in"
+            }
+          },
+          {
+            "children": [],
+            "id": 9621,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "Authenticated User / Email",
+                  "page": null,
+                  "source": "Global",
+                  "ty": "String"
+                }
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 9622,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "Authenticated User / User ID",
+                  "page": null,
+                  "source": "Global",
+                  "ty": "String"
+                }
+              }
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "logout",
+                      "output": "",
+                      "params": {
+                        "then": "9600"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9623,
+            "kind": "Button",
+            "props": {
+              "text": "Log Out"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "NavigateTo": {
+                      "page": 9610
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9624,
+            "kind": "Button",
+            "props": {
+              "text": "Save my account"
+            }
+          }
+        ],
+        "id": 4294967327,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 9600,
+      "name": "LoginPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9605,
+            "kind": "Text",
+            "props": {
+              "text": "Sign in"
+            }
+          },
+          {
+            "children": [],
+            "id": 9601,
+            "kind": "TextField",
+            "props": {
+              "label": "Email"
+            }
+          },
+          {
+            "children": [],
+            "id": 9602,
+            "kind": "TextField",
+            "props": {
+              "label": "Password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "{{widget:9601}}",
+                        "password": "{{widget:9602}}",
+                        "provider": "Email",
+                        "then": "4294967326"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9603,
+            "kind": "Button",
+            "props": {
+              "text": "Log In"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "NavigateTo": {
+                      "page": 9610
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9604,
+            "kind": "Button",
+            "props": {
+              "text": "Create an account"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "reset_password",
+                      "output": "",
+                      "params": {
+                        "email": "{{widget:9601}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9606,
+            "kind": "Button",
+            "props": {
+              "text": "Forgot password?"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "",
+                        "password": "",
+                        "provider": "Google",
+                        "then": "4294967326"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9607,
+            "kind": "Button",
+            "props": {
+              "text": "Continue with Google"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "",
+                        "password": "",
+                        "provider": "Apple",
+                        "then": "4294967326"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9608,
+            "kind": "Button",
+            "props": {
+              "text": "Continue with Apple"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "",
+                        "password": "",
+                        "provider": "Anonymous",
+                        "then": "4294967326"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9609,
+            "kind": "Button",
+            "props": {
+              "text": "Continue as a guest"
+            }
+          }
+        ],
+        "id": 4294967329,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/loginPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 9610,
+      "name": "SignUpPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9615,
+            "kind": "Text",
+            "props": {
+              "text": "Create your account"
+            }
+          },
+          {
+            "children": [],
+            "id": 9611,
+            "kind": "TextField",
+            "props": {
+              "label": "Email"
+            }
+          },
+          {
+            "children": [],
+            "id": 9612,
+            "kind": "TextField",
+            "props": {
+              "label": "Password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "id": 9613,
+            "kind": "TextField",
+            "props": {
+              "label": "Confirm password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "create_account",
+                      "output": "",
+                      "params": {
+                        "confirm": "{{widget:9613}}",
+                        "email": "{{widget:9611}}",
+                        "password": "{{widget:9612}}",
+                        "then": "4294967326"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9614,
+            "kind": "Button",
+            "props": {
+              "text": "Create Account"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "NavigateTo": {
+                      "page": 9600
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9616,
+            "kind": "Button",
+            "props": {
+              "text": "Back to sign in"
+            }
+          }
+        ],
+        "id": 4294967331,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/signUpPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "app.logged_in_page": "4294967326",
+    "app.package_id": "com.mycompany.appwriteauth",
+    "appwrite.enabled": "true",
+    "appwrite.endpoint": "https://appwrite.example.com/v1",
+    "appwrite.project_id": "fullapp-test-project",
+    "auth.enabled": "true",
+    "auth.entry_page": "9600",
+    "auth.type": "Appwrite"
+  },
+  "show_nav_bar": false,
+  "storyboard": {},
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 991.0,
+      "medium": 767.0,
+      "small": 479.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          179
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "light": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 0
+}
