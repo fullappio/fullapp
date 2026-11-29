@@ -511,7 +511,7 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
 
 const EDIT_COLLECTION: &str = "edit_collection_index";
 
-fn open_create_collection(ctx: &egui::Context) {
+pub fn open_create_collection(ctx: &egui::Context) {
     ctx.data_mut(|d| {
         d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()));
         d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
@@ -599,7 +599,7 @@ pub fn collections_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui)
     }
 }
 
-fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+pub fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     use fullapp_ui::control::{self as kit, icon};
     let key = egui::Id::new(CREATE_COLLECTION);
     let Some((mut name, mut sub, mut description)) = ctx.data(|d| d.get_temp::<(String, bool, String)>(key)) else { return };

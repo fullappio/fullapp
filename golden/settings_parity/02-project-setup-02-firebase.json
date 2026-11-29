@@ -1,7 +1,5 @@
 [
   {"capture": "02-project-setup/02-firebase/01-page-haut", "section": "Firebase"},
-  {"capture": "02-project-setup/02-firebase/02-hover-info-creer", "section": "Firebase", "steps": [{"hover": "Create a new project or connect an existing one", "dx": 161}]},
-  {"capture": "02-project-setup/02-firebase/03-hover-assistant", "section": "Firebase", "steps": [{"hover": "Or use our setup wizard", "dx": 97}]},
   {"capture": "02-project-setup/02-firebase/04-advanced-settings-ouvert", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"hover_at": [1200, 700]}]},
   {"capture": "02-project-setup/02-firebase/05-region-liste", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "[Default]"}]},
   {"capture": "02-project-setup/02-firebase/06-region-liste-bas", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "[Default]"}, {"scroll": -406, "at": [540, 600]}]},
@@ -30,9 +28,6 @@
   {"capture": "02-project-setup/02-firebase/29-recaptcha-v3-invalide", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Crashlytics"}, {"click": "App Check"}, {"click": "Enable App Check"}, {"scroll": -2000}, {"click": "reCAPTCHA v3 Site Key (Optional)", "dy": 30}, {"type": "<script>!!! pas une clé"}]},
   {"capture": "02-project-setup/02-firebase/30-performance-ouvert", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Crashlytics"}, {"click": "App Check"}, {"click": "Performance Monitoring"}, {"hover_at": [1200, 880]}]},
   {"capture": "02-project-setup/02-firebase/31-performance-on", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Crashlytics"}, {"click": "App Check"}, {"click": "Performance Monitoring"}, {"click": "Enable Performance Monitoring"}, {"hover_at": [1200, 880]}]},
-  {"capture": "02-project-setup/02-firebase/32-assistant-ouvert", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Crashlytics"}, {"click": "App Check"}, {"click": "Performance Monitoring"}, {"click": "Or use our setup wizard", "dx": 97}, {"hover_at": [1300, 900]}], "settings": {"platform.web": "false"}},
-  {"capture": "02-project-setup/02-firebase/33-assistant-themes-defiles", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Crashlytics"}, {"click": "App Check"}, {"click": "Performance Monitoring"}, {"click": "Or use our setup wizard", "dx": 97}, {"scroll": -300, "at": [910, 540]}], "settings": {"platform.web": "false"}},
-  {"capture": "02-project-setup/02-firebase/34-assistant-skip", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Crashlytics"}, {"click": "App Check"}, {"click": "Performance Monitoring"}, {"click": "Or use our setup wizard", "dx": 97}, {"click": "Skip"}, {"hover_at": [1200, 880]}], "settings": {"platform.web": "false"}},
   {"capture": "02-project-setup/02-firebase/35-etat-final", "section": "Firebase"},
   {"capture": "02-project-setup/02-firebase/36-tout-deplie-off", "section": "Firebase", "steps": [{"click": "Advanced Settings"}, {"click": "Remote Config"}, {"hover_at": [1200, 880]}]}
 ]

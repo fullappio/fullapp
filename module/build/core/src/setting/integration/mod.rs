@@ -74,6 +74,7 @@ pub fn gemini_errors(p: &Project) -> Vec<&'static str> {
     vec![]
 }
 
+pub mod admin;
 pub mod admob;
 pub mod algolia;
 pub mod appwrite;

@@ -61,7 +61,7 @@ fn header(ui: &mut Ui, x: f32, right: f32, name: &str, on: bool) -> Option<bool>
 fn enabled(app: &FlowApp, name: &str) -> bool {
     let p = &app.project;
     match name {
-        "Firebase" => firebase::export::connected(p),
+        "Firebase" => crate::setting::integration::admin::enabled(p, crate::setting::integration::admin::Kind::Firebase),
         "Supabase" => setting::supabase::ENABLED.on(p),
         "Appwrite" => setting::appwrite::ENABLED.on(p),
         _ => setting::sqlite::ENABLED.on(p),
@@ -96,8 +96,15 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 kit::space(ui, 20.0);
                 match name {
                     "Firebase" => firebase::page::body(app, ui, card, x),
-                    "Supabase" => supabase::page::section_body(app, ui, card, x),
-                    "Appwrite" => open_auth |= appwrite::body(app, ui, x),
+                    "Supabase" => {
+                        supabase::page::section_body(app, ui, card, x);
+                        crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Supabase);
+                    }
+                    "Appwrite" => {
+                        open_auth |= appwrite::body(app, ui, x);
+                        kit::space(ui, 16.0);
+                        crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Appwrite);
+                    }
                     _ => sqlite::body(app, ui, x),
                 }
             }
@@ -208,20 +215,34 @@ mod tests {
     }
 
     #[test]
-    fn the_firebase_switch_follows_the_connection() {
+    fn the_firebase_switch_shows_its_connection_without_a_wizard() {
         let ctx = egui::Context::default();
         let mut app = backend_app(&ctx);
+        assert!(!enabled(&app, "Firebase"), "Firebase is off in a new project");
         switch(&ctx, &mut app, "Firebase");
-        assert_eq!(firebase::page::wizard_step(&ctx), Some(1), "switching Firebase on opens the connection");
-        click(&ctx, &mut app, SIZE, "Skip");
+        assert!(setting::firebase::ENABLED.on(&app.project));
+        let (texts, _) = shown(&ctx, &mut app);
+        for s in ["Firebase Project ID", "Android", "iOS", "Admin access"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
+        assert!(!texts.iter().any(|(_, t)| t.contains("Sign in with Google") || t.contains("wizard")), "{texts:?}");
+        switch(&ctx, &mut app, "Firebase");
+        assert!(!setting::firebase::ENABLED.on(&app.project), "nothing to disconnect: off at once");
         crate::run::local_backend::enable_firebase(app.project.setup(), "demo-mytesta");
-        assert!(firebase::export::connected(&app.project));
+        assert!(enabled(&app, "Firebase"));
         switch(&ctx, &mut app, "Firebase");
-        assert!(firebase::export::connected(&app.project), "switching off asks first");
         click(&ctx, &mut app, SIZE, "Cancel");
         assert!(firebase::export::connected(&app.project));
         switch(&ctx, &mut app, "Firebase");
         click(&ctx, &mut app, SIZE, "Disconnect");
-        assert!(!firebase::export::connected(&app.project));
+        assert!(!firebase::export::connected(&app.project) && !enabled(&app, "Firebase"));
+    }
+
+    #[test]
+    fn supabase_and_appwrite_offer_their_admin_access() {
+        let ctx = egui::Context::default();
+        let mut app = backend_app(&ctx);
+        for name in ["Supabase", "Appwrite"] { switch(&ctx, &mut app, name); }
+        let (texts, _) = shown(&ctx, &mut app);
+        for s in ["Secret key", "Access token", "API key"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
+        assert_eq!(texts.iter().filter(|(_, t)| t == "Admin access").count(), 2);
     }
 }

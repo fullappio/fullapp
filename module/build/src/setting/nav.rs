@@ -33,9 +33,8 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("PROJECT SETUP", "Project Dependencies", '\u{e0ff}', &["dependency"]),
     ("PROJECT SETUP", "Dev Environments", '\u{e1b1}', &["environment"]),
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
-    ("APP SETTINGS", "Backend", '\u{e0ad}', &["firebase", "supabase", "appwrite", "sqlite", "database", "backend", "self-hosted", "app check", "crashlytics", "performance", "remote config"]),
+    ("APP SETTINGS", "Backend", '\u{e0ad}', &["firebase", "supabase", "appwrite", "sqlite", "database", "backend", "self-hosted", "app check", "crashlytics", "performance", "remote config", "push", "notifications", "storage", "users", "secrets", "functions"]),
     ("APP SETTINGS", "Authentication", '\u{e19f}', &["login", "sign in"]),
-    ("APP SETTINGS", "Push Notifications", '\u{e1f1}', &[]),
     ("APP SETTINGS", "Live Activities", '\u{e038}', &[]),
     ("APP SETTINGS", "Mobile Deployment", '\u{e163}', &["app store", "play store"]),
     ("APP SETTINGS", "Web Deployment", '\u{e11d}', &["custom domain", "hosting"]),
@@ -276,8 +275,8 @@ mod tests {
 
     #[test]
     fn search_finds_names_and_hidden_keywords_like_the_original() {
-        assert_eq!(names("push"), ["Push Notifications"]);
-        assert_eq!(names("Push"), ["Push Notifications"]);
+        assert_eq!(names("push"), ["Backend"]);
+        assert_eq!(names("Push"), ["Backend"]);
         assert_eq!(names("fire"), ["Backend", "Links"]);
         assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
         assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
@@ -298,10 +297,10 @@ mod tests {
         assert!(live.contains(&"Mux Livestream"));
         assert_eq!(live.contains(&"Live Activities"), SECTIONS.iter().any(|s| s.name == "Live Activities"));
         let space = names(" ");
-        for n in ["App Details", "Backend", "Project Dependencies", "Authentication", "Push Notifications", "Mobile Deployment", "Setup", "Links", "Analytics", "RevenueCat", "Google Analytics"] {
+        for n in ["App Details", "Backend", "Project Dependencies", "Authentication", "Mobile Deployment", "Setup", "Links", "Analytics", "RevenueCat", "Google Analytics"] {
             assert!(space.contains(&n), "{n}");
         }
-        for n in ["Collaboration", "Languages", "Platforms", "Permissions", "Stripe", "Braintree", "Razorpay", "Supabase", "SQLite", "GitHub", "Algolia"] {
+        for n in ["Collaboration", "Push Notifications", "Languages", "Platforms", "Permissions", "Stripe", "Braintree", "Razorpay", "Supabase", "SQLite", "GitHub", "Algolia"] {
             assert!(!space.contains(&n), "{n}");
         }
         for q in ["key", "zzz", "theme", "api", "android", "camera", "location", "pubspec", "lint", "member", "locale", "onboarding", "tour",
@@ -331,7 +330,7 @@ mod tests {
         let ctx = egui::Context::default();
         set_folded(&ctx, "GENERAL", true);
         assert!(!folded(&ctx, "APP SETTINGS"));
-        assert_eq!(listed("push"), vec![(SECTIONS.iter().position(|s| s.name == "Push Notifications").unwrap(), "APP SETTINGS")]);
+        assert_eq!(listed("push"), vec![(SECTIONS.iter().position(|s| s.name == "Backend").unwrap(), "APP SETTINGS")]);
         assert!(folded(&ctx, "GENERAL"));
     }
 }

@@ -1,9 +1,9 @@
-build-setting-app-settings = Réglages de l’app
+build-setting-app-settings = Réglages du projet
 build-setting-search-app-settings = Rechercher dans les réglages…
 build-setting-no-results-found = Aucun résultat
 build-setting-group-general = GÉNÉRAL
 build-setting-group-project-setup = CONFIGURATION DU PROJET
-build-setting-group-app-settings = RÉGLAGES DE L’APP
+build-setting-group-app-settings = RÉGLAGES DU PROJET
 build-setting-group-dynamic-links = LIENS DYNAMIQUES
 build-setting-group-in-app-purchase = ACHATS INTÉGRÉS ET ABONNEMENTS
 build-setting-group-integrations = INTÉGRATIONS
