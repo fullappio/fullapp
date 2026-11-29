@@ -21,6 +21,8 @@ pub fn viewport(title: &str, icon: &[u8]) -> egui::ViewportBuilder {
         .with_inner_size(DEFAULT_WINDOW_SIZE)
         .with_title(title)
         .with_app_id("fullapp");
+    #[cfg(target_os = "macos")]
+    let _ = icon;
     #[cfg(not(target_os = "macos"))]
     let viewport = viewport.with_icon(std::sync::Arc::new(eframe::icon_data::from_png_bytes(icon).unwrap_or_default()));
     #[cfg(not(target_os = "macos"))]
