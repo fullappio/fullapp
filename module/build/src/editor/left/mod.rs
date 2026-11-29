@@ -125,7 +125,7 @@ fn rail_body(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().text(r.center(), Align2::CENTER_CENTER, &short,
             FontId::new(15.0, egui::FontFamily::Name("storyboard-bold".into())), fullapp_theme::color(ui, Role::BuildLeftAvatarText));
         if user.clicked() { app.dashboard.user_menu = !app.dashboard.user_menu; }
-        crate::dashboard::user_menu(app, ui, egui::pos2(r.right() + 1.0, r.bottom()), Align2::LEFT_BOTTOM);
+        crate::dashboard::user_menu(app, ui, egui::pos2(r.right() + 1.0, r.bottom()), Align2::LEFT_BOTTOM, r);
     });
 }
 

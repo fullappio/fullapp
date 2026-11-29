@@ -224,7 +224,7 @@ fn initials(name: &str) -> String {
     name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase()
 }
 
-pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) {
+pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2, anchor: Rect) {
     if !app.dashboard.user_menu { return; }
     let light = app.dashboard.light;
     let p = Palette::new(light);
@@ -257,6 +257,11 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
                 if user_row(ui, &t!("build-dashboard-account-settings"), '\u{e154}', 38.0, p.text, &p).clicked() {
                     app.view = View::Dashboard;
                     app.dashboard.page = Page::Account;
+                    app.dashboard.user_menu = false;
+                }
+                if user_row(ui, &t!("build-dashboard-manage-team"), glyph::MANAGE_TEAM, 38.0, p.text, &p).clicked() {
+                    app.view = View::Dashboard;
+                    app.dashboard.page = Page::Billing;
                     app.dashboard.user_menu = false;
                 }
                 menu_rule(ui, 262.0, edge);
@@ -298,7 +303,7 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
             });
     });
     let pointer = ui.ctx().pointer_interact_pos();
-    let inside = pointer.is_some_and(|p| area.response.rect.contains(p));
+    let inside = pointer.is_some_and(|p| area.response.rect.contains(p) || anchor.contains(p));
     if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
         || (ui.ctx().input(|i| i.pointer.any_click()) && !inside) {
         app.dashboard.user_menu = false;
@@ -488,7 +493,7 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         if manage_resp.clicked() { app.dashboard.page = Page::Billing; }
     });
     if let Some(r) = user_row_rect {
-        user_menu(app, ui, pos2(r.left(), r.top() - 4.0), Align2::LEFT_BOTTOM);
+        user_menu(app, ui, pos2(r.left(), r.top() - 4.0), Align2::LEFT_BOTTOM, r);
     }
 }
 
@@ -1635,6 +1640,21 @@ mod tests {
         let texts: Vec<String> = out.shapes.iter().filter_map(|s| match &s.shape { egui::Shape::Text(t) => Some(t.galley.job.text.clone()), _ => None }).collect();
         assert!(!texts.iter().any(|t| t == "No pinned projects yet"));
         assert!(texts.iter().any(|t| t == "What should we build?"));
+    }
+
+    #[test]
+    fn the_bottom_left_row_opens_the_user_menu() {
+        let size = [1440.0, 868.0];
+        let ctx = egui::Context::default();
+        let mut app = fixture(&ctx);
+        app.dashboard.profile_name = "Mabza".into();
+        app.dashboard.profile_email = "mabza@example.com".into();
+        ui_test::click(&ctx, &mut app, size, "Mabza");
+        assert!(app.dashboard.user_menu, "the click must leave the menu open");
+        let out = ui_test::frame(&ctx, &mut app, size, vec![]);
+        let texts: Vec<String> = out.shapes.iter().filter_map(|s| match &s.shape { egui::Shape::Text(t) => Some(t.galley.job.text.clone()), _ => None }).collect();
+        assert!(texts.iter().any(|t| *t == tr("build-dashboard-account-settings")), "{texts:?}");
+        assert!(texts.iter().any(|t| *t == tr("build-dashboard-sign-out")), "{texts:?}");
     }
 
     #[test]
