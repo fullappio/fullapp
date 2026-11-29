@@ -509,11 +509,35 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
     }
 }
 
+const EDIT_COLLECTION: &str = "edit_collection_index";
+
 fn open_create_collection(ctx: &egui::Context) {
     ctx.data_mut(|d| {
         d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()));
         d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
+        d.remove::<usize>(egui::Id::new(EDIT_COLLECTION));
     });
+}
+
+fn open_edit_collection(ctx: &egui::Context, project: &Project, i: usize) {
+    let Some(c) = project.collections.get(i) else { return };
+    let sub = crate::core::project_setting::collection::subcollection(&c.name).on(project);
+    let description = crate::core::project_setting::collection::description(&c.name).get(project);
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::new(CREATE_COLLECTION), (c.name.clone(), sub, description));
+        d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
+        d.insert_temp(egui::Id::new(EDIT_COLLECTION), i);
+    });
+}
+
+fn collection_row(ui: &mut Ui, on: bool, name: &str) -> egui::Response {
+    use fullapp_ui::control::{self as kit, icon};
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+    if on { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowSelected)); } else if response.hovered() { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowHovered)); }
+    let ink = color(ui, if on { Role::BuildLeftRowSelectedText } else { Role::BuildLeftRowText });
+    kit::glyph(ui, pos2(r.left() + 24.0, r.center().y), icon::DATABASE, 13.0, ink);
+    kit::text_at(ui, r.left() + 38.0, r.center().y, name, if on { kit::semibold(kit::BODY) } else { kit::regular(kit::BODY) }, ink);
+    response
 }
 
 fn settings_open(ctx: &egui::Context) -> bool {
@@ -549,12 +573,29 @@ pub fn collections_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui)
     let field = Rect::from_min_max(pos2(left + 31.0, search.top() + 1.0), pos2(right - 8.0, search.bottom() - 1.0));
     kit::line_edit(ui, field, search_id, &mut schema.collection_query, Some(&t!("build-data-search-collections")), (0, 0), false);
     create_collection_dialog(schema, editor, ui.ctx());
-    ui.add_space(8.0);
-    for (i, collection) in editor.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&schema.collection_query.to_lowercase())) {
-        if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(&collection.name).selected(schema.collection_sel == i)).clicked() {
-            schema.collection_sel = i;
-            ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)));
-        }
+    ui.add_space(12.0);
+    let selected = schema.collection_sel.min(editor.project.collections.len().saturating_sub(1));
+    let query = schema.collection_query.to_lowercase();
+    let mut chosen = None;
+    let mut menu = None;
+    for (i, collection) in editor.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&query)) {
+        let row = collection_row(ui, !open && selected == i, &collection.name);
+        if row.clicked() { chosen = Some(i); }
+        row.context_menu(|ui| {
+            let [text, red] = fullapp_theme::colors(ui, [Role::Text, Role::BuildEditorRed]);
+            if crate::editor::canvas::workspace::menu_item(ui, '\u{e21a}', &t!("build-data-edit-collection"), text).clicked() { menu = Some((i, false)); ui.close(); }
+            if crate::editor::canvas::workspace::menu_item(ui, '\u{e1b9}', &t!("build-data-delete-collection"), red).clicked() { menu = Some((i, true)); ui.close(); }
+        });
+        ui.add_space(2.0);
+    }
+    if let Some(i) = chosen {
+        schema.collection_sel = i;
+        ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)));
+    }
+    match menu {
+        Some((i, false)) => open_edit_collection(ui.ctx(), &editor.project, i),
+        Some((i, true)) => { editor.project.setup().collections.remove(i); schema.collection_sel = 0; }
+        None => {}
     }
 }
 
@@ -564,6 +605,7 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
     let Some((mut name, mut sub, mut description)) = ctx.data(|d| d.get_temp::<(String, bool, String)>(key)) else { return };
     let error_id = egui::Id::new(CREATE_COLLECTION_ERROR);
     let current_error = ctx.data(|d| d.get_temp::<String>(error_id));
+    let editing = ctx.data(|d| d.get_temp::<usize>(egui::Id::new(EDIT_COLLECTION))).filter(|i| *i < editor.project.collections.len());
     let mut new_error = None;
     let mut done = None;
     let shift = if current_error.is_some() { 18.0 } else { 0.0 };
@@ -572,7 +614,7 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
         let (area, _) = ui.allocate_exact_size(vec2(430.0, 357.0 + shift), Sense::hover());
         let (x, y, right) = (area.left(), area.top(), area.right());
         let (ink, muted, label_ink) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted), color(ui, Role::BuildLeftRowText));
-        kit::text_at(ui, x, y + 11.0, &t!("build-data-create-collection"), kit::semibold(14.0), ink);
+        kit::text_at(ui, x, y + 11.0, &if editing.is_some() { t!("build-data-edit-collection") } else { t!("build-data-create-collection") }, kit::semibold(14.0), ink);
         let banner = Rect::from_min_max(pos2(x, y + 32.0), pos2(right, y + 93.0));
         ui.painter().rect(banner, 6, fullapp_theme::Paint::Faded(Role::Accent, 0.06).on(ui), Stroke::new(1.0, fullapp_theme::Paint::Faded(Role::Accent, 0.22).on(ui)), egui::StrokeKind::Inside);
         kit::glyph(ui, pos2(x + 21.0, y + 53.0), icon::INFO, 14.0, color(ui, Role::Accent));
@@ -604,9 +646,10 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
         kit::outlined(ui, cancel, cancel_response.hovered(), color(ui, Role::FormFieldEdge));
         ui.painter().text(cancel.center(), Align2::CENTER_CENTER, t!("cancel"), kit::semibold(kit::BODY), ink);
         if cancel_response.clicked() { done = Some(false); }
-        if kit::primary(ui, create, None, &t!("build-data-create-button"), true, "create-collection-create").clicked() {
+        let label = if editing.is_some() { t!("build-data-save-button") } else { t!("build-data-create-button") };
+        if kit::primary(ui, create, None, &label, true, "create-collection-create").clicked() {
             if name.trim().is_empty() { new_error = Some(t!("build-data-enter-collection-name")); }
-            else if editor.project.collections.iter().any(|c| c.name == name.trim()) { new_error = Some(t!("build-data-collection-exists")); }
+            else if editor.project.collections.iter().enumerate().any(|(i, c)| c.name == name.trim() && Some(i) != editing) { new_error = Some(t!("build-data-collection-exists")); }
             else { done = Some(true); }
         }
     });
@@ -614,14 +657,24 @@ fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &eg
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(false); }
     match done {
         Some(true) => {
+            use crate::core::project_setting::collection;
             let name = name.trim().to_string();
-            if sub { crate::core::project_setting::collection::subcollection(&name).set(editor.project.setup(), true); }
-            if !description.trim().is_empty() { crate::core::project_setting::collection::description(&name).set(editor.project.setup(), description.trim().to_string()); }
-            editor.project.setup().collections.push(DataType { name, fields: vec![], folder: String::new() });
-            schema.collection_sel = editor.project.collections.len() - 1;
-            ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); });
+            let p = editor.project.setup();
+            if let Some(i) = editing {
+                let old = p.collections[i].name.clone();
+                collection::subcollection(&old).clear(p);
+                collection::description(&old).clear(p);
+                p.collections[i].name = name.clone();
+                schema.collection_sel = i;
+            } else {
+                p.collections.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
+                schema.collection_sel = p.collections.len() - 1;
+            }
+            if sub { collection::subcollection(&name).set(p, true); }
+            if !description.trim().is_empty() { collection::description(&name).set(p, description.trim().to_string()); }
+            ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); d.remove::<usize>(egui::Id::new(EDIT_COLLECTION)); });
         }
-        Some(false) => ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<String>(error_id); }),
+        Some(false) => ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<String>(error_id); d.remove::<usize>(egui::Id::new(EDIT_COLLECTION)); }),
         None => ctx.data_mut(|d| d.insert_temp(key, (name, sub, description))),
     }
 }
@@ -751,54 +804,32 @@ pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui
         if create.clicked() { open_create_collection(ui.ctx()); }
         return;
     }
-    let names = editor
-        .project
-        .data_types
-        .iter()
-        .map(|d| d.name.clone())
-        .collect::<Vec<_>>();
-    let i = schema
-        .collection_sel
-        .min(editor.project.collections.len() - 1);
-    let collection = &mut editor.project.setup().collections[i];
-    let mut remove = false;
+    let names = crate::editor::data::values::type_names(&editor.project);
+    let i = schema.collection_sel.min(editor.project.collections.len() - 1);
+    let mut action = None;
+    let name = editor.project.collections[i].name.clone();
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut collection.name).desired_width(240.0));
-        if ui.small_button(t!("build-data-delete-collection")).clicked() {
-            remove = true;
-        }
-    });
-    ui.label(
-        RichText::new(t!("build-data-schema-saved-note"))
-            .color(color(ui, Role::TextMuted))
-            .size(12.0),
-    );
-    ui.add_space(12.0);
-    let mut delete_field = None;
-    egui::ScrollArea::vertical()
-        .id_salt("collection_fields")
-        .show(ui, |ui| {
-            for (j, field) in collection.fields.iter_mut().enumerate() {
-                ui.push_id(j, |ui| {
-                    if crate::editor::left::var_row(ui, field, false, false, &names) {
-                        delete_field = Some(j);
-                    }
-                });
-                ui.separator();
-            }
-            if ui.button(t!("build-data-add-field")).clicked() {
-                collection.fields.push(Variable::new(
-                    &format!("field{}", collection.fields.len() + 1),
-                    VarType::String,
-                    "",
-                ));
-            }
+        ui.label(RichText::new(&name).size(24.0).family(FontFamily::Name("storyboard-bold".into())));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let menu = ui.add(egui::Button::new(RichText::new("\u{e404}").family(FontFamily::Name("material".into())).size(18.0).color(color(ui, Role::TextMuted))).frame(false));
+            egui::Popup::menu(&menu).show(|ui| {
+                let [text, red] = fullapp_theme::colors(ui, [Role::Text, Role::BuildEditorRed]);
+                if crate::editor::canvas::workspace::menu_item(ui, '\u{e21a}', &t!("build-data-edit-collection"), text).clicked() { action = Some(false); ui.close(); }
+                if crate::editor::canvas::workspace::menu_item(ui, '\u{e1b9}', &t!("build-data-delete-collection"), red).clicked() { action = Some(true); ui.close(); }
+            });
         });
-    if let Some(j) = delete_field {
-        collection.fields.remove(j);
+    });
+    let collection = &mut editor.project.setup().collections[i];
+    crate::editor::data::values::field_table(ui, &mut collection.fields, false, true, &names, &[], "");
+    ui.add_space(12.0);
+    if ui.button(t!("build-canvas-add-field")).clicked() {
+        let name = (1..).map(|n| format!("field{n}")).find(|name| !collection.fields.iter().any(|f| &f.name == name)).unwrap();
+        collection.fields.push(Variable::new(&name, VarType::String, ""));
     }
-    if remove {
-        editor.project.setup().collections.remove(i);
-        schema.collection_sel = 0;
+    match action {
+        Some(false) => open_edit_collection(ui.ctx(), &editor.project, i),
+        Some(true) => { editor.project.setup().collections.remove(i); schema.collection_sel = 0; }
+        None => {}
     }
 }

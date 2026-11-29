@@ -3256,3 +3256,5 @@ ff-you-tube-player = YouTube Player
 ff-youtube-player = YoutubePlayer
 ff-zoom-in = Zoom In
 ff-zoom-out = Zoom Out
+build-data-edit-collection = Edit Collection
+build-data-save-button = Save

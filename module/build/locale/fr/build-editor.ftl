@@ -3302,3 +3302,5 @@ ff-you-tube-player = Lecteur YouTube
 ff-youtube-player = Lecteur YouTube
 ff-zoom-in = Zoom avant
 ff-zoom-out = Zoom arrière
+build-data-edit-collection = Modifier la collection
+build-data-save-button = Enregistrer
