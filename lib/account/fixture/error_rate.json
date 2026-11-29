@@ -1,0 +1,1 @@
+{"message":"Rate limit for the current endpoint has been exceeded. Please try again after some time.","code":429,"type":"general_rate_limit_exceeded","version":"2.7.2"}

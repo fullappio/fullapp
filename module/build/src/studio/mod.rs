@@ -280,6 +280,9 @@ impl FlowApp {
             app.ai.open = true;
             app.ai.window = true;
         }
+        if app.screenshot.is_none() && app.test_live.is_none() && !args.has("--agent-window") && !args.has("--open-dart-preview") {
+            app.dashboard.account.launch(&crate::brand::data_dir(), &cc.egui_ctx);
+        }
         if let Some(web) = args.value("--open-dart-preview") {
             if let Err(error) = app.dart_preview.open_compiled(std::path::Path::new(web)) { app.editor.toast(error); }
         }
@@ -2001,6 +2004,12 @@ impl FlowApp {
             self.run_preview_actions(ctx);
             crate::localization::set_running_language(self.preview.running.as_ref().and_then(|pv| pv.language.clone()));
             crate::marketplace::test_live::draw(self, ctx);
+            self.toasts_ui(ctx);
+            return false;
+        }
+        crate::dashboard::account::poll(&mut self.dashboard, &mut self.editor);
+        if self.dashboard.account.gate() {
+            crate::dashboard::account::show(&mut self.dashboard, ctx);
             self.toasts_ui(ctx);
             return false;
         }

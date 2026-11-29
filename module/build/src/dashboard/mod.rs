@@ -8,6 +8,7 @@ use crate::ai::home::HomeAi;
 use fullapp_i18n::t;
 use fullapp_theme::Role;
 
+pub mod account;
 mod project_files;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -76,7 +77,9 @@ pub struct Dashboard {
     pub email_draft: String,
     pub password_draft: String,
     pub password_confirm: String,
+    pub password_old: String,
     pub account_photo: Option<String>,
+    pub account: account::Account,
 }
 
 impl Dashboard {
@@ -284,7 +287,11 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2) 
                     }
                 }
                 menu_rule(ui, 262.0, edge);
-                if user_row(ui, &t!("build-dashboard-sign-out"), '\u{e048}', 35.0, p.get(Role::BuildDashboardDanger), &p).clicked() {
+                if app.dashboard.account.can_sign_in() {
+                    if user_row(ui, &t!("build-account-sign-in"), '\u{e048}', 35.0, p.get(Role::Accent), &p).clicked() {
+                        account::sign_in_again(&mut app.dashboard);
+                    }
+                } else if user_row(ui, &t!("build-dashboard-sign-out"), '\u{e048}', 35.0, p.get(Role::BuildDashboardDanger), &p).clicked() {
                     app.dashboard.account_dialog = AccountDialog::SignOut;
                     app.dashboard.user_menu = false;
                 }
@@ -659,6 +666,8 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                             .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                             .min_size(vec2(110.0, 32.0))).clicked() {
                             dashboard.email_draft.clear();
+                            dashboard.password_draft.clear();
+                            dashboard.account.dialog_error = None;
                             dashboard.account_dialog = AccountDialog::Email;
                         }
                     });
@@ -678,18 +687,23 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-save-changes")).size(13.0).color(p.text))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(113.0, 30.0))).clicked() {
-                    editor.toast(t!("build-dashboard-changes-saved"));
+                    let renamed = dashboard.account.user().is_some_and(|user| user.name != dashboard.profile_name.trim());
+                    if renamed { dashboard.account.rename(&dashboard.profile_name.clone(), ui.ctx()); }
+                    else { editor.toast(t!("build-dashboard-changes-saved")); }
                 }
             });
             ui.add_space(20.0);
             account_rule(ui, p);
 
             ui.add_space(20.0);
-            let google = dashboard.sign_in == "Google";
+            let signed = dashboard.account.signed();
+            let google = dashboard.sign_in == "Google" && !signed;
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.label(RichText::new(t!("build-dashboard-sign-in")).size(16.0).strong().color(p.text));
-                ui.label(RichText::new(if google { t!("build-dashboard-you-sign-in-with-google") } else { t!("build-dashboard-you-use-fullapp-here") }).size(14.0).color(p.muted));
+                let line = if signed { t!("build-account-you-sign-in-with", email = dashboard.profile_email.clone(), host = dashboard.account.host()) }
+                    else if google { t!("build-dashboard-you-sign-in-with-google") } else { t!("build-dashboard-you-use-fullapp-here") };
+                ui.label(RichText::new(line).size(14.0).color(p.muted));
             });
             ui.add_space(12.0);
             if google {
@@ -708,17 +722,22 @@ fn account_page(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p: 
                 ui.add_space(9.0);
             }
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new((lucide_label('\u{e0fd}', 15.0, p.text), RichText::new(t!("build-dashboard-add-a-password")).size(13.0).color(p.text)))
+                let password = if signed { t!("build-account-change-password") } else { t!("build-dashboard-add-a-password") };
+                if ui.add(egui::Button::new((lucide_label('\u{e0fd}', 15.0, p.text), RichText::new(password).size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(148.0, 30.0))).clicked() {
                     dashboard.password_draft.clear();
                     dashboard.password_confirm.clear();
+                    dashboard.password_old.clear();
+                    dashboard.account.dialog_error = None;
                     dashboard.account_dialog = AccountDialog::Password;
                 }
-                if ui.add(egui::Button::new((lucide_label('\u{e048}', 15.0, p.text), RichText::new(t!("build-dashboard-sign-out")).size(13.0).color(p.text)))
+                let sign_in = dashboard.account.can_sign_in();
+                let out = if sign_in { t!("build-account-sign-in") } else { t!("build-dashboard-sign-out") };
+                if ui.add(egui::Button::new((lucide_label('\u{e048}', 15.0, p.text), RichText::new(out).size(13.0).color(p.text)))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6)
                     .min_size(vec2(106.0, 30.0))).clicked() {
-                    dashboard.account_dialog = AccountDialog::SignOut;
+                    if sign_in { account::sign_in_again(dashboard); } else { dashboard.account_dialog = AccountDialog::SignOut; }
                 }
             });
             ui.add_space(20.0);
@@ -829,7 +848,9 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
     let light = dashboard.light;
     let p = Palette::new(light);
     let email = dashboard.profile_email.clone();
-    let google = dashboard.sign_in == "Google";
+    let signed = dashboard.account.signed();
+    let busy = dashboard.account.busy();
+    let google = dashboard.sign_in == "Google" && !signed;
     let response = egui::Modal::new(egui::Id::new("account-dialog")).frame(
         egui::Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(10).inner_margin(egui::Margin::same(20))
     ).show(ctx, |ui| {
@@ -837,6 +858,65 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
         let mut close = false;
         let mut confirm = false;
         match dialog {
+            AccountDialog::Email if signed => {
+                dialog_title(ui, &t!("build-dashboard-update-email"), &mut close, p);
+                ui.add_space(10.0);
+                ui.label(RichText::new(t!("build-account-update-email-intro")).size(13.0).color(p.muted));
+                ui.add_space(14.0);
+                ui.label(RichText::new(t!("build-dashboard-current-email")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut email.clone()).interactive(false).vertical_align(egui::Align::Center));
+                ui.add_space(10.0);
+                ui.label(RichText::new(t!("build-dashboard-new-email")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.email_draft).hint_text(t!("build-dashboard-enter-new-email")).vertical_align(egui::Align::Center));
+                ui.add_space(10.0);
+                ui.label(RichText::new(t!("build-account-password")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_draft).password(true).vertical_align(egui::Align::Center));
+                dialog_error(ui, dashboard.account.dialog_error.as_deref(), p);
+                ui.add_space(16.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add_enabled(!busy, egui::Button::new(RichText::new(t!("build-account-update-email")).color(p.get(Role::AccentText)).size(13.0)).fill(p.get(Role::Accent))).clicked() { confirm = true; }
+                    ui.add_space(8.0);
+                    if ui.add(egui::Button::new(t!("cancel")).frame(false)).clicked() { close = true; }
+                    if busy { ui.add(egui::Spinner::new().size(14.0).color(p.muted)); }
+                });
+                if confirm {
+                    dashboard.account.change_email(&dashboard.email_draft, &dashboard.password_draft, ui.ctx());
+                }
+            }
+            AccountDialog::Password if signed => {
+                dialog_title(ui, &t!("build-account-change-password"), &mut close, p);
+                ui.add_space(10.0);
+                ui.label(RichText::new(t!("build-account-change-password-intro", email = email.clone())).size(13.0).color(p.muted));
+                ui.add_space(12.0);
+                ui.label(RichText::new(t!("build-account-current-password")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_old).password(true).vertical_align(egui::Align::Center));
+                ui.add_space(6.0);
+                ui.label(RichText::new(t!("build-dashboard-new-password")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_draft).password(true).hint_text(t!("build-dashboard-at-least-8")).vertical_align(egui::Align::Center));
+                ui.add_space(6.0);
+                let long = dashboard.password_draft.chars().count() >= 8;
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                    ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.0, if long { p.get(Role::Success) } else { p.muted }));
+                    if long { paint_glyph(ui, r.center(), '\u{e06c}', 10.0, p.get(Role::Success)); }
+                    ui.label(RichText::new(t!("build-dashboard-8-plus")).size(12.0).color(p.muted));
+                });
+                ui.add_space(6.0);
+                ui.label(RichText::new(t!("build-dashboard-confirm-new-password")).size(12.0).color(p.muted));
+                ui.add_sized([400.0, 32.0], egui::TextEdit::singleline(&mut dashboard.password_confirm).password(true).vertical_align(egui::Align::Center));
+                dialog_error(ui, dashboard.account.dialog_error.as_deref(), p);
+                ui.add_space(16.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add_enabled(!busy, egui::Button::new(RichText::new(t!("build-account-change-password")).color(p.get(Role::AccentText)).size(13.0)).fill(p.get(Role::Accent))).clicked() { confirm = true; }
+                    ui.add_space(8.0);
+                    if ui.add(egui::Button::new(t!("cancel")).frame(false)).clicked() { close = true; }
+                    if busy { ui.add(egui::Spinner::new().size(14.0).color(p.muted)); }
+                });
+                if confirm {
+                    if dashboard.password_draft != dashboard.password_confirm { dashboard.account.dialog_error = Some(t!("build-account-passwords-differ")); }
+                    else { dashboard.account.change_password(&dashboard.password_draft, &dashboard.password_old, ui.ctx()); }
+                }
+            }
             AccountDialog::Email => {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(t!("build-dashboard-update-email")).size(20.0).strong().color(p.text));
@@ -913,8 +993,11 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
                 ui.add_space(60.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-sign-out")).color(p.get(Role::AccentText))).fill(p.get(Role::Accent))).clicked() {
-                        dashboard.page = Page::Projects;
-                        editor.toast(t!("build-dashboard-signed-out"));
+                        if signed { account::sign_out(dashboard, editor); }
+                        else {
+                            dashboard.page = Page::Projects;
+                            editor.toast(t!("build-dashboard-signed-out"));
+                        }
                         close = true;
                     }
                     ui.add_space(8.0);
@@ -936,6 +1019,22 @@ fn account_dialogs(dashboard: &mut Dashboard, editor: &mut Editor, ctx: &egui::C
         if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) { dashboard.account_dialog = AccountDialog::None; }
     });
     if response.should_close() { dashboard.account_dialog = AccountDialog::None; }
+}
+
+fn dialog_title(ui: &mut Ui, title: &str, close: &mut bool, p: Palette) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(title).size(20.0).strong().color(p.text));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(egui::Button::new(lucide_label('\u{e1b2}', 14.0, p.muted)).frame(false)).clicked() { *close = true; }
+        });
+    });
+}
+
+fn dialog_error(ui: &mut Ui, error: Option<&str>, p: Palette) {
+    if let Some(error) = error {
+        ui.add_space(8.0);
+        ui.add(egui::Label::new(RichText::new(error).size(12.5).color(p.get(Role::Danger))).wrap());
+    }
 }
 
 fn top_bar(dashboard: &mut Dashboard, ui: &Ui, area: Rect, p: Palette) {
@@ -1114,9 +1213,9 @@ fn sharing_label(ui: &Ui, right_center: egui::Pos2, p: Palette) -> f32 {
     w + 18.0
 }
 
-fn avatar(ui: &Ui, at: egui::Pos2, p: Palette) {
+fn avatar(ui: &Ui, at: egui::Pos2, name: &str, p: Palette) {
     ui.painter().circle_filled(at, 8.0, p.get(Role::BuildDashboardAvatarTeal));
-    ui.painter().text(at, Align2::CENTER_CENTER, initials(&user_name()).chars().next().unwrap_or('Y').to_string(), bold(9.0), Color32::WHITE);
+    ui.painter().text(at, Align2::CENTER_CENTER, initials(name).chars().next().unwrap_or('Y').to_string(), bold(9.0), Color32::WHITE);
 }
 
 fn pinned(app: &FlowApp, i: usize) -> bool {
@@ -1135,7 +1234,7 @@ fn project_card(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool,
         paint_glyph(ui, pos2(r.right() - 26.0, r.top() + 26.0), glyph::PIN, 13.0, p.muted);
     }
     ui.painter().line_segment([pos2(r.left() + 17.0, r.top() + 104.5), pos2(r.right() - 17.0, r.top() + 104.5)], Stroke::new(1.0, p.border));
-    avatar(ui, pos2(r.left() + 27.0, r.top() + 123.0), p);
+    avatar(ui, pos2(r.left() + 27.0, r.top() + 123.0), &app.dashboard.profile_name, p);
     sharing_label(ui, pos2(r.right() - 17.0, r.top() + 123.0), p);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, project.name.clone()));
     if response.clicked() { actions.open = Some(i); }
@@ -1149,7 +1248,7 @@ fn project_row(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool, 
     project_icon(ui, Rect::from_min_size(pos2(r.left() + 12.0, r.center().y - 18.0), vec2(36.0, 36.0)), p);
     ui.painter().text(pos2(r.left() + 60.0, r.center().y - 9.0), Align2::LEFT_CENTER, &project.name, bold(15.0), p.text);
     ui.painter().text(pos2(r.left() + 60.0, r.center().y + 10.0), Align2::LEFT_CENTER, crate::studio::project_meta_line(project.updated), FontId::proportional(13.0), p.muted);
-    avatar(ui, pos2(r.right() - 66.0, r.center().y), p);
+    avatar(ui, pos2(r.right() - 66.0, r.center().y), &app.dashboard.profile_name, p);
     sharing_label(ui, pos2(r.right() - 88.0, r.center().y), p);
     ui.painter().line_segment([pos2(r.left(), r.bottom() - 0.5), pos2(r.right(), r.bottom() - 0.5)], Stroke::new(1.0, p.border));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, project.name.clone()));

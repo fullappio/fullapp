@@ -12,10 +12,11 @@ pub(crate) enum Section {
     Language,
     Agents,
     Studios,
+    Account,
 }
 
 impl Section {
-    pub(crate) const ALL: [Section; 4] = [Section::Appearance, Section::Language, Section::Agents, Section::Studios];
+    pub(crate) const ALL: [Section; 5] = [Section::Appearance, Section::Language, Section::Agents, Section::Studios, Section::Account];
 
     pub(crate) fn key(self) -> &'static str {
         match self {
@@ -23,6 +24,7 @@ impl Section {
             Section::Language => "language",
             Section::Agents => "agents",
             Section::Studios => "studios",
+            Section::Account => "account",
         }
     }
 
@@ -36,6 +38,7 @@ impl Section {
             Section::Language => t!("preferences-language"),
             Section::Agents => t!("preferences-agents"),
             Section::Studios => t!("preferences-studios"),
+            Section::Account => t!("preferences-account"),
         }
     }
 
@@ -45,6 +48,7 @@ impl Section {
             Section::Language => icon::LANGUAGES,
             Section::Agents => icon::WAND_SPARKLES,
             Section::Studios => icon::SLIDERS,
+            Section::Account => icon::LOCK,
         }
     }
 }

@@ -12,7 +12,7 @@ const COMMANDS: &[Command] = &[Command {
 
 const WINDOW_OPTIONS: &[(&str, &str)] = &[
     ("--language <en|fr>", "The interface's language for this run (the Preferences keep theirs)"),
-    ("--preferences [appearance|language|agents|studios]", "Opens the Preferences window at that section"),
+    ("--preferences [appearance|language|agents|studios|account]", "Opens the Preferences window at that section"),
     ("--studio <build|design|screen>", "Opens that studio at start"),
 ];
 

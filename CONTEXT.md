@@ -19,6 +19,7 @@ Un espace de travail Cargo (`Cargo.toml` à la racine) ; le binaire est `target/
 | Liens avec l'ordinateur : fenêtre native, son, presse-papiers, pipette, ouvrir avec, HTTP, outils lancés depuis le Dock | `lib/platform/` |
 | Agents de code (Claude, Codex, Gemini) et protocole MCP | `lib/agent/` |
 | Écriture sûre, historique annuler/rétablir, fichier des préférences | `lib/store/` |
+| Le compte du studio : client de l'API Account d'Appwrite (sans clé de serveur), ses erreurs en en/fr, la session gardée dans le trousseau (ou un fichier 600), l'adresse et l'ID du projet (préférence `account`, variables `FULLAPP_APPWRITE_*`) | `lib/account/` |
 | Documents : plans, revues, inventaires, mesures, méthode des agents | `doc/` (`plan/`, `revue/`, `inventaire/`, `mesure/`, `agent/`, `phase4/`, `phase5/`, `module/`, `chasse_bug/`) |
 | Références des portes (T5, T6, pages, parité des réglages) | `golden/` |
 | Scripts d'analyse et de ménage | `script/` |
@@ -48,7 +49,7 @@ présent d'un seul côté est entièrement à ce côté.
 |---|---|
 | `core/` | le modèle du projet, l'édition (une seule entrée pour modifier), le stockage, les liaisons, les diagnostics, les clés typées des réglages (cœur, sauf le dessin des liaisons et les diagnostics de mise en page) |
 | `studio/` | `FlowApp` (l'état de Build), `Build` (son `Module`), la fenêtre que l'app installe (`window.rs`), les dialogues, le thème du bureau ; `look.rs` : zones peintes aux visuels clairs de la barre et des fenêtres (`zone`, `over`) ; en clair, tout l'éditeur est dessiné aux visuels clairs (`light_visuals`, posés par `fullapp_ui::chrome::sync_studio_visuals`) et aux rôles, sans recoloration après coup |
-| `dashboard/` | le tableau de bord (liste des projets) ; couleurs prises au thème (`build.dashboard.*`, valeurs claires propres) |
+| `dashboard/` | le tableau de bord (liste des projets) ; couleurs prises au thème (`build.dashboard.*`, valeurs claires propres) ; `account.rs` : l'écran de connexion du lancement et l'état du compte (`Mode` : local, vérification, connexion, connecté) |
 | `editor/` | l'état d'édition ; `canvas/`, `left/` (palette, arbre), `data/` (schéma, valeurs, sources), `theme/`, `property/` (panneau de droite), `code/` (code personnalisé), l'aperçu |
 | `widget/` | la déclaration de chaque widget (réglages, défauts, chemin FlutterFlow, argument Dart), au cœur ; `widget/ui/` son dessin, à l'interface |
 | `action/` | les actions, leurs expressions, raccourcis, actions en ligne ; `export/` leur code |

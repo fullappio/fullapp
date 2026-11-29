@@ -351,6 +351,7 @@ impl App {
             Section::Language => preference::window::language(ui, &mut self.preferences),
             Section::Agents => self.agents_section(ui, agents, shell),
             Section::Studios => self.studios_section(ui),
+            Section::Account => preference::account::section(ui, &mut self.build.dashboard.account),
         });
         self.window = window;
     }
@@ -410,10 +411,10 @@ impl App {
 
 impl Window for App {
     fn draw_ui(&mut self, ctx: &egui::Context) {
+        self.preferences.sync(ctx, &mut self.build.dashboard);
         if !self.build.begin_frame(ctx) {
             return;
         }
-        self.preferences.sync(ctx, &mut self.build.dashboard);
         if ctx.input_mut(|input| input.consume_shortcut(&chrome::preferences_shortcut())) {
             self.window.open_at(Section::Appearance);
         }

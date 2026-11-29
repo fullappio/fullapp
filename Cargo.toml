@@ -12,6 +12,7 @@ members = [
     "lib/platform",
     "lib/agent",
     "lib/store",
+    "lib/account",
 ]
 default-members = ["app/fullapp"]
 resolver = "2"
@@ -31,6 +32,7 @@ fullapp-i18n = { path = "lib/i18n" }
 fullapp-platform = { path = "lib/platform", default-features = false }
 fullapp-agent = { path = "lib/agent" }
 fullapp-store = { path = "lib/store" }
+fullapp-account = { path = "lib/account" }
 
 [profile.dev]
 opt-level = 1

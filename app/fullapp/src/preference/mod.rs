@@ -1,3 +1,4 @@
+pub(crate) mod account;
 pub(crate) mod window;
 
 pub(crate) use window::{Section, Window};

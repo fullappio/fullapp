@@ -310,7 +310,7 @@
    "dossier": "evidence/parite/espace-utilisateur",
    "etats": "espace-utilisateur-",
    "ordre": 9,
-   "note": "Captures du 26/11 sur FlutterFlow 7.2.44 : menu de l'avatar (00), thème clair (01), page Account (02), bas de la page (03), dialogues Sign out / Update Email / Add a password (04–06) et page Billing (07). Le profil et le plan sont des données locales ; la confirmation Google, l'authentification, Stripe et les invitations restent hors portée."
+   "note": "Captures du 26/11 sur FlutterFlow 7.2.44 : menu de l'avatar (00), thème clair (01), page Account (02), bas de la page (03), dialogues Sign out / Update Email / Add a password (04–06) et page Billing (07). Le profil vient du compte Appwrite du studio (connexion e-mail et mot de passe, lib/account) : nom, e-mail, Update Email, mot de passe et Sign out appellent l'API Account ; sans compte (« Continuer sans compte », captures, portes), le profil reste local comme avant. Le plan (Billing) reste local ; la confirmation Google, Stripe et les invitations restent hors portée."
   },
   {
    "id": "dashboard",

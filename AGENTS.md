@@ -301,6 +301,23 @@ dossier d'archives `<id>.zip` avec le cache des médias en `<zips>/../template-a
 ./target/debug/fullapp --conformity marketplace-local [--jobs 4] [--markdown conformite.md] [--json conformite.json] [--no-ui]
 ```
 
+## Compte du studio (Appwrite)
+
+Les utilisateurs du studio ont un compte sur le serveur Appwrite de FullApp (`https://api.fullapp.dev/v1`, connexion par
+e-mail et mot de passe). `lib/account` est un client de l'API Account seule : **aucune clé de serveur n'entre dans le
+binaire**. Au lancement de la fenêtre, la session gardée est relue et vérifiée (`GET /account`) ; sans session, l'écran de
+connexion s'ouvre (inscription, « Mot de passe oublié », « Continuer sans compte », qui garde le mode local et s'en
+souvient). Les captures, bancs, portes, Test Live et le serveur MCP ne demandent jamais de connexion (scène = mode local).
+
+- Adresse et ID du projet : Préférences › Compte (préférence `account`), ou `FULLAPP_APPWRITE_ENDPOINT`,
+  `FULLAPP_APPWRITE_PROJECT` ; lien de récupération : `FULLAPP_ACCOUNT_RECOVERY_URL` (défaut
+  `https://fullapp.dev/account/recovery`).
+- Session : trousseau du système (service `dev.fullapp.studio`) ; sans trousseau, ou avec `FULLAPP_ACCOUNT_NO_KEYCHAIN`,
+  `<data>/account-session.json` en 600.
+- Test sur le vrai serveur (lit `~/.config/fullapp/appwrite-test.env`, crée puis supprime `fullapp-test-<horodatage>@example.com`) :
+  `cargo test -p fullapp-account --test appwrite -- --ignored --nocapture`. La clé de ce fichier ne sert qu'au nettoyage
+  (API Users) : ne jamais la copier dans le code, un test, un journal ou un commit.
+
 ## Commandes de développement
 
 ```sh
