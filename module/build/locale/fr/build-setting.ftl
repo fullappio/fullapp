@@ -1843,9 +1843,13 @@ build-marketplace-update-tip = Récupère les modèles nouveaux ou modifiés, le
 build-marketplace-web = Web
 
 build-setting-backend-title = Backend
-build-setting-backend-subtitle = Activez les backends de votre app : Firebase, Supabase, Appwrite et SQLite. Les réglages de chacun s'affichent sous lui quand il est activé.
+build-setting-backend-subtitle = Activez les backends de votre app.
 build-setting-firebase-enable = Activer Firebase
 build-setting-firebase-disconnect = Déconnecter
 build-setting-firebase-disconnect-question = Déconnecter Firebase de ce projet ?
 build-setting-firebase-disconnect-detail = Le projet Firebase, ses fichiers de configuration et les émulateurs locaux sont retirés des réglages. Les collections Firestore et les fonctions Firebase restent.
 build-setting-supabase-enable = Activer Supabase
+build-setting-backend-firebase = Authentification, Firestore et stockage de Google.
+build-setting-backend-supabase = Base Postgres, authentification et stockage.
+build-setting-backend-appwrite = Authentification et backend auto-hébergés.
+build-setting-backend-sqlite = Une base de données locale sur l'appareil.

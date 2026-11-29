@@ -32,19 +32,19 @@ fn view(app: &mut FlowApp, ctx: &egui::Context) -> View {
     v
 }
 
-pub fn section(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+pub fn section_body(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let ctx = ui.ctx().clone();
     let mut v = view(app, &ctx);
-    let origin = ui.cursor().top();
-    header(ui, x);
-    let p = app.project.scope();
-    let on = supabase::ENABLED.on(p);
-    if let (_, Some(nv)) = kit::switch_label(ui, x, origin + 101.5, Id::new("supabase-enable"), &t!("build-setting-supabase-enable"), on, 42.0) {
-        if nv { supabase::ENABLED.set(p, true); } else { reset(p); crate::core::project_setting::local::SUPABASE.clear(p); v.panel = None; }
-    }
-    kit::goto(ui, origin + 130.0);
-    if on { body(app, ui, &mut v, card, x); }
+    body(app, ui, &mut v, card, x);
     fullapp_ui::control::set(&ctx, VIEW, v);
+}
+
+pub fn turn_off(p: &mut Project, ctx: &egui::Context) {
+    reset(p);
+    crate::core::project_setting::local::SUPABASE.clear(p);
+    let mut v: View = fullapp_ui::control::get(ctx, VIEW);
+    v.panel = None;
+    fullapp_ui::control::set(ctx, VIEW, v);
 }
 
 pub fn overlays(app: &mut FlowApp, ctx: &egui::Context) {

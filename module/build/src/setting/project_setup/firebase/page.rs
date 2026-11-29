@@ -61,19 +61,17 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     k::toasts(&ctx);
 }
 
-pub fn section(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+pub fn body(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "firebase-view");
-    let origin = ui.cursor().top();
-    let (tutorial, docs) = (t!("build-setting-firebase-tutorial"), t!("build-setting-firebase-docs"));
-    k::titled_header(ui, "firebase-section", card.width(), x, "Firebase", &t!("build-setting-firebase-subtitle"), &[(icon::PLAY, tutorial.as_str(), TUTORIAL), (icon::BOOK_OPEN, docs.as_str(), DOCS)]);
-    let on = fx::connected(&app.project);
-    if let (_, Some(nv)) = k::switch_label(ui, x, origin + 101.5, Id::new("firebase-enable"), &t!("build-setting-firebase-enable"), on, 42.0) {
-        if nv { v.wizard = Some(new_wizard(&app.project, 1)); } else { v.disconnect = true; }
-    }
-    k::goto(ui, origin + 130.0);
-    if on { content(app, ui, &mut v, card, x); }
+    content(app, ui, &mut v, card, x);
     k::set(&ctx, "firebase-view", v);
+}
+
+pub fn switch_to(app: &crate::studio::FlowApp, ctx: &egui::Context, on: bool) {
+    let mut v: View = k::get(ctx, "firebase-view");
+    if on { v.wizard = Some(new_wizard(&app.project, 1)); } else { v.disconnect = true; }
+    k::set(ctx, "firebase-view", v);
 }
 
 pub fn overlays(app: &mut crate::studio::FlowApp, ctx: &egui::Context) {
