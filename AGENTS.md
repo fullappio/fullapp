@@ -229,7 +229,7 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 
 ## Appwrite (authentification des apps créées)
 
-Réglages › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API) et le type
+Réglages › Backend › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API) et le type
 « Appwrite » de Réglages › Authentication : email et mot de passe, Google, Apple (`createOAuth2Session`) et anonyme
 (`createAnonymousSession` ; Create Account change un invité en compte email par `updateEmail`). GitHub, JWT et
 téléphone restent refusés (`APPWRITE_UNSUPPORTED`). Les identifiants OAuth se règlent dans la console Appwrite, jamais
@@ -253,6 +253,17 @@ cargo test -p fullapp-build-core appwrite_end_to_end -- --ignored --nocapture
 
 Appwrite refuse un client dont la plateforme n'est pas déclarée dans la console (« Invalid Origin ») : le test le dit
 et donne l'identifiant à déclarer (plateforme Flutter Linux, identifiant = paquet Android du projet).
+
+## Réglages › Backend
+
+Une seule page « Backend » (groupe APP SETTINGS, en tête) remplace dans la colonne les pages Firebase, Supabase,
+Appwrite et SQLite (`module/build/src/setting/app_setting/backend.rs`). Elle empile les quatre sections ; chacune a son
+interrupteur et ses réglages ne s'affichent que si elle est activée. Firebase n'a pas de réglage `enabled` : son
+interrupteur reflète la connexion (`firebase::export::connected`), l'allumer ouvre l'assistant de connexion, l'éteindre
+demande confirmation puis retire le projet, ses fichiers de configuration et les émulateurs locaux
+(`firebase::export::disconnect`). Les backends restent indépendants. Les quatre pages gardent leur entrée dans
+`SECTIONS` (états de parité, audits, `--settings-section`) sans ligne dans la colonne ; un lien vers l'une d'elles
+(`setting::go_to`, problèmes, « Set up » de l'authentification) ouvre Backend et y fait défiler la section.
 
 ## Marketplace locale : import des modèles (Rust)
 
@@ -423,7 +434,7 @@ le branche sur le backend local (`local.firebase`, `local.supabase`, `local.serv
   propres enregistrements.
 - L'app lit les ports dans `fullapp_backend.json` à côté de l'app web ; Google Maps sans clé (carte de démonstration),
   RevenueCat et les notifications push sont simulés dans l'app.
-- Brancher son propre projet (Réglages › Firebase / Supabase) coupe le backend local du service.
+- Brancher son propre projet (Réglages › Backend, Firebase ou Supabase) coupe le backend local du service.
 
 ```sh
 ./target/debug/fullapp --local-backend status     # outils trouvés, émulateurs lancés ou non

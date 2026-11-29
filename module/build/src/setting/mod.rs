@@ -53,10 +53,19 @@ pub const SECTIONS: &[Section] = &[
     entry("PROJECT SETUP", "AI Skills", None, |app, ui| crate::ai::skills::page(&mut app.schema, &mut app.editor, ui)),
     entry("PROJECT SETUP", "Best practices", None, crate::setting::project_setup::best_practice::page::page),
     entry("APP SETTINGS", "Live Activities", None, crate::setting::app_setting::live_activity::page),
+    entry("APP SETTINGS", "Backend", None, crate::setting::app_setting::backend::page),
 ];
 
 pub fn index_of(name: &str) -> Option<usize> {
     SECTIONS.iter().position(|s| s.name == name)
+}
+
+pub fn go_to(schema: &mut crate::editor::data::schema::SchemaUi, name: &str) -> bool {
+    let shown = crate::setting::app_setting::backend::shown_in(name);
+    let Some(i) = crate::gate::settings_parity::section_index(shown) else { return false };
+    schema.settings_sel = i;
+    schema.settings_focus = (shown != name).then(|| name.trim().to_string());
+    true
 }
 
 pub fn content(app: &mut FlowApp, ui: &mut Ui) {
@@ -79,7 +88,7 @@ mod tests {
     #[test]
     fn sections_are_the_originals_with_their_switches() {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-        assert_eq!(names.len(), 36);
+        assert_eq!(names.len(), 37);
         assert_eq!(SECTIONS[index_of("AI Skills").unwrap()].group, "PROJECT SETUP");
         for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
             assert!(names.contains(&want), "{want}");

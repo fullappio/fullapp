@@ -9,7 +9,13 @@ use egui::{pos2, Id, Ui};
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let mut open_auth = false;
-    kit::page(ui, "appwrite-scroll", |ui, _card, x| {
+    kit::page(ui, "appwrite-scroll", |ui, _card, x| open_auth = section(app, ui, x));
+    if open_auth { crate::setting::control::open_section(app, "Authentication"); }
+}
+
+pub fn section(app: &mut FlowApp, ui: &mut Ui, x: f32) -> bool {
+    let mut open_auth = false;
+    {
         let o = ui.cursor().top() - 48.5;
         let (docs, subtitle) = (t!("build-setting-integration-docs"), t!("build-setting-appwrite-subtitle"));
         kit::header_chips(ui, x, "Appwrite", &[(icon::BOOK_OPEN, docs.as_str(), DOCS)], &[(subtitle.as_str(), None)]);
@@ -18,7 +24,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         if let (_, Some(nv)) = kit::switch_label(ui, x, o + 150.0, Id::new("appwrite-enable"), &t!("build-setting-appwrite-enable"), on, 42.0) {
             appwrite::ENABLED.set(p, nv);
         }
-        if !on { kit::goto(ui, o + 175.0); return; }
+        if !on { kit::goto(ui, o + 175.0); return false; }
         let mut top = o + 175.5;
         if !auth(p) {
             kit::goto(ui, o + 172.5);
@@ -41,8 +47,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             kit::goto(ui, platform.bottom() + 24.0);
         });
         space(ui, 30.0);
-    });
-    if open_auth { crate::setting::control::open_section(app, "Authentication"); }
+    }
+    open_auth
 }
 
 #[cfg(test)]

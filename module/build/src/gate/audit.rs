@@ -1442,7 +1442,8 @@ pub(crate) mod ui_test {
             click(&ctx, &mut app, size, "\u{f36e}");
             click(&ctx, &mut app, size, "Open Firebase settings");
             assert_eq!(app.left, LeftTab::Settings);
-            assert_eq!(crate::setting::SECTIONS[app.schema.settings_sel].name, "Firebase");
+            assert_eq!(crate::setting::SECTIONS[app.schema.settings_sel].name, "Backend");
+            assert_eq!(app.schema.settings_focus.as_deref(), Some("Firebase"));
             app.left = LeftTab::AppState;
             let before = app.project.app_state.len();
             click(&ctx, &mut app, size, "+ Add Variable");

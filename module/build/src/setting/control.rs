@@ -42,7 +42,7 @@ pub fn text_setting(ui: &mut Ui, p: &mut crate::core::model::Project, rect: Rect
 }
 
 pub fn open_section(app: &mut FlowApp, name: &str) {
-    if let Some(i) = crate::setting::SECTIONS.iter().position(|s| s.name == name) { app.schema.settings_sel = i; }
+    crate::setting::go_to(&mut app.schema, name);
 }
 
 pub struct FieldOut { pub response: Response, pub suffix_clicked: bool, pub changed: bool }

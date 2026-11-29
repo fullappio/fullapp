@@ -24,6 +24,7 @@ struct View {
     add: Option<AddParameter>,
     delete: Option<String>,
     wizard: Option<Wizard>,
+    disconnect: bool,
 }
 
 #[derive(Clone, Default)]
@@ -51,14 +52,62 @@ pub fn firestore_project_issues(p: &Project) -> Vec<(u8, String)> {
 pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "firebase-view");
-    k::titled_page(ui, "firebase", "Firebase", &t!("build-setting-firebase-subtitle"), &[(icon::PLAY, t!("build-setting-firebase-tutorial").as_str(), TUTORIAL), (icon::BOOK_OPEN, t!("build-setting-firebase-docs").as_str(), DOCS)], |ui, card, x| {
+    let (tutorial, docs) = (t!("build-setting-firebase-tutorial"), t!("build-setting-firebase-docs"));
+    k::titled_page(ui, "firebase", "Firebase", &t!("build-setting-firebase-subtitle"), &[(icon::PLAY, tutorial.as_str(), TUTORIAL), (icon::BOOK_OPEN, docs.as_str(), DOCS)], |ui, card, x| {
         content(app, ui, &mut v, card, x);
     });
-    if v.add.is_some() { add_parameter_dialog(app.project.scope(), &ctx, &mut v); }
-    if v.delete.is_some() { delete_dialog(app.project.scope(), &ctx, &mut v); }
-    if v.wizard.is_some() { wizard(app, &ctx, &mut v); }
-    k::toasts(&ctx);
     k::set(&ctx, "firebase-view", v);
+    overlays(app, &ctx);
+    k::toasts(&ctx);
+}
+
+pub fn section(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = k::get(&ctx, "firebase-view");
+    let origin = ui.cursor().top();
+    let (tutorial, docs) = (t!("build-setting-firebase-tutorial"), t!("build-setting-firebase-docs"));
+    k::titled_header(ui, "firebase-section", card.width(), x, "Firebase", &t!("build-setting-firebase-subtitle"), &[(icon::PLAY, tutorial.as_str(), TUTORIAL), (icon::BOOK_OPEN, docs.as_str(), DOCS)]);
+    let on = fx::connected(&app.project);
+    if let (_, Some(nv)) = k::switch_label(ui, x, origin + 101.5, Id::new("firebase-enable"), &t!("build-setting-firebase-enable"), on, 42.0) {
+        if nv { v.wizard = Some(new_wizard(&app.project, 1)); } else { v.disconnect = true; }
+    }
+    k::goto(ui, origin + 130.0);
+    if on { content(app, ui, &mut v, card, x); }
+    k::set(&ctx, "firebase-view", v);
+}
+
+pub fn overlays(app: &mut crate::studio::FlowApp, ctx: &egui::Context) {
+    let mut v: View = k::get(ctx, "firebase-view");
+    if v.add.is_some() { add_parameter_dialog(app.project.scope(), ctx, &mut v); }
+    if v.delete.is_some() { delete_dialog(app.project.scope(), ctx, &mut v); }
+    if v.disconnect { disconnect_dialog(app.project.scope(), ctx, &mut v); }
+    if v.wizard.is_some() { wizard(app, ctx, &mut v); }
+    k::set(ctx, "firebase-view", v);
+}
+
+fn disconnect_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
+    k::dim_alpha(ctx, "firebase-disconnect-dim", 115);
+    let screen = ctx.content_rect();
+    let rect = Rect::from_center_size(pos2(screen.center().x, 482.0), vec2(420.0, 150.0));
+    egui::Area::new(Id::new("firebase-disconnect")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
+        ui.allocate_rect(rect, Sense::click());
+        ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
+        let bright = color(ui, Role::BuildSettingBright);
+        let mut job = egui::text::LayoutJob::single_section(t!("build-setting-firebase-disconnect-question"), egui::TextFormat { font_id: k::semibold(14.0), color: bright, line_height: Some(21.0), ..Default::default() });
+        job.wrap.max_width = 372.0;
+        let galley = ui.painter().layout_job(job);
+        let below = rect.top() + 24.0 + galley.size().y + 6.0;
+        ui.painter().galley(pos2(rect.left() + 24.0, rect.top() + 24.0), galley, bright);
+        k::paragraph(ui, pos2(rect.left() + 24.0, below), &t!("build-setting-firebase-disconnect-detail"), k::regular(k::BODY), color(ui, Role::FormTextMuted), 372.0, 18.0);
+        let confirm = Rect::from_min_size(pos2(rect.right() - 120.0, rect.bottom() - 46.0), vec2(96.0, 32.0));
+        let cancel = Rect::from_min_size(pos2(confirm.left() - 84.0, confirm.top()), vec2(76.0, 32.0));
+        if k::secondary(ui, cancel, &t!("cancel"), "disconnect-cancel").clicked() { v.disconnect = false; }
+        let response = ui.interact(confirm, ui.id().with("disconnect-confirm"), Sense::click());
+        ui.painter().rect_filled(confirm, 6, color(ui, if response.hovered() { Role::BuildSettingFirebaseDeleteHover } else { Role::BuildSettingFirebaseDelete }));
+        ui.painter().text(confirm.center(), Align2::CENTER_CENTER, t!("build-setting-firebase-disconnect"), k::regular(k::BODY), color(ui, Role::AccentText));
+        if response.clicked() { fx::disconnect(p); v.disconnect = false; }
+    });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.disconnect = false; }
 }
 
 fn warning(ui: &Ui, x: f32, cy: f32, s: &str) {

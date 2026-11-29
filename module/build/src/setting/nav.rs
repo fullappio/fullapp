@@ -27,13 +27,13 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("GENERAL", "Nav Bar & App Bar", '\u{e42c}', &[]),
     ("GENERAL", "Walkthroughs", '\u{e53e}', &[]),
     ("PROJECT SETUP", "Collaboration", '\u{e1a4}', &["team", "invite"]),
-    ("PROJECT SETUP", "Firebase", '\u{e0d2}', &["database", "app check", "crashlytics", "performance", "remote config"]),
     ("PROJECT SETUP", "Languages", '\u{e0fe}', &["translation"]),
     ("PROJECT SETUP", "Platforms", '\u{e3a2}', &["web"]),
     ("PROJECT SETUP", "Permissions", '\u{e10b}', &[]),
     ("PROJECT SETUP", "Project Dependencies", '\u{e0ff}', &["dependency"]),
     ("PROJECT SETUP", "Dev Environments", '\u{e1b1}', &["environment"]),
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
+    ("APP SETTINGS", "Backend", '\u{e0ad}', &["firebase", "supabase", "appwrite", "sqlite", "database", "backend", "self-hosted", "app check", "crashlytics", "performance", "remote config"]),
     ("APP SETTINGS", "Authentication", '\u{e19f}', &["login", "sign in"]),
     ("APP SETTINGS", "Push Notifications", '\u{e1f1}', &[]),
     ("APP SETTINGS", "Live Activities", '\u{e038}', &[]),
@@ -47,9 +47,6 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("IN APP PURCHASE", "Braintree", '\u{e0aa}', &["payment"]),
     ("IN APP PURCHASE", "RevenueCat", '\u{e0aa}', &["payment", "in app purchase", "subscription"]),
     ("IN APP PURCHASE", "Razorpay", '\u{e0aa}', &["payment"]),
-    ("INTEGRATIONS", "Supabase", '\u{e1b4}', &["database"]),
-    ("INTEGRATIONS", "Appwrite", '\u{e1ff}', &["auth", "self-hosted", "backend"]),
-    ("INTEGRATIONS", "SQLite", '\u{e0ad}', &[]),
     ("INTEGRATIONS", "GitHub", '\u{e0e2}', &[]),
     ("INTEGRATIONS", "Algolia", '\u{e151}', &["search"]),
     ("INTEGRATIONS", "Google Analytics", '\u{e2a3}', &[]),
@@ -95,7 +92,7 @@ fn regular(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
 fn semibold(size: f32) -> FontId { fullapp_ui::semibold(size) }
 
 fn place(section: &Section) -> Option<(usize, &'static str, char, &'static [&'static str])> {
-    PAGES.iter().position(|(g, n, ..)| *n == section.name && (*g == section.group || section.name == "Supabase"))
+    PAGES.iter().position(|(g, n, ..)| *n == section.name && *g == section.group)
         .map(|i| (i, PAGES[i].0, PAGES[i].2, PAGES[i].3))
 }
 
@@ -274,20 +271,21 @@ mod tests {
         assert_eq!(shown, expected);
         assert_eq!(&shown[..5], ["App Details", "App Assets", "Nav Bar & App Bar", "Walkthroughs", "Collaboration"]);
         assert!(!shown.contains(&"Gemini") && !shown.contains(&"AI Skills"));
-        assert_eq!(listed("").iter().find(|(i, _)| SECTIONS[*i].name == "Supabase").unwrap().1, "INTEGRATIONS");
+        assert_eq!(listed("").iter().find(|(i, _)| SECTIONS[*i].name == "Backend").unwrap().1, "APP SETTINGS");
     }
 
     #[test]
     fn search_finds_names_and_hidden_keywords_like_the_original() {
         assert_eq!(names("push"), ["Push Notifications"]);
         assert_eq!(names("Push"), ["Push Notifications"]);
-        assert_eq!(names("fire"), ["Firebase", "Links"]);
+        assert_eq!(names("fire"), ["Backend", "Links"]);
         assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
         assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
-        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Firebase", "Mobile Deployment", "Setup", "Links", "RevenueCat", "Appwrite"]);
-        assert_eq!(names("appwrite"), ["Appwrite"]);
-        assert_eq!(names("self-hosted"), ["Appwrite"]);
-        assert_eq!(names("tab"), ["Firebase", "Supabase"]);
+        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "Setup", "Links", "RevenueCat"]);
+        assert_eq!(names("firebase"), ["Backend", "Links"]);
+        for q in ["appwrite", "self-hosted", "supabase", "sqlite", "tab"] {
+            assert_eq!(names(q), ["Backend"], "{q}");
+        }
         assert_eq!(names("team"), ["Collaboration", "Setup"]);
         assert_eq!(names("domain"), ["Web Deployment", "Setup"]);
         assert_eq!(names("ios"), ["Setup"]);
@@ -300,7 +298,7 @@ mod tests {
         assert!(live.contains(&"Mux Livestream"));
         assert_eq!(live.contains(&"Live Activities"), SECTIONS.iter().any(|s| s.name == "Live Activities"));
         let space = names(" ");
-        for n in ["App Details", "Firebase", "Project Dependencies", "Authentication", "Push Notifications", "Mobile Deployment", "Setup", "Links", "Analytics", "RevenueCat", "Google Analytics"] {
+        for n in ["App Details", "Backend", "Project Dependencies", "Authentication", "Push Notifications", "Mobile Deployment", "Setup", "Links", "Analytics", "RevenueCat", "Google Analytics"] {
             assert!(space.contains(&n), "{n}");
         }
         for n in ["Collaboration", "Languages", "Platforms", "Permissions", "Stripe", "Braintree", "Razorpay", "Supabase", "SQLite", "GitHub", "Algolia"] {
@@ -313,7 +311,7 @@ mod tests {
         assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "Setup", "Braintree", "OneSignal"]);
         assert_eq!(names("agent"), ["Best practices"]);
         for q in ["crashlytics", "app check", "performance", "remote config"] {
-            assert_eq!(names(q), ["Firebase"], "{q}");
+            assert_eq!(names(q), ["Backend"], "{q}");
         }
         assert_eq!(names("mux"), ["Mux Livestream"]);
         for q in ["gemini", "openai", "llm", "mapbox", "custom code"] {

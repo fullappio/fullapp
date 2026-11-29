@@ -9,6 +9,7 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
 }
 
 pub mod auth;
+pub mod backend;
 pub mod library;
 pub mod live_activity;
 pub mod mobile_deployment;

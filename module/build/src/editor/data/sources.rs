@@ -626,10 +626,7 @@ fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                 ui.add_space(7.0);
                 let b = if step == 0 { egui::Button::new(RichText::new(button).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent)) } else { egui::Button::new(button) };
                 if ui.add(b.corner_radius(8).min_size(vec2(0.0, 28.0))).clicked() {
-                    if let Some(index) = crate::setting::SECTIONS.iter().position(|s| s.name == section) {
-                        editor.left = LeftTab::Settings;
-                        schema.settings_sel = index;
-                    }
+                    if crate::setting::go_to(schema, section) { editor.left = LeftTab::Settings; }
                 }
             });
         });

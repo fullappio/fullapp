@@ -27,22 +27,26 @@ pub fn page(ui: &mut Ui, salt: &str, content: impl FnOnce(&mut Ui, Rect, f32)) {
 
 pub fn titled_page(ui: &mut Ui, id: &str, title: &str, subtitle: &str, chips: &[(char, &str, &str)], content: impl FnOnce(&mut Ui, Rect, f32)) {
     card_scroll(ui, (id, "scroll"), |ui, inner, x| {
-        ui.add_space(28.5);
-        let (r, _) = ui.allocate_exact_size(vec2(inner.width(), 25.0), Sense::hover());
-        let t = text_at(ui, x, r.center().y, title, bold(TITLE), color(ui, Role::FormText));
-        let mut cx = t.right() + 10.5;
-        for (i, (g, label, url)) in chips.iter().enumerate() {
-            let chip_id = ui.id().with(("chip", (id, i)));
-            let (rect, clicked) = chip(ui, cx, r.center().y, *g, label, chip_id);
-            if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
-            cx = rect.right() + 10.0;
-        }
-        ui.add_space(4.0);
-        let (r, _) = ui.allocate_exact_size(vec2(inner.width(), 17.0), Sense::hover());
-        text_at(ui, x, r.center().y, subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted));
+        titled_header(ui, id, inner.width(), x, title, subtitle, chips);
         ui.set_width(inner.right() - 20.0 - x);
         content(ui, inner, x);
     });
+}
+
+pub fn titled_header(ui: &mut Ui, id: &str, width: f32, x: f32, title: &str, subtitle: &str, chips: &[(char, &str, &str)]) {
+    ui.add_space(28.5);
+    let (r, _) = ui.allocate_exact_size(vec2(width, 25.0), Sense::hover());
+    let t = text_at(ui, x, r.center().y, title, bold(TITLE), color(ui, Role::FormText));
+    let mut cx = t.right() + 10.5;
+    for (i, (g, label, url)) in chips.iter().enumerate() {
+        let chip_id = ui.id().with(("chip", (id, i)));
+        let (rect, clicked) = chip(ui, cx, r.center().y, *g, label, chip_id);
+        if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
+        cx = rect.right() + 10.0;
+    }
+    ui.add_space(4.0);
+    let (r, _) = ui.allocate_exact_size(vec2(width, 17.0), Sense::hover());
+    text_at(ui, x, r.center().y, subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted));
 }
 
 pub fn header(ui: &mut Ui, x: f32, title: &str, docs: Option<&str>, subtitle: &str) {

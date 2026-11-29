@@ -110,10 +110,7 @@ fn environment_body(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
 }
 
 pub fn open_settings(schema: &mut SchemaUi, editor: &mut Editor, name: &str) {
-    if let Some(index) = crate::gate::settings_parity::section_index(name) {
-        editor.left = LeftTab::Settings;
-        schema.settings_sel = index;
-    }
+    if crate::setting::go_to(schema, name) { editor.left = LeftTab::Settings; }
 }
 
 pub fn count(n: usize, singular: &str, plural: &str) -> String {

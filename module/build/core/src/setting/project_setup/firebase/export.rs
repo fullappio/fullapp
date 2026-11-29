@@ -32,6 +32,13 @@ pub fn connected(p: &Project) -> bool {
     !firebase::PROJECT_ID.is_blank(p) && options(p).values().any(complete)
 }
 
+pub fn disconnect(p: &mut Project) {
+    for key in [&firebase::PROJECT_ID, &firebase::STORAGE_BUCKET, &firebase::ANDROID_CONFIG, &firebase::ANDROID_JSON, &firebase::IOS_CONFIG, &firebase::IOS_PLIST] { key.clear(p); }
+    firebase::OPTIONS.clear(p);
+    crate::core::project_setting::local::FIREBASE.clear(p);
+    crate::core::project_setting::local::FIREBASE_REFS.clear(p);
+}
+
 pub fn parse_google_services(text: &str, package: &str) -> Result<BTreeMap<String, String>, String> {
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("Not a google-services.json file: {e}"))?;
     let info = v.get("project_info").ok_or("Not a google-services.json file: no project_info.")?;
@@ -237,5 +244,23 @@ pub fn finish(p: &Project, files: &mut [CodeFile]) {
         if !f.text.contains("package:firebase_core/firebase_core.dart") {
             f.text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n");
         }
+    }
+}
+
+#[cfg(test)]
+mod disconnect_tests {
+    use super::*;
+
+    #[test]
+    fn disconnecting_removes_the_firebase_project_and_keeps_its_features() {
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        crate::run::local_backend::enable_firebase(&mut p, "demo-mytesta");
+        firebase::ANDROID_CONFIG.set(&mut p, "/tmp/google-services.json");
+        firebase::CRASHLYTICS.set(&mut p, true);
+        assert!(connected(&p) && crate::run::local_backend::firebase(&p));
+        disconnect(&mut p);
+        assert!(!connected(&p) && !crate::run::local_backend::firebase(&p));
+        assert!(firebase::PROJECT_ID.is_blank(&p) && firebase::ANDROID_CONFIG.is_blank(&p) && options(&p).is_empty());
+        assert!(firebase::CRASHLYTICS.on(&p));
     }
 }

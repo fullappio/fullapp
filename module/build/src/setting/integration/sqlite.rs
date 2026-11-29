@@ -11,9 +11,22 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
     kit::page(ui, "sqlite-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
-    if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
-    fullapp_ui::control::toasts(&ctx);
     fullapp_ui::control::set(&ctx, VIEW, v);
+    overlays(app, &ctx);
+    fullapp_ui::control::toasts(&ctx);
+}
+
+pub fn section(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
+    content(app, ui, &mut v, card, x);
+    fullapp_ui::control::set(&ctx, VIEW, v);
+}
+
+pub fn overlays(app: &mut FlowApp, ctx: &egui::Context) {
+    let mut v: View = fullapp_ui::control::get(ctx, VIEW);
+    if v.dialog.is_some() { dialog(app.project.scope(), ctx, &mut v); }
+    fullapp_ui::control::set(ctx, VIEW, v);
 }
 
 fn logo(ui: &Ui, at: egui::Pos2) {
