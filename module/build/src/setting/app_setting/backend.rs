@@ -18,13 +18,14 @@ pub fn shown_in(name: &str) -> &str {
 fn logo_svg(name: &str) -> &'static [u8] {
     match name {
         "Firebase" => include_bytes!("../../../../../asset/backend/firebase.svg"),
+        "Firestore" => include_bytes!("../../../../../asset/backend/firestore.svg"),
         "Supabase" => include_bytes!("../../../../../asset/backend/supabase.svg"),
         "Appwrite" => include_bytes!("../../../../../asset/backend/appwrite.svg"),
         _ => include_bytes!("../../../../../asset/backend/sqlite.svg"),
     }
 }
 
-fn logo(ui: &Ui, name: &str, rect: Rect) {
+pub fn logo(ui: &Ui, name: &str, rect: Rect) {
     let id = Id::new(("backend-logo", name));
     let texture = ui.ctx().data_mut(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
         let size = 96;

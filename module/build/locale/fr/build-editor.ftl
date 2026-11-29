@@ -1032,9 +1032,7 @@ build-data-code = Code
 build-data-collection-description-help = Une note pour vous et votre équipe ; elle ne fait pas partie de Firestore.
 build-data-collection-exists = Une collection porte déjà ce nom.
 build-data-collection-name = Nom de la collection
-build-data-collection-name-note =
-    ⓘ  Ce nom doit correspondre exactement au nom de votre
-    {"     "}collection dans Firestore.
+build-data-collection-name-note = Ce nom doit correspondre exactement au nom de votre collection dans Firestore.
 build-data-condition = Condition
 build-data-conditional-info = Définissez une variable qui dépend d’une ou de plusieurs conditions (par exemple : si A est vrai, renvoyer B, sinon renvoyer C).
 build-data-conditions = Conditions

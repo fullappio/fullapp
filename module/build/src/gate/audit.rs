@@ -1419,6 +1419,14 @@ pub(crate) mod ui_test {
         frame(ctx, app, size, vec![egui::Event::Text(c.to_string())]);
     }
 
+    fn click_header(ctx: &Context, app: &mut FlowApp, size: [f32; 2], label: &str) {
+        for _ in 0..4 { frame(ctx, app, size, vec![]); }
+        let output = frame(ctx, app, size, vec![]);
+        let pos = crate::gate::settings_parity::texts(&output.shapes).into_iter().find(|(r, t)| t == label && r.center().x > 60.0 && r.center().x < 400.0 && r.center().y < 100.0)
+            .map(|(r, _)| r.center()).unwrap_or_else(|| panic!("Missing panel header control: {label}"));
+        click_at(ctx, app, size, pos);
+    }
+
     pub fn click_at(ctx: &Context, app: &mut FlowApp, size: [f32; 2], pos: egui::Pos2) {
         frame(ctx, app, size, vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
             pos, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
@@ -1435,11 +1443,11 @@ pub(crate) mod ui_test {
             let mut app = FlowApp::for_test_sample(&ctx);
             app.left = LeftTab::Firestore;
             app.project.setup().collections.clear();
-            click(&ctx, &mut app, size, "+");
+            click_header(&ctx, &mut app, size, "\u{e13d}");
             frame(&ctx, &mut app, size, vec![egui::Event::Text("users".into())]);
             click(&ctx, &mut app, size, "Create");
             assert_eq!(app.project.collections.len(), 1);
-            click(&ctx, &mut app, size, "\u{f36e}");
+            click_header(&ctx, &mut app, size, "\u{e154}");
             click(&ctx, &mut app, size, "Open Firebase settings");
             assert_eq!(app.left, LeftTab::Settings);
             assert_eq!(crate::setting::SECTIONS[app.schema.settings_sel].name, "Backend");
