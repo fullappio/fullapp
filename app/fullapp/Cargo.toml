@@ -21,6 +21,7 @@ fullapp-ui.workspace = true
 fullapp-platform = { workspace = true, features = ["ui"] }
 fullapp-agent.workspace = true
 fullapp-store.workspace = true
+fullapp-account.workspace = true
 fullapp-theme.workspace = true
 fullapp-i18n.workspace = true
 serde = { version = "1", features = ["derive"] }

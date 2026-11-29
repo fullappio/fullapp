@@ -1,0 +1,1 @@
+{"message":"SMTP is disabled on your Appwrite instance. You can learn more about setting up SMTP in our docs.","code":503,"type":"general_smtp_disabled","version":"2.7.2"}
