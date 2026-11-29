@@ -1,6 +1,6 @@
 use crate::setting::project_setup::firebase::export as fx;
 use crate::core::model::{Project, VarType, Variable};
-use crate::core::project_setting::{self as setting, firebase, Key};
+use crate::core::project_setting::{firebase, Key};
 use crate::setting::control::flag_switch;
 use fullapp_ui::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -13,8 +13,6 @@ const DOCS: &str = "https://docs.flutterflow.io/integrations/firebase/connect-to
 const TUTORIAL: &str = "https://www.youtube.com/watch?v=FcMSWDK9hdA";
 const WEB_CONFIG_HINT: &str = "const firebaseConfig = {\n  apiKey: \"…\",\n  appId: \"…\",\n  …\n};";
 
-pub fn wizard_step(ctx: &egui::Context) -> Option<u8> { k::get::<View>(ctx, "firebase-view").wizard.map(|w| w.step) }
-
 #[derive(Clone, Default)]
 struct View {
     open: [bool; 5],
@@ -23,14 +21,13 @@ struct View {
     rc_query: String,
     add: Option<AddParameter>,
     delete: Option<String>,
-    wizard: Option<Wizard>,
+    disconnect: bool,
+    web_config: String,
+    message: String,
 }
 
 #[derive(Clone, Default)]
 struct AddParameter { name: String, ty: Option<usize>, value: String, tried: bool, type_menu: bool }
-
-#[derive(Clone, Default)]
-struct Wizard { step: u8, name: String, package: String, theme: usize, dark: bool, web: bool, firebase: bool, project_id: String, web_config: String, message: String }
 
 pub fn firestore_collection_issues(p: &Project) -> Vec<(u8, String)> {
     p.collections.iter().filter(|c| c.fields.is_empty()).map(|c| {
@@ -51,14 +48,64 @@ pub fn firestore_project_issues(p: &Project) -> Vec<(u8, String)> {
 pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "firebase-view");
-    k::titled_page(ui, "firebase", "Firebase", &t!("build-setting-firebase-subtitle"), &[(icon::PLAY, t!("build-setting-firebase-tutorial").as_str(), TUTORIAL), (icon::BOOK_OPEN, t!("build-setting-firebase-docs").as_str(), DOCS)], |ui, card, x| {
+    let (tutorial, docs) = (t!("build-setting-firebase-tutorial"), t!("build-setting-firebase-docs"));
+    k::titled_page(ui, "firebase", "Firebase", &t!("build-setting-firebase-subtitle"), &[(icon::PLAY, tutorial.as_str(), TUTORIAL), (icon::BOOK_OPEN, docs.as_str(), DOCS)], |ui, card, x| {
         content(app, ui, &mut v, card, x);
     });
-    if v.add.is_some() { add_parameter_dialog(app.project.scope(), &ctx, &mut v); }
-    if v.delete.is_some() { delete_dialog(app.project.scope(), &ctx, &mut v); }
-    if v.wizard.is_some() { wizard(app, &ctx, &mut v); }
-    k::toasts(&ctx);
     k::set(&ctx, "firebase-view", v);
+    overlays(app, &ctx);
+    k::toasts(&ctx);
+}
+
+pub fn body(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = k::get(&ctx, "firebase-view");
+    content(app, ui, &mut v, card, x);
+    k::set(&ctx, "firebase-view", v);
+}
+
+pub fn switch_to(app: &mut crate::studio::FlowApp, ctx: &egui::Context, on: bool) {
+    let p = app.project.scope();
+    if on || !fx::connected(p) {
+        firebase::ENABLED.set(p, on);
+        return;
+    }
+    let mut v: View = k::get(ctx, "firebase-view");
+    v.disconnect = true;
+    k::set(ctx, "firebase-view", v);
+}
+
+pub fn overlays(app: &mut crate::studio::FlowApp, ctx: &egui::Context) {
+    let mut v: View = k::get(ctx, "firebase-view");
+    if v.add.is_some() { add_parameter_dialog(app.project.scope(), ctx, &mut v); }
+    if v.delete.is_some() { delete_dialog(app.project.scope(), ctx, &mut v); }
+    if v.disconnect { disconnect_dialog(app.project.scope(), ctx, &mut v); }
+    k::set(ctx, "firebase-view", v);
+}
+
+fn disconnect_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
+    k::dim_alpha(ctx, "firebase-disconnect-dim", 115);
+    let screen = ctx.content_rect();
+    let rect = Rect::from_center_size(pos2(screen.center().x, 482.0), vec2(420.0, 150.0));
+    egui::Area::new(Id::new("firebase-disconnect")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
+        ui.allocate_rect(rect, Sense::click());
+        ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
+        let bright = color(ui, Role::BuildSettingBright);
+        let mut job = egui::text::LayoutJob::single_section(t!("build-setting-firebase-disconnect-question"), egui::TextFormat { font_id: k::semibold(14.0), color: bright, line_height: Some(21.0), ..Default::default() });
+        job.wrap.max_width = 372.0;
+        let galley = ui.painter().layout_job(job);
+        let below = rect.top() + 24.0 + galley.size().y + 6.0;
+        ui.painter().galley(pos2(rect.left() + 24.0, rect.top() + 24.0), galley, bright);
+        k::paragraph(ui, pos2(rect.left() + 24.0, below), &t!("build-setting-firebase-disconnect-detail"), k::regular(k::BODY), color(ui, Role::FormTextMuted), 372.0, 18.0);
+        let confirm = Rect::from_min_size(pos2(rect.right() - 120.0, rect.bottom() - 46.0), vec2(96.0, 32.0));
+        let cancel = Rect::from_min_size(pos2(confirm.left() - 84.0, confirm.top()), vec2(76.0, 32.0));
+        if k::secondary(ui, cancel, &t!("cancel"), "disconnect-cancel").clicked() { v.disconnect = false; }
+        let response = ui.interact(confirm, ui.id().with("disconnect-confirm"), Sense::click());
+        ui.painter().rect_filled(confirm, 6, color(ui, if response.hovered() { Role::BuildSettingFirebaseDeleteHover } else { Role::BuildSettingFirebaseDelete }));
+        ui.painter().text(confirm.center(), Align2::CENTER_CENTER, t!("build-setting-firebase-disconnect"), k::regular(k::BODY), color(ui, Role::AccentText));
+        if response.clicked() { fx::disconnect(p); firebase::ENABLED.set(p, false); v.disconnect = false; }
+    });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.disconnect = false; }
 }
 
 fn warning(ui: &Ui, x: f32, cy: f32, s: &str) {
@@ -104,54 +151,80 @@ fn section_header(ui: &mut Ui, card: Rect, x: f32, rule_y: f32, g: char, key: &s
     cy
 }
 
+fn connection(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) -> f32 {
+    let p = app.project.scope();
+    k::label(ui, x, top + 8.0, &t!("build-setting-firebase-project-id"), true);
+    let rect = Rect::from_min_size(pos2(x, top + 22.0), vec2(280.0, 32.0));
+    let message = t!("build-setting-firebase-project-id-error");
+    setting_field(p, ui, rect, &firebase::PROJECT_ID, |s| (!s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')).then_some(message.as_str()));
+    let options = fx::options(p);
+    let mut y = rect.bottom() + 34.0;
+    for (platform, title, file, ext) in [("android", "Android", "google-services.json", "json"), ("ios", "iOS", "GoogleService-Info.plist", "plist")] {
+        let done = options.get(platform).is_some();
+        k::text_at(ui, x, y, title, k::semibold(k::BODY), color(ui, Role::BuildSettingBright));
+        let status = if done { t!("build-setting-firebase-file-read", file = file, app = options[platform].get("appId").cloned().unwrap_or_default()) } else { t!("build-setting-firebase-no-file", file = file) };
+        k::text_at(ui, x + 80.0, y, &status, k::regular(k::BODY), if done { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+        let b = Rect::from_min_size(pos2(right - 150.0, y - 16.0), vec2(150.0, 32.0));
+        if k::secondary(ui, b, &t!("build-setting-firebase-select-file", ext = ext), ("firebase-file", platform)).clicked() {
+            if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter(file, &[ext]).pick_file() {
+                match std::fs::read_to_string(&path) {
+                    Ok(text) => {
+                        let parsed = if platform == "android" { fx::parse_google_services(&text, &p.package_name) } else { fx::parse_service_plist(&text) };
+                        match parsed {
+                            Ok(fields) => {
+                                if firebase::PROJECT_ID.is_blank(p) { firebase::PROJECT_ID.set(p, fields.get("projectId").cloned().unwrap_or_default()); }
+                                fx::set_options(p, platform, fields);
+                                (if platform == "android" { firebase::ANDROID_JSON } else { firebase::IOS_PLIST }).set(p, text);
+                                v.message.clear();
+                            }
+                            Err(e) => v.message = e,
+                        }
+                    }
+                    Err(e) => v.message = e.to_string(),
+                }
+            }
+        }
+        y += 48.0;
+    }
+    k::text_at(ui, x, y, &t!("build-setting-firebase-web"), k::semibold(k::BODY), color(ui, Role::BuildSettingBright));
+    let done = options.get("web").is_some();
+    k::text_at(ui, x + 80.0, y, &if done { t!("build-setting-firebase-web-config-read") } else { t!("build-setting-firebase-paste-web-config") }, k::regular(k::BODY), if done { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+    let area = Rect::from_min_size(pos2(x, y + 18.0), vec2(right - x, 110.0));
+    k::field_frame(ui, area, false, false);
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
+    ui.put(area.shrink(8.0), egui::TextEdit::multiline(&mut v.web_config).id(Id::new("firebase-web-config")).frame(false).font(egui::FontId::monospace(12.0)).text_color(ink)
+        .hint_text(egui::RichText::new(WEB_CONFIG_HINT).color(muted)));
+    if !v.web_config.trim().is_empty() && v.web_config.trim_end().ends_with('}') {
+        match fx::parse_web_config(&v.web_config) {
+            Ok(fields) => {
+                if firebase::PROJECT_ID.is_blank(p) { firebase::PROJECT_ID.set(p, fields.get("projectId").cloned().unwrap_or_default()); }
+                fx::set_options(p, "web", fields);
+                v.web_config.clear();
+                v.message.clear();
+            }
+            Err(e) => v.message = e,
+        }
+    }
+    let mut y = area.bottom() + 16.0;
+    if !v.message.is_empty() { k::text_at(ui, x, y, &v.message, k::regular(fullapp_ui::control::NOTE), color(ui, Role::ErrorText)); y += 22.0; }
+    y + 8.0
+}
+
 fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let top = ui.cursor().min.y;
     let ctx = ui.ctx().clone();
     let width = (ui.available_width()).min(1040.0);
     let connected = fx::connected(&app.project);
-    let cy = top + 35.5;
-    let t = k::text_at(ui, x, cy, &t!("build-setting-firebase-create-or-connect"), k::semibold(k::BODY), color(ui, Role::FormText));
-    {
-        let rect = Rect::from_center_size(pos2(t.right() + 13.0, cy), vec2(16.0, 16.0));
-        let response = ui.interact(rect, ui.id().with("firebase-create-info"), Sense::hover());
-        k::glyph(ui, rect.center(), icon::INFO, 13.0, color(ui, Role::FormTextMuted));
-        let link = color(ui, Role::Accent);
-        let ink = color(ui, Role::FormText);
-        let first = format!("{}\n\n{} ", t!("build-setting-firebase-create-tip-policy"), t!("build-setting-firebase-create-tip-admin"));
-        let see = format!(" {} ", t!("build-setting-firebase-create-tip-see"));
-        let last = format!(").\n\n{}", t!("build-setting-firebase-create-tip-legacy"));
-        k::hover_tip_rich(ui, &response, &[(first.as_str(), ink), (t!("build-setting-firebase-create-tip-console").as_str(), link), (see.as_str(), ink), (t!("build-setting-firebase-create-tip-google-docs").as_str(), link), (last.as_str(), ink)], 305.0);
-    }
-    k::text_at(ui, x, cy + 24.0, &t!("build-setting-firebase-sign-in-help"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
-    let sign_in = Rect::from_min_size(pos2(x, cy + 45.0), vec2(176.0, 32.0));
-    let response = ui.interact(sign_in, ui.id().with("sign-in"), Sense::click());
-    k::outlined(ui, sign_in, response.hovered(), color(ui, Role::FormFieldEdge));
-    google_logo(ui, pos2(sign_in.left() + 25.0, sign_in.center().y));
-    k::text_at(ui, sign_in.left() + 41.0, sign_in.center().y, &t!("build-setting-firebase-sign-in"), k::regular(k::BODY), color(ui, Role::FormText));
-    if response.clicked() { v.wizard = Some(new_wizard(&app.project, 2)); }
-    let wy = cy + 101.0;
-    let w = k::text_at(ui, x, wy, &t!("build-setting-firebase-or-wizard"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
-    let wand = Rect::from_center_size(pos2(w.right() + 24.5, wy), vec2(32.0, 32.0));
-    let response = ui.interact(wand, ui.id().with("wizard"), Sense::click());
-    k::outlined(ui, wand, response.hovered(), color(ui, Role::FormFieldEdge));
-    k::glyph(ui, wand.center(), icon::WAND_SPARKLES, 14.0, color(ui, Role::FormText));
-    k::hover_tip(ui, &response, &t!("build-setting-firebase-wizard-tip"));
-    if response.clicked() { v.wizard = Some(new_wizard(&app.project, 1)); }
-    let mut y = cy + 130.0;
+    let right = x + (width - 8.0).min(760.0);
+    let mut y = connection(app, ui, v, x, right, top);
     if crate::run::local_backend::firebase(&app.project) {
-        let area = Rect::from_min_size(pos2(x, y - 6.0), vec2(width - 8.0, 600.0));
+        let area = Rect::from_min_size(pos2(x, y), vec2(width - 8.0, 600.0));
         let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::run::local_backend::settings_block(ui, app.project.scope(), false)).response.rect.height();
-        y += used + 6.0;
-    } else if connected {
-        let id = firebase::PROJECT_ID.get(&app.project);
-        let platforms: Vec<&str> = fx::options(&app.project).keys().map(|p| match p.as_str() { "android" => "Android", "ios" => "iOS", _ => "Web" }).collect();
-        let platforms = platforms.join(", ");
-        k::glyph(ui, pos2(x + 7.0, y + 4.0), icon::CIRCLE_CHECK, 13.0, color(ui, Role::SuccessMuted));
-        let t = k::text_at(ui, x + 20.0, y + 4.0, &t!("build-setting-firebase-connected", id = id.as_str(), platforms = platforms.as_str()), k::regular(k::BODY), color(ui, Role::FormText));
-        let edit = k::text_at(ui, t.right() + 12.0, y + 4.0, &t!("build-setting-firebase-configure"), k::regular(k::BODY), color(ui, Role::FormLink));
-        if ui.interact(edit, ui.id().with("configure"), Sense::click()).clicked() { v.wizard = Some(new_wizard(&app.project, 2)); }
-        y += 28.0;
+        y += used + 12.0;
     }
+    k::goto(ui, y);
+    crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, right - x, crate::setting::integration::admin::Kind::Firebase);
+    y = ui.cursor().top() + 18.0;
 
     let p = app.project.scope();
     let mut open = v.open[0];
@@ -299,19 +372,6 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
 }
 
 fn key_name(key: &Key) -> &'static str { if key.name().contains("android") { "android" } else { "ios" } }
-
-fn google_logo(ui: &Ui, c: egui::Pos2) {
-    let r = 6.3;
-    let arc = |from: f32, to: f32, color: Color32| {
-        let pts: Vec<egui::Pos2> = (0..=12).map(|i| { let a = (from + (to - from) * i as f32 / 12.0).to_radians(); pos2(c.x + r * a.cos(), c.y - r * a.sin()) }).collect();
-        ui.painter().add(egui::Shape::line(pts, Stroke::new(2.6, color)));
-    };
-    arc(40.0, 150.0, color(ui, Role::BuildSettingFirebaseGoogleRed));
-    arc(150.0, 210.0, color(ui, Role::BuildSettingFirebaseGoogleYellow));
-    arc(210.0, 320.0, color(ui, Role::BuildSettingFirebaseGoogleGreen));
-    arc(320.0, 360.0, color(ui, Role::BuildSettingFirebaseGoogleBlue));
-    ui.painter().line_segment([pos2(c.x, c.y), pos2(c.x + r + 1.0, c.y)], Stroke::new(2.6, color(ui, Role::BuildSettingFirebaseGoogleBlue)));
-}
 
 fn illustration(ui: &Ui, b: Rect) {
     let p = ui.painter().with_clip_rect(b);
@@ -517,201 +577,6 @@ fn delete_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.delete = None; }
 }
 
-struct ThemeCard { name: &'static str, heading: &'static str, body: &'static str, light: [u32; 4], dark: [u32; 4] }
-
-fn themes() -> Vec<ThemeCard> {
-    let mut v = vec![ThemeCard { name: "Default", heading: "Inter Tight", body: "Inter", light: [0x4B39EF, 0x39D2C0, 0xEE8B60, 0xE0E3E7], dark: [0x4B39EF, 0x39D2C0, 0xEE8B60, 0x262D34] }];
-    for p in crate::editor::theme::presets::PRESETS {
-        v.push(ThemeCard { name: p.name, heading: p.heading, body: p.body, light: [p.colors[0], p.colors[1], p.colors[2], p.colors[3]], dark: [p.dark[0], p.dark[1], p.dark[2], p.dark[3]] });
-    }
-    v
-}
-
-fn new_wizard(p: &Project, step: u8) -> Wizard {
-    Wizard { step, name: p.name.clone(), package: crate::core::model::bundle_id(p), theme: 0, dark: false, web: crate::setting::platform_settings::enabled(p).contains(&"web"), firebase: true,
-        project_id: firebase::PROJECT_ID.get(p), web_config: String::new(), message: String::new() }
-}
-
-fn rgb(c: u32) -> Color32 { Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8) }
-
-fn wizard(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
-    let Some(mut w) = v.wizard.take() else { return };
-    let screen = ctx.content_rect();
-    if !fullapp_ui::backdrop::show(ctx, Id::new("firebase-wizard")) {
-        v.wizard = Some(w);
-        return;
-    }
-    let mut close = false;
-    let rect = Rect::from_min_size(pos2(screen.center().x - 299.0, 128.0), vec2(598.0, 744.0));
-    egui::Area::new(Id::new("firebase-wizard")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
-        ui.allocate_rect(rect, Sense::click());
-        ui.set_clip_rect(rect);
-        ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::BuildSettingFirebaseWizardEdge)), StrokeKind::Inside);
-        let x = rect.left() + 24.0;
-        let right = rect.right() - 24.0;
-        k::text_at(ui, x, rect.top() + 33.0, &if w.step == 1 { t!("build-setting-firebase-step-1") } else { t!("build-setting-firebase-step-2") }, k::regular(12.5), color(ui, Role::FormText));
-        if w.step == 1 {
-            k::text_at(ui, x, rect.top() + 60.0, &t!("build-setting-firebase-create-project"), k::semibold(18.0), color(ui, Role::BuildSettingBright));
-            k::text_at(ui, x, rect.top() + 84.0, &t!("build-setting-firebase-create-project-help"), k::regular(k::BODY), color(ui, Role::FormText));
-            for (i, (name, value)) in [(t!("build-setting-firebase-project-name"), &mut w.name), (t!("build-setting-firebase-package-name"), &mut w.package)].into_iter().enumerate() {
-                let ly = rect.top() + 123.0 + 75.0 * i as f32;
-                let l = k::text_at(ui, x, ly, &name, k::regular(k::BODY), color(ui, Role::FormText));
-                k::text_at(ui, l.right() + 4.0, ly, "*", k::regular(k::BODY), color(ui, Role::ErrorText));
-                let f = Rect::from_min_size(pos2(x, ly + 14.0), vec2(right - x, 32.0));
-                let error = if value.trim().is_empty() { Some(t!("build-setting-firebase-required")) } else if i == 1 && !crate::setting::general::app_details::package_valid(value) { Some(t!("build-setting-firebase-invalid-package")) } else { None };
-                field(ui, f, Id::new(("wizard-field", i)), value, "", error.as_deref());
-            }
-            ui.painter().hline(rect.x_range(), rect.top() + 264.0, Stroke::new(1.0, color(ui, Role::FormRule)));
-            k::text_at(ui, x, rect.top() + 286.0, &t!("build-setting-firebase-select-theme"), k::semibold(k::BODY), color(ui, Role::BuildSettingBright));
-            k::text_at(ui, x, rect.top() + 313.0, &t!("build-setting-firebase-select-theme-help"), k::regular(k::BODY), color(ui, Role::FormText));
-            let modes = Rect::from_min_size(pos2(right - 70.0, rect.top() + 290.0), vec2(80.0, 33.0));
-            ui.painter().rect(modes, 6, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormRule)), StrokeKind::Inside);
-            for (i, g) in [icon::SUN, icon::MOON].into_iter().enumerate() {
-                let b = Rect::from_min_size(pos2(modes.left() + 40.0 * i as f32, modes.top()), vec2(40.0, 33.0));
-                if (i == 1) == w.dark { ui.painter().rect_filled(b.shrink(2.0), 5, color(ui, Role::BuildSettingFirebaseModeChip)); }
-                k::glyph(ui, b.center(), g, 16.0, if (i == 1) == w.dark { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
-                if ui.interact(b, ui.id().with(("mode", i)), Sense::click()).clicked() { w.dark = i == 1; }
-            }
-            let strip = Rect::from_min_max(pos2(x + 1.0, rect.top() + 338.0), pos2(rect.right(), rect.top() + 484.0));
-            let offset_id = Id::new("wizard-theme-offset");
-            let mut offset = ctx.data(|d| d.get_temp::<f32>(offset_id).unwrap_or(0.0));
-            let list = themes();
-            let total = list.len() as f32 * 262.0 - 13.0;
-            if ui.rect_contains_pointer(strip) {
-                let delta = ctx.input(|i| i.smooth_scroll_delta);
-                offset = (offset - delta.x - delta.y).clamp(0.0, (total - strip.width() + 24.0).max(0.0));
-            }
-            ctx.data_mut(|d| d.insert_temp(offset_id, offset));
-            let clip = ui.painter().with_clip_rect(strip);
-            for (i, t) in list.iter().enumerate() {
-                let c = Rect::from_min_size(pos2(strip.left() + i as f32 * 262.0 - offset, strip.top() + 1.0), vec2(249.0, 144.0));
-                if c.right() < strip.left() || c.left() > strip.right() { continue; }
-                let selected = w.theme == i;
-                let bright = color(ui, Role::BuildSettingBright);
-                let accent = color(ui, Role::Accent);
-                let response = ui.interact(c.intersect(strip), ui.id().with(("theme", i)), Sense::click());
-                if response.clicked() { w.theme = i; }
-                clip.rect(c, 6, if response.hovered() && !selected { color(ui, Role::BuildSettingFirebaseCardHover) } else { Color32::TRANSPARENT },
-                    Stroke::new(1.0, if selected { accent } else { color(ui, Role::FormFieldEdge) }), StrokeKind::Inside);
-                clip.text(pos2(c.left() + 12.0, c.top() + 21.0), Align2::LEFT_CENTER, t.name, k::semibold(12.5), bright);
-                let check = Rect::from_center_size(pos2(c.right() - 17.0, c.top() + 20.0), vec2(15.0, 15.0));
-                if selected { clip.rect_filled(check, 3, accent); clip.text(check.center(), Align2::CENTER_CENTER, icon::CHECK.to_string(), k::lucide(11.0), color(ui, Role::AccentText)); }
-                else { clip.rect(check, 3, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormTextMuted)), StrokeKind::Inside); }
-                let heading = crate::setting::control::google_font(ctx, t.heading, 600).map(|f| egui::FontId::new(16.0, f)).unwrap_or(k::semibold(16.0));
-                let body = crate::setting::control::google_font(ctx, t.body, 400).map(|f| egui::FontId::new(14.0, f)).unwrap_or(k::regular(14.0));
-                clip.text(pos2(c.left() + 12.0, c.top() + 47.0), Align2::LEFT_CENTER, t.heading, heading, bright);
-                clip.text(pos2(c.left() + 124.0, c.top() + 45.0), Align2::LEFT_CENTER, t.body, body, bright);
-                clip.text(pos2(c.left() + 12.0, c.top() + 68.0), Align2::LEFT_CENTER, t!("build-setting-firebase-headers"), k::regular(11.0), color(ui, Role::FormTextMuted));
-                clip.text(pos2(c.left() + 124.0, c.top() + 66.0), Align2::LEFT_CENTER, t!("build-setting-firebase-body-font"), k::regular(11.0), color(ui, Role::FormTextMuted));
-                let colors = if w.dark { t.dark } else { t.light };
-                for (j, col) in colors.iter().enumerate() {
-                    let sw = Rect::from_min_size(pos2(c.left() + 13.0 + 57.0 * j as f32, c.top() + 84.0), vec2(52.0, 24.0));
-                    clip.rect_filled(sw, 4, rgb(*col));
-                    let accent = if j < 3 { rgb(*col).gamma_multiply(0.3) } else { color(ui, Role::BuildSettingFirebaseSwatchLight) };
-                    let sw2 = sw.translate(vec2(0.0, 28.0));
-                    clip.rect_filled(sw2, 4, color(ui, Role::BuildSettingFirebaseSwatchBase));
-                    clip.rect_filled(sw2, 4, accent);
-                }
-            }
-            ui.painter().hline(rect.x_range(), rect.top() + 496.0, Stroke::new(1.0, color(ui, Role::FormRule)));
-            for (i, (title, text, value)) in [(t!("build-setting-firebase-enable-web"), t!("build-setting-firebase-enable-web-help"), &mut w.web),
-                (t!("build-setting-firebase-set-up-firebase"), t!("build-setting-firebase-set-up-firebase-help"), &mut w.firebase)].into_iter().enumerate() {
-                let ty = rect.top() + 518.0 + 90.0 * i as f32;
-                k::text_at(ui, x, ty, &title, k::semibold(k::BODY), color(ui, Role::BuildSettingBright));
-                k::text_block(ui, x, ty + 17.0, 490.0, &text, k::BODY, color(ui, Role::FormText), 19.0);
-                let sw = Rect::from_min_size(pos2(right - 30.0, ty + 14.0), vec2(30.0, 18.0));
-                if k::switch_button(ui, sw, *value, ("wizard-switch", i)).clicked() { *value = !*value; }
-                if i == 0 { ui.painter().hline(rect.x_range(), ty + 68.0, Stroke::new(1.0, color(ui, Role::FormRule))); }
-            }
-            let next = Rect::from_min_size(pos2(right - 91.0, rect.bottom() - 56.0), vec2(91.0, 32.0));
-            let skip = Rect::from_min_size(pos2(next.left() - 69.0, next.top()), vec2(60.0, 32.0));
-            if k::secondary(ui, skip, &t!("build-setting-firebase-skip"), "wizard-skip").clicked() { close = true; }
-            let valid = !w.name.trim().is_empty() && crate::setting::general::app_details::package_valid(&w.package);
-            if k::primary(ui, next, None, &t!("build-setting-firebase-next-step"), valid, "wizard-next").clicked() {
-                apply_step_one(app, &w);
-                if w.firebase { w.step = 2; } else { close = true; }
-            }
-        } else {
-            firebase_step(app, ui, &mut w, rect, x, right, &mut close);
-        }
-    });
-    if close { fullapp_ui::backdrop::close(ctx, Id::new("firebase-wizard")); } else { v.wizard = Some(w); }
-}
-
-fn apply_step_one(app: &mut crate::studio::FlowApp, w: &Wizard) {
-    let p = app.project.scope();
-    p.name = w.name.trim().to_string();
-    setting::app::PACKAGE_ID.set(p, w.package.trim().to_string());
-    if w.theme > 0 {
-        if let Some(preset) = crate::editor::theme::presets::PRESETS.get(w.theme - 1) { p.theme = crate::editor::theme::presets::apply_preset(&p.theme, preset); }
-    }
-    setting::platform::WEB.set(p, w.web);
-}
-
-fn firebase_step(app: &mut crate::studio::FlowApp, ui: &mut Ui, w: &mut Wizard, rect: Rect, x: f32, right: f32, close: &mut bool) {
-    let p = app.project.scope();
-    k::text_at(ui, x, rect.top() + 60.0, &t!("build-setting-firebase-set-up-firebase"), k::semibold(18.0), color(ui, Role::BuildSettingBright));
-    k::text_block(ui, x, rect.top() + 75.0, right - x, &t!("build-setting-firebase-connect-help"), k::BODY, color(ui, Role::FormText), 19.0);
-    let l = k::text_at(ui, x, rect.top() + 150.0, &t!("build-setting-firebase-project-id"), k::regular(k::BODY), color(ui, Role::FormText));
-    k::text_at(ui, l.right() + 4.0, rect.top() + 150.0, "*", k::regular(k::BODY), color(ui, Role::ErrorText));
-    let f = Rect::from_min_size(pos2(x, rect.top() + 164.0), vec2(right - x, 32.0));
-    let error = (!w.project_id.is_empty() && !w.project_id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')).then(|| t!("build-setting-firebase-project-id-error"));
-    field(ui, f, Id::new("wizard-project-id"), &mut w.project_id, "my-project-1234", error.as_deref());
-    let options = fx::options(p);
-    let mut y = rect.top() + 236.0;
-    for (platform, title, file, ext) in [("android", "Android", "google-services.json", "json"), ("ios", "iOS", "GoogleService-Info.plist", "plist")] {
-        let done = options.get(platform).is_some();
-        k::text_at(ui, x, y, title, k::semibold(k::BODY), color(ui, Role::BuildSettingBright));
-        let status = if done { t!("build-setting-firebase-file-read", file = file, app = options[platform].get("appId").cloned().unwrap_or_default()) } else { t!("build-setting-firebase-no-file", file = file) };
-        k::text_at(ui, x + 80.0, y, &status, k::regular(k::BODY), if done { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
-        let b = Rect::from_min_size(pos2(right - 150.0, y - 16.0), vec2(150.0, 32.0));
-        if k::secondary(ui, b, &t!("build-setting-firebase-select-file", ext = ext), ("wizard-file", platform)).clicked() {
-            if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter(file, &[ext]).pick_file() {
-                match std::fs::read_to_string(&path) {
-                    Ok(text) => {
-                        let parsed = if platform == "android" { fx::parse_google_services(&text, &p.package_name) } else { fx::parse_service_plist(&text) };
-                        match parsed {
-                            Ok(fields) => {
-                                if w.project_id.is_empty() { w.project_id = fields.get("projectId").cloned().unwrap_or_default(); }
-                                fx::set_options(p, platform, fields);
-                                (if platform == "android" { firebase::ANDROID_JSON } else { firebase::IOS_PLIST }).set(p, text);
-                                w.message.clear();
-                            }
-                            Err(e) => w.message = e,
-                        }
-                    }
-                    Err(e) => w.message = e.to_string(),
-                }
-            }
-        }
-        y += 48.0;
-    }
-    k::text_at(ui, x, y, &t!("build-setting-firebase-web"), k::semibold(k::BODY), color(ui, Role::BuildSettingBright));
-    let done = options.get("web").is_some();
-    k::text_at(ui, x + 80.0, y, &if done { t!("build-setting-firebase-web-config-read") } else { t!("build-setting-firebase-paste-web-config") }, k::regular(k::BODY), if done { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
-    let area = Rect::from_min_size(pos2(x, y + 18.0), vec2(right - x, 150.0));
-    k::field_frame(ui, area, false, false);
-    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
-    ui.put(area.shrink(8.0), egui::TextEdit::multiline(&mut w.web_config).frame(false).font(egui::FontId::monospace(12.0)).text_color(ink)
-        .hint_text(egui::RichText::new(WEB_CONFIG_HINT).color(muted)));
-    if !w.web_config.trim().is_empty() {
-        match fx::parse_web_config(&w.web_config) {
-            Ok(fields) => { if w.project_id.is_empty() { w.project_id = fields.get("projectId").cloned().unwrap_or_default(); } fx::set_options(p, "web", fields); w.web_config.clear(); w.message.clear(); }
-            Err(e) => w.message = e,
-        }
-    }
-    if !w.message.is_empty() { k::text_at(ui, x, area.bottom() + 16.0, &w.message, k::regular(fullapp_ui::control::NOTE), color(ui, Role::ErrorText)); }
-    let finish = Rect::from_min_size(pos2(right - 91.0, rect.bottom() - 56.0), vec2(91.0, 32.0));
-    let back = Rect::from_min_size(pos2(finish.left() - 69.0, finish.top()), vec2(60.0, 32.0));
-    if k::secondary(ui, back, &t!("back"), "wizard-back").clicked() { w.step = 1; }
-    let ready = !w.project_id.trim().is_empty() && error.is_none();
-    if k::primary(ui, finish, None, &t!("build-setting-firebase-finish"), ready, "wizard-finish").clicked() {
-        firebase::PROJECT_ID.set(p, w.project_id.trim().to_string());
-        *close = true;
-        k::show_toast(ui.ctx(), &t!("build-setting-firebase-connected-toast"));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -741,25 +606,5 @@ mod tests {
             assert_eq!(k.or(&back, ""), *v);
         }
         assert!(fx::REGIONS.contains(&"europe-west1") && fx::REGIONS.len() == 23);
-    }
-}
-
-#[cfg(test)]
-mod wizard_tests {
-    use crate::studio::*;
-    use crate::gate::audit::ui_test::click;
-
-    #[test]
-    fn firebase_sign_in_opens_the_wizard_and_skip_closes_it() {
-        let ctx = egui::Context::default();
-        let mut app = FlowApp::for_test_sample(&ctx);
-        app.left = LeftTab::Settings;
-        app.schema.settings_sel = crate::setting::index_of("Firebase").unwrap();
-        click(&ctx, &mut app, [1600.0, 1000.0], "Sign in with Google");
-        assert_eq!(crate::setting::project_setup::firebase::page::wizard_step(&ctx), Some(2));
-        click(&ctx, &mut app, [1600.0, 1000.0], "Back");
-        assert_eq!(crate::setting::project_setup::firebase::page::wizard_step(&ctx), Some(1));
-        click(&ctx, &mut app, [1600.0, 1000.0], "Skip");
-        assert_eq!(crate::setting::project_setup::firebase::page::wizard_step(&ctx), None);
     }
 }

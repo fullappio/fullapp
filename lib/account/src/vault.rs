@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 pub const SERVICE: &str = "dev.fullapp.studio";
 const FILE: &str = "account-session.json";
+const SECRETS: &str = "backend-secrets.json";
 pub const NO_KEYCHAIN_VAR: &str = "FULLAPP_ACCOUNT_NO_KEYCHAIN";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,11 +19,20 @@ pub struct Vault {
     name: String,
     dir: PathBuf,
     keychain: bool,
+    file: &'static str,
 }
 
 impl Vault {
     pub fn new(config: &Config, dir: &Path) -> Vault {
-        Vault { name: format!("{}@{}", config.project, config.endpoint), dir: dir.to_path_buf(), keychain: std::env::var_os(NO_KEYCHAIN_VAR).is_none() }
+        Vault { name: format!("{}@{}", config.project, config.endpoint), dir: dir.to_path_buf(), keychain: std::env::var_os(NO_KEYCHAIN_VAR).is_none(), file: FILE }
+    }
+
+    pub fn secret(name: &str, dir: &Path) -> Vault {
+        Vault { name: name.to_string(), dir: dir.to_path_buf(), keychain: std::env::var_os(NO_KEYCHAIN_VAR).is_none(), file: SECRETS }
+    }
+
+    pub fn secret_file_only(name: &str, dir: &Path) -> Vault {
+        Vault { keychain: false, ..Vault::secret(name, dir) }
     }
 
     pub fn file_only(config: &Config, dir: &Path) -> Vault {
@@ -30,7 +40,7 @@ impl Vault {
     }
 
     pub fn path(&self) -> PathBuf {
-        self.dir.join(FILE)
+        self.dir.join(self.file)
     }
 
     pub fn load(&self) -> Option<String> {
@@ -83,7 +93,7 @@ impl Vault {
 
     fn write(&self, secrets: &BTreeMap<String, String>) -> io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
-        let temporary = self.dir.join(format!("{FILE}.{}", std::process::id()));
+        let temporary = self.dir.join(format!("{}.{}", self.file, std::process::id()));
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]

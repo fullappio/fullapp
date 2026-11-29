@@ -152,7 +152,7 @@ fn every_left_tab_survives_odd_input() {
     let steps = std::env::var("FULLAPP_MONKEY_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(4) * 2;
     let mut p = crate::export::codegen::kitchen_sink();
     crate::editor::data::schema::fill_sample(&mut p);
-    let tabs = [LeftTab::Palette, LeftTab::Pages, LeftTab::Search, LeftTab::Components, LeftTab::DataTypes, LeftTab::Firestore, LeftTab::CloudFunctions,
+    let tabs = [LeftTab::Palette, LeftTab::Pages, LeftTab::Search, LeftTab::Components, LeftTab::DataTypes, LeftTab::Backend, LeftTab::CloudFunctions,
         LeftTab::CustomCode, LeftTab::AppState, LeftTab::Media, LeftTab::Theme, LeftTab::Settings, LeftTab::ApiCalls, LeftTab::AppEvents, LeftTab::AiAgents,
         LeftTab::TestPilot];
     let _quiet = crate::gate::fuzz_tests::QuietPanics::here();

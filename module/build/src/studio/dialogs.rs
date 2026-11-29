@@ -632,7 +632,7 @@ fn command_palette_now(app: &mut FlowApp, ctx: &egui::Context) {
             (LeftTab::Theme, "build-studio-tab-theme-settings"),
             (LeftTab::AppState, "build-studio-tab-app-state"),
             (LeftTab::DataTypes, "build-studio-tab-data-schema"),
-            (LeftTab::Firestore, "build-studio-tab-firestore-collections"),
+            (LeftTab::Backend, "build-studio-tab-firestore-collections"),
             (LeftTab::CloudFunctions, "build-studio-tab-cloud-functions"),
             (LeftTab::CustomCode, "build-studio-tab-custom-code"),
             (LeftTab::ApiCalls, "build-studio-tab-api-calls"),

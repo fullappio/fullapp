@@ -19,30 +19,42 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             appwrite::ENABLED.set(p, nv);
         }
         if !on { kit::goto(ui, o + 175.0); return; }
-        let mut top = o + 175.5;
-        if !auth(p) {
-            kit::goto(ui, o + 172.5);
-            if kit::banner(ui, x, &t!("build-setting-appwrite-auth-off"), &t!("build-setting-appwrite-open-authentication"), Id::new("appwrite-open-auth")).clicked() { open_auth = true; }
-            top = o + 236.5;
-        }
-        kit::goto(ui, top);
-        let right = x + fullapp_ui::control::WIDE;
-        let left = x + 24.0;
-        let half = (right - 40.0 - left - 16.0) / 2.0;
-        kit::fold_card(ui, Id::new("appwrite-connection"), x, right, &t!("build-setting-appwrite-connection"), Some(t!("build-setting-appwrite-connection-help").as_str()), |ui, top| {
-            let (tip_endpoint, tip_project, tip_redirect) = (t!("build-setting-appwrite-tip-endpoint"), t!("build-setting-appwrite-tip-project"), t!("build-setting-appwrite-tip-redirect"));
-            labeled_field(p, ui, left, top + 89.5, top + 102.0, half, &appwrite::ENDPOINT, &t!("build-setting-appwrite-endpoint"), Some(tip_endpoint.as_str()), true, FieldOptions { clear: true, ..Default::default() });
-            labeled_field(p, ui, left + half + 16.0, top + 89.5, top + 102.0, half, &appwrite::PROJECT_ID, &t!("build-setting-appwrite-project-id"), Some(tip_project.as_str()), true, FieldOptions { clear: true, ..Default::default() });
-            labeled_field(p, ui, left, top + 155.5, top + 168.0, half, &appwrite::REDIRECT_URL, &t!("build-setting-appwrite-redirect"), Some(tip_redirect.as_str()), true, FieldOptions { clear: true, ..Default::default() });
-            let width = right - 24.0 - left;
-            let note = kit::paragraph(ui, pos2(left, top + 220.0), &t!("build-setting-appwrite-no-api-key"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
-            let package = crate::setting::general::app_details::android_package(p);
-            let platform = kit::paragraph(ui, pos2(left, note.bottom() + 10.0), &t!("build-setting-appwrite-platform", package = package), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
-            kit::goto(ui, platform.bottom() + 24.0);
-        });
-        space(ui, 30.0);
+        open_auth = body_at(app, ui, x, o);
     });
     if open_auth { crate::setting::control::open_section(app, "Authentication"); }
+}
+
+pub fn body(app: &mut FlowApp, ui: &mut Ui, x: f32) -> bool {
+    let o = ui.cursor().top() - 172.5;
+    body_at(app, ui, x, o)
+}
+
+fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32) -> bool {
+    let mut open_auth = false;
+    let p = app.project.scope();
+    let mut top = o + 175.5;
+    if !auth(p) {
+        kit::goto(ui, o + 172.5);
+        if kit::banner(ui, x, &t!("build-setting-appwrite-auth-off"), &t!("build-setting-appwrite-open-authentication"), Id::new("appwrite-open-auth")).clicked() { open_auth = true; }
+        top = o + 236.5;
+    }
+    kit::goto(ui, top);
+    let right = x + fullapp_ui::control::WIDE;
+    let left = x + 24.0;
+    let half = (right - 40.0 - left - 16.0) / 2.0;
+    kit::fold_card(ui, Id::new("appwrite-connection"), x, right, &t!("build-setting-appwrite-connection"), Some(t!("build-setting-appwrite-connection-help").as_str()), |ui, top| {
+        let (tip_endpoint, tip_project, tip_redirect) = (t!("build-setting-appwrite-tip-endpoint"), t!("build-setting-appwrite-tip-project"), t!("build-setting-appwrite-tip-redirect"));
+        labeled_field(p, ui, left, top + 89.5, top + 102.0, half, &appwrite::ENDPOINT, &t!("build-setting-appwrite-endpoint"), Some(tip_endpoint.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+        labeled_field(p, ui, left + half + 16.0, top + 89.5, top + 102.0, half, &appwrite::PROJECT_ID, &t!("build-setting-appwrite-project-id"), Some(tip_project.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+        labeled_field(p, ui, left, top + 155.5, top + 168.0, half, &appwrite::REDIRECT_URL, &t!("build-setting-appwrite-redirect"), Some(tip_redirect.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+        let width = right - 24.0 - left;
+        let note = kit::paragraph(ui, pos2(left, top + 220.0), &t!("build-setting-appwrite-no-api-key"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+        let package = crate::setting::general::app_details::android_package(p);
+        let platform = kit::paragraph(ui, pos2(left, note.bottom() + 10.0), &t!("build-setting-appwrite-platform", package = package), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+        kit::goto(ui, platform.bottom() + 24.0);
+    });
+    space(ui, 30.0);
+    open_auth
 }
 
 #[cfg(test)]

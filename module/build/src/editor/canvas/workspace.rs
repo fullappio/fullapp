@@ -36,7 +36,7 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui) {
         LeftTab::TestMode => {
             ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| crate::run::dart_preview::test_mode_page(&mut app.local, &mut app.ai, &mut app.canvas, &mut app.preview, &mut app.test_mode, &mut app.dart_preview, &mut app.editor, ui));
         }
-        LeftTab::Firestore => two_columns(app, ui, body, 322.0, |app, ui| crate::editor::data::sources::collections_list(&mut app.schema, &mut app.editor, ui), |app, ui| crate::editor::data::sources::collection_editor(&mut app.schema, &mut app.editor, ui)),
+        LeftTab::Backend => { ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| crate::editor::data::backend::page(app, ui)); }
         LeftTab::CloudFunctions | LeftTab::CustomCode => two_columns(app, ui, body, 322.0, crate::editor::data::sources::list, |app, ui| crate::editor::data::sources::editor(&mut app.local, &mut app.schema, &mut app.dart_preview, &mut app.editor, ui)),
         LeftTab::ApiCalls => two_columns(app, ui, body, 320.0, |app, ui| crate::editor::data::schema::api_calls(&mut app.schema, &mut app.editor, ui), |app, ui| {
             if app.schema.api_open.is_some() {
@@ -262,7 +262,7 @@ fn card_frame(ui: &Ui) -> egui::Frame {
     egui::Frame::new().fill(color(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, color(ui, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(12))
 }
 
-fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
+pub(crate) fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
     let resource = app.left != LeftTab::Settings;
     let wide = matches!(app.left, LeftTab::DataTypes | LeftTab::ApiCalls);
     let mut left = Rect::from_min_size(body.min, vec2(list_w.min(body.width() * 0.36), body.height()));

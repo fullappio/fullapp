@@ -178,7 +178,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
     let tabs = [LeftTab::Pages, LeftTab::Palette, LeftTab::Search, LeftTab::Components,
         LeftTab::Storyboard, LeftTab::TestMode, LeftTab::DataTypes, LeftTab::AppState, LeftTab::Media,
         LeftTab::Theme, LeftTab::Settings, LeftTab::ApiCalls, LeftTab::AppEvents,
-        LeftTab::AiAgents, LeftTab::TestPilot, LeftTab::Firestore,
+        LeftTab::AiAgents, LeftTab::TestPilot, LeftTab::Backend,
         LeftTab::CloudFunctions, LeftTab::CustomCode];
     let mut cases: Vec<(String, LeftTab, Option<usize>)> = tabs.into_iter()
         .map(|t| (format!("{t:?}"), t, None)).collect();
@@ -243,7 +243,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
         ("Parity-Test-History".into(), LeftTab::TestPilot, None),
         ("Parity-Test-Legacy".into(), LeftTab::TestPilot, None),
         ("Parity-Versions".into(), LeftTab::Pages, None),
-        ("Firestore-filled".into(), LeftTab::Firestore, None),
+        ("Firestore-filled".into(), LeftTab::Backend, None),
         ("CustomCode-filled".into(), LeftTab::CustomCode, None),
         ("Custom-Code".into(), LeftTab::CustomCode, None),
         ("Custom-Definition".into(), LeftTab::CustomCode, None),
@@ -394,7 +394,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
     if args.has("--sidebar-reference-only") {
         cases = [
             ("TestMode", LeftTab::TestMode), ("TestMode-error", LeftTab::TestMode),
-            ("Firestore", LeftTab::Firestore), ("Firestore-filled", LeftTab::Firestore),
+            ("Firestore", LeftTab::Backend), ("Firestore-filled", LeftTab::Backend),
             ("DataTypes", LeftTab::DataTypes), ("Enums", LeftTab::DataTypes),
             ("AppState", LeftTab::AppState), ("Constants", LeftTab::AppState),
             ("API-define", LeftTab::ApiCalls), ("API-group", LeftTab::ApiCalls),
@@ -1433,16 +1433,18 @@ pub(crate) mod ui_test {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = Context::default();
             let mut app = FlowApp::for_test_sample(&ctx);
-            app.left = LeftTab::Firestore;
+            app.left = LeftTab::Backend;
             app.project.setup().collections.clear();
-            click(&ctx, &mut app, size, "+");
+            crate::core::project_setting::firebase::ENABLED.set(app.project.scope(), true);
+            for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+            click(&ctx, &mut app, size, "Create Collection");
             frame(&ctx, &mut app, size, vec![egui::Event::Text("users".into())]);
             click(&ctx, &mut app, size, "Create");
             assert_eq!(app.project.collections.len(), 1);
-            click(&ctx, &mut app, size, "\u{f36e}");
-            click(&ctx, &mut app, size, "Open Firebase settings");
+            click(&ctx, &mut app, size, "Project Settings");
             assert_eq!(app.left, LeftTab::Settings);
-            assert_eq!(crate::setting::SECTIONS[app.schema.settings_sel].name, "Firebase");
+            assert_eq!(crate::setting::SECTIONS[app.schema.settings_sel].name, "Backend");
+            assert_eq!(app.schema.settings_focus.as_deref(), Some("Firebase"));
             app.left = LeftTab::AppState;
             let before = app.project.app_state.len();
             click(&ctx, &mut app, size, "+ Add Variable");

@@ -1557,6 +1557,7 @@ dependencies = [
 name = "fullapp-build-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "ecolor",
  "fullapp-module",
  "fullapp-platform",
@@ -1566,6 +1567,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "regex",
  "resvg",
+ "ring",
  "roxmltree",
  "serde",
  "serde_ignored",

@@ -509,79 +509,172 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
     }
 }
 
+const EDIT_COLLECTION: &str = "edit_collection_index";
+
+pub fn open_create_collection(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()));
+        d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
+        d.remove::<usize>(egui::Id::new(EDIT_COLLECTION));
+    });
+}
+
+fn open_edit_collection(ctx: &egui::Context, project: &Project, i: usize) {
+    let Some(c) = project.collections.get(i) else { return };
+    let sub = crate::core::project_setting::collection::subcollection(&c.name).on(project);
+    let description = crate::core::project_setting::collection::description(&c.name).get(project);
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::new(CREATE_COLLECTION), (c.name.clone(), sub, description));
+        d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
+        d.insert_temp(egui::Id::new(EDIT_COLLECTION), i);
+    });
+}
+
+fn collection_row(ui: &mut Ui, on: bool, name: &str) -> egui::Response {
+    use fullapp_ui::control::{self as kit, icon};
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+    if on { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowSelected)); } else if response.hovered() { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowHovered)); }
+    let ink = color(ui, if on { Role::BuildLeftRowSelectedText } else { Role::BuildLeftRowText });
+    kit::glyph(ui, pos2(r.left() + 24.0, r.center().y), icon::DATABASE, 13.0, ink);
+    kit::text_at(ui, r.left() + 38.0, r.center().y, name, if on { kit::semibold(kit::BODY) } else { kit::regular(kit::BODY) }, ink);
+    response
+}
+
+fn settings_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::new(FIRESTORE_SETTINGS)).unwrap_or(false))
+}
+
 pub fn collections_list(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
-    let add = crate::editor::canvas::workspace::nav_header_tip(ui, "Firestore", &t!("build-data-add-new-collection"));
-    if add.clicked() {
-        ui.ctx().data_mut(|d| {
-            d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()));
-            d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
-        });
-    }
-    let settings_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
-    let gear = ui.put(settings_rect, egui::Button::new(RichText::new("\u{f36e}").family(egui::FontFamily::Name("material".into())).size(18.0)).frame(false));
-    fullapp_ui::control::hover_tip(ui, &gear, &t!("build-data-firestore-settings"));
+    use fullapp_ui::control::{self as kit, icon};
+    let top = ui.cursor().top();
+    let (left, right) = (ui.max_rect().left(), ui.max_rect().right());
+    ui.allocate_exact_size(vec2(right - left, 88.0), Sense::hover());
+    crate::setting::app_setting::backend::logo(ui, "Firestore", Rect::from_min_size(pos2(left - 2.0, top + 7.0), vec2(22.0, 22.0)));
+    kit::text_at(ui, left + 27.0, top + 18.5, "Firestore", kit::semibold(14.0), color(ui, Role::BuildLeftRowSelectedText));
+    let plus = Rect::from_min_size(pos2(right - 32.0, top + 2.0), vec2(32.0, 32.0));
+    let add = ui.interact(plus, egui::Id::new("firestore-add-collection"), Sense::click());
+    ui.painter().rect(plus, 6, if add.hovered() { color(ui, Role::BuildLeftRowHovered) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::BuildLeftSearchEdge)), egui::StrokeKind::Inside);
+    kit::glyph(ui, plus.center(), icon::PLUS, 17.0, color(ui, Role::BuildLeftPlusGlyph));
+    fullapp_ui::control::hover_tip_at(ui, &add, pos2(add.rect.center().x, add.rect.bottom() + 11.0), Align2::CENTER_TOP, &[(&t!("build-data-add-new-collection"), color(ui, Role::FormText))], 365.0);
+    if add.clicked() { open_create_collection(ui.ctx()); }
+    let open = settings_open(ui.ctx());
+    let gear_rect = Rect::from_center_size(pos2(right - 56.0, top + 19.0), vec2(30.0, 30.0));
+    let gear = ui.interact(gear_rect, egui::Id::new("firestore-settings-gear"), Sense::click());
+    if open || gear.hovered() { ui.painter().rect_filled(gear_rect, 6, color(ui, if open { Role::BuildLeftRowSelected } else { Role::BuildLeftRowHovered })); }
+    kit::glyph(ui, gear_rect.center(), icon::SETTINGS, 15.0, color(ui, Role::BuildLeftRowText));
+    fullapp_ui::control::hover_tip_at(ui, &gear, pos2(gear.rect.center().x, gear.rect.bottom() + 11.0), Align2::CENTER_TOP, &[(&t!("build-data-firestore-settings"), color(ui, Role::FormText))], 365.0);
     if gear.clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FIRESTORE_SETTINGS), true)); }
+    ui.painter().hline((left - 12.0)..=(right + 12.0), top + 46.5, Stroke::new(1.0, color(ui, Role::BuildLeftScopeWell)));
+    let search = Rect::from_min_max(pos2(left, top + 55.0), pos2(right, top + 88.0));
+    let search_id = egui::Id::new("firestore-search-collections");
+    let focused = ui.memory(|m| m.has_focus(search_id));
+    ui.painter().rect_stroke(search, 6, Stroke::new(1.0, color(ui, if focused { Role::BuildLeftSearchFocus } else { Role::BuildLeftSearchEdge })), egui::StrokeKind::Inside);
+    kit::glyph(ui, pos2(left + 15.5, search.center().y), icon::SEARCH, 15.5, color(ui, Role::BuildLeftRowText));
+    let field = Rect::from_min_max(pos2(left + 31.0, search.top() + 1.0), pos2(right - 8.0, search.bottom() - 1.0));
+    kit::line_edit(ui, field, search_id, &mut schema.collection_query, Some(&t!("build-data-search-collections")), (0, 0), false);
     create_collection_dialog(schema, editor, ui.ctx());
-    crate::editor::left::search_box(ui, &mut schema.collection_query, &t!("build-data-search-collections"));
-    ui.add_space(8.0);
-    for (i, collection) in editor.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&schema.collection_query.to_lowercase())) {
-        if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(&collection.name).selected(schema.collection_sel == i)).clicked() {
-            schema.collection_sel = i;
-            ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)));
-        }
+    ui.add_space(12.0);
+    let selected = schema.collection_sel.min(editor.project.collections.len().saturating_sub(1));
+    let query = schema.collection_query.to_lowercase();
+    let mut chosen = None;
+    let mut menu = None;
+    for (i, collection) in editor.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&query)) {
+        let row = collection_row(ui, !open && selected == i, &collection.name);
+        if row.clicked() { chosen = Some(i); }
+        row.context_menu(|ui| {
+            let [text, red] = fullapp_theme::colors(ui, [Role::Text, Role::BuildEditorRed]);
+            if crate::editor::canvas::workspace::menu_item(ui, '\u{e21a}', &t!("build-data-edit-collection"), text).clicked() { menu = Some((i, false)); ui.close(); }
+            if crate::editor::canvas::workspace::menu_item(ui, '\u{e1b9}', &t!("build-data-delete-collection"), red).clicked() { menu = Some((i, true)); ui.close(); }
+        });
+        ui.add_space(2.0);
+    }
+    if let Some(i) = chosen {
+        schema.collection_sel = i;
+        ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)));
+    }
+    match menu {
+        Some((i, false)) => open_edit_collection(ui.ctx(), &editor.project, i),
+        Some((i, true)) => { editor.project.setup().collections.remove(i); schema.collection_sel = 0; }
+        None => {}
     }
 }
 
-fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+pub fn create_collection_dialog(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
+    use fullapp_ui::control::{self as kit, icon};
     let key = egui::Id::new(CREATE_COLLECTION);
     let Some((mut name, mut sub, mut description)) = ctx.data(|d| d.get_temp::<(String, bool, String)>(key)) else { return };
     let error_id = egui::Id::new(CREATE_COLLECTION_ERROR);
     let current_error = ctx.data(|d| d.get_temp::<String>(error_id));
+    let editing = ctx.data(|d| d.get_temp::<usize>(egui::Id::new(EDIT_COLLECTION))).filter(|i| *i < editor.project.collections.len());
     let mut new_error = None;
     let mut done = None;
-    let frame = egui::Frame::new().fill(color(ctx, Role::SurfacePanel)).stroke(egui::Stroke::new(1.0, color(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(22));
+    let shift = if current_error.is_some() { 18.0 } else { 0.0 };
+    let frame = egui::Frame::new().fill(color(ctx, Role::SurfacePanel)).stroke(Stroke::new(1.0, color(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(24));
     egui::Modal::new(egui::Id::new("create_collection_modal")).frame(frame).show(ctx, |ui| {
-        ui.set_width(436.0);
-        ui.label(RichText::new(t!("build-data-create-collection")).strong().size(15.0));
-        ui.add_space(12.0);
-        egui::Frame::new().fill(color(ui, Role::SurfaceRaised)).stroke(egui::Stroke::new(1.0, color(ui, Role::Accent).gamma_multiply(0.4))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(RichText::new(t!("build-data-collection-name-note")).color(color(ui, Role::Text)));
-        });
-        ui.add_space(14.0);
-        ui.label(RichText::new(t!("build-data-collection-name")).strong());
-        let placeholder = "collection_name";
-        let field = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut name).hint_text(placeholder));
-        if ui.memory(|m| m.focused().is_none()) { field.request_focus(); }
-        if let Some(error) = &current_error { ui.label(RichText::new(error).color(color(ui, Role::BuildEditorRed))); }
-        ui.add_space(8.0);
-        ui.horizontal(|ui| { ui.label(t!("build-data-is-subcollection")); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::editor::property::toggle(ui, &mut sub); }); });
-        ui.add_space(8.0);
-        ui.horizontal(|ui| { ui.label(RichText::new(t!("build-data-description-optional")).strong()); ui.label(RichText::new("ⓘ").color(color(ui, Role::TextMuted))).on_hover_text(t!("build-data-collection-description-help")); });
-        ui.add_sized([ui.available_width(), 64.0], egui::TextEdit::multiline(&mut description).hint_text(t!("build-data-description-optional")));
-        ui.add_space(12.0);
-        ui.spacing_mut().item_spacing.x = 25.0;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(RichText::new(t!("build-data-create-button")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent)).corner_radius(8).min_size(vec2(81.0, 30.0))).clicked() {
-                if name.trim().is_empty() { new_error = Some(t!("build-data-enter-collection-name")); }
-                else if editor.project.collections.iter().any(|c| c.name == name.trim()) { new_error = Some(t!("build-data-collection-exists")); }
-                else { done = Some(true); }
-            }
-            if ui.add(egui::Button::new(t!("cancel")).corner_radius(8).min_size(vec2(60.0, 30.0))).clicked() { done = Some(false); }
-        });
+        let (area, _) = ui.allocate_exact_size(vec2(430.0, 357.0 + shift), Sense::hover());
+        let (x, y, right) = (area.left(), area.top(), area.right());
+        let (ink, muted, label_ink) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted), color(ui, Role::BuildLeftRowText));
+        kit::text_at(ui, x, y + 11.0, &if editing.is_some() { t!("build-data-edit-collection") } else { t!("build-data-create-collection") }, kit::semibold(14.0), ink);
+        let banner = Rect::from_min_max(pos2(x, y + 32.0), pos2(right, y + 93.0));
+        ui.painter().rect(banner, 6, fullapp_theme::Paint::Faded(Role::Accent, 0.06).on(ui), Stroke::new(1.0, fullapp_theme::Paint::Faded(Role::Accent, 0.22).on(ui)), egui::StrokeKind::Inside);
+        kit::glyph(ui, pos2(x + 21.0, y + 53.0), icon::INFO, 14.0, color(ui, Role::Accent));
+        kit::paragraph(ui, pos2(x + 39.0, y + 43.5), &t!("build-data-collection-name-note"), kit::regular(kit::BODY), ink, right - x - 56.0, 19.0);
+        kit::text_at(ui, x, y + 118.0, &t!("build-data-collection-name"), kit::regular(kit::BODY), label_ink);
+        let field = Rect::from_min_max(pos2(x, y + 132.0), pos2(right, y + 164.0));
+        let field_id = egui::Id::new("create-collection-name");
+        let focused = ui.memory(|m| m.has_focus(field_id));
+        kit::field_frame(ui, field, focused, current_error.is_some());
+        let response = kit::line_edit(ui, field, field_id, &mut name, Some("collection_name"), (10, 10), false);
+        if ui.memory(|m| m.focused().is_none()) { response.request_focus(); }
+        if let Some(error) = &current_error { kit::text_at(ui, x, y + 176.0, error, kit::regular(12.0), color(ui, Role::BuildEditorRed)); }
+        let y = y + shift;
+        kit::text_at(ui, x, y + 192.0, &t!("build-data-is-subcollection"), kit::regular(kit::BODY), label_ink);
+        if let Some(on) = kit::switch_at(ui, right - 30.0, y + 192.0, egui::Id::new("create-collection-sub"), sub) { sub = on; }
+        let label = kit::text_at(ui, x, y + 234.0, &t!("build-data-description-optional"), kit::regular(kit::BODY), label_ink);
+        let info = kit::glyph(ui, pos2(label.right() + 11.0, y + 234.0), icon::INFO, 13.0, muted);
+        kit::tip(ui, egui::Id::new("create-collection-description-tip"), info, &t!("build-data-collection-description-help"));
+        let area_rect = Rect::from_min_max(pos2(x, y + 249.0), pos2(right, y + 313.0));
+        let area_id = egui::Id::new("create-collection-description");
+        kit::field_frame(ui, area_rect, ui.memory(|m| m.has_focus(area_id)), false);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area_rect));
+        child.add_sized(area_rect.size(), egui::TextEdit::multiline(&mut description).id(area_id).frame(false)
+            .margin(egui::Margin { left: 10, right: 10, top: 8, bottom: 8 }).font(kit::regular(kit::BODY)).text_color(ink)
+            .hint_text(RichText::new(t!("build-data-description-optional")).font(kit::regular(kit::BODY)).color(muted)));
+        let create = Rect::from_min_max(pos2(right - 81.0, y + 325.0), pos2(right, y + 357.0));
+        let cancel = Rect::from_min_max(pos2(create.left() - 91.0, y + 325.0), pos2(create.left() - 8.0, y + 357.0));
+        let cancel_response = ui.interact(cancel, egui::Id::new("create-collection-cancel"), Sense::click());
+        kit::outlined(ui, cancel, cancel_response.hovered(), color(ui, Role::FormFieldEdge));
+        ui.painter().text(cancel.center(), Align2::CENTER_CENTER, t!("cancel"), kit::semibold(kit::BODY), ink);
+        if cancel_response.clicked() { done = Some(false); }
+        let label = if editing.is_some() { t!("build-data-save-button") } else { t!("build-data-create-button") };
+        if kit::primary(ui, create, None, &label, true, "create-collection-create").clicked() {
+            if name.trim().is_empty() { new_error = Some(t!("build-data-enter-collection-name")); }
+            else if editor.project.collections.iter().enumerate().any(|(i, c)| c.name == name.trim() && Some(i) != editing) { new_error = Some(t!("build-data-collection-exists")); }
+            else { done = Some(true); }
+        }
     });
     if let Some(error) = new_error { ctx.data_mut(|d| d.insert_temp(error_id, error)); }
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(false); }
     match done {
         Some(true) => {
+            use crate::core::project_setting::collection;
             let name = name.trim().to_string();
-            if sub { crate::core::project_setting::collection::subcollection(&name).set(editor.project.setup(), true); }
-            if !description.trim().is_empty() { crate::core::project_setting::collection::description(&name).set(editor.project.setup(), description.trim().to_string()); }
-            editor.project.setup().collections.push(DataType { name, fields: vec![], folder: String::new() });
-            schema.collection_sel = editor.project.collections.len() - 1;
-            ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); });
+            let p = editor.project.setup();
+            if let Some(i) = editing {
+                let old = p.collections[i].name.clone();
+                collection::subcollection(&old).clear(p);
+                collection::description(&old).clear(p);
+                p.collections[i].name = name.clone();
+                schema.collection_sel = i;
+            } else {
+                p.collections.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
+                schema.collection_sel = p.collections.len() - 1;
+            }
+            if sub { collection::subcollection(&name).set(p, true); }
+            if !description.trim().is_empty() { collection::description(&name).set(p, description.trim().to_string()); }
+            ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); d.remove::<String>(error_id); d.remove::<usize>(egui::Id::new(EDIT_COLLECTION)); });
         }
-        Some(false) => ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<String>(error_id); }),
+        Some(false) => ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<String>(error_id); d.remove::<usize>(egui::Id::new(EDIT_COLLECTION)); }),
         None => ctx.data_mut(|d| d.insert_temp(key, (name, sub, description))),
     }
 }
@@ -600,93 +693,100 @@ fn firebase_flame(ui: &Ui, c: egui::Pos2, s: f32) {
 }
 
 fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
-    ui.add_space(14.0);
-    ui.spacing_mut().item_spacing.y = 2.0;
-    ui.label(RichText::new(t!("build-data-firestore-settings")).strong().size(16.0));
-    ui.label(RichText::new(t!("build-data-firestore-steps")).color(color(ui, Role::TextMuted)));
-    ui.spacing_mut().item_spacing.y = 8.0;
-    ui.add_space(29.0);
-    let mut circles: Vec<Rect> = vec![];
-    for (step, (title, body, button, section)) in [
-        (t!("build-data-connect-firebase"), t!("build-data-connect-firebase-help"), t!("build-data-open-firebase-settings"), "Firebase"),
-        (t!("build-data-turn-on-auth"), t!("build-data-turn-on-auth-help"), t!("build-data-open-auth-settings"), "Authentication"),
-    ].into_iter().enumerate() {
-        ui.horizontal_top(|ui| {
-            ui.add_space(10.0);
-            let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-            circles.push(rect);
-            ui.painter().circle_filled(rect.center(), 14.0, color(ui, Role::BgWindow));
-            ui.painter().circle_stroke(rect.center(), 14.0, Stroke::new(1.5, if step == 0 { color(ui, Role::Accent) } else { color(ui, Role::Line) }));
-            if step == 0 { firebase_flame(ui, rect.center(), 15.0); }
-            else { let person = crate::render::nav_icons::glyph("person_outline"); ui.painter().text(rect.center(), Align2::CENTER_CENTER, person, crate::render::nav_icons::font(15.0), color(ui, Role::TextMuted)); }
-            ui.add_space(17.0);
-            ui.vertical(|ui| {
-                ui.label(RichText::new(title).strong());
-                ui.label(RichText::new(body).color(color(ui, Role::TextMuted)));
-                ui.add_space(7.0);
-                let b = if step == 0 { egui::Button::new(RichText::new(button).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent)) } else { egui::Button::new(button) };
-                if ui.add(b.corner_radius(8).min_size(vec2(0.0, 28.0))).clicked() {
-                    if let Some(index) = crate::setting::SECTIONS.iter().position(|s| s.name == section) {
-                        editor.left = LeftTab::Settings;
-                        schema.settings_sel = index;
-                    }
-                }
-            });
-        });
-        ui.add_space(if step == 0 { 22.0 } else { 18.0 });
-    }
-    if let [first, second] = circles.as_slice() {
-        let x = first.center().x;
-        ui.painter().line_segment([pos2(x, first.bottom() + 1.0), pos2(x, second.top() - 1.0)], Stroke::new(1.0, color(ui, Role::Line)));
+    use fullapp_ui::control as kit;
+    let top = ui.cursor().top();
+    let x = ui.max_rect().left() + 8.0;
+    ui.allocate_exact_size(vec2(ui.available_width(), 400.0), Sense::hover());
+    let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
+    kit::text_at(ui, x, top + 23.0, &t!("build-data-firestore-settings"), kit::semibold(15.0), ink);
+    kit::text_at(ui, x, top + 43.0, &t!("build-data-firestore-steps"), kit::regular(kit::BODY), muted);
+    let circle = |ui: &Ui, cy: f32, accent: bool| {
+        let c = pos2(x + 15.5, cy);
+        ui.painter().circle_stroke(c, 15.0, Stroke::new(if accent { 1.5 } else { 1.0 }, color(ui, if accent { Role::Accent } else { Role::FormFieldEdge })));
+        c
+    };
+    let first = circle(ui, top + 93.0, true);
+    firebase_flame(ui, first, 15.0);
+    let second = circle(ui, top + 226.0, false);
+    kit::glyph(ui, second, '\u{e19f}', 13.0, muted);
+    ui.painter().vline(first.x, (first.y + 20.0)..=(second.y - 20.0), Stroke::new(1.0, color(ui, Role::Line).gamma_multiply(0.4)));
+    let tx = x + 48.0;
+    let steps = [
+        (top + 90.0, t!("build-data-connect-firebase"), t!("build-data-connect-firebase-help"), t!("build-data-open-firebase-settings"), "Firebase", true),
+        (top + 223.0, t!("build-data-turn-on-auth"), t!("build-data-turn-on-auth-help"), t!("build-data-open-auth-settings"), "Authentication", false),
+    ];
+    for (cy, title, body, button, section, accent) in steps {
+        kit::text_at(ui, tx, cy, &title, kit::semibold(kit::BODY), ink);
+        kit::paragraph(ui, pos2(tx, cy + 14.5), &body, kit::regular(kit::BODY), muted, 432.0, 19.0);
+        let width = ui.painter().layout_no_wrap(button.clone(), kit::regular(kit::BODY), ink).size().x + 32.0;
+        let rect = Rect::from_min_size(pos2(tx, cy + 63.0), vec2(width.round(), 33.0));
+        let response = ui.interact(rect, egui::Id::new(("firestore-settings-step", section)), Sense::click());
+        if accent {
+            ui.painter().rect_filled(rect, 6, color(ui, if response.hovered() { Role::AccentHover } else { Role::Accent }));
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, &button, kit::regular(kit::BODY), color(ui, Role::AccentText));
+        } else {
+            kit::outlined(ui, rect, response.hovered(), color(ui, Role::FormFieldEdge));
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, &button, kit::regular(kit::BODY), ink);
+        }
+        if response.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        if response.clicked() && crate::setting::go_to(schema, section) { editor.left = LeftTab::Settings; }
     }
 }
 
 fn firestore_empty_illustration(ui: &Ui, b: Rect) {
     let p = ui.painter().with_clip_rect(b.expand(24.0));
-    let x = |v: f32| b.left() + v;
-    let y = |v: f32| b.top() + v;
-    let pt = |xx: f32, yy: f32| pos2(x(xx), y(yy));
-    let blob = vec![pt(28.0, 88.0), pt(42.0, 42.0), pt(82.0, 22.0), pt(250.0, 18.0), pt(288.0, 46.0), pt(300.0, 120.0),
-        pt(282.0, 174.0), pt(232.0, 192.0), pt(88.0, 194.0), pt(45.0, 158.0)];
+    let pt = |xx: f32, yy: f32| pos2(b.left() + xx, b.top() + yy);
+    let blob = vec![pt(60.0, 190.0), pt(55.0, 150.0), pt(70.0, 110.0), pt(95.0, 95.0), pt(150.0, 90.0), pt(230.0, 82.0), pt(255.0, 95.0),
+        pt(266.0, 140.0), pt(260.0, 180.0), pt(235.0, 198.0), pt(150.0, 200.0), pt(90.0, 200.0)];
     p.add(egui::Shape::convex_polygon(blob, color(ui, Role::BuildDataArtBlob), Stroke::NONE));
-    p.add(egui::Shape::convex_polygon(vec![pt(86.0, 22.0), pt(236.0, 16.0), pt(232.0, 156.0), pt(82.0, 162.0)],
-        color(ui, Role::BuildDataArtSheetShadow), Stroke::NONE));
-    p.add(egui::Shape::convex_polygon(vec![pt(82.0, 16.0), pt(232.0, 10.0), pt(228.0, 150.0), pt(78.0, 156.0)],
-        color(ui, Role::BuildDataArtSheet), Stroke::new(1.0, color(ui, Role::BuildDataArtSheetEdge))));
-    for i in 0..5 {
-        p.line_segment([pt(94.0 + i as f32 * 26.0, 24.0), pt(92.0 + i as f32 * 26.0, 146.0)], Stroke::new(1.0, color(ui, Role::BuildDataArtSheetLine)));
+    let sheet = Rect::from_min_max(pt(92.0, 17.0), pt(229.0, 155.0));
+    let (warm, pale) = (color(ui, Role::BuildDataArtSheet), color(ui, Role::BuildDataArtSheet).lerp_to_gamma(Color32::WHITE, 0.55));
+    let mut mesh = egui::Mesh::default();
+    for (corner, tint) in [(sheet.left_top(), warm.lerp_to_gamma(pale, 0.5)), (sheet.right_top(), warm), (sheet.right_bottom(), warm.lerp_to_gamma(pale, 0.5)), (sheet.left_bottom(), pale)] {
+        mesh.colored_vertex(corner, tint);
     }
-    let lengths = [46.0, 72.0, 38.0, 88.0, 54.0, 66.0, 32.0, 78.0, 60.0, 44.0, 84.0, 50.0, 68.0, 36.0, 58.0];
-    for (i, length) in lengths.iter().take(14).enumerate() {
-        let yy = 32.0 + i as f32 * 8.4;
-        p.rect_filled(Rect::from_min_size(pos2(x(96.0), y(yy)), vec2(*length, 4.0)), 1.0, color(ui, Role::BuildDataArtSheetText));
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    p.rect_filled(sheet.expand(0.5), 6, warm);
+    p.add(egui::Shape::mesh(mesh));
+    let (dark, light) = (color(ui, Role::BuildDataArtSheetText), color(ui, Role::BuildDataArtSheetText).lerp_to_gamma(pale, 0.45));
+    for (x, y, w, faint) in [(107.0, 24.0, 27.3, false), (107.0, 29.3, 16.7, false), (130.3, 29.3, 50.7, true), (186.3, 29.3, 29.3, false), (116.0, 35.0, 22.0, false), (122.7, 40.0, 27.3, false), (151.0, 40.0, 22.7, true), (122.7, 45.3, 20.7, false), (145.7, 45.3, 42.7, false), (192.3, 45.3, 9.3, false), (203.7, 45.3, 20.7, false), (122.7, 50.7, 46.7, true), (116.0, 55.7, 14.0, true), (116.0, 60.7, 14.0, false), (122.7, 65.7, 30.7, true), (156.0, 65.7, 6.0, false), (131.0, 71.0, 27.3, false), (162.7, 71.0, 26.7, true), (193.0, 71.0, 26.7, false), (139.7, 75.7, 27.3, false), (171.7, 75.7, 26.7, true), (139.7, 80.7, 19.3, false), (162.7, 80.7, 19.3, false), (185.0, 80.7, 19.3, false), (131.0, 85.7, 27.3, true), (124.0, 91.0, 14.7, false), (124.0, 96.0, 14.7, true), (142.0, 96.0, 14.7, false), (163.0, 96.0, 18.7, false), (131.0, 101.3, 13.3, false), (124.0, 106.3, 14.7, false), (124.0, 111.7, 14.7, false), (142.0, 111.7, 14.7, true), (116.0, 117.0, 14.7, false), (135.0, 117.0, 47.3, false), (122.7, 122.3, 30.7, false), (131.0, 127.0, 16.7, false), (151.0, 127.0, 16.7, false), (139.0, 132.0, 16.0, false), (158.3, 132.0, 16.7, false), (139.0, 137.3, 22.0, false), (165.0, 137.3, 6.0, false), (173.0, 137.3, 36.7, false), (131.0, 142.3, 16.0, false), (124.0, 147.3, 10.7, false)] {
+        p.rect_filled(Rect::from_min_size(pt(x, y - 1.2), vec2(w, 2.4)), 1.0, if faint { light } else { dark });
     }
-    p.line_segment([pt(42.0, 184.0), pt(62.0, 54.0)], Stroke::new(2.5, color(ui, Role::BuildDataArtLadder)));
-    p.line_segment([pt(60.0, 184.0), pt(80.0, 54.0)], Stroke::new(2.5, color(ui, Role::BuildDataArtLadder)));
-    for i in 0..10 {
-        let f = i as f32 / 9.0;
-        let ly = 178.0 - f * 118.0;
-        let lx = 44.0 - f * 18.0;
-        p.line_segment([pt(lx, ly), pt(lx + 18.0, ly - 1.0)], Stroke::new(2.0, color(ui, Role::BuildDataArtLadder)));
+    let ladder = color(ui, Role::BuildDataArtLadder);
+    let on_sheet = color(ui, Role::BuildDataArtSheetLine);
+    let segment = |a: egui::Pos2, c: egui::Pos2, width: f32| {
+        let steps = 24;
+        for i in 0..steps {
+            let (t0, t1) = (i as f32 / steps as f32, (i + 1) as f32 / steps as f32);
+            let (s, e) = (a.lerp(c, t0), a.lerp(c, t1));
+            let tint = if sheet.contains(s.lerp(e, 0.5)) { on_sheet } else { ladder };
+            p.line_segment([s, e], Stroke::new(width, tint));
+        }
+    };
+    let (left_foot, left_top, right_foot, right_top) = (pt(71.7, 176.7), pt(95.0, 55.0), pt(84.3, 176.7), pt(108.3, 55.0));
+    segment(left_foot, left_top, 1.4);
+    segment(right_foot, right_top, 1.4);
+    for i in 0..12 {
+        let t = 0.06 + i as f32 * 0.083;
+        segment(left_foot.lerp(left_top, t), right_foot.lerp(right_top, t), 1.2);
     }
-    p.circle_filled(pt(72.0, 46.0), 5.5, color(ui, Role::BuildDataArtSkin));
-    p.add(egui::Shape::convex_polygon(vec![pt(67.0, 52.0), pt(78.0, 52.0), pt(77.0, 82.0), pt(68.0, 82.0)],
+    p.line_segment([pt(86.0, 83.0), pt(77.5, 112.0)], Stroke::new(3.2, color(ui, Role::BuildDataArtLegs)));
+    p.line_segment([pt(90.0, 83.0), pt(90.5, 113.0)], Stroke::new(3.2, color(ui, Role::BuildDataArtLegs)));
+    p.add(egui::Shape::convex_polygon(vec![pt(82.0, 62.0), pt(95.0, 60.0), pt(99.0, 70.0), pt(93.0, 84.0), pt(84.0, 84.0), pt(80.0, 72.0)],
         color(ui, Role::BuildDataArtBody), Stroke::NONE));
-    p.line_segment([pt(76.0, 58.0), pt(92.0, 42.0)], Stroke::new(3.0, color(ui, Role::BuildDataArtBody)));
-    p.line_segment([pt(70.0, 82.0), pt(64.0, 106.0)], Stroke::new(3.0, color(ui, Role::BuildDataArtLegs)));
-    p.line_segment([pt(75.0, 82.0), pt(80.0, 106.0)], Stroke::new(3.0, color(ui, Role::BuildDataArtLegs)));
-    p.add(egui::Shape::convex_polygon(vec![pt(158.0, 160.0), pt(190.0, 160.0), pt(194.0, 180.0), pt(154.0, 180.0)],
-        color(ui, Role::BuildDataArtStand), Stroke::new(1.0, color(ui, Role::BuildDataArtStandEdge))));
-    p.add(egui::Shape::convex_polygon(vec![pt(150.0, 180.0), pt(194.0, 180.0), pt(202.0, 190.0), pt(144.0, 190.0)],
-        color(ui, Role::BuildDataArtBase), Stroke::NONE));
-    let cable = vec![pt(194.0, 175.0), pt(214.0, 168.0), pt(236.0, 154.0), pt(242.0, 136.0), pt(232.0, 124.0)];
-    p.add(egui::Shape::line(cable, Stroke::new(2.5, color(ui, Role::BuildDataArtBase))));
-    p.add(egui::Shape::convex_polygon(vec![pt(228.0, 150.0), pt(240.0, 146.0), pt(244.0, 158.0), pt(232.0, 162.0)],
-        color(ui, Role::BuildDataArtBase), Stroke::NONE));
+    p.line_segment([pt(95.0, 63.0), pt(103.0, 56.0)], Stroke::new(3.0, color(ui, Role::BuildDataArtBody)));
+    p.circle_filled(pt(104.0, 55.0), 1.8, color(ui, Role::BuildDataArtSkin));
+    p.circle_filled(pt(91.5, 58.0), 3.6, color(ui, Role::BuildDataArtLegs));
+    let cable = vec![pt(196.7, 172.0), pt(220.0, 170.0), pt(241.7, 165.0), pt(246.0, 152.0), pt(238.0, 146.5), pt(229.0, 146.5)];
+    p.add(egui::Shape::line(cable, Stroke::new(2.2, ladder)));
+    p.add(egui::Shape::convex_polygon(vec![pt(163.3, 183.0), pt(178.0, 170.0), pt(198.0, 170.0), pt(191.7, 183.0)], ladder, Stroke::NONE));
+    p.add(egui::Shape::convex_polygon(vec![pt(178.3, 171.7), pt(181.0, 156.7), pt(196.7, 156.7), pt(194.0, 171.7)], ladder, Stroke::NONE));
+    p.add(egui::Shape::convex_polygon(vec![pt(180.0, 170.2), pt(182.3, 158.2), pt(195.0, 158.2), pt(192.6, 170.2)], pale, Stroke::NONE));
 }
 
 pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
-    if ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(FIRESTORE_SETTINGS)).unwrap_or(false)) {
+    if settings_open(ui.ctx()) {
         firestore_settings(schema, editor, ui);
         return;
     }
@@ -700,63 +800,36 @@ pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui
         ui.painter().text(pos2(c.x, top + 255.0), Align2::CENTER_CENTER, t!("build-data-no-collections-help"), font(13.0, false), color(ui, Role::TextMuted));
         ui.painter().text(pos2(c.x, top + 275.0), Align2::CENTER_CENTER, t!("build-data-no-collections-help-end"), font(13.0, false), color(ui, Role::TextMuted));
         let button = Rect::from_center_size(pos2(c.x, top + 315.0), vec2(158.0, 32.0));
-        let create = ui.put(button, egui::Button::new(RichText::new(t!("build-data-create-collection-plus")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent)).corner_radius(8)).clicked();
-        if create {
-            ui.ctx().data_mut(|d| {
-                d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()));
-                d.remove::<String>(egui::Id::new(CREATE_COLLECTION_ERROR));
-            });
-        }
+        let create = fullapp_ui::control::accent_button(ui, button, fullapp_ui::control::icon::PLUS, &t!("build-data-create-collection"), egui::Id::new("firestore-empty-create"), true, fullapp_ui::control::regular(fullapp_ui::control::BODY));
+        if create.clicked() { open_create_collection(ui.ctx()); }
         return;
     }
-    let names = editor
-        .project
-        .data_types
-        .iter()
-        .map(|d| d.name.clone())
-        .collect::<Vec<_>>();
-    let i = schema
-        .collection_sel
-        .min(editor.project.collections.len() - 1);
-    let collection = &mut editor.project.setup().collections[i];
-    let mut remove = false;
+    let names = crate::editor::data::values::type_names(&editor.project);
+    let i = schema.collection_sel.min(editor.project.collections.len() - 1);
+    let mut action = None;
+    let name = editor.project.collections[i].name.clone();
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut collection.name).desired_width(240.0));
-        if ui.small_button(t!("build-data-delete-collection")).clicked() {
-            remove = true;
-        }
-    });
-    ui.label(
-        RichText::new(t!("build-data-schema-saved-note"))
-            .color(color(ui, Role::TextMuted))
-            .size(12.0),
-    );
-    ui.add_space(12.0);
-    let mut delete_field = None;
-    egui::ScrollArea::vertical()
-        .id_salt("collection_fields")
-        .show(ui, |ui| {
-            for (j, field) in collection.fields.iter_mut().enumerate() {
-                ui.push_id(j, |ui| {
-                    if crate::editor::left::var_row(ui, field, false, false, &names) {
-                        delete_field = Some(j);
-                    }
-                });
-                ui.separator();
-            }
-            if ui.button(t!("build-data-add-field")).clicked() {
-                collection.fields.push(Variable::new(
-                    &format!("field{}", collection.fields.len() + 1),
-                    VarType::String,
-                    "",
-                ));
-            }
+        ui.label(RichText::new(&name).size(24.0).family(FontFamily::Name("storyboard-bold".into())));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let menu = ui.add(egui::Button::new(RichText::new("\u{e404}").family(FontFamily::Name("material".into())).size(18.0).color(color(ui, Role::TextMuted))).frame(false));
+            egui::Popup::menu(&menu).show(|ui| {
+                let [text, red] = fullapp_theme::colors(ui, [Role::Text, Role::BuildEditorRed]);
+                if crate::editor::canvas::workspace::menu_item(ui, '\u{e21a}', &t!("build-data-edit-collection"), text).clicked() { action = Some(false); ui.close(); }
+                if crate::editor::canvas::workspace::menu_item(ui, '\u{e1b9}', &t!("build-data-delete-collection"), red).clicked() { action = Some(true); ui.close(); }
+            });
         });
-    if let Some(j) = delete_field {
-        collection.fields.remove(j);
+    });
+    let collection = &mut editor.project.setup().collections[i];
+    crate::editor::data::values::field_table(ui, &mut collection.fields, false, true, &names, &[], "");
+    ui.add_space(12.0);
+    if ui.button(t!("build-canvas-add-field")).clicked() {
+        let name = (1..).map(|n| format!("field{n}")).find(|name| !collection.fields.iter().any(|f| &f.name == name)).unwrap();
+        collection.fields.push(Variable::new(&name, VarType::String, ""));
     }
-    if remove {
-        editor.project.setup().collections.remove(i);
-        schema.collection_sel = 0;
+    match action {
+        Some(false) => open_edit_collection(ui.ctx(), &editor.project, i),
+        Some(true) => { editor.project.setup().collections.remove(i); schema.collection_sel = 0; }
+        None => {}
     }
 }

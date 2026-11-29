@@ -28,12 +28,11 @@ const RAIL: &[(LeftTab, &str, char, &str)] = &[
     (LeftTab::Search, "flutterflow-icons", '\u{e998}', "Search (Tab+3)"),
     (LeftTab::Storyboard, "flutterflow-icons", '\u{e9b7}', "Storyboard (Tab+4)"),
     (LeftTab::TestMode, "material", '\u{eedd}', "Test Mode (Tab+5)"),
-    (LeftTab::Firestore, "flutterflow-icons", '\u{e902}', "Firestore (Tab+6)"),
+    (LeftTab::Backend, "material", '\u{e1db}', "Backend (Tab+6)"),
     (LeftTab::DataTypes, "flutterflow-icons", '\u{e9c5}', "Data Types (Tab+7)"),
     (LeftTab::AppState, "flutterflow-icons", '\u{e938}', "App Values (Tab+8)"),
     (LeftTab::ApiCalls, "flutterflow-icons", '\u{e909}', "API Calls (Tab+9)"),
     (LeftTab::Media, "flutterflow-icons", '\u{e968}', "Media Assets"),
-    (LeftTab::CloudFunctions, "material", '\u{ef5f}', "Cloud Functions"),
     (LeftTab::TestPilot, "material", '\u{ee4c}', "Tests"),
     (LeftTab::AiAgents, "material", '\u{f3a8}', "Agents"),
     (LeftTab::AppEvents, "flutterflow-icons", '\u{e9aa}', "App Events"),
@@ -46,7 +45,7 @@ fn display_label(label: &str) -> String {
         "Search (Tab+3)" => t!("build-left-rail-search"),
         "Storyboard (Tab+4)" => t!("build-left-rail-storyboard"),
         "Test Mode (Tab+5)" => t!("build-left-rail-test-mode"),
-        "Firestore (Tab+6)" => t!("build-left-rail-firestore"),
+        "Backend (Tab+6)" => t!("build-left-rail-backend"),
         "Data Types (Tab+7)" => t!("build-left-rail-data-types"),
         "App Values (Tab+8)" => t!("build-left-rail-app-values"),
         "API Calls (Tab+9)" => t!("build-left-rail-api-calls"),
@@ -502,7 +501,7 @@ fn panel_body(app: &mut FlowApp, ui: &mut Ui) {
             LeftTab::Media => media(&mut app.left_panel, &mut app.editor, ui),
             LeftTab::Theme => theme(&mut app.schema, &mut app.canvas, &mut app.editor, ui),
             LeftTab::Settings => settings(app, ui),
-            LeftTab::Firestore | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode => {},
+            LeftTab::Backend | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode => {},
         }
     });
 }

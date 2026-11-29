@@ -51,6 +51,7 @@ pub mod firebase {
     pub const APP_CHECK_DEBUG_TOKEN: Text = Text::new("firebase.app_check_debug_token", "");
     pub const CRASHLYTICS: Flag = Flag::new("firebase.crashlytics", false);
     pub const DATABASE_ID: Text = Text::new("firebase.database_id", "");
+    pub const ENABLED: Flag = Flag::new("firebase.enabled", false);
     pub const IOS_CONFIG: Text = Text::new("firebase.ios_config", "");
     pub const IOS_PLIST: Text = Text::new("firebase.ios_plist", "");
     pub const IOS_PROVIDER: Text = Text::new("firebase.ios_provider", "Device Check");

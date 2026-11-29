@@ -511,7 +511,7 @@ Some("theme") => app.left = LeftTab::Theme,
         Some("api") => app.left = LeftTab::ApiCalls,
         Some("firestore") => {
             app.project.setup().collections.clear();
-            app.left = LeftTab::Firestore;
+            app.left = LeftTab::Backend;
         }
         Some("cloud-functions") => {
             app.project.setup().custom_code.retain(|f| f.category != "Cloud Functions");
@@ -783,22 +783,6 @@ mod tests {
         assert_ne!(crate::core::project_setting::routing::OVERRIDE_TRANSITION.raw(&player.app.project).map(String::as_str), Some("true"), "Cmd+Z undoes the switch");
         player.play(&parse_step(&serde_json::json!({"key": "Cmd+Shift+Z"})).unwrap()).unwrap();
         assert_eq!(crate::core::project_setting::routing::OVERRIDE_TRANSITION.raw(&player.app.project).map(String::as_str), Some("true"), "Cmd+Shift+Z redoes it");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn the_window_behind_the_firebase_wizard_is_blurred() {
-        let states = load(&states_folder()).unwrap();
-        let dir = std::env::temp_dir().join("fullapp-settings-parity-blur");
-        let sharp = render(states.iter().find(|s| s.capture.ends_with("02-firebase/01-page-haut")).unwrap(), &dir).unwrap();
-        let blurred = render(states.iter().find(|s| s.capture.ends_with("02-firebase/32-assistant-ouvert")).unwrap(), &dir).unwrap();
-        let (a, b) = (image::open(&sharp).unwrap().to_rgb8(), image::open(&blurred).unwrap().to_rgb8());
-        let edges = |img: &image::RgbImage| (180..320).flat_map(|y| (60..360).map(move |x| (x, y)))
-            .map(|(x, y)| (img.get_pixel(x + 1, y).0[1] as i32 - img.get_pixel(x, y).0[1] as i32).abs()).max().unwrap();
-        let mean = |img: &image::RgbImage| (180..320).flat_map(|y| (60..360).map(move |x| (x, y))).map(|(x, y)| img.get_pixel(x, y).0[1] as u32).sum::<u32>() / (140 * 300);
-        assert!(edges(&a) > 100, "{}", edges(&a));
-        assert!(edges(&b) < 25, "{}", edges(&b));
-        assert!(mean(&a).abs_diff(mean(&b)) <= 3, "{} {}", mean(&a), mean(&b));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

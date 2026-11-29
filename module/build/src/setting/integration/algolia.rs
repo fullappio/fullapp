@@ -62,5 +62,5 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         space(ui, 30.0);
         let _ = NOTE;
     });
-    if configure { app.left = LeftTab::Firestore; }
+    if configure { app.left = LeftTab::Backend; }
 }

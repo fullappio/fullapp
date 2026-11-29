@@ -1,3 +1,4 @@
+pub mod backend;
 pub mod custom_classes;
 pub mod schema;
 pub mod sources;

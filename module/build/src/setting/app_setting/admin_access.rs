@@ -1,0 +1,238 @@
+use crate::core::model::Project;
+use crate::setting::integration::admin::{self, Conn, Emulators, Kind, ServiceAccount};
+use egui::{pos2, vec2, Id, Rect, Sense, Ui};
+use fullapp_i18n::t;
+use fullapp_theme::{color, Role};
+use fullapp_ui::control::{self as kit, icon};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Slot { FirebaseServiceAccount, SupabaseSecretKey, SupabaseAccessToken, AppwriteApiKey }
+
+impl Slot {
+    fn tag(self) -> &'static str {
+        match self {
+            Slot::FirebaseServiceAccount => "firebase-service-account",
+            Slot::SupabaseSecretKey => "supabase-secret-key",
+            Slot::SupabaseAccessToken => "supabase-access-token",
+            Slot::AppwriteApiKey => "appwrite-api-key",
+        }
+    }
+
+    pub fn kind(self) -> Kind {
+        match self { Slot::FirebaseServiceAccount => Kind::Firebase, Slot::SupabaseSecretKey | Slot::SupabaseAccessToken => Kind::Supabase, Slot::AppwriteApiKey => Kind::Appwrite }
+    }
+
+    pub fn of(kind: Kind) -> &'static [Slot] {
+        match kind {
+            Kind::Firebase => &[Slot::FirebaseServiceAccount],
+            Kind::Supabase => &[Slot::SupabaseSecretKey, Slot::SupabaseAccessToken],
+            Kind::Appwrite => &[Slot::AppwriteApiKey],
+        }
+    }
+
+    fn label(self) -> String {
+        match self {
+            Slot::FirebaseServiceAccount => t!("build-backend-admin-service-account"),
+            Slot::SupabaseSecretKey => t!("build-backend-admin-secret-key"),
+            Slot::SupabaseAccessToken => t!("build-backend-admin-access-token"),
+            Slot::AppwriteApiKey => t!("build-backend-admin-api-key"),
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            Slot::FirebaseServiceAccount => "",
+            Slot::SupabaseSecretKey => "sb_secret_… or service_role key",
+            Slot::SupabaseAccessToken => "sbp_…",
+            Slot::AppwriteApiKey => "standard_…",
+        }
+    }
+}
+
+pub fn name(p: &Project, slot: Slot) -> Option<String> {
+    admin::identity(p, slot.kind()).map(|id| format!("backend:{}:{id}", slot.tag()))
+}
+
+#[cfg(test)]
+static MEMORY: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+#[cfg(test)]
+fn kept(name: &str) -> Option<String> { MEMORY.lock().unwrap().get(name).cloned() }
+
+#[cfg(test)]
+fn keep(name: &str, value: &str) -> Result<(), String> { MEMORY.lock().unwrap().insert(name.to_string(), value.to_string()); Ok(()) }
+
+#[cfg(test)]
+fn forget(name: &str) { MEMORY.lock().unwrap().remove(name); }
+
+#[cfg(not(test))]
+fn vault(name: &str) -> fullapp_account::Vault { fullapp_account::Vault::secret(name, &crate::brand::data_dir()) }
+
+#[cfg(not(test))]
+static CACHE: Mutex<BTreeMap<String, Option<String>>> = Mutex::new(BTreeMap::new());
+
+#[cfg(not(test))]
+fn kept(name: &str) -> Option<String> {
+    if let Some(v) = CACHE.lock().unwrap().get(name) { return v.clone(); }
+    let v = vault(name).load();
+    CACHE.lock().unwrap().insert(name.to_string(), v.clone());
+    v
+}
+
+#[cfg(not(test))]
+fn keep(name: &str, value: &str) -> Result<(), String> {
+    vault(name).store(value).map_err(|e| e.to_string())?;
+    CACHE.lock().unwrap().insert(name.to_string(), Some(value.to_string()));
+    Ok(())
+}
+
+#[cfg(not(test))]
+fn forget(name: &str) {
+    vault(name).clear();
+    CACHE.lock().unwrap().insert(name.to_string(), None);
+}
+
+pub fn load(p: &Project, slot: Slot) -> Option<String> { kept(&name(p, slot)?) }
+
+pub fn store(p: &Project, slot: Slot, value: &str) -> Result<(), String> {
+    let name = name(p, slot).ok_or_else(|| t!("build-backend-admin-identity-first"))?;
+    let value = value.trim();
+    if value.is_empty() { return Err(t!("build-backend-admin-empty")); }
+    if slot == Slot::FirebaseServiceAccount { ServiceAccount::parse(value)?; }
+    keep(&name, value)
+}
+
+pub fn clear(p: &Project, slot: Slot) {
+    if let Some(name) = name(p, slot) { forget(&name); }
+}
+
+static TOKENS: Mutex<BTreeMap<String, (String, std::time::Instant)>> = Mutex::new(BTreeMap::new());
+
+fn google_token(account: &ServiceAccount) -> Result<String, String> {
+    if let Some((token, at)) = TOKENS.lock().unwrap().get(&account.email) {
+        if at.elapsed().as_secs() < 3000 { return Ok(token.clone()); }
+    }
+    let token = account.token()?;
+    TOKENS.lock().unwrap().insert(account.email.clone(), (token.clone(), std::time::Instant::now()));
+    Ok(token)
+}
+
+pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
+    let p = p.clone();
+    let secrets: Vec<Option<String>> = Slot::of(kind).iter().map(|s| load(&p, *s)).collect();
+    let emulators = if kind == Kind::Firebase { Emulators::local(&p) } else { Emulators::default() };
+    move || {
+        let secret = |i: usize| secrets.get(i).cloned().flatten().unwrap_or_default();
+        Ok(match kind {
+            Kind::Firebase => {
+                let token = match secrets[0].as_deref() {
+                    Some(text) if !emulators.any() => google_token(&ServiceAccount::parse(text)?)?,
+                    _ => String::new(),
+                };
+                admin::firebase(&p, emulators, token)
+            }
+            Kind::Supabase => admin::supabase(&p, secret(0), secret(1)),
+            Kind::Appwrite => admin::appwrite(&p, secret(0)),
+        })
+    }
+}
+
+pub fn ready(p: &Project, kind: Kind) -> bool {
+    match kind {
+        Kind::Firebase => Emulators::local(p).any() || load(p, Slot::FirebaseServiceAccount).is_some(),
+        _ => load(p, Slot::of(kind)[0]).is_some(),
+    }
+}
+
+fn draft_id(slot: Slot) -> Id { Id::new(("backend-admin-draft", slot.tag())) }
+
+pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
+    let r = kit::row(ui, 20.0);
+    kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::LOCK, 13.0, color(ui, Role::FormText));
+    kit::text_at(ui, x + 22.0, r.center().y, &t!("build-backend-admin-title"), kit::semibold(kit::BODY), color(ui, Role::FormText));
+    let note = t!("build-backend-admin-note");
+    let h = kit::paragraph_height(ui, &note, kit::regular(kit::NOTE), width, 17.0);
+    let r = kit::row(ui, h + 4.0);
+    kit::paragraph(ui, pos2(x, r.top() + 2.0), &note, kit::regular(kit::NOTE), color(ui, Role::FormTextMuted), width, 17.0);
+    if kind == Kind::Firebase && Emulators::local(p).any() {
+        let r = kit::row(ui, 22.0);
+        kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 13.0, color(ui, Role::SuccessMuted));
+        kit::text_at(ui, x + 22.0, r.center().y, &t!("build-backend-admin-emulators"), kit::regular(kit::BODY), color(ui, Role::FormText));
+    }
+    let ctx = ui.ctx().clone();
+    let message_id = Id::new(("backend-admin-message", kind.name()));
+    for slot in Slot::of(kind) {
+        kit::space(ui, 10.0);
+        let r = kit::row(ui, 16.0);
+        kit::label(ui, x, r.center().y, &slot.label(), false);
+        kit::space(ui, 4.0);
+        let r = kit::row(ui, 32.0);
+        if let Some(saved) = load(p, *slot) {
+            kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 13.0, color(ui, Role::SuccessMuted));
+            let detail = match slot {
+                Slot::FirebaseServiceAccount => ServiceAccount::parse(&saved).map(|a| a.email).unwrap_or_default(),
+                _ => crate::setting::integration::supabase::page::masked(&saved),
+            };
+            let s = kit::text_at(ui, x + 22.0, r.center().y, &t!("build-backend-admin-stored", detail = detail.as_str()), kit::regular(kit::BODY), color(ui, Role::FormText));
+            let remove = kit::text_at(ui, s.right() + 14.0, r.center().y, &t!("build-backend-admin-remove"), kit::regular(kit::BODY), color(ui, Role::FormLink));
+            let hit = ui.interact(remove.expand(3.0), Id::new(("backend-admin-remove", slot.tag())), Sense::click());
+            if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+            if hit.clicked() { clear(p, *slot); }
+            continue;
+        }
+        if *slot == Slot::FirebaseServiceAccount {
+            let b = Rect::from_min_size(pos2(x, r.top()), vec2(250.0, 32.0));
+            if kit::secondary(ui, b, &t!("build-backend-admin-select-service-account"), ("backend-admin-file", slot.tag())).clicked() {
+                if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
+                    let result = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| store(p, *slot, &text));
+                    ctx.data_mut(|d| d.insert_temp(message_id, result.err().unwrap_or_default()));
+                }
+            }
+            continue;
+        }
+        let mut draft: String = ctx.data(|d| d.get_temp(draft_id(*slot))).unwrap_or_default();
+        let field = Rect::from_min_size(pos2(x, r.top()), vec2((width - 96.0).min(420.0), 32.0));
+        let id = Id::new(("backend-admin-field", slot.tag()));
+        kit::field_frame(ui, field, ui.memory(|m| m.has_focus(id)), kit::Border::Normal);
+        kit::line_edit(ui, field, id, &mut draft, Some(slot.hint()), (10, 10), true);
+        let save = Rect::from_min_size(pos2(field.right() + 10.0, field.top()), vec2(80.0, 32.0));
+        if kit::secondary(ui, save, &t!("build-backend-admin-save"), ("backend-admin-save", slot.tag())).clicked() {
+            match store(p, *slot, &draft) {
+                Ok(()) => { draft.clear(); ctx.data_mut(|d| d.insert_temp(message_id, String::new())); }
+                Err(e) => ctx.data_mut(|d| d.insert_temp(message_id, e)),
+            }
+        }
+        ctx.data_mut(|d| d.insert_temp(draft_id(*slot), draft));
+    }
+    let message: String = ctx.data(|d| d.get_temp(message_id)).unwrap_or_default();
+    if !message.is_empty() {
+        let r = kit::row(ui, 22.0);
+        kit::text_at(ui, x, r.center().y, &message, kit::regular(kit::NOTE), color(ui, Role::ErrorText));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secrets_live_outside_the_project_and_its_code() {
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        assert!(store(&p, Slot::AppwriteApiKey, "standard_secret").is_err(), "no identity yet");
+        crate::core::project_setting::appwrite::ENABLED.set(&mut p, true);
+        crate::core::project_setting::appwrite::ENDPOINT.set(&mut p, "https://cloud.appwrite.io/v1");
+        crate::core::project_setting::appwrite::PROJECT_ID.set(&mut p, "fullapp-secret-test");
+        store(&p, Slot::AppwriteApiKey, " standard_secret ").unwrap();
+        assert_eq!(load(&p, Slot::AppwriteApiKey).as_deref(), Some("standard_secret"));
+        assert!(ready(&p, Kind::Appwrite));
+        let json = crate::core::model::project_to_json(&p);
+        assert!(!json.contains("standard_secret"));
+        let code: String = crate::export::codegen::all_files(&p).into_iter().map(|f| f.text).collect();
+        assert!(!code.contains("standard_secret"));
+        assert!(store(&p, Slot::FirebaseServiceAccount, "{}").is_err());
+        clear(&p, Slot::AppwriteApiKey);
+        assert!(load(&p, Slot::AppwriteApiKey).is_none() && !ready(&p, Kind::Appwrite));
+    }
+}

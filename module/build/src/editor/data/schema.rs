@@ -39,6 +39,7 @@ pub struct SchemaUi {
     pub code_return: Option<crate::action::FlowEditor>,
     pub new_folder: Option<String>,
     pub settings_sel: usize,
+    pub settings_focus: Option<String>,
     pub settings_search: String,
     pub settings_tabs: std::collections::HashMap<String, usize>,
     pub walkthrough_preview: usize,

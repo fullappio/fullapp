@@ -11,9 +11,23 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
     kit::page(ui, "sqlite-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
-    if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
-    fullapp_ui::control::toasts(&ctx);
     fullapp_ui::control::set(&ctx, VIEW, v);
+    overlays(app, &ctx);
+    fullapp_ui::control::toasts(&ctx);
+}
+
+pub fn body(app: &mut FlowApp, ui: &mut Ui, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
+    let origin = ui.cursor().top() - 140.0;
+    body_at(app, ui, &mut v, x, origin);
+    fullapp_ui::control::set(&ctx, VIEW, v);
+}
+
+pub fn overlays(app: &mut FlowApp, ctx: &egui::Context) {
+    let mut v: View = fullapp_ui::control::get(ctx, VIEW);
+    if v.dialog.is_some() { dialog(app.project.scope(), ctx, &mut v); }
+    fullapp_ui::control::set(ctx, VIEW, v);
 }
 
 fn logo(ui: &Ui, at: egui::Pos2) {
@@ -43,6 +57,10 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
         setting::sqlite::ENABLED.set(p, nv);
     }
     if !on { kit::goto(ui, origin + 130.0); return; }
+    body_at(app, ui, v, x, origin);
+}
+
+fn body_at(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, origin: f32) {
     let tabs = [t!("build-setting-sqlite-configuration"), t!("build-setting-sqlite-read-queries"), t!("build-setting-sqlite-update-queries")];
     if let Some(t) = kit::tabs(ui, origin + 158.0, Id::new("sqlite-tabs"), &[(x + 11.0, tabs[0].as_str()), (x + 119.5, tabs[1].as_str()), (x + 226.5, tabs[2].as_str())], v.tab) {
         v.tab = t;

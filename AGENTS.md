@@ -229,7 +229,7 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 
 ## Appwrite (authentification des apps créées)
 
-Réglages › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API) et le type
+Réglages › Backend › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API dans l'app : la clé admin de l'onglet Backend reste dans le trousseau) et le type
 « Appwrite » de Réglages › Authentication : email et mot de passe, Google, Apple (`createOAuth2Session`) et anonyme
 (`createAnonymousSession` ; Create Account change un invité en compte email par `updateEmail`). GitHub, JWT et
 téléphone restent refusés (`APPWRITE_UNSUPPORTED`). Les identifiants OAuth se règlent dans la console Appwrite, jamais
@@ -253,6 +253,42 @@ cargo test -p fullapp-build-core appwrite_end_to_end -- --ignored --nocapture
 
 Appwrite refuse un client dont la plateforme n'est pas déclarée dans la console (« Invalid Origin ») : le test le dit
 et donne l'identifiant à déclarer (plateforme Flutter Linux, identifiant = paquet Android du projet).
+
+## Réglages › Backend et onglet Backend
+
+Le groupe de la colonne des réglages s'appelle « PROJECT SETTINGS » (clé interne `APP SETTINGS` inchangée). Une seule page
+« Backend » (en tête du groupe) remplace dans la colonne les pages Firebase, Supabase, Appwrite et SQLite
+(`module/build/src/setting/app_setting/backend.rs`). Elle empile les quatre sections : logo (`asset/backend/*.svg`),
+titre et sous-titre court, l'interrupteur au bord droit ; les réglages de connexion d'un backend (`body` de chaque module)
+ne s'affichent que s'il est activé. Aucun backend n'est natif : Firebase a son interrupteur `firebase.enabled` (allumé
+aussi si le projet est déjà connecté) et plus d'assistant ; sous l'interrupteur : Project ID, `google-services.json`,
+`GoogleService-Info.plist`, config web, émulateurs locaux. L'éteindre quand le projet est connecté demande confirmation
+puis retire la connexion (`firebase::export::disconnect`). Les backends restent indépendants. Les quatre pages gardent
+leur entrée dans `SECTIONS` (états de parité, audits) ; un lien vers l'une d'elles (`setting::go_to`) ouvre Backend.
+Push Notifications n'a plus de ligne dans la colonne : ses réglages sont dans l'onglet Backend › Firebase.
+
+**Accès admin** (`setting/app_setting/admin_access.rs`) : sous chaque backend, la clé qui permet à FullApp de lire et de
+modifier le backend — compte de service Firebase (JSON), clé secrète et jeton d'accès Supabase (`sbp_`, API Management
+pour Edge Functions et secrets), clé API Appwrite. Gardée dans le trousseau (`fullapp_account::Vault::secret`, service
+`dev.fullapp.studio`, nom `backend:<emplacement>:<identité du backend>` ; sans trousseau `<data>/backend-secrets.json`
+en 600), jamais dans le projet ni dans le code exporté (testé). Les émulateurs Firebase locaux n'en demandent pas.
+
+**Onglet Backend** du rail (ancien onglet Firestore, Tab+6 ; Cloud Functions n'a plus de bouton dans le rail),
+`module/build/src/editor/data/backend.rs` : un onglet par backend activé, l'en-tête (logo, identité, accès admin,
+« Project Settings »), puis « Manage your back-end » : Database (grille des tables avec leur nombre de lignes,
+enregistrements, édition et suppression d'une ligne ; Firebase : le schéma des collections du projet, « Create
+Collection »), Storage (buckets, fichiers), Users (liste, ajout, suppression ; les méthodes de connexion restent dans
+Réglages › Authentication), Secrets (noms seulement ; Firebase Secret Manager, Supabase Management API, variables des
+fonctions Appwrite), Push Notifications (Firebase : les réglages FCM ; Appwrite : fournisseurs Messaging ; Supabase :
+renvoi vers Firebase ou OneSignal), Functions (Firebase : les Cloud Functions du projet ; Supabase : Edge Functions ;
+Appwrite : Functions). Les appels sont dans le cœur, `module/build/core/src/setting/integration/admin.rs` (REST de
+Firestore, Identity Toolkit, Storage, PostgREST, GoTrue admin, Storage Supabase, API Appwrite), lancés hors du fil de
+l'interface ; « Refresh » relit tout.
+
+```sh
+# émulateurs Firebase (8080, 9099) et Supabase (4200) de mabzawork
+cargo test -p fullapp-build-core admin::tests -- --include-ignored
+```
 
 ## Marketplace locale : import des modèles (Rust)
 
@@ -423,7 +459,7 @@ le branche sur le backend local (`local.firebase`, `local.supabase`, `local.serv
   propres enregistrements.
 - L'app lit les ports dans `fullapp_backend.json` à côté de l'app web ; Google Maps sans clé (carte de démonstration),
   RevenueCat et les notifications push sont simulés dans l'app.
-- Brancher son propre projet (Réglages › Firebase / Supabase) coupe le backend local du service.
+- Brancher son propre projet (Réglages › Backend, Firebase ou Supabase) coupe le backend local du service.
 
 ```sh
 ./target/debug/fullapp --local-backend status     # outils trouvés, émulateurs lancés ou non

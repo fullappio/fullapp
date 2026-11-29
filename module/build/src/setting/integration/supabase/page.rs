@@ -16,17 +16,43 @@ pub const CONSTANTS: &[(&str, char)] = &[
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
+    let mut v = view(app, &ctx);
+    kit::page(ui, "supabase-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
+    fullapp_ui::control::set(&ctx, VIEW, v);
+    overlays(app, &ctx);
+    fullapp_ui::control::toasts(&ctx);
+}
+
+fn view(app: &mut FlowApp, ctx: &egui::Context) -> View {
+    let mut v: View = fullapp_ui::control::get(ctx, VIEW);
     let pass = ctx.cumulative_pass_nr();
     if v.pass + 1 < pass { v.tab = 0; v.panel = None; v.dialog = None; }
     v.pass = pass;
-    poll(app, &ctx, &mut v);
-    kit::page(ui, "supabase-scroll", |ui, card, x| content(app, ui, &mut v, card, x));
-    if v.panel.is_some() { panel(app.project.scope(), &ctx, &mut v); }
-    if v.dialog.is_some() { dialog(app, &ctx, &mut v); }
-    clear_schema_dialog(app.project.scope(), &ctx);
-    fullapp_ui::control::toasts(&ctx);
+    poll(app, ctx, &mut v);
+    v
+}
+
+pub fn section_body(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v = view(app, &ctx);
+    body(app, ui, &mut v, card, x);
     fullapp_ui::control::set(&ctx, VIEW, v);
+}
+
+pub fn turn_off(p: &mut Project, ctx: &egui::Context) {
+    reset(p);
+    crate::core::project_setting::local::SUPABASE.clear(p);
+    let mut v: View = fullapp_ui::control::get(ctx, VIEW);
+    v.panel = None;
+    fullapp_ui::control::set(ctx, VIEW, v);
+}
+
+pub fn overlays(app: &mut FlowApp, ctx: &egui::Context) {
+    let mut v: View = fullapp_ui::control::get(ctx, VIEW);
+    if v.panel.is_some() { panel(app.project.scope(), ctx, &mut v); }
+    if v.dialog.is_some() { dialog(app, ctx, &mut v); }
+    clear_schema_dialog(app.project.scope(), ctx);
+    fullapp_ui::control::set(ctx, VIEW, v);
 }
 
 fn poll(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
@@ -47,11 +73,19 @@ fn shown_error(message: &str) -> String {
     if message == UNREACHABLE { t!("build-setting-supabase-unreachable") } else { message.to_string() }
 }
 
-fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
-    let origin = ui.cursor().top();
+fn header(ui: &mut Ui, x: f32) {
     let (docs, subtitle) = (t!("build-setting-integration-docs"), t!("build-setting-supabase-subtitle"));
     kit::header_chips(ui, x, "Supabase", &[(icon::BOOK_OPEN, docs.as_str(), DOCS)], &[(subtitle.as_str(), None)]);
+}
+
+fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
+    let origin = ui.cursor().top();
+    header(ui, x);
     kit::goto(ui, origin + 92.0);
+    body(app, ui, v, card, x);
+}
+
+fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     if crate::run::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
         let area = Rect::from_min_size(egui::pos2(x, top), vec2(fullapp_ui::control::WIDE, 600.0));

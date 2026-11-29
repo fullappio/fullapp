@@ -62,7 +62,7 @@ pub fn cases() -> Vec<(&'static str, LeftTab)> {
         v.push((name, LeftTab::Pages));
     }
     for name in ["P06-Firestore", "P06-Hover-Gear", "P06-Hover-Plus", "P06-Create", "P06-Settings"] {
-        v.push((name, LeftTab::Firestore));
+        v.push((name, LeftTab::Backend));
     }
     for (name, _) in FILE_STATES { v.push((name, LeftTab::Pages)); }
     for (name, _) in CUSTOM_STATES { v.push((name, LeftTab::Pages)); }
