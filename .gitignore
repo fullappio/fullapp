@@ -9,3 +9,7 @@ target/
 /target-*/
 # Local marketplace snapshot (≈ 9 GB): catalogue, media, template sources (fullapp --marketplace-update)
 /marketplace-local/
+
+# Sorties de la chaîne de livraison (à la racine)
+/dist/
+/site/

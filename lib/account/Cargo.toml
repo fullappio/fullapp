@@ -1,6 +1,6 @@
 [package]
 name = "fullapp-account"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "The FullApp studio account: the Appwrite Account API as a client (no server key), its errors in the interface's languages, and the session kept in the system keychain"
 

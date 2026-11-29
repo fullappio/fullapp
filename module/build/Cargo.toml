@@ -1,6 +1,6 @@
 [package]
 name = "fullapp-build"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "Build, the studio that makes Flutter apps: the editor, its export, its imports, the marketplace and the gates"
 
@@ -18,6 +18,7 @@ fullapp-i18n.workspace = true
 fullapp-store.workspace = true
 fullapp-agent.workspace = true
 fullapp-account.workspace = true
+fullapp-update.workspace = true
 fullapp-platform = { workspace = true, features = ["ui"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

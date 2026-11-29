@@ -1,6 +1,6 @@
 [package]
 name = "fullapp-build-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "The core of Build, without drawing: the project model, its editing, storage and formats, the typed settings, the diagnostics, the widgets' declarations, the Flutter export, the FlutterFlow and marketplace imports, the Dart read back"
 

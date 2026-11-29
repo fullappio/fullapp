@@ -10,6 +10,7 @@ use fullapp_theme::Role;
 
 pub mod account;
 mod project_files;
+pub mod update;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum Page {
@@ -80,6 +81,7 @@ pub struct Dashboard {
     pub password_old: String,
     pub account_photo: Option<String>,
     pub account: account::Account,
+    pub update: update::Update,
 }
 
 impl Dashboard {
@@ -292,6 +294,10 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2, 
                     }
                 }
                 menu_rule(ui, 262.0, edge);
+                let (version, _) = ui.allocate_exact_size(vec2(262.0, 26.0), Sense::hover());
+                ui.painter().text(version.left_center() + vec2(20.0, 0.0), Align2::LEFT_CENTER,
+                    t!("build-dashboard-version", version = update::Update::version()), FontId::proportional(11.5), p.muted);
+                menu_rule(ui, 262.0, edge);
                 if app.dashboard.account.can_sign_in() {
                     if user_row(ui, &t!("build-account-sign-in"), '\u{e048}', 35.0, p.get(Role::Accent), &p).clicked() {
                         account::sign_in_again(&mut app.dashboard);
@@ -491,6 +497,8 @@ fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
         ui.painter().rect(manage, 6, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
         ui.painter().text(manage.center(), Align2::CENTER_CENTER, t!("build-dashboard-manage-plan"), FontId::proportional(12.5), p.text);
         if manage_resp.clicked() { app.dashboard.page = Page::Billing; }
+        ui.add_space(8.0);
+        app.dashboard.update.card(ui, p);
     });
     if let Some(r) = user_row_rect {
         user_menu(app, ui, pos2(r.left(), r.top() - 4.0), Align2::LEFT_BOTTOM, r);
@@ -1483,6 +1491,12 @@ fn resources_page(ui: &mut Ui, p: Palette) {
 
 pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
     let generating = *app.ai.running.lock().unwrap();
+    if !cfg!(test) {
+        app.dashboard.update.auto_check(ctx);
+    }
+    if app.dashboard.update.poll(ctx) == update::Action::Restart {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
     let p = Palette::new(app.dashboard.light);
     if app.dashboard.store.is_none() {
         app.dashboard.store = Some(if app.offline { Store::default() } else { Store::load() });

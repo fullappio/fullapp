@@ -1,6 +1,6 @@
 [package]
 name = "fullapp-agent"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "The coding agents a person already uses (Claude Code, Codex, Gemini CLI, Antigravity): finding them, their sign-in and models, running them, reading what they say; and the MCP protocol FullApp serves them."
 

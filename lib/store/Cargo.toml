@@ -1,6 +1,6 @@
 [package]
 name = "fullapp-store"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "Safe writes, the undo history and the preferences file shared by FullApp's studios"
 

@@ -4,7 +4,7 @@ pub use crate::core::model::responsive::*;
 
 pub const LABELS: [&str; 4] = ["Mobile", "Tablet", "Tablet (landscape)", "Desktop"];
 
-pub const DART_HELPER: &str = include_str!("../../../../../evidence/responsive-original-helper.dart");
+pub const DART_HELPER: &str = include_str!("responsive_helper.dart");
 
 pub fn dart_helpers(breakpoints: Breakpoints) -> String {
     let b = breakpoints.normalized();

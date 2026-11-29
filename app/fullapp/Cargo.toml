@@ -1,6 +1,6 @@
 [package]
 name = "fullapp"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "FullApp: a visual builder for Flutter apps"
 homepage = "https://fullapp.dev"

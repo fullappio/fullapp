@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FullApp Studio</title>
+  <meta name="description" content="FullApp Studio : l'éditeur d'applications Flutter. Téléchargement macOS et mises à jour automatiques.">
+  <style>
+    :root { color-scheme: dark; --bg: #0b0d0f; --surface: #14181c; --line: #262c33; --text: #f2f5f7; --muted: #9aa4ae; --accent: #00bf9c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #10221f 0%, var(--bg) 60%); color: var(--text);
+      font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 72px 24px 96px; }
+    .mark { width: 56px; height: 56px; border-radius: 14px; background: var(--accent); display: grid; place-items: center; margin-bottom: 24px; }
+    .mark svg { width: 30px; height: 30px; }
+    h1 { font-size: 40px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+    p.lead { color: var(--muted); font-size: 18px; margin: 0 0 32px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .version { font-size: 14px; color: var(--muted); }
+    a.button { display: inline-block; background: var(--accent); color: #04211c; text-decoration: none; font-weight: 650;
+      padding: 12px 20px; border-radius: 10px; }
+    a.button[aria-disabled="true"] { background: #2a3238; color: var(--muted); pointer-events: none; }
+    ul { margin: 24px 0 0; padding-left: 20px; color: var(--muted); }
+    code { color: var(--text); background: #1b2126; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+    footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 100 100" fill="#04211c"><rect x="8" y="8" width="70" height="26" rx="3"/><rect x="8" y="42" width="34" height="34" rx="3"/><path d="M50 42h22v14H50z"/><path d="M8 84h26v8H8z"/></svg>
+  </div>
+  <h1>FullApp Studio</h1>
+  <p class="lead">L'éditeur visuel d'applications Flutter. Les mises à jour arrivent toutes seules dans l'application.</p>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <strong>macOS</strong>
+        <div class="version" id="version">Chargement de la dernière version…</div>
+      </div>
+      <a class="button" id="download" aria-disabled="true" href="#">Télécharger</a>
+    </div>
+    <ul>
+      <li>Glissez <code>FullApp.app</code> dans <code>/Applications</code>.</li>
+      <li>Au lancement, FullApp vérifie les mises à jour et propose la nouvelle version en bas à gauche du tableau de bord.</li>
+      <li>macOS 11 ou plus récent, Apple Silicon et Intel.</li>
+    </ul>
+  </div>
+
+  <footer>© FullApp — <a href="https://fullapp.dev" style="color: var(--muted)">fullapp.dev</a></footer>
+</main>
+<script>
+  fetch('latest.json', { cache: 'no-store' })
+    .then((response) => response.ok ? response.json() : Promise.reject(new Error('HTTP ' + response.status)))
+    .then((release) => {
+      const asset = release.macos;
+      const version = document.getElementById('version');
+      const button = document.getElementById('download');
+      if (!asset || !asset.url) throw new Error('Aucun paquet macOS publié');
+      version.textContent = 'Version ' + release.version + (asset.size ? ' · ' + Math.round(asset.size / 1048576) + ' Mo' : '');
+      button.textContent = 'Télécharger ' + release.version;
+      button.href = asset.url;
+      button.setAttribute('aria-disabled', 'false');
+      if (release.notes) version.textContent += ' — ' + release.notes.split('\n')[0];
+    })
+    .catch((error) => {
+      document.getElementById('version').textContent = 'Aucune version publiée pour le moment (' + error.message + ').';
+    });
+</script>
+</body>
+</html>

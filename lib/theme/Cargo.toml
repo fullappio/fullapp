@@ -1,6 +1,6 @@
 [package]
 name = "fullapp-theme"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 description = "FullApp's colour themes: colours named by their role, the dark and light presets, the Dark / Light / System choice"
 
