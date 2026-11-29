@@ -1,6 +1,6 @@
 use super::*;
 
-pub const APPWRITE_EMAIL_ONLY: &str = "Appwrite Auth signs in with email and password only: choose the Email provider.";
+pub const APPWRITE_UNSUPPORTED: &str = "Appwrite Auth signs in with email and password, Google, Apple or anonymously: GitHub, JWT and phone sign in are not supported.";
 
 pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
     let mut v: Vec<String> = vec![];
@@ -114,8 +114,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 let supa = auth_type(p) == Some("Supabase");
                 let appwrite = auth_type(p) == Some("Appwrite");
                 match kind {
-                    "login" if appwrite && !matches!(c.get("provider"), "" | "Email") => v.push(APPWRITE_EMAIL_ONLY.into()),
-                    "phone_sign_in" | "verify_sms_code" if appwrite => v.push(APPWRITE_EMAIL_ONLY.into()),
+                    _ if appwrite && !crate::setting::integration::appwrite::supports(kind, c.get("provider")) => v.push(APPWRITE_UNSUPPORTED.into()),
                     "login" if c.get("provider") == "JWT Token" && supa => v.push("Login with a JWT Token needs Firebase Auth (Supabase signs in with its own providers).".into()),
                     "login" if matches!(c.get("provider"), "" | "Email") && (empty("email") || empty("password")) => v.push("'Email required!'".trim_matches('\'').into()),
                     "create_account" if empty("email") => v.push("'Email required!'".trim_matches('\'').into()),
@@ -349,7 +348,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let supa = auth_type(p) == Some("Supabase");
-            if auth_type(p) == Some("Appwrite") && (matches!(kind, "phone_sign_in" | "verify_sms_code") || (kind == "login" && !matches!(c.get("provider"), "" | "Email"))) {
+            if auth_type(p) == Some("Appwrite") && !crate::setting::integration::appwrite::supports(kind, c.get("provider")) {
                 return Some(vec![]);
             }
             let go = |k: &str| page_route(k).map(|r| format!("context.goNamed({r});"));

@@ -189,6 +189,7 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, kind: &str) {
             }
         }
     }
+    if kind == "Appwrite" { appwrite_console(p, ui, x); return; }
     if !firebase { return; }
     space(ui, 25.5);
     let r = row(ui, 15.0);
@@ -203,6 +204,41 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, kind: &str) {
     for (i, key) in [setting::auth::FACEBOOK_APP_NAME, setting::auth::FACEBOOK_APP_ID, setting::auth::FACEBOOK_CLIENT_TOKEN].iter().enumerate() {
         text_setting(ui, p, Rect::from_min_size(pos2(x + i as f32 * (CARD_COLUMN + CARD_GAP), r.top()), vec2(CARD_COLUMN, FIELD)), key, "");
     }
+}
+
+fn appwrite_console(p: &Project, ui: &mut Ui, x: f32) {
+    use crate::setting::integration::appwrite as aw;
+    let width = 3.0 * CARD_COLUMN + 2.0 * CARD_GAP;
+    space(ui, 25.5);
+    let r = row(ui, 15.0);
+    caps(ui, x, r.center().y, &t!("build-setting-auth-appwrite-console"), CapsStyle::AUTHENTICATION);
+    space(ui, 10.0);
+    let note = paragraph(ui, pos2(x, ui.cursor().top()), &t!("build-setting-auth-appwrite-console-help"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+    goto(ui, note.bottom());
+    for (name, slug) in aw::OAUTH_PROVIDERS {
+        space(ui, 14.5);
+        let r = row(ui, LABEL_ROW);
+        label(ui, x, r.center().y, &t!("build-setting-auth-appwrite-redirect-uri", provider = name), false);
+        space(ui, LABEL_GAP);
+        let r = row(ui, FIELD);
+        let field = Rect::from_min_size(pos2(x, r.top()), vec2(width, FIELD));
+        let Some(url) = aw::oauth_redirect(p, slug) else {
+            text(ui, pos2(x, field.center().y), Align2::LEFT_CENTER, &t!("build-setting-auth-appwrite-redirect-unset"), regular(BODY), color(ui, Role::FormTextMuted));
+            continue;
+        };
+        outlined(ui, field, false, color(ui, Role::FormFieldEdge));
+        ui.painter().with_clip_rect(Rect::from_min_max(field.min, pos2(field.right() - 40.0, field.bottom()))).text(pos2(field.left() + 11.0, field.center().y), Align2::LEFT_CENTER, &url, regular(BODY), color(ui, Role::FormText));
+        let copy = Rect::from_center_size(pos2(field.right() - 18.0, field.center().y), vec2(24.0, 24.0));
+        let response = ui.interact(copy, Id::new(("auth-appwrite-copy", slug)), egui::Sense::click());
+        if response.hovered() { ui.painter().rect_filled(copy, 4, color(ui, Role::FormHover)); }
+        glyph(ui, copy.center(), icon::COPY, 13.0, color(ui, Role::FormText));
+        hover_tip(ui, &response, &t!("copy"));
+        if response.clicked() {
+            ui.ctx().copy_text(url);
+            show_toast(ui.ctx(), &t!("build-setting-auth-appwrite-redirect-copied"));
+        }
+    }
+    space(ui, 4.0);
 }
 
 fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
@@ -491,9 +527,13 @@ mod ui_tests {
         let t = texts("auth", serde_json::json!({"capture": "auth-supabase", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Supabase"}}));
         assert!(has(&t, "Supabase has not been set up yet.") && has(&t, "Email") && !has(&t, "Phone") && !has(&t, "FACEBOOK"), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-appwrite", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite"}}));
-        assert!(has(&t, "Appwrite has not been set up yet.") && has(&t, "Set up") && has(&t, "Email") && !has(&t, "Google") && !has(&t, "FACEBOOK"), "{t}");
-        let t = texts("auth", serde_json::json!({"capture": "auth-appwrite-on", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite", "appwrite.enabled": "true"}}));
+        for s in ["Appwrite has not been set up yet.", "Set up", "Google", "Apple", "Email", "Anonymous", "APPWRITE CONSOLE", "Google redirect URI", "Apple redirect URI"] { assert!(has(&t, s), "{s}: {t}"); }
+        assert!(!has(&t, "Phone") && !has(&t, "FACEBOOK") && has(&t, "Set the API endpoint and project ID in Settings › Appwrite to see this redirect URI."), "{t}");
+        let t = texts("auth", serde_json::json!({"capture": "auth-appwrite-on", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite", "appwrite.enabled": "true",
+            "appwrite.endpoint": "https://appwrite.example.com/v1", "appwrite.project_id": "demo"}}));
         assert!(!has(&t, "Appwrite has not been set up yet.") && has(&t, "Sign In Providers"), "{t}");
+        for s in ["https://appwrite.example.com/v1/account/sessions/oauth2/callback/google/demo", "https://appwrite.example.com/v1/account/sessions/oauth2/callback/apple/demo"] { assert!(has(&t, s), "{s}: {t}"); }
+        assert!(!t.contains("Secret") && !t.contains("Client ID\t"), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-custom", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Custom", "auth.associate_data": "true"}}));
         assert!(has(&t, "Custom Authentication Settings") && has(&t, "User Data Type") && !has(&t, "Sign In Providers") && !has(&t, "Set up"), "{t}");
     }

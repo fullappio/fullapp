@@ -58,3 +58,11 @@ Fait par `setting::integration::appwrite::test_project()` (cœur de Build) et é
 d'entrée) et d'inscription (`SignUpPage`), page connectée (`HomePage`, l'email et l'ID de l'utilisateur, Log Out). Ses
 valeurs Appwrite sont factices (`https://appwrite.example.com/v1`, `fullapp-test-project`) ; le test de bout en bout
 (voir `AGENTS.md`) les remplace par celles de `~/.config/fullapp/appwrite-test.env`, hors du dépôt.
+
+## appwrite_oauth.json : Google, Apple et invité avec Appwrite
+
+Fait par `setting::integration::appwrite::test_oauth_project()` et écrit par le même test ignoré : la page de
+connexion d'`appwrite_auth` avec en plus « Continue with Google », « Continue with Apple » et « Continue as a guest »
+(Log In, fournisseurs Google, Apple et Anonymous), et sur la page connectée « Save my account » (vers l'inscription,
+qui change l'invité en compte email). Même identifiant d'app que `appwrite_auth` (`com.mycompany.appwriteauth`) : une
+seule plateforme à déclarer dans la console Appwrite. C'est ce projet que le test de bout en bout exporte.

@@ -1,0 +1,21 @@
+{
+  "@@locale": "en",
+  "backToSignIn": "Back to sign in",
+  "confirmPassword": "Confirm password",
+  "continueAsAGuest": "Continue as a guest",
+  "continueWithApple": "Continue with Apple",
+  "continueWithGoogle": "Continue with Google",
+  "createAccount": "Create Account",
+  "createAnAccount": "Create an account",
+  "createYourAccount": "Create your account",
+  "email": "Email",
+  "forgotPassword": "Forgot password?",
+  "helloWorld": "Hello World",
+  "logIn": "Log In",
+  "logOut": "Log Out",
+  "pageTitle": "Page Title",
+  "password": "Password",
+  "saveMyAccount": "Save my account",
+  "signIn": "Sign in",
+  "signedIn": "Signed in"
+}

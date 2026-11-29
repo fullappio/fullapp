@@ -61,7 +61,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         let users = dart_str(setting::auth::USERS_COLLECTION.str(p).trim());
         let util = match auth_type(p) {
             Some("Supabase") => SUPABASE_AUTH.into(),
-            Some("Appwrite") => crate::setting::integration::appwrite::AUTH_UTIL.into(),
+            Some("Appwrite") => crate::setting::integration::appwrite::auth_util(p),
             _ => FIREBASE_AUTH.replace("USERS_COLLECTION", &users),
         };
         add(true, "lib/auth/auth_util.dart", util);
