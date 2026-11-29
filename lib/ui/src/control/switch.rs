@@ -84,15 +84,6 @@ pub fn switch_label(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, valu
     switch_label_with(ui, x, cy, id, label_text, value, gap, SwitchState::Enabled)
 }
 
-pub fn switch_label_right(ui: &mut Ui, x: f32, right: f32, cy: f32, id: Id, label_text: &str, value: bool) -> (Rect, Option<bool>) {
-    let track = Rect::from_min_size(pos2(right - 30.0, cy - 8.5), vec2(30.0, 17.0));
-    switch(ui, track, value);
-    let l = text(ui, pos2(x, cy), Align2::LEFT_CENTER, label_text, regular(BODY), color(ui, Role::FormTextMuted));
-    let resp = ui.interact(track.union(l).expand2(vec2(2.0, 4.0)), id, Sense::click());
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (l, resp.clicked().then_some(!value))
-}
-
 pub fn switch_row(ui: &mut Ui, x: f32, id: Id, label_text: &str, value: bool, tooltip: Option<&str>) -> Option<bool> {
     switch_row_at(ui, x, id, label_text, value, tooltip, 38.0)
 }

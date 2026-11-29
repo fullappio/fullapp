@@ -39,21 +39,22 @@ fn logo(ui: &Ui, name: &str, rect: Rect) {
     ui.painter().image(texture.id(), rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
 }
 
-fn texts(name: &str) -> (String, String) {
+fn subtitle(name: &str) -> String {
     match name {
-        "Firebase" => (t!("build-setting-backend-firebase"), t!("build-setting-firebase-enable")),
-        "Supabase" => (t!("build-setting-backend-supabase"), t!("build-setting-supabase-enable")),
-        "Appwrite" => (t!("build-setting-backend-appwrite"), t!("build-setting-appwrite-enable")),
-        _ => (t!("build-setting-backend-sqlite"), t!("build-setting-sqlite-enable-sqlite")),
+        "Firebase" => t!("build-setting-backend-firebase"),
+        "Supabase" => t!("build-setting-backend-supabase"),
+        "Appwrite" => t!("build-setting-backend-appwrite"),
+        _ => t!("build-setting-backend-sqlite"),
     }
 }
 
-fn header(ui: &mut Ui, x: f32, name: &str, subtitle: &str) {
+fn header(ui: &mut Ui, x: f32, right: f32, name: &str, on: bool) -> Option<bool> {
     let r = kit::row(ui, LOGO);
     logo(ui, name, Rect::from_min_size(pos2(x, r.top()), vec2(LOGO, LOGO)));
     let tx = x + LOGO + 14.0;
     kit::text(ui, pos2(tx, r.top() + 9.0), Align2::LEFT_CENTER, name, kit::semibold(17.0), color(ui, Role::FormText));
-    kit::text(ui, pos2(tx, r.top() + 28.5), Align2::LEFT_CENTER, subtitle, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
+    kit::text(ui, pos2(tx, r.top() + 28.5), Align2::LEFT_CENTER, &subtitle(name), kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
+    kit::switch_at(ui, right - 30.0, r.center().y, Id::new(("backend-enable", name)), on)
 }
 
 fn enabled(app: &FlowApp, name: &str) -> bool {
@@ -88,16 +89,10 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             let top = ui.cursor().top();
             kit::rule_at(ui, card, top);
             kit::space(ui, 24.0);
-            let (subtitle, label) = texts(name);
-            header(ui, x, name, &subtitle);
-            kit::space(ui, 14.0);
             let on = enabled(app, name);
-            let r = kit::row(ui, 30.0);
-            if let Some(nv) = kit::switch_label_right(ui, x, right, r.center().y, Id::new(("backend-enable", name)), &label, on).1 {
-                turn(app, &ctx, name, nv);
-            }
+            if let Some(nv) = header(ui, x, right, name, on) { turn(app, &ctx, name, nv); }
             if on {
-                kit::space(ui, 8.0);
+                kit::space(ui, 20.0);
                 match name {
                     "Firebase" => firebase::page::body(app, ui, card, x),
                     "Supabase" => supabase::page::section_body(app, ui, card, x),
@@ -121,14 +116,38 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gate::audit::ui_test::click;
+    use crate::gate::audit::ui_test::{click, click_at, frame};
     use crate::studio::*;
+
+    const SIZE: [f32; 2] = [1600.0, 2400.0];
 
     fn backend_app(ctx: &egui::Context) -> FlowApp {
         let mut app = FlowApp::for_test_sample(ctx);
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::setting::index_of(NAME).unwrap();
         app
+    }
+
+    fn shown(ctx: &egui::Context, app: &mut FlowApp) -> (Vec<(Rect, String)>, Vec<Rect>) {
+        for _ in 0..3 { frame(ctx, app, SIZE, vec![]); }
+        let output = frame(ctx, app, SIZE, vec![]);
+        fn tracks(shape: &egui::Shape, out: &mut Vec<Rect>) {
+            match shape {
+                egui::Shape::Rect(r) if (r.rect.width() - 30.0).abs() < 0.5 && (r.rect.height() - 17.0).abs() < 0.5 => out.push(r.rect),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| tracks(s, out)),
+                _ => {}
+            }
+        }
+        let mut found = vec![];
+        output.shapes.iter().for_each(|s| tracks(&s.shape, &mut found));
+        (crate::gate::settings_parity::texts(&output.shapes), found)
+    }
+
+    fn switch(ctx: &egui::Context, app: &mut FlowApp, name: &str) {
+        let (texts, tracks) = shown(ctx, app);
+        let title = texts.iter().find(|(_, t)| t == name).unwrap_or_else(|| panic!("{name}")).0;
+        let track = tracks.into_iter().find(|r| r.center().y > title.top() && r.center().y < title.bottom() + 24.0).unwrap_or_else(|| panic!("the switch of {name}"));
+        click_at(ctx, app, SIZE, track.center());
     }
 
     #[test]
@@ -159,63 +178,49 @@ mod tests {
     }
 
     #[test]
-    fn the_switches_turn_each_backend_on_and_off() {
+    fn each_section_has_two_lines_and_its_switch_at_the_right() {
         let ctx = egui::Context::default();
         let mut app = backend_app(&ctx);
-        for label in ["Enable Supabase", "Enable Appwrite", "Enable SQLite"] {
-            click(&ctx, &mut app, [1600.0, 2400.0], label);
+        let (texts, tracks) = shown(&ctx, &mut app);
+        assert!(!texts.iter().any(|(_, t)| t.starts_with("Enable ") || t == "Docs" || t == "Tutorial"), "{texts:?}");
+        let page = texts.iter().filter(|(_, t)| t == NAME).map(|(r, _)| r.left()).fold(f32::MIN, f32::max);
+        for name in BACKENDS {
+            let title = texts.iter().find(|(_, t)| t == name).unwrap().0;
+            assert!(title.left() > page + LOGO, "{name} sits beside its logo");
+            let below = texts.iter().find(|(r, t)| t != name && (r.left() - title.left()).abs() < 1.0 && r.top() > title.top() && r.top() < title.bottom() + 12.0);
+            assert!(below.is_some(), "{name} has its subtitle under it");
+            let track = tracks.iter().find(|r| r.center().y > title.top() && r.center().y < title.bottom() + 24.0).unwrap_or_else(|| panic!("{name}"));
+            assert!(track.right() > SIZE[0] - 60.0, "{name}: the switch is at the right edge {track:?}");
         }
-        assert!(setting::supabase::ENABLED.on(&app.project) && setting::appwrite::ENABLED.on(&app.project) && setting::sqlite::ENABLED.on(&app.project));
-        click(&ctx, &mut app, [1600.0, 2400.0], "Enable Appwrite");
-        assert!(!setting::appwrite::ENABLED.on(&app.project) && setting::supabase::ENABLED.on(&app.project));
-        click(&ctx, &mut app, [1600.0, 2400.0], "Enable Supabase");
-        assert!(!setting::supabase::ENABLED.on(&app.project));
     }
 
     #[test]
-    fn the_labels_are_at_the_left_and_the_switches_at_the_right() {
+    fn the_switches_turn_each_backend_on_and_off() {
         let ctx = egui::Context::default();
         let mut app = backend_app(&ctx);
-        let size = [1600.0, 1000.0];
-        for _ in 0..3 { crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]); }
-        let output = crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
-        let texts = crate::gate::settings_parity::texts(&output.shapes);
-        let title = texts.iter().filter(|(_, t)| t == "Backend").map(|(r, _)| r.left()).fold(f32::MIN, f32::max);
-        for label in ["Enable Firebase", "Enable Supabase", "Enable Appwrite", "Enable SQLite"] {
-            let (rect, _) = texts.iter().find(|(_, t)| t == label).unwrap_or_else(|| panic!("{label}"));
-            assert!((rect.left() - title).abs() < 1.5, "{label} starts at the left of the content: {} vs {title}", rect.left());
-        }
-        let sqlite = texts.iter().find(|(_, t)| t == "Enable SQLite").unwrap().0;
-        fn tracks(shape: &egui::Shape, out: &mut Vec<egui::Rect>) {
-            match shape {
-                egui::Shape::Rect(r) if (r.rect.width() - 30.0).abs() < 0.5 && (r.rect.height() - 17.0).abs() < 0.5 => out.push(r.rect),
-                egui::Shape::Vec(v) => v.iter().for_each(|s| tracks(s, out)),
-                _ => {}
-            }
-        }
-        let mut found = vec![];
-        output.shapes.iter().for_each(|s| tracks(&s.shape, &mut found));
-        let track = found.into_iter().find(|r| (r.center().y - sqlite.center().y).abs() < 1.0).expect("the SQLite switch");
-        assert!(track.right() > size[0] - 60.0, "the switch is at the right edge: {track:?}");
-        crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, track.center());
-        assert!(setting::sqlite::ENABLED.on(&app.project), "the switch at the right edge turns SQLite on");
+        for name in ["Supabase", "Appwrite", "SQLite"] { switch(&ctx, &mut app, name); }
+        assert!(setting::supabase::ENABLED.on(&app.project) && setting::appwrite::ENABLED.on(&app.project) && setting::sqlite::ENABLED.on(&app.project));
+        switch(&ctx, &mut app, "Appwrite");
+        assert!(!setting::appwrite::ENABLED.on(&app.project) && setting::supabase::ENABLED.on(&app.project));
+        switch(&ctx, &mut app, "Supabase");
+        assert!(!setting::supabase::ENABLED.on(&app.project));
     }
 
     #[test]
     fn the_firebase_switch_follows_the_connection() {
         let ctx = egui::Context::default();
         let mut app = backend_app(&ctx);
-        click(&ctx, &mut app, [1600.0, 2400.0], "Enable Firebase");
+        switch(&ctx, &mut app, "Firebase");
         assert_eq!(firebase::page::wizard_step(&ctx), Some(1), "switching Firebase on opens the connection");
-        click(&ctx, &mut app, [1600.0, 2400.0], "Skip");
+        click(&ctx, &mut app, SIZE, "Skip");
         crate::run::local_backend::enable_firebase(app.project.setup(), "demo-mytesta");
         assert!(firebase::export::connected(&app.project));
-        click(&ctx, &mut app, [1600.0, 2400.0], "Enable Firebase");
+        switch(&ctx, &mut app, "Firebase");
         assert!(firebase::export::connected(&app.project), "switching off asks first");
-        click(&ctx, &mut app, [1600.0, 2400.0], "Cancel");
+        click(&ctx, &mut app, SIZE, "Cancel");
         assert!(firebase::export::connected(&app.project));
-        click(&ctx, &mut app, [1600.0, 2400.0], "Enable Firebase");
-        click(&ctx, &mut app, [1600.0, 2400.0], "Disconnect");
+        switch(&ctx, &mut app, "Firebase");
+        click(&ctx, &mut app, SIZE, "Disconnect");
         assert!(!firebase::export::connected(&app.project));
     }
 }

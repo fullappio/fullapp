@@ -1841,11 +1841,9 @@ build-marketplace-web = Web
 
 build-setting-backend-title = Backend
 build-setting-backend-subtitle = Turn on the backends your app uses.
-build-setting-firebase-enable = Enable Firebase
 build-setting-firebase-disconnect = Disconnect
 build-setting-firebase-disconnect-question = Disconnect Firebase from this project?
 build-setting-firebase-disconnect-detail = The Firebase project, its configuration files and the local emulators are removed from the settings. Firestore collections and Firebase features stay.
-build-setting-supabase-enable = Enable Supabase
 build-setting-backend-firebase = Authentication, Firestore and storage by Google.
 build-setting-backend-supabase = Postgres database, authentication and storage.
 build-setting-backend-appwrite = Self-hosted authentication and backend.

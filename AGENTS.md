@@ -258,8 +258,8 @@ et donne l'identifiant à déclarer (plateforme Flutter Linux, identifiant = paq
 
 Une seule page « Backend » (groupe APP SETTINGS, en tête) remplace dans la colonne les pages Firebase, Supabase,
 Appwrite et SQLite (`module/build/src/setting/app_setting/backend.rs`). Elle empile les quatre sections : logo
-(`asset/backend/*.svg`), titre et sous-titre court, puis « Enable … » à gauche et l'interrupteur au bord droit (pas de
-liens Docs ni Tutorial) ; les réglages d'un backend (`body` de chaque module) ne s'affichent que s'il est activé. Firebase n'a pas de réglage `enabled` : son
+(`asset/backend/*.svg`), titre et sous-titre court sur deux lignes, l'interrupteur au bord droit sur la même hauteur
+(ni ligne « Enable … » ni liens Docs ou Tutorial) ; les réglages d'un backend (`body` de chaque module) ne s'affichent que s'il est activé. Firebase n'a pas de réglage `enabled` : son
 interrupteur reflète la connexion (`firebase::export::connected`), l'allumer ouvre l'assistant de connexion, l'éteindre
 demande confirmation puis retire le projet, ses fichiers de configuration et les émulateurs locaux
 (`firebase::export::disconnect`). Les backends restent indépendants. Les quatre pages gardent leur entrée dans
