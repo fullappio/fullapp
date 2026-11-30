@@ -2129,9 +2129,13 @@ pub(crate) fn action_blocks_view(editor: &mut Editor, ui: &mut Ui) {
         });
     } else {
         for b in blocks {
-            let r = ui.add(egui::Button::new(RichText::new(&b.name).color(fullapp_theme::color(ui, Role::Text))).min_size(vec2(ui.available_width(), 30.0)));
-            let r = if b.description.is_empty() { r } else { r.on_hover_text(&b.description) };
-            if r.clicked() { open = Some(b.id); }
+            let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+            if response.hovered() { ui.painter().rect_filled(rect, 8, fullapp_theme::color(ui, Role::SurfaceRaised)); }
+            ui.painter().text(rect.left_center() + vec2(10.0, 0.0), Align2::CENTER_CENTER, '\u{e906}', FontId::new(14.0, egui::FontFamily::Name("flutterflow-icons".into())), fullapp_theme::color(ui, Role::TextMuted));
+            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), Align2::LEFT_CENTER, &b.name, FontId::proportional(13.0), fullapp_theme::color(ui, Role::Text));
+            ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::CENTER_CENTER, '\u{e06f}', FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
+            let response = if b.description.is_empty() { response } else { response.on_hover_text(&b.description) };
+            if response.clicked() { open = Some(b.id); }
         }
     }
     ui.add_space(24.0);

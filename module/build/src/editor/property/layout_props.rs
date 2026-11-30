@@ -83,16 +83,27 @@ pub fn optional(ui: &mut Ui, r: Rect, id: Id, value: &mut f32) {
 
 pub fn infinite_number(ui: &mut Ui, r: Rect, id: Id, value: Option<f32>, infinity_tip: &str) -> Option<Option<f32>> {
     let infinite = value.is_some_and(|v| v.is_infinite());
-    let shown = if infinite { None } else { value };
-    let field = Rect::from_min_max(r.min, pos2(r.right(), r.bottom()));
-    let mut out = None;
-    if infinite {
-        crate::editor::property::text_panel::frame(ui, field, Color32::TRANSPARENT, false);
-        let inf = "inf";
-        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, inf, regular(13.0), fullapp_theme::color(ui, Role::FormText));
-    } else if let Some(v) = number_inset(ui, field, 28.0, id, shown) {
-        out = Some(v);
+    let key = id.with("draft");
+    let shown = if infinite { "inf".to_string() } else { value.map(crate::export::codegen::dart_f32).unwrap_or_default() };
+    let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| shown.clone());
+    let focused = ui.memory(|m| m.has_focus(id));
+    crate::editor::property::text_panel::frame(ui, r, Color32::TRANSPARENT, focused);
+    let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 1.0), pos2(r.right() - 28.0, r.bottom() - 1.0));
+    let resp = ui.put(inner, egui::TextEdit::singleline(&mut text).id(id).frame(false).font(regular(13.0)).text_color(fullapp_theme::color(ui, Role::FormText)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+    if infinite && resp.gained_focus() {
+        if let Some(mut state) = egui::text_edit::TextEditState::load(ui.ctx(), id) {
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(text.chars().count()))));
+            state.store(ui.ctx(), id);
+        }
     }
+    let mut out = None;
+    if resp.changed() {
+        let t = text.trim();
+        if t.is_empty() { out = Some(None); }
+        else if t.eq_ignore_ascii_case("inf") { out = Some(Some(f32::INFINITY)); }
+        else if let Ok(v) = t.parse::<f32>() { if v.is_finite() { out = Some(Some(v)); } }
+    }
+    if resp.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
     let glyph = Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), vec2(20.0, 20.0));
     let resp = ui.interact(glyph, id.with("infinity"), Sense::click());
     ui.painter().text(glyph.center(), Align2::CENTER_CENTER, INFINITY.to_string(), lucide(13.0), if infinite || resp.hovered() { fullapp_theme::color(ui, Role::FormText) } else { fullapp_theme::color(ui, Role::FormTextMuted) });

@@ -64,6 +64,12 @@ pub fn number_in(ui: &mut Ui, r: Rect, frame: Rect, id: Id, value: Option<f32>, 
     let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 1.0), pos2(r.right() - 8.0, r.bottom() - 1.0));
     let font = FontId::proportional(13.0);
     let resp = ui.put(inner, egui::TextEdit::singleline(&mut text).id(id).frame(false).font(font).text_color(paint(ui, Role::FormText)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
+    if text == "inf" && resp.gained_focus() {
+        if let Some(mut state) = egui::text_edit::TextEditState::load(ui.ctx(), id) {
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(text.chars().count()))));
+            state.store(ui.ctx(), id);
+        }
+    }
     let mut out = None;
     if resp.changed() {
         let t = text.trim();
@@ -170,10 +176,7 @@ pub fn size(ui: &mut Ui, x: f32, ink: f32, id: u64, name: &str, key: &'static st
     let infinite = value.is_some_and(|v| v.is_infinite());
     let inner = Rect::from_min_max(r.min, pos2(r.right() - 24.0, r.bottom()));
     let fid = Id::new(("form-size", id, key));
-    if infinite {
-        tp::frame(ui, r, Color32::TRANSPARENT, false);
-        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, t!("build-props-inf"), FontId::proportional(13.0), paint(ui, Role::FormText));
-    } else if let Some(v) = number_in(ui, inner, r, fid, *value, false) { *value = v; changed = true; }
+    if let Some(v) = number_in(ui, inner, r, fid, *value, false) { *value = v; changed = true; }
     let inf = Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), vec2(22.0, 22.0));
     let resp = ui.interact(inf, Id::new(("form-size-inf", id, key)), Sense::click());
     ui.painter().text(inf.center(), Align2::CENTER_CENTER, "∞", FontId::proportional(15.0), if infinite || resp.hovered() { paint(ui, Role::FormText) } else { paint(ui, Role::FormTextMuted) });

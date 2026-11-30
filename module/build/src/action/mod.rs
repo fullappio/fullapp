@@ -650,8 +650,8 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
     let graph_w = graph.x + 2.0 * LOOP_SIDE + 40.0;
     let graph_h = NODE_H + graph.y + 40.0;
     if ed.fit {
-        ed.zoom = 1.0;
-        ed.pan = vec2(rect.width() / 2.0, 24.0 - NODE_H);
+        ed.zoom = ((rect.width() - 32.0) / graph_w).min((rect.height() - 32.0) / graph_h).min(1.0).clamp(ZOOM_MIN, 1.0);
+        ed.pan = vec2(rect.width() / 2.0, 24.0 - NODE_H * ed.zoom);
         ed.fit = false;
     }
     if bg.dragged() {

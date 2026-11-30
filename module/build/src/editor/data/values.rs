@@ -235,17 +235,25 @@ pub(crate) fn field_table(
                             continue;
                         }
                         ui.push_id(i, |ui| {
-                            let (rect, _) = ui.allocate_exact_size(vec2(name_width, 32.0), egui::Sense::hover());
+                            let (rect, response) = ui.allocate_exact_size(vec2(name_width, 32.0), egui::Sense::click());
                             ui.painter().text(rect.left_center() + vec2(6.0, 0.0), egui::Align2::CENTER_CENTER,
                                 '\u{eff6}', egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), color(ui, Role::TextMuted));
                             ui.painter().text(rect.left_center() + vec2(21.0, 0.0), egui::Align2::LEFT_CENTER,
                                 &value.name, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), color(ui, Role::Text));
+                            if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                editing = Some(i);
+                                ui.ctx().data_mut(|d| d.insert_temp(editor_id.with("anchor"), rect.center_bottom() + vec2(0.0, 4.0)));
+                            }
                         });
-                        table_label(
+                        let type_response = table_label(
                             ui,
                             type_width,
                             RichText::new(type_label(value)).color(muted),
                         );
+                        if ui.interact(type_response.rect, type_response.id.with("edit"), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            editing = Some(i);
+                            ui.ctx().data_mut(|d| d.insert_temp(editor_id.with("anchor"), type_response.rect.center_bottom() + vec2(0.0, 4.0)));
+                        }
                         if persisted {
                             table_label(
                                 ui,
@@ -300,6 +308,7 @@ pub(crate) fn field_table(
                                     .on_hover_text(if duplicate { t!("build-data-edit-field-properties") } else { t!("build-data-edit-variable-properties") });
                                 if edit.clicked() {
                                     editing = Some(i);
+                                    ui.ctx().data_mut(|d| d.insert_temp(editor_id.with("anchor"), edit.rect.center_bottom() + vec2(0.0, 4.0)));
                                 }
                                 if ui
                                     .add(
@@ -333,15 +342,20 @@ pub(crate) fn field_table(
         let mut open = true;
         let mut done = false;
         let mut error: Option<String> = None;
-        egui::Window::new(t!("build-data-edit-field"))
+        let anchor = ui.ctx().data_mut(|d| d.remove_temp::<egui::Pos2>(editor_id.with("anchor")));
+        let mut window = egui::Window::new(t!("build-data-edit-field"))
             .id(editor_id.with("window"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .default_width(320.0)
-            .show(ui.ctx(), |ui| {
+            .pivot(egui::Align2::CENTER_TOP)
+            .constrain(true);
+        if let Some(anchor) = anchor { window = window.current_pos(anchor); }
+        window.show(ui.ctx(), |ui| {
                 crate::editor::canvas::workspace::resource_style(ui);
                 ui.set_width(300.0);
+                ui.label(RichText::new(t!("build-data-field-name")).size(12.0).color(color(ui, Role::TextMuted)));
                 if ui.add(
                     egui::TextEdit::singleline(&mut value.name)
                         .hint_text(t!("build-data-field-name"))
@@ -349,6 +363,8 @@ pub(crate) fn field_table(
                 ).changed() {
                     value.name = crate::editor::property::inspector::variable_name_text(&value.name);
                 }
+                ui.add_space(2.0);
+                ui.label(RichText::new(t!("build-data-data-type")).size(12.0).color(color(ui, Role::TextMuted)));
                 crate::editor::data::schema::type_combo(ui, ("field_type", i), &mut value.ty);
                 if matches!(value.ty, VarType::DataType | VarType::Enum) {
                     egui::ComboBox::from_id_salt(("field_data_type", i))
@@ -366,6 +382,9 @@ pub(crate) fn field_table(
                 if persisted {
                     ui.checkbox(&mut value.persisted, t!("build-data-persisted"));
                 }
+                ui.add_space(2.0);
+                ui.label(RichText::new(t!("build-data-default-value")).size(12.0).color(color(ui, Role::TextMuted)));
+                ui.push_id(("edit-default", i), |ui| default_cell(ui, value, 300.0));
                 let others: Vec<&str> = other_names.iter().map(String::as_str)
                     .chain(names.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n.as_str())).collect();
                 error = crate::editor::property::inspector::variable_name_error(&value.name, &others);
