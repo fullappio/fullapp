@@ -65,8 +65,10 @@ jobs:
           </dict>
           </plist>
           PLIST
-          codesign --force --deep --sign - "$APP"
+          # alléger AVANT la signature : modifier le binaire après invalide la signature
           strip -x "$APP/Contents/MacOS/fullapp" || true
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
           du -sh "$APP"
 
       - name: DMG et ZIP
