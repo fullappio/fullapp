@@ -71,7 +71,7 @@ fn act(app: &FlowApp, ctx: &egui::Context, kind: Kind, done: String, work: impl 
 }
 
 pub fn enabled(app: &FlowApp) -> Vec<Kind> {
-    Kind::ALL.into_iter().filter(|k| admin::enabled(&app.project, *k)).collect()
+    crate::setting::app_setting::backend_order::enabled_ordered(&app.project, &app.backend_order)
 }
 
 pub fn section_name(kind: Kind, s: Section) -> String {
@@ -125,16 +125,39 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let x = area.left() + 24.0;
     let right = area.right() - 24.0;
     let mut tx = x;
+    let drag_id = Id::new("backend-kind-drag");
+    let mut dragging: Option<Kind> = ui.ctx().data(|d| d.get_temp::<String>(drag_id)).and_then(|name| Kind::of(&name));
+    let mut hovered: Option<Kind> = None;
+    let mut reorder: Option<(Kind, Kind)> = None;
     for k in &kinds {
         let font = kit::regular(14.0);
         let w = ui.painter().layout_no_wrap(k.name().to_string(), font.clone(), Color32::WHITE).size().x;
         let r = Rect::from_min_size(pos2(tx, area.top() + 8.0), vec2(w, 30.0));
-        let hit = ui.interact(r.expand2(vec2(8.0, 0.0)), Id::new(("backend-kind", k.name())), Sense::click());
+        let hit = ui.interact(r.expand2(vec2(8.0, 0.0)), Id::new(("backend-kind", k.name())), Sense::click_and_drag());
         let on = *k == kind;
+        if hit.hovered() { hovered = Some(*k); }
         kit::text(ui, r.left_center(), Align2::LEFT_CENTER, k.name(), font, color(ui, if on || hit.hovered() { Role::FormText } else { Role::FormTextMuted }));
         if on { ui.painter().hline(r.x_range(), r.bottom() + 5.0, Stroke::new(2.0, color(ui, Role::Accent))); }
+        if hit.drag_started() {
+            dragging = Some(*k);
+            ui.ctx().data_mut(|d| d.insert_temp(drag_id, k.name().to_string()));
+        }
+        if dragging.is_some() && dragging != Some(*k) && hit.hovered() {
+            ui.painter().vline(r.left() - 14.0, r.y_range(), Stroke::new(2.0, color(ui, Role::Accent)));
+        }
         if hit.clicked() && !on { v = View { kind: Some(*k), ..View::default() }; }
         tx = r.right() + 28.0;
+    }
+    if let Some(from) = dragging {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        if ui.input(|i| i.pointer.any_released()) {
+            if let Some(to) = hovered.filter(|to| *to != from) { reorder = Some((from, to)); }
+            ui.ctx().data_mut(|d| d.remove::<String>(drag_id));
+        }
+    }
+    if let Some((from, to)) = reorder {
+        let project = app.project.clone();
+        app.backend_order.move_to(&project, from, to);
     }
     ui.painter().hline(area.left()..=area.right(), area.top() + 44.0, Stroke::new(1.0, color(ui, Role::FormRule)));
     let kind = v.kind.unwrap_or(kind);
@@ -716,6 +739,20 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
         panic!("without an endpoint the Database section says what to set");
+    }
+
+    #[test]
+    fn the_authentication_backend_tab_comes_first_until_the_user_reorders_it() {
+        use crate::core::project_setting as setting;
+        let ctx = egui::Context::default();
+        let mut app = backend_tab(&ctx);
+        for flag in [setting::firebase::ENABLED, setting::supabase::ENABLED, setting::appwrite::ENABLED] { flag.set(app.project.scope(), true); }
+        setting::auth::ENABLED.set(app.project.scope(), true);
+        setting::auth::TYPE.set(app.project.scope(), "Appwrite");
+        assert_eq!(enabled(&app), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
+        let project = app.project.clone();
+        app.backend_order.move_to(&project, Kind::Supabase, Kind::Appwrite);
+        assert_eq!(enabled(&app), [Kind::Supabase, Kind::Appwrite, Kind::Firebase]);
     }
 
     #[test]

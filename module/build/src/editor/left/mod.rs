@@ -1,4 +1,5 @@
 pub use fullapp_build_core::editor::left::*;
+pub mod rail_order;
 use crate::editor::property::inspector::Fresh;
 use crate::render::widget_icons::IconPaint;
 use crate::studio::*;
@@ -28,7 +29,7 @@ const RAIL: &[(LeftTab, &str, char, &str)] = &[
     (LeftTab::Search, "flutterflow-icons", '\u{e998}', "Search (Tab+3)"),
     (LeftTab::Storyboard, "flutterflow-icons", '\u{e9b7}', "Storyboard (Tab+4)"),
     (LeftTab::TestMode, "material", '\u{eedd}', "Test Mode (Tab+5)"),
-    (LeftTab::Backend, "material", '\u{e1db}', "Backend (Tab+6)"),
+    (LeftTab::Backend, "flutterflow-icons", '\u{e902}', "Backend (Tab+6)"),
     (LeftTab::DataTypes, "flutterflow-icons", '\u{e9c5}', "Data Types (Tab+7)"),
     (LeftTab::AppState, "flutterflow-icons", '\u{e938}', "App Values (Tab+8)"),
     (LeftTab::ApiCalls, "flutterflow-icons", '\u{e909}', "API Calls (Tab+9)"),
@@ -103,15 +104,43 @@ fn rail_body(app: &mut FlowApp, ui: &mut Ui) {
         egui::ScrollArea::vertical().id_salt("rail_scroll").max_height((ui.available_height() - 112.0).max(100.0)).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let separated = explorer_separated(ui.ctx());
-            for (tab, font, glyph, tip) in RAIL {
+            let canonical: Vec<LeftTab> = RAIL.iter().map(|(tab, _, _, _)| *tab).collect();
+            let order = app.rail_order.ordered(&canonical);
+            let drag_id = egui::Id::new("rail_drag");
+            let mut dragging: Option<usize> = ui.ctx().data(|d| d.get_temp(drag_id));
+            let mut drop: Option<(usize, usize)> = None;
+            for (index, tab) in order.iter().enumerate() {
+                let Some((_, font, glyph, tip)) = RAIL.iter().find(|(candidate, _, _, _)| *candidate == *tab) else { continue };
+                let mut buttons = vec![(*tab, *font, *glyph, *tip)];
                 if *tab == LeftTab::Pages && separated {
-                    rail_button(app, ui, *tab, font, '\u{e914}', "File Explorer (Tab+2)");
-                    rail_button(app, ui, *tab, font, *glyph, "Widget Tree (Tab+3)");
-                    continue;
+                    buttons = vec![(*tab, *font, '\u{e914}', "File Explorer (Tab+2)"), (*tab, *font, *glyph, "Widget Tree (Tab+3)")];
                 }
-                rail_button(app, ui, *tab, font, *glyph, tip);
+                for (button_tab, font, glyph, tip) in buttons {
+                    let response = rail_button(app, ui, button_tab, font, glyph, tip);
+                    if response.drag_started() {
+                        dragging = Some(index);
+                        ui.ctx().data_mut(|d| d.insert_temp(drag_id, index));
+                    }
+                    if dragging.is_some() && dragging != Some(index) && response.hovered() {
+                        ui.painter().hline(response.rect.x_range(), response.rect.top(), Stroke::new(2.0, fullapp_theme::color(ui, Role::Accent)));
+                    }
+                }
                 if *tab == LeftTab::Search { ui.add_space(6.0); ui.separator(); ui.add_space(6.0); }
             }
+            if let Some(from) = dragging {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                if ui.input(|i| i.pointer.any_released()) {
+                    if let Some(position) = ui.input(|i| i.pointer.interact_pos()) {
+                        for (to, tab) in order.iter().enumerate() {
+                            let Some((_, _, _, tip)) = RAIL.iter().find(|(candidate, _, _, _)| *candidate == *tab) else { continue };
+                            let rect = ui.ctx().data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("rail_control", *tip))));
+                            if rect.is_some_and(|rect| rect.contains(position)) { drop = Some((from, to)); break; }
+                        }
+                    }
+                    ui.ctx().data_mut(|d| d.remove::<usize>(drag_id));
+                }
+            }
+            if let Some((from, to)) = drop { app.rail_order.move_to(&canonical, from, to); }
         });
         let rest = ui.available_height() - 116.0;
         ui.add_space(rest.max(0.0));
@@ -129,8 +158,8 @@ fn rail_body(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-fn rail_button(editor: &mut Editor, ui: &mut Ui, tab: LeftTab, font: &str, glyph: char, tip: &str) {
-    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
+fn rail_button(editor: &mut Editor, ui: &mut Ui, tab: LeftTab, font: &str, glyph: char, tip: &str) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click_and_drag());
     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("rail_control",tip)),r));
     let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
     let active = editor.left == tab || (tab == LeftTab::Palette && editor.left == LeftTab::Components);
@@ -153,6 +182,7 @@ fn rail_button(editor: &mut Editor, ui: &mut Ui, tab: LeftTab, font: &str, glyph
         if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), separated && tip.starts_with("Widget Tree"))); }
     }
     ui.add_space(5.0);
+    resp
 }
 
 #[cfg(test)]

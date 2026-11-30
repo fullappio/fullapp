@@ -261,11 +261,26 @@ Le groupe de la colonne des réglages s'appelle « PROJECT SETTINGS » (clé int
 (`module/build/src/setting/app_setting/backend.rs`). Elle empile les quatre sections : logo (`asset/backend/*.svg`),
 titre et sous-titre court, l'interrupteur au bord droit ; les réglages de connexion d'un backend (`body` de chaque module)
 ne s'affichent que s'il est activé. Aucun backend n'est natif : Firebase a son interrupteur `firebase.enabled` (allumé
-aussi si le projet est déjà connecté) et plus d'assistant ; sous l'interrupteur : Project ID, `google-services.json`,
-`GoogleService-Info.plist`, config web, émulateurs locaux. L'éteindre quand le projet est connecté demande confirmation
-puis retire la connexion (`firebase::export::disconnect`). Les backends restent indépendants. Les quatre pages gardent
-leur entrée dans `SECTIONS` (états de parité, audits) ; un lien vers l'une d'elles (`setting::go_to`) ouvre Backend.
-Push Notifications n'a plus de ligne dans la colonne : ses réglages sont dans l'onglet Backend › Firebase.
+aussi si le projet est déjà connecté) et un seul bouton « Se connecter avec Google » ; sous l'interrupteur restent le
+Project ID, `google-services.json`, `GoogleService-Info.plist`, la config web et les émulateurs locaux pour la
+configuration manuelle. L'éteindre quand le projet est connecté demande confirmation puis retire la connexion
+(`firebase::export::disconnect`). Les backends restent indépendants. Les quatre pages gardent leur entrée dans
+`SECTIONS` (états de parité, audits) ; un lien vers l'une d'elles (`setting::go_to`) ouvre Backend. Push Notifications
+n'a plus de ligne dans la colonne : ses réglages sont dans l'onglet Backend › Firebase.
+
+**Connexion Google Firebase** (`module/build/core/src/setting/project_setup/firebase/connect.rs`) : le bouton ouvre un
+client OAuth « application de bureau » (PKCE, retour sur `http://127.0.0.1:<port>`), liste les projets Firebase
+(`firebase.googleapis.com/v1beta1`), puis lit ou crée l'app Android (paquet du projet), l'app iOS (`bundle_id`) et
+l'app Web. `Fetched::apply` écrit l'ID du projet, `google-services.json`, `GoogleService-Info.plist`, la config web et
+les options des trois plateformes, et allume Firebase : aucune étape manuelle. Le client OAuth se règle par
+`FULLAPP_GOOGLE_CLIENT_ID` et `FULLAPP_GOOGLE_CLIENT_SECRET` ; sans client OAuth, le compte de service enregistré dans
+Accès admin est utilisé pour les mêmes appels. `FULLAPP_FIREBASE_API` remplace l'adresse de l'API (tests). Ce qui
+manque si aucun des deux n'est fourni est dit dans le panneau (clés à définir, compte de service à enregistrer).
+
+**Ordre des backends** (`setting/app_setting/backend_order.rs`, `editor/left/rail_order.rs`) : l'onglet Backend et la
+liste des Réglages partagent le même ordre ; tant que l'utilisateur n'a pas glissé un onglet, le backend dont le type
+d'authentification est actif passe en premier. Un glisser-déposer (rail ou onglets Backend) fixe l'ordre et prime
+ensuite sur la règle ; il est gardé dans les préférences (`build_left_rail_order`, `build_backend_order`).
 
 **Accès admin** (`setting/app_setting/admin_access.rs`) : sous chaque backend, la clé qui permet à FullApp de lire et de
 modifier le backend — compte de service Firebase (JSON), clé secrète et jeton d'accès Supabase (`sbp_`, API Management
@@ -289,6 +304,11 @@ l'interface ; « Refresh » relit tout.
 # émulateurs Firebase (8080, 9099) et Supabase (4200) de mabzawork
 cargo test -p fullapp-build-core admin::tests -- --include-ignored
 ```
+
+**Limites connues** : les requêtes du panneau latéral couvrent Firestore (`Query Collection`, `Document from
+Reference`), Supabase (tables importées), SQLite, l'API et Algolia ; Appwrite n'a pas encore de type de requête ni
+d'actions de documents (création, lecture, mise à jour, suppression) ni d'envoi de médias. Les actions Appwrite se
+limitent à l'authentification (`appwrite.rs`), et les problèmes d'action le disent au lieu d'exporter du code vide.
 
 ## Marketplace locale : import des modèles (Rust)
 

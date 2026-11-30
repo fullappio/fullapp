@@ -82,10 +82,11 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let focus = app.schema.settings_focus.take();
     let ctx = ui.ctx().clone();
     let mut open_auth = false;
+    let order = crate::setting::app_setting::backend_order::settings_order(&app.project, &app.backend_order);
     kit::page(ui, "backend-scroll", |ui, card, x| {
         kit::header(ui, x, &t!("build-setting-backend-title"), None, &t!("build-setting-backend-subtitle"));
         let right = card.right() - (x - card.left());
-        for name in BACKENDS {
+        for name in order {
             kit::space(ui, 24.0);
             let top = ui.cursor().top();
             kit::rule_at(ui, card, top);
@@ -223,7 +224,8 @@ mod tests {
         assert!(setting::firebase::ENABLED.on(&app.project));
         let (texts, _) = shown(&ctx, &mut app);
         for s in ["Firebase Project ID", "Android", "iOS", "Admin access"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
-        assert!(!texts.iter().any(|(_, t)| t.contains("Sign in with Google") || t.contains("wizard")), "{texts:?}");
+        assert!(texts.iter().any(|(_, t)| t == "Sign in with Google"), "{texts:?}");
+        assert!(!texts.iter().any(|(_, t)| t.contains("wizard")), "{texts:?}");
         switch(&ctx, &mut app, "Firebase");
         assert!(!setting::firebase::ENABLED.on(&app.project), "nothing to disconnect: off at once");
         crate::run::local_backend::enable_firebase(app.project.setup(), "demo-mytesta");
