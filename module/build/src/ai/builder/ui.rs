@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use crate::ai::builder::AiBuilder;
 use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
+use fullapp_build_core::ai::providers as providers_core;
 
 const SPARKLE: &str = "auto_awesome";
 const ADD_ICON: &str = "add";
@@ -122,6 +123,41 @@ pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor:
     });
     if model.trim() != key.str(&editor.project) {
         key.set(editor.project.scope(), model.trim().to_string());
+    }
+    ui.label(RichText::new(t!("build-ai-providers")).color(hue(ui, Tone::TextMuted)).size(12.0));
+    let current_provider = providers_core::selected(&editor.project, a.key());
+    let mut chosen = current_provider.clone();
+    ui.horizontal(|ui| {
+        egui::ComboBox::from_id_salt(("ai_provider", a.key())).width(170.0)
+            .selected_text(providers_core::find(&chosen).map(|p| p.label.to_string()).unwrap_or_else(|| chosen.clone()))
+            .show_ui(ui, |ui| {
+                for provider in providers_core::PROVIDERS {
+                    ui.selectable_value(&mut chosen, provider.id.to_string(), provider.label);
+                }
+            });
+        let mut typed = chosen.clone();
+        if ui.add(egui::TextEdit::singleline(&mut typed).hint_text(t!("build-ai-provider-id")).desired_width(ui.available_width())).changed() {
+            chosen = typed.trim().to_string();
+        }
+    });
+    if chosen != current_provider && !chosen.is_empty() {
+        if providers_core::find(&chosen).is_some() {
+            providers_core::choose(editor.project.scope(), a.key(), &chosen);
+        } else {
+            crate::core::project_setting::ai::provider(a.key()).set(editor.project.scope(), chosen.clone());
+        }
+    }
+    if let Some(provider) = providers_core::find(&providers_core::selected(&editor.project, a.key())) {
+        ui.label(RichText::new(t!("build-ai-provider-default-model", model = provider.default_model)).color(hue(ui, Tone::TextMuted)).size(11.5));
+        if ui.small_button(t!("build-ai-provider-docs")).clicked() {
+            ui.ctx().open_url(egui::OpenUrl::new_tab(provider.docs));
+        }
+    }
+    ui.label(RichText::new(t!("build-ai-provider-config")).color(hue(ui, Tone::TextMuted)).size(12.0));
+    let config_key = crate::core::project_setting::ai::provider_config(a.key());
+    let mut provider_config = config_key.get(&editor.project);
+    if ui.add(egui::TextEdit::multiline(&mut provider_config).hint_text(t!("build-ai-provider-config-hint")).desired_rows(2).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace)).changed() {
+        config_key.set(editor.project.scope(), provider_config.trim().to_string());
     }
     if a == Agent::Gemini && project_context {
         let dir = project_dir(local, editor);

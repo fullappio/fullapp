@@ -60,10 +60,12 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     text.push_str(&format!("\nfinal Map<String, dynamic> {backend_configurations} = (jsonDecode({}) as Map).cast<String, dynamic>();\n", state_literal(VarType::String,&serde_json::to_string(&config).unwrap()), backend_configurations = names.backend_configurations));
     let firestore = uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document);
     let supabase = uses_query(project, QueryKind::Supabase);
+    let appwrite = uses_query(project, QueryKind::Appwrite) && crate::setting::integration::appwrite::enabled(project) && crate::setting::integration::appwrite::configured(project);
     let algolia = uses_query(project, QueryKind::Algolia);
     let sqlite = uses_sqlite(project);
     if firestore { text.insert_str(0,"import 'dart:collection';\nimport 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(&names.apply(FIRESTORE)); }
     if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(&names.apply(SUPABASE)); }
+    if appwrite { text.insert_str(0,"import '/backend/appwrite/appwrite.dart';\n"); text.push_str(&names.apply(APPWRITE)); }
     if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(&names.apply(ALGOLIA)); }
     if sqlite { text.insert_str(0,"import 'sqlite_stub.dart' if (dart.library.io) 'sqlite_native.dart';\n"); }
     if uses_query(project,QueryKind::Api) && !project.api_calls.is_empty() { text.insert_str(0,"import '/backend/api_requests/api_calls.dart';\n"); }
@@ -72,7 +74,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         text.push_str(&format!("\nconst double {radians_per_degree} = {RADIANS_PER_DEGREE};\n", radians_per_degree = names.radians_per_degree));
         text.push_str(&names.apply(include_str!("inspector_animations.dart")));
     }
-    let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Algolia)));
+    let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Appwrite | QueryKind::Algolia)));
     text.push_str(&format!("\nStream<dynamic> {backend_stream}(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { names.apply("  final q = «backend_configurations»[id] as Map<String, dynamic>;\n") } else { String::new() }, backend_stream = names.backend_stream));
     for node in &queries {
         let query = node.inspector.backend.as_ref().unwrap();
@@ -80,6 +82,8 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         let expression = match query.kind {
             QueryKind::Collection | QueryKind::Document => names.apply("«firestore_query»(q, values, pageLimit)"),
             QueryKind::Supabase => names.apply("«supabase_query»(q, values, pageLimit)"),
+            QueryKind::Appwrite if appwrite => names.apply("«appwrite_query»(q, values, pageLimit)"),
+            QueryKind::Appwrite => "Stream.error(StateError('Enable and connect Appwrite in Settings.'))".into(),
             QueryKind::Algolia => format!("Stream.fromFuture({algolia_query}(q, values, {}, {}))",state_literal(VarType::String,&crate::core::project_setting::algolia::APP_ID.get(project)),state_literal(VarType::String,&crate::core::project_setting::algolia::SEARCH_KEY.get(project)), algolia_query = names.algolia_query),
             QueryKind::Sqlite => {
                 let sql: Vec<crate::setting::integration::sqlite::SqlQuery> = crate::core::project_setting::sqlite::READ_QUERIES.load(project);
@@ -223,6 +227,43 @@ Stream<dynamic> «supabase_query»(Map<String, dynamic> q, Map<String, dynamic> 
   final limit = q['single'] == true ? 1 : «query_limit»(q,pageLimit); if (limit > 0) query = query.limit(limit);
   dynamic result(dynamic rows) => q['single'] == true ? ((rows as List).isEmpty ? null : rows.first) : rows;
   return live ? (query as Stream).map(result) : Stream.fromFuture((query as Future).then(result));
+}
+"#;
+
+const APPWRITE: &str = r#"
+Stream<dynamic> «appwrite_query»(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
+  final queries = <String>[];
+  final filters = q['filters'] as List;
+  for (var i = 0; i < filters.length; i++) {
+    final f = filters[i] as Map;
+    final value = values['filter.$i'];
+    final field = f['field'] as String;
+    queries.add(switch (f['relation']) {
+      'Not Equal To' => Query.notEqual(field, value),
+      'Less Than' => Query.lessThan(field, value),
+      'Less Than Or Equal To' => Query.lessThanEqual(field, value),
+      'Greater Than' => Query.greaterThan(field, value),
+      'Greater Than Or Equal To' => Query.greaterThanEqual(field, value),
+      'In' => Query.containsAny(field, value is List ? value : [value]),
+      'Not In' => Query.notContains(field, value),
+      'Contains' => Query.contains(field, value),
+      'Search (Full-Text)' => Query.search(field, value.toString()),
+      _ => value == null ? Query.isNull(field) : Query.equal(field, value),
+    });
+  }
+  for (final order in q['orders'] as List) {
+    queries.add(order['descending'] == true ? Query.orderDesc(order['field'] as String) : Query.orderAsc(order['field'] as String));
+  }
+  final limit = q['single'] == true ? 1 : «query_limit»(q, pageLimit);
+  if (limit > 0) queries.add(Query.limit(limit));
+  return Stream.fromFuture(AppwriteBackend.databases.listDocuments(
+    databaseId: AppwriteBackend.databaseId,
+    collectionId: q['source'] as String,
+    queries: queries,
+  ).then((result) {
+    final rows = result.documents.map((document) => document.data).toList();
+    return q['single'] == true ? (rows.isEmpty ? null : rows.first) : rows;
+  }));
 }
 "#;
 

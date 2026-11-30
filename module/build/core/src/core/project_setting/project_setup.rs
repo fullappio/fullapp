@@ -124,11 +124,14 @@ pub mod ai {
     pub const CHIME_NAME: Text = Text::new("ai.chime.name", "");
     pub const CONTINUE: Flag = Flag::new("ai.continue", true);
     pub const MODE: Text = Text::new("ai.mode", "edit");
+    pub const PROVIDERS: Json = Json::new("ai.providers", "[]");
     pub const PROJECT_SKILLS: Json = Json::new("ai.project_skills", "[]");
     pub const RULES_ALLOW: Text = Text::new("ai.rules.allow", "");
     pub const RULES_ASK: Text = Text::new("ai.rules.ask", "");
     pub const RULES_DENY: Text = Text::new("ai.rules.deny", "");
     pub fn model(agent: &str) -> Text { Text::of(format!("ai.{agent}.model"), "") }
+    pub fn provider(agent: &str) -> Text { Text::of(format!("ai.{agent}.provider"), "") }
+    pub fn provider_config(agent: &str) -> Text { Text::of(format!("ai.{agent}.provider_config"), "") }
 }
 
 pub mod practices {

@@ -19,11 +19,14 @@ pub mod algolia {
 }
 
 pub mod appwrite {
-    use crate::core::project_setting::{Flag, Text};
+    use crate::core::project_setting::{Flag, Json, Text};
     pub const ENABLED: Flag = Flag::new("appwrite.enabled", false);
     pub const ENDPOINT: Text = Text::new("appwrite.endpoint", "");
     pub const PROJECT_ID: Text = Text::new("appwrite.project_id", "");
+    pub const DATABASE_ID: Text = Text::new("appwrite.database_id", "main");
+    pub const BUCKET: Text = Text::new("appwrite.bucket", "media");
     pub const REDIRECT_URL: Text = Text::new("appwrite.redirect_url", "");
+    pub const COLLECTIONS_JSON: Json = Json::new("appwrite.collections", "{}");
 }
 
 pub mod ga {

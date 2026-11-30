@@ -236,8 +236,9 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
             out = Some(format!(r#"{{"statusCode":{status},"jsonBody":{{}}}}"#));
             note = format!("{} {} (simulated, offline)", c.get("method"), c.get("url"));
         }
-        "query_rows" | "algolia_search" | "simple_search" | "sqlite_query" => out = Some("[]".into()),
-        "create_document" | "insert_row" => out = Some("{\"id\":\"1\"}".into()),
+        "query_rows" | "algolia_search" | "simple_search" | "sqlite_query" | "appwrite_query_collection" => out = Some("[]".into()),
+        "create_document" | "insert_row" | "appwrite_create_document" | "appwrite_read_document" => out = Some("{\"$id\":\"1\"}".into()),
+        "appwrite_upload_file" => out = Some("https://example.com/appwrite-file.jpg".into()),
         "upload_save_media" => out = Some("https://example.com/upload.jpg".into()),
         "stop_audio_recording" => out = Some("recording.m4a".into()),
         "stripe_payment" | "braintree" | "razorpay" => out = Some("pay_simulated".into()),
@@ -2772,6 +2773,21 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         crate::export::codegen::export(&project, &dir).unwrap();
         assert!(dir.join("lib/app_events/app_events.dart").exists());
+    }
+
+    #[test]
+    fn appwrite_actions_appear_in_the_backend_picker() {
+        let groups = pick_categories();
+        let (_, _, items) = groups.iter().find(|(name, _, _)| *name == "Backend/Database").expect("the Backend/Database category");
+        let appwrite = items.iter().find_map(|item| match item {
+            PickItem::Group(name, items) if *name == "Appwrite" => Some(*items),
+            _ => None,
+        }).expect("an Appwrite group");
+        assert_eq!(appwrite.len(), 6);
+        for (label, id) in appwrite {
+            assert!(def(id).is_some(), "{label}");
+            assert!(CATALOG.iter().any(|d| d.id == *id), "{label}");
+        }
     }
 
     #[test]

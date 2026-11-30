@@ -330,7 +330,7 @@ pub const CATEGORIES: &[&str] = &[
     "Custom Class Actions",
 ];
 
-pub const ACTION_COUNT: usize = 133;
+pub const ACTION_COUNT: usize = 139;
 
 pub const CATALOG: &[ActionDef] = &[
     a("api_call", "API Call", "Backend/Database", "⇄", &[p("method", "Method", P::Choice(METHODS), "GET"), p("url", "URL", P::Text, "https://"), p("headers", "Headers (one per line)", P::Multiline, ""), p("body", "Body", P::Multiline, "")], Some("apiResult")),
@@ -349,6 +349,12 @@ pub const CATALOG: &[ActionDef] = &[
     a("cloud_function_call", "Cloud Function", "Backend/Database", "☁", &[p("name", "Cloud Function Name", P::Text, "")], Some("cloudFunction")),
     a("supabase_edge_function_call", "Edge Function", "Backend/Database", "ϟ", &[p("name", "Edge Function", P::Text, "")], Some("edgeFunction")),
     a("supabase_rpc_call", "Supabase RPC", "Backend/Database", "▤", &[p("function", "Postgres Function", P::Text, "")], Some("rpcResult")),
+    a("appwrite_create_document", "Appwrite Create Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "todos"), p("document_id", "Document ID (blank for a new one)", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, "title: ") ], Some("createdDocument")),
+    a("appwrite_read_document", "Appwrite Read Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "todos"), p("document", "Document ID", P::Text, "")], Some("readDocument")),
+    a("appwrite_update_document", "Appwrite Update Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "todos"), p("document", "Document ID", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, "")], None),
+    a("appwrite_delete_document", "Appwrite Delete Document", "Backend/Database", "🗑", &[p("collection", "Collection", P::Text, "todos"), p("document", "Document ID", P::Text, "")], None),
+    a("appwrite_query_collection", "Appwrite Query Collection", "Backend/Database", "🔍", &[p("collection", "Collection", P::Text, "todos"), p("filter", "Filters (field = value, one per line)", P::Multiline, ""), p("limit", "Limit (0 = all)", P::Number, "0"), p("single", "Single document", P::Bool, "false")], Some("queryResult")),
+    a("appwrite_upload_file", "Appwrite Upload File", "Backend/Database", "⤒", &[p("bucket", "Bucket (blank = the default one)", P::Text, ""), p("path", "File path", P::Text, "")], Some("uploadedFileUrl")),
     a("cancel_streaming_response", "Cancel Streaming Response Subscription", "Backend/Database", "⨯", &[p("key", "Stream Subscription Key", P::Text, "")], None),
     a("algolia_search", "Algolia Search", "Backend/Database", "🔍", &[p("index", "Index", P::Text, "items"), p("term", "Search term", P::Text, ""), p("max", "Max results", P::Number, "20")], Some("algoliaResults")),
     a("simple_search", "Simple Search", "Backend/Database", "🔍", &[p("list", "List to search (App State)", P::AppVar, ""), p("term", "Search term", P::Text, "")], Some("searchResults")),
@@ -544,6 +550,10 @@ pub fn new_output_name(c: &ActionCall) -> Option<String> {
             if !f.is_empty() { return Some(format!("{f}Result")); }
             "rpcResult"
         }
+        "appwrite_create_document" => "createdDocument",
+        "appwrite_read_document" => "readDocument",
+        "appwrite_query_collection" => "queryResult",
+        "appwrite_upload_file" => "uploadedFileUrl",
         _ => return None,
     };
     Some(format!("{base}{}", random_alphanumeric(3)))
@@ -1801,6 +1811,7 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
             Do("API Call", "api_call"), Do("Cancel Streaming Response Subscription", "cancel_streaming_response"), Do("SQLite Query", "sqlite_query"), Do("Refresh Database Request", "refresh_database_request"),
             Do("Simple Search (On Device)", "simple_search"), Do("Google Analytics Event", "firebase_analytics"),
             Group("Supabase", &[("Insert Row", "insert_row"), ("Update Row", "update_row"), ("Delete Row", "delete_row"), ("Query Rows", "query_rows"), ("Supabase RPC", "supabase_rpc_call")]),
+            Group("Appwrite", &[("Create Document", "appwrite_create_document"), ("Read Document", "appwrite_read_document"), ("Update Document", "appwrite_update_document"), ("Delete Document", "appwrite_delete_document"), ("Query Collection", "appwrite_query_collection"), ("Upload File", "appwrite_upload_file")]),
             Group("Authentication", &[("Login", "login"), ("Create Account", "create_account"), ("Log Out", "logout"), ("Reset Password", "reset_password"),
                 ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code"),
                 ("Log In (Custom Authentication)", "custom_auth_login"), ("Update Authenticated User", "custom_auth_update")]),

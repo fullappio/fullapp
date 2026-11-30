@@ -8,6 +8,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
     let empty = |k: &str| c.get(k).trim().is_empty();
     let needs_firebase = |v: &mut Vec<String>| if !firebase(p) { v.push(FIREBASE_SETUP.into()) };
     let needs_supabase = |v: &mut Vec<String>| if !supabase(p) { v.push(format!("{label} needs Supabase: enable it in Settings -> Supabase.")) };
+    let needs_appwrite = |v: &mut Vec<String>| if !appwrite(p) { v.push(format!("{label} needs Appwrite: enable it and set the API endpoint and project ID in Settings -> Appwrite.")) };
     match c.kind.as_str() {
         "create_document" | "update_document" => {
             needs_firebase(&mut v);
@@ -69,6 +70,32 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                         v.push(format!("The filter of {label} for {} isn't \"column = value\" on one of its columns.", t.name));
                     }
                 }
+            }
+        }
+        "appwrite_create_document" | "appwrite_read_document" | "appwrite_update_document" | "appwrite_delete_document" | "appwrite_query_collection" => {
+            needs_appwrite(&mut v);
+            if empty("collection") {
+                v.push(format!("{label} needs its Appwrite collection."));
+            } else if let Some(table) = appwrite_collection(p, c.get("collection")) {
+                if matches!(c.kind.as_str(), "appwrite_create_document" | "appwrite_update_document")
+                    && field_lines(c.get("fields")).iter().any(|(f, _)| !table.fields.iter().any(|x| x.name == *f)) {
+                    v.push(format!("{label} action data for {} contains a non-existent field.", table.name));
+                }
+            }
+            if matches!(c.kind.as_str(), "appwrite_read_document" | "appwrite_update_document" | "appwrite_delete_document") && empty("document") {
+                v.push(format!("{label} needs the document ID."));
+            }
+            if c.kind == "appwrite_update_document" && field_lines(c.get("fields")).is_empty() {
+                v.push(format!("{label} action data must contain at least one field."));
+            }
+            if c.kind == "appwrite_query_collection" && !c.get("filter").trim().is_empty() && appwrite_queries(c, p).is_empty() {
+                v.push(format!("The filter of {label} must be \"field = value\" on one of its fields."));
+            }
+        }
+        "appwrite_upload_file" => {
+            needs_appwrite(&mut v);
+            if empty("path") {
+                v.push(format!("{label} needs the file path."));
             }
         }
         "sqlite_query" => {
@@ -150,7 +177,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Event name in Google Analytics action is not properly set.".into());
             }
         }
-        "upload_save_media" if !media_to_firebase(p) && !supabase(p) => v.push("Firebase Auth or Supabase must be properly configured in order to upload data.".into()),
+        "upload_save_media" if !media_to_firebase(p) && !supabase(p) && !appwrite(p) => v.push("Firebase Auth, Supabase or Appwrite must be properly configured in order to upload data.".into()),
         "trigger_push_notification" => {
             if !setting::push::ENABLED.on(p) || !firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
                 v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
@@ -492,8 +519,69 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             if parameters.is_empty() { vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))] }
             else { vec![format!("logFirebaseEvent({}, parameters: {{{}}});", dart_str(c.get("event").trim()), parameters.join(", "))] }
         }
+        "appwrite_create_document" => {
+            let collection = c.get("collection").trim();
+            if !appwrite(p) || collection.is_empty() {
+                return Some(vec![]);
+            }
+            let class = format!("{}Table", pascal(collection));
+            let data = appwrite_data(c, p);
+            let call = if c.get("document_id").trim().is_empty() {
+                format!("await {class}().insert({data})")
+            } else {
+                format!("await {class}().insert({data}, documentId: {})", dart_str(c.get("document_id").trim()))
+            };
+            if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
+        }
+        "appwrite_read_document" => {
+            let collection = c.get("collection").trim();
+            if !appwrite(p) || collection.is_empty() || c.get("document").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let class = format!("{}Table", pascal(collection));
+            vec![format!("final {out} = await {class}().read({});", dart_str(c.get("document").trim()))]
+        }
+        "appwrite_update_document" => {
+            let collection = c.get("collection").trim();
+            if !appwrite(p) || collection.is_empty() || c.get("document").trim().is_empty() || field_lines(c.get("fields")).is_empty() {
+                return Some(vec![]);
+            }
+            let class = format!("{}Table", pascal(collection));
+            vec![format!("await {class}().update({}, {});", dart_str(c.get("document").trim()), appwrite_data(c, p))]
+        }
+        "appwrite_delete_document" => {
+            let collection = c.get("collection").trim();
+            if !appwrite(p) || collection.is_empty() || c.get("document").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let class = format!("{}Table", pascal(collection));
+            vec![format!("await {class}().delete({});", dart_str(c.get("document").trim()))]
+        }
+        "appwrite_query_collection" => {
+            let collection = c.get("collection").trim();
+            if !appwrite(p) || collection.is_empty() {
+                return Some(vec![]);
+            }
+            let class = format!("{}Table", pascal(collection));
+            let queries = appwrite_queries(c, p);
+            let limit = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0).map(|n| format!(", limit: {n}")).unwrap_or_default();
+            let rows = format!("await {class}().queryRows(queries: [{}]{limit})", queries.join(", "));
+            if c.get("single") == "true" {
+                vec![format!("final {out}List = {rows};"), format!("final {out} = {out}List.isEmpty ? null : {out}List.first;")]
+            } else {
+                vec![format!("final {out} = {rows};")]
+            }
+        }
+        "appwrite_upload_file" => {
+            if !appwrite(p) || c.get("path").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let bucket = c.get("bucket").trim();
+            let bucket = if bucket.is_empty() { String::new() } else { format!(", bucketId: {}", dart_str(bucket)) };
+            vec![format!("final {out} = await AppwriteBackend.uploadFile({}{bucket});", t("path"))]
+        }
         "upload_save_media" => {
-            if !media_to_firebase(p) && !supabase(p) {
+            if !media_to_firebase(p) && !supabase(p) && !appwrite(p) {
                 return Some(vec![]);
             }
             let max = c.get("max_width").trim().parse::<f64>().ok().filter(|w| *w > 0.0).map(|w| format!("maxWidth: {w:.2}, ")).unwrap_or_default();
@@ -505,8 +593,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             };
             let upload = if media_to_firebase(p) {
                 "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
-            } else {
+            } else if supabase(p) && !crate::setting::integration::appwrite::auth(p) {
                 format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&setting::supabase::BUCKET.get(p)))
+            } else {
+                "(await Future.wait(selectedMedia.map((m) async => await AppwriteBackend.uploadBytes(m.bytes, m.storagePath.split('/').last),),)).toList()".to_string()
             };
             let rule = c.get(crate::editor::property::form_validation::KEEP).trim().parse::<u64>().ok().filter(|_| !block);
             let keep = match rule {
@@ -527,7 +617,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 "}".into(),
             ]
         }
-        "clear_uploaded_data" if !media_to_firebase(p) && !supabase(p) => vec![],
+        "clear_uploaded_data" if !media_to_firebase(p) && !supabase(p) && !appwrite(p) => vec![],
         "clear_uploaded_data" => vec![set_state(&g.names.apply("«uploaded_file_urls».clear();"))],
         "start_audio_recording" => vec![g.names.apply("«audio_recorder» ??= AudioRecorder();"), g.names.apply("await startAudioRecording(context, audioRecorder: «audio_recorder»!,);")],
         "stop_audio_recording" => vec![

@@ -242,6 +242,15 @@ dans `main`, `lib/backend/appwrite/appwrite.dart`, `lib/auth/appwrite_auth/appwr
 Projets de test : `golden/project/appwrite_auth.json` (email) et `appwrite_oauth.json` (email, Google, Apple, invité ;
 même identifiant `com.mycompany.appwriteauth`), valeurs factices, dans la porte T5.
 
+Appwrite agit aussi comme backend de données : « Récupérer le schéma » lit les collections de la base
+(`appwrite.database_id`, défaut `main`) avec la clé admin du trousseau, les garde dans les Data Types du dossier
+`Appwrite`, et remplit le panneau des requêtes (`Appwrite Query`, filtres et tri). Les actions de documents
+(`appwrite_create_document`, `appwrite_read_document`, `appwrite_update_document`, `appwrite_delete_document`,
+`appwrite_query_collection`) s'exportent avec `lib/backend/appwrite/appwrite.dart` (`AppwriteTable`, une classe par
+collection utilisée) ; `appwrite_upload_file` et « Upload/Save Media » envoient les fichiers dans le bucket
+(`appwrite.bucket`, défaut `media`) et rendent l'URL publique. Le panneau latéral montre le groupe Appwrite dans la
+catégorie Backend/Database ; aucun code n'est exporté tant que l'endpoint et l'ID du projet ne sont pas réglés.
+
 ```sh
 # test de bout en bout, ignoré par défaut : exporte le projet de test avec les valeurs de
 # ~/.config/fullapp/appwrite-test.env (APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, APPWRITE_API_KEY ; hors du dépôt),
@@ -306,9 +315,19 @@ cargo test -p fullapp-build-core admin::tests -- --include-ignored
 ```
 
 **Limites connues** : les requêtes du panneau latéral couvrent Firestore (`Query Collection`, `Document from
-Reference`), Supabase (tables importées), SQLite, l'API et Algolia ; Appwrite n'a pas encore de type de requête ni
-d'actions de documents (création, lecture, mise à jour, suppression) ni d'envoi de médias. Les actions Appwrite se
-limitent à l'authentification (`appwrite.rs`), et les problèmes d'action le disent au lieu d'exporter du code vide.
+Reference`), Supabase (tables importées), Appwrite (collections importées), SQLite, l'API et Algolia. Appwrite suit les
+documents et les fichiers, pas encore le temps réel (`listen_for_changes`) ni les Cloud Functions du projet ; ses
+actions demandent l'endpoint, l'ID du projet et, pour les fichiers, un bucket. Les problèmes d'action le disent au lieu
+d'exporter du code vide.
+
+## Providers IA du panneau AI Builder
+
+Le panneau de l'AI Builder (Réglages de l'agent) a un champ « Providers » : liste des fournisseurs connus, ID libre et
+champ de configuration (`ai.<agent>.provider`, `ai.<agent>.provider_config`, `ai.providers`). Le catalogue
+`module/build/core/src/ai/providers.rs` reprend les identifiants, libellés, modèles par défaut et variables
+d'environnement de T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.) : Codex, Claude, Antigravity, Gemini CLI, Cursor,
+Grok, Kiro, Muse Code, Pi, OpenCode, ACP Registry, fx. Aucun code de T3 Code n'est copié : seuls ces identifiants et
+modèles factuels sont adaptés. Les modèles restent modifiables à la main, comme les `customModels` de T3 Code.
 
 ## Marketplace locale : import des modèles (Rust)
 

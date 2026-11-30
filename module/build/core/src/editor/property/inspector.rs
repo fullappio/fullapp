@@ -51,7 +51,7 @@ pub fn dynamic_configurable(node: &Node) -> bool {
     let backend_list = node.inspector.backend.as_ref().is_some_and(|query| match query.kind {
         QueryKind::Collection | QueryKind::Supabase => !query.single,
         QueryKind::Algolia | QueryKind::Sqlite => true,
-        QueryKind::Document | QueryKind::Api => false,
+        QueryKind::Document | QueryKind::Api | QueryKind::Appwrite => false,
     });
     dynamic_supported(node.kind) && !backend_list
 }
@@ -110,14 +110,18 @@ pub fn query_sources(project: &Project, kind: QueryKind) -> Vec<String> {
         QueryKind::Collection | QueryKind::Document => project.collections.iter().map(|c| c.name.clone()).collect(),
         QueryKind::Algolia => setting::algolia::INDEXES.rows(project).iter().filter_map(|row|row.first().cloned()).collect(),
         QueryKind::Supabase => project.data_types.iter().filter(|table| table.folder == "Supabase").map(|c| c.name.clone()).collect(),
+        QueryKind::Appwrite => project.data_types.iter().filter(|table| table.folder == "Appwrite").map(|c| c.name.clone()).collect(),
         QueryKind::Api => project.api_calls.iter().map(|call| call.name.clone()).collect(),
         QueryKind::Sqlite => setting::sqlite::READ_QUERIES.load::<Vec<crate::setting::integration::sqlite::SqlQuery>>(project)
             .into_iter().map(|query| query.name).collect(),
     }
 }
 pub fn query_fields<'a>(project: &'a Project, query: &BackendQuery) -> Vec<&'a Variable> {
-    let schema = if query.kind == QueryKind::Supabase { &project.data_types } else { &project.collections };
-    schema.iter().find(|c| c.name == query.source).map(|c| c.fields.iter().collect()).unwrap_or_default()
+    match query.kind {
+        QueryKind::Supabase => project.data_types.iter().find(|c| c.folder == "Supabase" && c.name == query.source),
+        QueryKind::Appwrite => project.data_types.iter().find(|c| c.folder == "Appwrite" && c.name == query.source),
+        _ => project.collections.iter().find(|c| c.name == query.source),
+    }.map(|c| c.fields.iter().collect()).unwrap_or_default()
 }
 
 #[derive(Clone, Default)]
@@ -126,6 +130,7 @@ pub struct QueryWindow { pub open: bool, pub kind: Option<usize>, pub source: St
 pub fn window_kinds(project: &Project) -> Vec<(&'static str, Option<QueryKind>)> {
     let mut v = vec![("Query Collection", Some(QueryKind::Collection)), ("Document from Reference", Some(QueryKind::Document)), ("API Call", Some(QueryKind::Api))];
     if !query_sources(project, QueryKind::Supabase).is_empty() { v.push(("Supabase Query", Some(QueryKind::Supabase))); }
+    if !query_sources(project, QueryKind::Appwrite).is_empty() { v.push(("Appwrite Query", Some(QueryKind::Appwrite))); }
     if !query_sources(project, QueryKind::Sqlite).is_empty() { v.push(("SQLite Query", Some(QueryKind::Sqlite))); }
     v.extend([("Algolia Search", Some(QueryKind::Algolia)), ("Custom Class Query", None)]);
     v
@@ -142,6 +147,7 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     if query.kind == QueryKind::Supabase && query.listen_for_changes && query.filters.len() > 1 { issues.push("Supabase real-time streaming supports only one filter.".into()); }
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
     if query.kind == QueryKind::Supabase && !setting::supabase::ENABLED.on(project) { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
+    if query.kind == QueryKind::Appwrite && !crate::setting::integration::appwrite::configured(project) { issues.push("Enable and connect Appwrite in Settings before running this query.".into()); }
     if query.kind == QueryKind::Sqlite && setting::sqlite::DATABASE.str(project).is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
     if query.kind == QueryKind::Api { if let Some(error) = crate::action::online::streaming_query_error(project, &query.source) { issues.push(error.into()); } }
     issues
@@ -179,6 +185,7 @@ pub fn node_errors(project: &Project, node: &Node) -> Vec<String> {
             QueryKind::Collection | QueryKind::Document => Some(format!("Non-existent Collection specified in backend query for {name}")),
             QueryKind::Api => Some("API call not found".to_string()),
             QueryKind::Supabase => Some(format!("Table is not properly set in database query for {name}")),
+            QueryKind::Appwrite => Some(format!("Collection is not properly set in the Appwrite query for {name}")),
             QueryKind::Sqlite => Some("SQLite query not found".to_string()),
             QueryKind::Algolia => Some(format!("{name}: Select an existing data source.")),
         };

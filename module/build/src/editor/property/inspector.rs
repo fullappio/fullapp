@@ -327,6 +327,7 @@ fn query_window(editor: &mut Editor, ui: &mut Ui, anchor: egui::Rect) -> Option<
                         Some(QueryKind::Sqlite) => (t!("build-property-no-sqlite-queries-defined"), t!("build-property-go-to-the-sqlite-settings-page-on-the-left-to-create-your-fi")),
                         Some(QueryKind::Algolia) => (t!("build-property-no-algolia-indexed-collections-configured"), t!("build-property-learn-more-about-using-algolia-in-your-project-in-the-algoli")),
                         Some(QueryKind::Supabase) => (t!("build-property-no-tables-imported"), t!("build-property-import-your-tables-in-supabase-settings-first")),
+                        Some(QueryKind::Appwrite) => (t!("build-property-no-appwrite-collections"), t!("build-property-import-your-appwrite-collections-first")),
                         None => (t!("build-property-no-custom-classes"), t!("build-property-define-a-custom-class-with-a-method-that-returns-future-t-or")),
                     };
                     ui.vertical_centered(|ui| {
@@ -422,6 +423,7 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
     if before != query.source { query.filters.clear(); query.orders.clear(); query.arguments.clear(); }
     if sources.is_empty() { ui.colored_label(fullapp_theme::color(ui, Role::BuildEditorYellow), match query.kind {
         QueryKind::Api => t!("build-property-add-an-api-call-in-api-calls-first"), QueryKind::Supabase => t!("build-property-import-your-tables-in-supabase-settings-first"),
+        QueryKind::Appwrite => t!("build-property-import-your-appwrite-collections-first"),
         QueryKind::Sqlite => t!("build-property-add-a-read-query-in-sqlite-settings-first"), _ => t!("build-property-create-a-collection-in-firestore-first"),
     }); }
     if matches!(query.kind, QueryKind::Collection | QueryKind::Supabase) {
@@ -1083,6 +1085,17 @@ pub fn animation_number(animation: &Animation, key: &str, default: f32, project:
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_appwrite_collection_offers_the_appwrite_query_kind() {
+        let mut p = Project::blank("Appwrite query");
+        p.data_types.push(crate::core::model::DataType { name: "todos".into(), fields: vec![crate::core::model::Variable::new("title", VarType::String, "")], folder: "Appwrite".into() });
+        let kinds = window_kinds(&p);
+        assert!(kinds.iter().any(|(name, kind)| *name == "Appwrite Query" && *kind == Some(QueryKind::Appwrite)), "{kinds:?}");
+        assert_eq!(query_sources(&p, QueryKind::Appwrite), vec!["todos"]);
+        let query = BackendQuery { kind: QueryKind::Appwrite, source: "todos".into(), ..Default::default() };
+        assert_eq!(query_fields(&p, &query).iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), vec!["title"]);
+    }
+
     #[test]
     fn recovered_effects_export_their_units_and_keep_saved_units() {
         let mut node=Node::new(Kind::Text);

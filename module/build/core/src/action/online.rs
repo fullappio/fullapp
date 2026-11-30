@@ -1159,12 +1159,14 @@ pub fn add_all_actions(p: &mut Project) {
         (setting::admob::ENABLED.key(), "true"), (&setting::admob::ANDROID_APP, "ca-app-pub-1~1"), (&setting::admob::IOS_APP, "ca-app-pub-1~2"), (setting::admob::TEST_ADS.key(), "true"),
         (setting::gemini::ENABLED.key(), "true"), (&setting::gemini::API_KEY, "gemini-key"), (setting::gemini::WEB_KEY_RESTRICTED.key(), "true"),
         (setting::sqlite::ENABLED.key(), "true"), (&setting::sqlite::DATABASE, "golden/sqlite/online_actions.db"),
+        (setting::appwrite::ENABLED.key(), "true"), (&setting::appwrite::ENDPOINT, "https://appwrite.example.com/v1"), (&setting::appwrite::PROJECT_ID, "online-actions"), (&setting::appwrite::DATABASE_ID, "main"), (&setting::appwrite::BUCKET, "media"),
     ] {
         key.set(p, value);
     }
     p.app_state.push(Variable { is_list: true, ..Variable::new("tags", VarType::String, "[\"red\",\"green\"]") });
     p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("name", VarType::String, ""), Variable::new("count", VarType::Integer, "0"), Variable::new("owner", VarType::DocumentReference, "")], folder: String::new() });
     p.data_types.push(DataType { name: "notes".into(), fields: vec![Variable::new("id", VarType::Integer, ""), Variable::new("title", VarType::String, "")], folder: "Supabase".into() });
+    p.data_types.push(DataType { name: "appwrite_notes".into(), fields: vec![Variable::new("title", VarType::String, ""), Variable::new("done", VarType::Boolean, "false")], folder: "Appwrite".into() });
     p.api_calls.push(crate::editor::data::schema::ApiCall { name: "GetNotes".into(), url: "https://example.com/notes".into(), ..Default::default() });
     p.ai_agents.push(crate::editor::data::schema::AiAgent { name: "helper".into(), provider: "OPENAI".into(), model: "gpt-4o-mini".into(), ..Default::default() });
     let call = |kind: &str, params: &[(&str, &str)], output: Option<&str>| {
@@ -1265,6 +1267,14 @@ pub fn add_all_actions(p: &mut Project) {
             call("video_gen", &[("prompt", "A cat")], None),
             call("text_to_speech", &[("text", "Hello")], None),
             call("speech_to_text", &[("audio", "https://example.com/audio.m4a")], None),
+        ]),
+        button(9508, "Appwrite", vec![
+            call("appwrite_create_document", &[("collection", "appwrite_notes"), ("fields", "title: Hello\ndone: false")], Some("createdAppwriteDocument")),
+            call("appwrite_read_document", &[("collection", "appwrite_notes"), ("document", "1")], Some("readAppwriteDocument")),
+            call("appwrite_update_document", &[("collection", "appwrite_notes"), ("document", "1"), ("fields", "title: Hi")], None),
+            call("appwrite_delete_document", &[("collection", "appwrite_notes"), ("document", "2")], None),
+            call("appwrite_query_collection", &[("collection", "appwrite_notes"), ("filter", "done = true"), ("limit", "5")], Some("appwriteRows")),
+            call("appwrite_upload_file", &[("path", "/tmp/avatar.png")], Some("appwriteFileUrl")),
         ]),
     ];
     page.state.push(Variable::new("currentOwner", VarType::DocumentReference, ""));

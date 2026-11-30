@@ -66,13 +66,13 @@ pub const FOCUS_DASH_LENGTH: f32 = 4.0;
 pub const FOCUS_DASH_GAP: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum QueryKind { #[default] Collection, Document, Api, Supabase, Sqlite, Algolia }
+pub enum QueryKind { #[default] Collection, Document, Api, Supabase, Sqlite, Algolia, Appwrite }
 impl QueryKind {
-    pub const ALL: [Self; 6] = [Self::Collection, Self::Document, Self::Api, Self::Supabase, Self::Sqlite, Self::Algolia];
+    pub const ALL: [Self; 7] = [Self::Collection, Self::Document, Self::Api, Self::Supabase, Self::Sqlite, Self::Algolia, Self::Appwrite];
     pub fn label(self) -> &'static str { match self {
         Self::Collection => "Query Collection", Self::Document => "Document from Reference",
         Self::Api => "API Call", Self::Supabase => "Supabase Query",
-        Self::Sqlite => "SQLite Query", Self::Algolia => "Algolia Search",
+        Self::Sqlite => "SQLite Query", Self::Algolia => "Algolia Search", Self::Appwrite => "Appwrite Query",
     } }
 }
 

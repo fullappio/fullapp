@@ -208,9 +208,11 @@ pub fn widget_exports(p: &Project) -> String {
     add(!uses_auth(p), "export '/auth/auth_stub.dart';");
     add(uses_cloud_calls(p), "export '/backend/cloud_functions/cloud_functions.dart' show makeCloudCall;");
     add(uses_sqlite(p) && !setting::sqlite::DATABASE.is_blank(p), &names.apply("export '/«support_dir»/sqlite_stub.dart' if (dart.library.io) '/«support_dir»/sqlite_native.dart' show «sqlite_read»;"));
-    add(uses_media(p) && !media_to_firebase(p) && supabase(p), "export '/backend/supabase/storage/upload_files.dart' show uploadSupabaseStorageFiles;");
+    add(uses_media(p) && !media_to_firebase(p) && supabase(p) && !crate::setting::integration::appwrite::auth(p), "export '/backend/supabase/storage/upload_files.dart' show uploadSupabaseStorageFiles;");
     let tables: Vec<String> = p.data_types.iter().filter(|t| t.folder == "Supabase" && crate::action::export::uses_table(p, &t.name)).map(|t| format!("{}Table", pascal(&t.name))).collect();
     add(!tables.is_empty(), &format!("export '/backend/supabase/supabase.dart' show SupaFlow, NullSafePostgrestFilters, {};", tables.join(", ")));
+    let appwrite_tables: Vec<String> = crate::action::export::appwrite_tables(p).iter().map(|name| format!("{}Table", pascal(name))).collect();
+    add(crate::setting::integration::appwrite::enabled(p), &format!("export '/backend/appwrite/appwrite.dart' show AppwriteBackend, AppwriteFilters, AppwriteTable{};", if appwrite_tables.is_empty() { String::new() } else { format!(", {}", appwrite_tables.join(", ")) }));
     add(uses(p, &["simple_search"]), "export 'package:text_search/text_search.dart' show TextSearch, TextSearchItem;");
     add(uses(p, &["expand_image"]), &names.apply("export '/«support_dir»/«expanded_image_view_file»';"));
     add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]) || crate::action::export::custom_code_uploads(p), &names.apply("export '/«support_dir»/action_utils.dart';"));

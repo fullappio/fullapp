@@ -1,6 +1,7 @@
-use crate::core::model::Project;
+use crate::core::model::{DataType, Project, VarType, Variable};
 use crate::core::project_setting::{self as setting, appwrite};
 use crate::export::codegen::CodeFile;
+use serde_json::Value;
 
 pub const DOCS: &str = "https://appwrite.io/docs/products/auth";
 pub const EMAIL_DOCS: &str = "https://appwrite.io/docs/products/auth/email-password";
@@ -31,6 +32,17 @@ pub fn auth(p: &Project) -> bool {
 pub fn endpoint(p: &Project) -> String { appwrite::ENDPOINT.str(p).trim().trim_end_matches('/').to_string() }
 pub fn project_id(p: &Project) -> String { appwrite::PROJECT_ID.str(p).trim().to_string() }
 pub fn redirect_url(p: &Project) -> String { appwrite::REDIRECT_URL.str(p).trim().to_string() }
+pub fn database_id(p: &Project) -> String {
+    let id = appwrite::DATABASE_ID.str(p).trim();
+    if id.is_empty() { "main".into() } else { id.to_string() }
+}
+pub fn bucket(p: &Project) -> String {
+    let name = appwrite::BUCKET.str(p).trim();
+    if name.is_empty() { "media".into() } else { name.to_string() }
+}
+pub fn collections<'a>(p: &'a Project) -> impl Iterator<Item = &'a DataType> {
+    p.data_types.iter().filter(|t| t.folder == "Appwrite")
+}
 
 fn http_url(value: &str) -> bool {
     let rest = value.strip_prefix("https://").or_else(|| value.strip_prefix("http://"));
@@ -64,6 +76,71 @@ pub fn oauth_redirect(p: &Project, provider: &str) -> Option<String> {
     configured(p).then(|| format!("{}/account/sessions/oauth2/callback/{provider}/{}", endpoint(p), project_id(p)))
 }
 
+fn attribute_type(attribute: &Value) -> VarType {
+    match attribute.get("type").and_then(Value::as_str).unwrap_or("string") {
+        "integer" => VarType::Integer,
+        "double" | "float" | "number" => VarType::Double,
+        "boolean" => VarType::Boolean,
+        "datetime" | "date" => VarType::DateTime,
+        "relationship" | "relation" => VarType::DocumentReference,
+        "enum" => VarType::Enum,
+        _ => VarType::String,
+    }
+}
+
+pub fn schema_tables(schema: &Value) -> Vec<DataType> {
+    let Some(list) = schema.get("collections").and_then(Value::as_array) else { return vec![] };
+    list.iter().filter_map(|collection| {
+        let id = collection.get("$id").and_then(Value::as_str).or_else(|| collection.get("name").and_then(Value::as_str))?;
+        if id.trim().is_empty() { return None; }
+        let fields = collection.get("attributes").and_then(Value::as_array).into_iter().flatten().filter_map(|attribute| {
+            let key = attribute.get("key").and_then(Value::as_str)?;
+            if key.trim().is_empty() || key.starts_with('$') { return None; }
+            let mut field = Variable::new(key, attribute_type(attribute), "");
+            field.is_list = attribute.get("array").and_then(Value::as_bool).unwrap_or(false);
+            Some(field)
+        }).collect();
+        Some(DataType { name: id.trim().to_string(), fields, folder: "Appwrite".into() })
+    }).collect()
+}
+
+pub fn apply_tables(p: &mut Project, tables: Vec<DataType>) -> usize {
+    let count = tables.len();
+    for table in tables {
+        if let Some(existing) = p.data_types.iter_mut().find(|t| t.folder == "Appwrite" && t.name == table.name) {
+            *existing = table;
+        } else if !p.data_types.iter().any(|t| t.name == table.name) {
+            p.data_types.push(table);
+        }
+    }
+    count
+}
+
+pub fn apply_schema(p: &mut Project, schema: &Value) -> Result<usize, String> {
+    let tables = schema_tables(schema);
+    if tables.is_empty() {
+        return Err("No collection was found. Check the Appwrite database ID and the API key's access to the database.".into());
+    }
+    let count = apply_tables(p, tables);
+    appwrite::COLLECTIONS_JSON.set(p, schema.to_string());
+    Ok(count)
+}
+
+pub fn fetch_schema(endpoint: &str, project: &str, key: &str, database: &str) -> Result<Value, String> {
+    if !endpoint_valid(endpoint) {
+        return Err(ERROR_ENDPOINT_URL.into());
+    }
+    if project.trim().is_empty() {
+        return Err(ERROR_PROJECT_ID.into());
+    }
+    if key.trim().is_empty() {
+        return Err("Add the Appwrite API key in Project Settings › Backend to read the collections.".into());
+    }
+    let url = format!("{}/databases/{}/collections?limit=100", endpoint.trim_end_matches('/'), if database.trim().is_empty() { "main" } else { database.trim() });
+    let reply = crate::setting::integration::admin::call("GET", &url, &[("X-Appwrite-Key", key.trim().to_string()), ("X-Appwrite-Project", project.trim().to_string())], None)?;
+    serde_json::from_str(&reply.body).map_err(|e| format!("Unexpected answer: {e}"))
+}
+
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !enabled(p) { return v; }
@@ -93,10 +170,17 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let mut v = vec![];
     if !enabled(p) { return v; }
     let q = crate::localization::dart_string;
-    v.push(CodeFile {
-        path: BACKEND_FILE.into(),
-        text: BACKEND.replace("__ENDPOINT__", &q(&endpoint(p))).replace("__PROJECT__", &q(&project_id(p))).replace("__REDIRECT__", &q(&redirect_url(p))),
-    });
+    let mut code = BACKEND
+        .replace("__ENDPOINT__", &q(&endpoint(p)))
+        .replace("__PROJECT__", &q(&project_id(p)))
+        .replace("__DATABASE__", &q(&database_id(p)))
+        .replace("__BUCKET__", &q(&bucket(p)))
+        .replace("__REDIRECT__", &q(&redirect_url(p)));
+    for table in crate::action::export::appwrite_tables(p) {
+        let class = crate::export::codegen::pascal(&table);
+        code.push_str(&format!("\nclass {class}Table extends AppwriteTable {{\n  {class}Table() : super({});\n}}\n", q(&table)));
+    }
+    v.push(CodeFile { path: BACKEND_FILE.into(), text: code });
     if auth(p) {
         v.push(CodeFile { path: AUTH_FILE.into(), text: auth_dart(p) });
     }
@@ -157,16 +241,24 @@ fn desugared(p: &Project, source: String) -> String {
     s
 }
 
-const BACKEND: &str = r#"import 'package:appwrite/appwrite.dart';
+const BACKEND: &str = r#"import 'dart:typed_data';
+
+import 'package:appwrite/appwrite.dart';
 import 'package:flutter/foundation.dart';
 export 'package:appwrite/appwrite.dart';
 
 class AppwriteBackend {
   static const endpoint = String.fromEnvironment('APPWRITE_ENDPOINT', defaultValue: __ENDPOINT__);
   static const projectId = String.fromEnvironment('APPWRITE_PROJECT_ID', defaultValue: __PROJECT__);
+  static const database = String.fromEnvironment('APPWRITE_DATABASE_ID', defaultValue: __DATABASE__);
+  static const bucket = String.fromEnvironment('APPWRITE_BUCKET_ID', defaultValue: __BUCKET__);
   static const redirectUrl = __REDIRECT__;
   static Client client = Client();
   static Account get account => Account(client);
+  static Databases get databases => Databases(client);
+  static Storage get storage => Storage(client);
+  static String get databaseId => database.isNotEmpty ? database : 'main';
+  static String get defaultBucket => bucket.isNotEmpty ? bucket : 'media';
   static bool get configured => endpoint.isNotEmpty && projectId.isNotEmpty;
   static String get redirect => redirectUrl.isNotEmpty ? redirectUrl : (kIsWeb ? Uri.base.origin : 'https://localhost');
   static Future<void> initialize() async {
@@ -176,8 +268,104 @@ class AppwriteBackend {
     }
     client = Client(endPoint: endpoint).setProject(projectId);
   }
+
+  static String fileUrl(String bucketId, String fileId) =>
+      '$endpoint/storage/buckets/${Uri.encodeComponent(bucketId)}/files/${Uri.encodeComponent(fileId)}/view?project=${Uri.encodeComponent(projectId)}';
+
+  static Future<String> uploadBytes(Uint8List bytes, String filename, {String? bucketId}) async {
+    final file = await storage.createFile(
+      bucketId: (bucketId == null || bucketId.isEmpty) ? defaultBucket : bucketId,
+      fileId: ID.unique(),
+      file: InputFile.fromBytes(bytes: bytes, filename: filename),
+    );
+    return fileUrl((bucketId == null || bucketId.isEmpty) ? defaultBucket : bucketId, file.$id);
+  }
+
+  static Future<String> uploadFile(String path, {String? bucketId}) async {
+    final file = await storage.createFile(
+      bucketId: (bucketId == null || bucketId.isEmpty) ? defaultBucket : bucketId,
+      fileId: ID.unique(),
+      file: InputFile.fromPath(path: path),
+    );
+    return fileUrl((bucketId == null || bucketId.isEmpty) ? defaultBucket : bucketId, file.$id);
+  }
+}
+
+/// Query strings without exposing Appwrite's Query class to generated pages (Firestore has one too).
+class AppwriteFilters {
+  static String equal(String field, dynamic value) => Query.equal(field, value);
+  static String notEqual(String field, dynamic value) => Query.notEqual(field, value);
+  static String greaterThan(String field, dynamic value) => Query.greaterThan(field, value);
+  static String greaterThanEqual(String field, dynamic value) => Query.greaterThanEqual(field, value);
+  static String lessThan(String field, dynamic value) => Query.lessThan(field, value);
+  static String lessThanEqual(String field, dynamic value) => Query.lessThanEqual(field, value);
+  static String contains(String field, dynamic value) => Query.contains(field, value);
+  static String containsAny(String field, List<dynamic> values) => Query.containsAny(field, values);
+  static String notContains(String field, dynamic value) => Query.notContains(field, value);
+  static String search(String field, String value) => Query.search(field, value);
+  static String startsWith(String field, String value) => Query.startsWith(field, value);
+  static String endsWith(String field, String value) => Query.endsWith(field, value);
+  static String isNull(String field) => Query.isNull(field);
+  static String orderAsc(String field) => Query.orderAsc(field);
+  static String orderDesc(String field) => Query.orderDesc(field);
+}
+
+abstract class AppwriteTable {
+  AppwriteTable(this.collectionId);
+  final String collectionId;
+  String get databaseId => AppwriteBackend.databaseId;
+
+  Future<Map<String, dynamic>> insert(Map<String, dynamic> data, {String documentId = ''}) async =>
+      (await AppwriteBackend.databases.createDocument(
+        databaseId: databaseId,
+        collectionId: collectionId,
+        documentId: documentId.isEmpty ? ID.unique() : documentId,
+        data: data,
+      )).data;
+
+  Future<Map<String, dynamic>?> read(String documentId) async {
+    try {
+      return (await AppwriteBackend.databases.getDocument(
+        databaseId: databaseId,
+        collectionId: collectionId,
+        documentId: documentId,
+      )).data;
+    } on AppwriteException catch (e) {
+      if (e.code == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> update(String documentId, Map<String, dynamic> data) async =>
+      (await AppwriteBackend.databases.updateDocument(
+        databaseId: databaseId,
+        collectionId: collectionId,
+        documentId: documentId,
+        data: data,
+      )).data;
+
+  Future<void> delete(String documentId) async {
+    await AppwriteBackend.databases.deleteDocument(
+      databaseId: databaseId,
+      collectionId: collectionId,
+      documentId: documentId,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> queryRows({List<String> queries = const [], int? limit}) async {
+    final all = [...queries];
+    if (limit != null && limit > 0) all.add(Query.limit(limit));
+    final result = await AppwriteBackend.databases.listDocuments(
+      databaseId: databaseId,
+      collectionId: collectionId,
+      queries: all,
+    );
+    return result.documents.map((document) => document.data).toList();
+  }
 }
 "#;
+
+
 
 pub const AUTH: &str = r#"import 'dart:async';
 
@@ -488,6 +676,45 @@ mod tests {
 
     fn file<'a>(files: &'a [CodeFile], path: &str) -> &'a str {
         files.iter().find(|f| f.path == path).map(|f| f.text.as_str()).unwrap_or_else(|| panic!("no {path}"))
+    }
+
+    #[test]
+    fn the_database_schema_becomes_appwrite_collections_and_the_export_carries_documents_and_files() {
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "fullapp-test");
+        appwrite::DATABASE_ID.set(&mut p, "shop");
+        appwrite::BUCKET.set(&mut p, "avatars");
+        let schema = serde_json::json!({"total": 1, "collections": [{"$id": "todos", "name": "Todos", "attributes": [
+            {"key": "title", "type": "string", "array": false, "required": true},
+            {"key": "done", "type": "boolean", "array": false, "required": false},
+            {"key": "due", "type": "datetime", "array": false, "required": false},
+            {"key": "tags", "type": "string", "array": true, "required": false}
+        ]}]});
+        assert_eq!(apply_schema(&mut p, &schema).unwrap(), 1);
+        let table = p.data_types.iter().find(|t| t.folder == "Appwrite").expect("the collection is stored as an Appwrite data type");
+        assert_eq!((table.name.as_str(), table.fields.len()), ("todos", 4));
+        assert_eq!((table.fields[0].name.as_str(), table.fields[0].ty), ("title", VarType::String));
+        assert_eq!((table.fields[1].ty, table.fields[3].ty, table.fields[3].is_list), (VarType::Boolean, VarType::String, true));
+        let mut c = crate::action::new_call(crate::action::def("appwrite_query_collection").unwrap());
+        c.params.insert("collection".into(), "todos".into());
+        let mut button = Node::new(Kind::Button);
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(c)] });
+        p.pages[0].root.children.push(button);
+        let files = crate::export::codegen::all_files(&p);
+        let backend = file(&files, BACKEND_FILE);
+        for expected in ["static const database = String.fromEnvironment('APPWRITE_DATABASE_ID', defaultValue: 'shop')", "defaultValue: 'avatars'", "static Databases get databases", "class TodosTable extends AppwriteTable", "Future<Map<String, dynamic>> insert", "Future<String> uploadBytes"] {
+            assert!(backend.contains(expected), "{expected} missing: {backend}");
+        }
+        assert!(backend.contains("queryRows({List<String> queries = const [], int? limit})"), "{backend}");
+    }
+
+    #[test]
+    fn reading_the_schema_names_what_is_missing_first() {
+        assert_eq!(fetch_schema("appwrite.example.com", "demo", "key", "main").unwrap_err(), ERROR_ENDPOINT_URL);
+        assert_eq!(fetch_schema("https://appwrite.example.com/v1", "", "key", "main").unwrap_err(), ERROR_PROJECT_ID);
+        assert!(fetch_schema("https://appwrite.example.com/v1", "demo", "", "main").unwrap_err().contains("API key"));
     }
 
     #[test]

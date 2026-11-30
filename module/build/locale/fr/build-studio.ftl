@@ -215,6 +215,12 @@ build-ai-test-connection = Tester la connexion
 build-ai-sends-one-tiny-read-only = Envoie un tout petit message en lecture seule, qui doit répondre OK.
 build-ai-docs = Documentation
 build-ai-agent-settings = Réglages de { $agent }
+build-ai-providers = Fournisseurs
+build-ai-provider-id = ID du fournisseur
+build-ai-provider-default-model = Modèle par défaut : { $model }
+build-ai-provider-docs = Documentation du fournisseur
+build-ai-provider-config = Configuration du fournisseur
+build-ai-provider-config-hint = CLÉ=valeur, une par ligne
 build-ai-model = Modèle
 build-ai-default = Par défaut
 build-ai-default-the-agent-s-own = Par défaut (celui de l’agent)

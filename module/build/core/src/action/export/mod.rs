@@ -13,6 +13,7 @@ pub const KINDS: &[&str] = &[
     "update_app_badge_count", "download_file", "firebase_analytics", "upload_save_media", "clear_uploaded_data", "start_audio_recording",
     "stop_audio_recording", "trigger_push_notification", "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
     "gemini", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text",
+    "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file",
 ];
 
 const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "phone_sign_in", "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification"];
@@ -35,7 +36,7 @@ fn field_ty(ty: VarType) -> &'static str {
     }
 }
 
-fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
+pub fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
     let v = value.trim();
     if v.starts_with("{{") && v.ends_with("}}") || crate::editor::code::custom::decode(v).is_some() {
         let dart = crate::editor::code::custom::value_dart(v, &param("v", "dynamic", false), p);
@@ -178,7 +179,7 @@ pub fn media_to_firebase(p: &Project) -> bool {
     (firebase_auth(p) || crate::run::local_backend::firebase(p)) && firebase(p)
 }
 pub fn uploads_exported(p: &Project) -> bool {
-    media_to_firebase(p) || supabase(p)
+    media_to_firebase(p) || supabase(p) || crate::setting::integration::appwrite::enabled(p)
 }
 pub fn uses_sqlite(p: &Project) -> bool {
     !setting::sqlite::DATABASE.is_blank(p) && uses(p, &["sqlite_query"])
@@ -219,6 +220,61 @@ pub use files::*;
 
 pub fn uses_table(p: &Project, name: &str) -> bool {
     supabase(p) && calls(p).iter().any(|c| matches!(c.kind.as_str(), "insert_row" | "update_row" | "delete_row" | "query_rows") && c.get("table").trim() == name)
+}
+
+pub fn uses_appwrite_table(p: &Project, name: &str) -> bool {
+    appwrite(p) && calls(p).iter().any(|c| c.kind.starts_with("appwrite_") && c.get("collection").trim() == name)
+}
+
+pub fn appwrite_tables(p: &Project) -> Vec<String> {
+    let mut names: Vec<String> = calls(p).into_iter().filter(|c| c.kind.starts_with("appwrite_")).map(|c| c.get("collection").trim().to_string()).filter(|name| !name.is_empty()).collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+pub fn appwrite(p: &Project) -> bool {
+    crate::setting::integration::appwrite::enabled(p) && crate::setting::integration::appwrite::configured(p)
+}
+
+pub fn appwrite_collection<'a>(p: &'a Project, name: &str) -> Option<&'a DataType> {
+    p.data_types.iter().find(|t| t.folder == "Appwrite" && t.name == name.trim() && !name.trim().is_empty())
+}
+
+pub fn appwrite_entries(c: &ActionCall, p: &Project) -> Vec<(String, String)> {
+    let schema = appwrite_collection(p, c.get("collection"));
+    let value = |field: &str, value: &str| match schema.and_then(|t| t.fields.iter().find(|f| f.name == field)) {
+        Some(f) if f.ty != VarType::DocumentReference => field_value(value, f.ty, f.is_list, p),
+        Some(_) => crate::editor::code::custom::value_dart(value, &Parameter { name: "v".into(), ty: "dynamic".into(), is_list: false, nullable: false }, p),
+        None => field_value(value, VarType::String, false, p),
+    };
+    field_lines(c.get("fields")).into_iter().map(|(k, v)| {
+        let dart = value(&k, &v);
+        (dart_str(&k), dart)
+    }).collect()
+}
+
+pub fn appwrite_data(c: &ActionCall, p: &Project) -> String {
+    format!("{{{}}}", appwrite_entries(c, p).into_iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join(", "))
+}
+
+pub fn appwrite_queries(c: &ActionCall, p: &Project) -> Vec<String> {
+    let schema = appwrite_collection(p, c.get("collection"));
+    c.get("filter").lines().filter_map(|line| {
+        let mut words = line.trim().splitn(3, ' ');
+        let (raw_field, op, raw_value) = (words.next()?, words.next()?, words.next().unwrap_or(""));
+        if raw_field.is_empty() { return None; }
+        let method = match op {
+            "!=" => "notEqual", ">" => "greaterThan", "<" => "lessThan", ">=" => "greaterThanEqual", "<=" => "lessThanEqual",
+            "contains" => "contains", "starts with" => "startsWith", "ends with" => "endsWith", _ => "equal",
+        };
+        let value = match schema.and_then(|t| t.fields.iter().find(|f| f.name == raw_field)) {
+            Some(f) if f.ty != VarType::DocumentReference => field_value(raw_value, f.ty, f.is_list, p),
+            Some(_) => crate::editor::code::custom::value_dart(raw_value, &Parameter { name: "v".into(), ty: "dynamic".into(), is_list: false, nullable: false }, p),
+            None => field_value(raw_value, VarType::String, false, p),
+        };
+        Some(format!("AppwriteFilters.{method}({}, {value})", dart_str(raw_field)))
+    }).collect()
 }
 
 pub const SUPABASE_TABLE: &str = r#"
@@ -332,6 +388,12 @@ mod tests {
         assert_eq!(code("create_document"), "var createdItemReference = ItemsRecord.collection.doc();\nawait createdItemReference.set(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,));\nfinal createdItem = ItemsRecord.getDocumentFromData(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,), createdItemReference);");
         assert_eq!(code("delete_document"), "await FirebaseFirestore.instance.doc('items/old').delete();");
         assert_eq!(code("insert_row"), "final insertedRow = await NotesTable().insert({'title': 'Hello'});");
+        assert_eq!(code("appwrite_create_document"), "final createdAppwriteDocument = await AppwriteNotesTable().insert({'title': 'Hello', 'done': false});");
+        assert_eq!(code("appwrite_read_document"), "final readAppwriteDocument = await AppwriteNotesTable().read('1');");
+        assert_eq!(code("appwrite_update_document"), "await AppwriteNotesTable().update('1', {'title': 'Hi'});");
+        assert_eq!(code("appwrite_delete_document"), "await AppwriteNotesTable().delete('2');");
+        assert_eq!(code("appwrite_query_collection"), "final appwriteRows = await AppwriteNotesTable().queryRows(queries: [AppwriteFilters.equal('done', true)], limit: 5);");
+        assert_eq!(code("appwrite_upload_file"), "final appwriteFileUrl = await AppwriteBackend.uploadFile('/tmp/avatar.png');");
         assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
         assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
         assert!(code("simple_search").starts_with("final searchResults = TextSearch(AppState.instance.tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
@@ -351,13 +413,31 @@ mod tests {
     }
 
     #[test]
+    fn appwrite_auth_uploads_the_selected_media_to_its_bucket() {
+        let mut p = Project::blank("Appwrite media");
+        setting::appwrite::ENABLED.set(&mut p, true);
+        setting::appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        setting::appwrite::PROJECT_ID.set(&mut p, "demo");
+        setting::appwrite::BUCKET.set(&mut p, "avatars");
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Appwrite");
+        let mut c = crate::action::new_call(crate::action::def("upload_save_media").unwrap());
+        c.output = "photo".into();
+        let code = crate::action::dart_lines(&c, &crate::export::codegen::Gen::new(&p)).join("\n");
+        assert!(code.contains("AppwriteBackend.uploadBytes(m.bytes, m.storagePath.split('/').last)"), "{code}");
+        assert!(!code.contains("uploadData("), "{code}");
+        let backend = crate::export::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/backend/appwrite/appwrite.dart").unwrap();
+        assert!(backend.text.contains("defaultValue: 'avatars'") && backend.text.contains("Future<String> uploadBytes"), "{}", backend.text);
+    }
+
+    #[test]
     fn without_their_service_the_actions_say_so() {
         let mut p = sample();
-        for key in [&setting::firebase::PROJECT_ID, setting::supabase::ENABLED.key(), setting::auth::ENABLED.key(), setting::algolia::ENABLED.key(), setting::stripe::ENABLED.key(), setting::onesignal::ENABLED.key(), setting::revenuecat::ENABLED.key(), setting::admob::ENABLED.key(), setting::gemini::ENABLED.key(), &setting::gemini::API_KEY, &setting::gemini::ANDROID_KEY, &setting::gemini::IOS_KEY, setting::push::ENABLED.key(), &setting::sqlite::DATABASE, setting::braintree::ENABLED.key(), setting::razorpay::ENABLED.key()] {
+        for key in [&setting::firebase::PROJECT_ID, setting::supabase::ENABLED.key(), setting::auth::ENABLED.key(), setting::algolia::ENABLED.key(), setting::stripe::ENABLED.key(), setting::onesignal::ENABLED.key(), setting::revenuecat::ENABLED.key(), setting::admob::ENABLED.key(), setting::gemini::ENABLED.key(), &setting::gemini::API_KEY, &setting::gemini::ANDROID_KEY, &setting::gemini::IOS_KEY, setting::push::ENABLED.key(), &setting::sqlite::DATABASE, setting::braintree::ENABLED.key(), setting::razorpay::ENABLED.key(), setting::appwrite::ENABLED.key()] {
             key.clear(&mut p);
         }
         let calls = page_calls(&p);
-        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics"].contains(&c.kind.as_str())) {
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file"].contains(&c.kind.as_str())) {
             assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
             assert!(crate::action::dart_lines(c, &crate::export::codegen::Gen::new(&p)).is_empty(), "{} writes code", c.kind);
         }
