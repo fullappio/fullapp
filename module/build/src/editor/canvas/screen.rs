@@ -17,69 +17,71 @@ pub struct Device {
     pub h: f32,
     pub kind: DeviceKind,
     pub island: bool,
+    /// A book-style foldable: two screens that close on each other.
+    pub foldable: bool,
 }
 
 pub const DEVICES: &[Device] = &[
-    Device { name: "iPhone 18 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 17 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 13", w: 390.0, h: 844.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Pixel 10", w: 411.0, h: 923.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Pixel 11 Pro", w: 427.0, h: 952.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Galaxy S25", w: 360.0, h: 780.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "iPad Air (4th gen)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "Galaxy Tab S11", w: 800.0, h: 1280.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "Macbook Pro/Air 13\"", w: 1280.0, h: 800.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "iPhone 17e", w: 390.0, h: 844.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "iPhone 18 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "Pixel 11", w: 411.0, h: 923.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Pixel 11 Pro XL", w: 448.0, h: 997.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "iPhone 17", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 17 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone Air", w: 420.0, h: 912.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 16", w: 393.0, h: 852.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 16 Plus", w: 430.0, h: 932.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 16 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 16 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "Pixel 9", w: 411.0, h: 923.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Pixel 9 Pro XL", w: 448.0, h: 997.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Galaxy S24", w: 360.0, h: 780.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "iPhone 15 Pro", w: 393.0, h: 852.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 15 Pro Max", w: 430.0, h: 932.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 14 Pro", w: 393.0, h: 852.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone 14 Pro Max", w: 430.0, h: 932.0, kind: DeviceKind::Phone, island: true },
-    Device { name: "iPhone SE (3rd gen)", w: 375.0, h: 667.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "iPhone Duo", w: 951.0, h: 699.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Pixel 11 Pro Fold", w: 852.0, h: 883.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Galaxy Z Flip8", w: 360.0, h: 840.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Galaxy Z Fold8", w: 739.0, h: 979.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Galaxy Z Fold8 Ultra", w: 859.0, h: 954.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "Pixel 10 Pro Fold", w: 852.0, h: 883.0, kind: DeviceKind::Phone, island: false },
-    Device { name: "iPad Air 11\" (M4)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Air 13\" (M4)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad (A16)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 11\" (M5)", w: 834.0, h: 1210.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 13\" (M5)", w: 1032.0, h: 1376.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Air 11\" (M2)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Air 13\" (M2)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad mini (A17 Pro)", w: 744.0, h: 1133.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 11\" (M4)", w: 834.0, h: 1210.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 13\" (M4)", w: 1032.0, h: 1376.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "Galaxy Tab S10+", w: 876.0, h: 1400.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad (10th gen)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 11\" (M2)", w: 834.0, h: 1194.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad (9th gen)", w: 810.0, h: 1080.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 12.9\" (4th gen)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "iPad Pro 12.9\" (2nd gen)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false },
-    Device { name: "Macbook Pro 14\"", w: 1512.0, h: 982.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "Macbook Pro 15\"", w: 1440.0, h: 900.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "Macbook Pro 16\" (2019)", w: 1536.0, h: 960.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "Macbook Pro 16\" (2021)", w: 1728.0, h: 1117.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "iMac 24\"", w: 2240.0, h: 1260.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "iMac 27\"", w: 2560.0, h: 1440.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "FHD (1080p) Monitor", w: 1920.0, h: 1080.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "QHD (2k) Monitor", w: 2560.0, h: 1440.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "WQHD (2k) Monitor", w: 3440.0, h: 1440.0, kind: DeviceKind::Desktop, island: false },
-    Device { name: "UHD (4k) Monitor", w: 3840.0, h: 2160.0, kind: DeviceKind::Desktop, island: false },
+    Device { name: "iPhone 18 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 17 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 13", w: 390.0, h: 844.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Pixel 10", w: 411.0, h: 923.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Pixel 11 Pro", w: 427.0, h: 952.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Galaxy S25", w: 360.0, h: 780.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "iPad Air (4th gen)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "Galaxy Tab S11", w: 800.0, h: 1280.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "Macbook Pro/Air 13\"", w: 1280.0, h: 800.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "iPhone 17e", w: 390.0, h: 844.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "iPhone 18 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "Pixel 11", w: 411.0, h: 923.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Pixel 11 Pro XL", w: 448.0, h: 997.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "iPhone 17", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 17 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone Air", w: 420.0, h: 912.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 16", w: 393.0, h: 852.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 16 Plus", w: 430.0, h: 932.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 16 Pro", w: 402.0, h: 874.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 16 Pro Max", w: 440.0, h: 956.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "Pixel 9", w: 411.0, h: 923.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Pixel 9 Pro XL", w: 448.0, h: 997.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Galaxy S24", w: 360.0, h: 780.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "iPhone 15 Pro", w: 393.0, h: 852.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 15 Pro Max", w: 430.0, h: 932.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 14 Pro", w: 393.0, h: 852.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone 14 Pro Max", w: 430.0, h: 932.0, kind: DeviceKind::Phone, island: true, foldable: false },
+    Device { name: "iPhone SE (3rd gen)", w: 375.0, h: 667.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "iPhone Duo", w: 951.0, h: 699.0, kind: DeviceKind::Phone, island: false, foldable: true },
+    Device { name: "Pixel 11 Pro Fold", w: 852.0, h: 883.0, kind: DeviceKind::Phone, island: false, foldable: true },
+    Device { name: "Galaxy Z Flip8", w: 360.0, h: 840.0, kind: DeviceKind::Phone, island: false, foldable: false },
+    Device { name: "Galaxy Z Fold8", w: 739.0, h: 979.0, kind: DeviceKind::Phone, island: false, foldable: true },
+    Device { name: "Galaxy Z Fold8 Ultra", w: 859.0, h: 954.0, kind: DeviceKind::Phone, island: false, foldable: true },
+    Device { name: "Pixel 10 Pro Fold", w: 852.0, h: 883.0, kind: DeviceKind::Phone, island: false, foldable: true },
+    Device { name: "iPad Air 11\" (M4)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Air 13\" (M4)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad (A16)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 11\" (M5)", w: 834.0, h: 1210.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 13\" (M5)", w: 1032.0, h: 1376.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Air 11\" (M2)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Air 13\" (M2)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad mini (A17 Pro)", w: 744.0, h: 1133.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 11\" (M4)", w: 834.0, h: 1210.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 13\" (M4)", w: 1032.0, h: 1376.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "Galaxy Tab S10+", w: 876.0, h: 1400.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad (10th gen)", w: 820.0, h: 1180.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 11\" (M2)", w: 834.0, h: 1194.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad (9th gen)", w: 810.0, h: 1080.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 12.9\" (4th gen)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "iPad Pro 12.9\" (2nd gen)", w: 1024.0, h: 1366.0, kind: DeviceKind::Tablet, island: false, foldable: false },
+    Device { name: "Macbook Pro 14\"", w: 1512.0, h: 982.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "Macbook Pro 15\"", w: 1440.0, h: 900.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "Macbook Pro 16\" (2019)", w: 1536.0, h: 960.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "Macbook Pro 16\" (2021)", w: 1728.0, h: 1117.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "iMac 24\"", w: 2240.0, h: 1260.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "iMac 27\"", w: 2560.0, h: 1440.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "FHD (1080p) Monitor", w: 1920.0, h: 1080.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "QHD (2k) Monitor", w: 2560.0, h: 1440.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "WQHD (2k) Monitor", w: 3440.0, h: 1440.0, kind: DeviceKind::Desktop, island: false, foldable: false },
+    Device { name: "UHD (4k) Monitor", w: 3840.0, h: 2160.0, kind: DeviceKind::Desktop, island: false, foldable: false },
 ];
 
 pub const DEVICE_MENU: &[(&str, &[(&str, u16, u16, u16)])] = &[
@@ -143,6 +145,87 @@ pub fn device_size(d: &Device, landscape: bool) -> Vec2 {
     } else {
         vec2(d.w, d.h)
     }
+}
+
+/// A book foldable closed on itself shows one screen: half its width.
+pub fn folded_size(d: &Device, landscape: bool) -> Vec2 {
+    let size = device_size(d, landscape);
+    if landscape && d.kind != DeviceKind::Desktop { vec2(size.x, size.y / 2.0) } else { vec2(size.x / 2.0, size.y) }
+}
+
+pub fn draw_foldable_frame(painter: &Painter, on: &(impl fullapp_theme::Surface + ?Sized), center: egui::Pos2, screen: Vec2, d: &Device, s: f32, openness: f32, horizontal: bool) -> Rect {
+    use fullapp_theme::Role;
+    let [desktop, rim, bezel_fill, side] = fullapp_theme::colors(on, [Role::BuildCanvasFrameDesktop, Role::BuildCanvasFrameRim, Role::BuildCanvasFrameBezel, Role::BuildCanvasFrameButton]);
+    let screen_r = Rect::from_center_size(center, screen);
+    if d.kind == DeviceKind::Desktop {
+        painter.rect_filled(screen_r.expand(1.0), CornerRadius::same(8), desktop);
+        return screen_r;
+    }
+    let k = openness.clamp(0.0, 1.0);
+    let panel = if horizontal { screen.x / (1.0 + k) } else { screen.y / (1.0 + k) };
+    let bezel = if d.kind == DeviceKind::Phone { 12.0 } else { 18.0 } * s;
+    let outer_rad = if d.kind == DeviceKind::Phone { 56.0 * s } else { 36.0 * s };
+    let inner_rad = outer_rad + (10.0 * s - outer_rad) * k;
+    let radius = |sides: [bool; 4], extra: f32| {
+        let outer = (outer_rad + bezel + extra).min(255.0) as u8;
+        let inner = (inner_rad + bezel + extra).min(255.0) as u8;
+        CornerRadius {
+            nw: if sides[0] { outer } else { inner },
+            ne: if sides[1] { outer } else { inner },
+            sw: if sides[2] { outer } else { inner },
+            se: if sides[3] { outer } else { inner },
+        }
+    };
+    let (first, second, first_outer, second_outer) = if horizontal {
+        let first = Rect::from_min_size(screen_r.min, vec2(panel, screen_r.height()));
+        let second = Rect::from_min_size(pos2(screen_r.left() + panel, screen_r.top()) - vec2((1.0 - k) * panel, 0.0), vec2(panel, screen_r.height()));
+        (first, second, [true, false, true, false], [false, true, false, true])
+    } else {
+        let first = Rect::from_min_size(screen_r.min, vec2(screen_r.width(), panel));
+        let second = Rect::from_min_size(pos2(screen_r.left(), screen_r.top() + panel) - vec2(0.0, (1.0 - k) * panel), vec2(screen_r.width(), panel));
+        (first, second, [true, true, false, false], [false, false, true, true])
+    };
+    let draw_panel = |r: Rect, outer: [bool; 4], buttons_left: bool| {
+        let rect = r.expand(bezel);
+        painter.rect_filled(rect.expand(2.0 * s), radius(outer, 2.0 * s), rim);
+        painter.rect_filled(rect, radius(outer, 0.0), bezel_fill);
+        if d.kind == DeviceKind::Phone {
+            for (y, h) in [(0.17, 0.035), (0.24, 0.07), (0.33, 0.07)] {
+                let x = if buttons_left { rect.left() - 5.0 * s } else { rect.right() + 1.0 * s };
+                painter.rect_filled(
+                    Rect::from_min_size(pos2(x, rect.top() + rect.height() * y), vec2(4.0 * s, rect.height() * h)),
+                    CornerRadius::same(2),
+                    side,
+                );
+            }
+            let (x, w) = if buttons_left { (rect.left() - 5.0 * s, 4.0 * s) } else { (rect.right() + 1.0 * s, 4.0 * s) };
+            painter.rect_filled(Rect::from_min_size(pos2(x, rect.top() + rect.height() * 0.27), vec2(w, rect.height() * 0.1)), CornerRadius::same(2), side);
+        }
+    };
+    if k > 0.01 { draw_panel(second, second_outer, false); }
+    draw_panel(first, first_outer, true);
+    screen_r
+}
+
+/// The seam where the two screens of a foldable meet, drawn over the page.
+pub fn draw_fold_hinge(painter: &Painter, on: &(impl fullapp_theme::Surface + ?Sized), screen: Rect, s: f32, openness: f32, horizontal: bool) {
+    use fullapp_theme::Role;
+    if openness <= 0.01 { return; }
+    let [rim, side] = fullapp_theme::colors(on, [Role::BuildCanvasFrameRim, Role::BuildCanvasFrameButton]);
+    let band = if horizontal {
+        let x = screen.left() + screen.width() / (1.0 + openness);
+        Rect::from_min_max(pos2(x - 3.0 * s, screen.top()), pos2(x + 3.0 * s, screen.bottom()))
+    } else {
+        let y = screen.top() + screen.height() / (1.0 + openness);
+        Rect::from_min_max(pos2(screen.left(), y - 3.0 * s), pos2(screen.right(), y + 3.0 * s))
+    };
+    painter.rect_filled(band, CornerRadius::ZERO, rim);
+    let line = if horizontal {
+        Rect::from_min_max(pos2(band.center().x - 0.5 * s, band.top()), pos2(band.center().x + 0.5 * s, band.bottom()))
+    } else {
+        Rect::from_min_max(pos2(band.left(), band.center().y - 0.5 * s), pos2(band.right(), band.center().y + 0.5 * s))
+    };
+    painter.rect_filled(line, CornerRadius::ZERO, side);
 }
 
 pub fn draw_frame(painter: &Painter, center: egui::Pos2, screen: Vec2, d: &Device, s: f32) -> Rect {
@@ -252,6 +335,7 @@ pub struct ScreenChrome {
     pub safe_area: bool,
 }
 
+#[derive(Clone, Copy)]
 pub struct ScreenArgs<'a> {
     pub chrome: Option<ScreenChrome>,
     pub project: &'a Project,

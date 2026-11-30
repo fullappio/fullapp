@@ -304,6 +304,7 @@ mod tests {
                 h: 72.0,
                 kind: crate::editor::canvas::screen::DeviceKind::Phone,
                 island: false,
+                foldable: false,
             },
             landscape: true,
             scale: 2,

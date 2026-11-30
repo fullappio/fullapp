@@ -104,7 +104,7 @@ mod tests {
                 let mut placed = vec![];
                 let _ = ctx.run(Default::default(), |ctx| {
                     let painter = ctx.layer_painter(egui::LayerId::background());
-                    let device = crate::editor::canvas::screen::Device { name: "Review", w: width, h: 800.0, kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false };
+                    let device = crate::editor::canvas::screen::Device { name: "Review", w: width, h: 800.0, kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false, foldable: false };
                     placed = crate::editor::canvas::screen::draw_screen(&painter, egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 800.0) * scale), &crate::editor::canvas::screen::ScreenArgs {
                         chrome: None,
                         project: &project, root: &project.pages[0].root, page: None, rt: &rt,

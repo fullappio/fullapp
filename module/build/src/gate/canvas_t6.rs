@@ -366,7 +366,7 @@ pub(crate) mod tests {
     }
 
     fn device(size: [f32; 2]) -> crate::editor::canvas::screen::Device {
-        crate::editor::canvas::screen::Device { name: "T6", w: size[0], h: size[1], kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false }
+        crate::editor::canvas::screen::Device { name: "T6", w: size[0], h: size[1], kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false, foldable: false }
     }
 
     fn platform(device: &crate::editor::canvas::screen::Device) -> &'static str {
