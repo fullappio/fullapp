@@ -79,7 +79,7 @@ jobs:
           rm -rf "$RAW" "/Volumes/$VOLUME"
           # image de taille fixe : « -srcfolder » échoue parfois faute de place sur le
           # volume monté, alors que le disque du runner a de la place
-          SIZE="$(du -sm stage/FullApp.app | cut -f1)m"
+          SIZE="$(( $(du -sm stage/FullApp.app | cut -f1) + 64 ))m"
           echo "application : $SIZE"
           hdiutil create -size "$SIZE" -fs HFS+ -volname "$VOLUME" "$RAW"
           hdiutil attach "$RAW" -nobrowse -mountpoint "/Volumes/$VOLUME"
