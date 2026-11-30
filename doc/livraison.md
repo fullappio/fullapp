@@ -100,5 +100,6 @@ l'installation refuse de remplacer le binaire de développement et le dit.
 
 - macOS est la seule cible publiée pour l'instant (`linux` et `windows` existent dans
   le manifeste mais ne sont pas produits).
-- Les sauvegardes de projets dans le cloud (Appwrite, `api.fullapp.dev`) sont la
-  prochaine brique de cette chaîne.
+- Les sauvegardes de projets dans le cloud (Appwrite, `api.fullapp.dev`) sont en place :
+  bucket `projects` (5 Mo par projet, JSON, permissions par utilisateur), copie automatique
+  à chaque enregistrement, liste et restauration dans la page Compte.

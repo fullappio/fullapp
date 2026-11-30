@@ -9,8 +9,8 @@ use std::time::Duration;
 pub const PROJECTS_BUCKET: &str = "projects";
 /// La variable qui porte la clé serveur (`--cloud-setup`).
 pub const ADMIN_KEY_VAR: &str = "FULLAPP_APPWRITE_KEY";
-/// La limite par fichier : 50 Mo.
-const MAX_FILE: u64 = 50 * 1024 * 1024;
+/// La limite par fichier acceptee par l'offre Appwrite : 5 Mo.
+const MAX_FILE: u64 = 5 * 1024 * 1024;
 
 fn http() -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()

@@ -57,9 +57,9 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 | Copie automatique du projet ouvert à chaque enregistrement | ✅ |
 | Section « Sauvegardes cloud » dans la page Compte (liste, restaurer) | ✅ |
 | `fullapp --cloud-setup` : crée le bucket `projects` | ✅ |
-| Bucket `projects` créé sur le serveur | ⬜ |
+| Bucket `projects` créé sur le serveur (Appwrite, `api.fullapp.dev`) | ✅ |
 | Essai réel : modifier un projet, voir la sauvegarde, la restaurer | ⬜ |
-| Limite par projet : 50 Mo, JSON, permissions par utilisateur | ✅ (assumé) |
+| Limite par projet : 5 Mo (offre Appwrite), JSON, permissions par utilisateur | ✅ (assumé) |
 
 ## 6. Les services de FullApp sur Appwrite (choix b) — ⬜
 
@@ -89,3 +89,4 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 | 2026-11-30 | 4 | Crate `fullapp-update` et carte de mise à jour en bas à gauche |
 | 2026-11-30 | 5 | Sauvegardes Appwrite (code) |
 | 2026-11-30 | 2/7 | CI macOS : `.app`, DMG, ZIP, artefacts, publication sur `main` |
+| 2026-11-30 | 5 | Bucket `projects` créé (5 Mo par fichier, JSON, permissions par utilisateur) |
