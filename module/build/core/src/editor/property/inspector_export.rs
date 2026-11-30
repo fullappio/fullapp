@@ -33,7 +33,7 @@ pub fn query_widget(widget: &QueryWidget, project: &Project, loading: bool) -> S
         let path = if widget.image_type == "Asset" { crate::render::media::export_path(&widget.image) } else { widget.image.clone() };
         format!("Image.{}({}, width: {}, fit: BoxFit.contain)", if widget.image_type == "Asset" { "asset" } else { "network" }, state_literal(VarType::String, &path), widget.width)
     } else if widget.kind == "Component" {
-        project.component(widget.component).map(|c| format!("{}()", crate::export::codegen::Names::STANDARD.component_class(&c.name))).unwrap_or_else(|| "const SizedBox.shrink()".into())
+        project.component(widget.component).map(|c| format!("{}({})", crate::export::codegen::Names::STANDARD.component_class(&c.name), crate::widget::component_ref::default_args(c))).unwrap_or_else(|| "const SizedBox.shrink()".into())
     } else if loading { "const Center(child: CircularProgressIndicator())".into() } else { "const SizedBox.shrink()".into() };
     let child = format!("Padding(padding: EdgeInsets.all({}), child: {child})", widget.padding);
     if widget.center { format!("Center(child: {child})") } else { child }
@@ -256,3 +256,22 @@ Future<List<Map<String,Object?>>> «sqlite_read»(String sql, List<Object?> args
   return database.rawQuery(sql,args);
 }
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_query_empty_state_component_gets_its_parameters() {
+        let mut project = Project::blank("Test");
+        let mut root = Node::new(Kind::Column);
+        root.inspector.component_parameters.push(Variable::new("icon", VarType::String, ""));
+        root.inspector.component_parameters.push(Variable::new("title", VarType::String, "Nothing here"));
+        project.components.push(Component { id: 7, name: "emptyState".into(), root });
+        let widget = QueryWidget { kind: "Component".into(), component: 7, padding: 0.0, center: false, ..Default::default() };
+        assert_eq!(
+            query_widget(&widget, &project, false),
+            "Padding(padding: EdgeInsets.all(0), child: EmptyState(icon: '', title: 'Nothing here'))"
+        );
+    }
+}

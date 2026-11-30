@@ -170,7 +170,8 @@ pub struct TestLive {
     pub url: Option<String>,
     pub failure: Option<Failure>,
     pub cached: bool,
-    browser_opened: bool,
+    pub web: Option<crate::run::web_screen::WebScreen>,
+    pub web_error: Option<String>,
     began: Instant,
     elapsed: Option<Duration>,
     show_log: bool,
@@ -217,7 +218,8 @@ impl TestLive {
             url: None,
             failure,
             cached: false,
-            browser_opened: false,
+            web: None,
+            web_error: None,
             began: Instant::now(),
             elapsed: None,
             show_log: true,
@@ -269,7 +271,8 @@ impl TestLive {
         self.failure = None;
         self.server = None;
         self.url = None;
-        self.browser_opened = false;
+        self.web = None;
+        self.web_error = None;
         self.began = Instant::now();
         self.elapsed = None;
         self.job.lock().unwrap().step = Some(Step::Prepare);
@@ -399,10 +402,6 @@ impl TestLive {
                         live.server = Some(server);
                         live.elapsed = Some(live.began.elapsed());
                         live.job.lock().unwrap().step = Some(Step::Ready);
-                        if !live.browser_opened {
-                            live.browser_opened = true;
-                            live.open_browser();
-                        }
                     }
                 }
             }
@@ -422,6 +421,7 @@ impl TestLive {
 
     fn shut_down(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
+        self.web = None;
         self.server = None;
         self.backend = None;
         self.backend_starting = None;
@@ -706,6 +706,17 @@ fn duration(d: Duration) -> String {
 pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
     TestLive::tick(app, ctx);
     if app.test_live.is_none() { return; }
+    let device = app.canvas.current_device();
+    if let Some(live) = app.test_live.as_mut() {
+        if live.web.is_none() && live.web_error.is_none() {
+            if let Some(url) = live.url.clone() {
+                match crate::run::web_screen::WebScreen::start(&url, device.w.round() as u32, device.h.round() as u32, ctx) {
+                    Ok(web) => live.web = Some(web),
+                    Err(error) => live.web_error = Some(error),
+                }
+            }
+        }
+    }
     let light = app.dashboard.light;
     let (mut rebuild, mut close, mut sdk_choice, mut install_backend) = (false, false, None, false);
     let (mut sdk_field, mut show_log) = app.test_live.as_ref().map(|live| (live.sdk_field.clone(), live.show_log)).unwrap_or_default();
@@ -716,7 +727,16 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
     let canvas = color(ctx, Role::BuildMarketplaceLiveCanvas);
     egui::CentralPanel::default().frame(egui::Frame::new().fill(canvas)).show(ctx, |ui| {
         let full = ui.max_rect();
-        if app.preview.running.is_some() {
+        let live_web = app.test_live.as_mut().and_then(|live| live.web.as_mut());
+        if let Some(web) = live_web {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(full.shrink2(vec2(0.0, 0.0)).with_min_y(full.top() + 30.0)), |ui| crate::editor::canvas::preview_web(&mut app.canvas, &mut app.preview, web, ui));
+            crate::editor::canvas::preview_quick_toggles(&mut app.canvas, ui, full);
+            crate::setting::look::zone(ui, light, |ui| {
+                let muted = color(ui, Role::TextMuted);
+                ui.painter().text(egui::pos2(full.center().x, full.top() + 16.0), egui::Align2::CENTER_CENTER,
+                    t!("build-marketplace-live-built-in-preview"), egui::FontId::proportional(12.0), muted);
+            });
+        } else if app.preview.running.is_some() {
             ui.scope_builder(egui::UiBuilder::new().max_rect(full.shrink2(vec2(0.0, 0.0)).with_min_y(full.top() + 30.0)), |ui| crate::editor::canvas::preview_body(&mut app.canvas, &mut app.preview, &mut app.dart_preview, &mut app.editor, ui));
             crate::editor::canvas::preview_quick_toggles(&mut app.canvas, ui, full);
             crate::setting::look::zone(ui, light, |ui| {
@@ -754,6 +774,8 @@ pub fn draw(app: &mut FlowApp, ctx: &egui::Context) {
             }
         }
         if rebuild && live.imported.is_some() {
+            live.web = None;
+            live.web_error = None;
             live.start_build(&project, ctx);
         }
         if install_backend {
@@ -854,6 +876,10 @@ fn chrome(ctx: &egui::Context, live: &TestLive, rebuild: &mut bool, close: &mut 
             }
             if let Some(summary) = &live.imported {
                 ui.label(RichText::new(t!("build-marketplace-live-imported", summary = summary.as_str())).size(12.0).color(muted));
+            }
+            if let Some(error) = &live.web_error {
+                ui.add_space(8.0);
+                ui.add(egui::Label::new(RichText::new(error).size(12.0).color(yellow)).wrap().selectable(true));
             }
             if live.backend.is_some() || live.backend_starting.is_some() {
                 ui.add_space(10.0);

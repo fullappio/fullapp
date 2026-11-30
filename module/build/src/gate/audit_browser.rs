@@ -795,11 +795,14 @@ impl Session {
                 loop {
                     self.draw(vec![]);
                     let live = self.app.test_live.as_ref().ok_or("No Test Live run")?;
-                    let ready = live.url.is_some();
+                    let web = match live.web.as_ref() {
+                        Some(web) => web.ready() || web.error().is_some(),
+                        None => live.web_error.is_some(),
+                    };
                     let reached = match until.as_str() {
                         "imported" => live.imported.is_some() || live.failure.is_some(),
-                        "ready" => ready,
-                        _ => ready || live.failure.is_some(),
+                        "ready" => live.url.is_some() && web,
+                        _ => (live.url.is_some() && web) || live.failure.is_some(),
                     };
                     if reached { break; }
                     if began.elapsed() > timeout { return Err(format!("Test Live didn't reach {until} in time")); }
@@ -1125,6 +1128,11 @@ impl Session {
         if let Some(live) = &self.app.test_live {
             state["test_live"] = json!({"id":live.id,"name":live.name,"step":live.step().map(|s|format!("{s:?}")),
                 "imported":live.imported,"url":live.url,"cached":live.cached,
+                "web":match (&live.web, &live.web_error) {
+                    (Some(web), _) => json!({"url":web.url,"ready":web.ready(),"error":web.error()}),
+                    (None, Some(error)) => json!({"error":error}),
+                    (None, None) => json!(null),
+                },
                 "failure":live.failure.as_ref().map(|f|json!({"kind":format!("{:?}",f.kind),"title":f.title,"detail":f.detail})),
                 "log_tail":live.lines().iter().rev().take(40).rev().cloned().collect::<Vec<_>>(),
                 "preview":self.app.preview.running.is_some(),"project_pages":self.app.project.pages.len(),"no_save":self.app.no_save,

@@ -1526,6 +1526,35 @@ pub fn preview_body(canvas: &mut CanvasView, preview: &mut PreviewState, dart_pr
     crate::editor::tone::region(ui, |ui| preview_with_header(canvas, preview, dart_preview, editor, ui, false))
 }
 
+/// The compiled web app, painted inside the same device frame as the model preview.
+pub fn preview_web(canvas: &mut CanvasView, preview: &mut PreviewState, web: &mut crate::run::web_screen::WebScreen, ui: &mut Ui) {
+    crate::editor::tone::region(ui, |ui| {
+        let full = ui.max_rect();
+        ui.painter().rect_filled(full, CornerRadius::ZERO, color(ui, Role::BuildCanvasPreviewBg));
+        let area = Rect::from_min_max(full.min, pos2(full.right(), full.bottom() - 52.0));
+        let dev = canvas.current_device();
+        let dsize = device_size(&dev, canvas.landscape);
+        let s = (fit_scale(area, dsize).min(1.2) * preview.zoom).clamp(0.1, 3.0);
+        let painter = ui.painter().clone();
+        let screen_rect = if canvas.frame { draw_frame_on(&painter, &*ui, area.center(), dsize * s, &dev, s) } else { Rect::from_center_size(area.center(), dsize * s) };
+        web.tick(ui.ctx());
+        if let Some(texture) = web.texture() {
+            painter.image(texture.id(), screen_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        } else {
+            let center = screen_rect.center();
+            if let Some(error) = web.error() {
+                painter.text(center, Align2::CENTER_CENTER, error, FontId::proportional(12.0), color(ui, Role::BuildStudioYellow));
+            } else {
+                egui::Spinner::new().size(26.0).color(color(ui, Role::Accent)).paint_at(ui, Rect::from_center_size(center - vec2(0.0, 18.0), vec2(26.0, 26.0)));
+                painter.text(center + vec2(0.0, 18.0), Align2::CENTER_CENTER, t!("build-marketplace-live-loading-the-compiled-app"), FontId::proportional(12.0), color(ui, Role::TextMuted));
+            }
+        }
+        if screen_rect.is_positive() {
+            web.interact(ui, screen_rect);
+        }
+    });
+}
+
 pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: Rect) {
     let buttons = 6.0;
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 28.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 34.0));
