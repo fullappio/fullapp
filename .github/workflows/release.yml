@@ -66,9 +66,14 @@ jobs:
           </plist>
           PLIST
           codesign --force --deep --sign - "$APP"
+          strip -x "$APP/Contents/MacOS/fullapp" || true
+          du -sh "$APP"
 
       - name: DMG et ZIP
         run: |
+          # le dossier de compilation (skia, dépendances) ne tient pas à côté du DMG
+          rm -rf target
+          df -h /
           hdiutil create -volname "FullApp $VERSION" -srcfolder stage -ov -format UDZO "dist/FullApp-$VERSION-mac.dmg"
           (cd stage && ditto -c -k --sequesterRsrc --keepParent FullApp.app "../dist/FullApp-$VERSION-mac.zip")
           shasum -a 256 "dist/FullApp-$VERSION-mac.zip" | cut -d' ' -f1 > dist/sha256.txt
