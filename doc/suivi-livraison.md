@@ -24,7 +24,7 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 | DMG (`FullApp-<version>-mac.dmg`) pour le téléchargement | ✅ |
 | ZIP (`FullApp-<version>-mac.zip`) pour la mise à jour, avec SHA-256 | ✅ |
 | Artefacts téléchargeables depuis chaque passage (Actions) | ✅ |
-| Premier passage vert sur `dev`, puis `main` | ⬜ |
+| Premier passage vert sur `dev` et `main` | ✅ (30/11, run `46331703148`) |
 
 ## 3. Cloudflare — 🟡
 
@@ -49,7 +49,8 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 | Vérification au lancement puis toutes les 6 h (`FULLAPP_UPDATE_DISABLE`) | ✅ |
 | Version affichée dans le menu utilisateur | ✅ |
 | Essai local avec `FULLAPP_UPDATE_URL` | ⬜ |
-| Vraie mise à jour 0.0.1 → 0.0.2 sur le Mac | ⬜ |
+| Vraie mise à jour 0.0.1 → 0.0.2 sur le Mac | ⬜ (à faire à la prochaine version) |
+| Repli sur le Worker quand `updates.fullapp.dev` ne répond pas | ✅ |
 
 ## 5. Sauvegardes cloud (Appwrite, `api.fullapp.dev`) — 🟡
 
@@ -79,7 +80,7 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 
 | Point | État |
 |---|---|
-| DMG macOS en téléchargement direct | ✅ (chaîne) |
+| DMG macOS en téléchargement direct | ✅ ([Release v0.0.1](https://github.com/Mabzadev/fullapp/releases/tag/v0.0.1), DMG 58 Mo) |
 | Mise à jour automatique dans l'application | ✅ (code) / ⬜ (essai réel) |
 | Version web de l'éditeur hébergée sur Cloudflare | ⬜ (hors périmètre pour l'instant : binaire natif, pas de cible wasm) |
 
@@ -95,3 +96,4 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 | 2026-11-30 | 2 | Release `v0.0.1` publiée : DMG 59,8 Mo, ZIP 54,7 Mo, manifeste écrit |
 | 2026-11-30 | 3 | Worker Cloudflare `fullapp-updates` déployé, page et manifeste en ligne |
 | 2026-11-30 | 4 | Repli automatique sur le Worker quand le domaine n'est pas attaché |
+| 2026-11-30 | 2 | CI verte : DMG en image de taille fixe, Release et manifeste à chaque passage sur `main` |

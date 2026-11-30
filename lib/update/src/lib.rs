@@ -152,9 +152,9 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
     }
 }
 
-fn http() -> reqwest::blocking::Client {
+fn http(timeout: std::time::Duration) -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(120))
+        .timeout(timeout)
         .connect_timeout(std::time::Duration::from_secs(10))
         .user_agent(format!("FullApp/{}", env!("CARGO_PKG_VERSION")))
         .build()
@@ -163,7 +163,7 @@ fn http() -> reqwest::blocking::Client {
 
 /// Lit le manifeste. `Ok(None)` quand le serveur n'en publie pas encore (`404`).
 pub fn check(url: &str) -> Result<Option<Release>, String> {
-    let response = http()
+    let response = http(std::time::Duration::from_secs(15))
         .get(url)
         .header("Accept", "application/json")
         .send()
@@ -201,7 +201,7 @@ fn sha256(bytes: &[u8]) -> String {
 pub fn download(release: &Release, dir: &Path) -> Result<Staged, String> {
     let asset = release.asset().ok_or_else(|| "aucun paquet pour cette plateforme".to_string())?;
     std::fs::create_dir_all(dir).map_err(|error| format!("dossier de mise à jour : {error}"))?;
-    let response = http()
+    let response = http(std::time::Duration::from_secs(600))
         .get(&asset.url)
         .send()
         .map_err(|error| format!("téléchargement impossible : {error}"))?;
