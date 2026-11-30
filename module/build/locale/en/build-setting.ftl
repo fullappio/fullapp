@@ -522,7 +522,6 @@ build-setting-firebase-connect-missing = Signing in with Google needs an OAuth d
 build-setting-firebase-connect-no-project = No Firebase project was found for this account.
 build-setting-firebase-connect-partial = Platforms not configured: { $platforms }.
 build-setting-firebase-connect-platforms = Configured platforms: { $platforms }.
-build-setting-firebase-connect-title = Google connection
 build-setting-firebase-project-id = Firebase Project ID
 build-setting-firebase-project-id-error = Use lowercase letters, numbers and hyphens.
 build-setting-firebase-project-name = Project Name

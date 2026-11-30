@@ -2,8 +2,8 @@
 //!
 //! Le client OAuth est un client « application de bureau » : la redirection se
 //! fait sur `http://127.0.0.1:<port>` (PKCE, aucun secret dans l'URL). Sans
-//! client OAuth configuré, l'appel préparé utilise le compte de service déjà
-//! enregistré dans Réglages › Backend › Accès admin.
+//! client OAuth configuré, le panneau le dit et propose le compte de service
+//! déjà enregistré dans Réglages › Backend › Accès admin.
 
 use crate::core::model::{bundle_id, Project};
 use crate::core::project_setting::firebase;
@@ -68,8 +68,10 @@ impl Session {
         Ok(Session { token: account.token()? })
     }
 
-    pub fn projects(&self) -> Result<Vec<FirebaseProject>, String> {
-        let base = api_base();
+    pub fn projects(&self) -> Result<Vec<FirebaseProject>, String> { self.projects_at(&api_base()) }
+
+    pub fn projects_at(&self, base: &str) -> Result<Vec<FirebaseProject>, String> {
+        let base = base.trim_end_matches('/');
         let mut out = vec![];
         let mut page: Option<String> = None;
         for _ in 0..20 {
@@ -92,8 +94,10 @@ impl Session {
 
     /// Lit la configuration des apps Android, iOS et Web du projet Firebase.
     /// Les apps absentes sont créées pour le paquet du projet.
-    pub fn fetch(&self, project: &Project, project_id: &str) -> Result<Fetched, String> {
-        let base = api_base();
+    pub fn fetch(&self, project: &Project, project_id: &str) -> Result<Fetched, String> { self.fetch_at(&api_base(), project, project_id) }
+
+    pub fn fetch_at(&self, base: &str, project: &Project, project_id: &str) -> Result<Fetched, String> {
+        let base = base.trim_end_matches('/').to_string();
         let project_id = project_id.trim();
         if project_id.is_empty() { return Err("Le projet Firebase n'est pas choisi.".into()); }
         let mut missing = vec![];
@@ -214,7 +218,7 @@ pub fn apply(project: &mut Project, fetched: &Fetched) {
 }
 
 pub fn client_configured() -> bool {
-    std::env::var(CLIENT_ID_ENV).is_ok_and(|id| !id.trim().is_empty())
+    [CLIENT_ID_ENV, CLIENT_SECRET_ENV].iter().all(|key| std::env::var(key).is_ok_and(|value| !value.trim().is_empty()))
 }
 
 /// Prépare la connexion OAuth (PKCE) et lance l'attente du retour du
@@ -254,6 +258,10 @@ fn wait_for_code(listener: &TcpListener, expected_state: &str) -> Result<String,
                 let first = request.lines().next().unwrap_or("");
                 let query = first.split_whitespace().nth(1).and_then(|path| path.split_once('?').map(|(_, q)| q)).unwrap_or("");
                 let params: BTreeMap<String, String> = query.split('&').filter_map(|pair| pair.split_once('=')).map(|(k, v)| (k.to_string(), decode(v))).collect();
+                if params.is_empty() {
+                    let _ = write!(stream, "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+                    continue;
+                }
                 let ok = params.get("state").map(String::as_str) == Some(expected_state) && params.contains_key("code");
                 let message = if ok { "Connexion Google terminée. Vous pouvez fermer cette fenêtre." } else { "La connexion Google a échoué : revenez dans FullApp." };
                 let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<!doctype html><meta charset=utf-8><title>FullApp</title><p>{message}</p>");
@@ -271,7 +279,7 @@ fn wait_for_code(listener: &TcpListener, expected_state: &str) -> Result<String,
 }
 
 fn read_request(stream: &mut TcpStream) -> String {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let mut buffer = [0u8; 8192];
     let mut text = String::new();
     loop {
@@ -426,6 +434,100 @@ mod tests {
             "scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform"] {
             assert!(url.contains(part), "{part}\n{url}");
         }
+    }
+
+    #[test]
+    fn the_loopback_callback_returns_googles_code() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let browser = std::thread::spawn(move || {
+            let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(stream, "GET /?state=s1&code=the-code HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).unwrap();
+            answer
+        });
+        assert_eq!(wait_for_code(&listener, "s1").unwrap(), "the-code");
+        assert!(browser.join().unwrap().contains("Connexion Google terminée"));
+    }
+
+    #[test]
+    fn the_loopback_callback_ignores_a_request_without_a_query() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let browser = std::thread::spawn(move || {
+            let mut probe = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(probe, "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+            let mut answer = [0u8; 64];
+            let _ = probe.read(&mut answer);
+            let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(stream, "GET /?state=s2&code=after-probe HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+            let mut rest = String::new();
+            stream.read_to_string(&mut rest).unwrap();
+        });
+        assert_eq!(wait_for_code(&listener, "s2").unwrap(), "after-probe");
+        browser.join().unwrap();
+    }
+
+    #[test]
+    fn the_loopback_callback_refuses_another_state() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let browser = std::thread::spawn(move || {
+            let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(stream, "GET /?state=other&code=stolen HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+            let mut answer = String::new();
+            let _ = stream.read_to_string(&mut answer);
+        });
+        let error = wait_for_code(&listener, "expected").unwrap_err();
+        assert!(error.contains("ne correspond pas"), "{error}");
+        browser.join().unwrap();
+    }
+
+    fn mock_firebase(requests: usize) -> (String, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base64 = |text: &str| base64::engine::general_purpose::STANDARD.encode(text.as_bytes());
+        let android = base64(GOOGLE_SERVICES);
+        let ios = base64(PLIST);
+        let server = std::thread::spawn(move || {
+            for _ in 0..requests {
+                let (mut stream, _) = listener.accept().unwrap();
+                let request = read_request(&mut stream);
+                let path = request.lines().next().and_then(|line| line.split_whitespace().nth(1)).unwrap_or("/");
+                let body = match path {
+                    "/v1beta1/projects?pageSize=100" => r#"{"results":[{"projectId":"demo-connect","displayName":"Demo Connect"}]}"#.to_string(),
+                    "/v1beta1/projects/demo-connect/androidApps" => r#"{"apps":[{"name":"projects/demo-connect/androidApps/1","packageName":"com.mycompany.mytesta"}]}"#.to_string(),
+                    "/v1beta1/projects/demo-connect/androidApps/1/config" => format!(r#"{{"configFileContents":"{android}"}}"#),
+                    "/v1beta1/projects/demo-connect/iosApps" => r#"{"apps":[{"name":"projects/demo-connect/iosApps/1","bundleId":"com.mycompany.mytesta"}]}"#.to_string(),
+                    "/v1beta1/projects/demo-connect/iosApps/1/config" => format!(r#"{{"configFileContents":"{ios}"}}"#),
+                    "/v1beta1/projects/demo-connect/webApps" => r#"{"apps":[{"name":"projects/demo-connect/webApps/1"}]}"#.to_string(),
+                    "/v1beta1/projects/demo-connect/webApps/1/config" => r#"{"sdkConfig":"{\"apiKey\":\"AIzaWeb\",\"authDomain\":\"demo-connect.firebaseapp.com\",\"projectId\":\"demo-connect\",\"messagingSenderId\":\"123456789012\",\"appId\":\"1:123456789012:web:9\"}"}"#.to_string(),
+                    other => { let _ = write!(stream, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); panic!("unexpected Firebase request: {other}"); }
+                };
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (format!("http://127.0.0.1:{port}"), server)
+    }
+
+    #[test]
+    fn a_google_session_lists_projects_and_configures_the_chosen_one() {
+        let (base, server) = mock_firebase(7);
+        let session = Session::from_token("access-token");
+        let projects = session.projects_at(&base).unwrap();
+        assert_eq!(projects, [FirebaseProject { id: "demo-connect".into(), name: "Demo Connect".into() }]);
+        let mut p = project();
+        p.package_name = "com.mycompany.mytesta".into();
+        let fetched = session.fetch_at(&base, &p, &projects[0].id).unwrap();
+        assert!(fetched.missing.is_empty(), "{:?}", fetched.missing);
+        assert_eq!(fetched.platforms(), ["Android", "iOS", "Web"]);
+        apply(&mut p, &fetched);
+        assert_eq!(firebase::PROJECT_ID.or(&p, ""), "demo-connect");
+        assert_eq!(firebase::ANDROID_JSON.get(&p), GOOGLE_SERVICES);
+        assert_eq!(firebase::IOS_PLIST.get(&p), PLIST);
+        assert!(export::connected(&p));
+        server.join().unwrap();
     }
 
     #[test]
