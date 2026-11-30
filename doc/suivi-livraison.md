@@ -32,10 +32,10 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 |---|---|
 | Page de téléchargement `cloudflare/site/index.html` | ✅ |
 | Manifeste `latest.json` (version, ZIP, DMG, empreinte, taille) | ✅ |
-| Worker `fullapp-updates` déployé (`workers.dev`) | ✅ `https://fullapp-updates.fullapp-bc0.workers.dev` |
+| Worker `fullapp-updates` déployé (`workers.dev`) | ✅ `https://fullapp-updates.mbza.workers.dev` |
 | `…/latest.json` servi (HTTP 200, 406 octets) | ✅ |
-| Secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | ⬜ (jeton OAuth sans `pages:write` ; Worker déployé à la main) |
-| Domaine `updates.fullapp.dev` sur le Worker | ⬜ (CNAME ou Custom domain, droits DNS à ajouter) |
+| Secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | ✅ posés (compte Mabza `8706f1b6…`) |
+| Domaine `updates.fullapp.dev` sur le Worker | ⬜ (CNAME ou Custom domain à ajouter côté Cloudflare) |
 | `https://updates.fullapp.dev/latest.json` en ligne | ⬜ |
 | Pages `fullapp-studio` | ⛔ inutile : le jeton n'a pas `pages:write`, le Worker suffit |
 
@@ -93,7 +93,9 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 | 2026-11-30 | 5 | Sauvegardes Appwrite (code) |
 | 2026-11-30 | 2/7 | CI macOS : `.app`, DMG, ZIP, artefacts, publication sur `main` |
 | 2026-11-30 | 5 | Bucket `projects` créé (5 Mo par fichier, JSON, permissions par utilisateur) |
-| 2026-11-30 | 2 | Release `v0.0.1` publiée : DMG 59,8 Mo, ZIP 54,7 Mo, manifeste écrit |
+| 2026-11-30 | 2 | Release `v0.0.1` publiée (DMG 58 Mo, ZIP 54,7 Mo), puis reconstruite avec signature valide (strip avant codesign) |
 | 2026-11-30 | 3 | Worker Cloudflare `fullapp-updates` déployé, page et manifeste en ligne |
 | 2026-11-30 | 4 | Repli automatique sur le Worker quand le domaine n'est pas attaché |
 | 2026-11-30 | 2 | CI verte : DMG en image de taille fixe, Release et manifeste à chaque passage sur `main` |
+| 2026-11-30 | 2 | Signature ad-hoc corrigée (le binaire était modifié après codesign) : l'app installée se lance |
+| 2026-11-30 | 3 | Jeton Cloudflare posé dans les secrets GitHub ; Worker déployé sur le compte Mabza |

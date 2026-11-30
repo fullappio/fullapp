@@ -54,8 +54,8 @@ Pour publier :
 Le site et le manifeste sont servis par le Worker **`fullapp-updates`**
 (`cloudflare/wrangler.toml`, fichiers statiques de `cloudflare/site/`) :
 
-- `https://fullapp-updates.fullapp-bc0.workers.dev/` — page de téléchargement ;
-- `https://fullapp-updates.fullapp-bc0.workers.dev/latest.json` — manifeste.
+- `https://fullapp-updates.mbza.workers.dev/` — page de téléchargement ;
+- `https://fullapp-updates.mbza.workers.dev/latest.json` — manifeste.
 
 `updates.fullapp.dev` reste l'adresse par défaut de l'application ; le Worker est le
 repli automatique tant que le domaine n'est pas attaché (Cloudflare → Workers →

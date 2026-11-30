@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 /// Le manifeste publié par la chaîne de livraison (Cloudflare, domaine).
 pub const MANIFEST_URL: &str = "https://updates.fullapp.dev/latest.json";
 /// Le même manifeste sur le Worker Cloudflare, quand le domaine n'est pas encore attaché.
-pub const FALLBACK_URL: &str = "https://fullapp-updates.fullapp-bc0.workers.dev/latest.json";
+pub const FALLBACK_URL: &str = "https://fullapp-updates.mbza.workers.dev/latest.json";
 /// Remplace l'adresse du manifeste (tests, préproduction).
 pub const URL_VAR: &str = "FULLAPP_UPDATE_URL";
 /// Coupe toute vérification de mise à jour.

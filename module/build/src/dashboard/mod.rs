@@ -267,6 +267,10 @@ pub fn user_menu(app: &mut FlowApp, ui: &mut Ui, at: egui::Pos2, pivot: Align2, 
                     app.dashboard.page = Page::Billing;
                     app.dashboard.user_menu = false;
                 }
+                if user_row(ui, &t!("build-dashboard-update-check"), glyph::SEARCH, 38.0, p.text, &p).clicked() {
+                    app.dashboard.update.start_check(ui.ctx());
+                    app.dashboard.user_menu = false;
+                }
                 menu_rule(ui, 262.0, edge);
                 if user_row(ui, &t!("build-dashboard-fullapp-studio-docs"), '\u{e05f}', 32.0, p.text, &p).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(crate::brand::SITE));

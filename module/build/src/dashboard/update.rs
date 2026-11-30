@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 const KEY: &str = "updates";
-const EVERY: u64 = 6 * 60 * 60;
+const EVERY: u64 = 30 * 60;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum Status {
@@ -241,13 +241,13 @@ mod tests {
 
     #[test]
     fn a_published_version_above_the_running_one_is_offered() {
-        let release = fullapp_update::Release::parse(r#"{"version":"0.0.2","notes":"corrige le menu"}"#).unwrap();
+        let next = fullapp_update::Release::parse(r#"{"version":"99.0.0","notes":"corrige le menu"}"#).unwrap();
+        assert!(next.newer_than(Update::version()));
         let mut update = Update::default();
-        update.release = Some(release.clone()).filter(|release| release.newer_than(Update::version()));
-        assert_eq!(Update::version(), "0.0.1");
+        update.release = Some(next).filter(|release| release.newer_than(Update::version()));
         assert!(update.available().is_some());
-        let older = fullapp_update::Release::parse(r#"{"version":"0.0.1"}"#).unwrap();
-        assert!(older.newer_than(Update::version()) == false);
+        let same = fullapp_update::Release::parse(&format!(r#"{{"version":"{}"}}"#, Update::version())).unwrap();
+        assert!(!same.newer_than(Update::version()));
     }
 
     #[test]
