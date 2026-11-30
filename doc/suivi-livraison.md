@@ -15,6 +15,17 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 | `README.md`, `doc/livraison.md` | ✅ |
 | Build reproductible sans `evidence/` (12 fichiers harnais dans `module/build/src/gate/harness/`) | ✅ |
 
+## 0. Deux applications
+
+| Application | Paquet | Identifiant | Mise à jour | Usage |
+|---|---|---|---|---|
+| **FullApp Studio** | `FullApp.app` | `dev.fullapp.studio` | automatique, versions publiées | la version normale, jamais modifiée à la main |
+| **FullApp Dev** | `FullApp Dev.app` | `dev.fullapp.studio.dev` | aucune (coupée) | la version de travail, installée à part pour les essais |
+
+`./script/build_dev_mac.sh [--release]` construit `dist/FullApp Dev.app` (`FULLAPP_DEV=1`), avec son
+propre identifiant, sa propre icône et son propre paquet : Studio n'est jamais remplacé. La version
+affichée est `0.0.3-dev`. Les données (projets, préférences) restent partagées.
+
 ## 2. Chaîne de compilation — 🟡
 
 | Point | État |

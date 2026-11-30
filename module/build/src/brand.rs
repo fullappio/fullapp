@@ -1,12 +1,14 @@
 pub use fullapp_build_core::brand::*;
 use std::path::PathBuf;
 
-pub const NAME: &str = "FullApp";
+/// La version de travail : « FullApp Dev », séparée de « FullApp Studio ».
+pub const DEV: bool = option_env!("FULLAPP_DEV").is_some();
+pub const NAME: &str = if DEV { "FullApp Dev" } else { "FullApp" };
 pub const SITE: &str = "https://fullapp.dev";
 pub const REPOSITORY: &str = "https://github.com/Mabzadev/fullapp";
 pub const ISSUES: &str = "https://github.com/Mabzadev/fullapp/issues";
 pub const RELEASES: &str = "https://github.com/Mabzadev/fullapp/releases";
-pub const APP_ID: &str = "FullApp";
+pub const APP_ID: &str = if DEV { "FullAppDev" } else { "FullApp" };
 const CODE_DIR: &str = "FullApp Projects";
 
 pub(crate) fn use_audit_data_dir(directory: PathBuf) {

@@ -66,9 +66,12 @@ pub fn check_available() -> Result<Option<Release>, String> {
     Err(last)
 }
 
-/// Vrai quand l'utilisateur (ou un banc) a coupé les mises à jour.
+/// La version de travail ne se met jamais à jour vers la version publiée.
+pub const DEV: bool = option_env!("FULLAPP_DEV").is_some();
+
+/// Vrai quand l'utilisateur (ou un banc) a coupé les mises à jour, ou en version de travail.
 pub fn disabled() -> bool {
-    std::env::var_os(DISABLE_VAR).is_some()
+    DEV || std::env::var_os(DISABLE_VAR).is_some()
 }
 
 /// L'archive d'une plateforme dans le manifeste.

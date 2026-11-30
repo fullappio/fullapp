@@ -58,6 +58,11 @@ impl Update {
         env!("CARGO_PKG_VERSION")
     }
 
+    /// La version affichée : `0.0.3-dev` dans la version de travail.
+    pub fn label() -> String {
+        if crate::brand::DEV { format!("{}-dev", Self::version()) } else { Self::version().to_string() }
+    }
+
     fn load() -> Saved {
         fullapp_store::preference::read_preferences::<Saved>(KEY).ok().flatten().unwrap_or_default()
     }
