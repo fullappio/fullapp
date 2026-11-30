@@ -1495,10 +1495,14 @@ pub(crate) mod ui_test {
             for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
             let output = frame(&ctx, &mut app, size, vec![]);
             assert!(output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Text(text) if text.galley.job.text == "Edit Field")), "Pencil must open the field form");
-            let combo = output.shapes.iter().filter_map(|shape| match &shape.shape {
-                egui::Shape::Text(text) if text.galley.job.text == "String" => Some(text.pos + text.galley.size() / 2.0),
+            let data_type_y = output.shapes.iter().filter_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.job.text == "Data Type" => Some(text.pos.y),
                 _ => None,
-            }).last().expect("Field type selector must be visible in the popup");
+            }).last().expect("the Data Type label");
+            let combo = output.shapes.iter().filter_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.job.text == "String" && text.pos.y > data_type_y => Some(text.pos + text.galley.size() / 2.0),
+                _ => None,
+            }).min_by(|a, b| a.y.total_cmp(&b.y)).expect("Field type selector must be visible in the popup");
             for pressed in [true, false] {
                 frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(combo), egui::Event::PointerButton {
                     pos: combo, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,

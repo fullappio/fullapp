@@ -11,8 +11,8 @@ rect 1297.3 14.5 17.3 4.7 fill 00bf9cff stroke 0 00000000
 rect 1297.3 18.2 6.9 8.3 fill 00bf9cff stroke 0 00000000
 rect 1303.2 21.8 9.5 4.7 fill 00bf9cff stroke 0 00000000
 shape 1297.3 25.5 6.2 7
-rect 1182 45 318 8955 fill 131416ff stroke 0 00000000
-rect 1188 45 302 8949 fill 16181bff stroke 1 2e333aff
+rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
+rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
 text 1201 59.5 e6e7eaff "\u{e819}"
 text 1222 58.5 e6e7eaff "TextField"
 rect 1201 82 162 32 fill 121415ff stroke 1 2e333aff
@@ -430,11 +430,11 @@ circle 1456 4358 7 ffffffff
 line 1189 4383.5 1489 4383.5 1 21252aff
 text 1201 4402 e6e7eaff "Additional Flutter Properties"
 text 1461.5 4402.5 969aa1ff "\u{e06f}"
-line 1182 45 1182 9000 0 00000000
-rect 1138.6 4181.4 6.7 150.5 fill 323232ff stroke 0 00000000
+line 1182 45 1182 8972 0 00000000
+rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff
 text 1142.5 58.5 e6e7eaff "\u{e29a}"
-circle 1164 3809.1 15 17181cff
-text 1155.5 3800.6 969aa1ff "\u{e6de}"
-circle 1164 5245.9 15 17181cff
-text 1155.5 5237.4 969aa1ff "\u{e12e}"
+circle 1164 3795.1 15 17181cff
+text 1155.5 3786.6 969aa1ff "\u{e6de}"
+circle 1164 5231.9 15 17181cff
+text 1155.5 5223.4 969aa1ff "\u{e12e}"
