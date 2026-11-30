@@ -95,6 +95,39 @@ pub enum LeftTab {
     TestPilot,
 }
 
+impl LeftTab {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Palette => "palette",
+            Self::Pages => "pages",
+            Self::Search => "search",
+            Self::Components => "components",
+            Self::Storyboard => "storyboard",
+            Self::TestMode => "test-mode",
+            Self::DataTypes => "data-types",
+            Self::Backend => "backend",
+            Self::CloudFunctions => "cloud-functions",
+            Self::CustomCode => "custom-code",
+            Self::AppState => "app-state",
+            Self::Media => "media",
+            Self::Theme => "theme",
+            Self::Settings => "settings",
+            Self::ApiCalls => "api-calls",
+            Self::AppEvents => "app-events",
+            Self::AiAgents => "ai-agents",
+            Self::TestPilot => "test-pilot",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        [
+            Self::Palette, Self::Pages, Self::Search, Self::Components, Self::Storyboard, Self::TestMode, Self::DataTypes,
+            Self::Backend, Self::CloudFunctions, Self::CustomCode, Self::AppState, Self::Media, Self::Theme, Self::Settings,
+            Self::ApiCalls, Self::AppEvents, Self::AiAgents, Self::TestPilot,
+        ].into_iter().find(|tab| tab.key() == key)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RightTab {
     Properties,
@@ -152,6 +185,8 @@ pub struct FlowApp {
     pub preview: crate::editor::preview::PreviewState,
     pub test_mode: crate::run::dart_preview::TestMode,
     pub left_panel: crate::editor::left::LeftPanel,
+    pub rail_order: crate::editor::left::rail_order::RailOrder,
+    pub backend_order: crate::setting::app_setting::backend_order::BackendOrder,
     pub palette: crate::editor::left::palette::PaletteState,
     pub dialogs: crate::studio::dialogs::Dialogs,
     pub right_panel_width: Option<f32>,
@@ -273,6 +308,8 @@ impl FlowApp {
                 app.ai.window_geometry = crate::ai::window::Geometry::load(storage);
                 app.dashboard.light = crate::studio::desktop_theme::load_light(storage);
                 app.page_overview.load(storage);
+                app.rail_order.restore(&*storage);
+                app.backend_order.restore(&*storage);
                 app.palette.list = app.palette.preferences.restore(storage, app.editor.path.as_deref());
             }
         }
@@ -325,6 +362,8 @@ impl FlowApp {
             preview: Default::default(),
             test_mode: Default::default(),
             left_panel: Default::default(),
+            rail_order: Default::default(),
+            backend_order: Default::default(),
             palette: Default::default(),
             dialogs: Default::default(),
             right_panel_width: None,
@@ -2176,6 +2215,8 @@ impl FlowApp {
             self.ai.window_geometry.save(storage);
             crate::studio::desktop_theme::save_light(storage, self.dashboard.light);
             self.page_overview.save(storage);
+            self.rail_order.flush(storage);
+            self.backend_order.flush(storage);
             self.palette.preferences.flush(storage);
         }
     }

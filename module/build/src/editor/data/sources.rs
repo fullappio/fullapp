@@ -65,6 +65,8 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
 fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
     ui.spacing_mut().item_spacing.y = 0.0;
     let firebase = app.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").count();
+    let firebase_on = firebase > 0 || crate::setting::integration::admin::enabled(&app.project, crate::setting::integration::admin::Kind::Firebase);
+    if firebase_on {
     cloud_category(app, ui, "cloud_firebase_open", &t!("build-data-firebase-cloud-functions"), firebase, CloudMark::Firebase, |app, ui| {
         if "package.json".contains(query) {
             if cloud_row(ui, "package.json", 18.0, app.schema.cloud_package_open) {
@@ -81,8 +83,11 @@ fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
             }
         }
     });
+    }
     let edge = crate::action::online::EDGE;
     let supabase = app.project.custom_code.iter().filter(|f| f.category == edge).count();
+    let supabase_on = supabase > 0 || crate::action::online::supabase(&app.project);
+    if supabase_on {
     cloud_category(app, ui, "cloud_supabase_open", &t!("build-data-supabase-edge-functions"), supabase, CloudMark::Supabase, |app, ui| {
         let indices: Vec<usize> = app.project.custom_code.iter().enumerate()
             .filter(|(_, f)| f.category == edge && f.name.to_lowercase().contains(query)).map(|(i, _)| i).collect();
@@ -94,6 +99,7 @@ fn cloud_list(app: &mut FlowApp, ui: &mut Ui, query: &str) {
             }
         }
     });
+    }
 }
 
 fn cloud_category(app: &mut FlowApp, ui: &mut Ui, id: &str, title: &str, count: usize, mark: CloudMark, body: impl FnOnce(&mut FlowApp, &mut Ui)) {

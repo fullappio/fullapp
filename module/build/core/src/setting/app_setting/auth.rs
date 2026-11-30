@@ -123,7 +123,8 @@ pub fn resolve_library_pages(merged: &mut Project) {
 
 pub fn firebase_set_up(p: &Project) -> bool { crate::action::online::firebase(p) }
 pub fn firebase_files(p: &Project) -> bool {
-    firebase_set_up(p) && (crate::run::local_backend::firebase(p) || !setting::firebase::ANDROID_CONFIG.is_blank(p) || !setting::firebase::IOS_CONFIG.is_blank(p))
+    firebase_set_up(p) && (crate::run::local_backend::firebase(p) || crate::setting::project_setup::firebase::export::connected(p)
+        || !setting::firebase::ANDROID_CONFIG.is_blank(p) || !setting::firebase::IOS_CONFIG.is_blank(p))
 }
 pub fn supabase_set_up(p: &Project) -> bool { crate::action::online::supabase(p) }
 pub fn appwrite_set_up(p: &Project) -> bool { crate::setting::integration::appwrite::enabled(p) }

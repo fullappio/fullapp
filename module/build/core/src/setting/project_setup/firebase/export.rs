@@ -252,6 +252,18 @@ mod disconnect_tests {
     use super::*;
 
     #[test]
+    fn a_google_setup_without_file_paths_counts_as_connected() {
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        let text = r#"{"project_info":{"project_number":"123456789012","project_id":"demo-connect","storage_bucket":"demo-connect.appspot.com"},
+          "client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:abc","android_client_info":{"package_name":"com.mycompany.mytesta"}},
+          "api_key":[{"current_key":"AIzaAndroid"}]}],"configuration_version":"1"}"#;
+        set_options(&mut p, "android", parse_google_services(text, "com.mycompany.mytesta").unwrap());
+        assert!(firebase::ANDROID_CONFIG.is_blank(&p) && firebase::IOS_CONFIG.is_blank(&p));
+        assert!(connected(&p));
+        assert!(crate::setting::app_setting::auth::firebase_files(&p));
+    }
+
+    #[test]
     fn disconnecting_removes_the_firebase_project_and_keeps_its_features() {
         let mut p = crate::core::model::project_from_template("Blank", "mytesta");
         crate::run::local_backend::enable_firebase(&mut p, "demo-mytesta");
