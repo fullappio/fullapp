@@ -307,7 +307,7 @@ mod tests {
         p.pages[0].root.children = vec![fixed, hidden];
         p.pages[0].app_bar = None;
         p.pages[0].safe_area = false;
-        let device = crate::editor::canvas::screen::Device { name: "T", w: 300.0, h: 900.0, kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false };
+        let device = crate::editor::canvas::screen::Device { name: "T", w: 300.0, h: 900.0, kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false, foldable: false };
         let rows = crate::render::layout::dump::page_on(&p, &p.pages[0], &device).unwrap();
         let rect = |id: u64| rows.iter().find(|r| r.id == id && r.role == "outer").unwrap().rect;
         let first = rect(ids[0]);

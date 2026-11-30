@@ -80,7 +80,7 @@ mod tests {
         dashed.props.form_mut().indent = Some(10.0);
         let ids = [solid.id, dashed.id];
         project.pages[0].root.children = vec![solid, dashed];
-        let device = crate::editor::canvas::screen::Device { name: "Lines", w: 240.0, h: 400.0, kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false };
+        let device = crate::editor::canvas::screen::Device { name: "Lines", w: 240.0, h: 400.0, kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false, foldable: false };
         let rows = crate::render::layout::dump::page_on(&project, &project.pages[0], &device).unwrap();
         let outer = |id: u64| rows.iter().find(|r| r.id == id && r.role == "outer").map(|r| (r.rect[2], r.rect[3])).unwrap();
         assert_eq!(outer(ids[0]), outer(ids[1]));

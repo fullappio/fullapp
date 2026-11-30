@@ -390,10 +390,93 @@ mod editor_interaction_tests {
         assert!(canvas.transition.is_none(), "the transition ends and stops repainting");
         let portrait = canvas.display_size(1.0);
         canvas.toggle_orientation(1.0);
-        let turned = canvas.display_size(1.0 + DEVICE_TRANSITION_SECONDS / 2.0);
-        assert!((turned.x - turned.y).abs() < (portrait.x - portrait.y).abs().max(1.0));
-        assert_ne!(turned, portrait);
-        assert_eq!(canvas.display_size(2.0), device_size(&canvas.current_device(), true));
+        assert_eq!(canvas.display_size(1.0 + TURN_TRANSITION_SECONDS / 2.0), device_size(&canvas.current_device(), true), "the box is the new orientation throughout the turn");
+        let middle = canvas.turn_frame(1.0 + TURN_TRANSITION_SECONDS / 2.0).expect("the device turns");
+        assert!((middle.angle - std::f32::consts::FRAC_PI_4).abs() < 0.05, "{:?}", middle.angle);
+        assert_eq!(middle.from_size, portrait);
+        assert_eq!(middle.to_size, device_size(&canvas.current_device(), true));
+        assert!(canvas.turn_frame(2.0).is_none(), "the turn ends and stops repainting");
+    }
+
+    #[test]
+    fn a_foldable_device_opens_and_closes_between_one_and_two_screens() {
+        let mut canvas = CanvasView::default();
+        canvas.select_device(device_index("iPhone Duo").expect("the foldable"), 0.0);
+        let unfolded = canvas.display_size(1.0);
+        assert!(unfolded.x > unfolded.y);
+        canvas.toggle_fold(1.0);
+        let middle = canvas.display_size(1.0 + FOLD_TRANSITION_SECONDS / 2.0);
+        assert!(middle.x < unfolded.x && middle.x > unfolded.x / 2.0, "{middle:?}");
+        let folded = canvas.display_size(2.0);
+        assert!((folded.x - unfolded.x / 2.0).abs() < 0.01, "{folded:?}");
+        assert_eq!(folded.y, unfolded.y);
+        canvas.toggle_fold(2.0);
+        assert_eq!(canvas.display_size(3.0), unfolded);
+    }
+
+    #[test]
+    fn the_canvas_paints_the_turning_phone_as_a_rotated_mesh() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::for_test_sample(&ctx);
+        let size = [1600.0, 1000.0];
+        app.canvas.device = device_index("iPhone Duo").expect("the foldable");
+        app.canvas.turn_preview = Some(0.5);
+        app.canvas.turn_transition = Some(TurnTransition { from_size: vec2(951.0, 699.0), to_size: vec2(699.0, 951.0), start: 0.0, from_landscape: false });
+        let out = frame(&ctx, &mut app, size, vec![]);
+        fn meshes(shape: &egui::Shape, count: &mut usize) {
+            match shape {
+                egui::Shape::Mesh(_) => *count += 1,
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| meshes(shape, count)),
+                _ => {}
+            }
+        }
+        let mut count = 0;
+        for shape in &out.shapes { meshes(&shape.shape, &mut count); }
+        assert!(count > 0, "the turning phone is painted as a rotated mesh");
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        assert!(!placed.is_empty(), "the page is still laid out while the phone turns");
+        app.canvas.turn_preview = None;
+        app.canvas.turn_transition = None;
+        let out = frame(&ctx, &mut app, size, vec![]);
+        fn glyph_at(shape: &egui::Shape, glyph: &str, at: &mut Option<egui::Pos2>) {
+            match shape {
+                egui::Shape::Text(text) if text.galley.job.text == glyph => *at = Some(text.pos + text.galley.size() / 2.0),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| glyph_at(shape, glyph, at)),
+                _ => {}
+            }
+        }
+        let mut at = None;
+        let glyph = crate::render::nav_icons::glyph("unfold_less").to_string();
+        for shape in &out.shapes { glyph_at(&shape.shape, &glyph, &mut at); }
+        crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, at.expect("the fold button"));
+        assert!(app.canvas.folded, "the fold button closes the device");
+        app.canvas.fold_transition = None;
+        let out = frame(&ctx, &mut app, size, vec![]);
+        let mut count = 0;
+        for shape in &out.shapes { meshes(&shape.shape, &mut count); }
+        let body = ctx.data(|d| d.get_temp::<Rect>(egui::Id::new("canvas_body"))).expect("the canvas body");
+        assert!(body.width() > 0.0, "the folded page is laid out on one screen");
+    }
+
+    #[test]
+    fn the_rotate_button_starts_a_quarter_turn() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::for_test_sample(&ctx);
+        let size = [1600.0, 1000.0];
+        let out = frame(&ctx, &mut app, size, vec![]);
+        fn glyph_at(shape: &egui::Shape, glyph: &str, at: &mut Option<egui::Pos2>) {
+            match shape {
+                egui::Shape::Text(text) if text.galley.job.text == glyph => *at = Some(text.pos + text.galley.size() / 2.0),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| glyph_at(shape, glyph, at)),
+                _ => {}
+            }
+        }
+        let mut at = None;
+        let glyph = crate::render::nav_icons::glyph("screen_rotation").to_string();
+        for shape in &out.shapes { glyph_at(&shape.shape, &glyph, &mut at); }
+        crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, at.expect("the rotate button"));
+        assert!(app.canvas.turn_transition.is_some(), "the rotate button starts the turn");
+        assert!(app.canvas.landscape, "the canvas ends in the other orientation");
     }
 
     #[test]
@@ -723,6 +806,63 @@ pub fn finish_capture(canvas: &mut CanvasView, editor: &mut Editor, ctx: &egui::
     }
 }
 
+fn turn_layer(name: &str) -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Background, egui::Id::new(("canvas-turn", name)))
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn fade(color: Color32, alpha: f32) -> Color32 {
+    if alpha >= 0.999 { return color; }
+    let alpha = alpha.clamp(0.0, 1.0);
+    Color32::from_rgba_premultiplied(
+        (color.r() as f32 * alpha).round() as u8,
+        (color.g() as f32 * alpha).round() as u8,
+        (color.b() as f32 * alpha).round() as u8,
+        (color.a() as f32 * alpha).round() as u8,
+    )
+}
+
+/// Tessellates the shapes a layer holds, pivots the mesh around `center` and paints it.
+fn paint_layer_rotated(ctx: &egui::Context, layer: egui::LayerId, painter: &egui::Painter, center: egui::Pos2, angle: f32, alpha: f32, clip: Rect) {
+    let shapes: Vec<egui::epaint::ClippedShape> = ctx.graphics(|graphics| graphics.get(layer).map(|list| list.all_entries().cloned().collect()).unwrap_or_default());
+    ctx.graphics_mut(|graphics| { *graphics.entry(layer) = egui::layers::PaintList::default(); });
+    if shapes.is_empty() || alpha <= 0.001 { return; }
+    let primitives = ctx.tessellate(shapes, ctx.pixels_per_point());
+    let rotation = egui::emath::Rot2::from_angle(angle);
+    let mut meshes: Vec<(egui::TextureId, egui::Mesh)> = Vec::new();
+    for primitive in primitives {
+        let egui::epaint::Primitive::Mesh(mesh) = primitive.primitive else { continue };
+        let slot = match meshes.iter().position(|(texture, _)| *texture == mesh.texture_id) {
+            Some(index) => index,
+            None => { meshes.push((mesh.texture_id, egui::Mesh::default())); meshes.len() - 1 }
+        };
+        let out = &mut meshes[slot].1;
+        out.texture_id = mesh.texture_id;
+        let base = out.vertices.len() as u32;
+        out.vertices.extend(mesh.vertices.into_iter().map(|vertex| egui::epaint::Vertex {
+            pos: center + rotation * (vertex.pos - center),
+            uv: vertex.uv,
+            color: fade(vertex.color, alpha),
+        }));
+        out.indices.extend(mesh.indices.into_iter().map(|index| base + index));
+    }
+    let clip = clip.intersect(painter.clip_rect());
+    for (_, mesh) in meshes {
+        if !mesh.is_empty() { painter.with_clip_rect(clip).add(egui::Shape::Mesh(std::sync::Arc::new(mesh))); }
+    }
+}
+
+fn compose_turn(ctx: &egui::Context, painter: &egui::Painter, center: egui::Pos2, frame: &TurnFrame, clip: Rect) {
+    let fade = smoothstep(0.58, 0.72, frame.progress);
+    paint_layer_rotated(ctx, turn_layer("frame"), painter, center, frame.angle, 1.0, clip);
+    paint_layer_rotated(ctx, turn_layer("old"), painter, center, frame.angle, 1.0 - fade, clip);
+    paint_layer_rotated(ctx, turn_layer("new"), painter, center, frame.angle - std::f32::consts::FRAC_PI_2, fade, clip);
+}
+
 pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
     crate::editor::tone::region(ui, |ui| editor_body(ai, schema, canvas, preview, editor, ui))
 }
@@ -733,12 +873,19 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     let component = matches!(editor.editing, Editing::Component(_));
     let frame_shown = canvas.frame_shown(component);
     let dev = canvas.current_device();
+    let turn = canvas.turn_frame(editor.time);
+    let openness = canvas.openness(editor.time);
     let dsize = canvas.display_size(editor.time);
-    if canvas.transition.is_some() { ui.ctx().request_repaint(); }
+    if canvas.transition.is_some() || canvas.turn_transition.is_some() || canvas.fold_transition.is_some() { ui.ctx().request_repaint(); }
     let compact_toolbar = full.width() < 412.0;
     let canvas_area = if compact_toolbar { Rect::from_min_max(full.min + vec2(0.0, 44.0), full.max) } else { full };
     let fit = fit_scale(canvas_area, dsize).min(canvas.fit_max);
     let s = canvas.zoom.unwrap_or(fit);
+    let turn_scale = turn.as_ref().map(|frame| {
+        let from = fit_scale(canvas_area, frame.from_size).min(canvas.fit_max);
+        let to = fit_scale(canvas_area, frame.to_size).min(canvas.fit_max);
+        from + (to - from) * frame.eased
+    });
 
     let painter = ui.painter().clone();
     painter.rect_filled(full, CornerRadius::ZERO, canvas.settings.canvas_color.unwrap_or(bg));
@@ -755,8 +902,22 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
 
     let center = pos2(canvas_area.center().x, canvas_area.top() + 50.0 + (canvas_area.height() - 110.0) / 2.0 + 10.0);
     let screen_size = component_size.unwrap_or(dsize) * s;
-    let screen_rect = if frame_shown { draw_frame_on(&painter, &*ui, center, screen_size, &dev, s) }
-        else { Rect::from_center_size(center, screen_size) };
+    let screen_rect = if let Some(frame) = &turn {
+        let scale = turn_scale.unwrap_or(s);
+        let old = Rect::from_center_size(center, frame.from_size * scale);
+        if frame_shown {
+            let frame_painter = egui::Painter::new(ui.ctx().clone(), turn_layer("frame"), Rect::EVERYTHING);
+            if dev.foldable { draw_foldable_frame(&frame_painter, &*ui, center, old.size(), &dev, scale, openness, !frame.from_landscape); }
+            else { draw_frame_on(&frame_painter, &*ui, center, old.size(), &dev, scale); }
+        }
+        Rect::from_center_size(center, dsize * scale)
+    } else if frame_shown && dev.foldable {
+        draw_foldable_frame(&painter, &*ui, center, screen_size, &dev, s, openness, !canvas.landscape)
+    } else if frame_shown {
+        draw_frame_on(&painter, &*ui, center, screen_size, &dev, s)
+    } else {
+        Rect::from_center_size(center, screen_size)
+    };
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("canvas_capture_rect"), screen_rect));
     let mut rt = editor_runtime(&editor.project);
     if let Some(page) = editor.page() { rt.page_state = page_state_defaults(page); }
@@ -786,12 +947,21 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         can_go_back: false,
         device: &dev,
     };
-    let out = draw_screen(&painter, screen_rect, &args);
+    if let Some(frame) = &turn {
+        let scale = turn_scale.unwrap_or(s);
+        let old = Rect::from_center_size(center, frame.from_size * scale);
+        let old_painter = egui::Painter::new(ui.ctx().clone(), turn_layer("old"), Rect::EVERYTHING);
+        let old_args = ScreenArgs { viewport: frame.from_size, s: scale, ..args };
+        draw_screen(&old_painter, old, &old_args);
+    }
+    let content_painter = if turn.is_some() { egui::Painter::new(ui.ctx().clone(), turn_layer("new"), Rect::EVERYTHING) } else { painter.clone() };
+    let out = draw_screen(&content_painter, screen_rect, &args);
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
-    if canvas.keyboard { draw_keyboard(ui, screen_rect, &dev, canvas.landscape, canvas.dark); }
+    if canvas.keyboard && turn.is_none() { draw_keyboard(ui, screen_rect, &dev, canvas.landscape, canvas.dark); }
+    if turn.is_none() && frame_shown && dev.foldable { draw_fold_hinge(&painter, &*ui, screen_rect, s, openness, !canvas.landscape); }
 
     let canvas_resp = ui.interact(screen_rect, ui.id().with("screen"), Sense::click_and_drag());
-    if canvas_resp.hovered() {
+    if turn.is_none() && canvas_resp.hovered() {
         let (delta, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
         let dy = delta.y;
         let view = if delta != egui::Vec2::ZERO {
@@ -821,14 +991,14 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         .filter(|(_, p)| p.in_component.is_none() && p.rect.intersect(out.body).contains(pos))
         .max_by_key(|(index, p)| (p.depth, *index)).map(|(_, p)| p);
     let hovered = canvas_resp.hover_pos().and_then(hit).map(|p| (p.id, p.rect));
-    if canvas_resp.clicked() || canvas_resp.secondary_clicked() {
+    if turn.is_none() && (canvas_resp.clicked() || canvas_resp.secondary_clicked()) {
         if let Some(node) = canvas_resp.interact_pointer_pos().and_then(hit) {
             editor.select_canvas_widget(ui.ctx(), node.id);
         } else {
             editor.selected = None;
         }
     }
-    if canvas_resp.drag_started() {
+    if turn.is_none() && canvas_resp.drag_started() {
         if let Some(node) = ui.input(|i| i.pointer.press_origin()).and_then(hit) {
             if node.id != root.id {
                 editor.select_canvas_widget(ui.ctx(), node.id);
@@ -1004,6 +1174,13 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         }
     }
 
+    if let Some(frame) = &turn {
+        let scale = turn_scale.unwrap_or(s);
+        let extent = frame.from_size.length().max(frame.to_size.length()) * scale * 1.5 + 40.0;
+        let clip = Rect::from_center_size(center, vec2(extent, extent)).intersect(painter.clip_rect());
+        compose_turn(ui.ctx(), &painter, center, frame, clip);
+    }
+
     let tb = Rect::from_min_size(full.min + vec2(16.0, 4.0), vec2(150.0, 36.0));
     pill(ui, tb);
     let mut x = tb.left() + 8.0;
@@ -1033,9 +1210,10 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
 
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let name_w = ui.painter().layout_no_wrap(dev.name.to_string(), FontId::new(13.5, crate::render::bold_family()), text).size().x;
-    let db = Rect::from_min_size(if compact_toolbar { pos2(tb.left(), tb.bottom() + 6.0) } else { pos2(tb.right() + 10.0, tb.top()) }, vec2(name_w + 112.0, 36.0));
+    let fold_extra = if dev.foldable { 28.0 } else { 0.0 };
+    let db = Rect::from_min_size(if compact_toolbar { pos2(tb.left(), tb.bottom() + 6.0) } else { pos2(tb.right() + 10.0, tb.top()) }, vec2(name_w + 112.0 + fold_extra, 36.0));
     pill(ui, db);
-    let dresp = ui.interact(Rect::from_min_size(db.min, vec2(db.width() - 44.0, 36.0)), ui.id().with("devsel"), Sense::click());
+    let dresp = ui.interact(Rect::from_min_size(db.min, vec2(db.width() - 44.0 - fold_extra, 36.0)), ui.id().with("devsel"), Sense::click());
     ui.painter().text(db.left_center() + vec2(20.0, 0.0), Align2::CENTER_CENTER, '\u{e163}'.to_string(), lucide(17.0), text);
     ui.painter().text(db.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::new(13.5, crate::render::bold_family()), text);
     ui.painter().text(db.left_center() + vec2(48.0 + name_w, 0.0), Align2::CENTER_CENTER, crate::studio::LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), text);
@@ -1048,6 +1226,14 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     let cresp = cresp.on_hover_text(t!("build-canvas-canvas-settings"));
     egui::Popup::menu(&cresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| canvas_settings_menu(ui, &mut canvas.settings, editor.project.scope()));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), canvas.settings.keep_collapsed));
+    if dev.foldable {
+        let fold = Rect::from_center_size(pos2(db.right() - 48.0, db.center().y), vec2(28.0, 28.0));
+        let fresp = ui.interact(fold, ui.id().with("fold"), Sense::click());
+        ui.painter().text(fold.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph(if canvas.folded { "unfold_more" } else { "unfold_less" }), crate::render::nav_icons::font(18.0), text);
+        if fresp.on_hover_text(if canvas.folded { t!("build-canvas-unfold") } else { t!("build-canvas-fold") }).clicked() {
+            canvas.toggle_fold(editor.time);
+        }
+    }
     let rot = Rect::from_center_size(pos2(db.right() - 20.0, db.center().y), vec2(28.0, 28.0));
     let rresp = ui.interact(rot, ui.id().with("rotate"), Sense::click());
     ui.painter().text(rot.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("screen_rotation"), crate::render::nav_icons::font(18.0), text);
@@ -1115,29 +1301,64 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         }
     }
 
-    let sb = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.top() + 14.0), vec2(30.0, 30.0));
-    let resp = ui.interact(sb, ui.id().with("sidebtn1"), Sense::click());
-    ui.painter().circle(sb.center(), 15.0, panel, Stroke::new(1.0, border));
-    ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("web_asset"), crate::render::nav_icons::font(17.0), muted);
-    if resp.on_hover_text(t!("build-canvas-page-settings")).clicked() {
-        editor.selected = None;
-        editor.right = RightTab::Properties;
-    }
-    let sb2 = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.bottom() - 14.0), vec2(30.0, 30.0));
-    let resp2 = ui.interact(sb2, ui.id().with("sidebtn2"), Sense::click());
-    ui.painter().circle(sb2.center(), 15.0, panel, Stroke::new(1.0, border));
-    ui.painter().text(sb2.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("call_to_action"), crate::render::nav_icons::font(17.0), muted);
-    if resp2.on_hover_text(t!("build-canvas-preview")).clicked() {
-        preview.start(editor, canvas.dark);
+    if turn.is_none() {
+        let sb = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.top() + 14.0), vec2(30.0, 30.0));
+        let resp = ui.interact(sb, ui.id().with("sidebtn1"), Sense::click());
+        ui.painter().circle(sb.center(), 15.0, panel, Stroke::new(1.0, border));
+        ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("web_asset"), crate::render::nav_icons::font(17.0), muted);
+        if resp.on_hover_text(t!("build-canvas-page-settings")).clicked() {
+            editor.selected = None;
+            editor.right = RightTab::Properties;
+        }
+        let sb2 = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.bottom() - 14.0), vec2(30.0, 30.0));
+        let resp2 = ui.interact(sb2, ui.id().with("sidebtn2"), Sense::click());
+        ui.painter().circle(sb2.center(), 15.0, panel, Stroke::new(1.0, border));
+        ui.painter().text(sb2.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("call_to_action"), crate::render::nav_icons::font(17.0), muted);
+        if resp2.on_hover_text(t!("build-canvas-preview")).clicked() {
+            preview.start(editor, canvas.dark);
+        }
     }
 }
 
 pub const DEVICE_TRANSITION_SECONDS: f64 = 0.22;
+pub const TURN_TRANSITION_SECONDS: f64 = 0.34;
+pub const FOLD_TRANSITION_SECONDS: f64 = 0.3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct SizeTransition {
     pub from: egui::Vec2,
     pub start: f64,
+}
+
+/// The device pivots a quarter turn around its centre; the page turns with it.
+#[derive(Clone, Copy, Debug)]
+pub struct TurnTransition {
+    pub from_size: egui::Vec2,
+    pub to_size: egui::Vec2,
+    pub start: f64,
+    pub from_landscape: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct FoldTransition {
+    /// 0 = one screen shown, 1 = both screens side by side.
+    pub from: f32,
+    pub start: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct TurnFrame {
+    pub progress: f32,
+    pub eased: f32,
+    pub angle: f32,
+    pub from_size: egui::Vec2,
+    pub to_size: egui::Vec2,
+    pub from_landscape: bool,
+}
+
+fn ease_in_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
 }
 
 pub struct CanvasView {
@@ -1157,6 +1378,14 @@ pub struct CanvasView {
     pub scroll: f32,
     pub view_scroll: std::collections::HashMap<u64, f32>,
     pub transition: Option<SizeTransition>,
+    /// Foldables: the device is closed on itself.
+    pub folded: bool,
+    pub fold_transition: Option<FoldTransition>,
+    pub turn_transition: Option<TurnTransition>,
+    /// `--canvas-turn`: the turn frozen at this progress for a capture.
+    pub turn_preview: Option<f32>,
+    /// `--canvas-fold`: the fold frozen at this openness for a capture.
+    pub fold_preview: Option<f32>,
 }
 
 impl Default for CanvasView {
@@ -1178,6 +1407,11 @@ impl Default for CanvasView {
             scroll: 0.0,
             view_scroll: Default::default(),
             transition: None,
+            folded: false,
+            fold_transition: None,
+            turn_transition: None,
+            turn_preview: None,
+            fold_preview: None,
         }
     }
 }
@@ -1189,6 +1423,7 @@ impl CanvasView {
                 name: "Custom", w, h,
                 kind: if w < 600.0 { DeviceKind::Phone } else if w < 1100.0 { DeviceKind::Tablet } else { DeviceKind::Desktop },
                 island: false,
+                foldable: false,
             },
             None => DEVICES[self.device.min(DEVICES.len() - 1)],
         }
@@ -1204,12 +1439,59 @@ impl CanvasView {
     }
 
     fn target_size(&self) -> egui::Vec2 {
-        device_size(&self.current_device(), self.landscape)
+        self.size_at(self.target_openness())
     }
 
-    /// Interpolates the device box between the previous device/orientation and the current one.
+    fn target_openness(&self) -> f32 {
+        if self.current_device().foldable && self.folded { 0.0 } else { 1.0 }
+    }
+
+    fn size_at(&self, openness: f32) -> egui::Vec2 {
+        let device = self.current_device();
+        let size = device_size(&device, self.landscape);
+        if !device.foldable { return size; }
+        let folded = folded_size(&device, self.landscape);
+        if self.landscape && device.kind != DeviceKind::Desktop { vec2(size.x, folded.y + (size.y - folded.y) * openness) } else { vec2(folded.x + (size.x - folded.x) * openness, size.y) }
+    }
+
+    /// 0 when a foldable is closed, 1 when it is open; animated.
+    pub fn openness_at(&self, time: f64) -> f32 {
+        if let Some(progress) = self.fold_preview { return progress.clamp(0.0, 1.0); }
+        let target = self.target_openness();
+        let Some(transition) = self.fold_transition else { return target };
+        let t = ((time - transition.start) / FOLD_TRANSITION_SECONDS).clamp(0.0, 1.0) as f32;
+        transition.from + (target - transition.from) * ease_in_out(t)
+    }
+
+    pub fn openness(&mut self, time: f64) -> f32 {
+        let value = self.openness_at(time);
+        if self.fold_preview.is_none() && self.fold_transition.is_some_and(|transition| time - transition.start >= FOLD_TRANSITION_SECONDS) {
+            self.fold_transition = None;
+        }
+        value
+    }
+
+    /// The turning device at this instant, or `None` once the quarter turn is over.
+    pub fn turn_frame(&mut self, time: f64) -> Option<TurnFrame> {
+        let transition = self.turn_transition?;
+        if let Some(progress) = self.turn_preview {
+            let progress = progress.clamp(0.0, 1.0);
+            let eased = ease_in_out(progress);
+            return Some(TurnFrame { progress, eased, angle: eased * std::f32::consts::FRAC_PI_2, from_size: transition.from_size, to_size: transition.to_size, from_landscape: transition.from_landscape });
+        }
+        let t = ((time - transition.start) / TURN_TRANSITION_SECONDS).clamp(0.0, 1.0) as f32;
+        if t >= 1.0 {
+            self.turn_transition = None;
+            return None;
+        }
+        let eased = ease_in_out(t);
+        Some(TurnFrame { progress: t, eased, angle: eased * std::f32::consts::FRAC_PI_2, from_size: transition.from_size, to_size: transition.to_size, from_landscape: transition.from_landscape })
+    }
+
+    /// Interpolates the device box between the previous device and the current one, with the fold's openness.
     pub fn display_size(&mut self, time: f64) -> egui::Vec2 {
-        let target = self.target_size();
+        let openness = self.openness(time);
+        let target = self.size_at(openness);
         let Some(transition) = self.transition else { return target };
         let t = ((time - transition.start) / DEVICE_TRANSITION_SECONDS).clamp(0.0, 1.0) as f32;
         if t >= 1.0 {
@@ -1229,6 +1511,8 @@ impl CanvasView {
         self.device = index.min(DEVICES.len() - 1);
         self.custom_device = None;
         self.zoom = None;
+        self.turn_transition = None;
+        self.fold_transition = None;
         self.begin_transition(from, time);
     }
 
@@ -1236,14 +1520,32 @@ impl CanvasView {
         let from = self.display_size(time);
         self.custom_device = Some(size);
         self.zoom = None;
+        self.turn_transition = None;
         self.begin_transition(from, time);
     }
 
     pub fn toggle_orientation(&mut self, time: f64) {
         let from = self.display_size(time);
+        let from_landscape = self.landscape;
         self.landscape = !self.landscape;
         self.zoom = None;
-        self.begin_transition(from, time);
+        self.transition = None;
+        self.fold_transition = None;
+        self.turn_transition = Some(TurnTransition { from_size: from, to_size: self.target_size(), start: time, from_landscape });
+    }
+
+    pub fn foldable(&self) -> bool {
+        self.current_device().foldable
+    }
+
+    pub fn toggle_fold(&mut self, time: f64) {
+        if !self.foldable() { return; }
+        let from = self.openness_at(time);
+        self.folded = !self.folded;
+        self.zoom = None;
+        self.transition = None;
+        self.turn_transition = None;
+        self.fold_transition = Some(FoldTransition { from, start: time });
     }
 }
 
@@ -2691,7 +2993,7 @@ mod exact_canvas {
         }
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
-        let device = Device { name: "Exact", w: size[0], h: size[1], kind: DeviceKind::Desktop, island: false };
+        let device = Device { name: "Exact", w: size[0], h: size[1], kind: DeviceKind::Desktop, island: false, foldable: false };
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0], size[1]));
         let mut rt = super::editor_runtime(project);
         rt.text_scale = Some(1.0);

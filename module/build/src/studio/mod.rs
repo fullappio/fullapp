@@ -397,6 +397,20 @@ impl FlowApp {
             }
             if let Some(index) = args.value("--canvas-device").and_then(|name| crate::editor::canvas::screen::device_index(&name)) { app.canvas.device = index; }
             if args.has("--landscape") { app.canvas.landscape = true; }
+            if args.has("--canvas-folded") { app.canvas.folded = true; }
+            if let Some(openness) = args.value("--canvas-fold").and_then(|value| value.parse::<f32>().ok()) {
+                app.canvas.fold_preview = Some(openness.clamp(0.0, 1.0));
+                app.canvas.folded = openness < 0.5;
+            }
+            if let Some(progress) = args.value("--canvas-turn").and_then(|value| value.parse::<f32>().ok()) {
+                let device = app.canvas.current_device();
+                let from_landscape = app.canvas.landscape;
+                let from = crate::editor::canvas::screen::device_size(&device, from_landscape);
+                app.canvas.landscape = !app.canvas.landscape;
+                let to = crate::editor::canvas::screen::device_size(&device, app.canvas.landscape);
+                app.canvas.turn_preview = Some(progress.clamp(0.0, 1.0));
+                app.canvas.turn_transition = Some(crate::editor::canvas::TurnTransition { from_size: from, to_size: to, start: 0.0, from_landscape });
+            }
             if args.has("--canvas-dark") { app.canvas.dark = true; }
             if args.has("--no-frame") { app.canvas.frame = false; }
             if args.has("--no-safe-area") { app.canvas.safe_area = false; }

@@ -258,7 +258,7 @@ mod tests {
         p.pages[0].root = root;
         p.pages[0].app_bar = None;
         p.pages[0].safe_area = false;
-        let device = crate::editor::canvas::screen::Device { name: "Step7", w: size[0], h: size[1], kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false };
+        let device = crate::editor::canvas::screen::Device { name: "Step7", w: size[0], h: size[1], kind: crate::editor::canvas::screen::DeviceKind::Desktop, island: false, foldable: false };
         let rows = crate::render::layout::dump::page_on(&p, &p.pages[0], &device).expect("laid out");
         rows.into_iter().filter(|r| r.role == "outer").map(|r| (r.id, r.rect)).collect()
     }
