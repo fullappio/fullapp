@@ -991,6 +991,21 @@ impl<'a> Reader<'a> {
                 let wait = text_of(v, "waitForCompletion.inputValue.serializedValue").or_else(|| text_of(v, "waitForCompletion.inputValue"));
                 c.params.insert("wait".into(), (wait.as_deref() == Some("true")).to_string());
                 if let Some(data) = v.get("eventData").or_else(|| v.get("data")) { c.params.insert("data".into(), self.value(Some(data), owner, None)); }
+                if let Some(debug) = text_of(v, "debugId.inputValue.serializedValue").or_else(|| text_of(v, "debugId.inputValue")) { c.params.insert("debug".into(), debug); }
+                c
+            }
+            "addLocalAppEventHandlerAction" => {
+                let mut c = call("add_local_app_event_handler")?;
+                let event = self.named("app_event", v.get("appEventIdentifier").unwrap_or(&Value::Null)).ok_or("a local app event without a name")?;
+                c.params.insert("event".into(), event);
+                let block = self.named("app-action-components", v.get("onLocalEventHandlerActionComponentIdentifier").unwrap_or(&Value::Null));
+                if let Some(block) = block { c.params.insert("block".into(), block); }
+                c
+            }
+            "cancelLocalAppEventHandlerAction" => {
+                let mut c = call("cancel_local_app_event_handler")?;
+                let event = self.named("app_event", v.get("appEventIdentifier").unwrap_or(&Value::Null)).ok_or("a local app event without a name")?;
+                c.params.insert("event".into(), event);
                 c
             }
             "alertDialog" => {

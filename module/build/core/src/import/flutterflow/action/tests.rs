@@ -144,7 +144,7 @@ fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
         ("a1", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        key: st1\n      increment:\n        inputValue:\n          serializedValue: \"5\"\n    - fieldIdentifier:\n        key: st2\n      clearValue: {}\n  stateVariableType: APP_STATE\n"),
         ("a2", "customAction:\n  customActionIdentifier:\n    name: oldSave\n    key: act1\n  argumentValues:\n    arguments:\n      ca1:\n        value:\n          variable:\n            source: FUNCTION_CALL\n            functionCall:\n              customFunction:\n                name: twice\n                key: fn1\n              values:\n                - variable:\n                    source: LOCAL_STATE\n                    baseVariable:\n                      localState:\n                        fieldIdentifier:\n                          key: st1\n                        stateVariableType: APP_STATE\noutputVariableName: saved\n"),
         ("a3", "executeActionComponent:\n  actionComponentIdentifier:\n    name: reload\n    key: blk1\n  argumentValues:\n    arguments: {}\n"),
-        ("a4", "triggerAppEventAction:\n  appEventIdentifier:\n    name: dataChanged\n    key: ev1\n  waitForCompletion:\n    inputValue:\n      serializedValue: \"true\"\n"),
+        ("a4", "triggerAppEventAction:\n  appEventIdentifier:\n    name: dataChanged\n    key: ev1\n  waitForCompletion:\n    inputValue:\n      serializedValue: \"true\"\n  debugId:\n    inputValue:\n      serializedValue: home_screen\n"),
         ("a5", "alertDialog:\n  confirmDialog:\n    title:\n      variable:\n        source: INTERNATIONALIZATION\n        functionCall:\n          languageDependentText: {}\n          values:\n            - inputValue:\n                serializedValue: Remove?\n            - inputValue:\n                serializedValue: Supprimer ?\n    message:\n      textValue:\n        inputValue: Sure\n    dismissText:\n      textValue:\n        inputValue: No\n    confirmText:\n      textValue:\n        inputValue: Yes\n"),
     ]);
     let (project, report) = import(&extra);
@@ -164,7 +164,7 @@ fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
     let arg = bound(c[0].get("arg:amount")).unwrap();
     assert!(arg.args["expression"].value.starts_with("functions.twice(vCredits)"), "{arg:?}");
     assert_eq!(c[1].get("name"), "refresh");
-    assert_eq!((c[2].get("event"), c[2].get("wait")), ("dataChanged", "true"));
+    assert_eq!((c[2].get("event"), c[2].get("wait"), c[2].get("debug")), ("dataChanged", "true", "home_screen"));
     let block = project.action_blocks.iter().find(|b| b.name == "refresh").unwrap();
     assert_eq!(calls(&block.actions)[0].get("variable"), "credits");
     assert_eq!(project.app_events.iter().find(|e| e.name == "dataChanged").map(|e| (e.scope.as_str(), e.handler.as_str())), Some(("GLOBAL", "refresh")));
@@ -173,6 +173,21 @@ fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
     assert!(title.args["expression"].value.contains("== 'fr' ? 'Supprimer ?' : 'Remove?'"), "{title:?}");
     let code = crate::export::codegen::page_file(&project, page(&project, "Home")).text;
     assert!(code.contains("final saved = await actions.save(") && code.contains("await action_blocks.refresh(context"), "{code}");
+}
+
+#[test]
+fn local_app_event_handlers_keep_their_event_and_block() {
+    let mut extra = trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\ntrigger:\n  triggerType: ON_TAP\n", &[
+        ("a1", "addLocalAppEventHandlerAction:\n  appEventIdentifier:\n    name: localChanged\n    key: ev2\n  onLocalEventHandlerActionComponentIdentifier:\n    name: refresh\n    key: blk1\n"),
+        ("a2", "cancelLocalAppEventHandlerAction:\n  appEventIdentifier:\n    name: localChanged\n    key: ev2\n"),
+    ]);
+    extra.push(("app_event/id-ev2.yaml".into(), "identifier:\n  name: localChanged\n  key: ev2\nname: localChanged\nscope: LOCAL\n".into()));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0];
+    let c = calls(&flow.actions);
+    assert_eq!((c[0].kind.as_str(), c[0].get("event"), c[0].get("block")), ("add_local_app_event_handler", "localChanged", "refresh"));
+    assert_eq!((c[1].kind.as_str(), c[1].get("event")), ("cancel_local_app_event_handler", "localChanged"));
 }
 
 #[test]

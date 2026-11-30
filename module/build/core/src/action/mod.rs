@@ -41,6 +41,9 @@ pub enum P {
     PageVar,
     Choice(&'static [&'static str]),
     Widget(&'static [Kind]),
+    AppEvent,
+    LocalAppEvent,
+    ActionBlock,
 }
 
 pub struct ParamDef {
@@ -73,6 +76,21 @@ pub const INDEX_PARAM: ParamDef = ParamDef { key: "index", label: "Index", kind:
 
 pub fn wants_index(c: &ActionCall) -> bool {
     matches!(c.kind.as_str(), "update_app_state" | "update_page_state" | "update_component_state") && op_of(c.get("op")).needs_index()
+}
+
+/// Fields of the App Events actions that the original only shows once they
+/// apply: event data when the event carries a payload, and Wait for Completion
+/// for global events only.
+pub fn event_param_shown(project: &Project, c: &ActionCall, key: &str) -> bool {
+    if c.kind != "trigger_app_event" {
+        return true;
+    }
+    let event = project.app_events.iter().find(|e| e.name == c.get("event"));
+    match key {
+        "data" => event.is_some_and(|e| !e.data_type.is_empty()),
+        "wait" => event.map_or(true, |e| e.scope == "GLOBAL"),
+        _ => true,
+    }
 }
 pub const SCROLL_CURVES: &[&str] = &["Unset", "Ease In", "Ease Out", "Ease In Out", "Ease In Out Quint", "Linear", "Bounce Out", "Elastic Out"];
 
@@ -301,6 +319,7 @@ pub const CATEGORIES: &[&str] = &[
     "Dialogs & Alerts",
     "Widgets",
     "State Management",
+    "App Events",
     "Utilities",
     "Media",
     "Notifications",
@@ -420,9 +439,19 @@ pub const CATALOG: &[ActionDef] = &[
     a("request_permissions", "Request Permissions", "Utilities", "🔒", &[p("permission", "Permission", P::Choice(crate::setting::project_setup::permission::model::PERMISSION_NAMES), "Camera")], None),
     a("debug_log", "Debug Log", "Utilities", "🐞", &[p("message", "Message", P::Text, "")], None),
     a("semantics_announce", "Semantics Announce", "Utilities", "🔊", &[p("message", "Message", P::Text, "")], None),
-    a("trigger_app_event", "Trigger App Event", "Utilities", "⚡", &[p("event", "Event name", P::Text, ""), p("data", "Data", P::Text, ""), p("wait", "Wait For Completion", P::Bool, "true")], None),
-    a("add_local_app_event_handler", "Add Local App Event Handler", "Utilities", "⚡", &[p("event", "Event name", P::Text, ""), p("block", "Action block to run", P::Text, "")], None),
-    a("cancel_local_app_event_handler", "Cancel Local App Event Handler", "Utilities", "⚡", &[p("event", "Event name", P::Text, "")], None),
+    a("trigger_app_event", "Trigger App Event", "App Events", "⚡", &[
+        p("event", "Event to Trigger", P::AppEvent, ""),
+        p("data", "App Event Data", P::Text, ""),
+        p("wait", "Wait for Completion", P::Bool, "true"),
+        p("debug", "Debug ID (optional)", P::Text, ""),
+    ], None),
+    a("add_local_app_event_handler", "Add Local App Event Handler", "App Events", "⚡", &[
+        p("event", "Local App Event to Handle", P::LocalAppEvent, ""),
+        p("block", "Handler Action Block", P::ActionBlock, ""),
+    ], None),
+    a("cancel_local_app_event_handler", "Cancel Local App Event Handler", "App Events", "⚡", &[
+        p("event", "Local App Event Handler to Cancel", P::LocalAppEvent, ""),
+    ], None),
     a("call_number", "Call Number", "Utilities", "📞", &[p("number", "Phone number", P::Text, "")], None),
     a("send_email", "Send Email", "Utilities", "✉", &[p("to", "Email address", P::Text, ""), p("subject", "Subject", P::Text, ""), p("body", "Body", P::Multiline, "")], None),
     a("send_sms", "Send SMS", "Utilities", "💬", &[p("number", "Phone number", P::Text, ""), p("message", "Message", P::Multiline, "")], None),
@@ -1482,8 +1511,16 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen) -> Vec<String
                 let value = if !value.is_empty() { value.to_string() } else if event.nullable { "null".into() } else { format!("{}Struct()", crate::export::codegen::pascal(&event.data_type)) };
                 format!("data: {value}, ")
             };
-            vec![format!("{app_event_service}.instance.triggerAppEvent({}({data}timestamp: DateTime.now(), waitForCompletion: {},), context: context,);",
-                crate::export::codegen::pascal(&event.name), c.get("wait") != "false", app_event_service = g.names.app_event_service)]
+            let mut extra = String::new();
+            if event.scope == "GLOBAL" { extra.push_str(&format!("waitForCompletion: {},", c.get("wait") != "false")); }
+            let debug = c.get("debug").trim();
+            if !debug.is_empty() {
+                if !extra.is_empty() { extra.push(' '); }
+                extra.push_str(&format!("debugId: {},", crate::editor::code::custom::string_dart(debug, project)));
+            }
+            let call = if extra.is_empty() { format!("{data}timestamp: DateTime.now(),") } else { format!("{data}timestamp: DateTime.now(), {extra}") };
+            vec![format!("{app_event_service}.instance.triggerAppEvent({}({call}), context: context,);",
+                crate::export::codegen::pascal(&event.name), app_event_service = g.names.app_event_service)]
         }
         "add_local_app_event_handler" => {
             let Some(event) = project.app_events.iter().find(|e| e.name == c.get("event") && e.scope == "LOCAL") else { return vec![] };
@@ -1693,6 +1730,8 @@ pub struct Info {
     pub outputs: Vec<String>,
     pub sources: Vec<crate::editor::data::sources::SourceFile>,
     pub languages: Vec<String>,
+    pub app_events: Vec<(String, String)>,
+    pub blocks: Vec<String>,
 }
 
 pub enum Op {
