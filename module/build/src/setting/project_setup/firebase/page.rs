@@ -35,6 +35,7 @@ struct View {
     configuring: Option<gc::Job<gc::Fetched>>,
     busy: String,
     google_notice: String,
+    google_error: bool,
 }
 
 #[derive(Clone, Default)]
@@ -88,7 +89,7 @@ pub fn switch_to(app: &mut crate::studio::FlowApp, ctx: &egui::Context, on: bool
 
 pub fn overlays(app: &mut crate::studio::FlowApp, ctx: &egui::Context) {
     let mut v: View = k::get(ctx, "firebase-view");
-    poll_google(app, &mut v);
+    poll_google(app, ctx, &mut v);
     if v.add.is_some() { add_parameter_dialog(app.project.scope(), ctx, &mut v); }
     if v.delete.is_some() { delete_dialog(app.project.scope(), ctx, &mut v); }
     if v.disconnect { disconnect_dialog(app.project.scope(), ctx, &mut v); }
@@ -164,7 +165,7 @@ fn section_header(ui: &mut Ui, card: Rect, x: f32, rule_y: f32, g: char, key: &s
     cy
 }
 
-fn poll_google(app: &mut crate::studio::FlowApp, v: &mut View) {
+fn poll_google(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
     if let Some(job) = v.login.clone() {
         if let Some(result) = job.poll() {
             v.login = None;
@@ -177,7 +178,7 @@ fn poll_google(app: &mut crate::studio::FlowApp, v: &mut View) {
                     v.projects = Some(gc::Job::spawn(move || session.projects()));
                     v.choosing = true;
                 }
-                Err(error) => v.google_notice = error,
+                Err(error) => fail(ctx, v, error),
             }
         }
     }
@@ -190,7 +191,7 @@ fn poll_google(app: &mut crate::studio::FlowApp, v: &mut View) {
                     if projects.is_empty() { v.google_notice = t!("build-setting-firebase-connect-no-project"); }
                     v.project_list = projects;
                 }
-                Err(error) => v.google_notice = error,
+                Err(error) => fail(ctx, v, error),
             }
         }
     }
@@ -202,20 +203,32 @@ fn poll_google(app: &mut crate::studio::FlowApp, v: &mut View) {
                 Ok(fetched) => {
                     gc::apply(app.project.scope(), &fetched);
                     v.session = None;
+                    v.google_error = false;
                     let platforms = fetched.platforms().join(", ");
                     let message = t!("build-setting-firebase-connect-configured", project = fetched.project_id.as_str(), platforms = platforms.as_str());
                     v.google_notice = if fetched.missing.is_empty() { message } else {
                         format!("{message} {}", t!("build-setting-firebase-connect-partial", platforms = fetched.missing.join(", ").as_str()))
                     };
+                    k::show_toast(ctx, &t!("build-setting-firebase-connected-toast"));
                 }
-                Err(error) => v.google_notice = t!("build-setting-firebase-connect-failed", error = error.as_str()),
+                Err(error) => fail(ctx, v, t!("build-setting-firebase-connect-failed", error = error.as_str())),
             }
         }
     }
+    if v.login.is_some() || v.projects.is_some() || v.configuring.is_some() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(120));
+    }
+}
+
+fn fail(ctx: &egui::Context, v: &mut View, message: String) {
+    v.google_error = true;
+    v.google_notice = message.clone();
+    k::show_toast_kind(ctx, &message, true);
 }
 
 fn start_google_connect(app: &crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
     v.google_notice.clear();
+    v.google_error = false;
     v.message.clear();
     if gc::client_configured() {
         match gc::start_oauth() {
@@ -223,35 +236,39 @@ fn start_google_connect(app: &crate::studio::FlowApp, ctx: &egui::Context, v: &m
                 v.login = Some(job);
                 v.busy = t!("build-setting-firebase-connect-busy");
                 ctx.open_url(egui::OpenUrl::new_tab(url));
+                ctx.request_repaint();
             }
-            Err(error) => v.google_notice = error,
+            Err(error) => fail(ctx, v, error),
         }
         return;
     }
     if let Some(text) = admin_access::load(&app.project, Slot::FirebaseServiceAccount) {
         v.busy = t!("build-setting-firebase-connect-busy");
-        v.google_notice = t!("build-setting-firebase-connect-admin");
         v.login = Some(gc::Job::spawn(move || gc::Session::from_service_account(&text)));
+        ctx.request_repaint();
         return;
     }
-    v.google_notice = t!("build-setting-firebase-connect-missing");
+    v.google_error = true;
+    k::show_toast_kind(ctx, &t!("build-setting-firebase-connect-missing"), true);
 }
 
-fn start_configuration(app: &crate::studio::FlowApp, v: &mut View, project: &str) {
+fn start_configuration(app: &crate::studio::FlowApp, ctx: &egui::Context, v: &mut View, project: &str) {
     let Some(session) = v.session.clone() else {
-        v.google_notice = t!("build-setting-firebase-connect-missing");
+        fail(ctx, v, t!("build-setting-firebase-connect-missing"));
         return;
     };
     let project_data = app.project.clone();
     let project_id = project.to_string();
     v.configuring = Some(gc::Job::spawn(move || session.fetch(&project_data, &project_id)));
     v.choosing = false;
+    v.google_error = false;
     v.busy = t!("build-setting-firebase-connect-configuring", project = project);
+    ctx.request_repaint();
 }
 
 fn google_connect(app: &crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) -> f32 {
     let width = (right - x).min(760.0);
-    k::text_at(ui, x, top + 8.0, &t!("build-setting-firebase-connect-title"), k::semibold(15.0), color(ui, Role::FormText));
+    k::text_at(ui, x, top + 8.0, &t!("build-setting-firebase-create-or-connect"), k::semibold(15.0), color(ui, Role::FormText));
     let connected = fx::connected(&app.project);
     let mut y = top + 31.0;
     if connected {
@@ -267,10 +284,16 @@ fn google_connect(app: &crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f3
         k::text_at(ui, x, y, &t!("build-setting-firebase-sign-in-help"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
         y += 26.0;
         let button = Rect::from_min_size(pos2(x, y), vec2(232.0, 36.0));
-        if k::primary(ui, button, Some(icon::LINK), &t!("build-setting-firebase-sign-in"), true, "firebase-google-connect").clicked() {
+        let waiting = v.login.is_some() || v.projects.is_some() || v.configuring.is_some() || !v.busy.is_empty();
+        if k::primary(ui, button, Some(icon::LINK), &t!("build-setting-firebase-sign-in"), !waiting, "firebase-google-connect").clicked() {
             start_google_connect(app, ui.ctx(), v);
         }
         y += 48.0;
+        if !gc::client_configured() {
+            let stored = admin_access::load(&app.project, Slot::FirebaseServiceAccount).is_some();
+            let text = if stored { t!("build-setting-firebase-connect-admin") } else { t!("build-setting-firebase-connect-missing") };
+            y += warning_block(ui, x, y, width, &text);
+        }
     }
     if !v.busy.is_empty() {
         k::text_at(ui, x, y, &v.busy, k::regular(k::NOTE), color(ui, Role::FormTextMuted));
@@ -279,10 +302,22 @@ fn google_connect(app: &crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f3
     if !v.google_notice.is_empty() {
         let notice = v.google_notice.clone();
         let height = k::paragraph_height(ui, &notice, k::regular(k::NOTE), width, 17.0);
-        k::paragraph(ui, pos2(x, y), &notice, k::regular(k::NOTE), color(ui, if notice.starts_with("La configuration a échoué") || notice.starts_with("Firebase") { Role::ErrorText } else { Role::FormTextMuted }), width, 17.0);
+        k::paragraph(ui, pos2(x, y), &notice, k::regular(k::NOTE), color(ui, if v.google_error { Role::ErrorText } else { Role::FormTextMuted }), width, 17.0);
         y += height + 6.0;
     }
     y + 10.0
+}
+
+fn warning_block(ui: &Ui, x: f32, y: f32, width: f32, text: &str) -> f32 {
+    let font = k::regular(k::NOTE);
+    let (line, pad, icon_w) = (17.0, 11.0, 28.0);
+    let inner = (width - icon_w - pad).max(120.0);
+    let height = k::paragraph_height(ui, text, font.clone(), inner, line) + 2.0 * pad;
+    let rect = Rect::from_min_size(pos2(x, y), vec2(width, height));
+    ui.painter().rect(rect, 6, color(ui, Role::WarningFill), Stroke::new(1.0, color(ui, Role::WarningEdge)), StrokeKind::Inside);
+    k::glyph(ui, pos2(x + 15.0, y + pad + 7.0), icon::TRIANGLE_ALERT, 14.0, color(ui, Role::WarningText));
+    k::paragraph(ui, pos2(x + icon_w, y + pad), text, font, color(ui, Role::WarningText), inner, line);
+    height + 8.0
 }
 
 fn choose_project_dialog(app: &mut crate::studio::FlowApp, ctx: &egui::Context, v: &mut View) {
@@ -309,21 +344,24 @@ fn choose_project_dialog(app: &mut crate::studio::FlowApp, ctx: &egui::Context, 
         } else if projects.is_empty() {
             k::text_at(ui, list.left() + 14.0, list.top() + 22.0, &t!("build-setting-firebase-connect-no-project"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
         } else {
-            let mut y = list.top() + 6.0;
-            for project in projects.iter().take(8) {
-                let row = Rect::from_min_size(pos2(list.left() + 4.0, y), vec2(list.width() - 8.0, 36.0));
-                let hit = ui.interact(row, Id::new(("firebase-project", project.id.as_str())), Sense::click());
-                if hit.hovered() { ui.painter().rect_filled(row, 5, color(ui, Role::FormHover)); }
-                k::text_at(ui, row.left() + 12.0, row.center().y, &project.name, k::regular(k::BODY), color(ui, Role::FormText));
-                k::text_at(ui, row.right() - 12.0, row.center().y, &project.id, k::regular(k::NOTE), color(ui, Role::FormTextMuted));
-                if hit.clicked() { chosen = Some(project.id.clone()); }
-                y += 36.0;
-            }
+            let inner = list.shrink2(vec2(4.0, 4.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
+                ui.set_width(inner.width());
+                egui::ScrollArea::vertical().id_salt("firebase-project-list").auto_shrink([false, false]).show(ui, |ui| {
+                    for project in &projects {
+                        let (row, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+                        if hit.hovered() { ui.painter().rect_filled(row, 5, color(ui, Role::FormHover)); }
+                        k::text_at(ui, row.left() + 12.0, row.center().y, &project.name, k::regular(k::BODY), color(ui, Role::FormText));
+                        k::text_at(ui, row.right() - 12.0, row.center().y, &project.id, k::regular(k::NOTE), color(ui, Role::FormTextMuted));
+                        if hit.clicked() { chosen = Some(project.id.clone()); }
+                    }
+                });
+            });
         }
         let cancel = Rect::from_min_size(pos2(right - 84.0, rect.bottom() - 46.0), vec2(84.0, 32.0));
         if k::secondary(ui, cancel, &t!("cancel"), "firebase-google-cancel").clicked() { close = true; }
     });
-    if let Some(project) = chosen { start_configuration(app, v, &project); }
+    if let Some(project) = chosen { start_configuration(app, ctx, v, &project); }
     if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { v.choosing = false; v.session = None; }
 }
 
@@ -389,7 +427,7 @@ fn connection(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f3
 fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let top = ui.cursor().min.y;
     let ctx = ui.ctx().clone();
-    poll_google(app, v);
+    poll_google(app, &ctx, v);
     let width = (ui.available_width()).min(1040.0);
     let connected = fx::connected(&app.project);
     let right = x + (width - 8.0).min(760.0);
@@ -758,6 +796,37 @@ fn delete_dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gate::audit::ui_test::{click, frame};
+    use crate::studio::LeftTab;
+
+    #[test]
+    fn the_google_connect_button_answers_the_click() {
+        let ctx = egui::Context::default();
+        let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
+        app.left = LeftTab::Settings;
+        app.schema.settings_sel = crate::setting::index_of(crate::setting::app_setting::backend::NAME).unwrap();
+        firebase::ENABLED.set(app.project.scope(), true);
+        let size = [1600.0, 2400.0];
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let missing = !gc::client_configured() && admin_access::load(&app.project, Slot::FirebaseServiceAccount).is_none();
+        if missing {
+            let output = frame(&ctx, &mut app, size, vec![]);
+            let shown = crate::gate::settings_parity::texts(&output.shapes);
+            assert!(shown.iter().any(|(_, text)| text.contains("FULLAPP_GOOGLE_CLIENT_ID")), "the missing OAuth client is said before the click: {shown:?}");
+        }
+        click(&ctx, &mut app, size, &t!("build-setting-firebase-sign-in"));
+        let v: View = k::get(&ctx, "firebase-view");
+        assert!(v.login.is_some() || v.projects.is_some() || !v.busy.is_empty() || !v.google_notice.is_empty() || v.choosing || v.google_error,
+            "the click must start a connection or say why it cannot: busy={:?} notice={:?}", v.busy, v.google_notice);
+        if missing {
+            assert!(v.google_error, "the missing OAuth client is reported");
+            let toast: (String, f64, bool) = ctx.data(|d| d.get_temp(egui::Id::new("setup-toast"))).expect("the click shows a toast");
+            assert!(toast.0.contains("FULLAPP_GOOGLE_CLIENT_ID") && toast.2, "{toast:?}");
+            let output = frame(&ctx, &mut app, size, vec![]);
+            let shown = crate::gate::settings_parity::texts(&output.shapes);
+            assert!(shown.iter().any(|(_, text)| text.contains("FULLAPP_GOOGLE_CLIENT_ID")), "the message stays on screen: {shown:?}");
+        }
+    }
 
     #[test]
     fn remote_config_parameters_are_saved_with_their_type_and_exported() {

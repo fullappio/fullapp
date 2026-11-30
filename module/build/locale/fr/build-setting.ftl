@@ -522,7 +522,6 @@ build-setting-firebase-connect-missing = La connexion Google demande un client O
 build-setting-firebase-connect-no-project = Aucun projet Firebase trouvé pour ce compte.
 build-setting-firebase-connect-partial = Plateformes non configurées : { $platforms }.
 build-setting-firebase-connect-platforms = Plateformes configurées : { $platforms }.
-build-setting-firebase-connect-title = Connexion Google
 build-setting-firebase-project-id = ID du projet Firebase
 build-setting-firebase-project-id-error = Utilisez des lettres minuscules, des chiffres et des tirets.
 build-setting-firebase-project-name = Nom du projet
