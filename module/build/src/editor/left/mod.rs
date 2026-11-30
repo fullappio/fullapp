@@ -193,6 +193,22 @@ mod tree_rows_tests {
     }
 
     #[test]
+    fn a_component_instance_in_the_tree_opens_its_master() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::for_test_sample(&ctx);
+        let component = Component { id: new_id(), name: "Header".into(), root: Node::new(Kind::Column) };
+        let component_id = component.id;
+        app.project.setup().components.push(component);
+        let mut instance = Node::new(Kind::ComponentRef);
+        *instance.props.component_mut() = component_id;
+        assert!(open_component_instance(&mut app.editor, &instance));
+        assert_eq!(app.editor.editing, Editing::Component(component_id));
+        assert_eq!(app.editor.selected, None);
+        let plain = Node::new(Kind::Text);
+        assert!(!open_component_instance(&mut app.editor, &plain), "plain widgets are not components");
+    }
+
+    #[test]
     fn rich_text_spans_show_while_the_rich_text_or_one_of_its_spans_is_selected() {
         let ctx = egui::Context::default();
         let mut app = FlowApp::for_test_sample(&ctx);
@@ -295,6 +311,29 @@ mod rail_tests {
             assert_eq!(text_count(&app), texts_before + 1);
             assert!(app.selected_node().is_some_and(|n| n.kind == Kind::Text));
         }
+    }
+
+    #[test]
+    fn the_widget_tree_splitter_resizes_and_remembers_the_lower_pane() {
+        let ctx = egui::Context::default();
+        let size = [1600.0, 1000.0];
+        let mut app = FlowApp::for_test_sample(&ctx);
+        app.left = LeftTab::Pages;
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let before = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("tree_card_rect"))).expect("the tree card");
+        let handle = ctx.read_response(egui::Id::new("explorer_tree_split_handle")).expect("the splitter").rect.center();
+        let to = handle - vec2(0.0, 110.0);
+        let press = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(handle), press(handle, true)]);
+        for step in 1..=6 {
+            let at = handle + (to - handle) * (step as f32 / 6.0);
+            frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]);
+        }
+        frame(&ctx, &mut app, size, vec![press(to, false)]);
+        let after = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("tree_card_rect"))).expect("the tree card");
+        assert!(after.top() < before.top() - 60.0, "the tree pane grew upward: {before:?} -> {after:?}");
+        let stored = ctx.data_mut(|d| d.get_persisted::<f32>(egui::Id::new("explorer_tree_split"))).expect("the stored split");
+        assert!((stored - (after.top() - EXPLORER_CARD_GAP / 2.0)).abs() < 1.0, "{stored}");
     }
 
     #[test]
@@ -597,7 +636,39 @@ pub fn panel_width(window: f32) -> f32 {
 }
 
 const EXPLORER_CARD_GAP: f32 = 8.0;
+const EXPLORER_MIN_PANE: f32 = 140.0;
+const TREE_MIN_PANE: f32 = 200.0;
+const EXPLORER_TREE_SPLIT: &str = "explorer_tree_split";
 pub const EXPLORER_PANEL_WIDTH: f32 = 330.0;
+
+fn explorer_tree_split(ctx: &egui::Context, area: egui::Rect) -> f32 {
+    let low = area.top() + EXPLORER_MIN_PANE;
+    let high = (area.bottom() - TREE_MIN_PANE).max(low);
+    let stored = ctx.data_mut(|d| d.get_persisted::<f32>(egui::Id::new(EXPLORER_TREE_SPLIT)));
+    stored.unwrap_or_else(|| (area.top() + (area.height() - EXPLORER_CARD_GAP) / 2.0).floor()).clamp(low, high)
+}
+
+fn explorer_tree_splitter(ctx: &egui::Context, ui: &mut Ui, area: egui::Rect, split: f32) -> egui::Response {
+    let gap = egui::Rect::from_min_max(
+        egui::pos2(area.left(), split - EXPLORER_CARD_GAP / 2.0),
+        egui::pos2(area.right(), split + EXPLORER_CARD_GAP / 2.0),
+    );
+    let response = ui.interact(gap, egui::Id::new("explorer_tree_split_handle"), Sense::drag())
+        .on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    let low = area.top() + EXPLORER_MIN_PANE;
+    let high = (area.bottom() - TREE_MIN_PANE).max(low);
+    if response.dragged() {
+        if let Some(y) = response.interact_pointer_pos() {
+            ctx.data_mut(|d| d.insert_persisted(egui::Id::new(EXPLORER_TREE_SPLIT), y.y.clamp(low, high)));
+        }
+    }
+    if response.hovered() || response.dragged() {
+        let colour = fullapp_theme::color(ui, if response.dragged() { Role::AccentHover } else { Role::Line });
+        ui.painter().rect_filled(egui::Rect::from_center_size(gap.center(), vec2(44.0, 2.0)), 1, colour);
+    }
+    response
+}
+
 const LUCIDE_SEARCH: char = '\u{e151}';
 const LUCIDE_X: char = '\u{e1b2}';
 const LUCIDE_PLUS: char = '\u{e13d}';
@@ -637,15 +708,20 @@ fn pages_and_tree(ai: &mut AiBuilder, schema: &mut SchemaUi, left_panel: &mut Le
     let separated = explorer_separated(&ctx);
     let area = ui.available_rect_before_wrap();
     let (show_explorer, show_tree) = if separated { (!widget_tree_only(&ctx), widget_tree_only(&ctx)) } else { (true, !crate::editor::code::file_editor::active(editor)) };
-    let split = if show_explorer && show_tree { (area.top() + (area.height() - EXPLORER_CARD_GAP) / 2.0).floor() } else { area.bottom() };
+    let both = show_explorer && show_tree;
+    let split = if both { explorer_tree_split(&ctx, area) } else { area.bottom() };
     if show_explorer {
-        panel_card(ui, egui::Rect::from_min_max(area.min, egui::pos2(area.right(), split)), "explorer_card", |ui, card| file_explorer(schema, left_panel, page_overview, editor, ui, card));
+        let bottom = if both { split - EXPLORER_CARD_GAP / 2.0 } else { area.bottom() };
+        panel_card(ui, egui::Rect::from_min_max(area.min, egui::pos2(area.right(), bottom)), "explorer_card", |ui, card| file_explorer(schema, left_panel, page_overview, editor, ui, card));
     }
     if show_tree {
-        let top = if show_explorer { split + EXPLORER_CARD_GAP } else { area.top() };
+        let top = if show_explorer { if both { split + EXPLORER_CARD_GAP / 2.0 } else { area.top() } } else { area.top() };
         panel_card(ui, egui::Rect::from_min_max(egui::pos2(area.left(), top), area.max), "tree_card", |ui, card| widget_tree(ai, schema, editor, ui, card));
     }
     ui.allocate_rect(area, Sense::hover());
+    if both {
+        explorer_tree_splitter(&ctx, ui, area, split);
+    }
 }
 
 fn submenu_row(ui: &mut Ui, glyph: char, label: &str, enabled: bool, crown: bool) -> egui::Response {
@@ -1378,6 +1454,14 @@ fn move_to_folder(editor: &mut Editor,ui:&mut Ui,kind:&str,id:u64,path:&str) {
     });
 }
 
+fn open_component_instance(editor: &mut Editor, node: &Node) -> bool {
+    if node.kind != Kind::ComponentRef { return false; }
+    let Some(component) = editor.project.component(node.props.component()) else { return false };
+    editor.editing = Editing::Component(component.id);
+    editor.selected = None;
+    true
+}
+
 pub fn tree_scroll_locked(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| data.get_persisted::<bool>(egui::Id::new("lock_widget_tree_scroll_position")).unwrap_or(false))
 }
@@ -1964,6 +2048,10 @@ fn tree_node(ai: &mut AiBuilder, schema: &mut SchemaUi, editor: &mut Editor, ui:
     }
     if resp.clicked() {
         editor.selected = Some(n.id);
+    }
+    let chevron_click = has_kids && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| (p.x - chevron.x).abs() < 12.0);
+    if resp.double_clicked() && !chevron_click && open_component_instance(editor, n) {
+        return;
     }
     if hover_drop && ui.input(|i| i.pointer.any_released()) {
         if let Some(item) = egui::DragAndDrop::take_payload::<DragItem>(ui.ctx()) {

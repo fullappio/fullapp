@@ -1369,7 +1369,7 @@ mod tests {
             assert!((moved[0] - original[0] - delta.x / app.story.zoom).abs() < 0.01);
             assert!((moved[1] - original[1] - delta.y / app.story.zoom).abs() < 0.01);
 
-            let center = pos2((56.0 + size[0] - 8.0) / 2.0, (103.0 + size[1] - 36.0) / 2.0);
+            let center = pos2((56.0 + size[0] - 8.0) / 2.0, (103.0 + size[1] - 8.0) / 2.0);
             let world = (center.to_vec2() - app.story.pan) / app.story.zoom;
             let zoom = app.story.zoom;
             click(&ctx, &mut app, size, "+");

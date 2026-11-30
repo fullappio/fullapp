@@ -1151,7 +1151,7 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
                     let id = app.project.initial_page;
                     let app: &mut FlowApp = &mut app;
                     crate::editor::canvas::storyboard::focus_on(&mut app.story, &mut app.canvas, &mut app.editor, id,
-                        egui::pos2((56.0 + w as f32 - 8.0) / 2.0, (106.0 + h as f32 - 36.0) / 2.0));
+                        egui::pos2((56.0 + w as f32 - 8.0) / 2.0, (106.0 + h as f32 - 8.0) / 2.0));
                 }
                 let scroll_point = if name == "Home-AI-Sound" {
                     ctx.memory(|memory| memory.area_rect(egui::Id::new("home_ai_setup")))

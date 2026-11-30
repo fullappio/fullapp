@@ -632,7 +632,6 @@ fn widget_of(p: &mut Project, editing: Editing, id: u64) -> Option<&mut Node> {
     }
 }
 
-pub mod bottom_bar;
 pub mod canvas;
 pub mod code;
 pub mod data;

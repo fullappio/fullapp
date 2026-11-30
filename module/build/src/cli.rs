@@ -91,7 +91,7 @@ pub static WINDOW_OPTIONS: &[(&str, &str)] = &[
     ("--page <name>, --canvas-device <name>, --landscape, --canvas-dark, --no-frame, --no-safe-area", "With --screenshot: the canvas"),
     ("--dashboard [--dashboard-page templates|resources|list]", "With --screenshot: the dashboard"),
     ("--left <tab>, --settings-section <n>, --select-kind <Kind> [--spec <name>], --select-button, --gallery <n>", "With --screenshot: panels and selection"),
-    ("--schema-sample [--api-open] [--agent-open], --issues-open <level>, --prop-query <text>, --icon-picker <tab>", "With --screenshot: review scenes"),
+    ("--schema-sample [--api-open] [--agent-open], --prop-query <text>, --icon-picker <tab>", "With --screenshot: review scenes"),
     ("--nav-component, --flow, --flow-pick, --custom-tab <n>, --custom-flow, --builder-light", "With --screenshot: review scenes"),
     ("--localrun, --localrun-panel, --localrun-devices, --localrun-logs, --localrun-window", "With --screenshot: Local Run"),
 ];
