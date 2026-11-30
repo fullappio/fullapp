@@ -7,6 +7,22 @@ use crate::editor::tone::ff;
 use std::sync::{Arc, Mutex};
 use crate::editor::Editor;
 
+#[derive(Clone, Debug)]
+pub struct EventDraft {
+    pub name: String,
+    pub description: String,
+    pub has_data: bool,
+    pub data_type: String,
+    pub nullable: bool,
+    pub scope: String,
+}
+
+impl Default for EventDraft {
+    fn default() -> EventDraft {
+        EventDraft { name: String::new(), description: String::new(), has_data: false, data_type: String::new(), nullable: true, scope: "LOCAL".into() }
+    }
+}
+
 #[derive(Default)]
 pub struct SchemaUi {
     pub api_open: Option<usize>,
@@ -17,6 +33,7 @@ pub struct SchemaUi {
     pub event_sel: usize,
     pub event_query: String,
     pub event_delete: Option<usize>,
+    pub event_new: Option<EventDraft>,
     pub agent_open: Option<usize>,
     pub test_sel: Option<(usize, usize)>,
     pub pilot_page: usize,
@@ -772,15 +789,203 @@ pub fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct EventListener {
+    pub owner: String,
+    pub trigger: String,
+    pub block: String,
+}
+
+fn collect_event_listeners(event: &str, owner: &str, trigger: &str, actions: &[Action], out: &mut Vec<EventListener>) {
+    fullapp_build_core::action::walk(actions, &mut |a| {
+        if let Action::Do(c) = a {
+            if c.kind == "add_local_app_event_handler" && c.get("event") == event {
+                out.push(EventListener { owner: owner.into(), trigger: trigger.into(), block: c.get("block").into() });
+            }
+        }
+    });
+}
+
+pub(crate) fn app_event_listeners(project: &Project, event: &str) -> Vec<EventListener> {
+    let mut out = vec![];
+    for page in &project.pages {
+        collect_event_listeners(event, &page.name, &t!("build-action-on-page-load"), &page.on_load, &mut out);
+        if !page.on_dispose.is_empty() {
+            collect_event_listeners(event, &page.name, &t!("build-action-on-dispose"), &page.on_dispose, &mut out);
+        }
+        page.walk_all(&mut |n| {
+            for flow in &n.flows {
+                collect_event_listeners(event, &format!("{} · {}", page.name, n.display_name()), flow.trigger.label(), &flow.actions, &mut out);
+            }
+        });
+    }
+    for component in &project.components {
+        component.root.walk(&mut |n| {
+            for flow in &n.flows {
+                collect_event_listeners(event, &format!("{} · {}", component.name, n.display_name()), flow.trigger.label(), &flow.actions, &mut out);
+            }
+        });
+    }
+    out
+}
+
+fn handler_problem(handler: &str, data_type: &str, params: &[(String, Option<(VarType, String)>)]) -> Option<String> {
+    if handler.trim().is_empty() {
+        return Some(t!("build-data-handler-required"));
+    }
+    let Some((_, data)) = params.iter().find(|(name, _)| name == handler) else {
+        return Some(t!("build-data-handler-missing"));
+    };
+    if data_type.is_empty() {
+        return None;
+    }
+    if let Some((ty, structure)) = data {
+        if *ty != VarType::DataType || structure != data_type {
+            return Some(t!("build-data-handler-data-mismatch"));
+        }
+    }
+    None
+}
+
+fn create_event_handler(project: &mut Project, i: usize) -> Option<String> {
+    let event = project.app_events.get(i)?;
+    let base = crate::action::ident_public(&format!("handle {}", event.name));
+    let mut name = base.clone();
+    let mut n = 1;
+    while project.action_blocks.iter().any(|b| b.name == name) {
+        n += 1;
+        name = format!("{base}{n}");
+    }
+    let mut params = vec![];
+    if !event.data_type.is_empty() {
+        let mut data = Variable::new("data", VarType::DataType, "");
+        data.data_type = event.data_type.clone();
+        data.required = !event.nullable;
+        params.push(data);
+    }
+    let id = crate::core::model::new_id();
+    project.action_blocks.push(ActionBlock { id, name: name.clone(), params, ..Default::default() });
+    if let Some(event) = project.app_events.get_mut(i) {
+        event.handler = name.clone();
+    }
+    Some(name)
+}
+
+fn new_event_data_type(project: &mut Project) -> String {
+    let mut name = "EventData".to_string();
+    let mut n = 1;
+    while project.data_types.iter().any(|d| d.name == name) {
+        n += 1;
+        name = format!("EventData{n}");
+    }
+    project.data_types.push(DataType { name: name.clone(), fields: vec![], folder: String::new() });
+    name
+}
+
+fn event_create_dialog(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
+    let Some(mut draft) = schema.event_new.take() else { return };
+    let names: Vec<String> = editor.project.app_events.iter().map(|e| e.name.clone()).collect();
+    let types: Vec<String> = editor.project.data_types.iter().map(|d| d.name.clone()).collect();
+    let mut keep = true;
+    let mut create = false;
+    let mut create_type = false;
+    egui::Modal::new(egui::Id::new("new_app_event_modal")).show(ui.ctx(), |ui| {
+        ui.set_width(430.0);
+        ui.label(RichText::new(t!("build-data-create-app-event")).family(egui::FontFamily::Name("storyboard-bold".into())).size(16.0));
+        ui.add_space(8.0);
+        ui.label(RichText::new(t!("build-data-app-event-name")).color(color(ui, Role::TextMuted)));
+        ui.add(egui::TextEdit::singleline(&mut draft.name).hint_text(t!("build-data-new-event-name-hint")).desired_width(f32::INFINITY));
+        if let Some(err) = event_name_error(&draft.name, &names) {
+            error_text(ui, &err);
+        }
+        ui.add_space(8.0);
+        ui.label(RichText::new(t!("build-data-description")).color(color(ui, Role::TextMuted)));
+        ui.add(egui::TextEdit::multiline(&mut draft.description).hint_text(t!("build-data-new-event-description-hint")).desired_rows(3).desired_width(f32::INFINITY));
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if ui.add(egui::Label::new(RichText::new(t!("build-data-include-event-data")).color(color(ui, Role::TextMuted))).sense(egui::Sense::click())).clicked() {
+                draft.has_data = !draft.has_data;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                crate::editor::property::toggle(ui, &mut draft.has_data);
+            });
+        });
+        if draft.has_data {
+            if types.is_empty() {
+                ui.label(RichText::new(t!("build-data-create-data-type-help")).color(color(ui, Role::TextMuted)).size(12.0));
+                if ui.button(t!("build-data-create-data-type")).clicked() {
+                    create_type = true;
+                }
+            } else {
+                if draft.data_type.is_empty() {
+                    draft.data_type = types[0].clone();
+                }
+                egui::ComboBox::from_id_salt("new_event_data").selected_text(&draft.data_type).show_ui(ui, |ui| {
+                    for ty in &types {
+                        ui.selectable_value(&mut draft.data_type, ty.clone(), ty);
+                    }
+                });
+                ui.checkbox(&mut draft.nullable, t!("build-data-nullable"));
+            }
+        }
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t!("build-data-scope")).color(color(ui, Role::TextMuted)));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let mut scope = usize::from(draft.scope == "LOCAL");
+                crate::editor::canvas::workspace::segmented(ui, &mut scope, &[t!("build-data-global").as_str(), t!("build-data-local").as_str()]);
+                draft.scope = if scope == 0 { "GLOBAL".into() } else { "LOCAL".into() };
+            });
+        });
+        ui.add_space(12.0);
+        let ready = event_name_error(&draft.name, &names).is_none() && (!draft.has_data || types.contains(&draft.data_type));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add_enabled(ready, egui::Button::new(RichText::new(t!("build-data-create-app-event")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent))).clicked() {
+                create = true;
+                keep = false;
+            }
+            if ui.button(t!("cancel")).clicked() {
+                keep = false;
+            }
+        });
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            keep = false;
+        }
+    });
+    if create_type {
+        let name = new_event_data_type(editor.project.scope());
+        draft.data_type = name;
+        draft.has_data = true;
+        keep = true;
+    }
+    if create {
+        let mut event = AppEvent {
+            name: draft.name.clone(),
+            scope: draft.scope.clone(),
+            description: draft.description.clone(),
+            nullable: draft.nullable,
+            ..Default::default()
+        };
+        if draft.has_data {
+            event.data_type = draft.data_type.clone();
+        }
+        let project = editor.project.scope();
+        project.app_events.push(event);
+        schema.event_sel = project.app_events.len() - 1;
+    } else if keep {
+        schema.event_new = Some(draft);
+    }
+}
+
 pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
-    let blocks = crate::action::custom_code_names(&editor.project).1;
+    if !detail {
+        event_create_dialog(schema, editor, ui);
+    }
+    let blocks: Vec<String> = editor.project.action_blocks.iter().filter(|b| b.page.is_none()).map(|b| b.name.clone()).collect();
     let project = editor.project.scope();
     if !detail {
         if crate::editor::canvas::workspace::nav_header_docs_tip(ui, &t!("build-data-app-events"), "https://docs.flutterflow.io/concepts/app-events", &t!("build-data-app-events-docs"), &t!("build-data-new-app-event")).clicked() {
-            let names: Vec<_> = project.app_events.iter().map(|e| e.name.clone()).collect();
-            let name = (1..).map(|n| format!("New app event {n}")).find(|name| event_name_error(name, &names).is_none()).unwrap();
-            project.app_events.push(AppEvent { name, ..Default::default() });
-            schema.event_sel = project.app_events.len() - 1;
+            schema.event_new = Some(EventDraft::default());
         }
         if project.app_events.is_empty() { return; }
         crate::editor::left::search_box(ui, &mut schema.event_query, &t!("build-data-search-app-events"));
@@ -805,23 +1010,29 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
     let i = schema.event_sel.min(project.app_events.len() - 1);
     let others = others_of(i);
     let types: Vec<String> = project.data_types.iter().map(|d| d.name.clone()).collect();
+    let original_name = project.app_events[i].name.clone();
+    let listeners = app_event_listeners(project, &original_name);
+    let handler_params: Vec<(String, Option<(VarType, String)>)> = project.action_blocks.iter()
+        .filter(|b| b.page.is_none())
+        .map(|b| (b.name.clone(), b.params.iter().find(|p| p.name == "data").map(|p| (p.ty, p.data_type.clone()))))
+        .collect();
     let mut action = None;
+    let mut open_handler: Option<String> = None;
+    let mut create_handler = false;
+    let mut create_data_type = false;
     {
         let e = &mut project.app_events[i];
         ui.horizontal(|ui| {
             ui.label(RichText::new(&e.name).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let menu = ui.button("⋮");
+                let menu = ui.button("⋮").on_hover_text(t!("build-data-app-event-options"));
             egui::Popup::menu(&menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                    ui.label(t!("build-data-app-event-name"));
-                    ui.text_edit_singleline(&mut e.name);
                     if ui.button(t!("build-data-duplicate-app-event")).clicked() { action = Some("dup"); ui.close(); }
                     if ui.button(t!("build-data-delete-app-event")).clicked() { schema.event_delete = Some(i); ui.close(); }
                 });
             });
         });
         ui.label(RichText::new(if e.scope == "GLOBAL" { t!("build-data-global-event") } else { t!("build-data-local-event") }).color(color(ui, Role::TextMuted)).size(12.0));
-        if let Some(err) = event_name_error(&e.name, &others) { error_text(ui, &err); }
         ui.add_space(12.0);
         ui.separator();
         ui.add_space(22.0);
@@ -830,6 +1041,13 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             ui.label(RichText::new(t!("build-data-event")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
             ui.label(RichText::new(t!("build-data-event-help")).color(color(ui, Role::TextMuted)));
             ui.add_space(8.0);
+            ui.label(RichText::new(t!("build-data-app-event-name")).color(color(ui, Role::TextMuted)));
+            ui.add(egui::TextEdit::singleline(&mut e.name).desired_width(f32::INFINITY));
+            if let Some(err) = event_name_error(&e.name, &others) { error_text(ui, &err); }
+            if e.name != original_name {
+                ui.label(RichText::new(t!("build-data-event-rename-warning")).color(color(ui, Role::BuildEditorYellow)).size(12.0));
+            }
+            ui.add_space(10.0);
             ui.label(RichText::new(t!("build-data-description")).color(color(ui, Role::TextMuted)));
             ui.add(egui::TextEdit::multiline(&mut e.description).hint_text(t!("build-data-event-description-hint")).desired_rows(3).desired_width(f32::INFINITY));
             ui.add_space(14.0);
@@ -847,11 +1065,18 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             if data_changed { e.data_type = if include_data { types.first().cloned().unwrap_or_else(|| "Unset".into()) } else { String::new() }; }
             ui.label(RichText::new(t!("build-data-include-event-data-help")).color(color(ui, Role::TextMuted)).size(12.0));
             if include_data {
-                egui::ComboBox::from_id_salt("ev_data").selected_text(&e.data_type).show_ui(ui, |ui| {
-                    for ty in &types { ui.selectable_value(&mut e.data_type, ty.clone(), ty); }
-                });
-                ui.checkbox(&mut e.nullable, t!("build-data-nullable"));
-                if !types.contains(&e.data_type) { error_text(ui, &t!("build-data-select-data-type")); }
+                if types.is_empty() {
+                    ui.label(RichText::new(t!("build-data-create-data-type-help")).color(color(ui, Role::TextMuted)).size(12.0));
+                    if ui.button(t!("build-data-create-data-type")).clicked() {
+                        create_data_type = true;
+                    }
+                } else {
+                    egui::ComboBox::from_id_salt("ev_data").selected_text(&e.data_type).show_ui(ui, |ui| {
+                        for ty in &types { ui.selectable_value(&mut e.data_type, ty.clone(), ty); }
+                    });
+                    ui.checkbox(&mut e.nullable, t!("build-data-nullable"));
+                    if !types.contains(&e.data_type) { error_text(ui, &t!("build-data-select-data-type")); }
+                }
             }
             ui.add_space(22.0);
             ui.separator();
@@ -868,16 +1093,72 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             });
             ui.label(RichText::new(if e.scope == "GLOBAL" { t!("build-data-global-handling") } else { t!("build-data-local-handling") }).color(color(ui, Role::TextMuted)).size(12.0));
             if e.scope == "GLOBAL" {
-                ui.add_space(8.0);
+                ui.add_space(10.0);
+                ui.label(RichText::new(t!("build-data-app-event-handler-settings")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
                 ui.label(RichText::new(t!("build-data-action-block")).color(color(ui, Role::TextMuted)));
-                egui::ComboBox::from_id_salt("ev_handler").width((ui.available_width() - 40.0).max(120.0)).selected_text(if e.handler.is_empty() { t!("build-data-select-action-block") } else { e.handler.clone() }).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut e.handler, String::new(), t!("build-data-none"));
-                    for block in &blocks { ui.selectable_value(&mut e.handler, block.clone(), block); }
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt("ev_handler").width((ui.available_width() - 140.0).max(120.0)).selected_text(if e.handler.is_empty() { t!("build-data-select-action-block") } else { e.handler.clone() }).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut e.handler, String::new(), t!("build-data-none"));
+                        for block in &blocks { ui.selectable_value(&mut e.handler, block.clone(), block); }
+                    });
+                    if !e.handler.is_empty() && handler_params.iter().any(|(name, _)| name == &e.handler) {
+                        if ui.small_button(t!("build-action-open-action-block")).clicked() {
+                            open_handler = Some(e.handler.clone());
+                        }
+                    }
                 });
-                if e.handler.is_empty() { error_text(ui, &t!("build-data-handler-required")); }
-                egui::CollapsingHeader::new(t!("build-data-advanced-settings")).id_salt("app_event_advanced").show(ui, |ui| { ui.checkbox(&mut e.wait, t!("build-data-wait-for-completion")); });
+                if e.handler.is_empty() || !handler_params.iter().any(|(name, _)| name == &e.handler) {
+                    if ui.button(t!("build-data-create-handler-block")).clicked() {
+                        create_handler = true;
+                    }
+                }
+                if let Some(err) = handler_problem(&e.handler, &e.data_type, &handler_params) {
+                    error_text(ui, &err);
+                }
+                if !e.data_type.is_empty() {
+                    ui.label(RichText::new(t!("build-data-handler-data-help")).color(color(ui, Role::TextMuted)).size(12.0));
+                }
+                ui.checkbox(&mut e.wait, t!("build-data-wait-for-completion"));
+            } else {
+                ui.add_space(22.0);
+                ui.separator();
+                ui.add_space(22.0);
+                ui.label(RichText::new(t!("build-data-app-event-listeners")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+                ui.label(RichText::new(t!("build-data-app-event-listeners-help")).color(color(ui, Role::TextMuted)));
+                ui.add_space(8.0);
+                if listeners.is_empty() {
+                    ui.label(RichText::new(t!("build-data-no-app-event-listeners")).color(color(ui, Role::TextMuted)).size(12.0));
+                } else {
+                    for listener in &listeners {
+                        boxed(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.label(RichText::new(&listener.owner).strong());
+                                    ui.label(RichText::new(format!("{} · {}", listener.trigger, listener.block)).color(color(ui, Role::TextMuted)).size(11.5));
+                                });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if ui.small_button(t!("build-action-open-action-block")).clicked() {
+                                        open_handler = Some(listener.block.clone());
+                                    }
+                                });
+                            });
+                        });
+                        ui.add_space(4.0);
+                    }
+                }
             }
         });
+    }
+    if create_data_type {
+        let name = new_event_data_type(project);
+        if let Some(e) = project.app_events.get_mut(i) {
+            e.data_type = name;
+        }
+    }
+    if create_handler {
+        if let Some(name) = create_event_handler(project, i) {
+            open_handler = Some(name);
+        }
     }
     if let Some(d) = schema.event_delete {
         let name = project.app_events.get(d).map(|e| e.name.clone()).unwrap_or_default();
@@ -911,6 +1192,11 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             schema.event_sel = 0;
         }
         _ => {}
+    }
+    if let Some(name) = open_handler {
+        if let Some(id) = project.action_blocks.iter().find(|b| b.name == name).map(|b| b.id) {
+            editor.flow_editor = Some(crate::action::FlowEditor::new(crate::action::FlowTarget::Block(id), crate::core::model::Trigger::OnTap));
+        }
     }
 }
 
@@ -1071,4 +1357,52 @@ pub fn agent_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
 
 pub fn test_pilot(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: bool) {
     crate::editor::test_pilot::show(schema, editor, ui, detail);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::model::{Action, Component, Node, Project};
+
+    fn handler(event: &str, block: &str) -> Action {
+        let mut call = crate::action::new_call(crate::action::def("add_local_app_event_handler").unwrap());
+        call.params.insert("event".into(), event.into());
+        call.params.insert("block".into(), block.into());
+        Action::Do(call)
+    }
+
+    #[test]
+    fn a_new_global_handler_matches_the_event_data() {
+        let mut project = Project::blank("Handlers");
+        project.data_types.push(DataType { name: "Cart".into(), fields: vec![], folder: String::new() });
+        project.app_events.push(crate::editor::data::schema::AppEvent { name: "cart updated".into(), scope: "GLOBAL".into(), data_type: "Cart".into(), nullable: false, ..Default::default() });
+        let name = create_event_handler(&mut project, 0).unwrap();
+        assert_eq!(project.app_events[0].handler, name);
+        let block = project.action_blocks.iter().find(|b| b.name == name).unwrap();
+        assert_eq!((block.params[0].name.as_str(), block.params[0].ty, block.params[0].data_type.as_str()), ("data", VarType::DataType, "Cart"));
+        let params = vec![(name.clone(), Some((VarType::DataType, "Cart".into())))];
+        assert!(handler_problem(&name, "Cart", &params).is_none());
+        assert!(handler_problem(&name, "User", &params).is_some());
+        assert!(handler_problem("missing", "Cart", &params).is_some());
+    }
+
+    #[test]
+    fn local_listeners_list_pages_widgets_and_components() {
+        let mut project = Project::blank("Listeners");
+        project.pages[0].on_load = vec![handler("cart updated", "refreshCart")];
+        let mut button = Node::new(Kind::Button).on_tap(handler("cart updated", "toast"));
+        button.name = "Save".into();
+        project.pages[0].root.children.push(button);
+        project.components.push(Component {
+            id: crate::core::model::new_id(),
+            name: "CartBadge".into(),
+            root: Node::new(Kind::Column).on_tap(handler("cart updated", "badge")),
+        });
+        let found = app_event_listeners(&project, "cart updated");
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(found.iter().any(|l| l.owner == "HomePage" && l.trigger == fullapp_i18n::t!("build-action-on-page-load") && l.block == "refreshCart"), "{found:?}");
+        assert!(found.iter().any(|l| l.owner.contains("Save") && l.block == "toast"), "{found:?}");
+        assert!(found.iter().any(|l| l.owner == "CartBadge · Column" && l.block == "badge"), "{found:?}");
+        assert!(app_event_listeners(&project, "other").is_empty());
+    }
 }

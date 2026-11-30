@@ -40,7 +40,8 @@ pub fn app_events_file(project: &Project) -> CodeFile {
 pub fn block_params(block: &ActionBlock) -> String {
     block.params.iter().map(|v| {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
-        format!("{ty}? {}, ", crate::action::ident(&v.name))
+        let nullable = if ty.starts_with("dynamic") { "" } else { "?" };
+        format!("{ty}{nullable} {}, ", crate::action::ident(&v.name))
     }).collect()
 }
 

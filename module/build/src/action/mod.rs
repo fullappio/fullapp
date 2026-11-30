@@ -924,6 +924,31 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
                 }
             });
         }
+        P::AppEvent | P::LocalAppEvent => {
+            let local = pd.kind == P::LocalAppEvent;
+            let items: Vec<&(String, String)> = info.app_events.iter().filter(|(_, scope)| !local || scope == "LOCAL").collect();
+            let cur = if val.is_empty() { t!("build-action-choose-an-app-event").into() } else { val.clone() };
+            egui::ComboBox::from_id_salt(id).selected_text(cur).width(220.0).show_ui(ui, |ui| {
+                if items.is_empty() {
+                    ui.label(if local { t!("build-action-no-local-app-events") } else { t!("build-action-no-app-events") });
+                }
+                for (name, scope) in items {
+                    ui.selectable_value(val, name.clone(), format!("{name}  ·  {scope}"));
+                }
+            });
+        }
+        P::ActionBlock => {
+            let cur = if val.is_empty() { t!("build-data-select-action-block").into() } else { val.clone() };
+            egui::ComboBox::from_id_salt(id).selected_text(cur).width(220.0).show_ui(ui, |ui| {
+                if info.blocks.is_empty() {
+                    ui.label(t!("build-action-no-action-blocks-yet"));
+                }
+                ui.selectable_value(val, String::new(), t!("build-data-none"));
+                for b in &info.blocks {
+                    ui.selectable_value(val, b.clone(), b);
+                }
+            });
+        }
     }
     ui.add_space(4.0);
     open
@@ -1225,17 +1250,30 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
                     widgets: { let mut w = vec![]; if let Some(root) = editor.root() { root.walk(&mut |n| w.push((n.id, n.kind, n.display_name()))); } w },
                     outputs: vec![], sources: editor.project.custom_code.clone(),
                     languages: crate::localization::codes(&editor.project),
+                    app_events: editor.project.app_events.iter().map(|e| (e.name.clone(), e.scope.clone())).collect(),
+                    blocks: editor.project.action_blocks.iter().map(|b| b.name.clone()).collect(),
                 };
                 let mut call = c.clone();
                 let vars: Vec<String> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).cloned().collect();
                 let own = crate::action::online::editor_ui(ui, &mut call, &editor.project, &vars).is_some();
-                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own).filter(|pd| crate::setting::app_setting::push::param_shown(&editor.project, d.id, pd.key)) {
+                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own)
+                    .filter(|pd| crate::setting::app_setting::push::param_shown(&editor.project, d.id, pd.key))
+                    .filter(|pd| crate::action::event_param_shown(&editor.project, &c, pd.key)) {
                     let mut v = call.params.get(pd.key).cloned().unwrap_or_else(|| pd.default.to_string());
                     let before = v.clone();
                     let _ = param_ui(ui, pd, &mut v, &info, (0, pd.key));
                     if v != before { call.params.insert(pd.key.into(), v); }
                 }
+                let mut open_handler = None;
+                if call.kind == "add_local_app_event_handler" {
+                    if let Some(block) = editor.project.action_blocks.iter().find(|b| b.name == call.get("block")) {
+                        if ui.button(t!("build-action-open-action-block")).clicked() { open_handler = Some(block.id); }
+                    }
+                }
                 if call != c { list[0] = Action::Do(call); store(editor, &ed, list.clone()); }
+                if let Some(id) = open_handler {
+                    editor.flow_editor = Some(FlowEditor::new(FlowTarget::Block(id), Trigger::OnTap));
+                }
             }
         }
     }
@@ -1377,6 +1415,8 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
         outputs,
         sources: editor.project.custom_code.clone(),
         languages: crate::localization::codes(&editor.project),
+        app_events: editor.project.app_events.iter().map(|e| (e.name.clone(), e.scope.clone())).collect(),
+        blocks: editor.project.action_blocks.iter().map(|b| b.name.clone()).collect(),
     };
     let target_name = match ed.target {
         FlowTarget::Widget(id) => editor.find_widget(id).map(|n| n.display_name()).unwrap_or_default(),
@@ -1564,6 +1604,7 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                             let scoped = (d.id == "scroll_to_index").then(|| Info { widgets: info.widgets.iter().filter(|w| info.index_lists.contains(&w.0)).cloned().collect(), ..info.clone() });
                                             for pd in d.params {
                                                 if !crate::setting::app_setting::push::param_shown(&project, d.id, pd.key) { continue; }
+                                                if !crate::action::event_param_shown(&project, c, pd.key) { continue; }
                                                 if d.id == "scroll_to_index" && matches!(pd.key, "duration" | "curve") && !animate {
                                                     continue;
                                                 }
@@ -1599,6 +1640,13 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                             }
                                             if matches!(c.kind.as_str(), "update_app_state" | "update_page_state" | "update_component_state") {
                                                 more_fields_ui(ui, c, &project);
+                                            }
+                                            if c.kind == "add_local_app_event_handler" {
+                                                if let Some(block) = project.action_blocks.iter().find(|b| b.name == c.get("block")) {
+                                                    if ui.button(t!("build-action-open-action-block")).clicked() {
+                                                        open_block = Some(block.id);
+                                                    }
+                                                }
                                             }
                                         }
                                         if c.kind == "action_block" {
@@ -2070,6 +2118,43 @@ mod tests {
         assert!(events.contains("case Ping():\n      await action_blocks.onPing(context,);"));
         let blocks = crate::export::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
         assert!(blocks.contains("Future onPing(BuildContext context, {dynamic data})"));
+    }
+
+    #[test]
+    fn trigger_app_event_fields_follow_the_selected_event() {
+        let mut project = Project::blank("Event actions");
+        project.data_types.push(DataType { name: "Cart".into(), fields: vec![], folder: String::new() });
+        project.app_events.push(crate::editor::data::schema::AppEvent { name: "ping".into(), scope: "GLOBAL".into(), data_type: "Cart".into(), nullable: true, ..Default::default() });
+        project.app_events.push(crate::editor::data::schema::AppEvent { name: "refresh".into(), scope: "LOCAL".into(), ..Default::default() });
+        let call = |event: &str, debug: &str| {
+            let mut c = new_call(def("trigger_app_event").unwrap());
+            c.params.insert("event".into(), event.into());
+            c.params.insert("debug".into(), debug.into());
+            c
+        };
+        let global = call("ping", "home");
+        let generated = dart_lines(&global, &crate::export::codegen::Gen::new(&project)).join("\n");
+        assert!(generated.contains("waitForCompletion: true,"), "{generated}");
+        assert!(generated.contains("debugId: 'home',"), "{generated}");
+        assert!(event_param_shown(&project, &global, "data"));
+        assert!(event_param_shown(&project, &global, "wait"));
+        let local = call("refresh", "");
+        assert!(!event_param_shown(&project, &local, "data"));
+        assert!(!event_param_shown(&project, &local, "wait"));
+        let generated = dart_lines(&local, &crate::export::codegen::Gen::new(&project)).join("\n");
+        assert!(!generated.contains("waitForCompletion"), "{generated}");
+        assert!(!generated.contains("debugId"), "{generated}");
+    }
+
+    #[test]
+    fn an_event_handler_block_takes_its_data_as_dynamic() {
+        let mut project = Project::blank("Event handlers");
+        let mut data = Variable::new("data", VarType::DataType, "");
+        data.data_type = "Cart".into();
+        project.action_blocks.push(ActionBlock { id: crate::core::model::new_id(), name: "handleCart".into(), params: vec![data], ..Default::default() });
+        let blocks = crate::export::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
+        assert!(blocks.contains("Future handleCart(BuildContext context, {dynamic data})"), "{blocks}");
+        assert!(!blocks.contains("dynamic? data"), "{blocks}");
     }
 
     #[test]
