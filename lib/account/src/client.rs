@@ -45,6 +45,16 @@ impl Response {
 
 pub trait Transport: Send + Sync {
     fn send(&self, config: &Config, request: &Request) -> Result<Response, Error>;
+
+    /// Téléverse un fichier (Appwrite Storage) en multipart.
+    fn upload(&self, _config: &Config, _path: &str, _fields: Vec<(String, String)>, _file: (&str, &str, &[u8]), _session: Option<&str>) -> Result<Response, Error> {
+        Err(Error::Unreachable)
+    }
+
+    /// Lit un fichier binaire (Appwrite Storage).
+    fn download(&self, _config: &Config, _path: &str, _session: Option<&str>) -> Result<Vec<u8>, Error> {
+        Err(Error::Unreachable)
+    }
 }
 
 pub struct Http {
@@ -94,6 +104,47 @@ impl Transport for Http {
         let headers = response.headers().iter().filter_map(|(name, value)| Some((name.as_str().to_ascii_lowercase(), value.to_str().ok()?.to_string()))).collect();
         let body = response.text().map_err(|_| Error::Unreachable)?;
         Ok(Response { status, body, headers })
+    }
+
+    fn upload(&self, config: &Config, path: &str, fields: Vec<(String, String)>, file: (&str, &str, &[u8]), session: Option<&str>) -> Result<Response, Error> {
+        let mut form = reqwest::blocking::multipart::Form::new();
+        for (name, value) in fields {
+            form = form.text(name, value);
+        }
+        let part = reqwest::blocking::multipart::Part::bytes(file.2.to_vec())
+            .file_name(file.1.to_string())
+            .mime_str("application/octet-stream")
+            .map_err(|_| Error::Unreachable)?;
+        form = form.part(file.0.to_string(), part);
+        let mut builder = self
+            .client
+            .post(format!("{}{}", config.endpoint, path))
+            .header("X-Appwrite-Project", &config.project)
+            .multipart(form);
+        if let Some(session) = session {
+            builder = builder.header("X-Appwrite-Session", session);
+        }
+        let response = builder.send().map_err(|_| Error::Unreachable)?;
+        let status = response.status().as_u16();
+        let body = response.text().map_err(|_| Error::Unreachable)?;
+        Ok(Response { status, body: body, headers: Vec::new() })
+    }
+
+    fn download(&self, config: &Config, path: &str, session: Option<&str>) -> Result<Vec<u8>, Error> {
+        let mut builder = self
+            .client
+            .get(format!("{}{}", config.endpoint, path))
+            .header("X-Appwrite-Project", &config.project);
+        if let Some(session) = session {
+            builder = builder.header("X-Appwrite-Session", session);
+        }
+        let response = builder.send().map_err(|_| Error::Unreachable)?;
+        if !response.status().is_success() {
+            let status = response.status().as_u16();
+            let body = response.text().unwrap_or_default();
+            return Err(Error::from_response(status, &body));
+        }
+        response.bytes().map(|bytes| bytes.to_vec()).map_err(|_| Error::Unreachable)
     }
 }
 
@@ -314,6 +365,70 @@ impl Client {
     pub fn sign_out(&self, secret: &str) -> Result<(), Error> {
         self.call(Method::Delete, "/account/sessions/current", None, Some(secret)).map(|_| ())
     }
+
+    /// Téléverse un fichier dans un bucket et rend sa fiche.
+    pub fn upload_file(&self, secret: &str, bucket: &str, file_id: &str, name: &str, owner: &str, bytes: &[u8]) -> Result<CloudFile, Error> {
+        let path = format!("/storage/buckets/{bucket}/files");
+        let fields = vec![
+            ("fileId".to_string(), file_id.to_string()),
+            ("permissions[]".to_string(), format!("read(\"user:{owner}\")")),
+            ("permissions[]".to_string(), format!("update(\"user:{owner}\")")),
+            ("permissions[]".to_string(), format!("delete(\"user:{owner}\")")),
+        ];
+        let response = self.transport.upload(&self.config, &path, fields, ("file", name, bytes), Some(secret))?;
+        if !(200..300).contains(&response.status) {
+            return Err(Error::from_response(response.status, &response.body));
+        }
+        serde_json::from_str(&response.body).map_err(|_| Error::Server { code: response.status, message: String::new() })
+    }
+
+    /// Les fichiers du bucket visibles par la session.
+    pub fn files(&self, secret: &str, bucket: &str, query: Option<&str>) -> Result<Vec<CloudFile>, Error> {
+        let path = match query {
+            Some(query) => format!("/storage/buckets/{bucket}/files?queries[]={}", url_encode(query)),
+            None => format!("/storage/buckets/{bucket}/files"),
+        };
+        let response = self.call(Method::Get, &path, None, Some(secret))?;
+        #[derive(Deserialize, Default)]
+        struct Page { #[serde(default)] files: Vec<CloudFile> }
+        let page: Page = serde_json::from_str(&response.body).unwrap_or_default();
+        Ok(page.files)
+    }
+
+    /// Le contenu d'un fichier du bucket.
+    pub fn download_file(&self, secret: &str, bucket: &str, file_id: &str) -> Result<Vec<u8>, Error> {
+        let path = format!("/storage/buckets/{bucket}/files/{file_id}/download");
+        self.transport.download(&self.config, &path, Some(secret))
+    }
+
+    /// Supprime un fichier du bucket.
+    pub fn delete_file(&self, secret: &str, bucket: &str, file_id: &str) -> Result<(), Error> {
+        self.call(Method::Delete, &format!("/storage/buckets/{bucket}/files/{file_id}"), None, Some(secret)).map(|_| ())
+    }
+}
+
+fn url_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+/// Un fichier de projet gardé dans Appwrite Storage.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct CloudFile {
+    #[serde(rename = "$id", default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(rename = "sizeOriginal", default)]
+    pub size: u64,
+    #[serde(rename = "$updatedAt", default)]
+    pub updated: String,
 }
 
 #[cfg(any(test, feature = "test-support"))]

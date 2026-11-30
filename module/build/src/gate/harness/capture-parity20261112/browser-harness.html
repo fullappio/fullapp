@@ -1,0 +1,12 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Contrôle des captures et des parcours</title>
+<style>body{margin:0;background:#101114;color:#eee;font:13px system-ui}header{padding:10px;display:flex;align-items:center;gap:10px}textarea{width:650px;height:38px;background:#20232a;color:#fff}button{padding:10px;background:#4b39ef;color:white;border:0;border-radius:6px}img{display:block;max-width:100%;height:auto}pre{white-space:pre-wrap;padding:12px}</style>
+<header><strong>Validation de l’éditeur réel</strong><textarea id="command" aria-label="Commande de vérification">{"kind":"files_fixture"}</textarea><button id="dispatch">Exécuter</button><span id="status">Chargement</span></header>
+<img id="native" src="frame.png" alt="Rendu de l’éditeur Rust"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve();window.nativeActions=[];window.nativeFailures=[];document.body.dataset.pending='0';
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.body.dataset.failures=String(window.nativeFailures.length);document.querySelector('#status').textContent=window.nativeFailures.length?'ÉCHEC':'OK'}
+function action(a){document.body.dataset.pending=String(+document.body.dataset.pending+1);pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);show(r.state);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e)).finally(()=>{document.body.dataset.pending=String(+document.body.dataset.pending-1)});return pending}
+document.querySelector('#dispatch').onclick=()=>{try{action(JSON.parse(document.querySelector('#command').value))}catch(e){window.nativeFailures.push(e.message);console.error(e)}};
+document.querySelector('#native').onclick=e=>{const r=e.target.getBoundingClientRect();action({kind:'pointer',x:(e.clientX-r.left)*window.nativeState.width/r.width,y:(e.clientY-r.top)*window.nativeState.height/r.height})};
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

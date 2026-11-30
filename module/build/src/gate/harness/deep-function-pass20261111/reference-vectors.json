@@ -1,0 +1,1031 @@
+{
+  "source_commit": "681f2abb5d80f69d689ee7e34cafbbbd2b02324c",
+  "vectors": [
+    {
+      "name": "ProfileHeader",
+      "query": "profile header",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "profil hedar",
+      "score": 0.7384615384615374,
+      "included": true
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "Profile",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "profile",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "creditcard",
+      "score": 4.2393162393162385,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "card",
+      "score": 2.230769230769231,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "weater sumary",
+      "score": 5.5948717948717945,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "weather",
+      "score": 3.2524065164348914,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "summary",
+      "score": 5.75425768292327,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "HTTP",
+      "score": 3.4641016151377553,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "server",
+      "score": 3.0256410256410255,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "f",
+      "score": 0.6285714285714286,
+      "included": true
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "F",
+      "score": 0.6285714285714286,
+      "included": true
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "floating",
+      "score": 4.6068376068376065,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "Floating",
+      "score": 4.6068376068376065,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "😀 pnel",
+      "score": 3.2051282051282057,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "ProfileHeader",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "profile header",
+      "score": 5.363636363636363,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "profil hedar",
+      "score": 4.05,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "Profile",
+      "score": 3.533333333333333,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "profile",
+      "score": 3.533333333333333,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "creditcard",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "Credit Card",
+      "query": "card",
+      "score": 0.3363636363636363,
+      "included": true
+    },
+    {
+      "name": "Credit Card",
+      "query": "weater sumary",
+      "score": 5.533333333333333,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "weather",
+      "score": 2.9666666666666663,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "summary",
+      "score": 3.533333333333333,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "HTTP",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "server",
+      "score": 3.933333333333334,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "f",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "Credit Card",
+      "query": "F",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "Credit Card",
+      "query": "floating",
+      "score": 5.466666666666667,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "Floating",
+      "score": 5.466666666666667,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "😀 pnel",
+      "score": 3.4666666666666663,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "Credit Card",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "profile header",
+      "score": 6.253968253968255,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "profil hedar",
+      "score": 5.457142857142857,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "Profile",
+      "score": 4.166666666666668,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "profile",
+      "score": 4.166666666666668,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "creditcard",
+      "score": 5.0,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "card",
+      "score": 2.238095238095238,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "weater sumary",
+      "score": 0.34285714285714297,
+      "included": true
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "weather",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "summary",
+      "score": 0.23333333333333328,
+      "included": true
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "HTTP",
+      "score": 2.238095238095238,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "server",
+      "score": 2.571428571428571,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "f",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "F",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "floating",
+      "score": 4.2857142857142865,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "Floating",
+      "score": 4.2857142857142865,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "😀 pnel",
+      "score": 3.5238095238095233,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "WeatherSummary",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "profile header",
+      "score": 1.7285714285714282,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "profil hedar",
+      "score": 1.1857142857142855,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "Profile",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "profile",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "creditcard",
+      "score": 4.476190476190476,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "card",
+      "score": 2.238095238095238,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "weater sumary",
+      "score": 3.547619047619047,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "weather",
+      "score": 4.166666666666668,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "summary",
+      "score": 0.23333333333333328,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "HTTP",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "server",
+      "score": 3.0476190476190474,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "f",
+      "score": 0.6333333333333333,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "F",
+      "score": 0.6333333333333333,
+      "included": true
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "floating",
+      "score": 4.65079365079365,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "Floating",
+      "score": 4.65079365079365,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "😀 pnel",
+      "score": 3.2380952380952386,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "ProfileSummary",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "profile header",
+      "score": 5.985119047619048,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "profil hedar",
+      "score": 4.875000000000001,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "Profile",
+      "score": 3.708333333333334,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "profile",
+      "score": 3.708333333333334,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "creditcard",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "card",
+      "score": 0.47777777777777775,
+      "included": true
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "weater sumary",
+      "score": 6.283333333333332,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "weather",
+      "score": 3.229166666666667,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "summary",
+      "score": 3.708333333333334,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "HTTP",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "server",
+      "score": 4.083333333333334,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "f",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "F",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "floating",
+      "score": 5.666666666666666,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "Floating",
+      "score": 5.666666666666666,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "😀 pnel",
+      "score": 3.541666666666666,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "CreditCardWidget",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "profile header",
+      "score": 5.7,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "profil hedar",
+      "score": 5.45,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "Profile",
+      "score": 3.533333333333333,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "profile",
+      "score": 3.533333333333333,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "creditcard",
+      "score": 5.523809523809524,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "card",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "weater sumary",
+      "score": 4.6,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "weather",
+      "score": 2.9666666666666663,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "summary",
+      "score": 4.1,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "HTTP",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "HTTPServer",
+      "query": "server",
+      "score": 0.2714285714285714,
+      "included": true
+    },
+    {
+      "name": "HTTPServer",
+      "query": "f",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "HTTPServer",
+      "query": "F",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "HTTPServer",
+      "query": "floating",
+      "score": 4.7333333333333325,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "Floating",
+      "score": 4.7333333333333325,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "😀 pnel",
+      "score": 2.9333333333333336,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "HTTPServer",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "profile header",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "profil hedar",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "Profile",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "profile",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "creditcard",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "card",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "weater sumary",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "weather",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "summary",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "HTTP",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "server",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "f",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "f",
+      "query": "F",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "f",
+      "query": "floating",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "f",
+      "query": "Floating",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "f",
+      "query": "😀",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "😀 pnel",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "zz",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "f",
+      "query": "zzzzzzzz",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "profile header",
+      "score": 5.940476190476191,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "profil hedar",
+      "score": 5.984126984126984,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "Profile",
+      "score": 3.4444444444444446,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "profile",
+      "score": 3.4444444444444446,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "creditcard",
+      "score": 6.714285714285715,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "card",
+      "score": 3.752776749732567,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "weater sumary",
+      "score": 7.486111111111111,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "weather",
+      "score": 3.333333333333333,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "summary",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "HTTP",
+      "score": 2.1428571428571432,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "server",
+      "score": 3.380952380952381,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "f",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "😀 Panel",
+      "query": "F",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "😀 Panel",
+      "query": "floating",
+      "score": 3.904761904761905,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "Floating",
+      "score": 3.904761904761905,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "😀",
+      "score": 0.0,
+      "included": true
+    },
+    {
+      "name": "😀 Panel",
+      "query": "😀 pnel",
+      "score": 0.17500000000000016,
+      "included": true
+    },
+    {
+      "name": "😀 Panel",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "😀 Panel",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "profile header",
+      "score": 14.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "profil hedar",
+      "score": 12.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "Profile",
+      "score": 7.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "profile",
+      "score": 7.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "creditcard",
+      "score": 5.5,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "card",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "weater sumary",
+      "score": 7.25,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "weather",
+      "score": 3.750000000000001,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "summary",
+      "score": 3.750000000000001,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "HTTP",
+      "score": 4.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "server",
+      "score": 6.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "f",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "aaaa",
+      "query": "F",
+      "score": 1.0,
+      "included": true
+    },
+    {
+      "name": "aaaa",
+      "query": "floating",
+      "score": 4.333333333333334,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "Floating",
+      "score": 4.333333333333334,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "😀",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "😀 pnel",
+      "score": 7.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "zz",
+      "score": 2.0,
+      "included": false
+    },
+    {
+      "name": "aaaa",
+      "query": "zzzzzzzz",
+      "score": 8.0,
+      "included": false
+    }
+  ]
+}

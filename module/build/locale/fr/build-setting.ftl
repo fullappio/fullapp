@@ -1521,6 +1521,22 @@ build-marketplace-live-build-log = Journal de compilation ({ $count } lignes)
 build-marketplace-live-copies-the-whole-log = Copie tout le journal
 
 build-dashboard-8-plus = 8 caractères ou plus
+build-dashboard-cloud = Sauvegardes cloud
+build-dashboard-cloud-intro = Chaque enregistrement du projet ouvert est copié dans votre compte FullApp (Appwrite, api.fullapp.dev). Le mode local n'envoie rien.
+build-dashboard-cloud-needs-account = Connectez-vous pour garder vos projets dans le cloud.
+build-dashboard-cloud-save = Sauvegarder maintenant
+build-dashboard-cloud-refresh = Rafraîchir
+build-dashboard-cloud-saving = Sauvegarde en cours…
+build-dashboard-cloud-saved = Sauvegardé dans le cloud
+build-dashboard-cloud-loading = Lecture des sauvegardes…
+build-dashboard-cloud-restoring = Restauration…
+build-dashboard-cloud-failed = Sauvegarde cloud impossible : { $error }
+build-dashboard-cloud-interrupted = tâche interrompue
+build-dashboard-cloud-empty = Aucune sauvegarde dans le cloud pour le moment.
+build-dashboard-cloud-size = { $size }
+build-dashboard-cloud-restore = Restaurer
+build-dashboard-cloud-restored = Sauvegarde restaurée : { $name }
+
 build-dashboard-account = Compte
 build-dashboard-account-intro = Votre identité dans tous les espaces de travail. Les forfaits et la facturation se trouvent dans les réglages de chaque espace de travail.
 build-dashboard-account-settings = Réglages du compte

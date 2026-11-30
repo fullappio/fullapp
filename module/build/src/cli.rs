@@ -48,6 +48,7 @@ pub const COMMANDS: &[Command] = &[
         "The web preview of a project (the custom code sample without --project) compiled into a folder.", build_dart_preview),
     with_value("--serve-dart-preview", "<folder>", "Serve a compiled preview; prints its address.", serve_dart_preview),
     with_value("--export-yamls", "<zip> [--project <file.json>]", "The archive « Download Project YAMLs » writes.", export_yamls),
+    flag("--cloud-setup", "", "Le bucket des sauvegardes de projets dans Appwrite (cle serveur FULLAPP_APPWRITE_KEY).", cloud_setup),
     flag("--local-backend", "status|install|start|stop|export <template> <folder>",
         "The local Firebase's tools and emulators.", local_backend),
     with_value("--marketplace-pages-bench", "<marketplace-local> [--assets <cache>] [--json <report>] [--only <id>]",
@@ -106,6 +107,28 @@ fn read_project(f: &str) -> Result<model::Project, String> {
 
 fn after(args: &Args, flag: &str) -> Args {
     args.after(flag).unwrap_or_default()
+}
+
+fn cloud_setup(_args: &Args) -> i32 {
+    let variable = fullapp_account::admin::ADMIN_KEY_VAR;
+    let Some(key) = std::env::var(variable).ok().filter(|key| !key.trim().is_empty()) else {
+        eprintln!("{variable} introuvable : posez la cle serveur Appwrite avant de lancer --cloud-setup");
+        return 2;
+    };
+    match fullapp_account::admin::ensure_projects_bucket(&fullapp_account::Config::load(), &key) {
+        Ok(true) => {
+            println!("Bucket \"projects\" cree dans Appwrite.");
+            0
+        }
+        Ok(false) => {
+            println!("Bucket \"projects\" deja present.");
+            0
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
 }
 
 fn marketplace_schema(args: &Args) -> i32 {

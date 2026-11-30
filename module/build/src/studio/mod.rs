@@ -2151,6 +2151,19 @@ impl FlowApp {
 
     pub fn after_frame(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::studio::desktop_theme::apply(frame, ctx, self.dashboard.light);
+        if !cfg!(test) {
+            let path = self.editor.path.clone();
+            let restored = {
+                let crate::dashboard::Dashboard { cloud, account, .. } = &mut self.dashboard;
+                cloud.tick(ctx, account, path.as_deref());
+                cloud.poll(ctx)
+            };
+            if let Some(restored) = restored {
+                let name = restored.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
+                self.reload_projects();
+                self.toast(t!("build-dashboard-cloud-restored", name = name));
+            }
+        }
         if self.screenshot.is_none() {
             if let Some(storage) = frame.storage_mut() {
                 self.ai.window_geometry.flush_changes(storage);

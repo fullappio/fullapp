@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Verified named-item search</title>
+<style>body{margin:0;background:#101114;color:#eee;font:14px system-ui}header{padding:12px;display:flex;gap:10px;flex-wrap:wrap}button,input{padding:8px;background:#24262d;border:1px solid #555;color:#eee}img{display:block;max-width:100%;height:auto}pre{white-space:pre-wrap;padding:10px}p{width:100%;margin:0}</style>
+<header><strong>Original search rules · native editor validation</strong><p>This local adapter sends pointer and keyboard events to the production Rust editor. Images show its CPU-rendered egui controls.</p>
+<button id="fixture">Open isolated fixture</button><button id="components">Components tab</button>
+<input id="query" aria-label="Search names"><button id="search">Search</button>
+<button id="all">All</button><button id="only-components">Components only</button><button id="only-widgets">Custom widgets only</button>
+<button id="verify">Verify visible results</button><button id="insert">Insert ProfileHeader</button><button id="undo">Undo</button>
+<button id="large">1600 × 1000</button><button id="small">1100 × 700</button><span id="status">Loading</span></header>
+<img id="native" src="frame.png" alt="Actual editor frame"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve();window.nativeActions=[];window.nativeFailures=[];
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.body.dataset.failures=window.nativeFailures.length;document.querySelector('#status').textContent=window.nativeFailures.length?'FAILED':'OK'}
+function action(a){document.querySelector('#status').textContent='Running';pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);show(r.state);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e));return pending}
+document.querySelector('#fixture').onclick=()=>action({kind:'named_search_fixture'});
+document.querySelector('#components').onclick=()=>action({kind:'palette_tab',index:1});
+document.querySelector('#search').onclick=()=>action({kind:'named_search',value:document.querySelector('#query').value});
+for(const [id,index] of [['all',0],['only-components',1],['only-widgets',2]])document.querySelector('#'+id).onclick=()=>action({kind:'named_filter',index});
+document.querySelector('#large').onclick=()=>action({kind:'resize',width:1600,height:1000});
+document.querySelector('#small').onclick=()=>action({kind:'resize',width:1100,height:700});
+document.querySelector('#verify').onclick=()=>{pending.then(async()=>{
+  const reference=await(await fetch('/named-reference')).json();
+  const query=window.nativeState.palette_query.trim(), filter=window.nativeState.named_filter;
+  const groups=[['component',['ProfileHeader','Credit Card']],['widget',['WeatherSummary','ProfileSummary','CreditCardWidget']]];
+  let expected=[];
+  for(const [kind,names] of groups){if((filter===1&&kind==='widget')||(filter===2&&kind==='component'))continue;
+    const ranked=names.map(name=>{const r=reference.vectors.find(r=>r.name===name&&r.query===query);if(!r)throw Error('Missing independent Dart reference');return {name,score:r.score}}).filter(r=>r.score<2).sort((a,b)=>a.score-b.score);
+    expected.push(...ranked.map(r=>({kind,name:r.name})));}
+  window.expectedNamedResults=expected;return action({kind:'verify_named_results',results:expected});
+}).catch(e=>{window.nativeFailures.push(String(e));document.body.dataset.failures=window.nativeFailures.length;console.error(e)})};
+document.querySelector('#insert').onclick=()=>action({kind:'click',label:'ProfileHeader'});
+document.querySelector('#undo').onclick=()=>action({kind:'undo'});
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

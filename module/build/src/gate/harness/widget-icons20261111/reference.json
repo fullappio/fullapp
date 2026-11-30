@@ -1,0 +1,2790 @@
+{
+  "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/App",
+  "original_sha256": "f83aba2e53638a23a340101201b62ab3f988c8f91199c178d7c66d62f7d484e0",
+  "arm64_sha256": "1ca2c727b13338b1439eddc446d878846147910e62e80abfbdeddfc8fa801e20",
+  "names_sha256": "5d3a203a9913a712d03fb0cb4e27f2792018ee9774eb1d28ebd6c83d6d26ef74",
+  "pool_sha256": "4efe29c048c6258536beb9620410f0be785146a678da8f78b278f862c988184a",
+  "limitations": [
+    "Retained object-pool decoding, freshly verified ARM64 loads.",
+    "ListTile and legacy DataTable use the original base-class icon getter; no separate getter is present."
+  ],
+  "icons": {
+    "Container": {
+      "codepoint": 59751,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2f8",
+      "object": "Obj!IconData@9f607 : {\n  off_8: int(0xe967),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6cc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$container_FFContainerClass::get_icon_c3e6cc",
+      "bytes": "60734391007c41f9c0035fd6",
+      "sha256": "361cfca9093ba4e702cba90860c5c1a646cfe353495f208ade1429d9d66e2dea",
+      "assembly": [
+        "0xc3e6cc: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6d0: ldr x0, [x0, #0x2f8]",
+        "0xc3e6d4: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Row": {
+      "codepoint": 59662,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf80",
+      "object": "Obj!IconData@9f624 : {\n  off_8: int(0xe90e),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8dc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$row_FFRowClass::get_icon_c3e8dc",
+      "bytes": "606f439100c047f9c0035fd6",
+      "sha256": "f21394b74404b80d76935aa7d79b6c63452d09545ac86a373c4a98813e97631b",
+      "assembly": [
+        "0xc3e8dc: add x0, x27, #0xdb, lsl #12",
+        "0xc3e8e0: ldr x0, [x0, #0xf80]",
+        "0xc3e8e4: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Column": {
+      "codepoint": 59661,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf70",
+      "object": "Obj!IconData@9f605 : {\n  off_8: int(0xe90d),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6b4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$column_FFColumnClass::get_icon_c3e6b4",
+      "bytes": "606f439100b847f9c0035fd6",
+      "sha256": "ba2f8fc08b5ffcbbcbae76e23a81758b790c780810414021a73bf0b748e0abdc",
+      "assembly": [
+        "0xc3e6b4: add x0, x27, #0xdb, lsl #12",
+        "0xc3e6b8: ldr x0, [x0, #0xf70]",
+        "0xc3e6bc: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Stack": {
+      "codepoint": 61783,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8a6e8",
+      "object": "Obj!IconData@9df44 : {\n  off_8: int(0xf157),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e924",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$stack_FFStackClass::get_icon_c3e924",
+      "bytes": "602b4291007443f9c0035fd6",
+      "sha256": "155acd3c1edcd7c04676c652b6fe3235542133a2e60006b0236e8969c5cd8ae9",
+      "assembly": [
+        "0xc3e924: add x0, x27, #0x8a, lsl #12",
+        "0xc3e928: ldr x0, [x0, #0x6e8]",
+        "0xc3e92c: ret "
+      ],
+      "family": "material"
+    },
+    "Card": {
+      "codepoint": 59748,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2d0",
+      "object": "Obj!IconData@9f5fe : {\n  off_8: int(0xe964),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e63c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$card_FFCardClass::get_icon_c3e63c",
+      "bytes": "60734391006841f9c0035fd6",
+      "sha256": "e5946c595b42e76620605415f0f3abaff25b94bda10e5da89bc9fc12f900e297",
+      "assembly": [
+        "0xc3e63c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e640: ldr x0, [x0, #0x2d0]",
+        "0xc3e644: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "ListView": {
+      "codepoint": 63670,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8b6d0",
+      "object": "Obj!IconData@9dd47 : {\n  off_8: int(0xf8b6),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e804",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$list_view_FFListViewClass::get_icon_c3e804",
+      "bytes": "602f4291006843f9c0035fd6",
+      "sha256": "f0494bf731ea5127ddc4ef49dc654711985b52c8e3ff60fb211bf210106ea929",
+      "assembly": [
+        "0xc3e804: add x0, x27, #0x8b, lsl #12",
+        "0xc3e808: ldr x0, [x0, #0x6d0]",
+        "0xc3e80c: ret "
+      ],
+      "family": "material"
+    },
+    "GridView": {
+      "codepoint": 59659,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0x24478",
+      "object": "Obj!IconData@9f612 : {\n  off_8: int(0xe90b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e78c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$grid_view_FFGridViewClass::get_icon_c3e78c",
+      "bytes": "60934091003c42f9c0035fd6",
+      "sha256": "bff2d42b7711b0b67d84acb76190cf90d8f145b00f0a7abb5ef8c7b41bf7e2e6",
+      "assembly": [
+        "0xc3e78c: add x0, x27, #0x24, lsl #12",
+        "0xc3e790: ldr x0, [x0, #0x478]",
+        "0xc3e794: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Wrap": {
+      "codepoint": 59705,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc178",
+      "object": "Obj!IconData@9f630 : {\n  off_8: int(0xe939),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9fc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$wrap_FFWrapClass::get_icon_c3e9fc",
+      "bytes": "6073439100bc40f9c0035fd6",
+      "sha256": "be2ea13bae8925508a08f60b3f360d0da8c157f1b558290d32e37a73976084fb",
+      "assembly": [
+        "0xc3e9fc: add x0, x27, #0xdc, lsl #12",
+        "0xc3ea00: ldr x0, [x0, #0x178]",
+        "0xc3ea04: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Spacer": {
+      "codepoint": 59889,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc7f8",
+      "object": "Obj!IconData@9f627 : {\n  off_8: int(0xe9f1),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e918",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$spacer_FFSpacerClass::get_icon_c3e918",
+      "bytes": "6073439100fc43f9c0035fd6",
+      "sha256": "7003f249e1bd9f15a2f8ae85b340eb559b507de10e73fb7e33c2366cf0e7f3f2",
+      "assembly": [
+        "0xc3e918: add x0, x27, #0xdc, lsl #12",
+        "0xc3e91c: ldr x0, [x0, #0x7f8]",
+        "0xc3e920: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "PageView": {
+      "codepoint": 59671,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbfe8",
+      "object": "Obj!IconData@9f61c : {\n  off_8: int(0xe917),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e84c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$page_view_FFPageViewClass::get_icon_c3e84c",
+      "bytes": "606f439100f447f9c0035fd6",
+      "sha256": "e3119e7127676c1cf0a0a02142ba316d9c2c19a4502c2c2cfa8481b8f11ae0f1",
+      "assembly": [
+        "0xc3e84c: add x0, x27, #0xdb, lsl #12",
+        "0xc3e850: ldr x0, [x0, #0xfe8]",
+        "0xc3e854: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "TabBar": {
+      "codepoint": 58936,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x90fc0",
+      "object": "Obj!IconData@9d229 : {\n  off_8: int(0xe638),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e978",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$tab_bar_FFTabBarClass::get_icon_c3e978",
+      "bytes": "6043429100e047f9c0035fd6",
+      "sha256": "ff4a61e26851f2f2018273a26190ccb02693887962ff7620f4b21486d5805203",
+      "assembly": [
+        "0xc3e978: add x0, x27, #0x90, lsl #12",
+        "0xc3e97c: ldr x0, [x0, #0xfc0]",
+        "0xc3e980: ret "
+      ],
+      "family": "material"
+    },
+    "Expandable": {
+      "codepoint": 59392,
+      "original_family": "WidgetTreeIcons",
+      "pool_slot": "0xdc860",
+      "object": "Obj!IconData@9f60d : {\n  off_8: int(0xe800),\n  off_10: \"WidgetTreeIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e738",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$expandable_FFExpandableClass::get_icon_c3e738",
+      "bytes": "60734391003044f9c0035fd6",
+      "sha256": "d70e6a5834e1424cf114e6ad9d3f60750030f8c9562456860ea96fe4e9d9d6fa",
+      "assembly": [
+        "0xc3e738: add x0, x27, #0xdc, lsl #12",
+        "0xc3e73c: ldr x0, [x0, #0x860]",
+        "0xc3e740: ret "
+      ],
+      "family": "widget-tree-icons"
+    },
+    "Text": {
+      "codepoint": 59701,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc148",
+      "object": "Obj!IconData@9f62c : {\n  off_8: int(0xe935),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e984",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$text_FFTextClass::get_icon_c3e984",
+      "bytes": "6073439100a440f9c0035fd6",
+      "sha256": "4f684cdc516fb58689fdad72a59ab11f640ca34be6fc43e81b52c490573efca5",
+      "assembly": [
+        "0xc3e984: add x0, x27, #0xdc, lsl #12",
+        "0xc3e988: ldr x0, [x0, #0x148]",
+        "0xc3e98c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Image": {
+      "codepoint": 59752,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0x244d8",
+      "object": "Obj!IconData@9f616 : {\n  off_8: int(0xe968),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7bc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$image_FFImageClass::get_icon_c3e7bc",
+      "bytes": "60934091006c42f9c0035fd6",
+      "sha256": "910c382c00414871a27a0f4a01a52d4e58c7e7556219b8239292ef23f3d2884b",
+      "assembly": [
+        "0xc3e7bc: add x0, x27, #0x24, lsl #12",
+        "0xc3e7c0: ldr x0, [x0, #0x4d8]",
+        "0xc3e7c4: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "CircleImage": {
+      "codepoint": 59749,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2e0",
+      "object": "Obj!IconData@9f604 : {\n  off_8: int(0xe965),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6a8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$circle_image_FFCircleImageClass::get_icon_c3e6a8",
+      "bytes": "60734391007041f9c0035fd6",
+      "sha256": "d5848b67f0453fbb9f7ae6144312937c1a2993091c7fa09d2e4c8d1054d60a12",
+      "assembly": [
+        "0xc3e6a8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6ac: ldr x0, [x0, #0x2e0]",
+        "0xc3e6b0: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Icon": {
+      "codepoint": 59651,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf18",
+      "object": "Obj!IconData@9f614 : {\n  off_8: int(0xe903),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7a4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$icon_FFIconClass::get_icon_c3e7a4",
+      "bytes": "606f4391008c47f9c0035fd6",
+      "sha256": "b8abfa7522b8e8a3dd947009996e47c25d1771e0dcdd92346d35c6a87a74e612",
+      "assembly": [
+        "0xc3e7a4: add x0, x27, #0xdb, lsl #12",
+        "0xc3e7a8: ldr x0, [x0, #0xf18]",
+        "0xc3e7ac: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Button": {
+      "codepoint": 59746,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2c0",
+      "object": "Obj!IconData@9f5fd : {\n  off_8: int(0xe962),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e624",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$button_FFButtonClass::get_icon_c3e624",
+      "bytes": "60734391006041f9c0035fd6",
+      "sha256": "c95fa4071910cac147bc7902dd6d7c5afbb39bcc0c6fc74fd16f1b33bc017fd2",
+      "assembly": [
+        "0xc3e624: add x0, x27, #0xdc, lsl #12",
+        "0xc3e628: ldr x0, [x0, #0x2c0]",
+        "0xc3e62c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "IconButton": {
+      "codepoint": 59402,
+      "original_family": "FFIcons",
+      "pool_slot": "0xdbeb0",
+      "object": "Obj!IconData@9f615 : {\n  off_8: int(0xe80a),\n  off_10: \"FFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7b0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$icon_button_FFIconButtonClass::get_icon_c3e7b0",
+      "bytes": "606f4391005847f9c0035fd6",
+      "sha256": "08a55f048842bc1cc6402a43506f7045261b89533f34fb56721fd3d739c67614",
+      "assembly": [
+        "0xc3e7b0: add x0, x27, #0xdb, lsl #12",
+        "0xc3e7b4: ldr x0, [x0, #0xeb0]",
+        "0xc3e7b8: ret "
+      ],
+      "family": "legacy-widget-icons"
+    },
+    "Divider": {
+      "codepoint": 59816,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc520",
+      "object": "Obj!IconData@9f609 : {\n  off_8: int(0xe9a8),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6f0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$divider_FFDividerClass::get_icon_c3e6f0",
+      "bytes": "60734391009042f9c0035fd6",
+      "sha256": "9f1d41f127c1614b454fa3568c6e1d6b4db9e28a017baaaa1fcc1d57a7ab691f",
+      "assembly": [
+        "0xc3e6f0: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6f4: ldr x0, [x0, #0x520]",
+        "0xc3e6f8: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "VerticalDivider": {
+      "codepoint": 59817,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc530",
+      "object": "Obj!IconData@9f62f : {\n  off_8: int(0xe9a9),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9d8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$vertical_divider_FFVerticalDividerClass::get_icon_c3e9d8",
+      "bytes": "60734391009842f9c0035fd6",
+      "sha256": "a8eb965c2fe7f744a8ba8c1fd250530ae549020fb84f7309bf29e3550bda246a",
+      "assembly": [
+        "0xc3e9d8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e9dc: ldr x0, [x0, #0x530]",
+        "0xc3e9e0: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "ProgressBar": {
+      "codepoint": 59707,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc1e8",
+      "object": "Obj!IconData@9f61f : {\n  off_8: int(0xe93b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e894",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$progress_bar_FFProgressBarClass::get_icon_c3e894",
+      "bytes": "6073439100f440f9c0035fd6",
+      "sha256": "db14b72d8e13ae803ec646ccf1d76f423daaa98f1c41dc1f9fc1ed8ab971d6ab",
+      "assembly": [
+        "0xc3e894: add x0, x27, #0xdc, lsl #12",
+        "0xc3e898: ldr x0, [x0, #0x1e8]",
+        "0xc3e89c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Badge": {
+      "codepoint": 59764,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc318",
+      "object": "Obj!IconData@9f5fb : {\n  off_8: int(0xe974),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e600",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$badge_FFBadgeClass::get_icon_c3e600",
+      "bytes": "60734391008c41f9c0035fd6",
+      "sha256": "8b18682a67c17dc91726b0c9631df9c772bdbbaf929005a12d96043e485c6441",
+      "assembly": [
+        "0xc3e600: add x0, x27, #0xdc, lsl #12",
+        "0xc3e604: ldr x0, [x0, #0x318]",
+        "0xc3e608: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "TextField": {
+      "codepoint": 59417,
+      "original_family": "TextFieldIcon",
+      "pool_slot": "0xdc850",
+      "object": "Obj!IconData@9f62d : {\n  off_8: int(0xe819),\n  off_10: \"TextFieldIcon\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e99c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$text_field_FFTextFieldClass::get_icon_c3e99c",
+      "bytes": "60734391002844f9c0035fd6",
+      "sha256": "e64b4e28f8dade63e3ece02b35e008491fd1e5a807ac187fa26cf35461b03b2a",
+      "assembly": [
+        "0xc3e99c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e9a0: ldr x0, [x0, #0x850]",
+        "0xc3e9a4: ret "
+      ],
+      "family": "textfield-icons"
+    },
+    "Checkbox": {
+      "codepoint": 61254,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85380",
+      "object": "Obj!IconData@9e9af : {\n  off_8: int(0xef46),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e678",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$checkbox_FFCheckboxClass::get_icon_c3e678",
+      "bytes": "6017429100c041f9c0035fd6",
+      "sha256": "5f70bced593a69a6935dc544f081f074a5b54c30b7dce44dd9e3f9efc53235ee",
+      "assembly": [
+        "0xc3e678: add x0, x27, #0x85, lsl #12",
+        "0xc3e67c: ldr x0, [x0, #0x380]",
+        "0xc3e680: ret "
+      ],
+      "family": "material"
+    },
+    "CheckboxListTile": {
+      "codepoint": 59803,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc478",
+      "object": "Obj!IconData@9f602 : {\n  off_8: int(0xe99b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e690",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$checkbox_list_tile_FFCheckboxListTileClass::get_icon_c3e690",
+      "bytes": "60734391003c42f9c0035fd6",
+      "sha256": "d889c555e034a02c884e80b00997420ffbc9392f83afd4a4be7cbe40b957cb7e",
+      "assembly": [
+        "0xc3e690: add x0, x27, #0xdc, lsl #12",
+        "0xc3e694: ldr x0, [x0, #0x478]",
+        "0xc3e698: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Switch": {
+      "codepoint": 62543,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x917d8",
+      "object": "Obj!IconData@9d126 : {\n  off_8: int(0xf44f),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e960",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$switch_FFSwitchClass::get_icon_c3e960",
+      "bytes": "6047429100ec43f9c0035fd6",
+      "sha256": "db9444978a1886327585775415205ddd3b2cde162e6250e4cd0a972aa301721f",
+      "assembly": [
+        "0xc3e960: add x0, x27, #0x91, lsl #12",
+        "0xc3e964: ldr x0, [x0, #0x7d8]",
+        "0xc3e968: ret "
+      ],
+      "family": "material"
+    },
+    "SwitchListTile": {
+      "codepoint": 59802,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc468",
+      "object": "Obj!IconData@9f62b : {\n  off_8: int(0xe99a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e96c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$switch_list_tile_FFSwitchListTileClass::get_icon_c3e96c",
+      "bytes": "60734391003442f9c0035fd6",
+      "sha256": "8e675c88abbb0e17e268ef33b9d924908bafcf1138f63c6cb0eb6835ba9f91a4",
+      "assembly": [
+        "0xc3e96c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e970: ldr x0, [x0, #0x468]",
+        "0xc3e974: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Slider": {
+      "codepoint": 59686,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc098",
+      "object": "Obj!IconData@9f626 : {\n  off_8: int(0xe926),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e90c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$slider_FFSliderClass::get_icon_c3e90c",
+      "bytes": "60734391004c40f9c0035fd6",
+      "sha256": "3894886ac7aca4ae5bfcb182fd52c06c345a9237010d30d2b6b730b1027524c5",
+      "assembly": [
+        "0xc3e90c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e910: ldr x0, [x0, #0x98]",
+        "0xc3e914: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "DropDown": {
+      "codepoint": 59672,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbff8",
+      "object": "Obj!IconData@9f60c : {\n  off_8: int(0xe918),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e720",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$drop_down_FFDropDownClass::get_icon_c3e720",
+      "bytes": "606f439100fc47f9c0035fd6",
+      "sha256": "13c5b1bb82105edba1ec0511f525262acc16dcbab20b1e53a0654658a2469f4d",
+      "assembly": [
+        "0xc3e720: add x0, x27, #0xdb, lsl #12",
+        "0xc3e724: ldr x0, [x0, #0xff8]",
+        "0xc3e728: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "RadioButton": {
+      "codepoint": 59673,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc008",
+      "object": "Obj!IconData@9f620 : {\n  off_8: int(0xe919),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8a0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$radio_button_FFRadioButtonClass::get_icon_c3e8a0",
+      "bytes": "60734391000440f9c0035fd6",
+      "sha256": "94f80097269bbb1d2156decb2b75ffcc6fda27d08e3cfed117c1662c215247f3",
+      "assembly": [
+        "0xc3e8a0: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8a4: ldr x0, [x0, #8]",
+        "0xc3e8a8: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "ChoiceChips": {
+      "codepoint": 59697,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc118",
+      "object": "Obj!IconData@9f603 : {\n  off_8: int(0xe931),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e69c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$choice_chips_FFChoiceChipsClass::get_icon_c3e69c",
+      "bytes": "60734391008c40f9c0035fd6",
+      "sha256": "d72f4a829cfa4d79bb28a4794baaeffa9f1b02a72600bb231b2c5206df512c70",
+      "assembly": [
+        "0xc3e69c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6a0: ldr x0, [x0, #0x118]",
+        "0xc3e6a4: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "RatingBar": {
+      "codepoint": 59687,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc0a0",
+      "object": "Obj!IconData@9f621 : {\n  off_8: int(0xe927),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8ac",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rating_bar_FFRatingBarClass::get_icon_c3e8ac",
+      "bytes": "60734391005040f9c0035fd6",
+      "sha256": "0a240a8729914e63b5760c3b4fdfa205611463caca996b07c2a589f4ca8524b5",
+      "assembly": [
+        "0xc3e8ac: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8b0: ldr x0, [x0, #0xa0]",
+        "0xc3e8b4: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "CountController": {
+      "codepoint": 59691,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc0d8",
+      "object": "Obj!IconData@9f608 : {\n  off_8: int(0xe92b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6d8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$count_controller_FFCountControllerClass::get_icon_c3e6d8",
+      "bytes": "60734391006c40f9c0035fd6",
+      "sha256": "a956a758cf4af49ccd0ccd5a74dbc3bddcdc5b775b87477b512774fbac3956c8",
+      "assembly": [
+        "0xc3e6d8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6dc: ldr x0, [x0, #0xd8]",
+        "0xc3e6e0: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "PinCode": {
+      "codepoint": 59786,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc3c8",
+      "object": "Obj!IconData@9f61e : {\n  off_8: int(0xe98a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e870",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$pin_code_FFPinCodeClass::get_icon_c3e870",
+      "bytes": "6073439100e441f9c0035fd6",
+      "sha256": "ae7483ac143672a46070d74444062944b5d3118a4b3159e8d18e4e5462c1e06e",
+      "assembly": [
+        "0xc3e870: add x0, x27, #0xdc, lsl #12",
+        "0xc3e874: ldr x0, [x0, #0x3c8]",
+        "0xc3e878: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Tooltip": {
+      "codepoint": 57685,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85328",
+      "object": "Obj!IconData@9e9ba : {\n  off_8: int(0xe155),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9c0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$tooltip_FFTooltipClass::get_icon_c3e9c0",
+      "bytes": "60174291009441f9c0035fd6",
+      "sha256": "959b3c6d64d526874c6e11d9187d54c57413a7539a9438b6becd8cb86f6453aa",
+      "assembly": [
+        "0xc3e9c0: add x0, x27, #0x85, lsl #12",
+        "0xc3e9c4: ldr x0, [x0, #0x328]",
+        "0xc3e9c8: ret "
+      ],
+      "family": "material"
+    },
+    "Timer": {
+      "codepoint": 59784,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc3b8",
+      "object": "Obj!IconData@9f62e : {\n  off_8: int(0xe988),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9a8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$timer_FFTimerClass::get_icon_c3e9a8",
+      "bytes": "6073439100dc41f9c0035fd6",
+      "sha256": "77ae9e8743e39fadca2946ffec43aad20f58e73fbb5a1e1c814bf75beac8f585",
+      "assembly": [
+        "0xc3e9a8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e9ac: ldr x0, [x0, #0x3b8]",
+        "0xc3e9b0: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "ToggleIcon": {
+      "codepoint": 59736,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x87d38",
+      "object": "Obj!IconData@9e47a : {\n  off_8: int(0xe958),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9b4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$toggle_icon_FFToggleIconClass::get_icon_c3e9b4",
+      "bytes": "601f4291009c46f9c0035fd6",
+      "sha256": "ec7a5d7bca8fe906c010e2a0d5570b35db40315f97fe2ed9ff90a0498a76a30a",
+      "assembly": [
+        "0xc3e9b4: add x0, x27, #0x87, lsl #12",
+        "0xc3e9b8: ldr x0, [x0, #0xd38]",
+        "0xc3e9bc: ret "
+      ],
+      "family": "material"
+    },
+    "ListTile": {
+      "codepoint": 57415,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x245f0",
+      "object": "Obj!IconData@9efbe : {\n  off_8: int(0xe047),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e990",
+      "symbol": "flutter_webapp$src$widget_classes$ff_widget_class_FlutterflowWidgetClass::get_icon_c3e990",
+      "bytes": "6093409100f842f9c0035fd6",
+      "sha256": "efade3e0f73096c4d8b3a8fcad85535fae5f1dc99d1c0d0f42b421be696f10f0",
+      "assembly": [
+        "0xc3e990: add x0, x27, #0x24, lsl #12",
+        "0xc3e994: ldr x0, [x0, #0x5f0]",
+        "0xc3e998: ret "
+      ],
+      "inherited_default": true,
+      "family": "material"
+    },
+    "ComponentRef": {
+      "codepoint": 59669,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xec540",
+      "object": "Obj!IconData@9ce10 : {\n  off_8: int(0xe915),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "instruction": "0x1d66c48",
+      "assembly": [
+        "0x1d66c44: add x0, x27, #0xec, lsl #12",
+        "0x1d66c48: ldr x0, [x0, #0x540]"
+      ],
+      "family": "flutterflow-icons"
+    },
+    "CustomWidget": {
+      "codepoint": 58012,
+      "original_family": "Lucide",
+      "pool_slot": "0xed2b8",
+      "object": "Obj!IconData@9f7c3 : {\n  off_8: int(0xe29c),\n  off_10: \"Lucide\",\n  off_18: \"lucide_icons_flutter\",\n  off_20: 0x2\n}",
+      "instruction": "0x1d66c0c",
+      "assembly": [
+        "0x1d66c08: add x0, x27, #0xed, lsl #12",
+        "0x1d66c0c: ldr x0, [x0, #0x2b8]"
+      ],
+      "family": "widget-lucide"
+    },
+    "Carousel": {
+      "codepoint": 59864,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc760",
+      "object": "Obj!IconData@9f5ff : {\n  off_8: int(0xe9d8),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e648",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$carousel_FFCarouselClass::get_icon_c3e648",
+      "bytes": "6073439100b043f9c0035fd6",
+      "sha256": "fc0be82785ece8ade9fd908b81f5e30ade8f465a9e250aa10e15520d91726232",
+      "assembly": [
+        "0xc3e648: add x0, x27, #0xdc, lsl #12",
+        "0xc3e64c: ldr x0, [x0, #0x760]",
+        "0xc3e650: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "StaggeredView": {
+      "codepoint": 59768,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc328",
+      "object": "Obj!IconData@9f628 : {\n  off_8: int(0xe978),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e930",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$staggered_view_FFStaggeredViewClass::get_icon_c3e930",
+      "bytes": "60734391009441f9c0035fd6",
+      "sha256": "945b9a4cac19c9c303168a39e536da34969dc1e79e1690490baef3694fd5145f",
+      "assembly": [
+        "0xc3e930: add x0, x27, #0xdc, lsl #12",
+        "0xc3e934: ldr x0, [x0, #0x328]",
+        "0xc3e938: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "SwipeableStack": {
+      "codepoint": 59785,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc330",
+      "object": "Obj!IconData@9f62a : {\n  off_8: int(0xe989),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e954",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$swipeable_stack_FFSwipeableStackClass::get_icon_c3e954",
+      "bytes": "60734391009841f9c0035fd6",
+      "sha256": "4d7df5e04190c76750c4bdc05d99c181a72485e1c55ae5271e95ba5f64d86e0d",
+      "assembly": [
+        "0xc3e954: add x0, x27, #0xdc, lsl #12",
+        "0xc3e958: ldr x0, [x0, #0x330]",
+        "0xc3e95c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "FlippableCard": {
+      "codepoint": 59790,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc408",
+      "object": "Obj!IconData@9f60f : {\n  off_8: int(0xe98e),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e750",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$flippable_card_FFFlippableCardClass::get_icon_c3e750",
+      "bytes": "60734391000442f9c0035fd6",
+      "sha256": "bba7196d65bcc16809d0174956f8e4d991869c9b8076dff45cf22dd8f8471dbe",
+      "assembly": [
+        "0xc3e750: add x0, x27, #0xdc, lsl #12",
+        "0xc3e754: ldr x0, [x0, #0x408]",
+        "0xc3e758: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "StickyHeader": {
+      "codepoint": 59851,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc670",
+      "object": "Obj!IconData@9f629 : {\n  off_8: int(0xe9cb),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e948",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$sticky_header_FFStickyHeaderClass::get_icon_c3e948",
+      "bytes": "60734391003843f9c0035fd6",
+      "sha256": "929afbb851413869fc27e54d2a5bffcc3d259eca62e21d7f75b4cad8d5644b63",
+      "assembly": [
+        "0xc3e948: add x0, x27, #0xdc, lsl #12",
+        "0xc3e94c: ldr x0, [x0, #0x670]",
+        "0xc3e950: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "AspectRatio": {
+      "codepoint": 57507,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x839b0",
+      "object": "Obj!IconData@9ece9 : {\n  off_8: int(0xe0a3),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5e8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$aspect_ratio_FFAspectRatioClass::get_icon_c3e5e8",
+      "bytes": "600f429100d844f9c0035fd6",
+      "sha256": "55d362b9402010560acaedc82e82b15966ce8bf7bd9bbcd3131ce40aea8c76d0",
+      "assembly": [
+        "0xc3e5e8: add x0, x27, #0x83, lsl #12",
+        "0xc3e5ec: ldr x0, [x0, #0x9b0]",
+        "0xc3e5f0: ret "
+      ],
+      "family": "material"
+    },
+    "Transform": {
+      "codepoint": 59000,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x919a0",
+      "object": "Obj!IconData@9d0ed : {\n  off_8: int(0xe678),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9cc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$transform_FFTransformClass::get_icon_c3e9cc",
+      "bytes": "6047429100d044f9c0035fd6",
+      "sha256": "1f10b786644e538f9d2e5f1d1ba3919b778b58f52a9cee508f85fbd677960e35",
+      "assembly": [
+        "0xc3e9cc: add x0, x27, #0x91, lsl #12",
+        "0xc3e9d0: ldr x0, [x0, #0x9a0]",
+        "0xc3e9d4: ret "
+      ],
+      "family": "material"
+    },
+    "Blur": {
+      "codepoint": 57581,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x844f0",
+      "object": "Obj!IconData@9eb81 : {\n  off_8: int(0xe0ed),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e618",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$blur_FFBlurClass::get_icon_c3e618",
+      "bytes": "60134291007842f9c0035fd6",
+      "sha256": "a5b8d7d5c9ea0720263775059f9e226d029abec2577f66df933f1d378a019033",
+      "assembly": [
+        "0xc3e618: add x0, x27, #0x84, lsl #12",
+        "0xc3e61c: ldr x0, [x0, #0x4f0]",
+        "0xc3e620: ret "
+      ],
+      "family": "material"
+    },
+    "Form": {
+      "codepoint": 59729,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc1f8",
+      "object": "Obj!IconData@9f611 : {\n  off_8: int(0xe951),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e768",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$form_FFFormClass::get_icon_c3e768",
+      "bytes": "6073439100fc40f9c0035fd6",
+      "sha256": "b34724f1f8ab29074d77c66f8d7cb9bfff651b56e21f13d2727358db06137715",
+      "assembly": [
+        "0xc3e768: add x0, x27, #0xdc, lsl #12",
+        "0xc3e76c: ldr x0, [x0, #0x1f8]",
+        "0xc3e770: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "ConditionalBuilder": {
+      "codepoint": 59788,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc3e8",
+      "object": "Obj!IconData@9f606 : {\n  off_8: int(0xe98c),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6c0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$conditional_builder_FFConditionalBuilderClass::get_icon_c3e6c0",
+      "bytes": "6073439100f441f9c0035fd6",
+      "sha256": "1ff1270749de97aab0e66fa50dbaa8c2ad9351ea9b3279e48db155c689ab03d1",
+      "assembly": [
+        "0xc3e6c0: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6c4: ldr x0, [x0, #0x3e8]",
+        "0xc3e6c8: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "MouseRegion": {
+      "codepoint": 59804,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc488",
+      "object": "Obj!IconData@9f61a : {\n  off_8: int(0xe99c),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e834",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$mouse_region_FFMouseRegionClass::get_icon_c3e834",
+      "bytes": "60734391004442f9c0035fd6",
+      "sha256": "1f665ae82cafdb65cfccb60f09857671f0ed95b7017eea62bd86bf854e5a2b86",
+      "assembly": [
+        "0xc3e834: add x0, x27, #0xdc, lsl #12",
+        "0xc3e838: ldr x0, [x0, #0x488]",
+        "0xc3e83c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Draggable": {
+      "codepoint": 59879,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc7b8",
+      "object": "Obj!IconData@9f60b : {\n  off_8: int(0xe9e7),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e708",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$draggable_FFDraggableClass::get_icon_c3e708",
+      "bytes": "6073439100dc43f9c0035fd6",
+      "sha256": "054f9726e4f6fff91d1a240079c07b7b467f481b991f07240a26e66da3bc62eb",
+      "assembly": [
+        "0xc3e708: add x0, x27, #0xdc, lsl #12",
+        "0xc3e70c: ldr x0, [x0, #0x7b8]",
+        "0xc3e710: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "DragTarget": {
+      "codepoint": 59878,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc7a8",
+      "object": "Obj!IconData@9f60a : {\n  off_8: int(0xe9e6),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6fc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$drag_target_FFDragTargetClass::get_icon_c3e6fc",
+      "bytes": "6073439100d443f9c0035fd6",
+      "sha256": "2b3c8910033b72f4ead552042304d06243ff50bc1b42d09c88495145e6a5b1f9",
+      "assembly": [
+        "0xc3e6fc: add x0, x27, #0xdc, lsl #12",
+        "0xc3e700: ldr x0, [x0, #0x7a8]",
+        "0xc3e704: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "RichText": {
+      "codepoint": 59822,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc568",
+      "object": "Obj!IconData@9f622 : {\n  off_8: int(0xe9ae),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8b8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rich_text_FFRichTextClass::get_icon_c3e8b8",
+      "bytes": "6073439100b442f9c0035fd6",
+      "sha256": "ae270a72b6934ef17a13a189a77193702b15a9751dfd2406775789c1114992e7",
+      "assembly": [
+        "0xc3e8b8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8bc: ldr x0, [x0, #0x568]",
+        "0xc3e8c0: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Markdown": {
+      "codepoint": 59867,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0x24558",
+      "object": "Obj!IconData@9f619 : {\n  off_8: int(0xe9db),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e81c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$markdown_FFMarkdownClass::get_icon_c3e81c",
+      "bytes": "6093409100ac42f9c0035fd6",
+      "sha256": "8933088f98d11d406ae03d09d388274a16d355932b564a69d39aa82f154866ee",
+      "assembly": [
+        "0xc3e81c: add x0, x27, #0x24, lsl #12",
+        "0xc3e820: ldr x0, [x0, #0x558]",
+        "0xc3e824: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "HtmlView": {
+      "codepoint": 59706,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc188",
+      "object": "Obj!IconData@9f613 : {\n  off_8: int(0xe93a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e798",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$html_view_FFHtmlViewClass::get_icon_c3e798",
+      "bytes": "6073439100c440f9c0035fd6",
+      "sha256": "10bd5038902a9b8de4fa5954c1c62a88e52b1d8bfec5108c15ba91da475d93a4",
+      "assembly": [
+        "0xc3e798: add x0, x27, #0xdc, lsl #12",
+        "0xc3e79c: ldr x0, [x0, #0x188]",
+        "0xc3e7a0: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Chart": {
+      "codepoint": 59770,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc348",
+      "object": "Obj!IconData@9f600 : {\n  off_8: int(0xe97a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e654",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$chart_FFChartClass::get_icon_c3e654",
+      "bytes": "6073439100a441f9c0035fd6",
+      "sha256": "5e4f55af95ba56cc1bdbb1789d28649712dc5f04748e02b6e35c778533560486",
+      "assembly": [
+        "0xc3e654: add x0, x27, #0xdc, lsl #12",
+        "0xc3e658: ldr x0, [x0, #0x348]",
+        "0xc3e65c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Calendar": {
+      "codepoint": 62974,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x84c60",
+      "object": "Obj!IconData@9ea93 : {\n  off_8: int(0xf5fe),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e630",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$calendar_FFCalendarClass::get_icon_c3e630",
+      "bytes": "60134291003046f9c0035fd6",
+      "sha256": "652b6fd3292a57488dcde7cf500dadc6286939b7789c7305866f2ab5347f66aa",
+      "assembly": [
+        "0xc3e630: add x0, x27, #0x84, lsl #12",
+        "0xc3e634: ldr x0, [x0, #0xc60]",
+        "0xc3e638: ret "
+      ],
+      "family": "material"
+    },
+    "DataTable": {
+      "codepoint": 57415,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x245f0",
+      "object": "Obj!IconData@9efbe : {\n  off_8: int(0xe047),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e990",
+      "symbol": "flutter_webapp$src$widget_classes$ff_widget_class_FlutterflowWidgetClass::get_icon_c3e990",
+      "bytes": "6093409100f842f9c0035fd6",
+      "sha256": "efade3e0f73096c4d8b3a8fcad85535fae5f1dc99d1c0d0f42b421be696f10f0",
+      "assembly": [
+        "0xc3e990: add x0, x27, #0x24, lsl #12",
+        "0xc3e994: ldr x0, [x0, #0x5f0]",
+        "0xc3e998: ret "
+      ],
+      "inherited_default": true,
+      "family": "material"
+    },
+    "PaginatedDataTable": {
+      "codepoint": 59819,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc550",
+      "object": "Obj!IconData@9f61d : {\n  off_8: int(0xe9ab),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e858",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$paginated_data_table_FFPaginatedDataTableClass::get_icon_c3e858",
+      "bytes": "6073439100a842f9c0035fd6",
+      "sha256": "ceb67972d617da6a0574f38353674c01b26ea4ee3ba334b8a5721393c5cf138d",
+      "assembly": [
+        "0xc3e858: add x0, x27, #0xdc, lsl #12",
+        "0xc3e85c: ldr x0, [x0, #0x550]",
+        "0xc3e860: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Barcode": {
+      "codepoint": 59813,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc4f0",
+      "object": "Obj!IconData@9f5fc : {\n  off_8: int(0xe9a5),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e60c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$barcode_widget_FFBarcodeClass::get_icon_c3e60c",
+      "bytes": "60734391007842f9c0035fd6",
+      "sha256": "f5745f8b65c3889dfffae582a0d3f3816cefccae3a8da03cb5f7046ca6617b2e",
+      "assembly": [
+        "0xc3e60c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e610: ldr x0, [x0, #0x4f0]",
+        "0xc3e614: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "LottieAnimation": {
+      "codepoint": 59685,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc090",
+      "object": "Obj!IconData@9f618 : {\n  off_8: int(0xe925),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e810",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$lottie_animation_FFLottieAnimationClass::get_icon_c3e810",
+      "bytes": "60734391004840f9c0035fd6",
+      "sha256": "dba58bb84cc6b88868a5d4f005b972d1710b76b41c18b23196dcd990e2322fbd",
+      "assembly": [
+        "0xc3e810: add x0, x27, #0xdc, lsl #12",
+        "0xc3e814: ldr x0, [x0, #0x90]",
+        "0xc3e818: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "RiveAnimation": {
+      "codepoint": 59702,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xf4c90",
+      "object": "Obj!IconData@9f623 : {\n  off_8: int(0xe936),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8d0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rive_animation_FFRiveAnimationClass::get_icon_c3e8d0",
+      "bytes": "60d34391004846f9c0035fd6",
+      "sha256": "a8aae443b9f661185b64c0101293e615c07b5a64d8c2c92fb980a68a83fddeb2",
+      "assembly": [
+        "0xc3e8d0: add x0, x27, #0xf4, lsl #12",
+        "0xc3e8d4: ldr x0, [x0, #0xc90]",
+        "0xc3e8d8: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "MediaDisplay": {
+      "codepoint": 62066,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d038",
+      "object": "Obj!IconData@9da1a : {\n  off_8: int(0xf272),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e828",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$media_display_FFMediaDisplayClass::get_icon_c3e828",
+      "bytes": "60374291001c40f9c0035fd6",
+      "sha256": "9e7c3e941dd671b0c6d5610e6808cd37a9237b9e0bb30c8ce48fdd4284dfa4bb",
+      "assembly": [
+        "0xc3e828: add x0, x27, #0x8d, lsl #12",
+        "0xc3e82c: ldr x0, [x0, #0x38]",
+        "0xc3e830: ret "
+      ],
+      "family": "material"
+    },
+    "PlaceholderWidget": {
+      "codepoint": 57769,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85f78",
+      "object": "Obj!IconData@9e831 : {\n  off_8: int(0xe1a9),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e888",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$placeholder_widget_FFPlaceholderWidgetClass::get_icon_c3e888",
+      "bytes": "6017429100bc47f9c0035fd6",
+      "sha256": "36236b465c220275b2e9dbe504eb068fb9dc808a41d5a11e53a193eb039de95c",
+      "assembly": [
+        "0xc3e888: add x0, x27, #0x85, lsl #12",
+        "0xc3e88c: ldr x0, [x0, #0xf78]",
+        "0xc3e890: ret "
+      ],
+      "family": "material"
+    },
+    "SlidableListTile": {
+      "codepoint": 59698,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc128",
+      "object": "Obj!IconData@9f617 : {\n  off_8: int(0xe932),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7d4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$slidable_list_tile_FFSlidableListTileClass::get_icon_c3e7d4",
+      "bytes": "60734391009440f9c0035fd6",
+      "sha256": "bd1dddefc95ca2a78d135b1f05bbc3f0e0dcc1eb2b866ec68e3c91eb7ce0c5ce",
+      "assembly": [
+        "0xc3e7d4: add x0, x27, #0xdc, lsl #12",
+        "0xc3e7d8: ldr x0, [x0, #0x128]",
+        "0xc3e7dc: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "CheckboxGroup": {
+      "codepoint": 59730,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc208",
+      "object": "Obj!IconData@9f601 : {\n  off_8: int(0xe952),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e684",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$checkbox_group_FFCheckboxGroupClass::get_icon_c3e684",
+      "bytes": "60734391000441f9c0035fd6",
+      "sha256": "266323c4894c039ab96fbab0f94acc0693df02791ffda7dda8afd2f28527861b",
+      "assembly": [
+        "0xc3e684: add x0, x27, #0xdc, lsl #12",
+        "0xc3e688: ldr x0, [x0, #0x208]",
+        "0xc3e68c: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Signature": {
+      "codepoint": 59769,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc338",
+      "object": "Obj!IconData@9f625 : {\n  off_8: int(0xe979),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8f4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$signature_FFSignatureClass::get_icon_c3e8f4",
+      "bytes": "60734391009c41f9c0035fd6",
+      "sha256": "6b5030914f4e6b30af4b64fd3a051af5fcbbeb8060ee29c51f5ebffa958855e9",
+      "assembly": [
+        "0xc3e8f4: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8f8: ldr x0, [x0, #0x338]",
+        "0xc3e8fc: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "CreditCardForm": {
+      "codepoint": 57759,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85e18",
+      "object": "Obj!IconData@9e85d : {\n  off_8: int(0xe19f),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6e4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$credit_card_form_FFCreditCardFormClass::get_icon_c3e6e4",
+      "bytes": "60174291000c47f9c0035fd6",
+      "sha256": "d76e80bc1bb97663b04f3b790a35ed6394263aa39dc92474b0a6a513993eb730",
+      "assembly": [
+        "0xc3e6e4: add x0, x27, #0x85, lsl #12",
+        "0xc3e6e8: ldr x0, [x0, #0xe18]",
+        "0xc3e6ec: ret "
+      ],
+      "family": "material"
+    },
+    "LanguageSelector": {
+      "codepoint": 60391,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8de40",
+      "object": "Obj!IconData@9d859 : {\n  off_8: int(0xebe7),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7c8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$language_selector_FFLanguageSelectorClass::get_icon_c3e7c8",
+      "bytes": "60374291002047f9c0035fd6",
+      "sha256": "3bd3f7c6fd29efcaca99e8628c8c40aef570e55e38edfaf9f5544f02b904a67a",
+      "assembly": [
+        "0xc3e7c8: add x0, x27, #0x8d, lsl #12",
+        "0xc3e7cc: ldr x0, [x0, #0xe40]",
+        "0xc3e7d0: ret "
+      ],
+      "family": "material"
+    },
+    "PlacePicker": {
+      "codepoint": 58569,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d858",
+      "object": "Obj!IconData@9d916 : {\n  off_8: int(0xe4c9),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e87c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$place_picker_FFPlacePickerClass::get_icon_c3e87c",
+      "bytes": "60374291002c44f9c0035fd6",
+      "sha256": "aadad91689d0d6ac0a0cd242e52eace945d8574f9b08f9b2b8839154a878b9b4",
+      "assembly": [
+        "0xc3e87c: add x0, x27, #0x8d, lsl #12",
+        "0xc3e880: ldr x0, [x0, #0x858]",
+        "0xc3e884: ret "
+      ],
+      "family": "material"
+    },
+    "VideoPlayer": {
+      "codepoint": 59045,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x921a8",
+      "object": "Obj!IconData@9cfec : {\n  off_8: int(0xe6a5),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9e4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$video_player_FFVideoPlayerClass::get_icon_c3e9e4",
+      "bytes": "604b429100d440f9c0035fd6",
+      "sha256": "24de521145901f4e811f0f76c69d28ea8c248ebf53eb16898fc3e18391e826d9",
+      "assembly": [
+        "0xc3e9e4: add x0, x27, #0x92, lsl #12",
+        "0xc3e9e8: ldr x0, [x0, #0x1a8]",
+        "0xc3e9ec: ret "
+      ],
+      "family": "material"
+    },
+    "AudioPlayer": {
+      "codepoint": 61648,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x89140",
+      "object": "Obj!IconData@9e1f9 : {\n  off_8: int(0xf0d0),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5f4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$audio_player_FFAudioPlayerClass::get_icon_c3e5f4",
+      "bytes": "6027429100a040f9c0035fd6",
+      "sha256": "94d9fa9076534913ec71a69ac14cdd8d3bde55955d8a80022cb553cd528d2fa0",
+      "assembly": [
+        "0xc3e5f4: add x0, x27, #0x89, lsl #12",
+        "0xc3e5f8: ldr x0, [x0, #0x140]",
+        "0xc3e5fc: ret "
+      ],
+      "family": "material"
+    },
+    "YoutubePlayer": {
+      "codepoint": 61799,
+      "original_family": "FontAwesomeBrands",
+      "pool_slot": "0x9d570",
+      "object": "Obj!IconData@9efc2 : {\n  off_8: int(0xf167),\n  off_10: \"FontAwesomeBrands\",\n  off_18: \"font_awesome_flutter\",\n  off_20: 0x2\n}",
+      "getter": "0xc3ea08",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$youtube_player_FFYoutubePlayerClass::get_icon_c3ea08",
+      "bytes": "6077429100b842f9c0035fd6",
+      "sha256": "55d45b1b10b121f3b7e46df553429167f608804923de2a1de1b9c3cacecae3a1",
+      "assembly": [
+        "0xc3ea08: add x0, x27, #0x9d, lsl #12",
+        "0xc3ea0c: ldr x0, [x0, #0x570]",
+        "0xc3ea10: ret "
+      ],
+      "family": "font-awesome-brands"
+    },
+    "WebView": {
+      "codepoint": 62154,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8dcb0",
+      "object": "Obj!IconData@9d88b : {\n  off_8: int(0xf2ca),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9f0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$web_view_FFWebViewClass::get_icon_c3e9f0",
+      "bytes": "60374291005846f9c0035fd6",
+      "sha256": "49ec3efacdfbbb96c122340a8ff921e34830f19dd30ef81ed6e66919297e0f17",
+      "assembly": [
+        "0xc3e9f0: add x0, x27, #0x8d, lsl #12",
+        "0xc3e9f4: ldr x0, [x0, #0xcb0]",
+        "0xc3e9f8: ret "
+      ],
+      "family": "material"
+    },
+    "PdfViewer": {
+      "codepoint": 58560,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d6e0",
+      "object": "Obj!IconData@9d945 : {\n  off_8: int(0xe4c0),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e864",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$pdf_viewer_FFPdfViewClass::get_icon_c3e864",
+      "bytes": "60374291007043f9c0035fd6",
+      "sha256": "5708d4cc1dbaf369021027c372503bdb33aea2cf28fca0156ad3bb0ff2d0090d",
+      "assembly": [
+        "0xc3e864: add x0, x27, #0x8d, lsl #12",
+        "0xc3e868: ldr x0, [x0, #0x6e0]",
+        "0xc3e86c: ret "
+      ],
+      "family": "material"
+    },
+    "GoogleMap": {
+      "codepoint": 61870,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8b3f8",
+      "object": "Obj!IconData@9dda2 : {\n  off_8: int(0xf1ae),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e780",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$google_map_FFGoogleMapClass::get_icon_c3e780",
+      "bytes": "602f429100fc41f9c0035fd6",
+      "sha256": "8b053a7b8ed3af72a60513f88e2b7ac5b0e1a0ebe9853f5312af8b59863d91a0",
+      "assembly": [
+        "0xc3e780: add x0, x27, #0x8b, lsl #12",
+        "0xc3e784: ldr x0, [x0, #0x3f8]",
+        "0xc3e788: ret "
+      ],
+      "family": "material"
+    },
+    "StaticMap": {
+      "codepoint": 62121,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d7b0",
+      "object": "Obj!IconData@9d92b : {\n  off_8: int(0xf2a9),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e93c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$static_map_FFStaticMapClass::get_icon_c3e93c",
+      "bytes": "6037429100d843f9c0035fd6",
+      "sha256": "a05414f3043ee73d4b09c5b195386a2b2bb315465aad1a35a73f462dc8ba8160",
+      "assembly": [
+        "0xc3e93c: add x0, x27, #0x8d, lsl #12",
+        "0xc3e940: ldr x0, [x0, #0x7b0]",
+        "0xc3e944: ret "
+      ],
+      "family": "material"
+    },
+    "MuxBroadcast": {
+      "codepoint": 59780,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc370",
+      "object": "Obj!IconData@9f61b : {\n  off_8: int(0xe984),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e840",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$mux_broadcast_FFMuxBroadcastClass::get_icon_c3e840",
+      "bytes": "6073439100b841f9c0035fd6",
+      "sha256": "b27ebf2ba64a96b03cdb111bfdeac7cb5708a3c96212502e1f7b37f049a35bb8",
+      "assembly": [
+        "0xc3e840: add x0, x27, #0xdc, lsl #12",
+        "0xc3e844: ldr x0, [x0, #0x370]",
+        "0xc3e848: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "AdBanner": {
+      "codepoint": 57413,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x82c30",
+      "object": "Obj!IconData@9ee99 : {\n  off_8: int(0xe045),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5d0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$ad_banner_FFAdBannerClass::get_icon_c3e5d0",
+      "bytes": "600b4291001846f9c0035fd6",
+      "sha256": "dcc647e23093cb97754ba4fc14a8dca94dbf39edf7f563ce344cc91d420c48d6",
+      "assembly": [
+        "0xc3e5d0: add x0, x27, #0x82, lsl #12",
+        "0xc3e5d4: ldr x0, [x0, #0xc30]",
+        "0xc3e5d8: ret "
+      ],
+      "family": "material"
+    },
+    "ChatPage": {
+      "codepoint": 57684,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85308",
+      "object": "Obj!IconData@9e9be : {\n  off_8: int(0xe154),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e660",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$chat_page_FFChatPageClass::get_icon_c3e660",
+      "bytes": "60174291008441f9c0035fd6",
+      "sha256": "59d98a8355d52bcd038b88470aa29db729953c73e0a26dcc5a89b1baab5a6795",
+      "assembly": [
+        "0xc3e660: add x0, x27, #0x85, lsl #12",
+        "0xc3e664: ldr x0, [x0, #0x308]",
+        "0xc3e668: ret "
+      ],
+      "family": "material"
+    },
+    "ChatPreview": {
+      "codepoint": 61252,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85300",
+      "object": "Obj!IconData@9e9bf : {\n  off_8: int(0xef44),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e66c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$chat_preview_FFChatPreviewClass::get_icon_c3e66c",
+      "bytes": "60174291008041f9c0035fd6",
+      "sha256": "fb673b424db0807033cb3550e3817fc7409155d771c2c1cefa161c05bdeadfab",
+      "assembly": [
+        "0xc3e66c: add x0, x27, #0x85, lsl #12",
+        "0xc3e670: ldr x0, [x0, #0x300]",
+        "0xc3e674: ret "
+      ],
+      "family": "material"
+    },
+    "GenUIChat": {
+      "codepoint": 62376,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8fdc0",
+      "object": "Obj!IconData@9d469 : {\n  off_8: int(0xf3a8),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e774",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$genui_chat_FFGenUIChatWidgetClass::get_icon_c3e774",
+      "bytes": "603f429100e046f9c0035fd6",
+      "sha256": "6950600a4fea9275157b40a989ad89083a13adeefae2bddefa301b0c04f1b4f3",
+      "assembly": [
+        "0xc3e774: add x0, x27, #0x8f, lsl #12",
+        "0xc3e778: ldr x0, [x0, #0xdc0]",
+        "0xc3e77c: ret "
+      ],
+      "family": "material"
+    }
+  },
+  "page_elements": {
+    "AppBar": {
+      "codepoint": 59655,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf38",
+      "object": "Obj!IconData@9f5fa : {\n  off_8: int(0xe907),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5dc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$app_bar_FFAppBarClass::get_icon_c3e5dc",
+      "bytes": "606f4391009c47f9c0035fd6",
+      "sha256": "c3e392d7f77a9ba8a1a101901da89135380645fd703bd1b9ce9b4e5040ab63f8",
+      "assembly": [
+        "0xc3e5dc: add x0, x27, #0xdb, lsl #12",
+        "0xc3e5e0: ldr x0, [x0, #0xf38]",
+        "0xc3e5e4: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "FloatingActionButton": {
+      "codepoint": 59656,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf40",
+      "object": "Obj!IconData@9f610 : {\n  off_8: int(0xe908),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e75c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$floating_action_button_FFFloatingActionButtonClass::get_icon_c3e75c",
+      "bytes": "606f439100a047f9c0035fd6",
+      "sha256": "f2b98c768a5d88bbbcb3bb4d0a1b95c16eae708016ccf07609d446d6d1209277",
+      "assembly": [
+        "0xc3e75c: add x0, x27, #0xdb, lsl #12",
+        "0xc3e760: ldr x0, [x0, #0xf40]",
+        "0xc3e764: ret "
+      ],
+      "family": "flutterflow-icons"
+    },
+    "Drawer": {
+      "codepoint": 63669,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8b710",
+      "object": "Obj!IconData@9dd3f : {\n  off_8: int(0xf8b5),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e714",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$drawer_FFDrawerClass::get_icon_c3e714",
+      "bytes": "602f4291008843f9c0035fd6",
+      "sha256": "e6bd8aa254dd8ca20b5d5315f7a158e677ed89802dd1f384030615cfbc2b5d4e",
+      "assembly": [
+        "0xc3e714: add x0, x27, #0x8b, lsl #12",
+        "0xc3e718: ldr x0, [x0, #0x710]",
+        "0xc3e71c: ret "
+      ],
+      "family": "material"
+    },
+    "Scaffold": {
+      "codepoint": 58538,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d400",
+      "object": "Obj!IconData@9d9a1 : {\n  off_8: int(0xe4aa),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8e8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$scaffold_FFScaffoldClass::get_icon_c3e8e8",
+      "bytes": "60374291000042f9c0035fd6",
+      "sha256": "177725ee7b99e185b59cdeac30a7b3263e66ffccbfda84e998496a1aece3b061",
+      "assembly": [
+        "0xc3e8e8: add x0, x27, #0x8d, lsl #12",
+        "0xc3e8ec: ldr x0, [x0, #0x400]",
+        "0xc3e8f0: ret "
+      ],
+      "family": "material"
+    }
+  },
+  "fonts": {
+    "FFIcons": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/fonts/FFIcons.ttf",
+      "local": "assets/FFIcons.ttf",
+      "sha256": "f639f67a411c3cdeaf82840d4e8ae6251b08072dfbd8506d391d44acbbce480f"
+    },
+    "FontAwesomeBrands": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/packages/font_awesome_flutter/lib/fonts/Font-Awesome-7-Brands-Regular-400.otf",
+      "local": "assets/FontAwesomeBrands.otf",
+      "sha256": "5ca45a8966e2aca9199839e484e429ada36e525c7637fd910613ddfe51738375"
+    },
+    "Lucide": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/packages/lucide_icons_flutter/assets/lucide.ttf",
+      "local": "assets/WidgetLucide.ttf",
+      "sha256": "e7151b3dbd139fd6f543fb6408543f5cd463f53ca844301698db950c5c418d0f"
+    },
+    "MaterialIcons": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/fonts/MaterialIcons-Regular.otf",
+      "local": "assets/MaterialIcons-Regular.otf",
+      "sha256": "d9865b671a09d683d13a863089d8825e0f61a37696ce5d7d448bc8023aa62453"
+    },
+    "NewFFIcons": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/fonts/NewFFIcons.ttf",
+      "local": "assets/NewFFIcons.ttf",
+      "sha256": "b81a91e04fcaa93b9a51f0100362eeaefbb4ab32d37f88618664c5369d593ef5"
+    },
+    "TextFieldIcon": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/fonts/TextFieldIcon.ttf",
+      "local": "assets/TextFieldIcon.ttf",
+      "sha256": "0a566b74b75dfa2e38b863222a1ea89967335b2e381c03d13cce6d80f3a59cc8"
+    },
+    "WidgetTreeIcons": {
+      "original": "/Applications/FlutterFlow.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/fonts/WidgetTreeIcons.ttf",
+      "local": "assets/WidgetTreeIcons.ttf",
+      "sha256": "3b9cbde33d309fadcdb98e8d3f98db6dd2239d7cb330294155010df675fee121"
+    }
+  },
+  "all_getters": {
+    "ShaderFill": {
+      "codepoint": 58963,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x91420",
+      "object": "Obj!IconData@9d19d : {\n  off_8: int(0xe653),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5b8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$shader_fill_FFShaderFillClass::get_icon_c3e5b8",
+      "bytes": "60474291001042f9c0035fd6",
+      "sha256": "96d79b7ba033b862a93da1cbfc8bd52e059b57c0ac1293809ae2585069dfa744",
+      "assembly": [
+        "0xc3e5b8: add x0, x27, #0x91, lsl #12",
+        "0xc3e5bc: ldr x0, [x0, #0x420]",
+        "0xc3e5c0: ret "
+      ]
+    },
+    "ShaderWrapper": {
+      "codepoint": 58080,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x890c8",
+      "object": "Obj!IconData@9e208 : {\n  off_8: int(0xe2e0),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5c4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$shader_wrapper_FFShaderWrapperClass::get_icon_c3e5c4",
+      "bytes": "60274291006440f9c0035fd6",
+      "sha256": "1169b787e7a12acfe8ee2a7a68d71de4cc264e4a4b91c9ec5d0876d2937e033f",
+      "assembly": [
+        "0xc3e5c4: add x0, x27, #0x89, lsl #12",
+        "0xc3e5c8: ldr x0, [x0, #0xc8]",
+        "0xc3e5cc: ret "
+      ]
+    },
+    "AdBanner": {
+      "codepoint": 57413,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x82c30",
+      "object": "Obj!IconData@9ee99 : {\n  off_8: int(0xe045),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5d0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$ad_banner_FFAdBannerClass::get_icon_c3e5d0",
+      "bytes": "600b4291001846f9c0035fd6",
+      "sha256": "dcc647e23093cb97754ba4fc14a8dca94dbf39edf7f563ce344cc91d420c48d6",
+      "assembly": [
+        "0xc3e5d0: add x0, x27, #0x82, lsl #12",
+        "0xc3e5d4: ldr x0, [x0, #0xc30]",
+        "0xc3e5d8: ret "
+      ]
+    },
+    "AppBar": {
+      "codepoint": 59655,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf38",
+      "object": "Obj!IconData@9f5fa : {\n  off_8: int(0xe907),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5dc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$app_bar_FFAppBarClass::get_icon_c3e5dc",
+      "bytes": "606f4391009c47f9c0035fd6",
+      "sha256": "c3e392d7f77a9ba8a1a101901da89135380645fd703bd1b9ce9b4e5040ab63f8",
+      "assembly": [
+        "0xc3e5dc: add x0, x27, #0xdb, lsl #12",
+        "0xc3e5e0: ldr x0, [x0, #0xf38]",
+        "0xc3e5e4: ret "
+      ]
+    },
+    "AspectRatio": {
+      "codepoint": 57507,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x839b0",
+      "object": "Obj!IconData@9ece9 : {\n  off_8: int(0xe0a3),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5e8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$aspect_ratio_FFAspectRatioClass::get_icon_c3e5e8",
+      "bytes": "600f429100d844f9c0035fd6",
+      "sha256": "55d362b9402010560acaedc82e82b15966ce8bf7bd9bbcd3131ce40aea8c76d0",
+      "assembly": [
+        "0xc3e5e8: add x0, x27, #0x83, lsl #12",
+        "0xc3e5ec: ldr x0, [x0, #0x9b0]",
+        "0xc3e5f0: ret "
+      ]
+    },
+    "AudioPlayer": {
+      "codepoint": 61648,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x89140",
+      "object": "Obj!IconData@9e1f9 : {\n  off_8: int(0xf0d0),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e5f4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$audio_player_FFAudioPlayerClass::get_icon_c3e5f4",
+      "bytes": "6027429100a040f9c0035fd6",
+      "sha256": "94d9fa9076534913ec71a69ac14cdd8d3bde55955d8a80022cb553cd528d2fa0",
+      "assembly": [
+        "0xc3e5f4: add x0, x27, #0x89, lsl #12",
+        "0xc3e5f8: ldr x0, [x0, #0x140]",
+        "0xc3e5fc: ret "
+      ]
+    },
+    "Badge": {
+      "codepoint": 59764,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc318",
+      "object": "Obj!IconData@9f5fb : {\n  off_8: int(0xe974),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e600",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$badge_FFBadgeClass::get_icon_c3e600",
+      "bytes": "60734391008c41f9c0035fd6",
+      "sha256": "8b18682a67c17dc91726b0c9631df9c772bdbbaf929005a12d96043e485c6441",
+      "assembly": [
+        "0xc3e600: add x0, x27, #0xdc, lsl #12",
+        "0xc3e604: ldr x0, [x0, #0x318]",
+        "0xc3e608: ret "
+      ]
+    },
+    "Barcode": {
+      "codepoint": 59813,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc4f0",
+      "object": "Obj!IconData@9f5fc : {\n  off_8: int(0xe9a5),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e60c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$barcode_widget_FFBarcodeClass::get_icon_c3e60c",
+      "bytes": "60734391007842f9c0035fd6",
+      "sha256": "f5745f8b65c3889dfffae582a0d3f3816cefccae3a8da03cb5f7046ca6617b2e",
+      "assembly": [
+        "0xc3e60c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e610: ldr x0, [x0, #0x4f0]",
+        "0xc3e614: ret "
+      ]
+    },
+    "Blur": {
+      "codepoint": 57581,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x844f0",
+      "object": "Obj!IconData@9eb81 : {\n  off_8: int(0xe0ed),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e618",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$blur_FFBlurClass::get_icon_c3e618",
+      "bytes": "60134291007842f9c0035fd6",
+      "sha256": "a5b8d7d5c9ea0720263775059f9e226d029abec2577f66df933f1d378a019033",
+      "assembly": [
+        "0xc3e618: add x0, x27, #0x84, lsl #12",
+        "0xc3e61c: ldr x0, [x0, #0x4f0]",
+        "0xc3e620: ret "
+      ]
+    },
+    "Button": {
+      "codepoint": 59746,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2c0",
+      "object": "Obj!IconData@9f5fd : {\n  off_8: int(0xe962),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e624",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$button_FFButtonClass::get_icon_c3e624",
+      "bytes": "60734391006041f9c0035fd6",
+      "sha256": "c95fa4071910cac147bc7902dd6d7c5afbb39bcc0c6fc74fd16f1b33bc017fd2",
+      "assembly": [
+        "0xc3e624: add x0, x27, #0xdc, lsl #12",
+        "0xc3e628: ldr x0, [x0, #0x2c0]",
+        "0xc3e62c: ret "
+      ]
+    },
+    "Calendar": {
+      "codepoint": 62974,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x84c60",
+      "object": "Obj!IconData@9ea93 : {\n  off_8: int(0xf5fe),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e630",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$calendar_FFCalendarClass::get_icon_c3e630",
+      "bytes": "60134291003046f9c0035fd6",
+      "sha256": "652b6fd3292a57488dcde7cf500dadc6286939b7789c7305866f2ab5347f66aa",
+      "assembly": [
+        "0xc3e630: add x0, x27, #0x84, lsl #12",
+        "0xc3e634: ldr x0, [x0, #0xc60]",
+        "0xc3e638: ret "
+      ]
+    },
+    "Card": {
+      "codepoint": 59748,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2d0",
+      "object": "Obj!IconData@9f5fe : {\n  off_8: int(0xe964),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e63c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$card_FFCardClass::get_icon_c3e63c",
+      "bytes": "60734391006841f9c0035fd6",
+      "sha256": "e5946c595b42e76620605415f0f3abaff25b94bda10e5da89bc9fc12f900e297",
+      "assembly": [
+        "0xc3e63c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e640: ldr x0, [x0, #0x2d0]",
+        "0xc3e644: ret "
+      ]
+    },
+    "Carousel": {
+      "codepoint": 59864,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc760",
+      "object": "Obj!IconData@9f5ff : {\n  off_8: int(0xe9d8),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e648",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$carousel_FFCarouselClass::get_icon_c3e648",
+      "bytes": "6073439100b043f9c0035fd6",
+      "sha256": "fc0be82785ece8ade9fd908b81f5e30ade8f465a9e250aa10e15520d91726232",
+      "assembly": [
+        "0xc3e648: add x0, x27, #0xdc, lsl #12",
+        "0xc3e64c: ldr x0, [x0, #0x760]",
+        "0xc3e650: ret "
+      ]
+    },
+    "Chart": {
+      "codepoint": 59770,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc348",
+      "object": "Obj!IconData@9f600 : {\n  off_8: int(0xe97a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e654",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$chart_FFChartClass::get_icon_c3e654",
+      "bytes": "6073439100a441f9c0035fd6",
+      "sha256": "5e4f55af95ba56cc1bdbb1789d28649712dc5f04748e02b6e35c778533560486",
+      "assembly": [
+        "0xc3e654: add x0, x27, #0xdc, lsl #12",
+        "0xc3e658: ldr x0, [x0, #0x348]",
+        "0xc3e65c: ret "
+      ]
+    },
+    "ChatPage": {
+      "codepoint": 57684,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85308",
+      "object": "Obj!IconData@9e9be : {\n  off_8: int(0xe154),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e660",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$chat_page_FFChatPageClass::get_icon_c3e660",
+      "bytes": "60174291008441f9c0035fd6",
+      "sha256": "59d98a8355d52bcd038b88470aa29db729953c73e0a26dcc5a89b1baab5a6795",
+      "assembly": [
+        "0xc3e660: add x0, x27, #0x85, lsl #12",
+        "0xc3e664: ldr x0, [x0, #0x308]",
+        "0xc3e668: ret "
+      ]
+    },
+    "ChatPreview": {
+      "codepoint": 61252,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85300",
+      "object": "Obj!IconData@9e9bf : {\n  off_8: int(0xef44),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e66c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$chat_preview_FFChatPreviewClass::get_icon_c3e66c",
+      "bytes": "60174291008041f9c0035fd6",
+      "sha256": "fb673b424db0807033cb3550e3817fc7409155d771c2c1cefa161c05bdeadfab",
+      "assembly": [
+        "0xc3e66c: add x0, x27, #0x85, lsl #12",
+        "0xc3e670: ldr x0, [x0, #0x300]",
+        "0xc3e674: ret "
+      ]
+    },
+    "Checkbox": {
+      "codepoint": 61254,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85380",
+      "object": "Obj!IconData@9e9af : {\n  off_8: int(0xef46),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e678",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$checkbox_FFCheckboxClass::get_icon_c3e678",
+      "bytes": "6017429100c041f9c0035fd6",
+      "sha256": "5f70bced593a69a6935dc544f081f074a5b54c30b7dce44dd9e3f9efc53235ee",
+      "assembly": [
+        "0xc3e678: add x0, x27, #0x85, lsl #12",
+        "0xc3e67c: ldr x0, [x0, #0x380]",
+        "0xc3e680: ret "
+      ]
+    },
+    "CheckboxGroup": {
+      "codepoint": 59730,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc208",
+      "object": "Obj!IconData@9f601 : {\n  off_8: int(0xe952),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e684",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$checkbox_group_FFCheckboxGroupClass::get_icon_c3e684",
+      "bytes": "60734391000441f9c0035fd6",
+      "sha256": "266323c4894c039ab96fbab0f94acc0693df02791ffda7dda8afd2f28527861b",
+      "assembly": [
+        "0xc3e684: add x0, x27, #0xdc, lsl #12",
+        "0xc3e688: ldr x0, [x0, #0x208]",
+        "0xc3e68c: ret "
+      ]
+    },
+    "CheckboxListTile": {
+      "codepoint": 59803,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc478",
+      "object": "Obj!IconData@9f602 : {\n  off_8: int(0xe99b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e690",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$checkbox_list_tile_FFCheckboxListTileClass::get_icon_c3e690",
+      "bytes": "60734391003c42f9c0035fd6",
+      "sha256": "d889c555e034a02c884e80b00997420ffbc9392f83afd4a4be7cbe40b957cb7e",
+      "assembly": [
+        "0xc3e690: add x0, x27, #0xdc, lsl #12",
+        "0xc3e694: ldr x0, [x0, #0x478]",
+        "0xc3e698: ret "
+      ]
+    },
+    "ChoiceChips": {
+      "codepoint": 59697,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc118",
+      "object": "Obj!IconData@9f603 : {\n  off_8: int(0xe931),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e69c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$choice_chips_FFChoiceChipsClass::get_icon_c3e69c",
+      "bytes": "60734391008c40f9c0035fd6",
+      "sha256": "d72f4a829cfa4d79bb28a4794baaeffa9f1b02a72600bb231b2c5206df512c70",
+      "assembly": [
+        "0xc3e69c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6a0: ldr x0, [x0, #0x118]",
+        "0xc3e6a4: ret "
+      ]
+    },
+    "CircleImage": {
+      "codepoint": 59749,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2e0",
+      "object": "Obj!IconData@9f604 : {\n  off_8: int(0xe965),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6a8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$circle_image_FFCircleImageClass::get_icon_c3e6a8",
+      "bytes": "60734391007041f9c0035fd6",
+      "sha256": "d5848b67f0453fbb9f7ae6144312937c1a2993091c7fa09d2e4c8d1054d60a12",
+      "assembly": [
+        "0xc3e6a8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6ac: ldr x0, [x0, #0x2e0]",
+        "0xc3e6b0: ret "
+      ]
+    },
+    "Column": {
+      "codepoint": 59661,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf70",
+      "object": "Obj!IconData@9f605 : {\n  off_8: int(0xe90d),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6b4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$column_FFColumnClass::get_icon_c3e6b4",
+      "bytes": "606f439100b847f9c0035fd6",
+      "sha256": "ba2f8fc08b5ffcbbcbae76e23a81758b790c780810414021a73bf0b748e0abdc",
+      "assembly": [
+        "0xc3e6b4: add x0, x27, #0xdb, lsl #12",
+        "0xc3e6b8: ldr x0, [x0, #0xf70]",
+        "0xc3e6bc: ret "
+      ]
+    },
+    "ConditionalBuilder": {
+      "codepoint": 59788,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc3e8",
+      "object": "Obj!IconData@9f606 : {\n  off_8: int(0xe98c),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6c0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$conditional_builder_FFConditionalBuilderClass::get_icon_c3e6c0",
+      "bytes": "6073439100f441f9c0035fd6",
+      "sha256": "1ff1270749de97aab0e66fa50dbaa8c2ad9351ea9b3279e48db155c689ab03d1",
+      "assembly": [
+        "0xc3e6c0: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6c4: ldr x0, [x0, #0x3e8]",
+        "0xc3e6c8: ret "
+      ]
+    },
+    "Container": {
+      "codepoint": 59751,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc2f8",
+      "object": "Obj!IconData@9f607 : {\n  off_8: int(0xe967),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6cc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$container_FFContainerClass::get_icon_c3e6cc",
+      "bytes": "60734391007c41f9c0035fd6",
+      "sha256": "361cfca9093ba4e702cba90860c5c1a646cfe353495f208ade1429d9d66e2dea",
+      "assembly": [
+        "0xc3e6cc: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6d0: ldr x0, [x0, #0x2f8]",
+        "0xc3e6d4: ret "
+      ]
+    },
+    "CountController": {
+      "codepoint": 59691,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc0d8",
+      "object": "Obj!IconData@9f608 : {\n  off_8: int(0xe92b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6d8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$count_controller_FFCountControllerClass::get_icon_c3e6d8",
+      "bytes": "60734391006c40f9c0035fd6",
+      "sha256": "a956a758cf4af49ccd0ccd5a74dbc3bddcdc5b775b87477b512774fbac3956c8",
+      "assembly": [
+        "0xc3e6d8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6dc: ldr x0, [x0, #0xd8]",
+        "0xc3e6e0: ret "
+      ]
+    },
+    "CreditCardForm": {
+      "codepoint": 57759,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85e18",
+      "object": "Obj!IconData@9e85d : {\n  off_8: int(0xe19f),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6e4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$credit_card_form_FFCreditCardFormClass::get_icon_c3e6e4",
+      "bytes": "60174291000c47f9c0035fd6",
+      "sha256": "d76e80bc1bb97663b04f3b790a35ed6394263aa39dc92474b0a6a513993eb730",
+      "assembly": [
+        "0xc3e6e4: add x0, x27, #0x85, lsl #12",
+        "0xc3e6e8: ldr x0, [x0, #0xe18]",
+        "0xc3e6ec: ret "
+      ]
+    },
+    "Divider": {
+      "codepoint": 59816,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc520",
+      "object": "Obj!IconData@9f609 : {\n  off_8: int(0xe9a8),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6f0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$divider_FFDividerClass::get_icon_c3e6f0",
+      "bytes": "60734391009042f9c0035fd6",
+      "sha256": "9f1d41f127c1614b454fa3568c6e1d6b4db9e28a017baaaa1fcc1d57a7ab691f",
+      "assembly": [
+        "0xc3e6f0: add x0, x27, #0xdc, lsl #12",
+        "0xc3e6f4: ldr x0, [x0, #0x520]",
+        "0xc3e6f8: ret "
+      ]
+    },
+    "DragTarget": {
+      "codepoint": 59878,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc7a8",
+      "object": "Obj!IconData@9f60a : {\n  off_8: int(0xe9e6),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e6fc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$drag_target_FFDragTargetClass::get_icon_c3e6fc",
+      "bytes": "6073439100d443f9c0035fd6",
+      "sha256": "2b3c8910033b72f4ead552042304d06243ff50bc1b42d09c88495145e6a5b1f9",
+      "assembly": [
+        "0xc3e6fc: add x0, x27, #0xdc, lsl #12",
+        "0xc3e700: ldr x0, [x0, #0x7a8]",
+        "0xc3e704: ret "
+      ]
+    },
+    "Draggable": {
+      "codepoint": 59879,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc7b8",
+      "object": "Obj!IconData@9f60b : {\n  off_8: int(0xe9e7),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e708",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$draggable_FFDraggableClass::get_icon_c3e708",
+      "bytes": "6073439100dc43f9c0035fd6",
+      "sha256": "054f9726e4f6fff91d1a240079c07b7b467f481b991f07240a26e66da3bc62eb",
+      "assembly": [
+        "0xc3e708: add x0, x27, #0xdc, lsl #12",
+        "0xc3e70c: ldr x0, [x0, #0x7b8]",
+        "0xc3e710: ret "
+      ]
+    },
+    "Drawer": {
+      "codepoint": 63669,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8b710",
+      "object": "Obj!IconData@9dd3f : {\n  off_8: int(0xf8b5),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e714",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$drawer_FFDrawerClass::get_icon_c3e714",
+      "bytes": "602f4291008843f9c0035fd6",
+      "sha256": "e6bd8aa254dd8ca20b5d5315f7a158e677ed89802dd1f384030615cfbc2b5d4e",
+      "assembly": [
+        "0xc3e714: add x0, x27, #0x8b, lsl #12",
+        "0xc3e718: ldr x0, [x0, #0x710]",
+        "0xc3e71c: ret "
+      ]
+    },
+    "DropDown": {
+      "codepoint": 59672,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbff8",
+      "object": "Obj!IconData@9f60c : {\n  off_8: int(0xe918),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e720",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$drop_down_FFDropDownClass::get_icon_c3e720",
+      "bytes": "606f439100fc47f9c0035fd6",
+      "sha256": "13c5b1bb82105edba1ec0511f525262acc16dcbab20b1e53a0654658a2469f4d",
+      "assembly": [
+        "0xc3e720: add x0, x27, #0xdb, lsl #12",
+        "0xc3e724: ldr x0, [x0, #0xff8]",
+        "0xc3e728: ret "
+      ]
+    },
+    "EasterEgg": {
+      "codepoint": 62172,
+      "original_family": "FontAwesomeRegular",
+      "pool_slot": "0xf4f78",
+      "object": "Obj!IconData@9f110 : {\n  off_8: int(0xf2dc),\n  off_10: \"FontAwesomeRegular\",\n  off_18: \"font_awesome_flutter\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e72c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$easter_egg_FFEasterEggClass::get_icon_c3e72c",
+      "bytes": "60d3439100bc47f9c0035fd6",
+      "sha256": "1dc571214c3819527a18efc27c6115859351933e297ae789c6cef1b936ca8baf",
+      "assembly": [
+        "0xc3e72c: add x0, x27, #0xf4, lsl #12",
+        "0xc3e730: ldr x0, [x0, #0xf78]",
+        "0xc3e734: ret "
+      ]
+    },
+    "Expandable": {
+      "codepoint": 59392,
+      "original_family": "WidgetTreeIcons",
+      "pool_slot": "0xdc860",
+      "object": "Obj!IconData@9f60d : {\n  off_8: int(0xe800),\n  off_10: \"WidgetTreeIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e738",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$expandable_FFExpandableClass::get_icon_c3e738",
+      "bytes": "60734391003044f9c0035fd6",
+      "sha256": "d70e6a5834e1424cf114e6ad9d3f60750030f8c9562456860ea96fe4e9d9d6fa",
+      "assembly": [
+        "0xc3e738: add x0, x27, #0xdc, lsl #12",
+        "0xc3e73c: ldr x0, [x0, #0x860]",
+        "0xc3e740: ret "
+      ]
+    },
+    "Flex": {
+      "codepoint": 59890,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc800",
+      "object": "Obj!IconData@9f60e : {\n  off_8: int(0xe9f2),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e744",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$flex_FFFlexClass::get_icon_c3e744",
+      "bytes": "60734391000044f9c0035fd6",
+      "sha256": "27bd55fcba07e2778d792afde45872ebbf006e77efdf5124f4f1b5ddfff5e7ec",
+      "assembly": [
+        "0xc3e744: add x0, x27, #0xdc, lsl #12",
+        "0xc3e748: ldr x0, [x0, #0x800]",
+        "0xc3e74c: ret "
+      ]
+    },
+    "FlippableCard": {
+      "codepoint": 59790,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc408",
+      "object": "Obj!IconData@9f60f : {\n  off_8: int(0xe98e),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e750",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$flippable_card_FFFlippableCardClass::get_icon_c3e750",
+      "bytes": "60734391000442f9c0035fd6",
+      "sha256": "bba7196d65bcc16809d0174956f8e4d991869c9b8076dff45cf22dd8f8471dbe",
+      "assembly": [
+        "0xc3e750: add x0, x27, #0xdc, lsl #12",
+        "0xc3e754: ldr x0, [x0, #0x408]",
+        "0xc3e758: ret "
+      ]
+    },
+    "FloatingActionButton": {
+      "codepoint": 59656,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf40",
+      "object": "Obj!IconData@9f610 : {\n  off_8: int(0xe908),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e75c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$floating_action_button_FFFloatingActionButtonClass::get_icon_c3e75c",
+      "bytes": "606f439100a047f9c0035fd6",
+      "sha256": "f2b98c768a5d88bbbcb3bb4d0a1b95c16eae708016ccf07609d446d6d1209277",
+      "assembly": [
+        "0xc3e75c: add x0, x27, #0xdb, lsl #12",
+        "0xc3e760: ldr x0, [x0, #0xf40]",
+        "0xc3e764: ret "
+      ]
+    },
+    "Form": {
+      "codepoint": 59729,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc1f8",
+      "object": "Obj!IconData@9f611 : {\n  off_8: int(0xe951),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e768",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$form_FFFormClass::get_icon_c3e768",
+      "bytes": "6073439100fc40f9c0035fd6",
+      "sha256": "b34724f1f8ab29074d77c66f8d7cb9bfff651b56e21f13d2727358db06137715",
+      "assembly": [
+        "0xc3e768: add x0, x27, #0xdc, lsl #12",
+        "0xc3e76c: ldr x0, [x0, #0x1f8]",
+        "0xc3e770: ret "
+      ]
+    },
+    "GenUIChatWidget": {
+      "codepoint": 62376,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8fdc0",
+      "object": "Obj!IconData@9d469 : {\n  off_8: int(0xf3a8),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e774",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$genui_chat_FFGenUIChatWidgetClass::get_icon_c3e774",
+      "bytes": "603f429100e046f9c0035fd6",
+      "sha256": "6950600a4fea9275157b40a989ad89083a13adeefae2bddefa301b0c04f1b4f3",
+      "assembly": [
+        "0xc3e774: add x0, x27, #0x8f, lsl #12",
+        "0xc3e778: ldr x0, [x0, #0xdc0]",
+        "0xc3e77c: ret "
+      ]
+    },
+    "GoogleMap": {
+      "codepoint": 61870,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8b3f8",
+      "object": "Obj!IconData@9dda2 : {\n  off_8: int(0xf1ae),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e780",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$google_map_FFGoogleMapClass::get_icon_c3e780",
+      "bytes": "602f429100fc41f9c0035fd6",
+      "sha256": "8b053a7b8ed3af72a60513f88e2b7ac5b0e1a0ebe9853f5312af8b59863d91a0",
+      "assembly": [
+        "0xc3e780: add x0, x27, #0x8b, lsl #12",
+        "0xc3e784: ldr x0, [x0, #0x3f8]",
+        "0xc3e788: ret "
+      ]
+    },
+    "GridView": {
+      "codepoint": 59659,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0x24478",
+      "object": "Obj!IconData@9f612 : {\n  off_8: int(0xe90b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e78c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$grid_view_FFGridViewClass::get_icon_c3e78c",
+      "bytes": "60934091003c42f9c0035fd6",
+      "sha256": "bff2d42b7711b0b67d84acb76190cf90d8f145b00f0a7abb5ef8c7b41bf7e2e6",
+      "assembly": [
+        "0xc3e78c: add x0, x27, #0x24, lsl #12",
+        "0xc3e790: ldr x0, [x0, #0x478]",
+        "0xc3e794: ret "
+      ]
+    },
+    "HtmlView": {
+      "codepoint": 59706,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc188",
+      "object": "Obj!IconData@9f613 : {\n  off_8: int(0xe93a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e798",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$html_view_FFHtmlViewClass::get_icon_c3e798",
+      "bytes": "6073439100c440f9c0035fd6",
+      "sha256": "10bd5038902a9b8de4fa5954c1c62a88e52b1d8bfec5108c15ba91da475d93a4",
+      "assembly": [
+        "0xc3e798: add x0, x27, #0xdc, lsl #12",
+        "0xc3e79c: ldr x0, [x0, #0x188]",
+        "0xc3e7a0: ret "
+      ]
+    },
+    "Icon": {
+      "codepoint": 59651,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf18",
+      "object": "Obj!IconData@9f614 : {\n  off_8: int(0xe903),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7a4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$icon_FFIconClass::get_icon_c3e7a4",
+      "bytes": "606f4391008c47f9c0035fd6",
+      "sha256": "b8abfa7522b8e8a3dd947009996e47c25d1771e0dcdd92346d35c6a87a74e612",
+      "assembly": [
+        "0xc3e7a4: add x0, x27, #0xdb, lsl #12",
+        "0xc3e7a8: ldr x0, [x0, #0xf18]",
+        "0xc3e7ac: ret "
+      ]
+    },
+    "IconButton": {
+      "codepoint": 59402,
+      "original_family": "FFIcons",
+      "pool_slot": "0xdbeb0",
+      "object": "Obj!IconData@9f615 : {\n  off_8: int(0xe80a),\n  off_10: \"FFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7b0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$icon_button_FFIconButtonClass::get_icon_c3e7b0",
+      "bytes": "606f4391005847f9c0035fd6",
+      "sha256": "08a55f048842bc1cc6402a43506f7045261b89533f34fb56721fd3d739c67614",
+      "assembly": [
+        "0xc3e7b0: add x0, x27, #0xdb, lsl #12",
+        "0xc3e7b4: ldr x0, [x0, #0xeb0]",
+        "0xc3e7b8: ret "
+      ]
+    },
+    "Image": {
+      "codepoint": 59752,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0x244d8",
+      "object": "Obj!IconData@9f616 : {\n  off_8: int(0xe968),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7bc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$image_FFImageClass::get_icon_c3e7bc",
+      "bytes": "60934091006c42f9c0035fd6",
+      "sha256": "910c382c00414871a27a0f4a01a52d4e58c7e7556219b8239292ef23f3d2884b",
+      "assembly": [
+        "0xc3e7bc: add x0, x27, #0x24, lsl #12",
+        "0xc3e7c0: ldr x0, [x0, #0x4d8]",
+        "0xc3e7c4: ret "
+      ]
+    },
+    "LanguageSelector": {
+      "codepoint": 60391,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8de40",
+      "object": "Obj!IconData@9d859 : {\n  off_8: int(0xebe7),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7c8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$language_selector_FFLanguageSelectorClass::get_icon_c3e7c8",
+      "bytes": "60374291002047f9c0035fd6",
+      "sha256": "3bd3f7c6fd29efcaca99e8628c8c40aef570e55e38edfaf9f5544f02b904a67a",
+      "assembly": [
+        "0xc3e7c8: add x0, x27, #0x8d, lsl #12",
+        "0xc3e7cc: ldr x0, [x0, #0xe40]",
+        "0xc3e7d0: ret "
+      ]
+    },
+    "SlidableListTile": {
+      "codepoint": 59698,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc128",
+      "object": "Obj!IconData@9f617 : {\n  off_8: int(0xe932),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e7d4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$slidable_list_tile_FFSlidableListTileClass::get_icon_c3e7d4",
+      "bytes": "60734391009440f9c0035fd6",
+      "sha256": "bd1dddefc95ca2a78d135b1f05bbc3f0e0dcc1eb2b866ec68e3c91eb7ce0c5ce",
+      "assembly": [
+        "0xc3e7d4: add x0, x27, #0xdc, lsl #12",
+        "0xc3e7d8: ldr x0, [x0, #0x128]",
+        "0xc3e7dc: ret "
+      ]
+    },
+    "ListView": {
+      "codepoint": 63670,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8b6d0",
+      "object": "Obj!IconData@9dd47 : {\n  off_8: int(0xf8b6),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e804",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$list_view_FFListViewClass::get_icon_c3e804",
+      "bytes": "602f4291006843f9c0035fd6",
+      "sha256": "f0494bf731ea5127ddc4ef49dc654711985b52c8e3ff60fb211bf210106ea929",
+      "assembly": [
+        "0xc3e804: add x0, x27, #0x8b, lsl #12",
+        "0xc3e808: ldr x0, [x0, #0x6d0]",
+        "0xc3e80c: ret "
+      ]
+    },
+    "LottieAnimation": {
+      "codepoint": 59685,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc090",
+      "object": "Obj!IconData@9f618 : {\n  off_8: int(0xe925),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e810",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$lottie_animation_FFLottieAnimationClass::get_icon_c3e810",
+      "bytes": "60734391004840f9c0035fd6",
+      "sha256": "dba58bb84cc6b88868a5d4f005b972d1710b76b41c18b23196dcd990e2322fbd",
+      "assembly": [
+        "0xc3e810: add x0, x27, #0xdc, lsl #12",
+        "0xc3e814: ldr x0, [x0, #0x90]",
+        "0xc3e818: ret "
+      ]
+    },
+    "Markdown": {
+      "codepoint": 59867,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0x24558",
+      "object": "Obj!IconData@9f619 : {\n  off_8: int(0xe9db),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e81c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$markdown_FFMarkdownClass::get_icon_c3e81c",
+      "bytes": "6093409100ac42f9c0035fd6",
+      "sha256": "8933088f98d11d406ae03d09d388274a16d355932b564a69d39aa82f154866ee",
+      "assembly": [
+        "0xc3e81c: add x0, x27, #0x24, lsl #12",
+        "0xc3e820: ldr x0, [x0, #0x558]",
+        "0xc3e824: ret "
+      ]
+    },
+    "MediaDisplay": {
+      "codepoint": 62066,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d038",
+      "object": "Obj!IconData@9da1a : {\n  off_8: int(0xf272),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e828",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$media_display_FFMediaDisplayClass::get_icon_c3e828",
+      "bytes": "60374291001c40f9c0035fd6",
+      "sha256": "9e7c3e941dd671b0c6d5610e6808cd37a9237b9e0bb30c8ce48fdd4284dfa4bb",
+      "assembly": [
+        "0xc3e828: add x0, x27, #0x8d, lsl #12",
+        "0xc3e82c: ldr x0, [x0, #0x38]",
+        "0xc3e830: ret "
+      ]
+    },
+    "MouseRegion": {
+      "codepoint": 59804,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc488",
+      "object": "Obj!IconData@9f61a : {\n  off_8: int(0xe99c),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e834",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$mouse_region_FFMouseRegionClass::get_icon_c3e834",
+      "bytes": "60734391004442f9c0035fd6",
+      "sha256": "1f665ae82cafdb65cfccb60f09857671f0ed95b7017eea62bd86bf854e5a2b86",
+      "assembly": [
+        "0xc3e834: add x0, x27, #0xdc, lsl #12",
+        "0xc3e838: ldr x0, [x0, #0x488]",
+        "0xc3e83c: ret "
+      ]
+    },
+    "MuxBroadcast": {
+      "codepoint": 59780,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc370",
+      "object": "Obj!IconData@9f61b : {\n  off_8: int(0xe984),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e840",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$mux_broadcast_FFMuxBroadcastClass::get_icon_c3e840",
+      "bytes": "6073439100b841f9c0035fd6",
+      "sha256": "b27ebf2ba64a96b03cdb111bfdeac7cb5708a3c96212502e1f7b37f049a35bb8",
+      "assembly": [
+        "0xc3e840: add x0, x27, #0xdc, lsl #12",
+        "0xc3e844: ldr x0, [x0, #0x370]",
+        "0xc3e848: ret "
+      ]
+    },
+    "PageView": {
+      "codepoint": 59671,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbfe8",
+      "object": "Obj!IconData@9f61c : {\n  off_8: int(0xe917),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e84c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$page_view_FFPageViewClass::get_icon_c3e84c",
+      "bytes": "606f439100f447f9c0035fd6",
+      "sha256": "e3119e7127676c1cf0a0a02142ba316d9c2c19a4502c2c2cfa8481b8f11ae0f1",
+      "assembly": [
+        "0xc3e84c: add x0, x27, #0xdb, lsl #12",
+        "0xc3e850: ldr x0, [x0, #0xfe8]",
+        "0xc3e854: ret "
+      ]
+    },
+    "PaginatedDataTable": {
+      "codepoint": 59819,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc550",
+      "object": "Obj!IconData@9f61d : {\n  off_8: int(0xe9ab),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e858",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$paginated_data_table_FFPaginatedDataTableClass::get_icon_c3e858",
+      "bytes": "6073439100a842f9c0035fd6",
+      "sha256": "ceb67972d617da6a0574f38353674c01b26ea4ee3ba334b8a5721393c5cf138d",
+      "assembly": [
+        "0xc3e858: add x0, x27, #0xdc, lsl #12",
+        "0xc3e85c: ldr x0, [x0, #0x550]",
+        "0xc3e860: ret "
+      ]
+    },
+    "PdfView": {
+      "codepoint": 58560,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d6e0",
+      "object": "Obj!IconData@9d945 : {\n  off_8: int(0xe4c0),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e864",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$pdf_viewer_FFPdfViewClass::get_icon_c3e864",
+      "bytes": "60374291007043f9c0035fd6",
+      "sha256": "5708d4cc1dbaf369021027c372503bdb33aea2cf28fca0156ad3bb0ff2d0090d",
+      "assembly": [
+        "0xc3e864: add x0, x27, #0x8d, lsl #12",
+        "0xc3e868: ldr x0, [x0, #0x6e0]",
+        "0xc3e86c: ret "
+      ]
+    },
+    "PinCode": {
+      "codepoint": 59786,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc3c8",
+      "object": "Obj!IconData@9f61e : {\n  off_8: int(0xe98a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e870",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$pin_code_FFPinCodeClass::get_icon_c3e870",
+      "bytes": "6073439100e441f9c0035fd6",
+      "sha256": "ae7483ac143672a46070d74444062944b5d3118a4b3159e8d18e4e5462c1e06e",
+      "assembly": [
+        "0xc3e870: add x0, x27, #0xdc, lsl #12",
+        "0xc3e874: ldr x0, [x0, #0x3c8]",
+        "0xc3e878: ret "
+      ]
+    },
+    "PlacePicker": {
+      "codepoint": 58569,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d858",
+      "object": "Obj!IconData@9d916 : {\n  off_8: int(0xe4c9),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e87c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$place_picker_FFPlacePickerClass::get_icon_c3e87c",
+      "bytes": "60374291002c44f9c0035fd6",
+      "sha256": "aadad91689d0d6ac0a0cd242e52eace945d8574f9b08f9b2b8839154a878b9b4",
+      "assembly": [
+        "0xc3e87c: add x0, x27, #0x8d, lsl #12",
+        "0xc3e880: ldr x0, [x0, #0x858]",
+        "0xc3e884: ret "
+      ]
+    },
+    "PlaceholderWidget": {
+      "codepoint": 57769,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85f78",
+      "object": "Obj!IconData@9e831 : {\n  off_8: int(0xe1a9),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e888",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$placeholder_widget_FFPlaceholderWidgetClass::get_icon_c3e888",
+      "bytes": "6017429100bc47f9c0035fd6",
+      "sha256": "36236b465c220275b2e9dbe504eb068fb9dc808a41d5a11e53a193eb039de95c",
+      "assembly": [
+        "0xc3e888: add x0, x27, #0x85, lsl #12",
+        "0xc3e88c: ldr x0, [x0, #0xf78]",
+        "0xc3e890: ret "
+      ]
+    },
+    "ProgressBar": {
+      "codepoint": 59707,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc1e8",
+      "object": "Obj!IconData@9f61f : {\n  off_8: int(0xe93b),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e894",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$progress_bar_FFProgressBarClass::get_icon_c3e894",
+      "bytes": "6073439100f440f9c0035fd6",
+      "sha256": "db14b72d8e13ae803ec646ccf1d76f423daaa98f1c41dc1f9fc1ed8ab971d6ab",
+      "assembly": [
+        "0xc3e894: add x0, x27, #0xdc, lsl #12",
+        "0xc3e898: ldr x0, [x0, #0x1e8]",
+        "0xc3e89c: ret "
+      ]
+    },
+    "RadioButton": {
+      "codepoint": 59673,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc008",
+      "object": "Obj!IconData@9f620 : {\n  off_8: int(0xe919),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8a0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$radio_button_FFRadioButtonClass::get_icon_c3e8a0",
+      "bytes": "60734391000440f9c0035fd6",
+      "sha256": "94f80097269bbb1d2156decb2b75ffcc6fda27d08e3cfed117c1662c215247f3",
+      "assembly": [
+        "0xc3e8a0: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8a4: ldr x0, [x0, #8]",
+        "0xc3e8a8: ret "
+      ]
+    },
+    "RatingBar": {
+      "codepoint": 59687,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc0a0",
+      "object": "Obj!IconData@9f621 : {\n  off_8: int(0xe927),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8ac",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rating_bar_FFRatingBarClass::get_icon_c3e8ac",
+      "bytes": "60734391005040f9c0035fd6",
+      "sha256": "0a240a8729914e63b5760c3b4fdfa205611463caca996b07c2a589f4ca8524b5",
+      "assembly": [
+        "0xc3e8ac: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8b0: ldr x0, [x0, #0xa0]",
+        "0xc3e8b4: ret "
+      ]
+    },
+    "RichText": {
+      "codepoint": 59822,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc568",
+      "object": "Obj!IconData@9f622 : {\n  off_8: int(0xe9ae),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8b8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rich_text_FFRichTextClass::get_icon_c3e8b8",
+      "bytes": "6073439100b442f9c0035fd6",
+      "sha256": "ae270a72b6934ef17a13a189a77193702b15a9751dfd2406775789c1114992e7",
+      "assembly": [
+        "0xc3e8b8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8bc: ldr x0, [x0, #0x568]",
+        "0xc3e8c0: ret "
+      ]
+    },
+    "RichTextSpan": {
+      "codepoint": 58781,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8f828",
+      "object": "Obj!IconData@9d51c : {\n  off_8: int(0xe59d),\n  off_10: \"MaterialIcons\",\n  off_20: 0x3\n}",
+      "getter": "0xc3e8c4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rich_text_span_FFRichTextSpanClass::get_icon_c3e8c4",
+      "bytes": "603f4291001444f9c0035fd6",
+      "sha256": "929d7a2592c9d73e35d3aa4a4be8d6a9b9e47d0039d7d2b885511ab54b570cf9",
+      "assembly": [
+        "0xc3e8c4: add x0, x27, #0x8f, lsl #12",
+        "0xc3e8c8: ldr x0, [x0, #0x828]",
+        "0xc3e8cc: ret "
+      ]
+    },
+    "RiveAnimation": {
+      "codepoint": 59702,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xf4c90",
+      "object": "Obj!IconData@9f623 : {\n  off_8: int(0xe936),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8d0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$rive_animation_FFRiveAnimationClass::get_icon_c3e8d0",
+      "bytes": "60d34391004846f9c0035fd6",
+      "sha256": "a8aae443b9f661185b64c0101293e615c07b5a64d8c2c92fb980a68a83fddeb2",
+      "assembly": [
+        "0xc3e8d0: add x0, x27, #0xf4, lsl #12",
+        "0xc3e8d4: ldr x0, [x0, #0xc90]",
+        "0xc3e8d8: ret "
+      ]
+    },
+    "Row": {
+      "codepoint": 59662,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdbf80",
+      "object": "Obj!IconData@9f624 : {\n  off_8: int(0xe90e),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8dc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$row_FFRowClass::get_icon_c3e8dc",
+      "bytes": "606f439100c047f9c0035fd6",
+      "sha256": "f21394b74404b80d76935aa7d79b6c63452d09545ac86a373c4a98813e97631b",
+      "assembly": [
+        "0xc3e8dc: add x0, x27, #0xdb, lsl #12",
+        "0xc3e8e0: ldr x0, [x0, #0xf80]",
+        "0xc3e8e4: ret "
+      ]
+    },
+    "Scaffold": {
+      "codepoint": 58538,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d400",
+      "object": "Obj!IconData@9d9a1 : {\n  off_8: int(0xe4aa),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8e8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$scaffold_FFScaffoldClass::get_icon_c3e8e8",
+      "bytes": "60374291000042f9c0035fd6",
+      "sha256": "177725ee7b99e185b59cdeac30a7b3263e66ffccbfda84e998496a1aece3b061",
+      "assembly": [
+        "0xc3e8e8: add x0, x27, #0x8d, lsl #12",
+        "0xc3e8ec: ldr x0, [x0, #0x400]",
+        "0xc3e8f0: ret "
+      ]
+    },
+    "Signature": {
+      "codepoint": 59769,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc338",
+      "object": "Obj!IconData@9f625 : {\n  off_8: int(0xe979),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e8f4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$signature_FFSignatureClass::get_icon_c3e8f4",
+      "bytes": "60734391009c41f9c0035fd6",
+      "sha256": "6b5030914f4e6b30af4b64fd3a051af5fcbbeb8060ee29c51f5ebffa958855e9",
+      "assembly": [
+        "0xc3e8f4: add x0, x27, #0xdc, lsl #12",
+        "0xc3e8f8: ldr x0, [x0, #0x338]",
+        "0xc3e8fc: ret "
+      ]
+    },
+    "SlidableActionWidget": {
+      "codepoint": 58245,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8aa20",
+      "object": "Obj!IconData@9dedd : {\n  off_8: int(0xe385),\n  off_10: \"MaterialIcons\",\n  off_20: 0x3\n}",
+      "getter": "0xc3e900",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$slidable_action_widget_FFSlidableActionWidgetClass::get_icon_c3e900",
+      "bytes": "602b4291001045f9c0035fd6",
+      "sha256": "c17098f868095030610dd41d4cb9fcf769b9a7c4b860dd725de837cec58ec550",
+      "assembly": [
+        "0xc3e900: add x0, x27, #0x8a, lsl #12",
+        "0xc3e904: ldr x0, [x0, #0xa20]",
+        "0xc3e908: ret "
+      ]
+    },
+    "Slider": {
+      "codepoint": 59686,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc098",
+      "object": "Obj!IconData@9f626 : {\n  off_8: int(0xe926),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e90c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$slider_FFSliderClass::get_icon_c3e90c",
+      "bytes": "60734391004c40f9c0035fd6",
+      "sha256": "3894886ac7aca4ae5bfcb182fd52c06c345a9237010d30d2b6b730b1027524c5",
+      "assembly": [
+        "0xc3e90c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e910: ldr x0, [x0, #0x98]",
+        "0xc3e914: ret "
+      ]
+    },
+    "Spacer": {
+      "codepoint": 59889,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc7f8",
+      "object": "Obj!IconData@9f627 : {\n  off_8: int(0xe9f1),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e918",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$spacer_FFSpacerClass::get_icon_c3e918",
+      "bytes": "6073439100fc43f9c0035fd6",
+      "sha256": "7003f249e1bd9f15a2f8ae85b340eb559b507de10e73fb7e33c2366cf0e7f3f2",
+      "assembly": [
+        "0xc3e918: add x0, x27, #0xdc, lsl #12",
+        "0xc3e91c: ldr x0, [x0, #0x7f8]",
+        "0xc3e920: ret "
+      ]
+    },
+    "Stack": {
+      "codepoint": 61783,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8a6e8",
+      "object": "Obj!IconData@9df44 : {\n  off_8: int(0xf157),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e924",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$stack_FFStackClass::get_icon_c3e924",
+      "bytes": "602b4291007443f9c0035fd6",
+      "sha256": "155acd3c1edcd7c04676c652b6fe3235542133a2e60006b0236e8969c5cd8ae9",
+      "assembly": [
+        "0xc3e924: add x0, x27, #0x8a, lsl #12",
+        "0xc3e928: ldr x0, [x0, #0x6e8]",
+        "0xc3e92c: ret "
+      ]
+    },
+    "StaggeredView": {
+      "codepoint": 59768,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc328",
+      "object": "Obj!IconData@9f628 : {\n  off_8: int(0xe978),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e930",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$staggered_view_FFStaggeredViewClass::get_icon_c3e930",
+      "bytes": "60734391009441f9c0035fd6",
+      "sha256": "945b9a4cac19c9c303168a39e536da34969dc1e79e1690490baef3694fd5145f",
+      "assembly": [
+        "0xc3e930: add x0, x27, #0xdc, lsl #12",
+        "0xc3e934: ldr x0, [x0, #0x328]",
+        "0xc3e938: ret "
+      ]
+    },
+    "StaticMap": {
+      "codepoint": 62121,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8d7b0",
+      "object": "Obj!IconData@9d92b : {\n  off_8: int(0xf2a9),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e93c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$static_map_FFStaticMapClass::get_icon_c3e93c",
+      "bytes": "6037429100d843f9c0035fd6",
+      "sha256": "a05414f3043ee73d4b09c5b195386a2b2bb315465aad1a35a73f462dc8ba8160",
+      "assembly": [
+        "0xc3e93c: add x0, x27, #0x8d, lsl #12",
+        "0xc3e940: ldr x0, [x0, #0x7b0]",
+        "0xc3e944: ret "
+      ]
+    },
+    "StickyHeader": {
+      "codepoint": 59851,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc670",
+      "object": "Obj!IconData@9f629 : {\n  off_8: int(0xe9cb),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e948",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$sticky_header_FFStickyHeaderClass::get_icon_c3e948",
+      "bytes": "60734391003843f9c0035fd6",
+      "sha256": "929afbb851413869fc27e54d2a5bffcc3d259eca62e21d7f75b4cad8d5644b63",
+      "assembly": [
+        "0xc3e948: add x0, x27, #0xdc, lsl #12",
+        "0xc3e94c: ldr x0, [x0, #0x670]",
+        "0xc3e950: ret "
+      ]
+    },
+    "SwipeableStack": {
+      "codepoint": 59785,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc330",
+      "object": "Obj!IconData@9f62a : {\n  off_8: int(0xe989),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e954",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$swipeable_stack_FFSwipeableStackClass::get_icon_c3e954",
+      "bytes": "60734391009841f9c0035fd6",
+      "sha256": "4d7df5e04190c76750c4bdc05d99c181a72485e1c55ae5271e95ba5f64d86e0d",
+      "assembly": [
+        "0xc3e954: add x0, x27, #0xdc, lsl #12",
+        "0xc3e958: ldr x0, [x0, #0x330]",
+        "0xc3e95c: ret "
+      ]
+    },
+    "Switch": {
+      "codepoint": 62543,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x917d8",
+      "object": "Obj!IconData@9d126 : {\n  off_8: int(0xf44f),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e960",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$switch_FFSwitchClass::get_icon_c3e960",
+      "bytes": "6047429100ec43f9c0035fd6",
+      "sha256": "db9444978a1886327585775415205ddd3b2cde162e6250e4cd0a972aa301721f",
+      "assembly": [
+        "0xc3e960: add x0, x27, #0x91, lsl #12",
+        "0xc3e964: ldr x0, [x0, #0x7d8]",
+        "0xc3e968: ret "
+      ]
+    },
+    "SwitchListTile": {
+      "codepoint": 59802,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc468",
+      "object": "Obj!IconData@9f62b : {\n  off_8: int(0xe99a),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e96c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$switch_list_tile_FFSwitchListTileClass::get_icon_c3e96c",
+      "bytes": "60734391003442f9c0035fd6",
+      "sha256": "8e675c88abbb0e17e268ef33b9d924908bafcf1138f63c6cb0eb6835ba9f91a4",
+      "assembly": [
+        "0xc3e96c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e970: ldr x0, [x0, #0x468]",
+        "0xc3e974: ret "
+      ]
+    },
+    "TabBar": {
+      "codepoint": 58936,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x90fc0",
+      "object": "Obj!IconData@9d229 : {\n  off_8: int(0xe638),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e978",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$tab_bar_FFTabBarClass::get_icon_c3e978",
+      "bytes": "6043429100e047f9c0035fd6",
+      "sha256": "ff4a61e26851f2f2018273a26190ccb02693887962ff7620f4b21486d5805203",
+      "assembly": [
+        "0xc3e978: add x0, x27, #0x90, lsl #12",
+        "0xc3e97c: ldr x0, [x0, #0xfc0]",
+        "0xc3e980: ret "
+      ]
+    },
+    "Text": {
+      "codepoint": 59701,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc148",
+      "object": "Obj!IconData@9f62c : {\n  off_8: int(0xe935),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e984",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$text_FFTextClass::get_icon_c3e984",
+      "bytes": "6073439100a440f9c0035fd6",
+      "sha256": "4f684cdc516fb58689fdad72a59ab11f640ca34be6fc43e81b52c490573efca5",
+      "assembly": [
+        "0xc3e984: add x0, x27, #0xdc, lsl #12",
+        "0xc3e988: ldr x0, [x0, #0x148]",
+        "0xc3e98c: ret "
+      ]
+    },
+    "Default": {
+      "codepoint": 57415,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x245f0",
+      "object": "Obj!IconData@9efbe : {\n  off_8: int(0xe047),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e990",
+      "symbol": "flutter_webapp$src$widget_classes$ff_widget_class_FlutterflowWidgetClass::get_icon_c3e990",
+      "bytes": "6093409100f842f9c0035fd6",
+      "sha256": "efade3e0f73096c4d8b3a8fcad85535fae5f1dc99d1c0d0f42b421be696f10f0",
+      "assembly": [
+        "0xc3e990: add x0, x27, #0x24, lsl #12",
+        "0xc3e994: ldr x0, [x0, #0x5f0]",
+        "0xc3e998: ret "
+      ]
+    },
+    "TextField": {
+      "codepoint": 59417,
+      "original_family": "TextFieldIcon",
+      "pool_slot": "0xdc850",
+      "object": "Obj!IconData@9f62d : {\n  off_8: int(0xe819),\n  off_10: \"TextFieldIcon\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e99c",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$text_field_FFTextFieldClass::get_icon_c3e99c",
+      "bytes": "60734391002844f9c0035fd6",
+      "sha256": "e64b4e28f8dade63e3ece02b35e008491fd1e5a807ac187fa26cf35461b03b2a",
+      "assembly": [
+        "0xc3e99c: add x0, x27, #0xdc, lsl #12",
+        "0xc3e9a0: ldr x0, [x0, #0x850]",
+        "0xc3e9a4: ret "
+      ]
+    },
+    "Timer": {
+      "codepoint": 59784,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc3b8",
+      "object": "Obj!IconData@9f62e : {\n  off_8: int(0xe988),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9a8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$timer_FFTimerClass::get_icon_c3e9a8",
+      "bytes": "6073439100dc41f9c0035fd6",
+      "sha256": "77ae9e8743e39fadca2946ffec43aad20f58e73fbb5a1e1c814bf75beac8f585",
+      "assembly": [
+        "0xc3e9a8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e9ac: ldr x0, [x0, #0x3b8]",
+        "0xc3e9b0: ret "
+      ]
+    },
+    "ToggleIcon": {
+      "codepoint": 59736,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x87d38",
+      "object": "Obj!IconData@9e47a : {\n  off_8: int(0xe958),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9b4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$toggle_icon_FFToggleIconClass::get_icon_c3e9b4",
+      "bytes": "601f4291009c46f9c0035fd6",
+      "sha256": "ec7a5d7bca8fe906c010e2a0d5570b35db40315f97fe2ed9ff90a0498a76a30a",
+      "assembly": [
+        "0xc3e9b4: add x0, x27, #0x87, lsl #12",
+        "0xc3e9b8: ldr x0, [x0, #0xd38]",
+        "0xc3e9bc: ret "
+      ]
+    },
+    "Tooltip": {
+      "codepoint": 57685,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x85328",
+      "object": "Obj!IconData@9e9ba : {\n  off_8: int(0xe155),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9c0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$tooltip_FFTooltipClass::get_icon_c3e9c0",
+      "bytes": "60174291009441f9c0035fd6",
+      "sha256": "959b3c6d64d526874c6e11d9187d54c57413a7539a9438b6becd8cb86f6453aa",
+      "assembly": [
+        "0xc3e9c0: add x0, x27, #0x85, lsl #12",
+        "0xc3e9c4: ldr x0, [x0, #0x328]",
+        "0xc3e9c8: ret "
+      ]
+    },
+    "Transform": {
+      "codepoint": 59000,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x919a0",
+      "object": "Obj!IconData@9d0ed : {\n  off_8: int(0xe678),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9cc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$transform_FFTransformClass::get_icon_c3e9cc",
+      "bytes": "6047429100d044f9c0035fd6",
+      "sha256": "1f10b786644e538f9d2e5f1d1ba3919b778b58f52a9cee508f85fbd677960e35",
+      "assembly": [
+        "0xc3e9cc: add x0, x27, #0x91, lsl #12",
+        "0xc3e9d0: ldr x0, [x0, #0x9a0]",
+        "0xc3e9d4: ret "
+      ]
+    },
+    "VerticalDivider": {
+      "codepoint": 59817,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc530",
+      "object": "Obj!IconData@9f62f : {\n  off_8: int(0xe9a9),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9d8",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$vertical_divider_FFVerticalDividerClass::get_icon_c3e9d8",
+      "bytes": "60734391009842f9c0035fd6",
+      "sha256": "a8eb965c2fe7f744a8ba8c1fd250530ae549020fb84f7309bf29e3550bda246a",
+      "assembly": [
+        "0xc3e9d8: add x0, x27, #0xdc, lsl #12",
+        "0xc3e9dc: ldr x0, [x0, #0x530]",
+        "0xc3e9e0: ret "
+      ]
+    },
+    "VideoPlayer": {
+      "codepoint": 59045,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x921a8",
+      "object": "Obj!IconData@9cfec : {\n  off_8: int(0xe6a5),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9e4",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$video_player_FFVideoPlayerClass::get_icon_c3e9e4",
+      "bytes": "604b429100d440f9c0035fd6",
+      "sha256": "24de521145901f4e811f0f76c69d28ea8c248ebf53eb16898fc3e18391e826d9",
+      "assembly": [
+        "0xc3e9e4: add x0, x27, #0x92, lsl #12",
+        "0xc3e9e8: ldr x0, [x0, #0x1a8]",
+        "0xc3e9ec: ret "
+      ]
+    },
+    "WebView": {
+      "codepoint": 62154,
+      "original_family": "MaterialIcons",
+      "pool_slot": "0x8dcb0",
+      "object": "Obj!IconData@9d88b : {\n  off_8: int(0xf2ca),\n  off_10: \"MaterialIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9f0",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$web_view_FFWebViewClass::get_icon_c3e9f0",
+      "bytes": "60374291005846f9c0035fd6",
+      "sha256": "49ec3efacdfbbb96c122340a8ff921e34830f19dd30ef81ed6e66919297e0f17",
+      "assembly": [
+        "0xc3e9f0: add x0, x27, #0x8d, lsl #12",
+        "0xc3e9f4: ldr x0, [x0, #0xcb0]",
+        "0xc3e9f8: ret "
+      ]
+    },
+    "Wrap": {
+      "codepoint": 59705,
+      "original_family": "NewFFIcons",
+      "pool_slot": "0xdc178",
+      "object": "Obj!IconData@9f630 : {\n  off_8: int(0xe939),\n  off_10: \"NewFFIcons\",\n  off_20: 0x2\n}",
+      "getter": "0xc3e9fc",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$wrap_FFWrapClass::get_icon_c3e9fc",
+      "bytes": "6073439100bc40f9c0035fd6",
+      "sha256": "be2ea13bae8925508a08f60b3f360d0da8c157f1b558290d32e37a73976084fb",
+      "assembly": [
+        "0xc3e9fc: add x0, x27, #0xdc, lsl #12",
+        "0xc3ea00: ldr x0, [x0, #0x178]",
+        "0xc3ea04: ret "
+      ]
+    },
+    "YoutubePlayer": {
+      "codepoint": 61799,
+      "original_family": "FontAwesomeBrands",
+      "pool_slot": "0x9d570",
+      "object": "Obj!IconData@9efc2 : {\n  off_8: int(0xf167),\n  off_10: \"FontAwesomeBrands\",\n  off_18: \"font_awesome_flutter\",\n  off_20: 0x2\n}",
+      "getter": "0xc3ea08",
+      "symbol": "flutter_webapp$src$widget_classes$widgets$youtube_player_FFYoutubePlayerClass::get_icon_c3ea08",
+      "bytes": "6077429100b842f9c0035fd6",
+      "sha256": "55d45b1b10b121f3b7e46df553429167f608804923de2a1de1b9c3cacecae3a1",
+      "assembly": [
+        "0xc3ea08: add x0, x27, #0x9d, lsl #12",
+        "0xc3ea0c: ldr x0, [x0, #0x570]",
+        "0xc3ea10: ret "
+      ]
+    }
+  }
+}

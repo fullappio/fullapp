@@ -1,0 +1,91 @@
+# Suivi de la livraison
+
+État des étapes de la chaîne de livraison et des services cloud. Mise à jour à chaque
+étape terminée. La référence technique est [`doc/livraison.md`](livraison.md).
+
+Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · ⛔ bloqué
+
+## 1. Dépôt et branches — ✅
+
+| Point | État |
+|---|---|
+| Dépôt GitHub `Mabzadev/fullapp` (public) | ✅ |
+| `main` = version publiée, `dev` = développement | ✅ |
+| Version du workspace `0.0.1` (tag `v0.0.1`) | ✅ |
+| `README.md`, `doc/livraison.md` | ✅ |
+| Build reproductible sans `evidence/` (12 fichiers harnais dans `module/build/src/gate/harness/`) | ✅ |
+
+## 2. Chaîne de compilation — 🟡
+
+| Point | État |
+|---|---|
+| `.github/workflows/release.yml` : macOS, `dev` compile, `main` publie | ✅ |
+| `FullApp.app` + `Info.plist` (`dev.fullapp.studio`) + icône | ✅ |
+| DMG (`FullApp-<version>-mac.dmg`) pour le téléchargement | ✅ |
+| ZIP (`FullApp-<version>-mac.zip`) pour la mise à jour, avec SHA-256 | ✅ |
+| Artefacts téléchargeables depuis chaque passage (Actions) | ✅ |
+| Premier passage vert sur `dev`, puis `main` | ⬜ |
+
+## 3. Cloudflare — ⬜
+
+| Point | État |
+|---|---|
+| Page de téléchargement `cloudflare/site/index.html` | ✅ |
+| Manifeste `latest.json` (version, ZIP, DMG, empreinte, taille) | ✅ |
+| Secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | ⬜ (à poser par toi) |
+| Projet Pages `fullapp-studio` | ⬜ |
+| Domaine `updates.fullapp.dev` sur le projet Pages | ⬜ |
+| `https://updates.fullapp.dev/latest.json` en ligne | ⬜ |
+
+## 4. Mise à jour dans l'application — 🟡
+
+| Point | État |
+|---|---|
+| `lib/update` : manifeste, comparaison, téléchargement vérifié | ✅ |
+| Remplacement du `.app` + relance (script, journal `updates/install.log`) | ✅ |
+| Carte en bas à gauche du tableau de bord + progression + erreurs | ✅ |
+| Vérification au lancement puis toutes les 6 h (`FULLAPP_UPDATE_DISABLE`) | ✅ |
+| Version affichée dans le menu utilisateur | ✅ |
+| Essai local avec `FULLAPP_UPDATE_URL` | ⬜ |
+| Vraie mise à jour 0.0.1 → 0.0.2 sur le Mac | ⬜ |
+
+## 5. Sauvegardes cloud (Appwrite, `api.fullapp.dev`) — 🟡
+
+| Point | État |
+|---|---|
+| Client Storage (téléversement multipart, liste, lecture, suppression) | ✅ |
+| Copie automatique du projet ouvert à chaque enregistrement | ✅ |
+| Section « Sauvegardes cloud » dans la page Compte (liste, restaurer) | ✅ |
+| `fullapp --cloud-setup` : crée le bucket `projects` | ✅ |
+| Bucket `projects` créé sur le serveur | ⬜ |
+| Essai réel : modifier un projet, voir la sauvegarde, la restaurer | ⬜ |
+| Limite par projet : 50 Mo, JSON, permissions par utilisateur | ✅ (assumé) |
+
+## 6. Les services de FullApp sur Appwrite (choix b) — ⬜
+
+Les services du studio passent par le compte Appwrite du studio (`api.fullapp.dev`) :
+projets (bucket `projects`), médias, clés d'IA et licences.
+
+| Point | État |
+|---|---|
+| Projets : bucket `projects`, une copie par projet | 🟡 (code prêt) |
+| Médias : bucket `media` (assets des projets) | ⬜ |
+| Clés d'IA : variables serveur / coffre, jamais dans l'app | ⬜ (conception) |
+| Licences et droits : collection `entitlements` | ⬜ (conception) |
+
+## 7. Distribution — 🟡
+
+| Point | État |
+|---|---|
+| DMG macOS en téléchargement direct | ✅ (chaîne) |
+| Mise à jour automatique dans l'application | ✅ (code) / ⬜ (essai réel) |
+| Version web de l'éditeur hébergée sur Cloudflare | ⬜ (hors périmètre pour l'instant : binaire natif, pas de cible wasm) |
+
+## Journal
+
+| Date | Étape | Détail |
+|---|---|---|
+| 2026-11-30 | 1 | Dépôt poussé (`main`, `dev`), version 0.0.1, harnais sortis de `evidence/` |
+| 2026-11-30 | 4 | Crate `fullapp-update` et carte de mise à jour en bas à gauche |
+| 2026-11-30 | 5 | Sauvegardes Appwrite (code) |
+| 2026-11-30 | 2/7 | CI macOS : `.app`, DMG, ZIP, artefacts, publication sur `main` |

@@ -43,7 +43,7 @@
       <a class="button" id="download" aria-disabled="true" href="#">Télécharger</a>
     </div>
     <ul>
-      <li>Glissez <code>FullApp.app</code> dans <code>/Applications</code>.</li>
+      <li>Ouvrez le DMG et glissez <code>FullApp.app</code> dans <code>Applications</code>.</li>
       <li>Au lancement, FullApp vérifie les mises à jour et propose la nouvelle version en bas à gauche du tableau de bord.</li>
       <li>macOS 11 ou plus récent, Apple Silicon et Intel.</li>
     </ul>
@@ -60,8 +60,8 @@
       const button = document.getElementById('download');
       if (!asset || !asset.url) throw new Error('Aucun paquet macOS publié');
       version.textContent = 'Version ' + release.version + (asset.size ? ' · ' + Math.round(asset.size / 1048576) + ' Mo' : '');
-      button.textContent = 'Télécharger ' + release.version;
-      button.href = asset.url;
+      button.textContent = 'Télécharger le DMG ' + release.version;
+      button.href = asset.dmg || asset.url;
       button.setAttribute('aria-disabled', 'false');
       if (release.notes) version.textContent += ' — ' + release.notes.split('\n')[0];
     })

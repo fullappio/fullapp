@@ -1518,6 +1518,22 @@ build-marketplace-live-build-log = Build log ({ $count } lines)
 build-marketplace-live-copies-the-whole-log = Copies the whole log
 
 build-dashboard-8-plus = 8+ characters
+build-dashboard-cloud = Cloud backups
+build-dashboard-cloud-intro = Every save of the open project is copied to your FullApp account (Appwrite, api.fullapp.dev). Local mode sends nothing.
+build-dashboard-cloud-needs-account = Sign in to keep your projects in the cloud.
+build-dashboard-cloud-save = Back up now
+build-dashboard-cloud-refresh = Refresh
+build-dashboard-cloud-saving = Backing up…
+build-dashboard-cloud-saved = Saved to the cloud
+build-dashboard-cloud-loading = Reading backups…
+build-dashboard-cloud-restoring = Restoring…
+build-dashboard-cloud-failed = Cloud backup failed: { $error }
+build-dashboard-cloud-interrupted = interrupted task
+build-dashboard-cloud-empty = No cloud backup yet.
+build-dashboard-cloud-size = { $size }
+build-dashboard-cloud-restore = Restore
+build-dashboard-cloud-restored = Backup restored: { $name }
+
 build-dashboard-account = Account
 build-dashboard-account-intro = Your identity across every workspace. Workspace plans and billing live in each workspace's own settings.
 build-dashboard-account-settings = Account settings

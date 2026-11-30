@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Dynamic Children — sélection</title>
+<style>body{margin:0;background:#101114;color:#eee;font:14px system-ui}header{padding:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}p{margin:0;width:100%;color:#bbc0cc}button{padding:8px;background:#24262d;border:1px solid #555;color:#eee}img{display:block;max-width:100%;height:auto}pre{white-space:pre-wrap;padding:12px}</style>
+<header><strong>Dynamic Children · composant sélectionné</strong><p>Banc local : les boutons sélectionnent les vrais widgets de l’éditeur egui et actionnent ses contrôles. L’image est son rendu CPU.</p>
+<button id="fixture">Ouvrir le projet de test</button><button id="first">Liste configurée</button><button id="second">Deuxième liste</button><button id="text">Texte</button><button id="container">Container</button><button id="page">Page</button><button id="component">Éditer le composant</button><button id="component-list">Liste du composant</button><button id="add">Activer Dynamic Children</button><button id="remove">Retirer Dynamic Children</button><button id="dynamic-tab">Onglet Dynamic Children</button><button id="properties">Propriétés</button><button id="verify">Vérifier la sélection</button><button id="small">1100 × 700</button><button id="large">1600 × 1000</button><span id="status">Chargement</span></header>
+<img id="native" src="frame.png" alt="Vrais contrôles de l’éditeur"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve(),expectedName=null,configured={CategoryList:true,SecondList:false,ComponentList:false};window.nativeActions=[];window.nativeFailures=[];
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.body.dataset.failures=window.nativeFailures.length;document.querySelector('#status').textContent=window.nativeFailures.length?'ÉCHEC':'OK'}
+function action(a){document.querySelector('#status').textContent='En cours';pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);show(r.state);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e));return pending}
+document.querySelector('#fixture').onclick=()=>{expectedName=null;configured={CategoryList:true,SecondList:false,ComponentList:false};action({kind:'dynamic_fixture'})};
+for(const [id,name] of [['first','CategoryList'],['second','SecondList'],['text','Title'],['container','SingleContainer'],['page','HomePage'],['component-list','ComponentList']])document.querySelector('#'+id).onclick=()=>{expectedName=id==='page'?null:name;action({kind:'tree_select',label:name})};
+document.querySelector('#component').onclick=()=>{expectedName=null;action({kind:'dynamic_component_fixture'})};
+document.querySelector('#add').onclick=()=>{configured[expectedName]=true;action({kind:'click',label:'+ Generate Dynamic Children'})};
+document.querySelector('#remove').onclick=()=>{configured[expectedName]=false;action({kind:'click',label:'Remove Dynamic Children'})};
+document.querySelector('#dynamic-tab').onclick=()=>action({kind:'click',label:'\uf492'});
+document.querySelector('#properties').onclick=()=>action({kind:'click',label:'\uefaf'});
+document.querySelector('#verify').onclick=()=>action({kind:'verify_dynamic_selection',selected_name:expectedName,configured:configured[expectedName]===true});
+document.querySelector('#small').onclick=()=>action({kind:'resize',width:1100,height:700});
+document.querySelector('#large').onclick=()=>action({kind:'resize',width:1600,height:1000});
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

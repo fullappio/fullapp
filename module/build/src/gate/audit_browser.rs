@@ -622,7 +622,7 @@ impl Session {
             "verify_selected_widget_icon" => {
                 let kind = self.app.selected_node().ok_or("Select a widget first")?.kind;
                 if self.app.left != LeftTab::Pages { return Err("Open the widget tree first".into()); }
-                let reference: Value = serde_json::from_str(include_str!("../../../../evidence/widget-icons20261111/reference.json")).unwrap();
+                let reference: Value = serde_json::from_str(include_str!("harness/widget-icons20261111/reference.json")).unwrap();
                 let key = serde_json::to_value(kind).unwrap();
                 let expected = &reference["icons"][key.as_str().unwrap()];
                 let glyph = char::from_u32(expected["codepoint"].as_u64().unwrap() as u32).unwrap().to_string();
@@ -653,7 +653,7 @@ impl Session {
             }
             "verify_all_widget_icons" => {
                 if self.app.left != LeftTab::Palette { return Err("Open the palette first".into()); }
-                let reference: Value = serde_json::from_str(include_str!("../../../../evidence/widget-icons20261111/reference.json")).unwrap();
+                let reference: Value = serde_json::from_str(include_str!("harness/widget-icons20261111/reference.json")).unwrap();
                 let mut kinds = vec![];
                 for section in crate::core::model::PALETTE {
                     for kind in section.kinds {
@@ -1186,17 +1186,17 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
         let mut body = vec![0; length];
         if reader.read_exact(&mut body).is_err() { continue; }
         match path {
-            "/" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/widget-catalog-alignment/browser-harness.html"))?,
-            "/palette-preferences" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/palette-view-deep20261111/browser-harness.html"))?,
-            "/widget-icons" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/widget-icons20261111/browser-harness.html"))?,
-            "/named-search" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/deep-function-pass20261111/browser-harness.html"))?,
-            "/dynamic-children" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/dynamic-children-selection/browser-harness.html"))?,
-            "/dynamic-deep" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/dynamic-children-deep20261111/browser-harness.html"))?,
-            "/file-explorer" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/file-explorer20261111/browser-harness.html"))?,
-            "/capture-alignment" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/capture-alignment20261112/browser-harness.html"))?,
-            "/main-file-deep" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/main-file-deep20261112/browser-harness.html"))?,
-            "/capture-parity" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("../../../../evidence/capture-parity20261112/browser-harness.html"))?,
-            "/named-reference" => respond(stream, "200 OK", "application/json", include_bytes!("../../../../evidence/deep-function-pass20261111/reference-vectors.json"))?,
+            "/" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/widget-catalog-alignment/browser-harness.html"))?,
+            "/palette-preferences" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/palette-view-deep20261111/browser-harness.html"))?,
+            "/widget-icons" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/widget-icons20261111/browser-harness.html"))?,
+            "/named-search" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/deep-function-pass20261111/browser-harness.html"))?,
+            "/dynamic-children" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/dynamic-children-selection/browser-harness.html"))?,
+            "/dynamic-deep" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/dynamic-children-deep20261111/browser-harness.html"))?,
+            "/file-explorer" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/file-explorer20261111/browser-harness.html"))?,
+            "/capture-alignment" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/capture-alignment20261112/browser-harness.html"))?,
+            "/main-file-deep" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/main-file-deep20261112/browser-harness.html"))?,
+            "/capture-parity" => respond(stream, "200 OK", "text/html; charset=utf-8", include_bytes!("harness/capture-parity20261112/browser-harness.html"))?,
+            "/named-reference" => respond(stream, "200 OK", "application/json", include_bytes!("harness/deep-function-pass20261111/reference-vectors.json"))?,
             "/frame.png" => respond(stream, "200 OK", "image/png", &session.png)?,
             "/state" => respond(stream, "200 OK", "application/json", &serde_json::to_vec(&session.state())?)?,
             "/action" if first.starts_with("POST ") => {

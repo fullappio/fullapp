@@ -126,6 +126,14 @@ impl Account {
         self.user().is_some()
     }
 
+    pub fn client(&self) -> Option<&Client> {
+        self.client.as_ref()
+    }
+
+    pub fn session(&self) -> Option<&str> {
+        self.secret.as_deref().filter(|_| self.signed())
+    }
+
     pub fn can_sign_in(&self) -> bool {
         self.enabled && self.mode == Mode::Local
     }

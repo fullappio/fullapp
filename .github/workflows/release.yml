@@ -1,10 +1,11 @@
 name: Livraison
 
-# La branche main publie : compilation macOS, Release GitHub (v<version>), manifeste
-# de mise à jour et envoi sur Cloudflare Pages. La branche dev ne publie rien.
+# dev : compile et produit les artefacts (aucune publication).
+# main : compile, publie la Release GitHub v<version> (DMG + ZIP de mise à jour),
+# écrit le manifeste et l'envoie sur Cloudflare Pages.
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
   macos:
     name: macOS (FullApp.app)
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -42,8 +43,8 @@ jobs:
 
       - name: Paquet FullApp.app
         run: |
-          APP="dist/FullApp.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          APP="stage/FullApp.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" dist
           cp target/release/fullapp "$APP/Contents/MacOS/fullapp"
           cp asset/icon/fullapp.icns "$APP/Contents/Resources/FullApp.icns"
           cat > "$APP/Contents/Info.plist" <<PLIST
@@ -65,11 +66,25 @@ jobs:
           </plist>
           PLIST
           codesign --force --deep --sign - "$APP"
-          (cd dist && ditto -c -k --sequesterRsrc --keepParent FullApp.app "FullApp-$VERSION-mac.zip")
+
+      - name: DMG et ZIP
+        run: |
+          hdiutil create -volname "FullApp $VERSION" -srcfolder stage -ov -format UDZO "dist/FullApp-$VERSION-mac.dmg"
+          (cd stage && ditto -c -k --sequesterRsrc --keepParent FullApp.app "../dist/FullApp-$VERSION-mac.zip")
           shasum -a 256 "dist/FullApp-$VERSION-mac.zip" | cut -d' ' -f1 > dist/sha256.txt
           stat -f%z "dist/FullApp-$VERSION-mac.zip" > dist/size.txt
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FullApp-${{ env.VERSION }}-mac
+          path: |
+            dist/FullApp-${{ env.VERSION }}-mac.dmg
+            dist/FullApp-${{ env.VERSION }}-mac.zip
+          if-no-files-found: error
 
       - name: Release GitHub
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -77,23 +92,28 @@ jobs:
           body: |
             FullApp Studio ${{ env.VERSION }} (macOS).
 
-            L'application se met à jour toute seule : au lancement, une notification
-            apparaît en bas à gauche dès que cette version est publiée.
-          files: dist/FullApp-${{ env.VERSION }}-mac.zip
+            - Téléchargement : le DMG, à glisser dans Applications.
+            - Mise à jour automatique : l'application vérifie `latest.json` au
+              lancement et propose la nouvelle version en bas à gauche.
+          files: |
+            dist/FullApp-${{ env.VERSION }}-mac.dmg
+            dist/FullApp-${{ env.VERSION }}-mac.zip
           fail_on_unmatched_files: true
 
       - name: Manifeste de mise à jour
+        if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p site
           cp -R cloudflare/site/. site/
-          URL="https://github.com/${{ github.repository }}/releases/download/v$VERSION/FullApp-$VERSION-mac.zip"
+          BASE="https://github.com/${{ github.repository }}/releases/download/v$VERSION"
           cat > site/latest.json <<JSON
           {
             "version": "$VERSION",
             "released": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
             "notes": "FullApp $VERSION",
             "macos": {
-              "url": "$URL",
+              "url": "$BASE/FullApp-$VERSION-mac.zip",
+              "dmg": "$BASE/FullApp-$VERSION-mac.dmg",
               "sha256": "$(cat dist/sha256.txt)",
               "size": $(cat dist/size.txt)
             }
@@ -102,6 +122,7 @@ jobs:
           cat site/latest.json
 
       - name: Cloudflare Pages
+        if: github.ref == 'refs/heads/main'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,0 +1,24 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Vérification des icônes FlutterFlow</title>
+<style>body{margin:0;background:#101114;color:#eee;font:14px system-ui}header{padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}p{margin:0;width:100%;color:#bbc0cc}button,input{padding:8px;background:#24262d;border:1px solid #555;border-radius:5px;color:#eee}#native{display:block;max-width:100%;height:auto}#state{white-space:pre-wrap;padding:12px}#status{font-weight:600}</style>
+<header><strong>Icônes originales des widgets</strong><p>Banc de validation : les commandes pilotent les contrôles de l’éditeur Rust par clics et touches. Les images montrent ses vrais rendus egui sur CPU.</p>
+<button id="palette">Ouvrir la palette</button><button id="scan">Vérifier les 76 widgets et 4 éléments de page en grille et liste</button>
+<label>Rechercher <input id="search" placeholder="Widget…"></label><button id="grid">Grille</button><button id="list">Liste</button>
+<button id="small">1100 × 700</button><button id="large">1600 × 1000</button><button id="add">Ajouter le widget affiché</button><button id="tree">Arbre des widgets</button><button id="verify-selected">Vérifier arbre et propriétés</button><button id="undo">Annuler</button><span id="status">Chargement…</span></header>
+<img id="native" src="frame.png" alt="Rendu réel de l’éditeur"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve();window.nativeFailures=[];window.nativeActions=[];
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.querySelector('#status').textContent=window.nativeFailures.length?'ÉCHEC':'OK';document.body.dataset.checks=s.widget_icon_checks;document.body.dataset.failures=window.nativeFailures.length;const field=document.querySelector('#search');if(document.activeElement!==field)field.value=s.palette_query}
+function action(a){document.querySelector('#status').textContent='Vérification…';pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);show(r.state);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e));return pending}
+document.querySelector('#palette').onclick=()=>action({kind:'palette'});
+document.querySelector('#scan').onclick=()=>action({kind:'verify_all_widget_icons'});
+document.querySelector('#search').onchange=e=>action({kind:'palette_search',value:e.target.value});
+document.querySelector('#grid').onclick=()=>action({kind:'palette_view',view:'grid'});
+document.querySelector('#list').onclick=()=>action({kind:'palette_view',view:'list'});
+document.querySelector('#small').onclick=()=>action({kind:'resize',width:1100,height:700});
+document.querySelector('#large').onclick=()=>action({kind:'resize',width:1600,height:1000});
+document.querySelector('#add').onclick=()=>action({kind:'click',label:document.querySelector('#search').value});
+document.querySelector('#tree').onclick=()=>action({kind:'widget_tree'});
+document.querySelector('#verify-selected').onclick=()=>action({kind:'verify_selected_widget_icon'});
+document.querySelector('#undo').onclick=()=>action({kind:'undo'});
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

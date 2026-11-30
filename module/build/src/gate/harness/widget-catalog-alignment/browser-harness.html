@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Vérification du catalogue de widgets</title>
+<style>body{margin:0;background:#101114;color:#eee;font:14px system-ui}header{padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}p{margin:0;width:100%;color:#bbc0cc}button,input{padding:8px;background:#24262d;border:1px solid #555;border-radius:5px;color:#eee}#native{display:block;max-width:100%;height:auto}#state{white-space:pre-wrap;padding:12px}#status{font-weight:600}</style>
+<header><strong>Catalogue réel de l’éditeur</strong><p>Banc de validation : les commandes envoient des clics et des touches à l’éditeur Rust. L’image provient de ses vrais contrôles egui, rendus sur CPU.</p>
+<button id="palette">Ouvrir la palette</button><label>Rechercher <input id="search" placeholder="Widget…"></label><button id="grid">Grille</button><button id="list">Liste</button><button id="add-text">Ajouter Text</button><button id="undo">Annuler l’ajout</button><button id="small">1100 × 700</button><button id="large">1600 × 1000</button><button id="verify">Vérifier les nombres</button><span id="status">Chargement…</span></header>
+<img id="native" src="frame.png" alt="Vrai rendu egui de l’éditeur"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve();window.nativeFailures=[];window.nativeActions=[];
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.querySelector('#status').textContent=window.nativeFailures.length?'ÉCHEC':'OK'}
+function action(a){pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e));return pending}
+document.querySelector('#palette').onclick=()=>action({kind:'palette'});
+document.querySelector('#search').onchange=e=>action({kind:'palette_search',value:e.target.value});
+document.querySelector('#grid').onclick=()=>action({kind:'palette_view',view:'grid'});
+document.querySelector('#list').onclick=()=>action({kind:'palette_view',view:'list'});
+document.querySelector('#add-text').onclick=()=>action({kind:'click',label:'Text'});
+document.querySelector('#undo').onclick=()=>action({kind:'undo'});
+document.querySelector('#small').onclick=()=>action({kind:'resize',width:1100,height:700});
+document.querySelector('#large').onclick=()=>action({kind:'resize',width:1600,height:1000});
+function expected(query){query=query.trim().toLowerCase();const widgets={ '':76,'paginated':1,'form validation':1,'text':3,'htmlview':0,'chatpage':0,'chatpreview':0,'placeholder':0,'flex':0,'shader':0,'drawer':0,'not-a-real-widget':0,'data':1,'timer':1};const pages=['AppBar','FloatingActionButton','Drawer','End Drawer'].filter(n=>n.toLowerCase().includes(query)||'page elements'.includes(query)).length;if(!(query in widgets))throw Error('Cas sans résultat indépendant');return {widgets:widgets[query],pages}}
+document.querySelector('#verify').onclick=()=>{try{action({kind:'verify_palette',...expected(document.querySelector('#search').value)})}catch(e){window.nativeFailures.push(e.message);console.error(e)}};
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

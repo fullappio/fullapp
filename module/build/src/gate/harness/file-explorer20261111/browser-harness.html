@@ -1,0 +1,29 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>File Explorer — actual editor validation</title>
+<style>body{margin:0;background:#101114;color:#eee;font:13px system-ui}header{padding:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}button,input,select,textarea{padding:6px;background:#24262d;border:1px solid #555;color:#eee}textarea{width:260px;height:28px}img{display:block;max-width:100%;height:auto}pre{white-space:pre-wrap;padding:10px}label{display:flex;gap:6px;align-items:center}</style>
+<header><strong>File Explorer · production editor</strong><span>Verification adapter: pointer and keyboard events go to the native egui editor; screenshots use its actual meshes.</span>
+<button id="fixture">Reset fixture</button><button id="palette">Widget Palette</button><button id="explorer">File Explorer</button><button id="search">Search</button><button id="all">All files</button><button id="custom">Custom code files</button><button id="tree">Widget Tree</button><button id="add">Add menu</button>
+<label>File <input id="filename" value="main.dart"></label><button id="open">Open native file</button><label>Native button <input id="label" value="Save"></label><button id="click">Click native button</button>
+<button id="initial">Add initial action</button><button id="final">Add final action</button><button id="variable">Add variable</button><button id="entry">Add entry</button>
+<label>Field <select id="field"><option>entry_name</option><option>entry_value</option><option>variable_name</option><option>variable_value</option><option>source</option><option>folder</option></select></label><label>Value <textarea id="value"></textarea></label><button id="input">Type into native field</button>
+<label>Expected observations <textarea id="expected">{}</textarea></label><button id="verify">Verify observations</button><button id="roundtrip">Save reload export</button>
+<button id="small">1100 × 700</button><button id="large">1600 × 1000</button><button id="left-down">Scroll explorer down</button><button id="left-up">Scroll explorer up</button><button id="settings-down">Scroll settings down</button><button id="settings-up">Scroll settings up</button><button id="escape">Escape</button><span id="status">Loading</span></header>
+<img id="native" src="frame.png" alt="Actual editor frame"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve();window.nativeActions=[];window.nativeFailures=[];document.body.dataset.pending='0';
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.body.dataset.failures=window.nativeFailures.length;document.querySelector('#status').textContent=window.nativeFailures.length?'FAILED':'OK'}
+function action(a){document.body.dataset.pending=String(+document.body.dataset.pending+1);document.querySelector('#status').textContent='Running';pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);show(r.state);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e)).finally(()=>{document.body.dataset.pending=String(+document.body.dataset.pending-1)});return pending}
+document.querySelector('#fixture').onclick=()=>action({kind:'files_fixture'});
+for(const [id,label] of [['palette','Widget Palette (Tab+1)'],['explorer','File Explorer (Tab+2)'],['search','Search (Tab+3)']])document.querySelector('#'+id).onclick=()=>action({kind:'file_control',group:'rail_control',label});
+for(const [id,label] of [['all','All'],['custom','Custom Code'],['tree','Widget Tree'],['add','Add Page, Component, Custom Code, Flow or Folder']])document.querySelector('#'+id).onclick=()=>action({kind:'file_control',group:'explorer_control',label});
+document.querySelector('#open').onclick=()=>action({kind:'file_select',label:document.querySelector('#filename').value});
+document.querySelector('#click').onclick=()=>action({kind:'click',label:document.querySelector('#label').value});
+for(const [id,label] of [['initial','Initial actions'],['final','Final actions'],['variable','Variables']])document.querySelector('#'+id).onclick=()=>action({kind:'file_control',label});
+document.querySelector('#entry').onclick=()=>action({kind:'file_control',label:window.nativeState.file_path.endsWith('.xml')?'Manifest entries':'Plist entries'});
+document.querySelector('#input').onclick=()=>action({kind:'file_input',field:document.querySelector('#field').value,value:document.querySelector('#value').value});
+document.querySelector('#verify').onclick=()=>action({kind:'verify_files',expected:JSON.parse(document.querySelector('#expected').value)});
+document.querySelector('#roundtrip').onclick=()=>action({kind:'files_roundtrip_export'});
+document.querySelector('#small').onclick=()=>action({kind:'resize',width:1100,height:700});document.querySelector('#large').onclick=()=>action({kind:'resize',width:1600,height:1000});
+for(const [id,x,y,delta] of [['left-down',250,400,-650],['left-up',250,400,4000],['settings-down',1450,500,-500],['settings-up',1450,500,4000]])document.querySelector('#'+id).onclick=()=>action({kind:'file_scroll',x:x>500?window.nativeState.width-100:x,y,delta});
+document.querySelector('#escape').onclick=()=>action({kind:'escape'});
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

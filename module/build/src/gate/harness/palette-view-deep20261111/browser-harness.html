@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Palette : préférence décompilée</title>
+<style>body{margin:0;background:#101114;color:#eee;font:14px system-ui}header{padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}p{margin:0;width:100%;color:#bbc0cc}button,input,select{padding:8px;background:#24262d;border:1px solid #555;border-radius:5px;color:#eee}#native{display:block;max-width:100%;height:auto}#state{white-space:pre-wrap;padding:12px}#status{font-weight:600}</style>
+<header><strong>Préférence de palette par projet</strong><p>Banc de validation des vrais contrôles Rust/egui. Les vues proviennent des maillages de production rendus sur CPU. « Rouvrir » recrée l’éditeur et relit le fichier de préférences ; les projets restent inchangés.</p>
+<button id="palette">Ouvrir la palette</button><button id="grid">Grille</button><button id="list">Liste</button><button id="project-a">Projet A</button><button id="project-b">Projet B</button><button id="restart">Rouvrir l’éditeur</button><label>Rechercher <input id="search"></label><button id="small">1100 × 700</button><button id="large">1600 × 1000</button>
+<label>Vue attendue <select id="expected-view"><option>grid</option><option>list</option></select></label><label>Projet attendu <select id="expected-project"><option>project-a</option><option>project-b</option></select></label><label>Stockage attendu <select id="expected-stored"><option value="null">absent</option><option>grid</option><option>list</option></select></label><button id="verify">Vérifier</button><span id="status">Chargement…</span></header>
+<img id="native" src="frame.png" alt="Rendu des contrôles egui de production"><pre id="state"></pre>
+<script>
+let pending=Promise.resolve();window.nativeFailures=[];window.nativeActions=[];
+function show(s){window.nativeState=s;document.querySelector('#state').textContent=JSON.stringify(s,null,2);document.querySelector('#native').src='frame.png?frame='+s.frame;document.querySelector('#status').textContent=window.nativeFailures.length?'ÉCHEC':'OK'}
+function action(a){pending=pending.then(async()=>{const r=await(await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})).json();window.nativeActions.push({action:a,...r});if(!r.ok){window.nativeFailures.push(r.error);throw Error(r.error)}show(r.state)}).catch(e=>console.error(e.message));return pending}
+document.querySelector('#palette').onclick=()=>action({kind:'palette'});
+document.querySelector('#grid').onclick=()=>action({kind:'palette_view',view:'grid'});
+document.querySelector('#list').onclick=()=>action({kind:'palette_view',view:'list'});
+for(const project of ['a','b'])document.querySelector('#project-'+project).onclick=()=>action({kind:'palette_project',project});
+document.querySelector('#restart').onclick=()=>action({kind:'palette_restart'});
+document.querySelector('#search').onchange=e=>action({kind:'palette_search',value:e.target.value});
+document.querySelector('#small').onclick=()=>action({kind:'resize',width:1100,height:700});
+document.querySelector('#large').onclick=()=>action({kind:'resize',width:1600,height:1000});
+document.querySelector('#verify').onclick=()=>{const stored=document.querySelector('#expected-stored').value;action({kind:'verify_palette_view',palette_view:document.querySelector('#expected-view').value,palette_project:document.querySelector('#expected-project').value,palette_stored_view:stored==='null'?null:stored})};
+fetch('/state').then(r=>r.json()).then(show);
+</script></html>

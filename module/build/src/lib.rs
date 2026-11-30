@@ -127,6 +127,7 @@ pub mod action;
 pub mod ai;
 pub mod brand;
 pub mod cli;
+pub mod cloud;
 pub mod core;
 pub mod dashboard;
 pub mod editor;
