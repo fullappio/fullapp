@@ -1,0 +1,7 @@
+# La page de téléchargement et le manifeste de mise à jour, servis par un Worker
+# Cloudflare en fichiers statiques (`cloudflare/site/`). `latest.json` y est écrit
+# par la chaîne de livraison avant l'envoi.
+name = "fullapp-updates"
+compatibility_date = "2026-11-01"
+
+assets = { directory = "./site" }

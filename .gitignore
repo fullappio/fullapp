@@ -13,3 +13,6 @@ target/
 # Sorties de la chaîne de livraison (à la racine)
 /dist/
 /site/
+
+# Manifeste écrit par la chaîne de livraison
+cloudflare/site/latest.json

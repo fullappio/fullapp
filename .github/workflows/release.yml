@@ -108,10 +108,8 @@ jobs:
       - name: Manifeste de mise à jour
         if: github.ref == 'refs/heads/main'
         run: |
-          mkdir -p site
-          cp -R cloudflare/site/. site/
           BASE="https://github.com/${{ github.repository }}/releases/download/v$VERSION"
-          cat > site/latest.json <<JSON
+          cat > cloudflare/site/latest.json <<JSON
           {
             "version": "$VERSION",
             "released": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
@@ -124,9 +122,9 @@ jobs:
             }
           }
           JSON
-          cat site/latest.json
+          cat cloudflare/site/latest.json
 
-      - name: Cloudflare Pages
+      - name: Cloudflare
         if: github.ref == 'refs/heads/main'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -136,4 +134,4 @@ jobs:
             echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID absents : manifeste non publié sur Cloudflare."
             exit 0
           fi
-          npx --yes wrangler@4 pages deploy site --project-name fullapp-studio --branch main --commit-dirty=true
+          npx --yes wrangler@4 deploy --config cloudflare/wrangler.toml

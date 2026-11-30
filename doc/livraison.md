@@ -49,21 +49,33 @@ Pour publier :
 }
 ```
 
+## Cloudflare
+
+Le site et le manifeste sont servis par le Worker **`fullapp-updates`**
+(`cloudflare/wrangler.toml`, fichiers statiques de `cloudflare/site/`) :
+
+- `https://fullapp-updates.fullapp-bc0.workers.dev/` — page de téléchargement ;
+- `https://fullapp-updates.fullapp-bc0.workers.dev/latest.json` — manifeste.
+
+`updates.fullapp.dev` reste l'adresse par défaut de l'application ; le Worker est le
+repli automatique tant que le domaine n'est pas attaché (Cloudflare → Workers →
+`fullapp-updates` → Custom domains, ou un CNAME `updates` vers `…workers.dev`).
+
 ## Secrets à poser une fois sur GitHub
 
 Dans `Mabzadev/fullapp` → Settings → Secrets and variables → Actions :
 
 | Secret | Valeur |
 |---|---|
-| `CLOUDFLARE_API_TOKEN` | jeton avec `Workers Scripts:Edit`, `Cloudflare Pages:Edit` (et `Zone:Read` pour le domaine) |
+| `CLOUDFLARE_API_TOKEN` | jeton avec `Workers Scripts:Edit` sur le compte `bc07854b9fb8d7831b9d34b7f9ae6e3c` |
 | `CLOUDFLARE_ACCOUNT_ID` | l'identifiant du compte Cloudflare (`npx wrangler whoami`) |
 
 Sans eux, la compilation et la Release fonctionnent quand même ; l'étape Cloudflare
 l'affiche en avertissement et ne publie pas le manifeste.
 
-Côté Cloudflare, une fois : créer le projet Pages `fullapp-studio` (le premier envoi
-le fait), puis lui attacher le domaine `updates.fullapp.dev` (Pages → Custom domains).
-La page de téléchargement et le manifeste sont alors servis par Cloudflare.
+Le Worker existe déjà et sert la page et le manifeste. Ce qui reste : poser les deux
+secrets pour que chaque passage sur `main` mette le manifeste à jour, puis attacher
+`updates.fullapp.dev` au Worker.
 
 ## Mise à jour dans l'application
 

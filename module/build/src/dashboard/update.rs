@@ -96,11 +96,10 @@ impl Update {
     }
 
     pub fn start_check(&mut self, ctx: &egui::Context) {
-        let url = fullapp_update::manifest_url();
         let (sender, receiver) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = sender.send(Message::Checked(fullapp_update::check(&url)));
+            let _ = sender.send(Message::Checked(fullapp_update::check_available()));
             ctx.request_repaint();
         });
         self.task = Some(receiver);

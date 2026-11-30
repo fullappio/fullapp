@@ -26,16 +26,18 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 | Artefacts téléchargeables depuis chaque passage (Actions) | ✅ |
 | Premier passage vert sur `dev`, puis `main` | ⬜ |
 
-## 3. Cloudflare — ⬜
+## 3. Cloudflare — 🟡
 
 | Point | État |
 |---|---|
 | Page de téléchargement `cloudflare/site/index.html` | ✅ |
 | Manifeste `latest.json` (version, ZIP, DMG, empreinte, taille) | ✅ |
-| Secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | ⬜ (à poser par toi) |
-| Projet Pages `fullapp-studio` | ⬜ |
-| Domaine `updates.fullapp.dev` sur le projet Pages | ⬜ |
+| Worker `fullapp-updates` déployé (`workers.dev`) | ✅ `https://fullapp-updates.fullapp-bc0.workers.dev` |
+| `…/latest.json` servi (HTTP 200, 406 octets) | ✅ |
+| Secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | ⬜ (jeton OAuth sans `pages:write` ; Worker déployé à la main) |
+| Domaine `updates.fullapp.dev` sur le Worker | ⬜ (CNAME ou Custom domain, droits DNS à ajouter) |
 | `https://updates.fullapp.dev/latest.json` en ligne | ⬜ |
+| Pages `fullapp-studio` | ⛔ inutile : le jeton n'a pas `pages:write`, le Worker suffit |
 
 ## 4. Mise à jour dans l'application — 🟡
 
@@ -58,7 +60,7 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 | Section « Sauvegardes cloud » dans la page Compte (liste, restaurer) | ✅ |
 | `fullapp --cloud-setup` : crée le bucket `projects` | ✅ |
 | Bucket `projects` créé sur le serveur (Appwrite, `api.fullapp.dev`) | ✅ |
-| Essai réel : modifier un projet, voir la sauvegarde, la restaurer | ⬜ |
+| Essai réel : modifier un projet, voir la sauvegarde, la restaurer | 🟡 (API vérifiée de bout en bout le 30/11 : 201, liste, téléchargement identique, suppression) |
 | Limite par projet : 5 Mo (offre Appwrite), JSON, permissions par utilisateur | ✅ (assumé) |
 
 ## 6. Les services de FullApp sur Appwrite (choix b) — ⬜
@@ -90,3 +92,6 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 | 2026-11-30 | 5 | Sauvegardes Appwrite (code) |
 | 2026-11-30 | 2/7 | CI macOS : `.app`, DMG, ZIP, artefacts, publication sur `main` |
 | 2026-11-30 | 5 | Bucket `projects` créé (5 Mo par fichier, JSON, permissions par utilisateur) |
+| 2026-11-30 | 2 | Release `v0.0.1` publiée : DMG 59,8 Mo, ZIP 54,7 Mo, manifeste écrit |
+| 2026-11-30 | 3 | Worker Cloudflare `fullapp-updates` déployé, page et manifeste en ligne |
+| 2026-11-30 | 4 | Repli automatique sur le Worker quand le domaine n'est pas attaché |

@@ -320,7 +320,7 @@ impl Client {
             response.header_values("set-cookie").find_map(|value| {
                 let first = value.split(';').next()?.trim();
                 let (name, secret) = first.split_once('=')?;
-                (name == cookie).then(|| secret.to_string())
+                (name == cookie).then(|| decoded(secret))
             })
         };
         let secret = Some(body.secret).filter(|s| !s.is_empty()).or_else(fallback).or_else(set_cookie).filter(|s| !s.is_empty()).ok_or(Error::NoSessionSecret)?;

@@ -23,8 +23,10 @@ use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
-/// Le manifeste publié par la chaîne de livraison (Cloudflare Pages).
+/// Le manifeste publié par la chaîne de livraison (Cloudflare, domaine).
 pub const MANIFEST_URL: &str = "https://updates.fullapp.dev/latest.json";
+/// Le même manifeste sur le Worker Cloudflare, quand le domaine n'est pas encore attaché.
+pub const FALLBACK_URL: &str = "https://fullapp-updates.fullapp-bc0.workers.dev/latest.json";
 /// Remplace l'adresse du manifeste (tests, préproduction).
 pub const URL_VAR: &str = "FULLAPP_UPDATE_URL";
 /// Coupe toute vérification de mise à jour.
@@ -39,6 +41,29 @@ pub fn manifest_url() -> String {
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| MANIFEST_URL.to_string())
+}
+
+/// Les adresses essayées dans l'ordre : l'adresse choisie puis le Worker Cloudflare.
+pub fn endpoints() -> Vec<String> {
+    let primary = manifest_url();
+    if primary == MANIFEST_URL {
+        vec![primary, FALLBACK_URL.to_string()]
+    } else {
+        vec![primary]
+    }
+}
+
+/// Lit le premier manifeste qui répond (voir [`endpoints`]).
+pub fn check_available() -> Result<Option<Release>, String> {
+    let mut last = String::new();
+    for url in endpoints() {
+        match check(&url) {
+            Ok(Some(release)) => return Ok(Some(release)),
+            Ok(None) => last = format!("aucun manifeste publié ({url})"),
+            Err(error) => last = error,
+        }
+    }
+    Err(last)
 }
 
 /// Vrai quand l'utilisateur (ou un banc) a coupé les mises à jour.
