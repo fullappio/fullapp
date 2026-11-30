@@ -22,7 +22,6 @@ struct Listing {
     name: String,
     kind: String,
     category: String,
-    price: Option<u64>,
     description: String,
     available: bool,
     #[serde(default)]
@@ -81,15 +80,6 @@ impl Listing {
         }
     }
 
-    fn price_label(&self) -> String {
-        if self.available {
-            t!("build-marketplace-free")
-        } else if let Some(cents) = self.price {
-            format!("${:.2}", cents as f64 / 100.0)
-        } else {
-            t!("build-marketplace-listing")
-        }
-    }
 }
 
 struct Catalog {

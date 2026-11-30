@@ -333,15 +333,6 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
     ui.add(egui::Label::new(RichText::new(&item.name).size(36.0).color(p.text)).wrap());
     ui.add_space(20.0);
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(item.price_label())
-                .size(24.0)
-                .color(p.get(Role::Accent)),
-        );
-        ui.add_space(10.0);
-        let (line, _) = ui.allocate_exact_size(vec2(1.0, 38.0), Sense::hover());
-        ui.painter().rect_filled(line, 0, p.border);
-        ui.add_space(12.0);
         stars(ui, item.ratings.avg_rating, 19.0, p.text);
         ui.add_space(6.0);
         ui.label(RichText::new(reviews_line(item)).size(12.0).color(p.muted));
@@ -351,19 +342,11 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
     ui.add_space(20.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 12.0;
-        if item.available {
-            let clone = ui
-                .add_enabled(state.importing.is_none(), primary(&t!("build-marketplace-clone-for-free"), p))
-                .on_hover_text(t!("build-marketplace-clone-tip"));
-            if clone.clicked() {
-                start_import(state, catalog, item);
-            }
-        } else if ui
-            .add(primary(&format!("{}  ↗", item.price_label()), p))
-            .on_hover_text(t!("build-marketplace-not-free-tip"))
-            .clicked()
-        {
-            ui.ctx().open_url(egui::OpenUrl::new_tab(listing_url(item)));
+        let clone = ui
+            .add_enabled(state.importing.is_none(), primary(&t!("build-marketplace-clone-for-free"), p))
+            .on_hover_text(t!("build-marketplace-clone-tip"));
+        if clone.clicked() {
+            start_import(state, catalog, item);
         }
         if item.available {
             let running = test_live_running(state, item);

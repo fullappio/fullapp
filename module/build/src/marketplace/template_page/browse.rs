@@ -1,8 +1,7 @@
 use super::*;
-use egui::{pos2, Color32, Layout, RichText};
+use egui::{pos2, Layout, RichText};
 use crate::dashboard::tr;
 use fullapp_i18n::t;
-use fullapp_theme::Role;
 
 const CATEGORIES: [&str; 9] = [
     "Business",
@@ -172,7 +171,7 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
             ui.vertical(|ui| {
                 let q=state.query.trim().to_lowercase();
                 let base:Vec<_>=catalog.listings.iter().enumerate().filter(|(_,i)|{
-                    in_section(i,&state.section) && (state.kind.is_empty()||i.kind==state.kind) &&
+                    i.available && in_section(i,&state.section) && (state.kind.is_empty()||i.kind==state.kind) &&
                     (state.platform.is_empty()||i.platforms.iter().any(|v| match state.platform.as_str(){"Web"=>v=="WEB",_=>v=="ANDROID"||v=="IOS"})) &&
                     (q.is_empty()||i.name.to_lowercase().contains(&q)||i.category.to_lowercase().contains(&q)||i.tags.iter().any(|s|s.to_lowercase().contains(&q)))
                 }).collect();
@@ -263,20 +262,6 @@ fn cards<'a>(
                         vec2(w - 10.0, cover_height),
                     );
                     paint_cover(ui, catalog, item, cover);
-                    let price = item.price_label();
-                    let badge = ui.painter().layout_no_wrap(
-                        price,
-                        FontId::proportional(12.0),
-                        Color32::WHITE,
-                    );
-                    let pos = cover.right_top() + vec2(-badge.size().x - 14.0, 8.0);
-                    ui.painter().rect_filled(
-                        egui::Rect::from_min_size(pos, badge.size() + vec2(10.0, 5.0)),
-                        4,
-                        p.get(Role::BuildMarketplaceBadge),
-                    );
-                    ui.painter()
-                        .galley(pos + vec2(5.0, 2.0), badge, Color32::WHITE);
                     let painter = ui
                         .painter()
                         .with_clip_rect(rect.shrink(10.0).intersect(ui.clip_rect()));
