@@ -2,10 +2,10 @@ use fullapp_theme::{color as hue, Role};
 use fullapp_i18n::t;
 pub use fullapp_build_core::studio::*;
 use crate::core::model::*;
-use crate::core::diagnostics::DocDiagnostics;
+
 use crate::editor::preview::PreviewKind;
 use crate::editor::canvas::screen::DEVICES;
-use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
+use egui::{vec2, Color32, CornerRadius, FontId, RichText, Stroke, Ui};
 use fullapp_ui::chrome::TITLE_TEXT_SIZE;
 use fullapp_module::{Module, ModuleId, ModuleResult, ProjectDirs, Request, Shell};
 use std::collections::HashSet;
@@ -37,15 +37,11 @@ fn shifted_up(ui: &mut Ui, dy: f32, add: impl FnOnce(&mut Ui)) {
     ui.add_space(dy);
 }
 
-pub const LUCIDE_GIT_BRANCH: char = '\u{e0e2}';
-pub const LUCIDE_TERMINAL: char = '\u{e181}';
 pub const LUCIDE_CLOUD: char = '\u{e66e}';
 pub const LUCIDE_CIRCLE_CHECK: char = '\u{e226}';
 pub const LUCIDE_ROTATE_CW: char = '\u{e149}';
-pub const LUCIDE_HEADPHONES: char = '\u{e0f1}';
 pub const LUCIDE_CIRCLE_ALERT: char = '\u{e077}';
 pub const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
-pub const LUCIDE_MESSAGE_SQUARE: char = '\u{e117}';
 pub const LUCIDE_CODE: char = '\u{e093}';
 pub const LUCIDE_EXTERNAL_LINK: char = '\u{e0b9}';
 pub const LUCIDE_EYE: char = '\u{e0ba}';
@@ -420,10 +416,6 @@ impl FlowApp {
                     node.children.iter().find_map(|c| find(c, kind))
                 }
                 app.editor.selected = app.editor.root().and_then(|r| find(r, kind));
-            }
-            if let Some(level) = args.value("--issues-open") {
-                let level: u8 = if level == "warnings" { 1 } else { 2 };
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("review_issues_open"), level));
             }
             if args.has("--builder-light") { app.dashboard.light = true; }
             if let Some(query) = args.value("--prop-query") {
@@ -1182,23 +1174,14 @@ impl FlowApp {
 
     fn toolbar_right(&mut self, ui: &mut Ui) {
         ui.add_space(10.0);
-        ui.spacing_mut().item_spacing.x = 0.0;
-        let running = self.local.running_count();
-        let test_active = self.preview.running.is_some() && self.preview.kind == PreviewKind::Test;
-        let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))
-            .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
-        let chevron = ui.add(chevron).on_hover_text(t!("build-studio-test-run-publish"));
-        if chevron.clicked() { self.test_mode.run_more_open = false; }
-        let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
-        ui.painter().rect_filled(sep, 0.0, hue(ui, Role::Accent));
-        ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, hue(ui, Role::BuildStudioSplit));
-        let zap = egui::Button::new(chrome_icon("bolt", 19.0).color(hue(ui, Role::AccentText))).fill(hue(ui, Role::Accent))
-            .corner_radius(CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }).min_size(vec2(36.0, 30.0));
-        let zap = ui.add(zap).on_hover_text(if test_active { t!("build-studio-test-mode-running") } else { t!("build-studio-test-mode") });
-        if zap.clicked() {
-            self.open_test_mode();
-        }
         ui.spacing_mut().item_spacing.x = 8.0;
+        let test_active = self.preview.running.is_some() && self.preview.kind == PreviewKind::Test;
+        let run_button = egui::Button::new((
+            chrome_icon("bolt", 18.0).color(hue(ui, Role::AccentText)),
+            lucide(LUCIDE_CHEVRON_DOWN, 14.0).color(hue(ui, Role::AccentText)),
+        )).fill(hue(ui, Role::Accent)).corner_radius(8).min_size(vec2(66.0, 30.0));
+        let run_button = ui.add(run_button).on_hover_text(if test_active { t!("build-studio-test-mode-running") } else { t!("build-studio-test-run-publish") });
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("run-menu-button"), run_button.rect));
         let versions = self.dart_preview.versions().to_vec();
         let web = crate::core::project_setting::platform::WEB.on(&self.editor.project);
         if !self.local.detected {
@@ -1213,8 +1196,8 @@ impl FlowApp {
         let menu_fill = hue(ui, Role::BuildStudioMenuFill);
         let menu_edge = hue(ui, Role::BuildStudioMenuEdge);
         let menu_width = 430.0;
-        let menu_left = chevron.rect.right() - menu_width;
-        let menu_right = chevron.rect.right();
+        let menu_left = run_button.rect.right() - menu_width;
+        let menu_right = run_button.rect.right();
         let rule = |ui: &mut Ui| {
             let y = ui.cursor().top();
             ui.painter().hline(menu_left..=menu_right, y, Stroke::new(1.0, menu_edge));
@@ -1225,8 +1208,8 @@ impl FlowApp {
         } else { (local_status.clone(), local_color) };
         let menu_subtitle = if self.test_mode.new_mode { t!("build-studio-faster-sandbox-based-test-runs") } else { t!("build-studio-currently-using-the-legacy-test") };
         let row_w = menu_width - 24.0;
-        egui::Popup::menu(&chevron)
-            .at_position(egui::pos2(chevron.rect.right() - 1.0, chevron.rect.bottom() + 5.0))
+        egui::Popup::menu(&run_button)
+            .at_position(egui::pos2(run_button.rect.right() - 1.0, run_button.rect.bottom() + 5.0))
             .align(egui::RectAlign { parent: egui::Align2::RIGHT_TOP, child: egui::Align2::RIGHT_TOP })
             .align_alternatives(&[])
             .gap(0.0)
@@ -1292,83 +1275,6 @@ impl FlowApp {
                             ui.add(egui::Button::new(chrome_icon(glyph, 16.0).color(hue(ui, Role::TextMuted))).frame(false))
                                 .on_hover_text(tip).clicked()
                         };
-                        let more = ui.add(egui::Button::new(chrome_icon("more_vert", 16.0).color(hue(ui, Role::TextMuted))).frame(false));
-                        if more.clicked() { self.test_mode.run_more_open = !self.test_mode.run_more_open; }
-                        if self.test_mode.run_more_open {
-                            let at = egui::pos2(more.rect.right() - 8.0, more.rect.bottom() + 1.0);
-                            let area = egui::Area::new(egui::Id::new("run-more-menu"))
-                                .order(egui::Order::Tooltip)
-                                .fixed_pos(at)
-                                .pivot(egui::Align2::RIGHT_TOP)
-                                .show(ui.ctx(), |ui| {
-                                    egui::Frame::new().fill(menu_fill).stroke(Stroke::new(1.0, menu_edge)).corner_radius(8)
-                                        .inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 18 })
-                                        .show(ui, |ui| {
-                                            ui.set_width(193.0);
-                                            ui.spacing_mut().item_spacing.y = 0.0;
-                                            let header = |ui: &mut Ui, text: &str| {
-                                                ui.add_space(5.0);
-                                                ui.label(RichText::new(text).size(11.0).color(hue(ui, Role::TextMuted)));
-                                                ui.add_space(5.0);
-                                            };
-                                            let item = |ui: &mut Ui, glyph: &str, text: &str| -> bool {
-                                                ui.add_sized([193.0, 33.0], egui::Button::new((
-                                                    chrome_icon(glyph, 16.0).color(hue(ui, Role::Text)),
-                                                    RichText::new(text).size(13.0).color(hue(ui, Role::Text)),
-                                                )).frame(false)).clicked()
-                                            };
-                                            header(ui, &t!("build-studio-project"));
-                                            if item(ui, "folder_open", &t!("build-studio-open-project-folder")) {
-                                                if let Err(e) = fullapp_platform::open_with::open_folder(&self.local.project_dir()) { self.editor.toast(e); }
-                                                self.test_mode.run_more_open = false;
-                                                ui.close();
-                                            }
-                                            if item(ui, "code", &t!("build-studio-open-in-vs-code")) {
-                                                if let Err(e) = fullapp_platform::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.editor.toast(e); }
-                                                self.test_mode.run_more_open = false;
-                                                ui.close();
-                                            }
-                                            if item(ui, "build", &t!("build-studio-open-in-xcode")) {
-                                                crate::run::localrun::open_in_xcode(&self.local.project_dir(), false);
-                                                self.test_mode.run_more_open = false;
-                                                ui.close();
-                                            }
-                                            ui.add_space(5.0);
-                                            rule(ui);
-                                            ui.add_space(5.0);
-                                            header(ui, &t!("build-studio-devices"));
-                                            if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new(t!("build-studio-start-ios-simulator")).size(13.0).color(hue(ui, Role::Text))).frame(false)).clicked() {
-                                                if sim_sdk.is_empty() { self.editor.toast(crate::run::localrun::NO_SIMULATOR); }
-                                                else { crate::run::localrun::start_ios_simulator(&self.local.sim_task, ui.ctx(), sim_sdk.clone()); }
-                                                self.test_mode.run_more_open = false;
-                                                ui.close();
-                                            }
-                                            if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new(t!("build-studio-start-android-emulator")).size(13.0).color(hue(ui, Role::Text))).frame(false)).clicked() {
-                                                crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
-                                                self.editor.toast(t!("build-studio-listing-android-emulators"));
-                                                self.test_mode.run_more_open = false;
-                                                ui.close();
-                                            }
-                                            ui.add_space(5.0);
-                                            rule(ui);
-                                            ui.add_space(5.0);
-                                            header(ui, &t!("build-studio-setup"));
-                                            if ui.add_sized([193.0, 33.0], egui::Button::new(RichText::new(t!("build-studio-local-run-settings")).size(13.0).color(hue(ui, Role::Text))).frame(false)).clicked() {
-                                                self.local.panel = true;
-                                                self.local.tab = 1;
-                                                self.local.step = 0;
-                                                self.test_mode.run_more_open = false;
-                                                ui.close();
-                                            }
-                                        });
-                                });
-                            let pointer = ui.ctx().pointer_interact_pos();
-                            let inside = pointer.is_some_and(|p| area.response.rect.contains(p));
-                            if (ui.ctx().input(|i| i.pointer.any_click()) && !inside && !more.contains_pointer())
-                                || ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
-                                self.test_mode.run_more_open = false;
-                            }
-                        }
                         let (sepline, _) = ui.allocate_exact_size(vec2(9.0, 18.0), egui::Sense::hover());
                         ui.painter().vline(sepline.center().x, (sepline.top() + 2.0)..=(sepline.bottom() - 2.0), Stroke::new(1.0, menu_edge));
                         if icon(ui, "description", &t!("build-studio-open-the-run-logs")) {
@@ -1492,6 +1398,33 @@ impl FlowApp {
                 if emulator_lines.is_empty() && !emulator_busy {
                     crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
                 }
+                ui.add_space(3.0);
+                ui.horizontal(|ui| {
+                    let action = |ui: &mut Ui, glyph: &str, tip: &str| -> bool {
+                        ui.add(egui::Button::new(chrome_icon(glyph, 15.0).color(hue(ui, Role::TextMuted))).frame(false))
+                            .on_hover_text(tip).clicked()
+                    };
+                    if action(ui, "folder_open", &t!("build-studio-open-project-folder")) {
+                        if let Err(e) = fullapp_platform::open_with::open_folder(&self.local.project_dir()) { self.editor.toast(e); }
+                        ui.close();
+                    }
+                    if action(ui, "code", &t!("build-studio-open-in-vs-code")) {
+                        if let Err(e) = fullapp_platform::open_with::open_in_ide("Visual Studio Code", &self.local.project_dir()) { self.editor.toast(e); }
+                        ui.close();
+                    }
+                    if action(ui, "build", &t!("build-studio-open-in-xcode")) {
+                        crate::run::localrun::open_in_xcode(&self.local.project_dir(), false);
+                        ui.close();
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(RichText::new(t!("build-studio-local-run-settings")).size(12.0).color(hue(ui, Role::TextMuted))).frame(false)).clicked() {
+                            self.local.panel = true;
+                            self.local.tab = 1;
+                            self.local.step = 0;
+                            ui.close();
+                        }
+                    });
+                });
                 ui.add_space(6.0);
                 rule(ui);
                 ui.add_space(7.0);
@@ -1554,12 +1487,6 @@ impl FlowApp {
                 }
             });
         ui.add_space(8.0);
-        let local_controls = self.local.panel || running > 0;
-        let compact = ui.max_rect().width() < 940.0;
-        if local_controls && !compact {
-            crate::run::localrun::top_bar_controls(&mut self.local, &mut self.editor, ui);
-            ui.add_space(4.0);
-        }
         let blocking = self.editor.issues().iter().any(|issue| issue.0 == 2);
         let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(hue(ui, Role::Text))).frame(false));
         let preview = if blocking { preview.on_disabled_hover_text(t!("build-studio-make-sure-your-project-is")) } else { preview.on_hover_text(t!("build-studio-preview-app")) };
@@ -1611,9 +1538,6 @@ impl FlowApp {
             }
             ui.add_enabled(false, egui::Button::new(t!("build-studio-download-apk")));
         });
-        if local_controls && compact && ui.button(t!("build-studio-local-run")).clicked() {
-            self.local.panel = true;
-        }
         let (mark_rect, mark) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::click());
         if mark.hovered() { ui.painter().rect_filled(mark_rect, 6, hue(ui, Role::SurfaceRaised)); }
         crate::brand::paint_mark(ui.painter(), egui::Rect::from_center_size(mark_rect.center(), vec2(18.0, 18.0)), hue(ui, Role::BuildStudioMark));
@@ -1694,107 +1618,6 @@ impl FlowApp {
                 Err(e) => self.editor.toast(t!("build-studio-could-not-save-code", error = e.to_string())),
             }
         }
-    }
-
-    fn status_bar(&mut self, ui: &mut Ui) {
-        crate::studio::look::zone(ui, |ui| self.status_line(ui));
-    }
-
-    fn status_line(&mut self, ui: &mut Ui) {
-        use crate::render::status_rules::{AnalysisStatus, SyncStatus};
-        fn sync_label(sync: SyncStatus) -> String {
-            match sync {
-                SyncStatus::Synced => t!("build-studio-sync-synced"),
-                SyncStatus::Pending => t!("build-studio-sync-pending"),
-                SyncStatus::Sent => t!("build-studio-sync-sent"),
-                SyncStatus::TimedOut => t!("build-studio-sync-timed-out"),
-            }
-        }
-        fn analysis_label(analysis: AnalysisStatus) -> String {
-            match analysis {
-                AnalysisStatus::NotSupported => t!("build-studio-analysis-not-supported"),
-                AnalysisStatus::ProjectGenerating => t!("build-studio-analysis-project-generating"),
-                AnalysisStatus::ProjectGenerationFailed => t!("build-studio-analysis-project-generation-failed"),
-                AnalysisStatus::PubGetRunning => t!("build-studio-analysis-pub-get-running"),
-                AnalysisStatus::PubGetFailed => t!("build-studio-analysis-pub-get-failed"),
-                AnalysisStatus::DependenciesOutdated => t!("build-studio-analysis-dependencies-outdated"),
-                AnalysisStatus::AnalyzerInitializing => t!("build-studio-analysis-analyzer-initializing"),
-                AnalysisStatus::AnalyzerInitializationFailed => t!("build-studio-analysis-analyzer-initialization-failed"),
-                AnalysisStatus::Ready => t!("build-studio-analysis-ready"),
-            }
-        }
-        let diagnostics = self.editor.project.diagnostics();
-        ui.horizontal_centered(|ui| {
-            ui.add_space(8.0);
-            ui.spacing_mut().item_spacing.x = 4.0;
-            let item = |ui: &mut Ui, glyph: char, text: &str, color: Color32| {
-                let icon = if glyph == LUCIDE_CIRCLE_CHECK { hue(ui, Role::Success) } else { color };
-                ui.add(egui::Button::new((lucide(glyph, 14.0).color(icon), RichText::new(text).size(12.5).color(color))).frame(false))
-            };
-            if item(ui, LUCIDE_GIT_BRANCH, "main", hue(ui, Role::TextMuted)).on_hover_text(t!("build-studio-version-control")).clicked() {
-                if self.editor.path.is_none() { self.editor.save(); }
-                self.versions.open = true;
-            }
-            ui.add_space(6.0);
-            crate::editor::bottom_bar::environment(&mut self.schema, &mut self.editor, ui);
-            ui.add_space(6.0);
-            if item(ui, LUCIDE_TERMINAL, &t!("build-studio-logs"), hue(ui, Role::TextMuted)).clicked() {
-                self.dialogs.logs = !self.dialogs.logs;
-            }
-            ui.add_space(6.0);
-            use crate::render::status_rules::AnalysisIcon;
-            let sync = if self.editor.dirty_at.is_some() { SyncStatus::Pending } else { self.editor.sync_status };
-            let color = if sync == SyncStatus::TimedOut { hue(ui, Role::BuildStudioYellow) } else { hue(ui, Role::TextMuted) };
-            let response = match sync.icon() {
-                Some(glyph) => item(ui, glyph, &sync_label(sync), color),
-                None => ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted))); ui.label(RichText::new(sync_label(sync)).size(12.5).color(hue(ui, Role::TextMuted))) }).inner,
-            };
-            response.on_hover_text(sync.tooltip());
-            ui.add_space(6.0);
-            let check = self.code_check.state();
-            let analysis = match &check {
-                _ if self.local.export_task.lock().unwrap().running => AnalysisStatus::ProjectGenerating,
-                crate::editor::code::check::State::Running => AnalysisStatus::ProjectGenerating,
-                crate::editor::code::check::State::NoSdk => AnalysisStatus::NotSupported,
-                crate::editor::code::check::State::Failed(e) if e.starts_with("flutter pub get") => AnalysisStatus::PubGetFailed,
-                crate::editor::code::check::State::Failed(_) => AnalysisStatus::AnalyzerInitializationFailed,
-                _ => AnalysisStatus::Ready,
-            };
-            let analysis_tip = match &check {
-                crate::editor::code::check::State::NoSdk => crate::editor::code::check::NO_SDK_NOTE.to_string(),
-                crate::editor::code::check::State::Failed(e) => e.clone(),
-                crate::editor::code::check::State::Done { errors, skipped: true, .. } => t!("build-studio-code-checked-unchanged", count = *errors),
-                crate::editor::code::check::State::Done { errors, seconds, .. } => t!("build-studio-code-checked", count = *errors, seconds = format!("{seconds:.1}")),
-                _ => t!("build-studio-dart-s-analyzer-checks-the").to_string(),
-            };
-            ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), egui::Sense::hover());
-                match analysis.icon() {
-                    AnalysisIcon::Ready => {
-                        ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.6, hue(ui, Role::Success)));
-                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e06c}'.to_string(), FontId::new(9.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::Success));
-                    }
-                    AnalysisIcon::Progress => { ui.put(r, egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted))); }
-                    AnalysisIcon::Failed => { ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::BuildStudioRed)); }
-                    AnalysisIcon::Unsupported => {
-                        let [r8, g, b] = crate::render::status_rules::WARNING_COLOR;
-                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), Color32::from_rgb(r8, g, b));
-                    }
-                }
-                ui.label(RichText::new(analysis_label(analysis)).size(12.5).color(hue(ui, Role::TextMuted))).on_hover_text(&analysis_tip);
-            });
-            if ui.add(egui::Label::new(lucide(LUCIDE_ROTATE_CW, 14.0).color(hue(ui, Role::TextMuted))).sense(egui::Sense::click())).on_hover_text(crate::render::status_rules::REFRESH_ANALYZER).clicked() {
-                crate::editor::code::check::request_for_app(&mut self.local, &mut self.code_check, &mut self.editor, true, Some(ui.ctx().clone()));
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(8.0);
-                item(ui, LUCIDE_HEADPHONES, &t!("build-studio-help"), hue(ui, Role::TextMuted));
-                ui.add_space(6.0);
-                crate::editor::bottom_bar::issues(&mut self.schema, &mut self.editor, ui, &diagnostics);
-                ui.add_space(6.0);
-                item(ui, LUCIDE_MESSAGE_SQUARE, &t!("build-studio-comments"), hue(ui, Role::TextMuted));
-            });
-        });
     }
 
     fn toasts_ui(&mut self, ctx: &egui::Context) {
@@ -2223,7 +2046,6 @@ impl FlowApp {
 
     pub fn draw_build(&mut self, ctx: &egui::Context) {
         self.test_mode_sync(ctx);
-        egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| self.status_bar(ui));
         if self.preview.running.is_some() && self.preview.kind == PreviewKind::Preview {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::preview(&mut self.canvas, &mut self.preview, &mut self.dart_preview, &mut self.editor, ui));
         } else {

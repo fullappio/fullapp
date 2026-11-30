@@ -354,6 +354,69 @@ mod editor_interaction_tests {
     }
 
     #[test]
+    fn canvas_settings_toggles_keep_the_menu_open_and_the_canvas_drawn() {
+        let ctx = egui::Context::default();
+        let size = [1600.0, 1000.0];
+        let mut app = FlowApp::for_test_sample(&ctx);
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let button = ctx.read_response(egui::Id::new("canvas_settings_button")).expect("canvas settings").rect.center();
+        crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, button);
+        let out = frame(&ctx, &mut app, size, vec![]);
+        fn locate(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos + t.galley.size() / 2.0),
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| locate(s, label)),
+                _ => None,
+            }
+        }
+        let row = out.shapes.iter().find_map(|s| locate(&s.shape, "Show Resize Bars")).expect("the setting row");
+        crate::gate::audit::ui_test::click_at(&ctx, &mut app, size, row);
+        let out = frame(&ctx, &mut app, size, vec![]);
+        assert!(out.shapes.iter().any(|s| locate(&s.shape, "Show Resize Bars").is_some()), "clicking a setting keeps the menu open");
+        assert!(out.shapes.iter().any(|s| locate(&s.shape, "Explore").is_some()), "the canvas is still drawn");
+    }
+
+    #[test]
+    fn device_and_orientation_changes_are_interpolated() {
+        let mut canvas = CanvasView::default();
+        let first = canvas.current_device();
+        let start = device_size(&first, canvas.landscape);
+        canvas.select_device(6, 0.0);
+        let target = device_size(&canvas.current_device(), canvas.landscape);
+        assert_eq!(canvas.display_size(0.0), start, "the transition starts on the old device");
+        let middle = canvas.display_size(DEVICE_TRANSITION_SECONDS / 2.0);
+        assert!(middle.x > start.x.min(target.x) && middle.x < start.x.max(target.x), "{start:?} {middle:?} {target:?}");
+        assert_eq!(canvas.display_size(DEVICE_TRANSITION_SECONDS), target);
+        assert!(canvas.transition.is_none(), "the transition ends and stops repainting");
+        let portrait = canvas.display_size(1.0);
+        canvas.toggle_orientation(1.0);
+        let turned = canvas.display_size(1.0 + DEVICE_TRANSITION_SECONDS / 2.0);
+        assert!((turned.x - turned.y).abs() < (portrait.x - portrait.y).abs().max(1.0));
+        assert_ne!(turned, portrait);
+        assert_eq!(canvas.display_size(2.0), device_size(&canvas.current_device(), true));
+    }
+
+    #[test]
+    fn components_hide_the_device_frame_by_default() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::for_test_sample(&ctx);
+        let mut component = Component { id: 0, name: "Header".into(), root: Node::new(Kind::Column) };
+        component.id = component.root.id;
+        let id = component.id;
+        app.project.setup().components.push(component);
+        app.editing = Editing::Component(id);
+        assert!(app.canvas.frame, "pages keep the device frame");
+        assert!(!app.canvas.frame_shown(true), "components hide it by default");
+        for _ in 0..3 { frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
+        for key in ["frame", "status", "safe_area", "keyboard", "dark"] {
+            assert!(ctx.read_response(egui::Id::new(("canvas_preview_control", key))).is_some(), "{key} stays visible");
+        }
+        app.canvas.set_frame_shown(true, true);
+        assert!(app.canvas.frame_shown(true));
+        assert!(app.canvas.frame, "the page preference is untouched");
+    }
+
+    #[test]
     fn resize_handles_and_bars_resize_the_widget_and_the_screen() {
         let ctx = egui::Context::default();
         let size = [1500.0, 1000.0];
@@ -431,7 +494,7 @@ mod editor_interaction_tests {
             }
             assert!(!app.canvas.frame && !app.canvas.status_bar && !app.canvas.safe_area && app.canvas.keyboard && app.canvas.dark);
             for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
-            assert!(ctx.read_response(egui::Id::new(("canvas_preview_control", "status"))).is_none());
+            assert!(ctx.read_response(egui::Id::new(("canvas_preview_control", "status"))).is_some(), "the same controls stay visible without the device frame");
             assert_eq!(app.canvas.device, device);
             assert_eq!(app.project, project);
             app.canvas.device = 6;
@@ -667,8 +730,11 @@ pub fn editor(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView
 fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasView, preview: &mut PreviewState, editor: &mut Editor, ui: &mut Ui) {
     let [bg, text, muted, panel, panel2, border, accent_hi, accent_text, teal, hover_edge, drop_edge] = colors(ui, [Role::BgWindow, Role::Text, Role::TextMuted, Role::SurfacePanel, Role::SurfaceRaised, Role::Line, Role::AccentHover, Role::AccentText, Role::BuildCanvasSelectionTeal, Role::BuildCanvasHover, Role::BuildCanvasDropTarget]);
     let full = ui.max_rect();
-    let dev = &canvas.current_device();
-    let dsize = device_size(dev, canvas.landscape);
+    let component = matches!(editor.editing, Editing::Component(_));
+    let frame_shown = canvas.frame_shown(component);
+    let dev = canvas.current_device();
+    let dsize = canvas.display_size(editor.time);
+    if canvas.transition.is_some() { ui.ctx().request_repaint(); }
     let compact_toolbar = full.width() < 412.0;
     let canvas_area = if compact_toolbar { Rect::from_min_max(full.min + vec2(0.0, 44.0), full.max) } else { full };
     let fit = fit_scale(canvas_area, dsize).min(canvas.fit_max);
@@ -677,7 +743,7 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     let painter = ui.painter().clone();
     painter.rect_filled(full, CornerRadius::ZERO, canvas.settings.canvas_color.unwrap_or(bg));
 
-    let component_size = if let Editing::Component(_) = editor.editing {
+    let component_size = if component {
         editor.root().cloned().map(|root| {
             let rt = editor_runtime(&editor.project);
             let mut r = Renderer::new(&editor.project, &rt, painter.clone(), canvas.dark, 1.0, false, editor.time);
@@ -689,7 +755,7 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
 
     let center = pos2(canvas_area.center().x, canvas_area.top() + 50.0 + (canvas_area.height() - 110.0) / 2.0 + 10.0);
     let screen_size = component_size.unwrap_or(dsize) * s;
-    let screen_rect = if canvas.frame && component_size.is_none() { draw_frame_on(&painter, &*ui, center, screen_size, dev, s) }
+    let screen_rect = if frame_shown { draw_frame_on(&painter, &*ui, center, screen_size, &dev, s) }
         else { Rect::from_center_size(center, screen_size) };
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("canvas_capture_rect"), screen_rect));
     let mut rt = editor_runtime(&editor.project);
@@ -705,7 +771,7 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     };
     let page = editor.page().cloned();
     let args = ScreenArgs {
-        chrome: Some(ScreenChrome { frame: canvas.frame, status_bar: canvas.status_bar, safe_area: canvas.safe_area }),
+        chrome: Some(ScreenChrome { frame: frame_shown, status_bar: canvas.status_bar, safe_area: canvas.safe_area }),
         project: &editor.project,
         root: &root,
         page: page.as_ref(),
@@ -718,11 +784,11 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         s,
         scroll: canvas.scroll,
         can_go_back: false,
-        device: dev,
+        device: &dev,
     };
     let out = draw_screen(&painter, screen_rect, &args);
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
-    if canvas.keyboard { draw_keyboard(ui, screen_rect, dev, canvas.landscape, canvas.dark); }
+    if canvas.keyboard { draw_keyboard(ui, screen_rect, &dev, canvas.landscape, canvas.dark); }
 
     let canvas_resp = ui.interact(screen_rect, ui.id().with("screen"), Sense::click_and_drag());
     if canvas_resp.hovered() {
@@ -804,7 +870,7 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     let mut slots = out.slots.clone();
     if let Some((panel, key)) = drawer {
         if let Some(child) = page.as_ref().and_then(|p| crate::editor::left::page_elements::drawer_child(p, key)) {
-            let cx = crate::editor::canvas::screen::SlotCx { project: &editor.project, rt: &rt, painter: painter.with_clip_rect(screen_rect), dark: canvas.dark, s, preview: false, time: editor.time, viewport: dsize, device: dev };
+            let cx = crate::editor::canvas::screen::SlotCx { project: &editor.project, rt: &rt, painter: painter.with_clip_rect(screen_rect), dark: canvas.dark, s, preview: false, time: editor.time, viewport: dsize, device: &dev };
             slots.extend(crate::editor::canvas::screen::draw_drawer_child(&cx, child, panel));
         }
         crate::editor::left::page_elements::paint_drawer_selection(editor, ui.ctx(), &painter.with_clip_rect(screen_rect), panel, key);
@@ -980,14 +1046,13 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     let cresp = ui.interact(cs, egui::Id::new("canvas_settings_button"), Sense::click());
     ui.painter().text(cs.center(), Align2::CENTER_CENTER, LUCIDE_SLIDERS_HORIZONTAL.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), if cresp.hovered() { color(ui, Role::BuildCanvasIconHover) } else { text });
     let cresp = cresp.on_hover_text(t!("build-canvas-canvas-settings"));
-    egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut canvas.settings, editor.project.scope()));
+    egui::Popup::menu(&cresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| canvas_settings_menu(ui, &mut canvas.settings, editor.project.scope()));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), canvas.settings.keep_collapsed));
     let rot = Rect::from_center_size(pos2(db.right() - 20.0, db.center().y), vec2(28.0, 28.0));
     let rresp = ui.interact(rot, ui.id().with("rotate"), Sense::click());
     ui.painter().text(rot.center(), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("screen_rotation"), crate::render::nav_icons::font(18.0), text);
     if rresp.on_hover_text(t!("build-canvas-rotate")).clicked() {
-        canvas.landscape = !canvas.landscape;
-        canvas.zoom = None;
+        canvas.toggle_orientation(editor.time);
     }
 
     if let Editing::Component(_) = editor.editing {
@@ -996,7 +1061,7 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, t!("build-canvas-editing-component", name = editor.editing_name()), FontId::proportional(13.0), text);
     }
 
-    let buttons = if canvas.frame { 6.0 } else { 5.0 };
+    let buttons = 6.0;
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 30.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 36.0));
     pill(ui, bb);
     let mut bx = bb.left() + 8.0;
@@ -1019,11 +1084,11 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
         ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, border));
         *bx += 9.0;
     };
-    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), Some(canvas.frame),
-        &if canvas.frame { t!("build-canvas-hide-device-frame") } else { t!("build-canvas-show-device-frame") }) {
-        canvas.frame = !canvas.frame;
+    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), Some(frame_shown),
+        &if frame_shown { t!("build-canvas-hide-device-frame") } else { t!("build-canvas-show-device-frame") }) {
+        canvas.set_frame_shown(component, !frame_shown);
     }
-    if canvas.frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), Some(canvas.status_bar),
+    if bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), Some(canvas.status_bar),
         &if canvas.status_bar { t!("build-canvas-hide-system-ui") } else { t!("build-canvas-show-system-ui") }) {
         canvas.status_bar = !canvas.status_bar;
     }
@@ -1067,6 +1132,14 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     }
 }
 
+pub const DEVICE_TRANSITION_SECONDS: f64 = 0.22;
+
+#[derive(Clone, Copy, Debug)]
+pub struct SizeTransition {
+    pub from: egui::Vec2,
+    pub start: f64,
+}
+
 pub struct CanvasView {
     pub device: usize,
     pub custom_device: Option<[f32; 2]>,
@@ -1075,6 +1148,7 @@ pub struct CanvasView {
     pub fit_max: f32,
     pub dark: bool,
     pub frame: bool,
+    pub component_frame: bool,
     pub status_bar: bool,
     pub safe_area: bool,
     pub settings: CanvasSettings,
@@ -1082,6 +1156,7 @@ pub struct CanvasView {
     pub capture: Option<(std::path::PathBuf, Rect, f32)>,
     pub scroll: f32,
     pub view_scroll: std::collections::HashMap<u64, f32>,
+    pub transition: Option<SizeTransition>,
 }
 
 impl Default for CanvasView {
@@ -1094,6 +1169,7 @@ impl Default for CanvasView {
             fit_max: 1.0,
             dark: false,
             frame: true,
+            component_frame: false,
             status_bar: true,
             safe_area: true,
             settings: Default::default(),
@@ -1101,6 +1177,7 @@ impl Default for CanvasView {
             capture: None,
             scroll: 0.0,
             view_scroll: Default::default(),
+            transition: None,
         }
     }
 }
@@ -1115,6 +1192,58 @@ impl CanvasView {
             },
             None => DEVICES[self.device.min(DEVICES.len() - 1)],
         }
+    }
+
+    /// The device frame is off by default while a component is edited, like FlutterFlow.
+    pub fn frame_shown(&self, component: bool) -> bool {
+        if component { self.component_frame } else { self.frame }
+    }
+
+    pub fn set_frame_shown(&mut self, component: bool, shown: bool) {
+        if component { self.component_frame = shown; } else { self.frame = shown; }
+    }
+
+    fn target_size(&self) -> egui::Vec2 {
+        device_size(&self.current_device(), self.landscape)
+    }
+
+    /// Interpolates the device box between the previous device/orientation and the current one.
+    pub fn display_size(&mut self, time: f64) -> egui::Vec2 {
+        let target = self.target_size();
+        let Some(transition) = self.transition else { return target };
+        let t = ((time - transition.start) / DEVICE_TRANSITION_SECONDS).clamp(0.0, 1.0) as f32;
+        if t >= 1.0 {
+            self.transition = None;
+            return target;
+        }
+        let eased = 1.0 - (1.0 - t).powi(3);
+        transition.from + (target - transition.from) * eased
+    }
+
+    fn begin_transition(&mut self, from: egui::Vec2, time: f64) {
+        self.transition = Some(SizeTransition { from, start: time });
+    }
+
+    pub fn select_device(&mut self, index: usize, time: f64) {
+        let from = self.display_size(time);
+        self.device = index.min(DEVICES.len() - 1);
+        self.custom_device = None;
+        self.zoom = None;
+        self.begin_transition(from, time);
+    }
+
+    pub fn select_custom_device(&mut self, size: [f32; 2], time: f64) {
+        let from = self.display_size(time);
+        self.custom_device = Some(size);
+        self.zoom = None;
+        self.begin_transition(from, time);
+    }
+
+    pub fn toggle_orientation(&mut self, time: f64) {
+        let from = self.display_size(time);
+        self.landscape = !self.landscape;
+        self.zoom = None;
+        self.begin_transition(from, time);
     }
 }
 
@@ -1224,16 +1353,13 @@ pub(crate) fn device_menu(canvas: &mut CanvasView, ui: &mut egui::Ui) {
         ui.label(RichText::new("×").color(muted));
         ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[1]).range(200.0..=4000.0).max_decimals(0));
         if fullapp_ui::control::filled_button(ui, None, &t!("apply")).clicked() {
-            canvas.custom_device = Some(size);
-            canvas.zoom = None;
+            canvas.select_custom_device(size, ui.input(|i| i.time));
             ui.close();
         }
     });
     ui.data_mut(|d| d.insert_temp(size_id, size));
     if let Some(index) = chosen {
-        canvas.device = index;
-        canvas.custom_device = None;
-        canvas.zoom = None;
+        canvas.select_device(index, ui.input(|i| i.time));
         let name = crate::editor::canvas::screen::DEVICES[index].name.to_string();
         recent.retain(|n| *n != name);
         recent.insert(0, name);
@@ -1377,6 +1503,7 @@ fn screen_resize_bars(canvas: &mut CanvasView, ui: &mut Ui, screen: Rect, dsize:
             ui.data_mut(|d| d.insert_temp(start_id, (start, pulled)));
             let w = if which != 1 { (start.x + 2.0 * pulled.x).round().max(200.0) } else { start.x };
             let h = if which != 0 { (start.y + 2.0 * pulled.y).round().max(200.0) } else { start.y };
+            canvas.transition = None;
             canvas.custom_device = Some(if canvas.landscape { [h, w] } else { [w, h] });
         }
     }
@@ -1400,7 +1527,7 @@ pub fn preview_body(canvas: &mut CanvasView, preview: &mut PreviewState, dart_pr
 }
 
 pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: Rect) {
-    let buttons = if canvas.frame { 6.0 } else { 5.0 };
+    let buttons = 6.0;
     let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 28.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 34.0));
     pill(ui, bb);
     let mut bx = bb.left() + 8.0;
@@ -1421,7 +1548,7 @@ pub(crate) fn preview_quick_toggles(canvas: &mut CanvasView, ui: &mut Ui, full: 
     if btn(ui, &mut bx, "frame", lucide('\u{e163}'), canvas.frame, &if canvas.frame { t!("build-canvas-hide-device-frame") } else { t!("build-canvas-show-device-frame") }) {
         canvas.frame = !canvas.frame;
     }
-    if canvas.frame && btn(ui, &mut bx, "status", lucide('\u{e435}'), canvas.status_bar, &if canvas.status_bar { t!("build-canvas-hide-system-ui") } else { t!("build-canvas-show-system-ui") }) {
+    if btn(ui, &mut bx, "status", lucide('\u{e435}'), canvas.status_bar, &if canvas.status_bar { t!("build-canvas-hide-system-ui") } else { t!("build-canvas-show-system-ui") }) {
         canvas.status_bar = !canvas.status_bar;
     }
     if btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), canvas.safe_area, &if canvas.safe_area { t!("build-canvas-disable-safe-area") } else { t!("build-canvas-enable-safe-area") }) {
@@ -1583,7 +1710,8 @@ fn preview_with_header(canvas: &mut CanvasView, preview: &mut PreviewState, dart
 
     let center = area.center();
     let painter = ui.painter().clone();
-    let screen_rect = draw_frame_on(&painter, &*ui, center, dsize * s, &dev, s);
+    let screen_rect = if canvas.frame { draw_frame_on(&painter, &*ui, center, dsize * s, &dev, s) }
+        else { Rect::from_center_size(center, dsize * s) };
 
     let Some(mut pv) = preview.running.take() else { return };
     pv.rt.text_scale = Some(canvas.settings.text_scale());

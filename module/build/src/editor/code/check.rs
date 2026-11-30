@@ -555,30 +555,23 @@ mod tests {
         let texts = draw(&ctx, &mut app);
         assert!(texts.iter().any(|t| t == NO_SDK_NOTE), "{texts:?}");
         assert!(texts.iter().any(|t| *t == format!("Line {line}: « è » isn't Dart outside a string or a comment")), "{texts:?}");
-        assert!(texts.iter().any(|t| t == "Code Analyzer Not Supported"), "{texts:?}");
     }
 
     #[test]
-    fn clicking_an_analyzer_error_opens_the_custom_code_at_its_line() {
+    fn opening_a_custom_code_line_puts_the_cursor_on_it() {
         let mut p = crate::editor::code::custom::sample_project();
-        p.package_name = "click_to_line".into();
+        p.package_name = "open_line".into();
         let action = p.custom_code.iter().find(|f| f.name == "uppercaseMessage").unwrap();
         let path = crate::editor::data::sources::source_path(action);
         let line = action.source.lines().position(|l| l.contains("toUpperCase")).unwrap() + 1;
         assert!(line > 1);
-        let error = CodeError { path: path.clone(), source: Some("uppercaseMessage".into()), line, column: 10, message: "Undefined name 'mesage'.".into(), code: "undefined_identifier".into() };
         let ctx = egui::Context::default();
         let mut app = crate::studio::FlowApp::for_test(&ctx, p);
         app.no_save = true;
-        remember(&app.project, std::slice::from_ref(&error));
-        assert!(!crate::editor::code::file_editor::active(&app));
-        let size = [1600.0, 1000.0];
-        let errors = crate::core::diagnostics::of_project(&app.project).iter().filter(|d| d.severity == crate::core::diagnostics::Severity::Error).count();
-        crate::gate::audit::ui_test::click(&ctx, &mut app, size, &crate::editor::bottom_bar::count(errors, "Error", "Errors"));
-        crate::gate::audit::ui_test::click(&ctx, &mut app, size, &format!("{} ({})", error.message, error.code));
+        assert!(crate::editor::code::file_editor::open_at(&mut app.schema, &mut app.editor, &path, line));
         assert!(crate::editor::code::file_editor::active(&app));
         assert_eq!(app.file_editor.path.as_deref(), Some(path.as_str()));
-        for _ in 0..3 { crate::gate::audit::ui_test::frame(&ctx, &mut app, size, vec![]); }
+        for _ in 0..3 { crate::gate::audit::ui_test::frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
         assert!(app.file_editor.goto_line.is_none(), "the line was shown");
         let source = &app.project.custom_code.iter().find(|f| f.name == "uppercaseMessage").unwrap().source;
         let state = egui::TextEdit::load_state(&ctx, egui::Id::new(("ce-source", path.as_str()))).expect("the code editor is drawn");

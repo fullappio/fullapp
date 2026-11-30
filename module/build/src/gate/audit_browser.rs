@@ -411,6 +411,8 @@ impl Session {
                 };
                 let response=self.ctx.read_response(id).ok_or("Native file input is not visible")?;
                 let mut point=response.rect.center();point.y=point.y.min(self.size[1] as f32-70.0);
+                self.app.editor.toasts.clear();
+                self.draw(vec![Event::PointerGone]);
                 self.click(point);
                 self.draw(vec![Event::Key{key:Key::A,physical_key:None,pressed:true,repeat:false,modifiers:Modifiers{command:true,mac_cmd:true,..Modifiers::NONE}}]);
                 let value=action["value"].as_str().ok_or("Missing file input value")?;
@@ -1407,6 +1409,7 @@ mod tests {
             step(&mut session,&dir,json!({"kind":"file_control","label":"Variables"}));
             step(&mut session,&dir,json!({"kind":"file_scroll","x":width-150,"y":540,"delta":-600}));
             step(&mut session,&dir,json!({"kind":"file_input","field":"variable_name","value":"retainedDraft"}));
+            session.app.editor.toasts.clear();
             let before=step(&mut session,&dir,json!({"kind":"file_input","field":"variable_value","value":"retained draft"}));
             assert_eq!(before["file_draft"]["variables"][0]["value"],"retained draft");
             let hidden=step(&mut session,&dir,json!({"kind":"file_control","group":"file_toolbar","label":"Settings"}));

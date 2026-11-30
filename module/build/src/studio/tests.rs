@@ -52,6 +52,33 @@ fn no_hardcoded_label_and_no_interface_colour_literal_in_the_studio_zone() {
 }
 
 #[test]
+fn the_run_bar_keeps_a_single_menu_with_one_copy_of_each_action() {
+    use crate::gate::audit::ui_test::{click, click_at, frame};
+    let ctx = egui::Context::default();
+    let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
+    app.local.demo_run();
+    for _ in 0..4 { frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
+    let button = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("run-menu-button"))).expect("the run button");
+    click_at(&ctx, &mut app, [1600.0, 1000.0], button.center());
+    let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+    fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.job.text.clone()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, out)),
+            _ => {}
+        }
+    }
+    let mut texts = vec![];
+    for shape in &output.shapes { collect(&shape.shape, &mut texts); }
+    for label in ["Test, Run & Publish", "Start iOS Simulator", "Start Android Emulator", "Local run settings"] {
+        assert_eq!(texts.iter().filter(|text| *text == label).count(), 1, "{label}: {texts:?}");
+    }
+    assert!(app.local.embed, "Local Run stays in the app instead of opening a second window");
+    click(&ctx, &mut app, [1600.0, 1000.0], "Local run settings");
+    assert!(app.local.panel && app.local.tab == 1, "one settings panel, on its setup tab");
+}
+
+#[test]
 fn the_studio_zone_reads_french() {
     let french = |key: &str| fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::French, key, Vec::new());
     assert_eq!(french("build-studio-preferences"), "Préférences…");

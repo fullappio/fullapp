@@ -99,7 +99,6 @@ pub struct TestMode {
     pub inspect: bool,
     pub auto_sync: bool,
     pub sync_due: Option<f64>,
-    pub run_more_open: bool,
     pub new_mode: bool,
 }
 
@@ -115,7 +114,6 @@ impl Default for TestMode {
             inspect: false,
             auto_sync: true,
             sync_due: None,
-            run_more_open: false,
             new_mode: true,
         }
     }
@@ -132,7 +130,6 @@ impl TestMode {
         self.confirm_end = false;
         self.panel = TestPanel::None;
         self.sync_due = None;
-        self.run_more_open = false;
         self.highlight = None;
         self.inspect = false;
         self.tree_query.clear();

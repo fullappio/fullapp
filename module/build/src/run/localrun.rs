@@ -179,7 +179,7 @@ impl Default for LocalRun {
             show_logs: true,
             logs_popped: false,
             tab: 0,
-            embed: false,
+            embed: true,
             run_targets: vec![],
             confirm_ios: false,
             log_filter: String::new(),
@@ -2325,102 +2325,6 @@ fn push_and_send(local: &mut LocalRun, editor: &mut Editor, ctx: &egui::Context,
         send(&targets, "R");
         ctx.request_repaint();
     });
-}
-
-fn icon_button(ui: &mut Ui, enabled: bool, icon: &str, tip: &str, fill: Option<Color32>) -> bool {
-    let mut b = egui::Button::new(RichText::new(icon).size(14.0).color(if fill.is_some() { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) })).min_size(vec2(28.0, 26.0)).corner_radius(6.0);
-    b = match fill {
-        Some(f) => b.fill(f),
-        None => b.frame(false),
-    };
-    ui.add_enabled(enabled, b).on_hover_text(tip).clicked()
-}
-
-pub fn top_bar_controls(local: &mut LocalRun, editor: &mut Editor, ui: &mut Ui) {
-    let ctx = ui.ctx().clone();
-    let lr = &mut *local;
-    let (status, col, _) = status_line(lr);
-    let col = hue(ui, col);
-    let any_alive = lr.sessions.iter().any(|s| alive(&s.status.lock().unwrap()));
-    let any_running = lr.sessions.iter().any(|s| s.status.lock().unwrap().as_str() == "Running");
-    let busy = lr.export_task.lock().unwrap().running || lr.run_after_export || lr.pending_run.is_some() || lr.clean_task.lock().unwrap().running;
-    let selected: Vec<String> = lr.devices.iter().filter(|d| lr.selected.contains(&d.id)).map(|d| d.id.clone()).collect();
-    let mut action: Option<&str> = None;
-    egui::Frame::new().fill(hue(ui, Role::SurfaceRaised)).stroke(Stroke::new(1.0, if lr.panel { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) })).corner_radius(8).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            let ready = lr.detected && lr.current_sdk().is_some();
-            if !ready {
-                if ui.add(egui::Button::new(RichText::new(t!("build-run-local-run")).size(12.5).color(hue(ui, Role::Text))).frame(false)).clicked() {
-                    lr.panel = true;
-                }
-            } else {
-                if icon_button(ui, any_running, "↻", &t!("build-run-hot-restart"), None) {
-                    action = Some("restart");
-                }
-                if icon_button(ui, any_running, "⚡", &t!("build-run-hot-reload-fast"), None) {
-                    action = Some("reload");
-                }
-                if busy {
-                    ui.add(egui::Spinner::new().size(14.0));
-                } else if any_alive {
-                    if icon_button(ui, true, "■", "Stop", None) {
-                        action = Some("stop");
-                    }
-                } else if icon_button(ui, !selected.is_empty(), "▶", &t!("build-run-run-app"), Some(hue(ui, Role::Accent))) {
-                    action = Some("run");
-                }
-                let label = match selected.len() {
-                    0 => t!("build-run-select-devices"),
-                    1 => lr.devices.iter().find(|d| d.id == selected[0]).map(|d| format!("{} {}", platform_icon(&d.platform).0, d.name)).unwrap_or_default(),
-                    n => t!("build-run-devices-count", count = n),
-                };
-                let r = ui.add(egui::Button::new(RichText::new(format!("{}  ⏷", label.chars().take(22).collect::<String>())).size(12.5).color(hue(ui, Role::Text))).frame(false)).on_hover_text(t!("build-run-selected-devices"));
-                egui::Popup::menu(&r).show(|ui| {
-                    ui.set_min_width(240.0);
-                    ui.label(RichText::new(t!("build-run-selected-devices")).strong().color(hue(ui, Role::TextMuted)).size(12.0));
-                    if lr.devices.is_empty() {
-                        ui.label(RichText::new(t!("build-run-no-devices-found-connect-a")).color(hue(ui, Role::TextMuted)).size(12.0));
-                    }
-                    for d in lr.devices.clone() {
-                        if !d.supported && !lr.show_unavailable {
-                            continue;
-                        }
-                        let mut on = lr.selected.contains(&d.id);
-                        if ui.add_enabled(d.supported, egui::Checkbox::new(&mut on, format!("{}  {}", platform_icon(&d.platform).0, d.name))).changed() {
-                            if on {
-                                lr.selected.insert(d.id.clone());
-                            } else {
-                                lr.selected.remove(&d.id);
-                            }
-                        }
-                    }
-                    ui.separator();
-                    if ui.button(t!("build-run-refresh-devices-2")).clicked() {
-                        action = Some("refresh");
-                    }
-                    if ui.button(t!("build-run-open-the-local-run-window")).clicked() {
-                        lr.panel = true;
-                    }
-                });
-            }
-            let r = ui.add(egui::Button::new(RichText::new("⚡").color(col).size(14.0)).frame(false)).on_hover_text(t!("build-run-status-tip", status = status.as_str()));
-            if r.clicked() {
-                lr.panel = !lr.panel;
-            }
-        });
-    });
-    match action {
-        Some("run") => {
-            local.panel = true;
-            request_run(local, editor, &ctx, selected);
-        }
-        Some("stop") => local.stop_all(),
-        Some("reload") => push_and_send(local, editor, &ctx, "r", None),
-        Some("restart") => push_and_send(local, editor, &ctx, "R", None),
-        Some("refresh") => apply_fix(local, &ctx, &Fix::RefreshDevices, false),
-        _ => {}
-    }
 }
 
 fn section(ui: &mut Ui, title: &str) {
