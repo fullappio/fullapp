@@ -79,6 +79,29 @@ fn the_run_bar_keeps_a_single_menu_with_one_copy_of_each_action() {
 }
 
 #[test]
+fn the_android_emulator_choice_stays_inside_the_run_menu() {
+    use crate::gate::audit::ui_test::{click, click_at, frame};
+    let ctx = egui::Context::default();
+    let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
+    for _ in 0..4 { frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
+    let button = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("run-menu-button"))).expect("the run button");
+    click_at(&ctx, &mut app, [1600.0, 1000.0], button.center());
+    click(&ctx, &mut app, [1600.0, 1000.0], "Start Android Emulator");
+    let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+    fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.job.text.clone()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, out)),
+            _ => {}
+        }
+    }
+    let mut texts = vec![];
+    for shape in &output.shapes { collect(&shape.shape, &mut texts); }
+    assert_eq!(texts.iter().filter(|text| *text == "Test, Run & Publish").count(), 1, "the first menu must stay open: {texts:?}");
+    assert_eq!(texts.iter().filter(|text| *text == "Start Android Emulator").count(), 1, "one bar, one action: {texts:?}");
+}
+
+#[test]
 fn the_studio_zone_reads_french() {
     let french = |key: &str| fullapp_i18n::tr_in(&crate::LOCALE, fullapp_i18n::Language::French, key, Vec::new());
     assert_eq!(french("build-studio-preferences"), "Préférences…");

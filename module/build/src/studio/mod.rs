@@ -1200,6 +1200,7 @@ impl FlowApp {
         let sim_sdk = self.local.xcode.lock().unwrap().sim_sdk.clone();
         let emulator_lines = self.local.emulators_task.lock().unwrap().lines.clone();
         let emulator_busy = self.local.emulators_task.lock().unwrap().running;
+        let emulator_code = self.local.emulators_task.lock().unwrap().code;
         let menu_fill = hue(ui, Role::BuildStudioMenuFill);
         let menu_edge = hue(ui, Role::BuildStudioMenuEdge);
         let menu_width = 430.0;
@@ -1215,6 +1216,8 @@ impl FlowApp {
         } else { (local_status.clone(), local_color) };
         let menu_subtitle = if self.test_mode.new_mode { t!("build-studio-faster-sandbox-based-test-runs") } else { t!("build-studio-currently-using-the-legacy-test") };
         let row_w = menu_width - 24.0;
+        let android_open_id = egui::Id::new("run-menu-android-open");
+        let mut android_open = ui.ctx().data(|d| d.get_temp::<bool>(android_open_id).unwrap_or(false));
         egui::Popup::menu(&run_button)
             .at_position(egui::pos2(run_button.rect.right() - 1.0, run_button.rect.bottom() + 5.0))
             .align(egui::RectAlign { parent: egui::Align2::RIGHT_TOP, child: egui::Align2::RIGHT_TOP })
@@ -1385,25 +1388,39 @@ impl FlowApp {
                     t!("build-studio-start-android-emulator"), FontId::proportional(13.0), hue(ui, Role::Text));
                 ui.painter().text(egui::pos2(android.0.right() - 4.0, android.0.center().y), egui::Align2::RIGHT_CENTER,
                     crate::render::nav_icons::glyph(EXPAND_ICON).to_string(), crate::render::nav_icons::font(14.0), hue(ui, Role::TextMuted));
-                egui::Popup::menu(&android.1).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                    ui.set_min_width(250.0);
-                    let avds = crate::run::localrun::parse_emulators(&emulator_lines);
-                    if avds.is_empty() {
-                        ui.label(RichText::new(if emulator_busy { t!("build-studio-listing-emulators") } else { t!("build-studio-no-android-emulators-found-create") }).size(11.5).color(hue(ui, Role::TextMuted)));
-                        if ui.button(t!("build-studio-refresh-emulators")).clicked() {
-                            crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
-                        }
-                    } else {
-                        for (id, name) in avds {
-                            if ui.button(name).clicked() {
-                                crate::run::localrun::start_android_emulator(&self.local.sim_task, ui.ctx(), id);
-                                ui.close();
-                            }
-                        }
+                if android.1.clicked() {
+                    android_open = !android_open;
+                    if android_open && !emulator_busy && emulator_code.is_none() {
+                        crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
                     }
-                });
-                if emulator_lines.is_empty() && !emulator_busy {
-                    crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
+                }
+                if android_open {
+                    ui.horizontal(|ui| {
+                        ui.add_space(53.0);
+                        ui.vertical(|ui| {
+                            if emulator_busy {
+                                ui.horizontal(|ui| {
+                                    ui.add(egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted)));
+                                    ui.label(RichText::new(t!("build-studio-listing-emulators")).size(11.5).color(hue(ui, Role::TextMuted)));
+                                });
+                            } else if emulator_code == Some(1) {
+                                ui.label(RichText::new(emulator_lines.join(" ")).size(11.5).color(hue(ui, Role::BuildStudioYellow)));
+                            } else if emulator_lines.is_empty() {
+                                ui.label(RichText::new(t!("build-studio-no-android-emulators-found-create")).size(11.5).color(hue(ui, Role::TextMuted)));
+                            } else {
+                                for avd in &emulator_lines {
+                                    if ui.add(egui::Button::new(RichText::new(format!("▶  {}", crate::run::localrun::format_android_emulator_name(avd))).size(12.5).color(hue(ui, Role::Text))).frame(false)).clicked() {
+                                        crate::run::localrun::start_android_emulator(&self.local.sim_task, ui.ctx(), avd.clone());
+                                        ui.close();
+                                    }
+                                }
+                            }
+                            if !emulator_busy && ui.add(egui::Button::new(RichText::new(t!("build-studio-refresh-emulators")).size(11.5).color(hue(ui, Role::TextMuted))).frame(false)).clicked() {
+                                crate::run::localrun::list_android_emulators(&self.local.emulators_task, ui.ctx());
+                            }
+                        });
+                    });
+                    ui.add_space(3.0);
                 }
                 ui.add_space(3.0);
                 ui.horizontal(|ui| {
@@ -1493,6 +1510,7 @@ impl FlowApp {
                     }
                 }
             });
+        ui.ctx().data_mut(|d| d.insert_temp(android_open_id, android_open));
         ui.add_space(8.0);
         let blocking = self.editor.issues().iter().any(|issue| issue.0 == 2);
         let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(hue(ui, Role::Text))).frame(false));
