@@ -15,7 +15,12 @@ fn block_methods(project: &Project, owner: u64, component: bool) -> String {
         let mut g = if component { Gen { component: Some(owner), ..Gen::new(project) } } else { Gen { page: Some(owner), ..Gen::new(project) } };
         g.actions(2, &block.actions);
         if !block.description.trim().is_empty() { t.push_str(&format!("  /// {}\n", block.description.trim().replace('\n', "\n  /// "))); }
-        t.push_str(&format!("  Future {}(BuildContext context, {{{}dynamic data}}) async {{\n{}  }}\n\n", crate::action::ident(&block.name), super::files::block_params(block), g.out));
+        let params = super::files::block_params(block);
+        let data = if block.params.iter().any(|v| crate::action::ident(&v.name) == "data") { "" } else { "dynamic data" };
+        let params = format!("{params}{data}");
+        let params = params.trim_end().trim_end_matches(',');
+        let params = if params.is_empty() { String::new() } else { format!(", {{{params}}}") };
+        t.push_str(&format!("  Future {}(BuildContext context{params}) async {{\n{}  }}\n\n", crate::action::ident(&block.name), g.out));
     }
     t
 }

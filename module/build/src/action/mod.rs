@@ -2151,10 +2151,14 @@ mod tests {
         let mut project = Project::blank("Event handlers");
         let mut data = Variable::new("data", VarType::DataType, "");
         data.data_type = "Cart".into();
-        project.action_blocks.push(ActionBlock { id: crate::core::model::new_id(), name: "handleCart".into(), params: vec![data], ..Default::default() });
+        project.action_blocks.push(ActionBlock { id: crate::core::model::new_id(), name: "handleCart".into(), params: vec![data.clone()], ..Default::default() });
+        project.action_blocks.push(ActionBlock { id: crate::core::model::new_id(), name: "handlePageCart".into(), params: vec![data], page: Some(project.pages[0].id), ..Default::default() });
         let blocks = crate::export::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
         assert!(blocks.contains("Future handleCart(BuildContext context, {dynamic data})"), "{blocks}");
         assert!(!blocks.contains("dynamic? data"), "{blocks}");
+        let page = crate::export::codegen::page_file(&project, &project.pages[0]).text;
+        assert!(page.contains("Future handlePageCart(BuildContext context, {dynamic data})"), "{page}");
+        assert!(!page.contains("dynamic data, dynamic data"), "{page}");
     }
 
     #[test]
