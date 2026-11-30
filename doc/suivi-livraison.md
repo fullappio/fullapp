@@ -99,3 +99,4 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 | 2026-11-30 | 2 | CI verte : DMG en image de taille fixe, Release et manifeste à chaque passage sur `main` |
 | 2026-11-30 | 2 | Signature ad-hoc corrigée (le binaire était modifié après codesign) : l'app installée se lance |
 | 2026-11-30 | 3 | Jeton Cloudflare posé dans les secrets GitHub ; Worker déployé sur le compte Mabza |
+| 2026-11-30 | 7 | 0.0.3 : Import FlutterFlow sur l'accueil, Gérer l'équipe interne, Resources réelles, Billing sur le compte réel |

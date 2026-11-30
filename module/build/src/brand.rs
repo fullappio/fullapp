@@ -3,6 +3,9 @@ use std::path::PathBuf;
 
 pub const NAME: &str = "FullApp";
 pub const SITE: &str = "https://fullapp.dev";
+pub const REPOSITORY: &str = "https://github.com/Mabzadev/fullapp";
+pub const ISSUES: &str = "https://github.com/Mabzadev/fullapp/issues";
+pub const RELEASES: &str = "https://github.com/Mabzadev/fullapp/releases";
 pub const APP_ID: &str = "FullApp";
 const CODE_DIR: &str = "FullApp Projects";
 
