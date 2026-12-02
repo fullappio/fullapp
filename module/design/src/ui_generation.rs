@@ -94,7 +94,7 @@ impl App {
         }
     }
 
-    fn choose_attachments(&mut self) {
+    pub(crate) fn choose_attachments(&mut self) {
         let (tx, rx) = mpsc::channel();
         self.attach_rx = Some(rx);
         std::thread::spawn(move || {
@@ -168,7 +168,7 @@ impl App {
             .unwrap_or_default()
     }
 
-    fn thumb(&mut self, ctx: &Context, relative: &std::path::Path) -> Option<TextureHandle> {
+    pub(crate) fn thumb(&mut self, ctx: &Context, relative: &std::path::Path) -> Option<TextureHandle> {
         if let Some(tex) = self.thumbs.get(relative) {
             return Some(tex.clone());
         }

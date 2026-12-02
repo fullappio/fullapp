@@ -51,6 +51,7 @@ pub fn glide_at(g: &CameraGlide, elapsed: f64) -> (f32, Vec2, bool) {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum View {
+    Home,
     Editor,
     Explorer,
 }
@@ -225,7 +226,7 @@ impl App {
             show_generation: false,
             photos: Default::default(),
             ui_style: Arc::new(design_style(false)),
-            view: View::Editor,
+            view: View::Home,
             studio: None,
             editing: None,
             sel_frame: None,
@@ -316,7 +317,7 @@ impl App {
         self.stop_ai();
         self.ai_jobs.clear();
         self.explorer = None;
-        self.view = View::Editor;
+        self.view = if design.frames.is_empty() { View::Home } else { View::Editor };
         self.design = design;
         self.studio = None;
         self.editing = None;
@@ -752,6 +753,7 @@ impl App {
                 if let Some(d) = self.design_mut() {
                     let n = d.frames.len() + 1;
                     let id = d.add_frame(Frame::new(&format!("Screen {}", n), dev, generator::blank()));
+                    self.view = View::Editor;
                     self.sel_frame = Some(id);
                     self.sel_node = None;
                     self.studio = None;
@@ -1207,6 +1209,7 @@ impl App {
             }
         }
         if let Some(id) = last {
+            self.view = View::Editor;
             self.sel_frame = Some(id);
             self.sel_node = None;
             self.want.push(Action::FitAll);
@@ -1240,6 +1243,7 @@ impl App {
     }
 
     pub fn start_app_generation(&mut self, idea: &str, desktop: bool, style: Option<String>, first: Option<u64>, refs: Vec<std::path::PathBuf>) {
+        self.view = View::Editor;
         let n = if first.is_some() { 3 } else { 4 };
         let names: Vec<String> = (1..=n).map(|i| format!("Screen {}", i + usize::from(first.is_some()))).collect();
         let ids = self.add_placeholders(&names, desktop);
@@ -1696,6 +1700,7 @@ impl Module for App {
         }
         self.recovery_ui(ctx);
         match self.view {
+            View::Home => self.home_ui(ctx),
             View::Explorer => self.explorer_ui(ctx),
             View::Editor => self.editor_ui(ctx),
         }

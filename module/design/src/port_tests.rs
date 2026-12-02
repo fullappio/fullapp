@@ -4,7 +4,7 @@ use egui::{pos2, vec2, Color32, FontDefinitions, Rect};
 use fullapp_module::{Module, ModuleMessage, ProjectDirs, Request, Shell};
 
 use crate::{
-    app::{Action, App},
+    app::{Action, App, View},
     export, generator, gfonts,
     model::{Design, Frame, Kind, Node, Size},
     storage, theme,
@@ -85,6 +85,46 @@ fn an_unreadable_sidecar_is_archived_once_and_survives_the_next_save() {
     assert!(storage::open_design(&dirs).unwrap().1.is_some());
     assert_eq!(backups().len(), 2);
     assert_eq!(fs::read(&archive).unwrap(), invalid);
+}
+
+#[test]
+fn arriving_without_a_design_shows_the_home_page_until_creation() {
+    let temp = tempfile::tempdir().unwrap();
+    let dirs = ProjectDirs::new(temp.path().join("app.json"));
+    let mut module = App::new();
+    module.open(&dirs).unwrap();
+    assert_eq!(module.view, View::Home);
+
+    let ctx = egui::Context::default();
+    let mut fonts = FontDefinitions::default();
+    crate::register_fonts(&mut fonts);
+    ctx.set_fonts(fonts);
+    let screen = egui::Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 800.0));
+    for _ in 0..2 {
+        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        let _ = ctx.run(input, |ctx| module.ui(ctx, &mut Shell::new(true)));
+    }
+    assert_eq!(module.view, View::Home);
+
+    module.generation_prompt = "A fitness tracking app".into();
+    let _ = ctx.run(Default::default(), |ctx| module.generate_app(ctx));
+    assert_eq!(module.view, View::Editor);
+    assert!(!module.design().unwrap().frames.is_empty());
+
+    storage::save_design(&dirs.design, module.design().unwrap()).unwrap();
+    let mut again = App::new();
+    again.open(&dirs).unwrap();
+    assert_eq!(again.view, View::Editor);
+}
+
+#[test]
+fn a_blank_frame_from_the_home_page_opens_the_editor() {
+    let mut module = App::new();
+    assert_eq!(module.view, View::Home);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(Default::default(), |ctx| module.run(ctx, Action::NewBlankFrame));
+    assert_eq!(module.view, View::Editor);
+    assert_eq!(module.design().unwrap().frames.len(), 1);
 }
 
 #[test]

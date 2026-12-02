@@ -16,6 +16,7 @@ pub use fullapp_module::design::theme;
 mod transfer;
 mod ui_canvas;
 mod ui_generation;
+mod ui_home;
 mod ui_import;
 mod export;
 mod ui_panels;
