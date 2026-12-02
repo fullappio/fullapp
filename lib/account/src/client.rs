@@ -1,5 +1,5 @@
 use crate::{Config, Error};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -367,32 +367,57 @@ impl Client {
     }
 
     /// Téléverse un fichier dans un bucket et rend sa fiche.
-    pub fn upload_file(&self, secret: &str, bucket: &str, file_id: &str, name: &str, owner: &str, bytes: &[u8]) -> Result<CloudFile, Error> {
-        let path = format!("/storage/buckets/{bucket}/files");
-        let fields = vec![
+    ///
+    /// `folder` range le fichier dans un dossier ; sans lui, il reste à la racine.
+    pub fn upload_file(&self, secret: &str, bucket: &str, file_id: &str, name: &str, folder: Option<&str>, owner: &str, bytes: &[u8]) -> Result<CloudFile, Error> {
+        if bytes.len() as u64 > crate::admin::MAX_FILE {
+            return Err(Error::FileTooLarge);
+        }
+        let folder = folder.map(|folder| folder.trim_end_matches('/')).filter(|folder| !folder.is_empty());
+        let mut fields = vec![
             ("fileId".to_string(), file_id.to_string()),
             ("permissions[]".to_string(), format!("read(\"user:{owner}\")")),
             ("permissions[]".to_string(), format!("update(\"user:{owner}\")")),
             ("permissions[]".to_string(), format!("delete(\"user:{owner}\")")),
         ];
+        if let Some(folder) = folder {
+            fields.push(("folder".to_string(), folder.to_string()));
+        }
+        let path = format!("/storage/buckets/{bucket}/files");
         let response = self.transport.upload(&self.config, &path, fields, ("file", name, bytes), Some(secret))?;
         if !(200..300).contains(&response.status) {
             return Err(Error::from_response(response.status, &response.body));
         }
-        serde_json::from_str(&response.body).map_err(|_| Error::Server { code: response.status, message: String::new() })
+        let file: CloudFile = serde_json::from_str(&response.body).map_err(|error| Error::Server { code: response.status, message: format!("fiche du fichier illisible : {error}") })?;
+        if let Some(folder) = folder {
+            let returned = file.folder.trim_matches('/');
+            let wanted = folder.trim_matches('/');
+            if returned.is_empty() {
+                return Err(Error::FolderUnsupported);
+            }
+            if returned != wanted {
+                return Err(Error::Server { code: response.status, message: format!("le serveur a rangé le fichier dans « {returned} » au lieu de « {wanted} »") });
+            }
+        }
+        if file.name != name {
+            return Err(Error::Server { code: response.status, message: format!("le serveur a nommé le fichier « {} » au lieu de « {name} »", file.name) });
+        }
+        if file.size != bytes.len() as u64 {
+            return Err(Error::Server { code: response.status, message: format!("le serveur annonce {} octets au lieu de {}", file.size, bytes.len()) });
+        }
+        Ok(file)
     }
 
-    /// Les fichiers du bucket visibles par la session.
-    pub fn files(&self, secret: &str, bucket: &str, query: Option<&str>) -> Result<Vec<CloudFile>, Error> {
-        let path = match query {
-            Some(query) => format!("/storage/buckets/{bucket}/files?queries[]={}", url_encode(query)),
-            None => format!("/storage/buckets/{bucket}/files"),
-        };
+    /// Les fichiers du bucket visibles par la session, avec leurs requêtes Appwrite.
+    pub fn files(&self, secret: &str, bucket: &str, queries: &[String]) -> Result<CloudPage, Error> {
+        let mut path = format!("/storage/buckets/{bucket}/files");
+        if !queries.is_empty() {
+            let params: Vec<String> = queries.iter().map(|query| format!("queries[]={}", url_encode(query))).collect();
+            path.push('?');
+            path.push_str(&params.join("&"));
+        }
         let response = self.call(Method::Get, &path, None, Some(secret))?;
-        #[derive(Deserialize, Default)]
-        struct Page { #[serde(default)] files: Vec<CloudFile> }
-        let page: Page = serde_json::from_str(&response.body).unwrap_or_default();
-        Ok(page.files)
+        serde_json::from_str(&response.body).map_err(|error| Error::Server { code: response.status, message: format!("liste des fichiers illisible : {error}") })
     }
 
     /// Le contenu d'un fichier du bucket.
@@ -401,10 +426,34 @@ impl Client {
         self.transport.download(&self.config, &path, Some(secret))
     }
 
-    /// Supprime un fichier du bucket.
+    /// Supprime un fichier du bucket. Un fichier déjà absent n'est pas une erreur.
     pub fn delete_file(&self, secret: &str, bucket: &str, file_id: &str) -> Result<(), Error> {
-        self.call(Method::Delete, &format!("/storage/buckets/{bucket}/files/{file_id}"), None, Some(secret)).map(|_| ())
+        match self.call(Method::Delete, &format!("/storage/buckets/{bucket}/files/{file_id}"), None, Some(secret)) {
+            Ok(_) => Ok(()),
+            Err(Error::Server { code: 404, .. }) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
+}
+
+/// Une requête Appwrite : les fichiers dont `attribute` vaut l'une des `values`.
+pub fn query_equal(attribute: &str, values: &[&str]) -> String {
+    json!({ "method": "equal", "attribute": attribute, "values": values }).to_string()
+}
+
+/// Une requête Appwrite : les fichiers dont `attribute` commence par `value`.
+pub fn query_starts_with(attribute: &str, value: &str) -> String {
+    json!({ "method": "startsWith", "attribute": attribute, "values": [value] }).to_string()
+}
+
+/// Une requête Appwrite : au plus `limit` fichiers.
+pub fn query_limit(limit: u32) -> String {
+    json!({ "method": "limit", "values": [limit] }).to_string()
+}
+
+/// Une requête Appwrite : les fichiers après celui d'identifiant `id`.
+pub fn query_cursor_after(id: &str) -> String {
+    json!({ "method": "cursorAfter", "values": [id] }).to_string()
 }
 
 fn url_encode(text: &str) -> String {
@@ -419,7 +468,7 @@ fn url_encode(text: &str) -> String {
 }
 
 /// Un fichier de projet gardé dans Appwrite Storage.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct CloudFile {
     #[serde(rename = "$id", default)]
     pub id: String,
@@ -427,8 +476,32 @@ pub struct CloudFile {
     pub name: String,
     #[serde(rename = "sizeOriginal", default)]
     pub size: u64,
+    #[serde(default)]
+    pub folder: String,
+    #[serde(default)]
+    pub key: String,
+    #[serde(rename = "$permissions", default)]
+    pub permissions: Vec<String>,
+    #[serde(rename = "$createdAt", default)]
+    pub created: String,
     #[serde(rename = "$updatedAt", default)]
     pub updated: String,
+}
+
+impl CloudFile {
+    /// Vrai quand une permission du fichier appartient à `user_id`.
+    pub fn owned_by(&self, user_id: &str) -> bool {
+        let owner = format!("user:{user_id}");
+        self.permissions.iter().any(|permission| permission.contains(&owner))
+    }
+}
+
+/// Une page de fichiers du bucket (réponse de liste Appwrite).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct CloudPage {
+    pub total: u64,
+    pub files: Vec<CloudFile>,
 }
 
 #[cfg(any(test, feature = "test-support"))]

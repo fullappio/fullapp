@@ -162,9 +162,13 @@ pub fn window(schema: &mut SchemaUi, preview: &mut PreviewState, dialogs: &mut D
     if let Some(snapshot) = restore {
         match capture(&path, &editor.project, "Before restore", false) {
             Ok(()) => {
+                let cloud_id = crate::core::project_setting::cloud_backup::get(&editor.project);
                 let mut restored = snapshot.project;
                 dialogs.code_rewrites = std::mem::take(&mut restored.code_rewrites);
                 editor.project.replace(restored);
+                if !cloud_id.is_empty() {
+                    crate::core::project_setting::cloud_backup::ID.set(&mut editor.project.project, cloud_id);
+                }
                 dialogs.code_rewrite_undo = false;
                 bump_ids(&editor.project);
                 editor.fix_editing();

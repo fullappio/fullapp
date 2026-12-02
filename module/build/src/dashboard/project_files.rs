@@ -34,6 +34,8 @@ pub(super) fn duplicate(entry: &ProjectEntry) -> io::Result<PathBuf> {
     let result = (|| {
         let staged_project = beside(&stage, &file);
         let mut project = entry.project.clone();
+        project.settings.remove(crate::core::project_setting::cloud_backup::ID.name());
+        crate::core::project_setting::cloud_backup::ensure(&mut project);
         project.name = format!("{} copy", project.name);
         rebase_media(&mut project, &entry.path, &file);
         let mut moves = Vec::new();

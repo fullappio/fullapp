@@ -293,6 +293,7 @@ fn signed(dashboard: &mut Dashboard, user: User, secret: Option<String>) {
     dashboard.profile_email = user.email.clone();
     account.mode = Mode::Signed(user);
     dashboard.page = Page::Projects;
+    dashboard.cloud.reset();
 }
 
 fn ended(dashboard: &mut Dashboard) {
@@ -305,6 +306,7 @@ fn ended(dashboard: &mut Dashboard) {
     dashboard.user_menu = false;
     dashboard.profile_name = super::user_name();
     dashboard.profile_email.clear();
+    dashboard.cloud.reset();
 }
 
 pub fn poll(dashboard: &mut Dashboard, editor: &mut Editor) {
@@ -342,6 +344,7 @@ pub fn sign_in_again(dashboard: &mut Dashboard) {
     dashboard.account_dialog = AccountDialog::None;
     dashboard.user_menu = false;
     dashboard.page = Page::Projects;
+    dashboard.cloud.reset();
 }
 
 fn continue_local(dashboard: &mut Dashboard) {
@@ -353,6 +356,7 @@ fn continue_local(dashboard: &mut Dashboard) {
     dashboard.profile_name = super::user_name();
     dashboard.profile_email.clear();
     dashboard.page = Page::Projects;
+    dashboard.cloud.reset();
 }
 
 fn field(ui: &mut Ui, label: &str, value: &mut String, password: bool, hint: Option<String>, p: Palette) -> egui::Response {

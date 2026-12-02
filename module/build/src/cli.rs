@@ -49,6 +49,7 @@ pub const COMMANDS: &[Command] = &[
     with_value("--serve-dart-preview", "<folder>", "Serve a compiled preview; prints its address.", serve_dart_preview),
     with_value("--export-yamls", "<zip> [--project <file.json>]", "The archive « Download Project YAMLs » writes.", export_yamls),
     flag("--cloud-setup", "", "Le bucket des sauvegardes de projets dans Appwrite (cle serveur FULLAPP_APPWRITE_KEY).", cloud_setup),
+    flag("--cloud-migrate", "", "Migre les anciennes sauvegardes racine dans les dossiers par utilisateur (session du compte).", cloud_migrate),
     flag("--local-backend", "status|install|start|stop|export <template> <folder>",
         "The local Firebase's tools and emulators.", local_backend),
     with_value("--marketplace-pages-bench", "<marketplace-local> [--assets <cache>] [--json <report>] [--only <id>]",
@@ -117,18 +118,63 @@ fn cloud_setup(_args: &Args) -> i32 {
         return 2;
     };
     match fullapp_account::admin::ensure_projects_bucket(&fullapp_account::Config::load(), &key) {
-        Ok(true) => {
+        Ok(fullapp_account::admin::BucketState::Created) => {
             println!("Bucket \"projects\" cree dans Appwrite.");
             0
         }
-        Ok(false) => {
-            println!("Bucket \"projects\" deja present.");
+        Ok(fullapp_account::admin::BucketState::Updated) => {
+            println!("Bucket \"projects\" mis a jour (permissions par fichier, dossiers).");
+            0
+        }
+        Ok(fullapp_account::admin::BucketState::Unchanged) => {
+            println!("Bucket \"projects\" deja conforme.");
             0
         }
         Err(error) => {
             eprintln!("{error}");
             1
         }
+    }
+}
+
+fn cloud_migrate(_args: &Args) -> i32 {
+    let config = fullapp_account::Config::load();
+    let vault = fullapp_account::Vault::new(&config, &crate::brand::data_dir());
+    let Some(secret) = vault.load() else {
+        eprintln!("Aucune session : connectez-vous a FullApp avant de lancer --cloud-migrate.");
+        return 2;
+    };
+    let client = fullapp_account::Client::new(config);
+    let user = match client.account(&secret) {
+        Ok(user) => user,
+        Err(error) => {
+            eprintln!("{}", error.message());
+            return 2;
+        }
+    };
+    let legacy = match crate::cloud::legacy_files(&client, &secret, &user.id) {
+        Ok(files) => files,
+        Err(error) => return fail(1, error),
+    };
+    if legacy.is_empty() {
+        println!("Aucune ancienne sauvegarde a la racine.");
+        return 0;
+    }
+    match crate::cloud::migrate_legacy(&client, &secret, &user.id, &legacy, Some(&crate::studio::projects_dir())) {
+        Ok(report) => {
+            println!(
+                "{} sauvegarde(s) migree(s), {} ignoree(s), {} liee(s) localement, {} en echec.",
+                report.migrated,
+                report.skipped,
+                report.linked,
+                report.failed.len()
+            );
+            for error in &report.failed {
+                eprintln!("- {error}");
+            }
+            if report.failed.is_empty() { 0 } else { 1 }
+        }
+        Err(error) => fail(1, error),
     }
 }
 

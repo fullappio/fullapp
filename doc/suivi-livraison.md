@@ -11,7 +11,7 @@ Légende : ✅ fait et vérifié · 🟡 fait, à vérifier · ⬜ à faire · �
 |---|---|
 | Dépôt GitHub `Mabzadev/fullapp` (public) | ✅ |
 | `main` = version publiée, `dev` = développement | ✅ |
-| Version du workspace `0.0.1` (tag `v0.0.1`) | ✅ |
+| Version du workspace `0.0.6` (prochain tag ; dernier publié `v0.0.5`) | ✅ |
 | `README.md`, `doc/livraison.md` | ✅ |
 | Build reproductible sans `evidence/` (12 fichiers harnais dans `module/build/src/gate/harness/`) | ✅ |
 
@@ -60,7 +60,7 @@ affichée est `0.0.3-dev`. Les données (projets, préférences) restent partag�
 | Vérification au lancement puis toutes les 6 h (`FULLAPP_UPDATE_DISABLE`) | ✅ |
 | Version affichée dans le menu utilisateur | ✅ |
 | Essai local avec `FULLAPP_UPDATE_URL` | ⬜ |
-| Vraie mise à jour 0.0.1 → 0.0.2 sur le Mac | ⬜ (à faire à la prochaine version) |
+| Vraie mise à jour 0.0.5 → 0.0.6 sur le Mac | ⬜ (à faire à la prochaine version) |
 | Repli sur le Worker quand `updates.fullapp.dev` ne répond pas | ✅ |
 
 ## 5. Sauvegardes cloud (Appwrite, `api.fullapp.dev`) — 🟡
@@ -68,12 +68,14 @@ affichée est `0.0.3-dev`. Les données (projets, préférences) restent partag�
 | Point | État |
 |---|---|
 | Client Storage (téléversement multipart, liste, lecture, suppression) | ✅ |
+| Dossiers par utilisateur (`<userId>/projets/<projectId>/project.json`, `<userId>/informations/...`) | ✅ |
 | Copie automatique du projet ouvert à chaque enregistrement | ✅ |
-| Section « Sauvegardes cloud » dans la page Compte (liste, restaurer) | ✅ |
-| `fullapp --cloud-setup` : crée le bucket `projects` | ✅ |
-| Bucket `projects` créé sur le serveur (Appwrite, `api.fullapp.dev`) | ✅ |
+| Section « Sauvegardes cloud » dans la page Compte (liste, restaurer, migrer) | ✅ |
+| `fullapp --cloud-setup` : crée le bucket `projects` et corrige son ACL (`create("users")` seulement) | ✅ |
+| Bucket `projects` créé sur le serveur (fullbase, `api.fullapp.dev`) | ✅ |
+| Migration des anciennes sauvegardes racine (`fullapp --cloud-migrate` ou bouton « Migrer ») | 🟡 (code prêt, à lancer sur le compte) |
 | Essai réel : modifier un projet, voir la sauvegarde, la restaurer | 🟡 (API vérifiée de bout en bout le 30/11 : 201, liste, téléchargement identique, suppression) |
-| Limite par projet : 5 Mo (offre Appwrite), JSON, permissions par utilisateur | ✅ (assumé) |
+| Limite par projet : 5 Mo (offre), JSON, permissions par utilisateur | ✅ |
 
 ## 6. Les services de FullApp sur Appwrite (choix b) — ⬜
 
@@ -82,7 +84,7 @@ projets (bucket `projects`), médias, clés d'IA et licences.
 
 | Point | État |
 |---|---|
-| Projets : bucket `projects`, une copie par projet | 🟡 (code prêt) |
+| Projets : bucket `projects`, un dossier `<userId>/projets/<projectId>` par projet | 🟡 (code prêt) |
 | Médias : bucket `media` (assets des projets) | ⬜ |
 | Clés d'IA : variables serveur / coffre, jamais dans l'app | ⬜ (conception) |
 | Licences et droits : collection `entitlements` | ⬜ (conception) |

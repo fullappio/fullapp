@@ -149,6 +149,16 @@ impl Doc {
         r
     }
 
+    /// Modifie le projet sans entrée d'historique ni changement visible :
+    /// pour les métadonnées internes enregistrées avec le projet.
+    pub fn silent<R>(&mut self, f: impl FnOnce(&mut Project) -> R) -> R {
+        self.ready();
+        let r = f(&mut self.project);
+        self.state.base = self.project.clone();
+        self.state.check.set(false);
+        r
+    }
+
     pub fn apply(&mut self, command: crate::core::commands::Command) -> Result<String, String> {
         self.ready();
         let result = crate::core::commands::apply(&mut self.project, command);

@@ -5,6 +5,7 @@ use std::ops::Deref;
 use std::str::FromStr;
 
 pub mod app_setting;
+pub mod cloud_backup;
 pub mod general;
 pub mod integration;
 pub mod payment;

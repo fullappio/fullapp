@@ -520,13 +520,21 @@ impl Editor {
     }
 
     pub fn do_undo(&mut self) {
+        let cloud_id = crate::core::project_setting::cloud_backup::get(&self.project);
         if self.project.undo() {
+            if !cloud_id.is_empty() {
+                crate::core::project_setting::cloud_backup::ID.set(&mut self.project.project, cloud_id);
+            }
             self.undone(false);
         }
     }
 
     pub fn do_redo(&mut self) {
+        let cloud_id = crate::core::project_setting::cloud_backup::get(&self.project);
         if self.project.redo() {
+            if !cloud_id.is_empty() {
+                crate::core::project_setting::cloud_backup::ID.set(&mut self.project.project, cloud_id);
+            }
             self.undone(true);
         }
     }
@@ -570,18 +578,19 @@ impl Editor {
         if self.no_save {
             return Ok(());
         }
-        let updated = self.project.updated;
-        self.project.set_updated(now_secs_pub());
         let path = self.path.clone().unwrap_or_else(|| projects_dir().join(format!("{}.json", now_secs_pub())));
-        match save_project(&path, &self.project) {
+        let mut project = self.project.project.clone();
+        crate::core::project_setting::cloud_backup::ensure(&mut project);
+        project.updated = now_secs_pub();
+        match save_project(&path, &project) {
             Ok(()) => {
+                self.project.silent(|current| *current = project);
                 self.path = Some(path);
                 self.sync_status = crate::render::status_rules::SyncStatus::Sent;
                 self.dirty_at = None;
                 Ok(())
             }
             Err(error) => {
-                self.project.set_updated(updated);
                 self.sync_status = crate::render::status_rules::SyncStatus::TimedOut;
                 Err(format!("Could not save project: {error}"))
             }

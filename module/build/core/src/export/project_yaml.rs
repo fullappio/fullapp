@@ -742,6 +742,7 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
     settings_files(&mut settings_text, project);
     for (path, text) in settings_text { files.push((path, yaml(&text))); }
     for (k, v) in &project.settings {
+        if k.as_str() == setting::cloud_backup::ID.name() { continue; }
         let prefix = k.split('.').next().unwrap_or(k);
         let path = settings_file(prefix);
         if !files.iter().any(|(p, _)| *p == path) { files.push((path.clone(), json!({}))); }

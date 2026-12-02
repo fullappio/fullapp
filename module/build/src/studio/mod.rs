@@ -2175,16 +2175,32 @@ impl FlowApp {
     pub fn after_frame(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::studio::desktop_theme::apply(frame, ctx, self.dashboard.light);
         if !cfg!(test) {
-            let path = self.editor.path.clone();
-            let restored = {
+            let (path, project_id) = if self.editor.no_save || self.editor.path.is_none() || self.screenshot.is_some() {
+                (None, None)
+            } else {
+                let id = crate::core::project_setting::cloud_backup::get(&self.editor.project);
+                if !crate::core::project_setting::cloud_backup::is_valid(&id) && self.editor.dirty_at.is_none() {
+                    if self.editor.write_project().is_err() {
+                        self.editor.dirty_at = Some(self.editor.time);
+                    }
+                }
+                let path = self.editor.path.clone();
+                let id = crate::core::project_setting::cloud_backup::get(&self.editor.project);
+                let project_id = crate::core::project_setting::cloud_backup::is_valid(&id).then_some(id);
+                (path, project_id)
+            };
+            let (restored, reload) = {
                 let crate::dashboard::Dashboard { cloud, account, .. } = &mut self.dashboard;
-                cloud.tick(ctx, account, path.as_deref());
-                cloud.poll(ctx)
+                cloud.tick(ctx, account, path.as_deref(), project_id.as_deref());
+                let restored = cloud.poll(ctx);
+                (restored, cloud.take_reload())
             };
             if let Some(restored) = restored {
                 let name = restored.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
                 self.reload_projects();
                 self.toast(t!("build-dashboard-cloud-restored", name = name));
+            } else if reload {
+                self.reload_projects();
             }
         }
         if self.screenshot.is_none() {

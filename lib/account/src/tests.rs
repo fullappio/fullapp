@@ -14,6 +14,79 @@ fn client(replies: Vec<Result<Response, Error>>) -> (Client, std::sync::Arc<Reco
     (Client::with_transport(config(), recorded.clone()), recorded)
 }
 
+/// Un envoi multipart retenu par le faux transport.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Uploaded {
+    path: String,
+    fields: Vec<(String, String)>,
+    field: String,
+    name: String,
+    bytes: Vec<u8>,
+    session: Option<String>,
+}
+
+/// Un faux transport pour le stockage : il garde les requêtes et les envois, et rend les réponses données.
+struct Fake {
+    replies: std::sync::Mutex<std::collections::VecDeque<Result<Response, Error>>>,
+    sent: std::sync::Mutex<Vec<Request>>,
+    uploaded: std::sync::Mutex<Vec<Uploaded>>,
+}
+
+impl Fake {
+    fn new(replies: Vec<Result<Response, Error>>) -> std::sync::Arc<Fake> {
+        std::sync::Arc::new(Fake { replies: std::sync::Mutex::new(replies.into()), sent: std::sync::Mutex::new(Vec::new()), uploaded: std::sync::Mutex::new(Vec::new()) })
+    }
+
+    fn reply(&self) -> Result<Response, Error> {
+        self.replies.lock().unwrap_or_else(|lock| lock.into_inner()).pop_front().unwrap_or(Err(Error::Unreachable))
+    }
+
+    fn requests(&self) -> Vec<Request> {
+        self.sent.lock().unwrap_or_else(|lock| lock.into_inner()).clone()
+    }
+
+    fn uploads(&self) -> Vec<Uploaded> {
+        self.uploaded.lock().unwrap_or_else(|lock| lock.into_inner()).clone()
+    }
+}
+
+impl Transport for Fake {
+    fn send(&self, _config: &Config, request: &Request) -> Result<Response, Error> {
+        self.sent.lock().unwrap_or_else(|lock| lock.into_inner()).push(request.clone());
+        self.reply()
+    }
+
+    fn upload(&self, _config: &Config, path: &str, fields: Vec<(String, String)>, file: (&str, &str, &[u8]), session: Option<&str>) -> Result<Response, Error> {
+        self.uploaded.lock().unwrap_or_else(|lock| lock.into_inner()).push(Uploaded {
+            path: path.to_string(),
+            fields,
+            field: file.0.to_string(),
+            name: file.1.to_string(),
+            bytes: file.2.to_vec(),
+            session: session.map(str::to_string),
+        });
+        self.reply()
+    }
+}
+
+fn fake_client(replies: Vec<Result<Response, Error>>) -> (Client, std::sync::Arc<Fake>) {
+    let fake = Fake::new(replies);
+    let transport: std::sync::Arc<dyn Transport> = fake.clone();
+    (Client::with_transport(config(), transport), fake)
+}
+
+/// Une fiche de fichier complète, telle que le serveur la renvoie.
+const CLOUD_FILE: &str = r#"{
+    "$id": "p1",
+    "name": "project.json",
+    "sizeOriginal": 7,
+    "folder": "u/projets/p1",
+    "key": "p1",
+    "$permissions": ["read(\"user:u\")", "update(\"user:u\")", "delete(\"user:u\")"],
+    "$createdAt": "2026-12-01T10:00:00.000+00:00",
+    "$updatedAt": "2026-12-02T11:00:00.000+00:00"
+}"#;
+
 #[test]
 fn signing_up_sends_a_new_user_and_reads_the_account() {
     let (client, recorded) = client(vec![Ok(Response::json(201, &fixture("user.json")))]);
@@ -183,4 +256,121 @@ fn every_message_exists_in_both_languages() {
     assert_eq!(Error::PasswordTooShort.message(), "The password is too short: use at least 8 characters.");
     assert_eq!(Error::Server { code: 500, message: "Boom".into() }.to_string(), "The account server answered with an error (500): Boom");
     assert_eq!(User { email: "ada@example.com".into(), ..User::default() }.display_name(), "ada");
+}
+
+#[test]
+fn a_cloud_file_reads_its_folder_key_permissions_and_dates() {
+    let file: CloudFile = serde_json::from_str(CLOUD_FILE).unwrap();
+    assert_eq!(file.id, "p1");
+    assert_eq!(file.name, "project.json");
+    assert_eq!(file.size, 7);
+    assert_eq!(file.folder, "u/projets/p1");
+    assert_eq!(file.key, "p1");
+    assert_eq!(file.permissions, vec!["read(\"user:u\")".to_string(), "update(\"user:u\")".to_string(), "delete(\"user:u\")".to_string()]);
+    assert_eq!(file.created, "2026-12-01T10:00:00.000+00:00");
+    assert_eq!(file.updated, "2026-12-02T11:00:00.000+00:00");
+}
+
+#[test]
+fn a_cloud_file_belongs_to_the_user_named_in_its_permissions() {
+    let file = CloudFile { permissions: vec![r#"read("user:ada")"#.into(), r#"update("user:ada")"#.into()], ..CloudFile::default() };
+    assert!(file.owned_by("ada"));
+    assert!(!file.owned_by("bob"));
+    assert!(!CloudFile::default().owned_by("ada"));
+}
+
+#[test]
+fn the_storage_queries_are_appwrite_json() {
+    let value = |query: &str| serde_json::from_str::<serde_json::Value>(query).unwrap();
+    assert_eq!(
+        value(&query_equal("folder", &["u/projets/p1", "u/informations/a"])),
+        serde_json::json!({ "method": "equal", "attribute": "folder", "values": ["u/projets/p1", "u/informations/a"] })
+    );
+    assert_eq!(
+        value(&query_starts_with("folder", "u/projets/")),
+        serde_json::json!({ "method": "startsWith", "attribute": "folder", "values": ["u/projets/"] })
+    );
+    assert_eq!(value(&query_limit(100)), serde_json::json!({ "method": "limit", "values": [100] }));
+    assert_eq!(value(&query_cursor_after("p1")), serde_json::json!({ "method": "cursorAfter", "values": ["p1"] }));
+}
+
+#[test]
+fn the_file_list_sends_encoded_queries_and_reads_the_page() {
+    let page = format!(r#"{{"total": 1, "files": [{}]}}"#, CLOUD_FILE);
+    let (client, fake) = fake_client(vec![Ok(Response::json(200, &page)), Ok(Response::json(200, &page)), Ok(Response::json(200, "<html>"))]);
+    let queries = vec![query_limit(100), query_cursor_after("p1")];
+    let listed = client.files("s", "projects", &queries).unwrap();
+    assert_eq!(listed.total, 1);
+    assert_eq!(listed.files.len(), 1);
+    assert_eq!(listed.files[0].id, "p1");
+    assert_eq!(listed.files[0].folder, "u/projets/p1");
+    assert_eq!(listed.files[0].key, "p1");
+    assert!(listed.files[0].owned_by("u"));
+    client.files("s", "projects", &[]).unwrap();
+    assert!(matches!(client.files("s", "projects", &[]), Err(Error::Server { code: 200, .. })));
+    let sent = fake.requests();
+    assert_eq!(sent[0].method, Method::Get);
+    assert_eq!(sent[0].session.as_deref(), Some("s"));
+    assert_eq!(
+        sent[0].path,
+        "/storage/buckets/projects/files?queries[]=%7B%22method%22%3A%22limit%22%2C%22values%22%3A%5B100%5D%7D&queries[]=%7B%22method%22%3A%22cursorAfter%22%2C%22values%22%3A%5B%22p1%22%5D%7D"
+    );
+    assert_eq!(sent[1].path, "/storage/buckets/projects/files");
+}
+
+#[test]
+fn a_backup_over_the_limit_is_refused_before_any_call() {
+    let (client, fake) = fake_client(vec![]);
+    let bytes = vec![0u8; crate::admin::MAX_FILE as usize + 1];
+    assert_eq!(client.upload_file("s", "projects", "p1", "project.json", None, "u", &bytes), Err(Error::FileTooLarge));
+    assert!(fake.requests().is_empty());
+    assert!(fake.uploads().is_empty());
+}
+
+#[test]
+fn uploading_a_backup_sends_its_folder_and_owner_permissions() {
+    let (client, fake) = fake_client(vec![Ok(Response::json(201, CLOUD_FILE))]);
+    let bytes = b"{\"a\":1}";
+    let file = client.upload_file("s", "projects", "p1", "project.json", Some("u/projets/p1/"), "u", bytes).unwrap();
+    assert_eq!(file.folder, "u/projets/p1");
+    assert!(file.owned_by("u"));
+    let uploads = fake.uploads();
+    assert_eq!(uploads.len(), 1);
+    assert!(fake.requests().is_empty());
+    let upload = &uploads[0];
+    assert_eq!(upload.path, "/storage/buckets/projects/files");
+    assert_eq!(upload.session.as_deref(), Some("s"));
+    assert_eq!(upload.field, "file");
+    assert_eq!(upload.name, "project.json");
+    assert_eq!(upload.bytes.as_slice(), bytes.as_slice());
+    assert_eq!(
+        upload.fields,
+        vec![
+            ("fileId".to_string(), "p1".to_string()),
+            ("permissions[]".to_string(), "read(\"user:u\")".to_string()),
+            ("permissions[]".to_string(), "update(\"user:u\")".to_string()),
+            ("permissions[]".to_string(), "delete(\"user:u\")".to_string()),
+            ("folder".to_string(), "u/projets/p1".to_string()),
+        ]
+    );
+}
+
+#[test]
+fn a_server_without_folders_is_reported() {
+    let body = r#"{"$id":"p1","name":"project.json","sizeOriginal":7,"folder":"","key":"p1","$permissions":["read(\"user:u\")"],"$createdAt":"c","$updatedAt":"u"}"#;
+    let (client, _) = fake_client(vec![Ok(Response::json(201, body))]);
+    assert_eq!(client.upload_file("s", "projects", "p1", "project.json", Some("u/projets/p1"), "u", b"{\"a\":1}"), Err(Error::FolderUnsupported));
+}
+
+#[test]
+fn deleting_an_absent_file_is_not_an_error() {
+    let (client, fake) = fake_client(vec![
+        Ok(Response::json(404, r#"{"message":"File not found","type":"storage_file_not_found"}"#)),
+        Ok(Response::json(500, r#"{"message":"Boom","type":"general_server_error"}"#)),
+    ]);
+    assert_eq!(client.delete_file("s", "projects", "p1"), Ok(()));
+    assert!(matches!(client.delete_file("s", "projects", "p1"), Err(Error::Server { code: 500, .. })));
+    let sent = fake.requests();
+    assert_eq!(sent.len(), 2);
+    assert_eq!((sent[0].method, sent[0].path.as_str()), (Method::Delete, "/storage/buckets/projects/files/p1"));
 }

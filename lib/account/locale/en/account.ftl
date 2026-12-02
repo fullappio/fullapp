@@ -15,5 +15,7 @@ account-error-recovery-url-refused = The server refuses the recovery link's addr
 account-error-recovery-unavailable = The server can't send emails yet: its SMTP isn't set up.
 account-error-recovery-link-invalid = This recovery link is wrong or has expired: ask for a new one.
 account-error-no-session = The server signed you in without giving a session: try again.
+account-error-file-too-large = The file exceeds the cloud storage's 5 MB limit.
+account-error-folder-unsupported = The storage server does not support folders: the backup stays at the root.
 account-error-server = The account server answered with an error ({ $code }): { $message }
 account-error-server-code = The account server failed (error { $code }).

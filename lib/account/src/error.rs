@@ -20,6 +20,8 @@ pub enum Error {
     RecoveryUnavailable,
     RecoveryLinkInvalid,
     NoSessionSecret,
+    FileTooLarge,
+    FolderUnsupported,
     Server { code: u16, message: String },
 }
 
@@ -77,6 +79,8 @@ impl Error {
             Error::RecoveryUnavailable => t!("account-error-recovery-unavailable"),
             Error::RecoveryLinkInvalid => t!("account-error-recovery-link-invalid"),
             Error::NoSessionSecret => t!("account-error-no-session"),
+            Error::FileTooLarge => t!("account-error-file-too-large"),
+            Error::FolderUnsupported => t!("account-error-folder-unsupported"),
             Error::Server { code, message } if message.is_empty() => t!("account-error-server-code", code = code.to_string()),
             Error::Server { code, message } => t!("account-error-server", code = code.to_string(), message = message.clone()),
         }

@@ -49,6 +49,8 @@ Pour publier :
 }
 ```
 
+Le fichier versionné `cloudflare/site/latest.json` garde le dernier manifeste **publié** (aujourd'hui `0.0.5`) ; à chaque passage sur `main`, le workflow le réécrit dans le runner avec la version de `Cargo.toml` et le déploie sur le Worker. Il n'est pas commité automatiquement dans le dépôt.
+
 ## Cloudflare
 
 Le site et le manifeste sont servis par le Worker **`fullapp-updates`**
@@ -112,6 +114,7 @@ l'installation refuse de remplacer le binaire de développement et le dit.
 
 - macOS est la seule cible publiée pour l'instant (`linux` et `windows` existent dans
   le manifeste mais ne sont pas produits).
-- Les sauvegardes de projets dans le cloud (Appwrite, `api.fullapp.dev`) sont en place :
-  bucket `projects` (5 Mo par projet, JSON, permissions par utilisateur), copie automatique
-  à chaque enregistrement, liste et restauration dans la page Compte.
+- Les sauvegardes de projets dans le cloud (fullbase, `api.fullapp.dev`) sont en place :
+  bucket `projects`, un dossier par utilisateur (`<userId>/projets/<projectId>/project.json`,
+  `<userId>/informations/...`), permissions par fichier, copie automatique à chaque
+  enregistrement, migration des anciennes sauvegardes racine et restauration dans la page Compte.

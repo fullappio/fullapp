@@ -516,7 +516,7 @@ fn billing_page(dashboard: &mut Dashboard, _editor: &mut Editor, ui: &mut Ui, p:
     let name = dashboard.account.user().map(|user| user.display_name()).unwrap_or_else(|| dashboard.profile_name.clone());
     let email = dashboard.profile_email.clone();
     let host = dashboard.account.host();
-    if signed && dashboard.cloud.files.is_empty() && !dashboard.cloud.busy() {
+    if signed && !dashboard.cloud.loaded && !dashboard.cloud.busy() {
         dashboard.cloud.refresh(ui.ctx(), &dashboard.account);
     }
     let backups = dashboard.cloud.files.len();
@@ -602,26 +602,48 @@ fn cloud_section(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p:
     ui.label(RichText::new(t!("build-dashboard-cloud-intro")).size(14.0).color(p.muted));
     ui.add_space(12.0);
     let path = editor.path.clone();
+    let has_project = path.is_some();
+    let project_id = if path.is_some() && !editor.no_save {
+        let id = crate::core::project_setting::cloud_backup::get(&editor.project);
+        if !crate::core::project_setting::cloud_backup::is_valid(&id) && editor.dirty_at.is_none() {
+            if editor.write_project().is_err() {
+                editor.dirty_at = Some(editor.time);
+            }
+        }
+        let id = crate::core::project_setting::cloud_backup::get(&editor.project);
+        crate::core::project_setting::cloud_backup::is_valid(&id).then_some(id)
+    } else {
+        None
+    };
     let Dashboard { cloud, account, .. } = dashboard;
     if !account.signed() {
         ui.label(RichText::new(t!("build-dashboard-cloud-needs-account")).size(13.0).color(p.muted));
         return;
     }
+    if !cloud.loaded && !cloud.busy() {
+        cloud.refresh(ui.ctx(), account);
+    }
     let busy = cloud.busy();
     ui.horizontal(|ui| {
-        if ui.add_enabled(!busy && path.is_some(), egui::Button::new(RichText::new(t!("build-dashboard-cloud-save")).size(13.0).color(p.text))
+        if ui.add_enabled(!busy && project_id.is_some(), egui::Button::new(RichText::new(t!("build-dashboard-cloud-save")).size(13.0).color(p.text))
             .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(160.0, 30.0))).clicked() {
-            cloud.save_now(ui.ctx(), account, path.as_deref());
+            cloud.save_now(ui.ctx(), account, path.as_deref(), project_id.as_deref());
         }
         if ui.add_enabled(!busy, egui::Button::new(RichText::new(t!("build-dashboard-cloud-refresh")).size(13.0).color(p.text))
             .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(100.0, 30.0))).clicked() {
             cloud.refresh(ui.ctx(), account);
+        }
+        if !cloud.legacy.is_empty()
+            && ui.add_enabled(!busy && !has_project, egui::Button::new(RichText::new(t!("build-dashboard-cloud-migrate", count = cloud.legacy.len().to_string())).size(13.0).color(p.text))
+                .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(240.0, 30.0))).clicked() {
+            cloud.migrate(ui.ctx(), account);
         }
         let status = match cloud.status {
             crate::cloud::Status::Saving => Some(t!("build-dashboard-cloud-saving")),
             crate::cloud::Status::Saved => Some(t!("build-dashboard-cloud-saved")),
             crate::cloud::Status::Loading => Some(t!("build-dashboard-cloud-loading")),
             crate::cloud::Status::Restoring => Some(t!("build-dashboard-cloud-restoring")),
+            crate::cloud::Status::Migrating => Some(t!("build-dashboard-cloud-migrating")),
             _ => None,
         };
         if let Some(status) = status {
@@ -632,22 +654,52 @@ fn cloud_section(dashboard: &mut Dashboard, editor: &mut Editor, ui: &mut Ui, p:
         ui.add_space(4.0);
         ui.add(egui::Label::new(RichText::new(t!("build-dashboard-cloud-failed", error = error.clone())).size(12.5).color(p.get(Role::Danger))).wrap());
     }
+    if let Some(report) = &cloud.migration {
+        ui.add_space(4.0);
+        ui.label(RichText::new(t!(
+            "build-dashboard-cloud-migrated",
+            ok = report.migrated.to_string(),
+            skipped = report.skipped.to_string(),
+            failed = report.failed.len().to_string()
+        )).size(12.5).color(p.muted));
+    }
     ui.add_space(10.0);
-    if cloud.files.is_empty() {
+    let user_id = account.user().map(|user| user.id.clone());
+    if cloud.files.is_empty() && cloud.legacy.is_empty() {
         ui.label(RichText::new(t!("build-dashboard-cloud-empty")).size(13.0).color(p.muted));
         return;
     }
-    for file in cloud.files.clone().iter().take(10) {
+    for file in cloud.files.clone().iter().take(20) {
+        let name = user_id
+            .as_deref()
+            .map(|id| cloud.project_name(id, file))
+            .unwrap_or_else(|| file.name.clone());
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if file.name.is_empty() { file.id.clone() } else { file.name.clone() }).size(13.0).color(p.text));
+            ui.label(RichText::new(name).size(13.0).color(p.text));
             ui.label(RichText::new(t!("build-dashboard-cloud-size", size = format!("{:.0} Ko", file.size as f64 / 1024.0))).size(12.0).color(p.muted));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-cloud-restore")).size(12.5).color(p.text))
                     .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(90.0, 26.0))).clicked() {
-                    cloud.restore(ui.ctx(), account, &file.id);
+                    cloud.restore(ui.ctx(), account, file.clone());
                 }
             });
         });
+    }
+    if !cloud.legacy.is_empty() {
+        ui.add_space(10.0);
+        ui.label(RichText::new(t!("build-dashboard-cloud-legacy", count = cloud.legacy.len().to_string())).size(13.0).color(p.muted));
+        for file in cloud.legacy.clone().iter().take(10) {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(if file.name.is_empty() { file.id.clone() } else { file.name.clone() }).size(13.0).color(p.text));
+                ui.label(RichText::new(t!("build-dashboard-cloud-size", size = format!("{:.0} Ko", file.size as f64 / 1024.0))).size(12.0).color(p.muted));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new(t!("build-dashboard-cloud-restore")).size(12.5).color(p.text))
+                        .fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(6).min_size(vec2(90.0, 26.0))).clicked() {
+                        cloud.restore(ui.ctx(), account, file.clone());
+                    }
+                });
+            });
+        }
     }
 }
 

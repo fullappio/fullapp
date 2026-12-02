@@ -15,5 +15,7 @@ account-error-recovery-url-refused = Le serveur refuse l’adresse du lien de r�
 account-error-recovery-unavailable = Le serveur ne peut pas encore envoyer d’e-mails : son SMTP n’est pas configuré.
 account-error-recovery-link-invalid = Ce lien de récupération est faux ou a expiré : demandez-en un nouveau.
 account-error-no-session = Le serveur vous a connecté sans donner de session : réessayez.
+account-error-file-too-large = Le fichier dépasse la limite de 5 Mo du stockage cloud.
+account-error-folder-unsupported = Le serveur de stockage ne gère pas les dossiers : la sauvegarde reste à la racine.
 account-error-server = Le serveur des comptes a répondu par une erreur ({ $code }) : { $message }
 account-error-server-code = Le serveur des comptes a échoué (erreur { $code }).
