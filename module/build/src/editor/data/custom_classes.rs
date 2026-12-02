@@ -16,7 +16,7 @@ pub fn editor_ui(ui: &mut Ui, c: &mut ActionCall, sources: &[SourceFile], vars: 
         [("class_call_method", "Call Method"), ("class_set_field", "Set Field")]
     };
     let current = choices.iter().find(|(id, _)| *id == c.kind).map(|(_, l)| *l).unwrap_or("Unset");
-    egui::ComboBox::from_id_salt("class_call_type").selected_text(ff(current)).width(280.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt("class_call_type").selected_text(ff(current)).width(crate::action::flow_width(ui)).show_ui(ui, |ui| {
         for (id, text) in choices {
             if ui.selectable_label(c.kind == id, ff(text)).clicked() && c.kind != id {
                 c.kind = id.into();
@@ -28,19 +28,17 @@ pub fn editor_ui(ui: &mut Ui, c: &mut ActionCall, sources: &[SourceFile], vars: 
     if !is_static(&c.kind) {
         ui.label(RichText::new(t!("build-data-custom-class-instance")).color(color(ui, Role::TextMuted)).size(11.5));
         let instance = c.params.entry("instance".into()).or_default();
-        ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(instance).desired_width(220.0).hint_text(t!("build-data-variable")));
-            ui.menu_button("{x}", |ui| {
-                for var in vars {
-                    if ui.button(var).clicked() { *instance = format!("{{{{{var}}}}}"); ui.close(); }
-                }
-            });
+        crate::action::flow_text_with_vars(ui, instance, &t!("build-data-variable"), true, |ui| {
+            for var in vars {
+                if ui.button(var).clicked() { ui.close(); return Some(format!("{{{{{var}}}}}")); }
+            }
+            None
         });
         ui.label(RichText::new(t!("build-data-custom-class")).color(color(ui, Role::TextMuted)).size(11.5));
     }
     let class = c.params.entry("class".into()).or_default();
     let before = class.clone();
-    egui::ComboBox::from_id_salt("class_source").selected_text(if class.is_empty() { ff("Unset") } else { class.clone() }).width(280.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt("class_source").selected_text(if class.is_empty() { ff("Unset") } else { class.clone() }).width(crate::action::flow_width(ui)).show_ui(ui, |ui| {
         for k in &all {
             ui.selectable_value(class, k.name.clone(), &k.name);
         }
@@ -54,7 +52,7 @@ pub fn editor_ui(ui: &mut Ui, c: &mut ActionCall, sources: &[SourceFile], vars: 
         .collect();
     label(ui, &if is_method(&c.kind) { t!("build-data-method-name") } else { t!("build-data-field-name") });
     let member = c.params.entry("member".into()).or_default();
-    egui::ComboBox::from_id_salt("class_member").selected_text(if member.is_empty() { ff("Unset") } else { member.clone() }).width(280.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt("class_member").selected_text(if member.is_empty() { ff("Unset") } else { member.clone() }).width(crate::action::flow_width(ui)).show_ui(ui, |ui| {
         for m in &options {
             ui.selectable_value(member, m.name.clone(), &m.name);
         }

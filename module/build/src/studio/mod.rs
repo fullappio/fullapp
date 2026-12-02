@@ -296,6 +296,7 @@ impl FlowApp {
     pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>, start_preview: bool, args: &crate::cli::Args) -> Self {
         let launch = match screenshot {
             Some(path) => Launch::Scene { screenshot: Some(path) },
+            None if args.value("--flow-widget").is_some() => Launch::Scene { screenshot: None },
             None => {
                 fullapp_store::preference::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
                 Launch::Projects
@@ -316,7 +317,7 @@ impl FlowApp {
             app.ai.open = true;
             app.ai.window = true;
         }
-        if app.screenshot.is_none() && app.test_live.is_none() && !args.has("--agent-window") && !args.has("--open-dart-preview") {
+        if app.screenshot.is_none() && app.test_live.is_none() && !args.has("--agent-window") && !args.has("--open-dart-preview") && args.value("--flow-widget").is_none() {
             app.dashboard.account.launch(&crate::brand::data_dir(), &cc.egui_ctx);
         }
         if let Some(web) = args.value("--open-dart-preview") {
@@ -390,6 +391,7 @@ impl FlowApp {
                 .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| project_from_json(&text).ok())
                 .unwrap_or_else(|| if args.has("--custom-sample") { crate::editor::code::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
+            if std::env::var("FULLAPP_FF_REWRITES").is_err() { app.dialogs.code_rewrites.clear(); }
             app.editor.left = LeftTab::Pages;
             if let Some(name) = args.value("--page") {
                 if let Some(page) = app.editor.project.pages.iter().find(|p| p.name == name) { app.editor.editing = Editing::Page(page.id); }
@@ -542,6 +544,29 @@ impl FlowApp {
                 crate::core::project_setting::navbar::STYLE.set(app.editor.project.scope(), "Custom Nav Bar Component");
                 let _ = crate::setting::general::nav_bar_component::create_nav_bar_component(app.editor.project.scope());
                 app.editor.editing = Editing::Page(first);
+            }
+            if let Some(text) = args.value("--flow-widget") {
+                let mut found = None;
+                if let Some(root) = app.editor.root() {
+                    root.walk(&mut |n| {
+                        if found.is_none() && n.props.text().as_str() == text && (n.kind == Kind::Button || !n.flows.is_empty()) {
+                            found = Some(n.id);
+                        }
+                    });
+                }
+                if found.is_none() {
+                    if let Some(root) = app.editor.root() {
+                        root.walk(&mut |n| if found.is_none() && n.props.text().as_str() == text { found = Some(n.id); });
+                    }
+                }
+                if let Some(id) = found {
+                    app.editor.selected = Some(id);
+                    app.editor.right = RightTab::Actions;
+                    let trigger = app.editor.root().and_then(|r| r.find(id)).and_then(|n| n.flows.first().map(|f| f.trigger)).unwrap_or(Trigger::OnTap);
+                    let mut ed = crate::action::FlowEditor::new(crate::action::FlowTarget::Widget(id), trigger);
+                    ed.sel = args.value("--flow-index").and_then(|v| v.parse::<usize>().ok()).map(|idx| crate::action::Sel { path: vec![], idx });
+                    app.editor.flow_editor = Some(ed);
+                }
             }
             if args.has("--flow") || args.has("--flow-pick") {
                 let pid = app.editor.project.pages.iter().find(|p| p.name == "DestinationDetails").map(|p| p.id);

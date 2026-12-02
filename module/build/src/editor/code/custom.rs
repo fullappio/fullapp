@@ -19,11 +19,7 @@ pub fn arguments_ui(
 ) {
     for p in &file.parameters {
         ui.push_id(&p.name, |ui| {
-            ui.label(
-                RichText::new(format!("{} · {}", p.name, ty(&p.ty, p.is_list, p.nullable)))
-                    .color(color(ui, Role::TextMuted))
-                    .size(12.0),
-            );
+            crate::action::flow_label(ui, &format!("{} · {}", p.name, ty(&p.ty, p.is_list, p.nullable)));
             let key = format!("{prefix}{}", p.name);
             let stored = args.get(&key).cloned();
             let mut owned = stored.clone().unwrap_or_default();
@@ -36,6 +32,7 @@ pub fn arguments_ui(
                     } else {
                         ff(value.as_str())
                     })
+                    .width(crate::action::flow_width(ui))
                     .show_ui(ui, |ui| {
                         ui.selectable_value(value, String::new(), not_connected.as_str());
                         let imported = args.values().any(|v| matches!(Trigger::from_label(v), Some(Trigger::Callback(_))));
@@ -51,30 +48,24 @@ pub fn arguments_ui(
                     let text = color(ui, Role::Text);
                     ui.label(RichText::new(if on { t!("build-code-true") } else { t!("build-code-false") }).color(text).size(12.5));
                 });
-            } else if crate::core::bindings::bound(value).is_some() || value.starts_with("{{block:") {
-                ui.horizontal(|ui| {
-                    let shown = match value.strip_prefix("{{block:").and_then(|b| b.strip_suffix("}}")) { Some(block) => t!("build-code-action-block", block = block.to_string()), None => crate::core::bindings::shown_value(value) };
-                    let accent = color(ui, Role::Accent);
-                    ui.label(RichText::new(shown).color(accent).size(12.5).monospace());
-                    if ui.small_button("×").on_hover_text(t!("build-code-clear-and-type-a-value")).clicked() { value.clear(); }
-                });
+            } else if crate::core::bindings::bound(value).is_some() {
+                crate::action::flow_bound_field(ui, &crate::core::bindings::shown_value(value), value);
+            } else if value.starts_with("{{block:") {
+                let shown = match value.strip_prefix("{{block:").and_then(|b| b.strip_suffix("}}")) { Some(block) => t!("build-code-action-block", block = block.to_string()), None => value.clone() };
+                crate::action::flow_bound_field(ui, &shown, value);
             } else {
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(value)
-                            .desired_width((ui.available_width() - 48.0).max(80.0))
-                            .hint_text(if p.nullable { t!("build-code-optional") } else { t!("build-code-value") }),
-                    );
-                    ui.menu_button("{x}", |ui| {
-                        for var in vars {
-                            if ui.button(var).clicked() {
-                                *value = format!("{{{{{var}}}}}");
-                                ui.close();
-                            }
+                let hint = if p.nullable { t!("build-code-optional") } else { t!("build-code-value") };
+                crate::action::flow_text_with_vars(ui, value, &hint, true, |ui| {
+                    for var in vars {
+                        if ui.button(var).clicked() {
+                            ui.close();
+                            return Some(format!("{{{{{var}}}}}"));
                         }
-                    });
+                    }
+                    None
                 });
             }
+            ui.add_space(8.0);
             if stored.as_ref() != Some(&owned) && !(stored.is_none() && owned.is_empty()) {
                 args.insert(key, owned);
             }
@@ -97,7 +88,8 @@ pub fn function_value_ui(
     }
     let mut open = None;
     let mut binding = decode(value);
-    ui.menu_button(t!("build-code-custom-function"), |ui| {
+    let resp = ui.add_sized([crate::action::flow_width(ui), 32.0], egui::Button::new(t!("build-code-custom-function")));
+    egui::Popup::menu(&resp).show(|ui| {
         for file in &funcs {
             if ui.button(&file.name).clicked() {
                 binding = Some(FunctionValue {
@@ -677,7 +669,7 @@ mod tests {
         for _ in 0..3 {
             frame(&ctx, &mut app, vec![]);
         }
-        click_label(&ctx, &mut app, "</> Open code");
+        click_label(&ctx, &mut app, "</> Edit Custom Action");
         assert_eq!(app.left, LeftTab::CustomCode);
         assert_eq!(app.schema.code_sel, 1);
         assert!(app.schema.code_return.is_some());

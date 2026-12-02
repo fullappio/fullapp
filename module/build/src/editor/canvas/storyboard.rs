@@ -86,11 +86,12 @@ pub struct StoryUi {
     pub marquee: Option<(Pos2, Pos2)>,
     menu_card: Option<u64>,
     drag: Option<u64>,
+    pub board: Rect,
 }
 
 impl Default for StoryUi {
     fn default() -> Self {
-        StoryUi { pan: Vec2::ZERO, zoom: 1.0, fitted: false, pages_at_fit: 0, viewport_size: Vec2::ZERO, show_nav: true, show_components: false, show_legend: true, show_minimap: true, show_unconnected: false, focus_flow: false, search: String::new(), search_open: false, selected: HashSet::new(), edge: None, marquee: None, menu_card: None, drag: None }
+        StoryUi { pan: Vec2::ZERO, zoom: 1.0, fitted: false, pages_at_fit: 0, viewport_size: Vec2::ZERO, show_nav: true, show_components: false, show_legend: true, show_minimap: true, show_unconnected: false, focus_flow: false, search: String::new(), search_open: false, selected: HashSet::new(), edge: None, marquee: None, menu_card: None, drag: None, board: Rect::NOTHING }
     }
 }
 
@@ -541,6 +542,7 @@ pub fn board(story: &mut StoryUi, canvas: &mut CanvasView, editor: &mut Editor, 
         fit_now = true;
     }
     let area = Rect::from_min_max(pos2(full.left(), bar.bottom() + 6.0), full.max);
+    story.board = area;
     let painter = painter.with_clip_rect(area);
     fit_now |= story.viewport_size != area.size();
     story.viewport_size = area.size();
@@ -1369,7 +1371,7 @@ mod tests {
             assert!((moved[0] - original[0] - delta.x / app.story.zoom).abs() < 0.01);
             assert!((moved[1] - original[1] - delta.y / app.story.zoom).abs() < 0.01);
 
-            let center = pos2((56.0 + size[0] - 8.0) / 2.0, (103.0 + size[1] - 8.0) / 2.0);
+            let center = app.story.board.center();
             let world = (center.to_vec2() - app.story.pan) / app.story.zoom;
             let zoom = app.story.zoom;
             click(&ctx, &mut app, size, "+");

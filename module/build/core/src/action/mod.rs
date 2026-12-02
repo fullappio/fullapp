@@ -382,7 +382,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("hide_snack_bar", "Hide Snack Bar", "Dialogs & Alerts", "▭", &[], None),
     a("alert_dialog", "Alert Dialog", "Dialogs & Alerts", "⚠", &[p("title", "Title", P::Text, "Heads up"), p("message", "Message", P::Multiline, ""), p("button", "Button text", P::Text, "Ok")], None),
     a("confirm_dialog", "Confirm Dialog", "Dialogs & Alerts", "❔", &[p("title", "Title", P::Text, "Are you sure?"), p("message", "Message", P::Multiline, ""), p("cancel", "Cancel text", P::Text, "Cancel"), p("confirm", "Confirm text", P::Text, "Confirm")], Some("confirmDialogResponse")),
-    a("informational_dialog", "Informational Dialog", "Dialogs & Alerts", "ℹ", &[p("title", "Title", P::Text, "Info"), p("message", "Message", P::Multiline, ""), p("button", "Button text", P::Text, "Ok")], None),
+    a("informational_dialog", "Informational Dialog", "Dialogs & Alerts", "ℹ", &[p("title", "Title", P::Text, "Info"), p("message", "Message", P::Multiline, ""), p("button", "Button text", P::Text, "Ok"), p("non_blocking", "Non-Blocking", P::Bool, "false")], None),
     a("custom_dialog", "Custom Dialog", "Dialogs & Alerts", "▣", &[p("component", "Component", P::Component, ""), p("dismissible", "Close by tapping outside", P::Bool, "true")], None),
     a("dismiss_dialog", "Dismiss Dialog", "Dialogs & Alerts", "✕", &[], None),
     a("page_view", "Page View", "Widgets", "▣", &[p("widget", "Page View", P::Widget(&[Kind::PageView]), ""), p("action", "Action", P::Choice(NEXT_PREV_JUMP), "Next"), p("index", "Page index", P::Number, "0")], None),
@@ -512,7 +512,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("speech_to_text", "Speech to Text", "AI", "🎙", &[p("audio", "Audio URL", P::Text, "")], Some("transcript")),
     a("custom_action", "Custom Action", "Custom Code", "</>", &[p("name", "Action name", P::Text, "myCustomAction"), p("arguments", "Arguments (name: value)", P::Multiline, ""), p("non_blocking", "Non-blocking (don't wait for it)", P::Bool, "false")], Some("")),
     a("custom_function", "Custom Function", "Custom Code", "ƒ", &[p("name", "Function name", P::Text, "")], Some("")),
-    a("action_block", "Action Block", "Custom Code", "▦", &[p("name", "Action block", P::Text, "myActionBlock")], None),
+    a("action_block", "Action Block", "Custom Code", "▦", &[p("name", "Action block", P::Text, "myActionBlock"), p("update_page_after", "Update Page After", P::Bool, "true"), p("non_blocking", "Non-Blocking", P::Bool, "false")], None),
     a("return_value", "Return Value", "Custom Code", "↵", &[p("value", "Value", P::Text, "")], None),
     a("custom_code_call", "Custom Code", "Custom Code", "</>", &[p("code", "Dart code", P::Multiline, "")], None),
     a("loop_counter", "Loop Counter", "Utilities", "#", &[p("name", "Counter", P::Text, "loopIndex"), p("value", "Value (Dart)", P::Text, "0"), p("assign", "Change it (not declare it)", P::Bool, "false")], None),
@@ -1211,13 +1211,18 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen) -> Vec<String
             "  ),".into(),
             ") ?? false;".into(),
         ],
-        "informational_dialog" => vec![
-            "await showDialog(".into(),
-            "  context: context,".into(),
-            format!("  builder: (alertDialogContext) => AlertDialog(title: Text({}), content: Text({}), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text({}))]),", q(c.get("title")), q(c.get("message")),
-                q(if c.params.contains_key("button") { c.get("button") } else { "Ok" })),
-            ");".into(),
-        ],
+        "informational_dialog" => {
+            // Non-Blocking: FlutterFlow starts the dialog and moves on to the
+            // next action; without the toggle the flow waits until it closes.
+            let opening = if c.get("non_blocking") == "true" { "showDialog(" } else { "await showDialog(" };
+            vec![
+                opening.into(),
+                "  context: context,".into(),
+                format!("  builder: (alertDialogContext) => AlertDialog(title: Text({}), content: Text({}), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text({}))]),", q(c.get("title")), q(c.get("message")),
+                    q(if c.params.contains_key("button") { c.get("button") } else { "Ok" })),
+                ");".into(),
+            ]
+        }
         "bottom_sheet" => match comp("component") {
             Some(n) => {
                 let params = project.component(c.get("component").parse().unwrap_or(0)).map(|x| x.root.inspector.component_parameters.clone()).unwrap_or_default();
@@ -1475,8 +1480,33 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen) -> Vec<String
                     else if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::export::codegen::dart_str(value) } else { value.to_string() };
                 Some(format!(" {}: {code}", ident(&v.name)))
             }).collect()).unwrap_or_default();
-            if c.output.trim().is_empty() { vec![format!("await {callee}(context,{});", args.join(","))] }
-            else { vec![format!("final {out} = await {callee}(context,{});", args.join(","))] }
+            let non_blocking = c.get("non_blocking") == "true";
+            // FlutterFlow's "Update Page After" (proto field `shouldSetState`)
+            // rebuilds the page once the block has run: an action block is a
+            // plain function, so its state updates only show after this call
+            // site asks for a rebuild. Inside an action block there is no
+            // State to refresh, hence the guard.
+            let update_page_after = c.get("update_page_after") != "false" && !g.in_action_block;
+            let call = format!("{callee}(context,{})", args.join(","));
+            let mut lines = if c.output.trim().is_empty() {
+                if non_blocking { vec![format!("{call};")] } else { vec![format!("await {call};")] }
+            } else if non_blocking {
+                // Non-blocking means the flow doesn't wait: the output variable
+                // holds the pending Future, as FlutterFlow leaves it.
+                vec![format!("final {out} = {call};")]
+            } else {
+                vec![format!("final {out} = await {call};")]
+            };
+            if update_page_after {
+                if non_blocking {
+                    // Refresh when the block finishes without making the flow wait.
+                    let line = lines[0].trim_end_matches(';').to_string();
+                    lines[0] = format!("{line}.whenComplete(() => safeSetState(() {{}}));");
+                } else {
+                    lines.push("safeSetState(() {});".into());
+                }
+            }
+            lines
         }
         "custom_code_call" => c.get("code").lines().map(String::from).collect(),
         "class_call_method" => class_method_call(c, project, &out),
@@ -1769,10 +1799,10 @@ pub fn glyph(a: &Action) -> &'static str {
 
 pub const NODE_W: f32 = 235.0;
 pub const NODE_H: f32 = 78.0;
-pub const GAP: f32 = 46.0;
+pub const GAP: f32 = 100.0;
 pub const BR_GAP: f32 = 44.0;
-pub const SPLIT: f32 = 16.0;
-pub const LABEL_H: f32 = 40.0;
+pub const SPLIT: f32 = 30.0;
+pub const LABEL_H: f32 = 0.0;
 pub const MERGE_H: f32 = 30.0;
 pub const LOOP_SIDE: f32 = 26.0;
 pub const ZOOM_MAX: f32 = 2.5;
@@ -1816,6 +1846,7 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
                 ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code"),
                 ("Log In (Custom Authentication)", "custom_auth_login"), ("Update Authenticated User", "custom_auth_update")]),
             Do("Algolia Search", "algolia_search"), Do("Generate Current Page Link", "generate_current_page_link")]),
+        ("App Events", '\u{e13c}', vec![]),
         ("State Management", '\u{e473}', vec![Do("Update App State", "update_app_state"), Do("Rebuild Page", "rebuild"), Do("Update Page State", "update_page_state"),
             Do("Clear Query Cache", "clear_query_cache"), Do("Set Form Field", "set_form_field"), Do("Reset Form Fields", "reset_form_fields"), Do("Toggle Expandable Widget", "toggle_expandable")]),
         ("Widget/UI Interactions", '\u{e412}', vec![Do("Bottom Sheet", "bottom_sheet"), Do("Date/Time Picker", "date_time_picker"), Do("Color Picker", "color_picker"),
@@ -1838,6 +1869,7 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
             Do("Razorpay Payment", "razorpay"), Group("OneSignal", &[("OneSignal Notification", "onesignal")]), Group("AdMob", &[("AdMob Interstitial", "admob")]),
             Group("AI Agent", &[("AI Agent", "ai_agent"), ("Gemini", "gemini")]), Group("TTS Agent", &[("Text to Speech", "text_to_speech")]),
             Group("STT Agent", &[("Speech to Text", "speech_to_text")]), Group("Image Generation Agent", &[("Generate Image", "image_gen")]), Group("Video Generation Agent", &[("Generate Video", "video_gen")])]),
+        ("App Action Blocks", '\u{e093}', vec![]),
         ("Custom Actions", '\u{e093}', vec![]),
         ("Firebase Cloud Function", '\u{e0d2}', vec![]),
         ("Supabase Edge Function", '\u{e1b4}', vec![]),
@@ -1862,3 +1894,64 @@ pub mod code_expr;
 pub mod export;
 pub mod online;
 pub mod shortcuts;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(kind: &str) -> ActionCall {
+        new_call(def(kind).expect("the action is in the catalogue"))
+    }
+
+    fn block_lines(non_blocking: &str, update_page_after: &str, in_action_block: bool) -> Vec<String> {
+        let mut p = Project::blank("Action blocks");
+        p.action_blocks.push(ActionBlock { id: crate::core::model::new_id(), name: "refresh".into(), ..Default::default() });
+        let mut c = call("action_block");
+        c.params.insert("name".into(), "refresh".into());
+        c.params.insert("non_blocking".into(), non_blocking.into());
+        c.params.insert("update_page_after".into(), update_page_after.into());
+        let g = crate::export::codegen::Gen { page: Some(p.pages[0].id), in_action_block, ..crate::export::codegen::Gen::new(&p) };
+        dart_lines(&c, &g)
+    }
+
+    #[test]
+    fn action_blocks_are_awaited_and_update_the_page_by_default() {
+        assert_eq!(block_lines("false", "true", false).join("\n"), "await action_blocks.refresh(context,);\nsafeSetState(() {});");
+    }
+
+    #[test]
+    fn action_blocks_honour_non_blocking_and_update_page_after() {
+        // Non-Blocking: the flow moves on; Update Page After still refreshes
+        // once the block finishes.
+        assert_eq!(block_lines("true", "true", false).join("\n"), "action_blocks.refresh(context,).whenComplete(() => safeSetState(() {}));");
+        assert_eq!(block_lines("true", "false", false).join("\n"), "action_blocks.refresh(context,);");
+        assert_eq!(block_lines("false", "false", false).join("\n"), "await action_blocks.refresh(context,);");
+        // An action block has no State of its own: it can't refresh a page.
+        assert_eq!(block_lines("false", "true", true).join("\n"), "await action_blocks.refresh(context,);");
+    }
+
+    #[test]
+    fn informational_dialogs_wait_unless_non_blocking() {
+        let p = Project::blank("Dialogs");
+        let g = crate::export::codegen::Gen::new(&p);
+        let mut c = call("informational_dialog");
+        let waited = dart_lines(&c, &g);
+        assert_eq!(waited.first().map(String::as_str), Some("await showDialog("));
+        assert_eq!(waited.last().map(String::as_str), Some(");"));
+        c.params.insert("non_blocking".into(), "true".into());
+        let started = dart_lines(&c, &g);
+        assert_eq!(started.first().map(String::as_str), Some("showDialog("));
+        assert_eq!(&started[1..], &waited[1..]);
+    }
+
+    #[test]
+    fn the_catalogue_carries_the_flutterflow_toggles() {
+        let block = call("action_block");
+        assert_eq!((block.get("update_page_after"), block.get("non_blocking")), ("true", "false"));
+        let dialog = call("informational_dialog");
+        assert_eq!(dialog.get("non_blocking"), "false");
+        // The custom action keeps the Non-Blocking it already had.
+        let custom = call("custom_action");
+        assert_eq!(custom.get("non_blocking"), "false");
+    }
+}

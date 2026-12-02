@@ -105,7 +105,8 @@
    "ordre": 5,
    "dossier": "evidence/parite/actions",
    "etats": "actions-",
-   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 18 états du panneau Actions (onglet Actions, menu Add Action, 13 catégories, Action Blocks, menu du déclencheur, menu kebab) rejoués et comparés au pixel ; les 144 captures d'origine restent dans evidence/rubriques20261114/orig/04-actions. Les états ne sont pas encore rejoués pour les 126 autres captures."
+   "note": "Passe du 14/11 (FlutterFlow 7.2.41) : 18 états du panneau Actions (onglet Actions, menu Add Action, 13 catégories, Action Blocks, menu du déclencheur, menu kebab) rejoués et comparés au pixel ; les 144 captures d'origine restent dans evidence/rubriques20261114/orig/04-actions. L'Action Flow Editor complet (panneaux gauche, centre, droit) a été aligné sur la capture 7.2.44 de VocoStar le 01/12 : preuves evidence/parite/actions, mesure doc/mesure/action-flow-editor-20261201.md. Le 02/12, le panneau droit a été capturé dans FlutterFlow 7.2.45 (Mac) et aligné : formulaire par action, cartes/valeurs, fenêtre Set Variable ; preuves evidence/parite/actions/pairs/right-*.png et doc/mesure/action-flow-editor-panneau-droit-20261202.md.",
+   "editeur": "evidence/parite/actions"
   },
   {
    "id": "actions",
@@ -705,6 +706,18 @@
    "statut": "fait",
    "section": "espace-utilisateur",
    "note": "Captures FlutterFlow 00-menu à 07-billing comparées aux rendus FullApp : menu de 262 px depuis l'avatar, Theme System/Light/Dark, page Account (Profile, Sign in, Appearance, Interface size, New UI), dialogues Sign out / Update Email / Add a password et page Billing statique. Écarts résiduels 0–5 px sur le menu, 4–6 px sur les champs Account, 6–30 px sur les sections après défilement ; Google/Stripe/invitations hors portée."
+  },
+  {
+   "titre": "Action Flow Editor : parité des panneaux gauche, centre et droit",
+   "statut": "fait",
+   "section": "actions-panel",
+   "note": "Capture 7.2.44 (VocoStar, bouton Generate) reproduite dans FullApp à 100 %, 1342x1340. Panneaux 300 / 552 / 338, en-tête 52, cadre 1192x1240, cartes 84/62, connecteurs #4237E6, états des déclencheurs, panneau droit « Set Condition for Action ». Preuves : evidence/parite/actions/pairs/06b-modal.png, SPEC.md, ecarts/action-flow-editor.json ; doc/mesure/action-flow-editor-20261201.md."
+  },
+  {
+   "titre": "Action Flow Editor : panneau droit 7.2.45 (cartes, chips, Set Variable)",
+   "statut": "fait",
+   "section": "actions-panel",
+   "note": "15 captures FlutterFlow 7.2.45 obtenues sur MabzaMini (Custom Action, Action Block, Navigate To, Play Sound, Informational Dialog, condition ouverte/imbriquée, menus). FullApp : select d'action, cartes repliables, chips, Non-Blocking/Update Page After (modèle + import/export), fenêtres Set Variable. Écarts restants : Apply Opposite/UI Builder Display non modélisés, picker en panneau complet, menu de carte, Audio Type d'interface, + Define."
   }
  ]
 }

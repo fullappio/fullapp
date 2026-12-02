@@ -376,7 +376,7 @@ impl<'a> Gen<'a> {
     pub fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
         let mut g=self.child();
         if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _values['{}'] = {variable}; }});",n.id));}
-        for flow in &n.flows {if triggers.contains(&flow.trigger) {
+        for flow in &n.flows {if triggers.contains(&flow.trigger) && !flow.actions.is_empty() {
             let conditional=match flow.trigger {Trigger::OnToggledOn=>Some(format!("{variable} == true")),Trigger::OnToggledOff=>Some(format!("{variable} == false")),_=>None};
             if let Some(condition)=conditional.as_ref(){g.line(0,&format!("if ({condition}) {{"));}
             g.actions(usize::from(conditional.is_some()),&flow.actions);
@@ -396,7 +396,7 @@ impl<'a> Gen<'a> {
                 code=code.replace(&old,&format!("({variable}) async {{\n{body}}}"));
             }
         }
-        if n.flows.iter().any(|f|f.trigger==Trigger::OnFocusChange) {
+        if n.flows.iter().any(|f|f.trigger==Trigger::OnFocusChange && !f.actions.is_empty()) {
             let body=self.callback_body(n,&[Trigger::OnFocusChange],"");
             let expression=code.trim_end().trim_end_matches(',');
             code=format!("Focus(onFocusChange: (focused) async {{\n{body}}}, child: {expression}),\n");

@@ -8,32 +8,31 @@ use crate::core::project_setting as setting;
 
 fn value_row(ui: &mut egui::Ui, label: &str, help: &str, value: &mut String, vars: &[String]) -> bool {
     use egui::RichText;
-    let mut changed = false;
-    let r = ui.label(RichText::new(label).color(hue(ui, Role::TextMuted)).size(12.5));
+    let r = ui.label(RichText::new(label).color(hue(ui, Role::TextMuted)).size(12.0));
     if !help.is_empty() {
         r.on_hover_text(help);
     }
-    ui.horizontal(|ui| {
-        changed |= ui.add(egui::TextEdit::singleline(value).desired_width((ui.available_width() - 48.0).max(80.0))).changed();
-        ui.menu_button("{x}", |ui| {
-            for var in vars {
-                if ui.button(var).clicked() {
-                    *value = format!("{{{{{var}}}}}");
-                    changed = true;
-                    ui.close();
-                }
+    ui.add_space(4.0);
+    let changed = crate::action::flow_text_with_vars(ui, value, "", true, |ui| {
+        for var in vars {
+            if ui.button(var).clicked() {
+                ui.close();
+                return Some(format!("{{{{{var}}}}}"));
             }
-        });
+        }
+        None
     });
+    ui.add_space(8.0);
     changed
 }
 
 fn name_choice(ui: &mut egui::Ui, id: &str, label: &str, value: &mut String, names: &[String], none: &str) -> bool {
     use egui::RichText;
-    ui.label(RichText::new(label).color(hue(ui, Role::TextMuted)).size(12.5));
+    ui.label(RichText::new(label).color(hue(ui, Role::TextMuted)).size(12.0));
+    ui.add_space(4.0);
     let before = value.clone();
     let shown = if value.is_empty() { none.to_string() } else if names.contains(value) { value.clone() } else { format!("{value} (not found)") };
-    egui::ComboBox::from_id_salt(id).selected_text(shown).width(260.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(shown).width(crate::action::flow_width(ui)).show_ui(ui, |ui| {
         ui.selectable_value(value, String::new(), none);
         for n in names {
             ui.selectable_value(value, n.clone(), n);
@@ -193,7 +192,7 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
             let mut ty = if c.get("type").is_empty() { CHAT_TYPES[0].to_string() } else { c.get("type").to_string() };
             ui.label(RichText::new(t!("build-action-chat-action-type")).color(muted).size(12.5)).on_hover_text(t!("build-action-whether-to-create-a-group"));
             let before = ty.clone();
-            egui::ComboBox::from_id_salt("chat_action_type").selected_text(&ty).width(260.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("chat_action_type").selected_text(&ty).width(crate::action::flow_width(ui)).show_ui(ui, |ui| {
                 for t in CHAT_TYPES { ui.selectable_value(&mut ty, t.to_string(), *t); }
             });
             if ty != before { c.params.insert("type".into(), ty.clone()); changed = true; }
@@ -204,7 +203,7 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
             let mut mode = if c.get("users_mode").is_empty() { t!("build-action-multiple-users").to_string() } else { c.get("users_mode").to_string() };
             ui.label(RichText::new(t!("build-action-single-or-multiple-users")).color(muted).size(12.5));
             let before = mode.clone();
-            egui::ComboBox::from_id_salt("chat_users_mode").selected_text(&mode).width(260.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("chat_users_mode").selected_text(&mode).width(crate::action::flow_width(ui)).show_ui(ui, |ui| {
                 for t in [t!("build-action-multiple-users"), t!("build-action-single-user")] { ui.selectable_value(&mut mode, t.to_string(), t); }
             });
             if mode != before { c.params.insert("users_mode".into(), mode); changed = true; }

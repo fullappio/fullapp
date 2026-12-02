@@ -962,7 +962,6 @@ impl<'a> Reader<'a> {
                     } else { self.value(arg.get("value"), owner, None) };
                     c.params.insert(format!("arg:{param}"), value);
                 }
-                if flag(body, "nonBlocking") == Some(true) { c.params.insert("non_blocking".into(), "true".into()); }
                 c.output = output.clone();
                 c
             }
@@ -981,6 +980,11 @@ impl<'a> Reader<'a> {
                     let value = self.value(arg.get("value"), owner, None);
                     c.params.insert(format!("arg:{param}"), value);
                 }
+                // "Update Page After" is the proto field `shouldSetState`:
+                // true means the page rebuilds once the block has run, which is
+                // also FlutterFlow's default (the field is absent in projects
+                // saved before the toggle existed).
+                c.params.insert("update_page_after".into(), flag(v, "shouldSetState").unwrap_or(true).to_string());
                 c.output = output.clone();
                 c
             }
@@ -1036,6 +1040,10 @@ impl<'a> Reader<'a> {
                     for (key, field) in [("title", "title"), ("message", "message"), ("button", "dismissText")] {
                         let text = self.text(d.get(field), owner);
                         c.params.insert(key.into(), if key == "button" && text.is_empty() { "Ok".into() } else { text });
+                    }
+                    // Older projects keep Non-Blocking inside the dialog itself.
+                    if flag(d, "nonBlocking").or_else(|| flag(d, "legacyNonBlocking")) == Some(true) {
+                        c.params.insert("non_blocking".into(), "true".into());
                     }
                     c
                 }
@@ -1179,6 +1187,18 @@ impl<'a> Reader<'a> {
             },
         };
         if flag(body, "disableAction") == Some(true) { c.disabled = true; }
+        // Non-Blocking lives on the action wrapper (`nonBlocking`, field 80) in
+        // FlutterFlow, not inside the action: custom actions, action blocks and
+        // informational dialogs all carry the same toggle. Old projects name it
+        // `legacyNonBlocking`, sometimes inside the action's own value (dialogs,
+        // animations), so both places are read.
+        let non_blocking = (flag(body, "nonBlocking")
+            .or_else(|| flag(body, "legacyNonBlocking"))
+            .or_else(|| flag(v, "nonBlocking"))
+            .or_else(|| flag(v, "legacyNonBlocking"))) == Some(true);
+        if non_blocking && matches!(c.kind.as_str(), "custom_action" | "action_block" | "informational_dialog") {
+            c.params.insert("non_blocking".into(), "true".into());
+        }
         Ok(vec![Action::Do(c)])
     }
 

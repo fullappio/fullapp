@@ -646,7 +646,7 @@ fn tree_files(files: &mut Vec<(String, Value)>, base: &str, scaffold: &str, root
     while let Some(n) = stack.pop() {
         let dir = format!("{base}/{outline_name}/node/id-{}_{}", type_name(n), key(n.id));
         files.push((format!("{dir}.yaml"), node_json(n)));
-        for (i, flow) in n.flows.iter().enumerate() { chain_files(files, &dir, n.id, &trigger_name(flow.trigger), &flow.actions, i); }
+        for (i, flow) in n.flows.iter().filter(|f| !f.actions.is_empty()).enumerate() { chain_files(files, &dir, n.id, &trigger_name(flow.trigger), &flow.actions, i); }
         stack.extend(n.children.iter());
     }
 }

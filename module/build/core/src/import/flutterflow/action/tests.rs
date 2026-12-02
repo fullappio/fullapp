@@ -176,6 +176,47 @@ fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
 }
 
 #[test]
+fn non_blocking_and_update_page_after_come_over_for_blocks_and_dialogs() {
+    let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\n    followUpAction:\n      key: s3\n      action:\n        key: a3\n      followUpAction:\n        key: s4\n        action:\n          key: a4\ntrigger:\n  triggerType: ON_TAP\n";
+    let extra = trigger("Button_b1", "ON_TAP", chain, &[
+        ("a1", "executeActionComponent:\n  actionComponentIdentifier:\n    name: refresh\n    key: blk1\n  argumentValues:\n    arguments: {}\n  shouldSetState: false\nnonBlocking: true\n"),
+        ("a2", "executeActionComponent:\n  actionComponentIdentifier:\n    name: refresh\n    key: blk1\n  argumentValues:\n    arguments: {}\n"),
+        ("a3", "alertDialog:\n  informationalDialog:\n    title:\n      textValue:\n        inputValue: Hi\n    message:\n      textValue:\n        inputValue: There\nnonBlocking: true\n"),
+        ("a4", "alertDialog:\n  informationalDialog:\n    title:\n      textValue:\n        inputValue: Hi\n    message:\n      textValue:\n        inputValue: There\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0];
+    let c = calls(&flow.actions);
+    assert_eq!(c.len(), 4);
+    assert_eq!((c[0].kind.as_str(), c[0].get("non_blocking"), c[0].get("update_page_after")), ("action_block", "true", "false"));
+    assert_eq!((c[1].kind.as_str(), c[1].get("non_blocking"), c[1].get("update_page_after")), ("action_block", "false", "true"));
+    assert_eq!((c[2].kind.as_str(), c[2].get("non_blocking")), ("informational_dialog", "true"));
+    assert_eq!((c[3].kind.as_str(), c[3].get("non_blocking")), ("informational_dialog", "false"));
+    let code = crate::export::codegen::page_file(&project, page(&project, "Home")).text;
+    let lines: Vec<&str> = code.lines().map(str::trim).collect();
+    let started = lines.iter().position(|l| *l == "action_blocks.refresh(context,);").unwrap_or_else(|| panic!("the non-blocking call is missing:\n{code}"));
+    assert!(!lines.get(started + 1).is_some_and(|l| l.starts_with("safeSetState")), "Update Page After is off, the page shouldn't rebuild:\n{code}");
+    let waited = lines.iter().position(|l| *l == "await action_blocks.refresh(context,);").unwrap_or_else(|| panic!("the awaited call is missing:\n{code}"));
+    assert_eq!(lines.get(waited + 1), Some(&"safeSetState(() {});"), "{code}");
+    assert_eq!(code.matches("showDialog(").count(), 2, "{code}");
+    assert_eq!(code.matches("await showDialog(").count(), 1, "{code}");
+}
+
+#[test]
+fn an_old_dialog_keeps_its_non_blocking() {
+    let extra = trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\ntrigger:\n  triggerType: ON_TAP\n", &[
+        ("a1", "alertDialog:\n  informationalDialog:\n    title:\n      textValue:\n        inputValue: Hi\n    message:\n      textValue:\n        inputValue: There\n    legacyNonBlocking: true\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let call = calls(&page(&project, "Home").root.children[0].flows[0].actions)[0];
+    assert_eq!((call.kind.as_str(), call.get("non_blocking")), ("informational_dialog", "true"));
+    let code = crate::export::codegen::page_file(&project, page(&project, "Home")).text;
+    assert!(!code.contains("await showDialog("), "{code}");
+}
+
+#[test]
 fn local_app_event_handlers_keep_their_event_and_block() {
     let mut extra = trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\ntrigger:\n  triggerType: ON_TAP\n", &[
         ("a1", "addLocalAppEventHandlerAction:\n  appEventIdentifier:\n    name: localChanged\n    key: ev2\n  onLocalEventHandlerActionComponentIdentifier:\n    name: refresh\n    key: blk1\n"),

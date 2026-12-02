@@ -3397,14 +3397,15 @@ pub fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<(String
 
 fn show_flows(kind: Kind, flows: &Value, project: &Project, id: Option<u64>) -> Option<Vec<(String, String)>> {
     let list = flows.as_array()?;
-    let original: Vec<crate::core::model::ActionFlow> = serde_json::from_value(flows.clone()).ok()?;
+    let original: Vec<crate::core::model::ActionFlow> = serde_json::from_value::<Vec<crate::core::model::ActionFlow>>(flows.clone()).ok()?.into_iter().filter(|f| !f.actions.is_empty()).collect();
     let mut out: Vec<(String, String)> = vec![];
     let mut i = 0;
     while i < list.len() {
         let trigger = list[i].get("trigger")?.as_str()?;
         let actions = list[i].get("actions")?.as_array()?;
         if actions.is_empty() {
-            return None;
+            i += 1;
+            continue;
         }
         let (name, param, take) = match trigger {
             "OnTap" if matches!(kind, Kind::Button | Kind::IconButton) => ("onPressed", false, 1),
