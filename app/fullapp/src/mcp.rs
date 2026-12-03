@@ -18,7 +18,7 @@ impl Studios {
     pub(crate) fn new(dir: &Path) -> Studios {
         Studios {
             context: fullapp_build::ai::mcp_tools::context(dir),
-            studios: crate::shell::registered().filter_map(|info| info.mcp_tools).collect(),
+            studios: crate::shell::registered().flat_map(|info| info.mcp_tools.iter().copied()).collect(),
         }
     }
 

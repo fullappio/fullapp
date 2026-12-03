@@ -157,7 +157,7 @@ mod app_tests {
         let start = app.project.get().clone();
         assert!(type_in_a_field(&ctx, &mut app, &start));
         let typed = app.project.get().clone();
-        let document = include_str!("../../../design/data/mediconnect_design.json");
+        let document = include_str!("../design/data/mediconnect_design.json");
         let design: fullapp_module::design::model::Design = serde_json::from_str(document).unwrap();
         let mut shell = fullapp_module::Shell::default();
         shell.request(fullapp_module::Request::Send {

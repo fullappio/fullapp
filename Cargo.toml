@@ -3,8 +3,6 @@ members = [
     "app/fullapp",
     "module/build",
     "module/build/core",
-    "module/design",
-    "module/screen",
     "lib/module",
     "lib/ui",
     "lib/theme",
@@ -28,8 +26,6 @@ eframe = { version = "0.33", default-features = false }
 rfd = "0.16"
 fullapp-build = { path = "module/build" }
 fullapp-build-core = { path = "module/build/core" }
-fullapp-design = { path = "module/design" }
-fullapp-screen = { path = "module/screen" }
 fullapp-module = { path = "lib/module", default-features = false }
 fullapp-ui = { path = "lib/ui" }
 fullapp-theme = { path = "lib/theme" }

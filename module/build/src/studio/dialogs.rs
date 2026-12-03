@@ -639,6 +639,8 @@ fn command_palette_now(app: &mut FlowApp, ctx: &egui::Context) {
             (LeftTab::AppEvents, "build-studio-tab-app-events"),
             (LeftTab::AiAgents, "build-studio-tab-ai-agents"),
             (LeftTab::TestPilot, "build-studio-tab-test-pilot"),
+            (LeftTab::Design, "build-studio-tab-design"),
+            (LeftTab::Screens, "build-studio-tab-screens"),
             (LeftTab::Storyboard, "build-studio-tab-storyboard"),
             (LeftTab::TestMode, "build-studio-tab-test-mode-tab"),
             (LeftTab::Settings, "build-studio-tab-settings-and-integrations"),

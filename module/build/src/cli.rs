@@ -27,7 +27,16 @@ const fn with_value(name: &'static str, usage: &'static str, help: &'static str,
     Command { name, trigger: Trigger::FlagWithValue, usage, help, run }
 }
 
+const SCREENS: Command = Command {
+    name: "screens",
+    trigger: Trigger::Word,
+    usage: "export <project.json> <output.zip> [language|all]",
+    help: "The project's App Store screenshots exported as a ZIP (every language without one).",
+    run: crate::screen::screens_command,
+};
+
 pub const COMMANDS: &[Command] = &[
+    SCREENS,
     flag("--marketplace-schema", "learn|check <marketplace-local> [--out <folder>] [--schema <file>]",
         "The proto schema the templates are read with, learned from their JSON, or checked against it.", marketplace_schema),
     flag("--marketplace-assets", "<marketplace-local> [--workers N] [--refresh] [--retry-dead]",

@@ -92,6 +92,8 @@ pub enum LeftTab {
     AppEvents,
     AiAgents,
     TestPilot,
+    Design,
+    Screens,
 }
 
 impl LeftTab {
@@ -115,6 +117,8 @@ impl LeftTab {
             Self::AppEvents => "app-events",
             Self::AiAgents => "ai-agents",
             Self::TestPilot => "test-pilot",
+            Self::Design => "design",
+            Self::Screens => "screens",
         }
     }
 
@@ -122,7 +126,7 @@ impl LeftTab {
         [
             Self::Palette, Self::Pages, Self::Search, Self::Components, Self::Storyboard, Self::TestMode, Self::DataTypes,
             Self::Backend, Self::CloudFunctions, Self::CustomCode, Self::AppState, Self::Media, Self::Theme, Self::Settings,
-            Self::ApiCalls, Self::AppEvents, Self::AiAgents, Self::TestPilot,
+            Self::ApiCalls, Self::AppEvents, Self::AiAgents, Self::TestPilot, Self::Design, Self::Screens,
         ].into_iter().find(|tab| tab.key() == key)
     }
 }
@@ -177,7 +181,8 @@ pub struct FlowApp {
     pub agent_preferences: Option<ModuleId>,
     pub open_preferences: bool,
     pub outbox: Vec<Request>,
-    pub companions: Option<std::rc::Rc<std::cell::RefCell<dyn fullapp_module::Companions>>>,
+    pub design: crate::design::App,
+    pub screens: crate::screen::Studio,
     pub projects: Vec<ProjectEntry>,
     pub unreadable_projects: Vec<(PathBuf, String)>,
     pub canvas: crate::editor::canvas::CanvasView,
@@ -355,7 +360,8 @@ impl FlowApp {
             agent_preferences: None,
             open_preferences: false,
             outbox: Vec::new(),
-            companions: None,
+            design: crate::design::App::new(),
+            screens: crate::screen::Studio::new(),
             projects: vec![],
             unreadable_projects: vec![],
             canvas: Default::default(),
@@ -474,6 +480,8 @@ impl FlowApp {
                     "events" => LeftTab::AppEvents,
                     "agents" => LeftTab::AiAgents,
                     "tests" => LeftTab::TestPilot,
+                    "design" => LeftTab::Design,
+                    "screens" | "screen" => LeftTab::Screens,
                     "ai" => {
                         app.ai.open = true;
                         app.editor.left
@@ -723,6 +731,7 @@ impl FlowApp {
         self.canvas.status_bar = crate::core::project_setting::display::STATUS_BAR.on(&self.editor.project);
         self.canvas.capture = None;
         self.editor.path = path.filter(|path| !path.as_os_str().is_empty());
+        self.open_studio_documents();
         self.palette.open(self.editor.path.as_deref());
         self.editor.editing = Editing::Page(first);
         self.editor.selected = None;
@@ -744,6 +753,23 @@ impl FlowApp {
             self.editor.dirty_at = Some(self.editor.time);
             self.dialogs.code_rewrites = rewritten;
             self.dialogs.code_rewrite_undo = true;
+        }
+    }
+
+    fn open_studio_documents(&mut self) {
+        match ProjectDirs::from_path(self.editor.path.as_deref()) {
+            Some(dirs) => {
+                if let Err(error) = self.design.open(&dirs) {
+                    self.editor.toast(error);
+                }
+                if let Err(error) = self.screens.open(&dirs) {
+                    self.editor.toast(error);
+                }
+            }
+            None => {
+                self.design.reset(&self.editor.project.name);
+                self.screens.close();
+            }
         }
     }
 
@@ -965,6 +991,7 @@ impl FlowApp {
     }
 
     pub fn shortcuts(&mut self, ctx: &egui::Context) {
+        if matches!(self.editor.left, LeftTab::Design | LeftTab::Screens) { return; }
         if egui::Popup::is_any_open(ctx) || self.schema.skills.editor.is_some() || self.schema.skills.deleting.is_some() { return; }
         let typing = ctx.wants_keyboard_input();
         let (z, shift_z, y, k, d, c, v, del, esc, p, up, down) = ctx.input(|i| {
@@ -1173,14 +1200,20 @@ impl FlowApp {
             }
         }
         if width >= 450.0 {
-            let label = match self.editor.editing {
-                Editing::Page(_) => self.editor.editing_name(),
-                Editing::Component(_) => format!("◇ {}", self.editor.editing_name()),
+            let label = match self.editor.left {
+                LeftTab::Design => t!("build-left-rail-design"),
+                LeftTab::Screens => t!("build-left-rail-screens"),
+                _ => match self.editor.editing {
+                    Editing::Page(_) => self.editor.editing_name(),
+                    Editing::Component(_) => format!("◇ {}", self.editor.editing_name()),
+                },
             };
             ui.add(egui::Label::new(RichText::new(label).color(hue(ui, Role::Text)).size(TITLE_TEXT_SIZE)).truncate());
-            if let Some(pg) = self.editor.page() {
-                let link = chrome_icon(LINK_ICON, 16.0).color(hue(ui, Role::TextMuted));
-                ui.label(link).on_hover_text(t!("build-studio-route", route = pg.route.as_str()));
+            if !matches!(self.editor.left, LeftTab::Design | LeftTab::Screens) {
+                if let Some(pg) = self.editor.page() {
+                    let link = chrome_icon(LINK_ICON, 16.0).color(hue(ui, Role::TextMuted));
+                    ui.label(link).on_hover_text(t!("build-studio-route", route = pg.route.as_str()));
+                }
             }
         }
 
@@ -1890,40 +1923,22 @@ impl Module for Build<'_> {
         self.0.build_toolbar(ui, shell);
     }
 
-    fn ui(&mut self, ctx: &egui::Context, _shell: &mut Shell) {
-        self.0.draw_build(ctx);
+    fn ui(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+        self.0.draw_build(ctx, shell);
     }
 
     fn undo(&mut self) { self.0.editor.do_undo(); }
     fn redo(&mut self) { self.0.editor.do_redo(); }
-    fn dirty(&self) -> bool { self.0.editor.dirty_at.is_some() }
+    fn dirty(&self) -> bool {
+        self.0.editor.dirty_at.is_some() || self.0.design.dirty() || self.0.screens.dirty()
+    }
     fn save(&mut self, _dirs: &ProjectDirs) -> ModuleResult { self.0.editor.write_project() }
 
-    fn receive(&mut self, message: fullapp_module::ModuleMessage, shell: &mut Shell) -> ModuleResult {
+    fn receive(&mut self, message: fullapp_module::ModuleMessage, _shell: &mut Shell) -> ModuleResult {
         let fullapp_module::ModuleMessage::ImportDesign(transfer) = message else {
             return Err("Build expects a Design frame.".into());
         };
-        let design: fullapp_module::design::model::Design = serde_json::from_str(&transfer.document).map_err(|error| error.to_string())?;
-        let (page, theme, warnings) = crate::import::design::convert(&self.0.editor.project, &design, transfer.frame, &transfer.sizes)?;
-        let Some(source) = design.frames.iter().find(|source| source.id == transfer.frame) else {
-            return Err("The Design frame no longer exists.".into());
-        };
-        let app = &mut self.0;
-        app.editor.editing = Editing::Page(page.id);
-        app.editor.selected = None;
-        app.canvas.custom_device = Some([source.w, source.h]);
-        app.canvas.landscape = false;
-        app.canvas.zoom = None;
-        app.editor.project.step(|p| {
-            crate::core::project_setting::design::reference_size(page.id).set(p, format!("{},{}", source.w, source.h));
-            p.pages.push(page);
-            p.theme = theme;
-        });
-        app.editor.dirty_at = Some(app.editor.time);
-        app.design_import_warnings = warnings;
-        app.editor.toast(t!("build-studio-design-added-as-an-editable"));
-        shell.request(Request::Activate(ModuleId::Build));
-        Ok(())
+        self.0.import_design(transfer)
     }
 
     fn close(&mut self) {
@@ -1936,6 +1951,29 @@ impl Module for Build<'_> {
 }
 
 impl FlowApp {
+    pub fn import_design(&mut self, transfer: fullapp_module::design::DesignFrame) -> ModuleResult {
+        let design: fullapp_module::design::model::Design = serde_json::from_str(&transfer.document).map_err(|error| error.to_string())?;
+        let (page, theme, warnings) = crate::import::design::convert(&self.editor.project, &design, transfer.frame, &transfer.sizes)?;
+        let Some(source) = design.frames.iter().find(|source| source.id == transfer.frame) else {
+            return Err("The Design frame no longer exists.".into());
+        };
+        self.editor.editing = Editing::Page(page.id);
+        self.editor.selected = None;
+        self.canvas.custom_device = Some([source.w, source.h]);
+        self.canvas.landscape = false;
+        self.canvas.zoom = None;
+        self.editor.project.step(|p| {
+            crate::core::project_setting::design::reference_size(page.id).set(p, format!("{},{}", source.w, source.h));
+            p.pages.push(page);
+            p.theme = theme;
+        });
+        self.editor.dirty_at = Some(self.editor.time);
+        self.design_import_warnings = warnings;
+        self.editor.left = LeftTab::Pages;
+        self.editor.toast(t!("build-studio-design-added-as-an-editable"));
+        Ok(())
+    }
+
     pub fn flush_build(&mut self, force_build_save: bool, others_dirty: bool) -> ModuleResult {
         let dirs = ProjectDirs::from_path(self.editor.path.as_deref());
         let mut build = Build(self);
@@ -1954,10 +1992,11 @@ impl FlowApp {
         if self.editor.no_save {
             return Ok(());
         }
-        let others = self.companions.as_ref().is_some_and(|c| c.borrow().dirty());
+        let others = self.design.dirty() || self.screens.dirty();
         self.flush_build(force_build_save, others)?;
-        if let (Some(dirs), Some(companions)) = (ProjectDirs::from_path(self.editor.path.as_deref()), &self.companions) {
-            companions.borrow_mut().save(&dirs)?;
+        if let Some(dirs) = ProjectDirs::from_path(self.editor.path.as_deref()) {
+            self.design.save(&dirs)?;
+            self.screens.save(&dirs)?;
         }
         Ok(())
     }
@@ -1968,15 +2007,35 @@ impl FlowApp {
             return false;
         }
         Build(self).close();
-        if let Some(companions) = &self.companions {
-            companions.borrow_mut().close();
-        }
+        self.design.close();
+        self.screens.close();
         self.view = View::Dashboard;
         true
     }
 
     pub fn project_path(&self) -> Option<&std::path::Path> {
         self.editor.path.as_deref().filter(|_| !self.editor.no_save)
+    }
+
+    pub fn receive_studio_message(&mut self, to: ModuleId, message: fullapp_module::ModuleMessage, shell: &mut Shell) -> ModuleResult {
+        match (to, message) {
+            (ModuleId::Build, message) => Build(self).receive(message, shell),
+            (ModuleId::Design, message) => {
+                let themed = matches!(message, fullapp_module::ModuleMessage::ApplyTheme(_));
+                let result = self.design.receive(message, shell);
+                if result.is_ok() && themed {
+                    self.editor.toast(t!("build-studio-theme-shared"));
+                }
+                result
+            }
+            (ModuleId::Screen, fullapp_module::ModuleMessage::Screenshot(capture)) => {
+                self.screens.receive(fullapp_module::ModuleMessage::Screenshot(capture), shell)?;
+                self.editor.left = LeftTab::Screens;
+                self.editor.toast(t!("build-studio-screenshot-added"));
+                Ok(())
+            }
+            (ModuleId::Screen, message) => self.screens.receive(message, shell),
+        }
     }
 
     pub fn dispatch_shell(&mut self, ctx: &egui::Context, shell: &mut Shell) {
@@ -1989,8 +2048,15 @@ impl FlowApp {
             }
             let result = match request {
                 Request::Activate(ModuleId::Build) => Ok(()),
-                Request::Send { to: ModuleId::Build, message } => Build(self).receive(message, shell),
-                Request::Activate(id) | Request::Send { to: id, .. } => Err(format!("{id:?} is not open beside Build.")),
+                Request::Activate(ModuleId::Design) => {
+                    self.editor.left = LeftTab::Design;
+                    Ok(())
+                }
+                Request::Activate(ModuleId::Screen) => {
+                    self.editor.left = LeftTab::Screens;
+                    Ok(())
+                }
+                Request::Send { to, message } => self.receive_studio_message(to, message, shell),
                 Request::Preferences(id) => {
                     self.agent_preferences = Some(id);
                     ctx.request_repaint();
@@ -2009,11 +2075,19 @@ impl FlowApp {
                     Ok(())
                 }
                 Request::Undo => {
-                    Build(self).undo();
+                    match self.editor.left {
+                        LeftTab::Design => self.design.undo(),
+                        LeftTab::Screens => self.screens.undo(),
+                        _ => Build(self).undo(),
+                    }
                     Ok(())
                 }
                 Request::Redo => {
-                    Build(self).redo();
+                    match self.editor.left {
+                        LeftTab::Design => self.design.redo(),
+                        LeftTab::Screens => self.screens.redo(),
+                        _ => Build(self).redo(),
+                    }
                     Ok(())
                 }
                 Request::Save => self.flush_project(true),
@@ -2116,6 +2190,8 @@ impl FlowApp {
         if !self.creating() {
             if self.view == View::Editor {
                 self.dispatch_shell(ctx, &mut shell);
+                self.design.tick(ctx, &mut shell);
+                self.screens.tick(ctx, &mut shell);
             }
             self.shortcuts(ctx);
         }
@@ -2133,7 +2209,7 @@ impl FlowApp {
             }
         }
         self.overlays(ctx, true);
-        self.draw_agent_preferences(ctx);
+        self.draw_agent_preferences(ctx, &mut shell);
         self.end_frame(ctx);
         self.dispatch_shell(ctx, &mut shell);
         self.finish_frame(ctx, true);
@@ -2142,7 +2218,7 @@ impl FlowApp {
     pub fn handle_window_close(&mut self, ctx: &egui::Context) {
         if ctx.input(|input| input.viewport().close_requested()) {
             let editing = self.view == View::Editor;
-            if (editing || self.editor.dirty_at.is_some()) && !self.close_project(editing) {
+            if (editing || self.editor.dirty_at.is_some() || self.design.dirty() || self.screens.dirty()) && !self.close_project(editing) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.request_repaint();
             }
@@ -2153,7 +2229,7 @@ impl FlowApp {
         crate::ai::builder::agents_panel(&mut self.local, &mut self.ai, &mut self.editor, ui);
     }
 
-    fn draw_agent_preferences(&mut self, ctx: &egui::Context) {
+    fn draw_agent_preferences(&mut self, ctx: &egui::Context, shell: &mut Shell) {
         let Some(studio) = self.agent_preferences else { return };
         let response = crate::studio::look::over(ctx, || egui::Modal::new(egui::Id::new("fullapp-agent-preferences")).show(ctx, |ui| {
             ui.set_width(520.0);
@@ -2161,7 +2237,11 @@ impl FlowApp {
             ui.separator();
             egui::ScrollArea::vertical().id_salt(studio as u8)
                 .max_height((ctx.content_rect().height() - 190.0).max(250.0))
-                .show(ui, |ui| self.agents_panel(ui));
+                .show(ui, |ui| match studio {
+                    ModuleId::Build => self.agents_panel(ui),
+                    ModuleId::Design => self.design.preferences(ui, shell),
+                    ModuleId::Screen => self.screens.preferences(ui, shell),
+                });
             ui.separator();
             ui.button(t!("done")).clicked()
         }));
@@ -2227,7 +2307,7 @@ impl FlowApp {
         }
     }
 
-    pub fn draw_build(&mut self, ctx: &egui::Context) {
+    pub fn draw_build(&mut self, ctx: &egui::Context, shell: &mut Shell) {
         self.test_mode_sync(ctx);
         egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| self.status_bar(ui));
         if self.preview.running.is_some() && self.preview.kind == PreviewKind::Preview {
@@ -2236,7 +2316,7 @@ impl FlowApp {
             egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::left::rail(self, ui));
             crate::ai::builder::dock(self, ctx);
             if !crate::editor::canvas::workspace::is_builder_tab(self.editor.left) {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::workspace::page(self, ui));
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::workspace::page(self, ui, shell));
             } else {
             let code_open = self.editor.file_editor.path.as_ref().is_some_and(|path| self.editor.project.custom_code.iter()
                 .any(|f| !crate::editor::data::sources::is_server(f) && crate::editor::data::sources::source_path(f) == *path));
@@ -2311,11 +2391,7 @@ impl FlowApp {
         if editing || self.editor.dirty_at.is_some() {
             match self.flush_project(editing) {
                 Err(error) => eprintln!("{error}"),
-                Ok(()) => {
-                    if let Some(companions) = &self.companions {
-                        companions.borrow_mut().close();
-                    }
-                }
+                Ok(()) => {}
             }
         }
         self.shut_down();
@@ -2326,6 +2402,8 @@ impl FlowApp {
         self.dart_preview.stop();
         self.ai.stop();
         self.test_live = None;
+        self.design.close();
+        self.screens.close();
     }
 }
 

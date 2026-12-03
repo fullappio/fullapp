@@ -32,7 +32,6 @@ redémarre. Voir [`doc/livraison.md`](doc/livraison.md).
 | Dossier | Contenu |
 |---|---|
 | `app/fullapp` | l'application (fenêtre, préférences, ligne de commande, serveur MCP) |
-| `module/build` | Build : l'éditeur, l'export Flutter, les imports, la marketplace |
-| `module/design`, `module/screen` | les studios Design et Screen |
+| `module/build` | Build : l'éditeur, l'export Flutter, les imports, la marketplace, Design et App Store Screens |
 | `lib/*` | bibliothèques partagées (modèle, thème, i18n, compte, mises à jour) |
 | `doc/` | architecture, livraison, mesures |

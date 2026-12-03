@@ -43,9 +43,7 @@ pub enum ModuleId {
 pub struct ModuleInfo {
     pub id: ModuleId,
     pub label: &'static str,
-    pub icon: &'static str,
-    pub shortcut: egui::Key,
-    pub mcp_tools: Option<mcp::McpTools>,
+    pub mcp_tools: &'static [mcp::McpTools],
     pub cli_commands: &'static [cli::Command],
 }
 
@@ -131,12 +129,6 @@ impl Shell {
 }
 
 pub type ModuleResult = Result<(), String>;
-
-pub trait Companions {
-    fn dirty(&self) -> bool;
-    fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult;
-    fn close(&mut self);
-}
 
 #[cfg(feature = "ui")]
 pub trait Module {

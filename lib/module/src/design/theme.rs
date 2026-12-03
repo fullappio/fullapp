@@ -476,7 +476,7 @@ pub fn hsl_to_rgb(h: f32, s: f32, l: f32) -> Color32 {
 
 pub fn presets() -> Vec<Theme> {
     thread_local! {
-        static PRESETS: Vec<Theme> = serde_json::from_str(include_str!("../../../../module/design/data/theme_presets.json")).unwrap_or_default();
+        static PRESETS: Vec<Theme> = serde_json::from_str(include_str!("../../../../module/build/src/design/data/theme_presets.json")).unwrap_or_default();
     }
     PRESETS.with(|p| p.clone())
 }

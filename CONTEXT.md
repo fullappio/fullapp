@@ -6,11 +6,11 @@ Un espace de travail Cargo (`Cargo.toml` à la racine) ; le binaire est `target/
 
 | Partie | Dossier |
 |---|---|
-| Le binaire : `main`, ligne de commande lue une fois, serveur MCP qui assemble les outils des studios, coquille (barre des studios, registre, ⌘1/2/3), Préférences (Apparence, Langue, Agents, Studios ; ⌘,) | `app/fullapp/` (`src/cli/`, `src/mcp.rs`, `src/shell/`, `src/preference/`, `locale/`) |
+| Le binaire : `main`, ligne de commande lue une fois, serveur MCP qui assemble les outils du studio, coquille Build, Préférences (Apparence, Langue, Agents, Compte ; ⌘,) | `app/fullapp/` (`src/cli/`, `src/mcp.rs`, `src/shell/`, `src/preference/`, `locale/`) |
 | Studio Build, son interface : l'éditeur d'apps Flutter, le tableau de bord, le canevas, les panneaux, les bancs | `module/build/` |
 | Le cœur de Build, sans egui : le modèle, l'édition, le stockage, les réglages typés, les diagnostics sans mise en page, les déclarations des widgets, l'export Flutter, les imports FlutterFlow et Design, la marketplace locale (import), la relecture du Dart | `module/build/core/` (crate `fullapp-build-core`) |
-| Studio Design (couleurs prises au thème, textes `t!()` dans `locale/<langue>/design.ftl`) | `module/design/` |
-| Studio Screen (captures App Store ; couleurs prises au thème, textes `t!()` dans `locale/<langue>/screen.ftl`) | `module/screen/` |
+| Design, l'onglet du rail de Build (couleurs prises au thème, textes `t!()` dans `module/build/locale/<langue>/design.ftl`) | `module/build/src/design/` |
+| App Store Screens, l'onglet du rail de Build (captures App Store ; textes `t!()` dans `module/build/locale/<langue>/screen.ftl`) | `module/build/src/screen/` |
 | Le contrat d'un studio (`Module`, `ModuleInfo`, `ModuleMessage`, `ProjectDirs`, `Args`, `Command`, `McpTools`) et le document Design que Build importe | `lib/module/` |
 | Composants d'interface : barre de titre, polices, contrôles des pages de réglages (`control/`), fonds de fenêtre, rastériseur ; couleurs prises au thème, textes `t!()` | `lib/ui/` |
 | Thèmes de couleur : rôles (`Role`), préréglages `preset/dark.toml` et `light.toml`, `color(ui, Role::…)`, choix Sombre / Clair / Système, `recolour` (la table qui dérive les visuels egui clairs des sombres) ; les anciennes constantes (`legacy`, tables `PAIRS`) ne sont plus qu'une table de test « sombre = anciennes valeurs » | `lib/theme/` |

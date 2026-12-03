@@ -1603,7 +1603,7 @@ mod tests {
 
     #[test]
     fn mediconnect_frames_convert_and_export_as_build_pages() {
-        let design: design::Design = serde_json::from_str(include_str!("../../../../design/data/mediconnect_design.json"))
+        let design: design::Design = serde_json::from_str(include_str!("../../../src/design/data/mediconnect_design.json"))
         .unwrap();
         let mut project = Project::blank("MediConnect");
         for frame in &design.frames {

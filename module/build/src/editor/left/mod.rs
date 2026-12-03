@@ -36,6 +36,8 @@ const RAIL: &[(LeftTab, &str, char, &str)] = &[
     (LeftTab::Media, "flutterflow-icons", '\u{e968}', "Media Assets"),
     (LeftTab::AiAgents, "material", '\u{f3a8}', "Agents"),
     (LeftTab::AppEvents, "flutterflow-icons", '\u{e9aa}', "App Events"),
+    (LeftTab::Design, "material", '\u{f24f}', "Design"),
+    (LeftTab::Screens, "material", '\u{f345}', "App Store Screens"),
 ];
 
 fn display_label(label: &str) -> String {
@@ -53,6 +55,8 @@ fn display_label(label: &str) -> String {
         "Tests" => t!("build-left-rail-tests"),
         "Agents" => t!("build-left-rail-agents"),
         "App Events" => t!("build-left-rail-app-events"),
+        "Design" => t!("build-left-rail-design"),
+        "App Store Screens" => t!("build-left-rail-screens"),
         "File Explorer (Tab+2)" => t!("build-left-rail-explorer"),
         "Widget Tree (Tab+3)" => t!("build-left-rail-tree"),
         "Theme Settings" => t!("build-left-rail-theme"),
@@ -81,7 +85,6 @@ fn display_label(label: &str) -> String {
         "Undo (⌘ + Z)" => t!("build-left-undo"),
         "Redo (⌘+Shift+Z)" => t!("build-left-redo"),
         "Data" => t!("build-left-category-data"),
-        "Design" => t!("build-left-category-design"),
         "State" => t!("build-left-category-state"),
         "Code" => t!("build-left-category-code"),
         "Pages & Components" => t!("build-left-category-pages-components"),
@@ -459,6 +462,16 @@ mod rail_tests {
     }
 
     #[test]
+    fn design_and_app_store_screens_follow_app_events_in_the_rail() {
+        let keys: Vec<&str> = super::RAIL.iter().map(|(tab, _, _, _)| tab.key()).collect();
+        let at = |key: &str| keys.iter().position(|candidate| *candidate == key).unwrap();
+        assert_eq!(at("design"), at("app-events") + 1);
+        assert_eq!(at("screens"), at("design") + 1);
+        assert_eq!(super::display_label("Design"), t!("build-left-rail-design"));
+        assert_eq!(super::display_label("App Store Screens"), t!("build-left-rail-screens"));
+    }
+
+    #[test]
     fn original_menu_icons_and_brand_have_registered_glyphs() {
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
@@ -570,7 +583,7 @@ fn panel_body(app: &mut FlowApp, ui: &mut Ui) {
             LeftTab::Media => media(&mut app.left_panel, &mut app.editor, ui),
             LeftTab::Theme => theme(&mut app.schema, &mut app.canvas, &mut app.editor, ui),
             LeftTab::Settings => settings(app, ui),
-            LeftTab::Backend | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode => {},
+            LeftTab::Backend | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode | LeftTab::Design | LeftTab::Screens => {},
         }
     });
 }

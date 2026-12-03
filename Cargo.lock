@@ -1478,11 +1478,9 @@ dependencies = [
  "fullapp-account",
  "fullapp-agent",
  "fullapp-build",
- "fullapp-design",
  "fullapp-i18n",
  "fullapp-module",
  "fullapp-platform",
- "fullapp-screen",
  "fullapp-store",
  "fullapp-theme",
  "fullapp-ui",
@@ -1515,8 +1513,12 @@ dependencies = [
 name = "fullapp-build"
 version = "0.0.8"
 dependencies = [
+ "anyhow",
+ "base64 0.22.1",
  "block2 0.6.2",
  "cc",
+ "cosmic-text",
+ "directories",
  "eframe",
  "egui",
  "fullapp-account",
@@ -1529,6 +1531,8 @@ dependencies = [
  "fullapp-theme",
  "fullapp-ui",
  "fullapp-update",
+ "glam",
+ "gltf",
  "hayro",
  "image",
  "indexmap",
@@ -1551,7 +1555,9 @@ dependencies = [
  "skia-safe",
  "tempfile",
  "unicode-linebreak",
+ "uuid",
  "yaml-rust2",
+ "zip",
 ]
 
 [[package]]
@@ -1576,25 +1582,6 @@ dependencies = [
  "sha1",
  "sha2",
  "yaml-rust2",
-]
-
-[[package]]
-name = "fullapp-design"
-version = "0.0.8"
-dependencies = [
- "egui",
- "fullapp-agent",
- "fullapp-i18n",
- "fullapp-module",
- "fullapp-platform",
- "fullapp-store",
- "fullapp-theme",
- "fullapp-ui",
- "image",
- "rfd",
- "serde",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -1631,35 +1618,6 @@ dependencies = [
  "raw-window-handle",
  "reqwest",
  "tempfile",
-]
-
-[[package]]
-name = "fullapp-screen"
-version = "2.0.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "cosmic-text",
- "directories",
- "eframe",
- "egui",
- "fullapp-i18n",
- "fullapp-module",
- "fullapp-platform",
- "fullapp-store",
- "fullapp-theme",
- "fullapp-ui",
- "glam",
- "gltf",
- "image",
- "resvg",
- "rfd",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "uuid",
- "zip",
 ]
 
 [[package]]

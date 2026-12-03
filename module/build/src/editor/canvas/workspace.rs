@@ -10,14 +10,22 @@ pub fn is_builder_tab(t: LeftTab) -> bool {
     matches!(t, LeftTab::Palette | LeftTab::Pages | LeftTab::Search | LeftTab::Components | LeftTab::Theme)
 }
 
-pub fn page(app: &mut FlowApp, ui: &mut Ui) {
+pub fn page(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) {
     crate::editor::tone::set_light(ui.ctx(), app.dashboard.light);
-    crate::editor::tone::region(ui, |ui| page_body(app, ui))
+    crate::editor::tone::region(ui, |ui| page_body(app, ui, shell))
 }
 
-fn page_body(app: &mut FlowApp, ui: &mut Ui) {
+fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) {
     let full = ui.available_rect_before_wrap();
     ui.painter().rect_filled(full, CornerRadius::ZERO, color(ui, Role::BgWindow));
+    if app.left == LeftTab::Design {
+        app.design.embed_ui(ui, shell);
+        return;
+    }
+    if app.left == LeftTab::Screens {
+        app.screens.embed_ui(ui, shell);
+        return;
+    }
     if app.left == LeftTab::Storyboard {
         crate::editor::canvas::storyboard::board(&mut app.story, &mut app.canvas, &mut app.editor, ui);
         return;

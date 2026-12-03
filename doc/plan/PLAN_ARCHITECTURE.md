@@ -38,10 +38,7 @@ app/
 ├── app/fullapp/              LE BINAIRE : main.rs, cli/ (lecture d'argv une fois, table des commandes),
 │                              shell/ (barre des studios, registre), preference/ (Apparence, Langue, Agents, Studios),
 │                              serveur MCP qui assemble les outils des studios
-├── module/                   UN STUDIO = UNE CRATE, rangée par fonctionnalité
-│   ├── build/                 l'éditeur actuel (src/ d'aujourd'hui) + locale/
-│   ├── design/                + locale/
-│   └── screen/                + locale/ (aujourd'hui module/screen)
+├── module/build/             LE STUDIO : l'éditeur, Design (src/design/) et App Store Screens (src/screen/)
 ├── lib/                      LE CODE COMMUN (une bibliothèque = une crate ; créée seulement si 2 modules en ont besoin)
 │   ├── module/                contrat Module (dessin, messages, mcp_tools, cli_commands, undo), ProjectDirs, échanges
 │   ├── agent/                 trouver Claude/Codex/Gemini, connexion, modèles, lancer/arrêter, lire la sortie,

@@ -1,6 +1,6 @@
 pub use fullapp_module::cli::Args;
 use fullapp_module::cli::{Command, Trigger};
-use fullapp_module::{ModuleId, ModuleInfo};
+use fullapp_module::ModuleInfo;
 
 const COMMANDS: &[Command] = &[Command {
     name: "--mcp-server",
@@ -12,7 +12,7 @@ const COMMANDS: &[Command] = &[Command {
 
 const WINDOW_OPTIONS: &[(&str, &str)] = &[
     ("--language <en|fr>", "The interface's language for this run (the Preferences keep theirs)"),
-    ("--preferences [appearance|language|agents|studios|account]", "Opens the Preferences window at that section"),
+    ("--preferences [appearance|language|agents|account]", "Opens the Preferences window at that section"),
     ("--studio <build|design|screen>", "Opens that studio at start"),
 ];
 
@@ -28,10 +28,7 @@ pub fn dispatch(args: &Args) -> Option<i32> {
     }
     let studios: Vec<&ModuleInfo> = crate::shell::registered().collect();
     let words = studios.iter().flat_map(|info| info.cli_commands.iter().filter(|c| c.trigger == Trigger::Word).map(move |c| (*info, c)));
-    if let Some((info, command)) = words.into_iter().find(|(_, c)| c.matches(args)) {
-        if info.id != ModuleId::Build {
-            fullapp_store::preference::configure_preferences(fullapp_build::brand::data_dir().join("studio-preferences.json"));
-        }
+    if let Some((_, command)) = words.into_iter().find(|(_, c)| c.matches(args)) {
         return Some((command.run)(args));
     }
     if let Err(code) = fullapp_build::cli::prepare(args) {
