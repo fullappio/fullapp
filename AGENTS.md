@@ -267,10 +267,11 @@ et donne l'identifiant à déclarer (plateforme Flutter Linux, identifiant = paq
 
 Le groupe de la colonne des réglages s'appelle « PROJECT SETTINGS » (clé interne `APP SETTINGS` inchangée). Une seule page
 « Backend » (en tête du groupe) remplace dans la colonne les pages Firebase, Supabase, Appwrite et SQLite
-(`module/build/src/setting/app_setting/backend.rs`). Elle présente à gauche la liste compacte des quatre backends
-(petit logo `asset/backend/*.svg`, nom, état activé/désactivé, interrupteur) et à droite la configuration du backend
-sélectionné (`body` de chaque module), qu'il soit activé ou non ; cliquer un nom ouvre sa configuration. Le choix est
-gardé dans `schema.settings_backend`, et `settings_focus` l'ouvre depuis un lien. Aucun backend n'est natif : Firebase a son interrupteur `firebase.enabled` (allumé
+(`module/build/src/setting/app_setting/backend.rs`). Un seul panneau réunit à gauche la liste compacte des quatre
+backends (petit logo `asset/backend/*.svg`, nom, sous-titre, interrupteur) et à droite la configuration du backend
+sélectionné (`body` de chaque module), séparés par un trait. La configuration ne s'affiche que si l'interrupteur du
+backend est allumé ; cliquer un nom sélectionne le backend. Le choix est gardé dans `schema.settings_backend`, et
+`settings_focus` l'ouvre depuis un lien. Aucun backend n'est natif : Firebase a son interrupteur `firebase.enabled` (allumé
 aussi si le projet est déjà connecté) et un seul bouton « Se connecter avec Google » ; sous l'interrupteur restent le
 Project ID, `google-services.json`, `GoogleService-Info.plist`, la config web et les émulateurs locaux pour la
 configuration manuelle. L'éteindre quand le projet est connecté demande confirmation puis retire la connexion

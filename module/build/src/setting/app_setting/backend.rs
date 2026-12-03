@@ -10,10 +10,8 @@ use fullapp_ui::control as kit;
 pub const NAME: &str = "Backend";
 pub const BACKENDS: [&str; 4] = ["Firebase", "Supabase", "Appwrite", "SQLite"];
 const LOGO: f32 = 20.0;
-const DETAIL_LOGO: f32 = 22.0;
-const LIST_WIDTH: f32 = 232.0;
-const LIST_ROW: f32 = 58.0;
-const COLUMN_GAP: f32 = 22.0;
+const LIST_WIDTH: f32 = 300.0;
+const LIST_ROW: f32 = 78.0;
 
 pub fn shown_in(name: &str) -> &str {
     if BACKENDS.iter().any(|b| b.eq_ignore_ascii_case(name.trim())) { NAME } else { name }
@@ -53,10 +51,6 @@ fn subtitle(name: &str) -> String {
     }
 }
 
-fn status(ui: &Ui, on: bool) -> (String, egui::Color32) {
-    if on { (t!("build-setting-backend-enabled"), color(ui, Role::StatusOn)) } else { (t!("build-setting-backend-disabled"), color(ui, Role::FormTextMuted)) }
-}
-
 fn enabled(app: &FlowApp, name: &str) -> bool {
     let p = &app.project;
     match name {
@@ -77,20 +71,23 @@ fn turn(app: &mut FlowApp, ctx: &egui::Context, name: &str, on: bool) {
     }
 }
 
-/// The compact list of backends: a small logo, the name with its state under
-/// it, and the switch on the right. The selected row opens its configuration
-/// in the column beside the list.
+/// The left side of the panel: a small logo, the backend name with its short
+/// subtitle, and the switch on the right. The selected row opens the
+/// configuration in the right side of the same panel.
 fn list(app: &mut FlowApp, ui: &mut Ui, names: &[&'static str], selected: &mut String) {
     let width = ui.available_width();
-    let top = ui.cursor().top();
-    let full = Rect::from_min_size(pos2(ui.cursor().left(), top), vec2(width, LIST_ROW * names.len() as f32 + 2.0));
-    let painter = ui.painter();
-    painter.rect(full, 10, color(ui, Role::FormCard), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
+    let top = ui.cursor().top() + 8.0;
+    let drag_id = Id::new("settings-backend-drag");
+    let mut dragging: Option<&'static str> = ui.ctx().data(|d| d.get_temp::<String>(drag_id)).and_then(|name| names.iter().copied().find(|n| *n == name));
+    let mut hovered: Option<&'static str> = None;
+    let pointer = ui.input(|i| i.pointer.interact_pos());
     for (i, name) in names.iter().enumerate() {
-        let rect = Rect::from_min_size(pos2(full.left(), full.top() + i as f32 * LIST_ROW), vec2(width, LIST_ROW));
+        let rect = Rect::from_min_size(pos2(ui.cursor().left() + 8.0, top + i as f32 * LIST_ROW), vec2(width - 16.0, LIST_ROW));
         let row = ui.interact(rect, ui.id().with(("backend-row", *name)), Sense::click());
         let track = Rect::from_min_size(pos2(rect.right() - 12.0 - 30.0, rect.center().y - 8.5), vec2(30.0, 17.0));
         let switch = ui.interact(track.expand(3.0), Id::new(("backend-enable", *name)), Sense::click());
+        let grip = Rect::from_center_size(pos2(rect.left() + 15.0, rect.top() + 22.0), vec2(16.0, 22.0));
+        let drag = ui.interact(grip, Id::new(("backend-drag", *name)), Sense::click_and_drag());
         let on = enabled(app, name);
         if switch.clicked() {
             turn(app, ui.ctx(), name, !on);
@@ -98,40 +95,48 @@ fn list(app: &mut FlowApp, ui: &mut Ui, names: &[&'static str], selected: &mut S
         } else if row.clicked() {
             *selected = (*name).to_string();
         }
-        if switch.hovered() || row.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if *selected == *name {
-            let bg = Rect::from_min_max(pos2(rect.left() + 4.0, rect.top() + 3.0), pos2(rect.right() - 4.0, rect.bottom() - 3.0));
-            ui.painter().rect_filled(bg, 7, color(ui, Role::FormHover));
-        } else if row.hovered() {
-            let bg = Rect::from_min_max(pos2(rect.left() + 4.0, rect.top() + 3.0), pos2(rect.right() - 4.0, rect.bottom() - 3.0));
-            ui.painter().rect_filled(bg, 7, color(ui, Role::FormHover).gamma_multiply(0.55));
+        if drag.drag_started() {
+            dragging = Some(name);
+            *selected = (*name).to_string();
+            ui.ctx().data_mut(|d| d.insert_temp(drag_id, (*name).to_string()));
+        }
+        if dragging.is_some() && pointer.is_some_and(|p| rect.contains(p)) { hovered = Some(name); }
+        if drag.hovered() && dragging.is_none() { ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); }
+        if switch.hovered() || (row.hovered() && !drag.hovered()) { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        if *selected == *name || row.hovered() {
+            let bg = Rect::from_min_max(pos2(rect.left(), rect.top() + 2.0), pos2(rect.right(), rect.bottom() - 2.0));
+            let tint = if *selected == *name { color(ui, Role::FormHover) } else { color(ui, Role::FormHover).gamma_multiply(0.55) };
+            ui.painter().rect_filled(bg, 7, tint);
         }
         if i > 0 {
-            ui.painter().with_clip_rect(full.shrink(1.0)).hline(rect.x_range(), rect.top(), Stroke::new(1.0, color(ui, Role::FormRule)));
+            ui.painter().hline((rect.left() + 8.0)..=(rect.right() - 8.0), rect.top(), Stroke::new(1.0, color(ui, Role::FormRule)));
         }
-        let cy = rect.center().y;
-        logo(ui, name, Rect::from_center_size(pos2(rect.left() + 12.0 + LOGO / 2.0, cy), vec2(LOGO, LOGO)));
-        let tx = rect.left() + 12.0 + LOGO + 10.0;
-        kit::text_at(ui, tx, cy - 9.0, name, kit::semibold(13.5), color(ui, Role::FormText));
-        let (label, tint) = status(ui, on);
-        ui.painter().circle_filled(pos2(tx + 3.0, cy + 9.0), 2.2, tint);
-        kit::text_at(ui, tx + 10.0, cy + 9.0, &label, kit::regular(11.5), color(ui, Role::FormTextMuted));
+        kit::glyph(ui, grip.center(), kit::icon::GRIP_VERTICAL, 14.0, color(ui, if drag.hovered() || dragging == Some(*name) { Role::FormText } else { Role::FormTextMuted }));
+        let tx = rect.left() + 27.0 + LOGO + 10.0;
+        let text_width = (track.left() - 8.0 - tx).max(80.0);
+        logo(ui, name, Rect::from_center_size(pos2(rect.left() + 27.0 + LOGO / 2.0, rect.top() + 22.0), vec2(LOGO, LOGO)));
+        kit::text_at(ui, tx, rect.top() + 22.0, name, kit::semibold(13.5), color(ui, Role::FormText));
+        let sub = kit::wrapped(ui, &subtitle(name), kit::regular(11.5), color(ui, Role::FormTextMuted), text_width);
+        ui.painter().with_clip_rect(rect).galley(pos2(tx, rect.top() + 35.0), sub, color(ui, Role::FormTextMuted));
         kit::switch(ui, track, on);
+        if dragging.is_some() && hovered == Some(*name) && dragging != Some(*name) {
+            ui.painter().hline((rect.left() + 8.0)..=(rect.right() - 8.0), rect.top() + 1.0, Stroke::new(2.0, color(ui, Role::FormAccent)));
+        }
     }
-    ui.allocate_rect(full, Sense::hover());
-}
-
-fn detail_header(ui: &mut Ui, x: f32, name: &str) {
-    let r = kit::row(ui, 25.0);
-    logo(ui, name, Rect::from_center_size(pos2(x + DETAIL_LOGO / 2.0, r.center().y), vec2(DETAIL_LOGO, DETAIL_LOGO)));
-    kit::text_at(ui, x + DETAIL_LOGO + 11.0, r.center().y, name, kit::semibold(15.0), color(ui, Role::FormText));
-    let r = kit::row(ui, 18.0);
-    kit::text_at(ui, x + DETAIL_LOGO + 11.0, r.center().y, &subtitle(name), kit::regular(kit::NOTE), color(ui, Role::FormTextMuted));
-    kit::space(ui, 14.0);
+    if dragging.is_some() { ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing); }
+    if let Some(from) = dragging {
+        if ui.input(|i| i.pointer.any_released()) {
+            if let Some(to) = hovered.filter(|to| *to != from) {
+                let project = app.project.clone();
+                app.backend_order.move_name(&project, from, to);
+            }
+            ui.ctx().data_mut(|d| d.remove::<String>(drag_id));
+        }
+    }
 }
 
 fn detail(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32, right: f32, name: &str) -> bool {
-    detail_header(ui, x, name);
+    kit::space(ui, 18.0);
     let card = Rect::from_min_max(pos2(x, card.top()), pos2(right, card.bottom()));
     match name {
         "Firebase" => {
@@ -174,7 +179,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let x = inner.left() + kit::INSET;
     let right = card.right() - (x - card.left());
     let available = (right - x).max(360.0);
-    let list_width = LIST_WIDTH.min((available * 0.32).max(184.0));
+    let list_width = LIST_WIDTH.min((available * 0.38).max(210.0));
     ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
         ui.set_clip_rect(inner);
         ui.set_width(inner.width());
@@ -183,19 +188,27 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         kit::space(ui, 18.0);
         let top = ui.cursor().top();
         let bottom = inner.bottom() - 16.0;
-        let list_rect = Rect::from_min_max(pos2(x, top), pos2(x + list_width, bottom));
-        let detail_rect = Rect::from_min_max(pos2(list_rect.right() + COLUMN_GAP, top), pos2(right, bottom));
+        let block = Rect::from_min_max(pos2(x, top), pos2(right, bottom));
+        let divider = x + list_width;
+        ui.painter().rect(block, 10, color(ui, Role::FormCard), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
+        ui.painter().vline(divider, block.y_range(), Stroke::new(1.0, color(ui, Role::FormCardEdge)));
+        let list_rect = Rect::from_min_max(pos2(x, top), pos2(divider, bottom));
         ui.scope_builder(egui::UiBuilder::new().max_rect(list_rect), |ui| {
             ui.set_clip_rect(list_rect);
             list(app, ui, &order, &mut selected);
         });
-        ui.scope_builder(egui::UiBuilder::new().max_rect(detail_rect), |ui| {
-            ui.set_clip_rect(detail_rect);
-            egui::ScrollArea::vertical().id_salt(("backend-detail", selected.as_str())).auto_shrink([false, false]).show(ui, |ui| {
-                ui.set_width(detail_rect.width());
-                open_auth |= detail(app, ui, card, detail_rect.left(), right, &selected);
+        if enabled(app, &selected) {
+            let detail_x = divider + 24.0;
+            let detail_right = right - 24.0;
+            let detail_rect = Rect::from_min_max(pos2(detail_x, top), pos2(detail_right, bottom));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(detail_rect), |ui| {
+                ui.set_clip_rect(detail_rect);
+                egui::ScrollArea::vertical().id_salt(("backend-detail", selected.as_str())).auto_shrink([false, false]).show(ui, |ui| {
+                    ui.set_width(detail_rect.width());
+                    open_auth |= detail(app, ui, card, detail_x, detail_right, &selected);
+                });
             });
-        });
+        }
     });
     app.schema.settings_backend = Some(selected);
     firebase::page::overlays(app, &ctx);
@@ -277,14 +290,35 @@ mod tests {
         assert!(!texts.iter().any(|(_, t)| t.starts_with("Enable ") || t == "Docs" || t == "Tutorial"), "{texts:?}");
         let page = texts.iter().filter(|(_, t)| t == NAME).map(|(r, _)| r.left()).fold(f32::MIN, f32::max);
         assert!(LOGO <= 24.0, "the list logo stays small");
+        let grip = kit::icon::GRIP_VERTICAL.to_string();
+        assert_eq!(texts.iter().filter(|(_, t)| *t == grip).count(), BACKENDS.len(), "every backend shows its grip");
         for name in BACKENDS {
             let title = texts.iter().find(|(_, t)| t == name).unwrap().0;
             assert!(title.left() > page + LOGO, "{name} sits beside its logo");
-            let state = texts.iter().find(|(r, t)| r.left() > title.left() && r.left() < title.left() + 16.0 && r.top() > title.top() && r.top() < title.bottom() + 14.0 && t != name);
-            assert!(state.is_some(), "{name} shows its state under it");
+            let subtitle = texts.iter().find(|(r, t)| (r.left() - title.left()).abs() < 1.0 && r.top() > title.top() && r.top() < title.bottom() + 34.0 && t != name);
+            assert!(subtitle.is_some(), "{name} shows its subtitle under it");
             let track = tracks.iter().find(|r| r.center().y > title.top() && r.center().y < title.bottom() + 24.0).unwrap_or_else(|| panic!("{name}"));
             assert!(track.right() < page + LIST_WIDTH + 20.0, "{name}: the switch stays in the list {track:?}");
         }
+    }
+
+    #[test]
+    fn dragging_a_grip_moves_the_backend() {
+        let ctx = egui::Context::default();
+        let mut app = backend_app(&ctx);
+        let (texts, _) = shown(&ctx, &mut app);
+        let grip = kit::icon::GRIP_VERTICAL.to_string();
+        let grips: Vec<Rect> = texts.iter().filter(|(_, t)| *t == grip).map(|(r, _)| *r).collect();
+        assert_eq!(grips.len(), BACKENDS.len());
+        let start = grips[2].center();
+        let target = egui::pos2(start.x, grips[0].center().y);
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        frame(&ctx, &mut app, SIZE, vec![egui::Event::PointerMoved(start)]);
+        frame(&ctx, &mut app, SIZE, vec![button(start, true)]);
+        frame(&ctx, &mut app, SIZE, vec![egui::Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, SIZE, vec![button(target, false)]);
+        for _ in 0..2 { frame(&ctx, &mut app, SIZE, vec![]); }
+        assert_eq!(crate::setting::app_setting::backend_order::settings_order(&app.project, &app.backend_order), ["Appwrite", "Firebase", "Supabase", "SQLite"]);
     }
 
     #[test]
@@ -297,8 +331,11 @@ mod tests {
         assert!(texts.iter().any(|(_, t)| t == "Supabase OAuth"), "Supabase configuration: {texts:?}");
         click(&ctx, &mut app, SIZE, "Appwrite");
         let (texts, _) = shown(&ctx, &mut app);
-        assert!(texts.iter().any(|(_, t)| t == "API Endpoint"), "Appwrite configuration: {texts:?}");
+        assert!(!texts.iter().any(|(_, t)| t == "API Endpoint"), "a disabled backend shows no configuration: {texts:?}");
         assert!(!texts.iter().any(|(_, t)| t == "Supabase OAuth"), "the previous backend is closed");
+        switch(&ctx, &mut app, "Appwrite");
+        let (texts, _) = shown(&ctx, &mut app);
+        assert!(texts.iter().any(|(_, t)| t == "API Endpoint"), "Appwrite configuration: {texts:?}");
     }
 
     #[test]

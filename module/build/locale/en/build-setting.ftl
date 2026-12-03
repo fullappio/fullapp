@@ -1929,5 +1929,3 @@ build-setting-backend-firebase = Authentication, Firestore and storage by Google
 build-setting-backend-supabase = Postgres database, authentication and storage.
 build-setting-backend-appwrite = Self-hosted authentication and backend.
 build-setting-backend-sqlite = A local database on the device.
-build-setting-backend-enabled = Enabled
-build-setting-backend-disabled = Disabled

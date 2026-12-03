@@ -2,16 +2,18 @@
 //!
 //! Sans choix de l'utilisateur, le backend d'authentification actif passe en
 //! premier ; dès qu'il réordonne les onglets, son ordre est gardé et prime sur
-//! la règle automatique. L'ordre est enregistré dans les préférences.
+//! la règle automatique. L'ordre est enregistré dans les préférences. SQLite
+//! n'a pas d'onglet mais garde sa place dans la liste des réglages.
 
 use crate::core::model::Project;
 use crate::setting::integration::admin::{self, Kind};
 
 pub const KEY: &str = "build_backend_order";
+const NAMES: [&str; 4] = ["Firebase", "Supabase", "Appwrite", "SQLite"];
 
 #[derive(Clone, Default)]
 pub struct BackendOrder {
-    order: Vec<Kind>,
+    order: Vec<String>,
     manual: bool,
     pending: bool,
 }
@@ -19,7 +21,7 @@ pub struct BackendOrder {
 impl BackendOrder {
     pub fn restore(&mut self, storage: &dyn eframe::Storage) {
         let Some(text) = storage.get_string(KEY) else { return };
-        let order: Vec<Kind> = text.split(',').filter_map(Kind::of).collect();
+        let order: Vec<String> = text.split(',').map(str::trim).filter(|name| NAMES.contains(name)).map(String::from).collect();
         if !order.is_empty() {
             self.order = order;
             self.manual = true;
@@ -37,24 +39,39 @@ impl BackendOrder {
         order
     }
 
-    pub fn ordered(&self, project: &Project) -> Vec<Kind> {
-        let mut order = if self.manual { self.order.clone() } else { Self::automatic(project) };
-        order.retain(|k| Kind::ALL.contains(k));
+    /// L'ordre complet de la liste des réglages, SQLite compris.
+    pub fn settings_names(&self, project: &Project) -> Vec<&'static str> {
+        let mut names: Vec<String> = if self.manual {
+            self.order.clone()
+        } else {
+            Self::automatic(project).into_iter().map(|kind| kind.name().to_string()).collect()
+        };
+        names.retain(|name| NAMES.contains(&name.as_str()));
         let mut seen = vec![];
-        order.retain(|k| if seen.contains(k) { false } else { seen.push(*k); true });
-        for kind in Kind::ALL { if !order.contains(&kind) { order.push(kind); } }
-        order
+        names.retain(|name| if seen.contains(name) { false } else { seen.push(name.clone()); true });
+        for name in NAMES {
+            if !names.iter().any(|n| n == name) { names.push(name.to_string()); }
+        }
+        names.iter().filter_map(|name| NAMES.iter().copied().find(|n| *n == name)).collect()
+    }
+
+    pub fn ordered(&self, project: &Project) -> Vec<Kind> {
+        self.settings_names(project).into_iter().filter_map(Kind::of).collect()
     }
 
     /// Déplace un backend dans l'ordre affiché ; c'est ce nouvel ordre qui est
     /// enregistré, donc il prime ensuite sur la priorité d'authentification.
     pub fn move_to(&mut self, project: &Project, from: Kind, to: Kind) {
-        let mut order = self.ordered(project);
-        let (Some(from), Some(to)) = (order.iter().position(|k| *k == from), order.iter().position(|k| *k == to)) else { return };
+        self.move_name(project, from.name(), to.name());
+    }
+
+    pub fn move_name(&mut self, project: &Project, from: &str, to: &str) {
+        let mut order = self.settings_names(project);
+        let (Some(from), Some(to)) = (order.iter().position(|name| *name == from), order.iter().position(|name| *name == to)) else { return };
         if from == to { return; }
         let moved = order.remove(from);
         order.insert(to, moved);
-        self.order = order;
+        self.order = order.into_iter().map(String::from).collect();
         self.manual = true;
         self.pending = true;
     }
@@ -67,7 +84,7 @@ impl BackendOrder {
 
     pub fn flush(&mut self, storage: &mut dyn eframe::Storage) {
         if !self.pending { return; }
-        storage.set_string(KEY, self.order.iter().map(|k| k.name()).collect::<Vec<_>>().join(","));
+        storage.set_string(KEY, self.order.join(","));
         storage.flush();
         self.pending = false;
     }
@@ -93,9 +110,7 @@ pub fn enabled_ordered(project: &Project, order: &BackendOrder) -> Vec<Kind> {
 /// Les entrées de la page Réglages › Backend : les backends dans le même ordre
 /// que l'onglet Backend, puis SQLite (qui n'a pas d'onglet).
 pub fn settings_order(project: &Project, order: &BackendOrder) -> Vec<&'static str> {
-    let mut names: Vec<&'static str> = order.ordered(project).into_iter().map(|kind| kind.name()).collect();
-    names.push("SQLite");
-    names
+    order.settings_names(project)
 }
 
 #[cfg(test)]
@@ -137,6 +152,9 @@ mod tests {
         let mut order = BackendOrder::default();
         order.move_to(&p, Kind::Appwrite, Kind::Firebase);
         assert_eq!(settings_order(&p, &order), ["Appwrite", "Firebase", "Supabase", "SQLite"]);
+        order.move_name(&p, "SQLite", "Firebase");
+        assert_eq!(settings_order(&p, &order), ["Appwrite", "SQLite", "Firebase", "Supabase"]);
+        assert_eq!(order.ordered(&p), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
         crate::core::project_setting::firebase::ENABLED.set(&mut p, true);
         assert_eq!(enabled_ordered(&p, &order), [Kind::Firebase]);
     }
@@ -147,10 +165,11 @@ mod tests {
         let mut order = BackendOrder::default();
         order.move_to(&project(), Kind::Appwrite, Kind::Firebase);
         order.flush(&mut storage);
-        assert_eq!(storage.0.get(KEY).map(String::as_str), Some("Appwrite,Firebase,Supabase"));
+        assert_eq!(storage.0.get(KEY).map(String::as_str), Some("Appwrite,Firebase,Supabase,SQLite"));
         let mut reopened = BackendOrder::default();
         reopened.restore(&storage);
         assert!(reopened.is_manual());
         assert_eq!(reopened.ordered(&project()), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
+        assert_eq!(settings_order(&project(), &reopened), ["Appwrite", "Firebase", "Supabase", "SQLite"]);
     }
 }
