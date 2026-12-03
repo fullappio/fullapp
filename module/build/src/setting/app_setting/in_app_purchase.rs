@@ -36,10 +36,10 @@ pub fn shown_in(name: &str) -> &str {
 
 fn subtitle(provider: Provider) -> String {
     match provider {
-        Provider::Stripe => t!("build-setting-payment-stripe-subtitle"),
-        Provider::Braintree => t!("build-setting-payment-braintree-subtitle"),
-        Provider::RevenueCat => t!("build-setting-payment-revenuecat-subtitle"),
-        Provider::Razorpay => t!("build-setting-payment-razorpay-subtitle"),
+        Provider::Stripe => t!("build-setting-purchase-stripe"),
+        Provider::Braintree => t!("build-setting-purchase-braintree"),
+        Provider::RevenueCat => t!("build-setting-purchase-revenuecat"),
+        Provider::Razorpay => t!("build-setting-purchase-razorpay"),
     }
 }
 
@@ -118,7 +118,8 @@ fn list(app: &mut FlowApp, ui: &mut Ui, view: &mut View) {
         logo(ui, provider, Rect::from_center_size(pos2(rect.left() + 27.0 + LOGO / 2.0, rect.top() + 22.0), vec2(LOGO, LOGO)));
         kit::text_at(ui, tx, rect.top() + 22.0, provider.name(), kit::semibold(13.5), color(ui, Role::FormText));
         let sub = kit::wrapped(ui, &subtitle(provider), kit::regular(11.5), color(ui, Role::FormTextMuted), text_width);
-        ui.painter().with_clip_rect(rect).galley(pos2(tx, rect.top() + 35.0), sub, color(ui, Role::FormTextMuted));
+        let sub_clip = Rect::from_min_size(pos2(tx, rect.top() + 35.0), vec2(text_width, 31.0));
+        ui.painter().with_clip_rect(sub_clip).galley(pos2(tx, rect.top() + 35.0), sub, color(ui, Role::FormTextMuted));
         kit::switch(ui, track, on);
         if dragging.is_some() && hovered == Some(index) && dragging != Some(provider) {
             ui.painter().hline((rect.left() + 8.0)..=(rect.right() - 8.0), rect.top() + 1.0, Stroke::new(2.0, color(ui, Role::FormAccent)));

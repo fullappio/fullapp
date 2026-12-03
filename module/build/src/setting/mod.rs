@@ -36,7 +36,7 @@ pub const SECTIONS: &[Section] = &[
     entry("DYNAMIC LINKS", "Setup", Some(setting::dl::ENABLED), crate::setting::project_setup::dynamic_links::setup_page),
     entry("DYNAMIC LINKS", "Links", None, crate::setting::project_setup::dynamic_links::links_section),
     entry("DYNAMIC LINKS", "Analytics", None, crate::setting::project_setup::dynamic_links::analytics_section),
-    entry("IN APP PURCHASE", "In App Purchases", None, crate::setting::app_setting::in_app_purchase::page),
+    entry("APP SETTINGS", "In App Purchases", None, crate::setting::app_setting::in_app_purchase::page),
     entry("IN APP PURCHASE", "Stripe", Some(setting::stripe::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Stripe)),
     entry("INTEGRATIONS", "SQLite", Some(setting::sqlite::ENABLED), crate::setting::integration::sqlite::page),
     entry("INTEGRATIONS", "GitHub", None, crate::setting::integration::github::page),
@@ -92,7 +92,7 @@ mod tests {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
         assert_eq!(names.len(), 38);
         assert_eq!(SECTIONS[index_of("AI Skills").unwrap()].group, "PROJECT SETUP");
-        assert_eq!(SECTIONS[index_of("In App Purchases").unwrap()].group, "IN APP PURCHASE");
+        assert_eq!(SECTIONS[index_of("In App Purchases").unwrap()].group, "APP SETTINGS");
         for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
             assert!(names.contains(&want), "{want}");
         }

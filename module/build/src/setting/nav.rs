@@ -39,10 +39,10 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("APP SETTINGS", "Mobile Deployment", '\u{e163}', &["app store", "play store"]),
     ("APP SETTINGS", "Web Deployment", '\u{e11d}', &["custom domain", "hosting"]),
     ("APP SETTINGS", "Publish as Library", '\u{e0e8}', &["dependency"]),
+    ("APP SETTINGS", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
     ("DYNAMIC LINKS", "Setup", '\u{e154}', &["ios team id", "app deep link domain"]),
     ("DYNAMIC LINKS", "Links", '\u{e102}', &["firebase dynamic links", "app invite", "deep link"]),
     ("DYNAMIC LINKS", "Analytics", '\u{e2a5}', &["deep link analytics"]),
-    ("IN APP PURCHASE", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
     ("INTEGRATIONS", "GitHub", '\u{e0e2}', &[]),
     ("INTEGRATIONS", "Algolia", '\u{e151}', &["search"]),
     ("INTEGRATIONS", "Google Analytics", '\u{e2a3}', &[]),
@@ -277,7 +277,7 @@ mod tests {
         assert_eq!(names("fire"), ["Backend", "Links"]);
         assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
         assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
-        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "Setup", "Links", "In App Purchases"]);
+        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "In App Purchases", "Setup", "Links"]);
         assert_eq!(names("firebase"), ["Backend", "Links"]);
         for q in ["appwrite", "self-hosted", "supabase", "sqlite", "tab"] {
             assert_eq!(names(q), ["Backend"], "{q}");
@@ -304,7 +304,7 @@ mod tests {
             "fcm", "apns", "testflight", "apple", "paypal", "widget", "dart", "flutter", "branch", "general", "setting", &"a".repeat(110)] {
             assert!(names(q).is_empty(), "{q}: {:?}", names(q));
         }
-        assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "Setup", "In App Purchases", "OneSignal"]);
+        assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "In App Purchases", "Setup", "OneSignal"]);
         assert_eq!(names("agent"), ["Best practices"]);
         for q in ["crashlytics", "app check", "performance", "remote config"] {
             assert_eq!(names(q), ["Backend"], "{q}");

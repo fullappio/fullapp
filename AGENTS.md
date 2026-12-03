@@ -279,8 +279,9 @@ configuration manuelle. L'éteindre quand le projet est connecté demande confir
 `SECTIONS` (états de parité, audits) ; un lien vers l'une d'elles (`setting::go_to`) ouvre Backend. Push Notifications
 n'a plus de ligne dans la colonne : ses réglages sont dans l'onglet Backend › Firebase.
 
-**Réglages › In App Purchases** (`module/build/src/setting/app_setting/in_app_purchase.rs`) : une seule page remplace
-Stripe, Braintree, RevenueCat et Razorpay dans la colonne, avec le même panneau que Backend (liste compacte à gauche,
+**Réglages › In App Purchases** (`module/build/src/setting/app_setting/in_app_purchase.rs`) : une seule page, dans le
+groupe PROJECT SETTINGS, remplace Stripe, Braintree, RevenueCat et Razorpay dans la colonne, avec le même panneau que
+Backend (liste compacte à gauche,
 configuration à droite seulement si l'interrupteur est allumé, poignées pour réordonner pendant la session). Les quatre
 pages d'origine restent dans `SECTIONS` pour les états de parité ; un lien vers l'une d'elles ouvre la page commune sur
 le bon moyen de paiement. Le corps réutilise `integration/payment/page.rs::body`, dont les colonnes s'adaptent à la
