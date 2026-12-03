@@ -287,11 +287,19 @@ struct Document {
     draft: Option<String>,
 }
 
+thread_local! {
+    static DOCUMENT_FOCUSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Module for Document {
     fn open(&mut self, dirs: &ProjectDirs) -> ModuleResult {
         fs::read_to_string(dirs.design.join("design.txt"))
             .map(drop)
             .map_err(|e| e.to_string())
+    }
+
+    fn focused(&mut self) {
+        DOCUMENT_FOCUSES.with(|c| c.set(c.get() + 1));
     }
 
     fn ui(&mut self, _ctx: &Context, _shell: &mut Shell) {}
@@ -397,6 +405,31 @@ fn demo_activation_does_not_open_sidecars() {
     app.studios.borrow_mut().slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
     assert_eq!(app.studios.borrow_mut().active(), ModuleId::Design);
+}
+
+#[test]
+fn switching_to_a_studio_focuses_it_but_reselecting_does_not() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    DOCUMENT_FOCUSES.with(|c| c.set(0));
+    app.studios.borrow_mut().slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(DOCUMENT_FOCUSES.with(|c| c.get()), 1);
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(DOCUMENT_FOCUSES.with(|c| c.get()), 1);
+    send(&mut app, &ctx, Request::Activate(ModuleId::Build));
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(DOCUMENT_FOCUSES.with(|c| c.get()), 2);
+}
+
+#[test]
+fn toggle_light_flips_the_saved_appearance() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    let before = app.build.dashboard.light;
+    send(&mut app, &ctx, Request::ToggleLight);
+    let _ = ctx.run(Default::default(), |ctx| app.draw_ui(ctx));
+    assert_ne!(app.build.dashboard.light, before);
 }
 
 fn text_sizes(output: &egui::FullOutput, area: egui::Rect) -> Vec<(String, f32)> {

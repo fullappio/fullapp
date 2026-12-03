@@ -127,6 +127,10 @@ impl App {
             let (_, name) = kit::dropdown_button(&mut top, &snap.name);
             egui::Popup::menu(&name).show(|ui| {
                 ui.set_style(self.ui_style());
+                if ui.button(&t!("design-home")).clicked() {
+                    self.want.push(Action::GoHome);
+                    ui.close();
+                }
                 if ui.button(&t!("rename")).clicked() {
                     self.renaming = Some((snap.id, snap.name.clone()));
                     ui.close();

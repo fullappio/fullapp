@@ -114,7 +114,27 @@ fn arriving_without_a_design_shows_the_home_page_until_creation() {
     storage::save_design(&dirs.design, module.design().unwrap()).unwrap();
     let mut again = App::new();
     again.open(&dirs).unwrap();
+    assert_eq!(again.view, View::Home);
+    again.open_editor();
     assert_eq!(again.view, View::Editor);
+}
+
+#[test]
+fn the_home_page_creates_a_blank_design_and_comes_back() {
+    let mut module = App::new();
+    assert_eq!(module.view, View::Home);
+    let ctx = egui::Context::default();
+    let _ = ctx.run(Default::default(), |ctx| module.create_design_from_home(ctx, true));
+    assert_eq!(module.view, View::Editor);
+    assert_eq!(module.design().unwrap().frames.len(), 1);
+    let _ = ctx.run(Default::default(), |ctx| module.run(ctx, Action::GoHome));
+    assert_eq!(module.view, View::Home);
+    module.open_editor();
+    module.focused();
+    assert_eq!(module.view, View::Home);
+    let _ = ctx.run(Default::default(), |ctx| module.delete_design(ctx));
+    assert_eq!(module.view, View::Home);
+    assert!(module.design().unwrap().frames.is_empty());
 }
 
 #[test]

@@ -79,6 +79,8 @@ pub enum Action {
     Cut,
     PasteJson(String),
     SelectAll,
+    GoHome,
+    ToggleAppDark,
     ImportLegacy,
     SendToScreen,
     OpenStudio(u64),
@@ -161,6 +163,7 @@ pub struct App {
     pub generation_theme: usize,
     pub settings: Settings,
     request_preferences: bool,
+    request_toggle_light: bool,
     pub settings_status: Option<ModuleResult>,
     pub show_left: bool,
     pub show_right: bool,
@@ -242,6 +245,7 @@ impl App {
             generation_theme: 0,
             settings: Settings::default(),
             request_preferences: false,
+            request_toggle_light: false,
             settings_status: None,
             show_left: true,
             show_right: true,
@@ -333,6 +337,11 @@ impl App {
         self.glide = None;
         self.fit_pending = true;
         self.want.clear();
+    }
+
+    pub fn open_editor(&mut self) {
+        self.view = View::Editor;
+        self.fit_pending = true;
     }
 
     pub fn ui_style(&self) -> Arc<egui::Style> {
@@ -885,6 +894,13 @@ impl App {
             }
             Action::OpenPalette => self.palette = Some(String::new()),
             Action::OpenSettings => self.request_preferences = true,
+            Action::GoHome => {
+                self.commit_pending();
+                self.view = View::Home;
+                self.studio = None;
+                self.sel_node = None;
+            }
+            Action::ToggleAppDark => self.request_toggle_light = true,
             Action::ToggleComments => self.comment_mode = !self.comment_mode,
         }
     }
@@ -1214,6 +1230,50 @@ impl App {
             self.sel_node = None;
             self.want.push(Action::FitAll);
         }
+    }
+
+    pub fn create_design_from_home(&mut self, ctx: &Context, blank: bool) {
+        let text = self.generation_prompt.trim().to_string();
+        if !blank && !text.is_empty() && self.generation_mode == 0 && self.ai_enabled() {
+            self.generation_prompt.clear();
+            let desktop = self.generation_desktop;
+            self.start_explorer(&text, desktop);
+            return;
+        }
+        let th = theme::presets().get(self.generation_theme).cloned().unwrap_or_else(theme::default_theme);
+        let name = if text.is_empty() || blank { "Untitled design".to_string() } else { generator::title_from_prompt(&text) };
+        let mut d = Design::new(&name, th);
+        if !text.is_empty() {
+            d.prompts.push(text.clone());
+        }
+        self.history.record(self.design.clone());
+        self.replace_design(d);
+        self.generation_prompt.clear();
+        let desktop = self.generation_desktop;
+        if blank || text.is_empty() {
+            let dev = if desktop { "desktop" } else { DEFAULT_PHONE };
+            if let Some(d) = self.design_mut() {
+                let id = d.add_frame(Frame::new("Screen 1", dev, generator::blank()));
+                self.sel_frame = Some(id);
+            }
+            self.open_editor();
+        } else if self.ai_enabled() {
+            let refs = self.take_attachments();
+            self.start_app_generation(&text, desktop, None, None, refs);
+        } else {
+            self.add_frames_local(&text, desktop);
+            self.notify(ctx, t!("design-created-offline"));
+        }
+        self.dirty = true;
+        self.queue_save(ctx);
+    }
+
+    pub fn delete_design(&mut self, ctx: &Context) {
+        self.history.record(self.design.clone());
+        self.replace_design(Design::new("Untitled design", theme::default_theme()));
+        self.dirty = true;
+        self.queue_save(ctx);
+        self.notify(ctx, t!("design-project-deleted"));
     }
 
     pub fn generate_app(&mut self, ctx: &Context) {
@@ -1549,6 +1609,14 @@ impl App {
 
     fn shortcuts(&mut self, ctx: &Context) -> Vec<Action> {
         let mut out = Vec::new();
+        if self.view == View::Home {
+            ctx.input_mut(|i| {
+                if i.consume_key(Modifiers::COMMAND, Key::K) {
+                    out.push(Action::OpenPalette);
+                }
+            });
+            return out;
+        }
         if self.view != View::Editor {
             return out;
         }
@@ -1645,12 +1713,20 @@ pub fn fit_camera_chrome(view: Vec2, r: Rect, current: f32, pan: Vec2, chrome_y:
 
 impl Module for App {
     fn open(&mut self, dirs: &ProjectDirs) -> ModuleResult {
-        let (design, recovery) = storage::open_design(dirs)?;
+        let (mut design, recovery) = storage::open_design(dirs)?;
+        design.updated = now_secs();
         self.replace_design(design);
+        self.view = View::Home;
         self.project_dir = Some(dirs.design.clone());
         self.photos = crate::images::Photos::new(self.project_dir.clone());
         self.recovery = recovery;
         Ok(())
+    }
+
+    fn focused(&mut self) {
+        if self.view != View::Explorer {
+            self.view = View::Home;
+        }
     }
 
     fn toolbar(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
@@ -1718,6 +1794,9 @@ impl Module for App {
 
         if std::mem::take(&mut self.request_preferences) {
             shell.request(Request::Preferences(ModuleId::Design));
+        }
+        if std::mem::take(&mut self.request_toggle_light) {
+            shell.request(Request::ToggleLight);
         }
         for screenshot in self.screenshots.drain(..) {
             shell.request(Request::Send {
@@ -1859,7 +1938,7 @@ impl App {
         Ok(())
     }
 
-    fn queue_save(&mut self, ctx: &Context) {
+    pub(crate) fn queue_save(&mut self, ctx: &Context) {
         if self.project_dir.is_some() {
             self.save_at = Some(ctx.input(|i| i.time) + 1.5);
             ctx.request_repaint_after(std::time::Duration::from_millis(1500));

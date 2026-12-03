@@ -2003,6 +2003,11 @@ impl FlowApp {
                     ctx.request_repaint();
                     Ok(())
                 }
+                Request::ToggleLight => {
+                    self.dashboard.light = !self.dashboard.light;
+                    ctx.request_repaint();
+                    Ok(())
+                }
                 Request::Undo => {
                     Build(self).undo();
                     Ok(())

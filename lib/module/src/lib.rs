@@ -93,6 +93,7 @@ pub enum Request {
     Activate(ModuleId),
     Preferences(ModuleId),
     Dashboard,
+    ToggleLight,
     Undo,
     Redo,
     Save,
@@ -142,6 +143,8 @@ pub trait Module {
     fn open(&mut self, _dirs: &ProjectDirs) -> ModuleResult {
         Ok(())
     }
+
+    fn focused(&mut self) {}
 
     fn toolbar(&mut self, _ui: &mut egui::Ui, _shell: &mut Shell) {}
 

@@ -128,8 +128,14 @@ impl Modules {
     }
 
     pub(crate) fn activate(&mut self, id: ModuleId, path: Option<&Path>) -> ModuleResult {
+        let previous = self.active;
         self.load(id, path)?;
         self.active = id;
+        if previous != id {
+            if let Some(module) = self.slot(id).instance.as_mut() {
+                module.focused();
+            }
+        }
         Ok(())
     }
 
@@ -491,6 +497,12 @@ impl Window for App {
                     if self.build.close_project(true) && !self.build.editor.no_save {
                         self.build.reload_projects();
                     }
+                    ctx.request_repaint();
+                    Ok(())
+                }
+                Request::ToggleLight => {
+                    let next = if self.build.dashboard.light { fullapp_theme::Appearance::Dark } else { fullapp_theme::Appearance::Light };
+                    self.preferences.set_appearance(next);
                     ctx.request_repaint();
                     Ok(())
                 }

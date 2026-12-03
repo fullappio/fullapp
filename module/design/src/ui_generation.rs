@@ -123,7 +123,7 @@ impl App {
         }
     }
 
-    fn add_attachments(&mut self, paths: Vec<PathBuf>) -> Result<(), String> {
+    pub(crate) fn add_attachments(&mut self, paths: Vec<PathBuf>) -> Result<(), String> {
         if paths.is_empty() {
             return Ok(());
         }
