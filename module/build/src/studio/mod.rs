@@ -2184,7 +2184,8 @@ impl FlowApp {
                 (None, None)
             } else {
                 let id = crate::core::project_setting::cloud_backup::get(&self.editor.project);
-                if !crate::core::project_setting::cloud_backup::is_valid(&id) && self.editor.dirty_at.is_none() {
+                let missing_file = self.editor.path.as_ref().is_some_and(|path| !path.exists());
+                if !crate::core::project_setting::cloud_backup::is_valid(&id) && self.editor.dirty_at.is_none() && missing_file {
                     if self.editor.write_project().is_err() {
                         self.editor.dirty_at = Some(self.editor.time);
                     }

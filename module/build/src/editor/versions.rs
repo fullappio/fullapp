@@ -52,6 +52,31 @@ fn read_snapshot(bytes: &[u8]) -> Option<Snapshot> {
     Some(Snapshot { created_ms: v.get("created_ms")?.as_u64()?, label: v.get("label")?.as_str()?.into(), automatic: v.get("automatic")?.as_bool()?, project })
 }
 
+/// The header of a snapshot, without building its project tree. `before_save`
+/// only needs the latest automatic timestamp; parsing every archived project
+/// (tens of megabytes) on each save froze the editor.
+#[derive(Deserialize)]
+struct Header {
+    created_ms: u64,
+    automatic: bool,
+}
+
+fn last_automatic(path: &Path) -> io::Result<Option<u64>> {
+    let dir = directory(path);
+    if !dir.exists() { return Ok(None); }
+    let mut last: Option<u64> = None;
+    for entry in std::fs::read_dir(dir)? {
+        let file = entry?.path();
+        if file.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
+        let Ok(bytes) = std::fs::read(&file) else { continue; };
+        let Ok(header) = serde_json::from_slice::<Header>(&bytes) else { continue; };
+        if header.automatic {
+            last = Some(last.map_or(header.created_ms, |value| value.max(header.created_ms)));
+        }
+    }
+    Ok(last)
+}
+
 pub fn capture(path: &Path, project: &Project, label: &str, automatic: bool) -> io::Result<()> {
     let snapshot = Snapshot { created_ms: millis(), label: label.trim().into(), automatic, project: project.clone() };
     let dir = directory(path);
@@ -68,8 +93,7 @@ pub fn before_save(path: &Path, next: &Project) -> io::Result<()> {
     let mut comparable = previous.clone();
     comparable.updated = next.updated;
     if comparable == *next { return Ok(()); }
-    let entries = list(path)?;
-    let last = entries.iter().filter(|s| s.automatic).map(|s| s.created_ms).max();
+    let last = last_automatic(path)?;
     if last.is_none_or(|last| millis().saturating_sub(last) >= AUTO_INTERVAL_MS) {
         capture(path, &previous, "Automatic snapshot", true)?;
     }
