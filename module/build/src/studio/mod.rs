@@ -2179,6 +2179,7 @@ impl FlowApp {
             bounds.max.x = right.min_rect().left();
         }
         let mut row = fullapp_ui::chrome::toolbar_row(ui, bounds, false, "modules");
+        row.add_space(8.0 + fullapp_platform::native_window::title_bar_inset(ui.ctx()));
         let (rect, response) = row.allocate_exact_size(vec2(23.0, 23.0), egui::Sense::click());
         let back = t!("build-studio-brand-home");
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &back));
