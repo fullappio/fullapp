@@ -43,19 +43,28 @@ fn subtitle(provider: Provider) -> String {
     }
 }
 
-fn badge(provider: Provider) -> Role {
+fn logo_svg(provider: Provider) -> &'static [u8] {
     match provider {
-        Provider::Stripe => Role::FormLink,
-        Provider::Braintree => Role::StatusOn,
-        Provider::RevenueCat => Role::Warning,
-        Provider::Razorpay => Role::BuildSettingPaymentPillRed,
+        Provider::Stripe => include_bytes!("../../../../../asset/payment/stripe.svg"),
+        Provider::Braintree => include_bytes!("../../../../../asset/payment/braintree.svg"),
+        Provider::RevenueCat => include_bytes!("../../../../../asset/payment/revenuecat.svg"),
+        Provider::Razorpay => include_bytes!("../../../../../asset/payment/razorpay.svg"),
     }
 }
 
 fn logo(ui: &Ui, provider: Provider, rect: Rect) {
-    ui.painter().rect_filled(rect, 5, color(ui, badge(provider)));
-    let letter = &provider.name()[..1];
-    kit::text(ui, rect.center(), egui::Align2::CENTER_CENTER, letter, kit::semibold(11.0), color(ui, Role::AccentText));
+    let id = Id::new(("payment-logo", provider.prefix()));
+    let texture = ui.ctx().data_mut(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
+        let size = 96;
+        let tree = resvg::usvg::Tree::from_data(logo_svg(provider), &resvg::usvg::Options::default()).unwrap();
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).unwrap();
+        resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(size as f32 / tree.size().width(), size as f32 / tree.size().height()), &mut pixmap.as_mut());
+        let image = egui::ColorImage::from_rgba_premultiplied([size as usize, size as usize], pixmap.data());
+        let texture = ui.ctx().load_texture(format!("payment-logo-{}", provider.prefix()), image, egui::TextureOptions::LINEAR);
+        ui.ctx().data_mut(|d| d.insert_temp(id, texture.clone()));
+        texture
+    });
+    ui.painter().image(texture.id(), rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
 }
 
 fn enabled(app: &FlowApp, provider: Provider) -> bool { pay::enabled(&app.project, provider) }
