@@ -2179,6 +2179,20 @@ impl FlowApp {
             bounds.max.x = right.min_rect().left();
         }
         let mut row = fullapp_ui::chrome::toolbar_row(ui, bounds, false, "modules");
+        let (rect, response) = row.allocate_exact_size(vec2(23.0, 23.0), egui::Sense::click());
+        let back = t!("build-studio-brand-home");
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &back));
+        let mark = if response.hovered() {
+            row.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            hue(&row, Role::BrandMarkHover)
+        } else {
+            hue(&row, Role::Accent)
+        };
+        crate::brand::paint_mark(row.painter(), rect.shrink(2.0), mark);
+        if response.on_hover_text(back).clicked() {
+            self.outbox.push(Request::Dashboard);
+        }
+        row.add_space(6.0);
         studios(self, &mut row);
     }
 

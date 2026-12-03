@@ -1085,6 +1085,7 @@ build-studio-help = Help
 build-studio-comments = Comments
 build-studio-layout-docs = Layout docs
 build-studio-design-added-as-an-editable = Design added as an editable Build page.
+build-studio-brand-home = Back to Dashboard
 build-studio-screenshot-added = Screenshot added to App Store Screens.
 build-studio-theme-shared = Theme shared with Design.
 build-studio-agents-and-api-keys = Agents and API keys
