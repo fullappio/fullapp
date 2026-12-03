@@ -1471,7 +1471,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "eframe",
  "egui",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-account"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "fullapp-i18n",
  "fullapp-store",
@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-agent"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "fullapp-platform",
  "serde_json",
@@ -1513,7 +1513,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-build"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "block2 0.6.2",
  "cc",
@@ -1556,7 +1556,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-build-core"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "base64 0.22.1",
  "ecolor",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-design"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "egui",
  "fullapp-agent",
@@ -1599,7 +1599,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-i18n"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "fluent-bundle",
  "sys-locale",
@@ -1608,7 +1608,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-module"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "ecolor",
  "egui",
@@ -1618,7 +1618,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-platform"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "block2 0.6.2",
  "eframe",
@@ -1664,7 +1664,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-store"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -1673,7 +1673,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-theme"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "egui",
  "toml",
@@ -1681,7 +1681,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-ui"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "egui",
  "fullapp-i18n",
@@ -1694,7 +1694,7 @@ dependencies = [
 
 [[package]]
 name = "fullapp-update"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "reqwest",
  "serde",
