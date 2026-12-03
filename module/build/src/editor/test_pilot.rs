@@ -5,6 +5,7 @@ use crate::core::model::Project;
 use egui::{RichText, Ui};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
+use crate::studio::LeftTab;
 use fullapp_i18n::t;
 use fullapp_theme::Role;
 
@@ -129,6 +130,9 @@ fn navigation(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     for (page, label) in [(1, t!("build-editor-test-parameters")), (2, t!("build-editor-all-test-runs"))] {
         if ui.selectable_label(schema.pilot_page == page, label).clicked() { schema.pilot_page = page; }
     }
+    ui.add_space(24.0);
+    ui.label(RichText::new(t!("build-editor-run-heading")).size(11.0).color(fullapp_theme::color(ui, Role::TextMuted)));
+    if ui.selectable_label(false, t!("build-studio-tab-test-mode-tab")).clicked() { editor.left = LeftTab::TestMode; }
     ui.add_space(24.0);
     ui.label(RichText::new(t!("build-editor-legacy-heading")).size(11.0).color(fullapp_theme::color(ui, Role::TextMuted)));
     if ui.selectable_label(schema.pilot_page == 3, t!("build-editor-automated-tests")).clicked() { schema.pilot_page = 3; }

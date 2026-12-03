@@ -28,13 +28,12 @@ const RAIL: &[(LeftTab, &str, char, &str)] = &[
     (LeftTab::Pages, "flutterflow-icons", '\u{e919}', "File Explorer & Widget Tree (Tab+2)"),
     (LeftTab::Search, "flutterflow-icons", '\u{e998}', "Search (Tab+3)"),
     (LeftTab::Storyboard, "flutterflow-icons", '\u{e9b7}', "Storyboard (Tab+4)"),
-    (LeftTab::TestMode, "material", '\u{eedd}', "Test Mode (Tab+5)"),
+    (LeftTab::TestPilot, "material", '\u{eedd}', "Tests"),
     (LeftTab::Backend, "flutterflow-icons", '\u{e902}', "Backend (Tab+6)"),
     (LeftTab::DataTypes, "flutterflow-icons", '\u{e9c5}', "Data Types (Tab+7)"),
     (LeftTab::AppState, "flutterflow-icons", '\u{e938}', "App Values (Tab+8)"),
     (LeftTab::ApiCalls, "flutterflow-icons", '\u{e909}', "API Calls (Tab+9)"),
     (LeftTab::Media, "flutterflow-icons", '\u{e968}', "Media Assets"),
-    (LeftTab::TestPilot, "material", '\u{ee4c}', "Tests"),
     (LeftTab::AiAgents, "material", '\u{f3a8}', "Agents"),
     (LeftTab::AppEvents, "flutterflow-icons", '\u{e9aa}', "App Events"),
 ];
@@ -45,7 +44,6 @@ fn display_label(label: &str) -> String {
         "File Explorer & Widget Tree (Tab+2)" => t!("build-left-rail-explorer-tree"),
         "Search (Tab+3)" => t!("build-left-rail-search"),
         "Storyboard (Tab+4)" => t!("build-left-rail-storyboard"),
-        "Test Mode (Tab+5)" => t!("build-left-rail-test-mode"),
         "Backend (Tab+6)" => t!("build-left-rail-backend"),
         "Data Types (Tab+7)" => t!("build-left-rail-data-types"),
         "App Values (Tab+8)" => t!("build-left-rail-app-values"),
@@ -162,7 +160,9 @@ fn rail_button(editor: &mut Editor, ui: &mut Ui, tab: LeftTab, font: &str, glyph
     let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click_and_drag());
     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("rail_control",tip)),r));
     let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
-    let active = editor.left == tab || (tab == LeftTab::Palette && editor.left == LeftTab::Components);
+    let active = editor.left == tab
+        || (tab == LeftTab::Palette && editor.left == LeftTab::Components)
+        || (tab == LeftTab::TestPilot && editor.left == LeftTab::TestMode);
     let separated = explorer_separated(ui.ctx());
     let on = active && (tab != LeftTab::Pages || !separated || tree_only == tip.starts_with("Widget Tree"));
     if on {
