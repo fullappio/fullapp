@@ -42,10 +42,7 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("DYNAMIC LINKS", "Setup", '\u{e154}', &["ios team id", "app deep link domain"]),
     ("DYNAMIC LINKS", "Links", '\u{e102}', &["firebase dynamic links", "app invite", "deep link"]),
     ("DYNAMIC LINKS", "Analytics", '\u{e2a5}', &["deep link analytics"]),
-    ("IN APP PURCHASE", "Stripe", '\u{e0aa}', &["payment"]),
-    ("IN APP PURCHASE", "Braintree", '\u{e0aa}', &["payment"]),
-    ("IN APP PURCHASE", "RevenueCat", '\u{e0aa}', &["payment", "in app purchase", "subscription"]),
-    ("IN APP PURCHASE", "Razorpay", '\u{e0aa}', &["payment"]),
+    ("IN APP PURCHASE", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
     ("INTEGRATIONS", "GitHub", '\u{e0e2}', &[]),
     ("INTEGRATIONS", "Algolia", '\u{e151}', &["search"]),
     ("INTEGRATIONS", "Google Analytics", '\u{e2a3}', &[]),
@@ -280,7 +277,7 @@ mod tests {
         assert_eq!(names("fire"), ["Backend", "Links"]);
         assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
         assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
-        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "Setup", "Links", "RevenueCat"]);
+        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "Setup", "Links", "In App Purchases"]);
         assert_eq!(names("firebase"), ["Backend", "Links"]);
         for q in ["appwrite", "self-hosted", "supabase", "sqlite", "tab"] {
             assert_eq!(names(q), ["Backend"], "{q}");
@@ -288,8 +285,8 @@ mod tests {
         assert_eq!(names("team"), ["Collaboration", "Setup"]);
         assert_eq!(names("domain"), ["Web Deployment", "Setup"]);
         assert_eq!(names("ios"), ["Setup"]);
-        assert_eq!(names("purchase"), ["RevenueCat"]);
-        assert_eq!(names("pay"), ["Stripe", "Braintree", "RevenueCat", "Razorpay"]);
+        assert_eq!(names("purchase"), ["In App Purchases"]);
+        assert_eq!(names("pay"), ["In App Purchases"]);
         assert_eq!(names("deep"), ["App Details", "Setup", "Links", "Analytics"]);
         assert_eq!(names("analytics"), ["Analytics", "Google Analytics"]);
         assert_eq!(names("dependency"), ["Project Dependencies", "Publish as Library"]);
@@ -297,7 +294,7 @@ mod tests {
         assert!(live.contains(&"Mux Livestream"));
         assert_eq!(live.contains(&"Live Activities"), SECTIONS.iter().any(|s| s.name == "Live Activities"));
         let space = names(" ");
-        for n in ["App Details", "Backend", "Project Dependencies", "Authentication", "Mobile Deployment", "Setup", "Links", "Analytics", "RevenueCat", "Google Analytics"] {
+        for n in ["App Details", "Backend", "Project Dependencies", "Authentication", "Mobile Deployment", "Setup", "Links", "Analytics", "In App Purchases", "Google Analytics"] {
             assert!(space.contains(&n), "{n}");
         }
         for n in ["Collaboration", "Push Notifications", "Languages", "Platforms", "Permissions", "Stripe", "Braintree", "Razorpay", "Supabase", "SQLite", "GitHub", "Algolia"] {
@@ -307,7 +304,7 @@ mod tests {
             "fcm", "apns", "testflight", "apple", "paypal", "widget", "dart", "flutter", "branch", "general", "setting", &"a".repeat(110)] {
             assert!(names(q).is_empty(), "{q}: {:?}", names(q));
         }
-        assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "Setup", "Braintree", "OneSignal"]);
+        assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "Setup", "In App Purchases", "OneSignal"]);
         assert_eq!(names("agent"), ["Best practices"]);
         for q in ["crashlytics", "app check", "performance", "remote config"] {
             assert_eq!(names(q), ["Backend"], "{q}");

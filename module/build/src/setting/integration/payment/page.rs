@@ -19,7 +19,6 @@ const CARD_EDGE: Role = Role::BuildSettingPaymentCardEdge;
 
 const CARD_W: f32 = 1040.0;
 const PAD: f32 = 24.0;
-const COL: f32 = 480.0;
 const GAP: f32 = 16.0;
 const FIELD_H: f32 = 32.0;
 const ROW: f32 = 71.0;
@@ -62,13 +61,22 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui, provider: Provider) {
     chips.push((icon::BOOK_OPEN, docs_label.as_str(), docs_url));
     if provider == Provider::Stripe { crate::setting::integration::payment::model::migrate_stripe_keys(app.project.scope()); }
     k::titled_page(ui, &format!("payments-{}", provider.prefix()), name, &subtitle, &chips, |ui, card, x| {
-        content(app.project.scope(), ui, &mut v, provider, card, x);
+        content(app.project.scope(), ui, &mut v, provider, card, x, x + CARD_W);
     });
     k::toasts(&ctx);
     k::set(&ctx, &view_key, v);
 }
 
-fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card: Rect, x: f32) {
+#[derive(Clone, Copy)]
+struct Form { x: f32, right: f32, col: f32 }
+
+impl Form {
+    fn new(x: f32, right: f32) -> Self {
+        Self { x, right, col: ((right - x - 2.0 * PAD - GAP) / 2.0).max(160.0) }
+    }
+}
+
+fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card: Rect, x: f32, right: f32) {
     let top = ui.cursor().min.y;
     let mut cy = top + 27.5;
     let label = match provider {
@@ -83,76 +91,95 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
     let mut bottom = cy + 9.0;
     if on {
         cy += 31.0;
-        if provider == Provider::RevenueCat {
-            switch_info(p, ui, x, cy, &revenuecat::DEBUG, &t!("build-setting-payment-enable-debug-logging"), &t!("build-setting-payment-detailed-revenuecat-logs"));
-            cy += 31.0;
-            switch_info(p, ui, x, cy, &revenuecat::LOAD_ON_LAUNCH, &t!("build-setting-payment-load-data-after-app-launch"), &t!("build-setting-payment-loads-plans-purchases"));
-        } else {
-            let mut prod = pay::production(p, provider);
-            let tip = if provider == Provider::Braintree { t!("build-setting-payment-off-uses-your-sandbox") } else { t!("build-setting-payment-stay-in-test-mode") };
-            let r = k::switch_toggle(ui, x, cy, &mut prod, &t!("build-setting-payment-production-mode"));
-            if r.0 { pay::set_production(p, provider, prod); }
-            k::info(ui, pos2(r.1.right() + 15.0, cy), ("payments-prod-info", provider.prefix()), &tip);
-        }
-        let mut y = cy + if provider == Provider::Razorpay { 25.0 } else { 33.0 };
-        match provider {
-            Provider::Stripe => {
-                for (publishable, secret, title, help) in [(stripe::TEST_PUBLISHABLE, stripe::TEST_SECRET, t!("build-setting-payment-test-credentials"), t!("build-setting-payment-used-while-production-mode-is-off")), (stripe::PRODUCTION_PUBLISHABLE, stripe::PRODUCTION_SECRET, t!("build-setting-payment-production-credentials"), t!("build-setting-payment-used-while-production-mode-is-on"))] {
-                    y = card(p, ui, v, x, y, &title, Some(help.as_str()), |p, ui, v, top| {
-                        fields_row(p, ui, v, x, top, &[spec(publishable, t!("build-setting-payment-publishable-key"), Kind::Copy), spec(secret, t!("build-setting-payment-secret-key"), Kind::Secret)])
-                    }) + 17.0;
-                }
-                y = card(p, ui, v, x, y, &t!("build-setting-payment-merchant"), Some(t!("build-setting-payment-how-you-appear-to-users").as_str()), |p, ui, v, top| {
-                    let name = FieldSpec { required: true, tip: Some(t!("build-setting-payment-the-name-users-see")), ..spec(stripe::MERCHANT, t!("build-setting-payment-merchant-display-name"), Kind::Clear) };
-                    let country = FieldSpec { required: true, tip: Some(t!("build-setting-payment-the-iso-code-of-the-country")), ..spec(stripe::COUNTRY, t!("build-setting-payment-merchant-country-code"), Kind::Clear) };
-                    let next = fields_row(p, ui, v, x, top, &[name, country]);
-                    fields_row(p, ui, v, x, next_label(next), &[spec(stripe::APPLE_MERCHANT_ID, t!("build-setting-payment-apple-merchant-id"), Kind::Clear)])
-                }) + 17.0;
-                y = deployment(p, ui, v, x, y, provider, &t!("build-setting-payment-redeploy-after-changing-your-keys")) + 17.0;
-            }
-            Provider::Braintree => {
-                for (production, title, help) in [(false, t!("build-setting-payment-sandbox-credentials"), t!("build-setting-payment-used-when-production-mode-is-off")), (true, t!("build-setting-payment-production-credentials"), t!("build-setting-payment-used-when-production-mode-is-on"))] {
-                    let [merchant, tokenization, public_key, private_key, apple_merchant, google_merchant] = if production {
-                        [braintree::PRODUCTION_MERCHANT, braintree::PRODUCTION_TOKENIZATION, braintree::PRODUCTION_PUBLIC_KEY, braintree::PRODUCTION_PRIVATE_KEY, braintree::PRODUCTION_APPLE_MERCHANT_ID, braintree::PRODUCTION_GOOGLE_MERCHANT_ID]
-                    } else {
-                        [braintree::SANDBOX_MERCHANT, braintree::SANDBOX_TOKENIZATION, braintree::SANDBOX_PUBLIC_KEY, braintree::SANDBOX_PRIVATE_KEY, braintree::SANDBOX_APPLE_MERCHANT_ID, braintree::SANDBOX_GOOGLE_MERCHANT_ID]
-                    };
-                    y = card(p, ui, v, x, y, &title, Some(help.as_str()), |p, ui, v, top| {
-                        let r1 = fields_row(p, ui, v, x, top, &[spec(merchant, t!("build-setting-payment-merchant-id"), Kind::Clear), spec(tokenization, t!("build-setting-payment-tokenization-key"), Kind::Copy)]);
-                        let r2 = fields_row(p, ui, v, x, next_label(r1), &[spec(public_key, t!("build-setting-payment-public-key"), Kind::Copy), spec(private_key, t!("build-setting-payment-private-key"), Kind::Secret)]);
-                        let apple = FieldSpec { tip: Some(t!("build-setting-payment-optional-only-needed-for-apple-pay")), ..spec(apple_merchant, t!("build-setting-payment-apple-merchant-id"), Kind::Clear) };
-                        let google = FieldSpec { tip: Some(t!("build-setting-payment-optional-only-needed-for-google-pay")), ..spec(google_merchant, t!("build-setting-payment-google-merchant-id"), Kind::Clear) };
-                        fields_row(p, ui, v, x, next_label(r2), &[apple, google])
-                    }) + 17.0;
-                }
-                y = deployment(p, ui, v, x, y, provider, &t!("build-setting-payment-redeploy-after-changing-your-credentials")) + 17.0;
-            }
-            Provider::RevenueCat => {
-                y = card(p, ui, v, x, y, &t!("build-setting-payment-revenuecat-keys"), Some(t!("build-setting-payment-public-sdk-keys").as_str()), |p, ui, v, top| {
-                    let r1 = fields_row(p, ui, v, x, top, &[spec(revenuecat::APPLE, t!("build-setting-payment-app-store-key"), Kind::Copy), spec(revenuecat::GOOGLE, t!("build-setting-payment-play-store-key"), Kind::Copy)]);
-                    let paywall = FieldSpec { tip: Some(t!("build-setting-payment-opened-by-open-web-paywall")), ..spec(revenuecat::WEB_PAYWALL, t!("build-setting-payment-web-paywall-link"), Kind::Copy) };
-                    fields_row(p, ui, v, x, next_label(r1), &[spec(revenuecat::WEB_BILLING, t!("build-setting-payment-web-billing-key"), Kind::Copy), paywall])
-                }) + 17.0;
-            }
-            Provider::Razorpay => {
-                let help = if pay::production(p, provider) { t!("build-setting-payment-production-keys-are-used") } else { t!("build-setting-payment-test-keys-are-used") };
-                y = card(p, ui, v, x, y, &t!("build-setting-payment-api-keys"), Some(help.as_str()), |p, ui, v, top| {
-                    k::caps(ui, x + PAD, top - 2.0, &t!("build-setting-payment-test-caps"), k::CapsStyle::PAYMENTS);
-                    let r1 = fields_row(p, ui, v, x, top + 28.0, &[spec(razorpay::TEST_KEY, t!("build-setting-payment-key-id"), Kind::Copy), spec(razorpay::TEST_SECRET, t!("build-setting-payment-key-secret"), Kind::Secret)]);
-                    k::caps(ui, x + PAD, r1 + 32.0, &t!("build-setting-payment-production-caps"), k::CapsStyle::PAYMENTS);
-                    fields_row(p, ui, v, x, r1 + 62.0, &[spec(razorpay::PRODUCTION_KEY, t!("build-setting-payment-key-id"), Kind::Copy), spec(razorpay::PRODUCTION_SECRET, t!("build-setting-payment-key-secret"), Kind::Secret)])
-                }) + 18.0;
-                y = card(p, ui, v, x, y, &t!("build-setting-payment-checkout"), None, |p, ui, v, top| {
-                    let name = FieldSpec { required: true, ..spec(razorpay::BUSINESS_NAME, t!("build-setting-payment-business-name"), Kind::Clear) };
-                    fields_row(p, ui, v, x, top, &[name])
-                }) + 17.0;
-                y = deployment(p, ui, v, x, y, provider, &t!("build-setting-payment-redeploy-after-changing-your-keys")) + 17.0;
-            }
-        }
-        bottom = y - 17.0;
+        bottom = configuration(p, ui, v, provider, x, right, cy);
     }
     let used = bottom + 42.0 - ui.cursor().min.y;
     ui.allocate_space(vec2(1.0, used.max(0.0)));
+}
+
+/// The configuration alone, for the In App Purchases master-detail page.
+pub fn body(app: &mut crate::studio::FlowApp, ui: &mut Ui, provider: Provider, x: f32, right: f32) {
+    let ctx = ui.ctx().clone();
+    let view_key = format!("payments-view-{}", provider.prefix());
+    let mut v: View = k::get(&ctx, &view_key);
+    k::space(ui, 16.0);
+    let top = ui.cursor().min.y + 2.0;
+    let bottom = configuration(app.project.scope(), ui, &mut v, provider, x, right, top);
+    let used = bottom + 24.0 - ui.cursor().min.y;
+    ui.allocate_space(vec2(1.0, used.max(0.0)));
+    k::set(&ctx, &view_key, v);
+}
+
+fn configuration(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, x: f32, right: f32, top: f32) -> f32 {
+    let form = Form::new(x, right);
+    let mut cy = top;
+    if provider == Provider::RevenueCat {
+        switch_info(p, ui, x, cy, &revenuecat::DEBUG, &t!("build-setting-payment-enable-debug-logging"), &t!("build-setting-payment-detailed-revenuecat-logs"));
+        cy += 31.0;
+        switch_info(p, ui, x, cy, &revenuecat::LOAD_ON_LAUNCH, &t!("build-setting-payment-load-data-after-app-launch"), &t!("build-setting-payment-loads-plans-purchases"));
+    } else {
+        let mut prod = pay::production(p, provider);
+        let tip = if provider == Provider::Braintree { t!("build-setting-payment-off-uses-your-sandbox") } else { t!("build-setting-payment-stay-in-test-mode") };
+        let r = k::switch_toggle(ui, x, cy, &mut prod, &t!("build-setting-payment-production-mode"));
+        if r.0 { pay::set_production(p, provider, prod); }
+        k::info(ui, pos2(r.1.right() + 15.0, cy), ("payments-prod-info", provider.prefix()), &tip);
+    }
+    let mut y = cy + if provider == Provider::Razorpay { 25.0 } else { 33.0 };
+    match provider {
+        Provider::Stripe => {
+            for (publishable, secret, title, help) in [(stripe::TEST_PUBLISHABLE, stripe::TEST_SECRET, t!("build-setting-payment-test-credentials"), t!("build-setting-payment-used-while-production-mode-is-off")), (stripe::PRODUCTION_PUBLISHABLE, stripe::PRODUCTION_SECRET, t!("build-setting-payment-production-credentials"), t!("build-setting-payment-used-while-production-mode-is-on"))] {
+                y = card(p, ui, v, &form, y, &title, Some(help.as_str()), |p, ui, v, top| {
+                    fields_row(p, ui, v, &form, top, &[spec(publishable, t!("build-setting-payment-publishable-key"), Kind::Copy), spec(secret, t!("build-setting-payment-secret-key"), Kind::Secret)])
+                }) + 17.0;
+            }
+            y = card(p, ui, v, &form, y, &t!("build-setting-payment-merchant"), Some(t!("build-setting-payment-how-you-appear-to-users").as_str()), |p, ui, v, top| {
+                let name = FieldSpec { required: true, tip: Some(t!("build-setting-payment-the-name-users-see")), ..spec(stripe::MERCHANT, t!("build-setting-payment-merchant-display-name"), Kind::Clear) };
+                let country = FieldSpec { required: true, tip: Some(t!("build-setting-payment-the-iso-code-of-the-country")), ..spec(stripe::COUNTRY, t!("build-setting-payment-merchant-country-code"), Kind::Clear) };
+                let next = fields_row(p, ui, v, &form, top, &[name, country]);
+                fields_row(p, ui, v, &form, next_label(next), &[spec(stripe::APPLE_MERCHANT_ID, t!("build-setting-payment-apple-merchant-id"), Kind::Clear)])
+            }) + 17.0;
+            y = deployment(p, ui, v, &form, y, provider, &t!("build-setting-payment-redeploy-after-changing-your-keys")) + 17.0;
+        }
+        Provider::Braintree => {
+            for (production, title, help) in [(false, t!("build-setting-payment-sandbox-credentials"), t!("build-setting-payment-used-when-production-mode-is-off")), (true, t!("build-setting-payment-production-credentials"), t!("build-setting-payment-used-when-production-mode-is-on"))] {
+                let [merchant, tokenization, public_key, private_key, apple_merchant, google_merchant] = if production {
+                    [braintree::PRODUCTION_MERCHANT, braintree::PRODUCTION_TOKENIZATION, braintree::PRODUCTION_PUBLIC_KEY, braintree::PRODUCTION_PRIVATE_KEY, braintree::PRODUCTION_APPLE_MERCHANT_ID, braintree::PRODUCTION_GOOGLE_MERCHANT_ID]
+                } else {
+                    [braintree::SANDBOX_MERCHANT, braintree::SANDBOX_TOKENIZATION, braintree::SANDBOX_PUBLIC_KEY, braintree::SANDBOX_PRIVATE_KEY, braintree::SANDBOX_APPLE_MERCHANT_ID, braintree::SANDBOX_GOOGLE_MERCHANT_ID]
+                };
+                y = card(p, ui, v, &form, y, &title, Some(help.as_str()), |p, ui, v, top| {
+                    let r1 = fields_row(p, ui, v, &form, top, &[spec(merchant, t!("build-setting-payment-merchant-id"), Kind::Clear), spec(tokenization, t!("build-setting-payment-tokenization-key"), Kind::Copy)]);
+                    let r2 = fields_row(p, ui, v, &form, next_label(r1), &[spec(public_key, t!("build-setting-payment-public-key"), Kind::Copy), spec(private_key, t!("build-setting-payment-private-key"), Kind::Secret)]);
+                    let apple = FieldSpec { tip: Some(t!("build-setting-payment-optional-only-needed-for-apple-pay")), ..spec(apple_merchant, t!("build-setting-payment-apple-merchant-id"), Kind::Clear) };
+                    let google = FieldSpec { tip: Some(t!("build-setting-payment-optional-only-needed-for-google-pay")), ..spec(google_merchant, t!("build-setting-payment-google-merchant-id"), Kind::Clear) };
+                    fields_row(p, ui, v, &form, next_label(r2), &[apple, google])
+                }) + 17.0;
+            }
+            y = deployment(p, ui, v, &form, y, provider, &t!("build-setting-payment-redeploy-after-changing-your-credentials")) + 17.0;
+        }
+        Provider::RevenueCat => {
+            y = card(p, ui, v, &form, y, &t!("build-setting-payment-revenuecat-keys"), Some(t!("build-setting-payment-public-sdk-keys").as_str()), |p, ui, v, top| {
+                let r1 = fields_row(p, ui, v, &form, top, &[spec(revenuecat::APPLE, t!("build-setting-payment-app-store-key"), Kind::Copy), spec(revenuecat::GOOGLE, t!("build-setting-payment-play-store-key"), Kind::Copy)]);
+                let paywall = FieldSpec { tip: Some(t!("build-setting-payment-opened-by-open-web-paywall")), ..spec(revenuecat::WEB_PAYWALL, t!("build-setting-payment-web-paywall-link"), Kind::Copy) };
+                fields_row(p, ui, v, &form, next_label(r1), &[spec(revenuecat::WEB_BILLING, t!("build-setting-payment-web-billing-key"), Kind::Copy), paywall])
+            }) + 17.0;
+        }
+        Provider::Razorpay => {
+            let help = if pay::production(p, provider) { t!("build-setting-payment-production-keys-are-used") } else { t!("build-setting-payment-test-keys-are-used") };
+            y = card(p, ui, v, &form, y, &t!("build-setting-payment-api-keys"), Some(help.as_str()), |p, ui, v, top| {
+                k::caps(ui, form.x + PAD, top - 2.0, &t!("build-setting-payment-test-caps"), k::CapsStyle::PAYMENTS);
+                let r1 = fields_row(p, ui, v, &form, top + 28.0, &[spec(razorpay::TEST_KEY, t!("build-setting-payment-key-id"), Kind::Copy), spec(razorpay::TEST_SECRET, t!("build-setting-payment-key-secret"), Kind::Secret)]);
+                k::caps(ui, form.x + PAD, r1 + 32.0, &t!("build-setting-payment-production-caps"), k::CapsStyle::PAYMENTS);
+                fields_row(p, ui, v, &form, r1 + 62.0, &[spec(razorpay::PRODUCTION_KEY, t!("build-setting-payment-key-id"), Kind::Copy), spec(razorpay::PRODUCTION_SECRET, t!("build-setting-payment-key-secret"), Kind::Secret)])
+            }) + 18.0;
+            y = card(p, ui, v, &form, y, &t!("build-setting-payment-checkout"), None, |p, ui, v, top| {
+                let name = FieldSpec { required: true, ..spec(razorpay::BUSINESS_NAME, t!("build-setting-payment-business-name"), Kind::Clear) };
+                fields_row(p, ui, v, &form, top, &[name])
+            }) + 17.0;
+            y = deployment(p, ui, v, &form, y, provider, &t!("build-setting-payment-redeploy-after-changing-your-keys")) + 17.0;
+        }
+    }
+    y - 17.0
 }
 
 fn next_label(field_bottom: f32) -> f32 { field_bottom + ROW - FIELD_H - LABEL_TO_FIELD }
@@ -162,7 +189,8 @@ fn switch_info(p: &mut Project, ui: &mut Ui, x: f32, cy: f32, key: &Flag, label:
     k::info(ui, pos2(r.right() + 15.0, cy), ("payments-info", key.name()), tip);
 }
 
-fn card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, title: &str, help: Option<&str>, body: impl FnOnce(&mut Project, &mut Ui, &mut View, f32) -> f32) -> f32 {
+fn card(p: &mut Project, ui: &mut Ui, v: &mut View, form: &Form, top: f32, title: &str, help: Option<&str>, body: impl FnOnce(&mut Project, &mut Ui, &mut View, f32) -> f32) -> f32 {
+    let x = form.x;
     let folded = v.folded.iter().any(|t| t == title);
     let tcy = top + 26.0;
     let t = k::text_at(ui, x + PAD, tcy, title, k::semibold(13.7), color(ui, Role::FormText));
@@ -180,20 +208,20 @@ fn card(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, title: &st
         let first = top + if help.is_some() { 89.0 } else { 66.0 };
         body(p, ui, v, first) + 22.0
     };
-    let rect = Rect::from_min_max(pos2(x, top), pos2(x + CARD_W, bottom));
+    let rect = Rect::from_min_max(pos2(x, top), pos2(form.right, bottom));
     ui.painter().rect_stroke(rect, 10, Stroke::new(1.0, color(ui, CARD_EDGE)), StrokeKind::Inside);
     bottom
 }
 
-fn fields_row(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, cy: f32, specs: &[FieldSpec]) -> f32 {
+fn fields_row(p: &mut Project, ui: &mut Ui, v: &mut View, form: &Form, cy: f32, specs: &[FieldSpec]) -> f32 {
     let mut error = false;
     for (i, s) in specs.iter().enumerate() {
-        let left = x + PAD + i as f32 * (COL + GAP);
+        let left = form.x + PAD + i as f32 * (form.col + GAP);
         let label = k::label(ui, left, cy, &s.label, s.required);
         if let Some(tip) = &s.tip {
             fullapp_ui::control::tip(ui, ui.id().with(("payments-label-tip", s.key.name())), label, tip);
         }
-        let rect = Rect::from_min_size(pos2(left, cy + LABEL_TO_FIELD), vec2(COL, FIELD_H));
+        let rect = Rect::from_min_size(pos2(left, cy + LABEL_TO_FIELD), vec2(form.col, FIELD_H));
         error |= field(p, ui, v, rect, s);
     }
     cy + LABEL_TO_FIELD + FIELD_H + if error { ERROR_ROW } else { 0.0 }
@@ -260,18 +288,18 @@ fn field_error_text(message: &str) -> String {
     }
 }
 
-fn deployment(p: &mut Project, ui: &mut Ui, v: &mut View, x: f32, top: f32, provider: Provider, help: &str) -> f32 {
-    card(p, ui, v, x, top, &t!("build-setting-payment-deployment-status"), Some(help), |p, ui, _, first| {
+fn deployment(p: &mut Project, ui: &mut Ui, v: &mut View, form: &Form, top: f32, provider: Provider, help: &str) -> f32 {
+    card(p, ui, v, form, top, &t!("build-setting-payment-deployment-status"), Some(help), |p, ui, _, first| {
         let cy = first + 6.0;
         let deployed = pay::deployed(p, provider);
         let (text, ink, fill, edge) = if deployed { (t!("build-setting-payment-deployed"), PILL_GREEN, PILL_GREEN_FILL, PILL_GREEN_EDGE) } else { (t!("build-setting-payment-not-deployed"), PILL_RED, PILL_FILL, PILL_EDGE) };
         let (ink, fill, edge) = (color(ui, ink), color(ui, fill), color(ui, edge));
         let w = k::width(ui, &text, k::regular(12.5)) + 30.0;
-        let pill = Rect::from_min_size(pos2(x + PAD, cy - 11.0), vec2(w, 22.0));
+        let pill = Rect::from_min_size(pos2(form.x + PAD, cy - 11.0), vec2(w, 22.0));
         ui.painter().rect(pill, 11, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
         ui.painter().circle_filled(pos2(pill.left() + 12.0, cy), 2.5, ink);
         k::text_at(ui, pill.left() + 21.0, cy, &text, k::regular(12.5), ink);
-        let button = Rect::from_min_size(pos2(x + CARD_W - PAD - 96.0, cy - 16.0), vec2(96.0, 32.0));
+        let button = Rect::from_min_size(pos2(form.right - PAD - 96.0, cy - 16.0), vec2(96.0, 32.0));
         if k::primary(ui, button, Some(ROCKET), &t!("build-setting-payment-deploy"), true, ("payments-deploy", provider.prefix())).clicked() {
             k::show_toast_kind(ui.ctx(), &t!("build-setting-payment-deploy-with-firebase-deploy"), true);
         }

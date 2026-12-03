@@ -12,6 +12,7 @@ pub mod admin_access;
 pub mod auth;
 pub mod backend;
 pub mod backend_order;
+pub mod in_app_purchase;
 pub mod library;
 pub mod live_activity;
 pub mod mobile_deployment;
