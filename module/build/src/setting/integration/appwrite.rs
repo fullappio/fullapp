@@ -35,7 +35,7 @@ fn fetch_collections(app: &mut FlowApp, ui: &mut Ui, x: f32, view: &mut Collecti
     let list: Vec<DataType> = crate::setting::integration::appwrite::collections(p).cloned().collect();
     let (endpoint, project, database, key) = (endpoint(p), project_id(p), database_id(p), crate::setting::app_setting::admin_access::load(p, crate::setting::app_setting::admin_access::Slot::AppwriteApiKey));
     let configured = configured(p);
-    let right = x + fullapp_ui::control::WIDE;
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     kit::fold_card(ui, Id::new("appwrite-collections"), x, right, &t!("build-setting-appwrite-collections"), Some(t!("build-setting-appwrite-collections-help").as_str()), |ui, top| {
         let mut y = top + 82.0;
         if list.is_empty() {
@@ -109,7 +109,7 @@ fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32) -> bool {
         top = o + 236.5;
     }
     kit::goto(ui, top);
-    let right = x + fullapp_ui::control::WIDE;
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     let left = x + 24.0;
     let half = (right - 40.0 - left - 16.0) / 2.0;
     kit::fold_card(ui, Id::new("appwrite-connection"), x, right, &t!("build-setting-appwrite-connection"), Some(t!("build-setting-appwrite-connection-help").as_str()), |ui, top| {

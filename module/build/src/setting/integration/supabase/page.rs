@@ -88,11 +88,11 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
 fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     if crate::run::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
-        let area = Rect::from_min_size(egui::pos2(x, top), vec2(fullapp_ui::control::WIDE, 600.0));
+        let area = Rect::from_min_size(egui::pos2(x, top), vec2(ui.max_rect().right().min(x + fullapp_ui::control::WIDE) - x, 600.0));
         let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::run::local_backend::settings_block(ui, app.project.scope(), true)).response.rect.height();
         kit::goto(ui, top + used + 16.0);
     }
-    let right = x + fullapp_ui::control::WIDE;
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     kit::fold_card(ui, Id::new("supabase-connection"), x, right, &t!("build-setting-supabase-connection"), None, |ui, top| {
         let self_hosted_tab = t!("build-setting-supabase-self-hosted");
         if let Some(t) = kit::tabs(ui, top + 79.0, Id::new("supabase-tabs"), &[(x + 36.0, "Supabase OAuth"), (x + 163.0, self_hosted_tab.as_str())], v.tab) { v.tab = t; }
@@ -268,7 +268,7 @@ fn tables(p: &mut Project, ui: &mut Ui, _card: Rect, x: f32) {
     let list: Vec<_> = p.data_types.iter().filter(|t| t.folder == "Supabase").cloned().collect();
     if list.is_empty() { return; }
     space(ui, 16.0);
-    let right = x + fullapp_ui::control::WIDE;
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     kit::fold_card(ui, Id::new("supabase-tables"), x, right, &t!("build-setting-supabase-supabase-tables"), Some(t!("build-setting-supabase-below-are-your-tables").as_str()), |ui, top| {
         let mut y = top + 82.0;
         for t in &list {

@@ -66,7 +66,7 @@ fn body_at(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, origin: f32) {
         v.tab = t;
         v.asset_list = false;
     }
-    let right = x + fullapp_ui::control::WIDE;
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     match v.tab {
         0 => {
             kit::goto(ui, origin + 207.0);

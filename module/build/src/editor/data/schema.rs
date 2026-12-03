@@ -57,6 +57,7 @@ pub struct SchemaUi {
     pub new_folder: Option<String>,
     pub settings_sel: usize,
     pub settings_focus: Option<String>,
+    pub settings_backend: Option<String>,
     pub settings_search: String,
     pub settings_tabs: std::collections::HashMap<String, usize>,
     pub walkthrough_preview: usize,
