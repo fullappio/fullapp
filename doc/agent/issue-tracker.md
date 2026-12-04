@@ -1,30 +1,45 @@
-# Suivi des tickets : Markdown local
+# Suivi des tickets : GitHub
 
-Les problèmes et les spécifications de ce référentiel sont disponibles sous forme de fichiers Markdown dans `.scratch/`.
+Les tickets et les spécifications de ce dépôt sont des issues GitHub de `fullappio/fullapp`. Utilisez la CLI `gh` pour toutes les opérations.
 
 ## Conventions
 
-- Une fonctionnalité par répertoire : `.scratch/<feature-slug>/`
-- La spécification est `.scratch/<feature-slug>/spec.md`
-- Les problèmes de mise en œuvre sont un fichier par ticket à `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numéroté à partir de `01` — jamais un seul fichier de tickets combiné
-- L’état de triage est enregistré dans une ligne `Statut:` en haut de chaque fichier de ticket ; consultez `triage-labels.md` pour les valeurs possibles.
-- Les commentaires et l’historique des conversations sont ajoutés au bas du fichier sous un en-tête `## Commentaires`.
+- **Créer un problème** : `gh issue create --title "..." --body "..."`. Utilisez un heredoc pour les corps multilignes.
+- **Lire un numéro** : `gh issue view <number> --comments`, filtrer les commentaires par `jq` et récupérer également les étiquettes.
+- **Liste des problèmes** : `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` avec les filtres `--label` et `--state`  appropriés.
+- **Commenter un problème** : `gh issue comment <number> --body "..."`
+- **Appliquer/supprimer des étiquettes** : `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
+- **Fermer** : `gh issue close <number> --comment "..."`
 
-## Lorsqu’une compétence indique « Publier sur le système de suivi des problèmes »
+Déduire le dépôt de `git remote -v` — `gh` fait cela automatiquement lorsqu'il est exécuté dans un clone.
 
-Créez un nouveau fichier sous `.scratch/<feature-slug>/` (en créant le répertoire si nécessaire).
+## Pull requests comme source de demandes
 
-## Quand une compétence dit « récupérer le ticket correspondant »
+**PR comme source de demandes : non.** _(Remplacez la valeur par `yes` si ce dépôt traite les PR externes comme des demandes de fonctionnalité ; `/triage` lit cette option.)_
 
-Lisez le fichier au chemin référencé. L’utilisateur transmet normalement directement le chemin ou le numéro de problème.
+Lorsqu'ils sont définis sur `yes`, les PR passent par les mêmes étiquettes et états que les problèmes, en utilisant les équivalents `gh pr`  :
 
-## Opérations d’orientation
+- **Lire un PR** : `gh pr view <number> --comments` et `gh pr diff <number>` pour le diff.
+- **Liste des PR externes pour le triage** : exécutez `gh pr list --state open --json number,title,body,labels,author,authorAssociation,comments`, puis conservez uniquement les valeurs `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR` ou `NONE` de `authorAssociation` ; écartez `OWNER`, `MEMBER` et `COLLABORATOR`.
+- **Commentaire / étiquette / fermer** : `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
-Utilisé par `/wayfinder`. La **map** est un fichier avec un fichier **enfant** par ticket.
+GitHub partage un espace numérique entre les problèmes et les PR, donc un simple `#42`  peut être l'un ou l'autre : résolvez avec `gh pr view 42`  et revenez à `gh issue view 42`.
 
-- **Carte** : `.scratch/<effort>/map.md` — les notes, décisions et le corps de brouillard.
-- **Ticket enfant** : `.scratch/<effort>/issues/NN-<slug>.md`, numéroté à partir de `01`, avec la question dans le corps. Une ligne `Type:` enregistre le type (`research`, `prototype`, `grilling` ou `task`) et une ligne `Statut:` contient `réclamé` ou `résolu`.
-- **Blocage** : une ligne `Bloqué par : NN, NN` figure près du début. Le ticket est débloqué lorsque chaque fichier référencé porte le statut `résolu`.
-- **Frontière** : analysez `.scratch/<effort>/issues/` pour trouver les fichiers ouverts, débloqués et non réclamés ; le premier numéro l’emporte.
-- **Réclamation** : définissez `Statut: réclamé` et enregistrez avant tout travail.
-- **Résolution** : ajoutez la réponse sous `## Réponse`, définissez `Statut: résolu`, puis ajoutez un pointeur de contexte — résumé et lien — aux décisions de `map.md`.
+## Lorsqu'une compétence indique "Publier sur le système de suivi des problèmes"
+
+Créez un problème GitHub.
+
+## Quand une compétence dit "récupérer le ticket correspondant"
+
+Exécutez `gh issue view <number> --comments`.
+
+## Opérations d'orientation
+
+Utilisé par `/wayfinder`. La **carte** est un problème unique avec des problèmes **enfants** comme tickets.
+
+- **Carte** : un seul numéro étiqueté `wayfinder:map`, contenant le corps Notes / Décisions jusqu'à présent / Brouillard. `gh issue create --label wayfinder:map`.
+- **Ticket enfant** : un ticket lié à la carte comme sous-ticket GitHub. Si les sous-tickets ne sont pas activés, ajoutez l’enfant à une liste de tâches dans le corps de la carte et placez `Fait partie de #<carte>` au début de son corps. Étiquettes : `wayfinder:<type>` (`research`, `prototype`, `grilling` ou `task`). Une fois réclamé, le ticket est attribué au développeur qui pilote la carte.
+- **Blocage** : utilisez les dépendances natives de GitHub. Ajoutez une dépendance avec `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, où `<blocker-db-id>` est l’identifiant numérique de base de données du bloqueur (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`), pas son numéro ni son `node_id`. Si les dépendances ne sont pas disponibles, ajoutez `Bloqué par : #<n>, #<n>` au début du corps. Un ticket est débloqué lorsque tous ses bloqueurs sont fermés.
+- **Requête de frontière** : répertoriez les enfants ouverts de la carte, puis écartez ceux qui ont un bloqueur ouvert ou un responsable. Le premier ticket restant dans l’ordre de la carte l’emporte.
+- **Réclamation** : `gh issue edit <n> --add-assignee @me` — première écriture de la session.
+- **Résoudre** : `gh issue comment <n> --body "<answer>"`, puis `gh issue close <n>`, puis ajoutez un pointeur de contexte (essentiel + lien) aux décisions de la carte jusqu'à présent.

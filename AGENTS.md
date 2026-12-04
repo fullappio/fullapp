@@ -16,7 +16,7 @@ Plan et portes de test : `doc/plan/PLAN_MIGRATION.md` ; architecture : `doc/plan
 
 ### Suivi des tickets
 
-Les tickets sont des fichiers Markdown sous `.scratch/<feature>/` — une spec et un fichier par ticket. Voir `doc/agent/issue-tracker.md`.
+Les tickets sont des issues GitHub de `fullappio/fullapp`, gérées avec la CLI `gh`. Voir `doc/agent/issue-tracker.md`.
 
 ### Étiquettes de triage
 
