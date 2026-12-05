@@ -35,9 +35,9 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
     ("APP SETTINGS", "Backend", '\u{e0ad}', &["firebase", "supabase", "appwrite", "sqlite", "database", "backend", "self-hosted", "app check", "crashlytics", "performance", "remote config", "storage", "users", "secrets", "functions"]),
     ("APP SETTINGS", "Authentication", '\u{e19f}', &["login", "sign in"]),
-    ("APP SETTINGS", "Push Notifications", '\u{e075}', &["push", "notifications", "fcm", "apns"]),
+    ("APP SETTINGS", "Push Notifications", '\u{e1f1}', &["push", "notifications", "fcm", "apns"]),
     ("APP SETTINGS", "Live Activities", '\u{e038}', &[]),
-    ("APP SETTINGS", "Mobile Deployment", '\u{e163}', &["app store", "play store", "apns"]),
+    ("APP SETTINGS", "Mobile Deployment", '\u{e163}', &["app store", "app stores", "play store", "apns"]),
     ("APP SETTINGS", "Web Deployment", '\u{e11d}', &["custom domain", "hosting"]),
     ("APP SETTINGS", "Publish as Library", '\u{e0e8}', &["dependency"]),
     ("APP SETTINGS", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
@@ -282,6 +282,7 @@ mod tests {
         assert_eq!(names("fire"), ["Backend", "Links"]);
         assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
         assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
+        assert_eq!(names("app stores"), ["Mobile Deployment"]);
         assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "In App Purchases", "Setup", "Links"]);
         assert_eq!(names("firebase"), ["Backend", "Links"]);
         for q in ["appwrite", "self-hosted", "supabase", "sqlite", "tab"] {

@@ -2,7 +2,7 @@ pub use fullapp_build_core::setting::app_setting::auth::*;
 pub use fullapp_build_core::setting::app_setting::auth::{FIELD};
 use crate::studio::FlowApp;
 use fullapp_ui::control::*;
-use crate::setting::control::{open_section, text_setting};
+use crate::setting::control::open_section;
 use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
@@ -24,18 +24,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let on = enabled(&app.project);
     let kind = auth_type(&app.project);
-    let (tutorial, docs) = match kind.as_str() {
-        "Firebase Auth" => (FIREBASE_TUTORIAL, FIREBASE_DOCS),
-        "Supabase" => (SUPABASE_TUTORIAL, SUPABASE_DOCS),
-        "Appwrite" => ("", APPWRITE_DOCS),
-        "Custom" => ("", CUSTOM_DOCS),
-        _ => ("", DOCS),
-    };
-    let (tutorial_label, docs_label) = (t!("build-setting-auth-tutorial"), t!("build-setting-auth-docs"));
-    let mut chips: Vec<(char, &str, &str)> = vec![];
-    if on && !tutorial.is_empty() { chips.push((icon::PLAY, &tutorial_label, tutorial)); }
-    chips.push((icon::BOOK_OPEN, &docs_label, docs));
-    app_header(ui, x, &t!("build-setting-auth-title"), &chips, &t!("build-setting-auth-subtitle"));
+    app_header(ui, x, &t!("build-setting-auth-title"), &[], &t!("build-setting-auth-subtitle"));
     space(ui, 12.5);
     if let Some(v) = top_switch(ui, x, Id::new(setting::auth::ENABLED.name()), &t!("build-setting-auth-enable"), on, None) {
         set_enabled(app.project.scope(), v);
@@ -45,9 +34,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 20.0);
     let r = row(ui, LABEL_ROW);
     label(ui, x, r.center().y, &t!("build-setting-auth-type"), false);
-    if kind != UNSET {
-        label(ui, x + 276.0, r.center().y, &t!("build-setting-auth-platforms"), false);
-    }
     space(ui, LABEL_GAP - 1.0);
     let r = row(ui, FIELD);
     let current = TYPES.iter().position(|(k, _)| *k == kind);
@@ -55,16 +41,6 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, &t!("build-setting-auth-unset"), SelectStyle::AUTHENTICATION) {
         setting::auth::TYPE.set(app.project.scope(), TYPES[i].0);
-    }
-    if kind != UNSET {
-        let mut px = x + 276.0;
-        let p = app.project.scope();
-        for plat in PLATFORMS {
-            let on_plat = platform_enabled(p, plat);
-            let (l, clicked) = switch_label(ui, px, r.center().y, Id::new(("auth-platform", plat)), &platform_label(plat), on_plat, 36.0);
-            if let Some(v) = clicked { set_platform_enabled(p, plat, v); }
-            px = l.right() + 24.0;
-        }
     }
     let banner_text = match kind.as_str() {
         UNSET => Some((t!("build-setting-auth-choose-type"), String::new(), "")),
@@ -136,17 +112,7 @@ fn type_label(label: &str) -> String {
 fn provider_name(name: &str) -> String {
     match name {
         "Email" => t!("build-setting-auth-provider-email"),
-        "Phone" => t!("build-setting-auth-provider-phone"),
         "Anonymous" => t!("build-setting-auth-provider-anonymous"),
-        other => other.to_string(),
-    }
-}
-
-fn platform_label(name: &str) -> String {
-    match name {
-        "iOS" => t!("build-setting-auth-platform-ios"),
-        "Android" => t!("build-setting-auth-platform-android"),
-        "Web" => t!("build-setting-auth-platform-web"),
         other => other.to_string(),
     }
 }
@@ -221,12 +187,14 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 }
 
 fn providers(p: &mut Project, ui: &mut Ui, x: f32, kind: &str) {
-    let firebase = kind == "Firebase Auth";
-    let list = providers_of(kind);
+    let list: Vec<&Provider> = providers_of(kind)
+        .iter()
+        .filter(|provider| matches!(provider.name, "Google" | "Apple" | "Email" | "Anonymous"))
+        .collect();
     space(ui, 20.0);
-    for (line, chunk) in list.chunks(3).enumerate() {
-        if line > 0 { space(ui, 15.0); }
-        let r = row(ui, 20.0);
+    for (line, chunk) in list.chunks(2).enumerate() {
+        if line > 0 { space(ui, 18.0); }
+        let r = row(ui, 24.0);
         let cy = r.center().y;
         for (i, provider) in chunk.iter().enumerate() {
             let px = x + i as f32 * (CARD_COLUMN + CARD_GAP);
@@ -243,70 +211,7 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, kind: &str) {
                 tip(ui, Id::new(("auth-provider-warn", kind, provider.name)), warn_r.expand(2.0), &t!("build-setting-auth-requires-app-store"));
             }
         }
-        space(ui, 8.0);
-        let r = row(ui, 24.0);
-        let cy = r.center().y;
-        for (i, provider) in chunk.iter().enumerate() {
-            let mut cx = x + i as f32 * (CARD_COLUMN + CARD_GAP);
-            for (glyph, name, url) in [(icon::PLAY, "Tutorial", provider.tutorial), (icon::BOOK_OPEN, "Docs", provider.docs)] {
-                if url.is_empty() { continue; }
-                let shown = if name == "Tutorial" { t!("build-setting-auth-tutorial") } else { t!("build-setting-auth-docs") };
-                let (cr, clicked) = chip(ui, cx, cy, glyph, &shown, Id::new(("auth-provider-chip", provider.name, name, kind)));
-                if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
-                cx = cr.right() + 8.0;
-            }
-        }
     }
-    if kind == "Appwrite" { appwrite_console(p, ui, x); return; }
-    if !firebase { return; }
-    space(ui, 25.5);
-    let r = row(ui, 15.0);
-    caps(ui, x, r.center().y, "FACEBOOK", CapsStyle::AUTHENTICATION);
-    space(ui, 14.5);
-    let r = row(ui, LABEL_ROW);
-    for (i, name) in [t!("build-setting-auth-facebook-app-name"), t!("build-setting-auth-facebook-app-id"), t!("build-setting-auth-facebook-client-token")].into_iter().enumerate() {
-        label(ui, x + i as f32 * (CARD_COLUMN + CARD_GAP), r.center().y, &name, false);
-    }
-    space(ui, LABEL_GAP);
-    let r = row(ui, FIELD);
-    for (i, key) in [setting::auth::FACEBOOK_APP_NAME, setting::auth::FACEBOOK_APP_ID, setting::auth::FACEBOOK_CLIENT_TOKEN].iter().enumerate() {
-        text_setting(ui, p, Rect::from_min_size(pos2(x + i as f32 * (CARD_COLUMN + CARD_GAP), r.top()), vec2(CARD_COLUMN, FIELD)), key, "");
-    }
-}
-
-fn appwrite_console(p: &Project, ui: &mut Ui, x: f32) {
-    use crate::setting::integration::appwrite as aw;
-    let width = 3.0 * CARD_COLUMN + 2.0 * CARD_GAP;
-    space(ui, 25.5);
-    let r = row(ui, 15.0);
-    caps(ui, x, r.center().y, &t!("build-setting-auth-appwrite-console"), CapsStyle::AUTHENTICATION);
-    space(ui, 10.0);
-    let note = paragraph(ui, pos2(x, ui.cursor().top()), &t!("build-setting-auth-appwrite-console-help"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
-    goto(ui, note.bottom());
-    for (name, slug) in aw::OAUTH_PROVIDERS {
-        space(ui, 14.5);
-        let r = row(ui, LABEL_ROW);
-        label(ui, x, r.center().y, &t!("build-setting-auth-appwrite-redirect-uri", provider = name), false);
-        space(ui, LABEL_GAP);
-        let r = row(ui, FIELD);
-        let field = Rect::from_min_size(pos2(x, r.top()), vec2(width, FIELD));
-        let Some(url) = aw::oauth_redirect(p, slug) else {
-            text(ui, pos2(x, field.center().y), Align2::LEFT_CENTER, &t!("build-setting-auth-appwrite-redirect-unset"), regular(BODY), color(ui, Role::FormTextMuted));
-            continue;
-        };
-        outlined(ui, field, false, color(ui, Role::FormFieldEdge));
-        ui.painter().with_clip_rect(Rect::from_min_max(field.min, pos2(field.right() - 40.0, field.bottom()))).text(pos2(field.left() + 11.0, field.center().y), Align2::LEFT_CENTER, &url, regular(BODY), color(ui, Role::FormText));
-        let copy = Rect::from_center_size(pos2(field.right() - 18.0, field.center().y), vec2(24.0, 24.0));
-        let response = ui.interact(copy, Id::new(("auth-appwrite-copy", slug)), egui::Sense::click());
-        if response.hovered() { ui.painter().rect_filled(copy, 4, color(ui, Role::FormHover)); }
-        glyph(ui, copy.center(), icon::COPY, 13.0, color(ui, Role::FormText));
-        hover_tip(ui, &response, &t!("copy"));
-        if response.clicked() {
-            ui.ctx().copy_text(url);
-            show_toast(ui.ctx(), &t!("build-setting-auth-appwrite-redirect-copied"));
-        }
-    }
-    space(ui, 4.0);
 }
 
 fn custom(p: &mut Project, ui: &mut Ui, x: f32) {
@@ -581,31 +486,41 @@ mod ui_tests {
         std::fs::read_to_string(file.with_extension("txt")).unwrap()
     }
     fn has(t: &str, s: &str) -> bool { t.lines().any(|l| l.ends_with(&format!("\t{s}"))) }
+    fn has_in_page(t: &str, s: &str) -> bool {
+        t.lines().any(|l| {
+            let Some((coords, text)) = l.split_once('\t') else { return false };
+            let x: f32 = coords.split_whitespace().next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
+            x >= 360.0 && text == s
+        })
+    }
 
     #[test]
     fn enabling_shows_unset_and_its_banner() {
         let t = texts("auth", serde_json::json!({"capture": "auth-on", "section": "Authentication", "steps": [{"click": "Enable Authentication"}]}));
         for s in ["Unset", super::CHOOSE_TYPE, "No page selected", super::SAME_PAGES, "Initial Page"] { assert!(has(&t, s), "{s}: {t}"); }
-        assert!(!has(&t, "Sign In Providers") && !has(&t, "Tutorial"), "{t}");
+        assert!(!has(&t, "Sign In Providers") && !has(&t, "Tutorial") && !has(&t, "Docs"), "{t}");
     }
 
     #[test]
     fn each_type_shows_its_cards() {
         let base = serde_json::json!({"auth.enabled": "true", "auth.type": "Firebase Auth"});
         let t = texts("auth", serde_json::json!({"capture": "auth-firebase", "section": "Authentication", "settings": base}));
-        for s in ["Firebase has not been set up yet.", "Set up", "Sign In Providers", "Anonymous", "Phone", "FACEBOOK", "Facebook Client Token", "Tutorial"] { assert!(has(&t, s), "{s}: {t}"); }
+        for s in ["Firebase has not been set up yet.", "Set up", "Sign In Providers", "Google", "Apple", "Email", "Anonymous"] { assert!(has_in_page(&t, s), "{s}: {t}"); }
+        for s in ["FACEBOOK", "Facebook Client Token", "Phone", "Tutorial", "Docs", "Platforms"] { assert!(!has_in_page(&t, s), "{s}: {t}"); }
         let t = texts("auth", serde_json::json!({"capture": "auth-supabase", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Supabase"}}));
-        assert!(has(&t, "Supabase has not been set up yet.") && has(&t, "Email") && has(&t, "GitHub") && has(&t, "Phone") && has(&t, "Anonymous") && !has(&t, "FACEBOOK"), "{t}");
+        for s in ["Supabase has not been set up yet.", "Google", "Apple", "Email", "Anonymous"] { assert!(has_in_page(&t, s), "{s}: {t}"); }
+        for s in ["GitHub", "Phone", "FACEBOOK", "Tutorial", "Docs"] { assert!(!has_in_page(&t, s), "{s}: {t}"); }
         let t = texts("auth", serde_json::json!({"capture": "auth-appwrite", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite"}}));
-        for s in ["Appwrite has not been set up yet.", "Set up", "Google", "Apple", "Email", "Anonymous", "APPWRITE CONSOLE", "Google redirect URI", "Apple redirect URI"] { assert!(has(&t, s), "{s}: {t}"); }
-        assert!(!has(&t, "Phone") && !has(&t, "FACEBOOK") && has(&t, "Set the API endpoint and project ID in Settings › Appwrite to see this redirect URI."), "{t}");
+        for s in ["Appwrite has not been set up yet.", "Set up", "Google", "Apple", "Email", "Anonymous"] { assert!(has_in_page(&t, s), "{s}: {t}"); }
+        for s in ["APPWRITE CONSOLE", "Phone", "FACEBOOK", "Tutorial", "Docs"] { assert!(!has_in_page(&t, s), "{s}: {t}"); }
+        assert!(!t.contains("redirect URI"), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-appwrite-on", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite", "appwrite.enabled": "true",
             "appwrite.endpoint": "https://appwrite.example.com/v1", "appwrite.project_id": "demo"}}));
-        assert!(!has(&t, "Appwrite has not been set up yet.") && has(&t, "Sign In Providers"), "{t}");
-        for s in ["https://appwrite.example.com/v1/account/sessions/oauth2/callback/google/demo", "https://appwrite.example.com/v1/account/sessions/oauth2/callback/apple/demo"] { assert!(has(&t, s), "{s}: {t}"); }
-        assert!(!t.contains("Secret") && !t.contains("Client ID\t"), "{t}");
+        assert!(!has_in_page(&t, "Appwrite has not been set up yet.") && has_in_page(&t, "Sign In Providers"), "{t}");
+        for s in ["Google", "Apple", "Email", "Anonymous"] { assert!(has_in_page(&t, s), "{s}: {t}"); }
+        assert!(!has_in_page(&t, "APPWRITE CONSOLE") && !t.contains("redirect URI"), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-custom", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Custom", "auth.associate_data": "true"}}));
-        assert!(has(&t, "Custom Authentication Settings") && has(&t, "User Data Type") && !has(&t, "Sign In Providers") && !has(&t, "Set up"), "{t}");
+        assert!(has_in_page(&t, "Custom Authentication Settings") && has_in_page(&t, "User Data Type") && !has_in_page(&t, "Sign In Providers") && !has_in_page(&t, "Set up") && !has_in_page(&t, "Tutorial") && !has_in_page(&t, "Docs"), "{t}");
     }
 
     #[test]

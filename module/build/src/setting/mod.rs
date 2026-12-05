@@ -62,7 +62,9 @@ pub fn index_of(name: &str) -> Option<usize> {
 }
 
 pub fn go_to(schema: &mut crate::editor::data::schema::SchemaUi, name: &str) -> bool {
-    let target = if name.eq_ignore_ascii_case("Mobile Deployment App Store") {
+    let target = if name.eq_ignore_ascii_case("App Stores")
+        || name.eq_ignore_ascii_case("Mobile Deployment App Store")
+    {
         "Mobile Deployment"
     } else {
         name
