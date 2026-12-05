@@ -98,6 +98,27 @@ pub struct Status {
     pub looked: bool,
 }
 
+#[derive(Clone, Debug)]
+pub struct Thread {
+    pub id: u64,
+    pub title: String,
+    pub updated_secs: u64,
+    pub chat: Vec<Line>,
+    pub turns: usize,
+}
+
+impl Thread {
+    pub fn empty(id: u64) -> Self {
+        Self {
+            id,
+            title: String::new(),
+            updated_secs: crate::studio::now_secs_pub(),
+            chat: Vec::new(),
+            turns: 0,
+        }
+    }
+}
+
 pub struct AiBuilder {
     pub sel: usize,
     pub status: Shared<Vec<Status>>,
@@ -124,6 +145,13 @@ pub struct AiBuilder {
     pub window: bool,
     pub window_geometry: crate::ai::window::Geometry,
     pub setup: bool,
+    pub threads: Vec<Thread>,
+    pub active_thread: usize,
+    pub next_thread_id: u64,
+    pub thread_list_open: bool,
+    pub thread_query: String,
+    pub renaming_thread: Option<(usize, String)>,
+    pub open_rules: bool,
 }
 
 impl Default for AiBuilder {
@@ -136,8 +164,8 @@ impl Default for AiBuilder {
             prompt: String::new(),
             #[cfg(target_os = "macos")]
             last_synthetic_paste: None,
-            open: false,
-            left: false,
+            open: true,
+            left: true,
             window: false,
             window_geometry: Default::default(),
             setup: false,
@@ -154,6 +182,13 @@ impl Default for AiBuilder {
             pending_project: Default::default(),
             agent_base: None,
             for_project: String::new(),
+            threads: vec![Thread::empty(1)],
+            active_thread: 0,
+            next_thread_id: 2,
+            thread_list_open: false,
+            thread_query: String::new(),
+            renaming_thread: None,
+            open_rules: false,
         }
     }
 }
@@ -162,5 +197,111 @@ impl AiBuilder {
     pub fn stop(&mut self) {
         *self.stop_requested.lock().unwrap() = true;
         if let Some(child) = self.child.lock().unwrap().as_mut() { fullapp_agent::run::terminate(child); }
+    }
+
+    pub fn sync_active_thread(&mut self) {
+        if self.threads.is_empty() {
+            self.threads.push(Thread::empty(self.next_thread_id));
+            self.next_thread_id += 1;
+            self.active_thread = 0;
+        }
+        let idx = self.active_thread.min(self.threads.len() - 1);
+        self.active_thread = idx;
+        let current_chat = self.chat.lock().unwrap().clone();
+        let thread = &mut self.threads[idx];
+        if thread.title.is_empty() {
+            if let Some(first_user) = current_chat.iter().find(|l| l.role == Role::User) {
+                let trimmed = first_user.text.trim();
+                let mut title: String = trimmed.chars().take(38).collect();
+                if trimmed.chars().count() > 38 {
+                    title.push('…');
+                }
+                thread.title = title;
+            }
+        }
+        if thread.chat.len() != current_chat.len() {
+            thread.updated_secs = crate::studio::now_secs_pub();
+        }
+        thread.chat = current_chat;
+        thread.turns = self.turns;
+    }
+
+    pub fn select_thread(&mut self, index: usize) {
+        if *self.running.lock().unwrap() {
+            return;
+        }
+        self.sync_active_thread();
+        if index >= self.threads.len() {
+            return;
+        }
+        self.active_thread = index;
+        let thread = &self.threads[index];
+        *self.chat.lock().unwrap() = thread.chat.clone();
+        self.turns = thread.turns;
+        self.expanded_tools.clear();
+        self.thread_list_open = false;
+        self.renaming_thread = None;
+    }
+
+    pub fn new_thread(&mut self) {
+        if *self.running.lock().unwrap() {
+            return;
+        }
+        self.sync_active_thread();
+        if self.threads.get(self.active_thread).is_some_and(|t| t.chat.is_empty()) {
+            self.thread_list_open = false;
+            self.setup = false;
+            return;
+        }
+        let id = self.next_thread_id;
+        self.next_thread_id += 1;
+        self.threads.push(Thread::empty(id));
+        self.active_thread = self.threads.len() - 1;
+        self.chat.lock().unwrap().clear();
+        self.expanded_tools.clear();
+        self.turns = 0;
+        self.setup = false;
+        self.thread_list_open = false;
+        self.renaming_thread = None;
+    }
+
+    pub fn delete_thread(&mut self, index: usize) {
+        if *self.running.lock().unwrap() || index >= self.threads.len() {
+            return;
+        }
+        self.sync_active_thread();
+        if self.threads.len() == 1 {
+            self.threads[0] = Thread::empty(self.threads[0].id);
+            self.chat.lock().unwrap().clear();
+            self.expanded_tools.clear();
+            self.turns = 0;
+            self.renaming_thread = None;
+            return;
+        }
+        self.threads.remove(index);
+        if self.active_thread >= self.threads.len() {
+            self.active_thread = self.threads.len() - 1;
+        } else if index < self.active_thread {
+            self.active_thread -= 1;
+        }
+        let thread = &self.threads[self.active_thread];
+        *self.chat.lock().unwrap() = thread.chat.clone();
+        self.turns = thread.turns;
+        self.expanded_tools.clear();
+        self.renaming_thread = None;
+    }
+
+    pub fn reset_threads(&mut self) {
+        self.chat.lock().unwrap().clear();
+        self.expanded_tools.clear();
+        self.turns = 0;
+        self.kept.clear();
+        let id = self.next_thread_id;
+        self.next_thread_id += 1;
+        self.threads = vec![Thread::empty(id)];
+        self.active_thread = 0;
+        self.thread_list_open = false;
+        self.thread_query.clear();
+        self.renaming_thread = None;
     }
 }

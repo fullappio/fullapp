@@ -986,7 +986,7 @@ mod tests {
 
     #[test]
     fn the_route_keeps_letters_and_is_saved_on_enter() {
-        let (app, _) = play(r#"[{"click_at": [1564, 106]}, {"click_at": [1500, 143]}, {"key": "Cmd+A"}, {"type": "second page!"}, {"key": "Enter"}]"#);
+        let (app, _) = play(r#"[{"click_at": [1564, 129]}, {"click_at": [1500, 166]}, {"key": "Cmd+A"}, {"type": "second page!"}, {"key": "Enter"}]"#);
         assert_eq!(page(&app).route, "/secondpage");
         let saved: Project = serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
         assert!(saved.pages.iter().any(|p| p.route == "/secondpage"));
@@ -1019,10 +1019,10 @@ mod tests {
 
     #[test]
     fn imports_are_checked_then_saved_into_the_code() {
-        let (app, shown) = play(r#"[{"click_at": [1564, 147]}, {"click": "Add Import"}, {"click": "Add Import", "dy": -43}, {"type": "package:foo"}, {"click": "Save"}]"#);
+        let (app, shown) = play(r#"[{"click_at": [1564, 170]}, {"click": "Add Import"}, {"click": "Add Import", "dy": -43}, {"type": "package:foo"}, {"click": "Save"}]"#);
         assert!(shown.iter().any(|t| t == "Invalid Dart import syntax"), "{shown:?}");
         assert!(page(&app).imports.is_empty());
-        let (app, _) = play(r#"[{"click_at": [1564, 147]}, {"click": "Add Import"}, {"click": "Add Import", "dy": -43}, {"type": "import 'package:collection/collection.dart';"}, {"click": "Save"}]"#);
+        let (app, _) = play(r#"[{"click_at": [1564, 170]}, {"click": "Add Import"}, {"click": "Add Import", "dy": -43}, {"type": "import 'package:collection/collection.dart';"}, {"click": "Save"}]"#);
         assert_eq!(page(&app).imports, vec!["import 'package:collection/collection.dart';".to_string()]);
         assert!(crate::export::codegen::page_file(&app.project, page(&app)).text.contains("import 'package:collection/collection.dart';"));
     }
@@ -1068,7 +1068,7 @@ mod tests {
 
     #[test]
     fn opacity_and_the_scaffolds_own_arguments_reach_the_code() {
-        let (mut app, _) = play(r#"[{"click_at": [1528, 448]}, {"key": "Cmd+A"}, {"type": "0.5"}, {"key": "Enter"}]"#);
+        let (mut app, _) = play(r#"[{"click": "x>1280:1.0"}, {"key": "Cmd+A"}, {"type": "0.5"}, {"key": "Enter"}]"#);
         assert_eq!(page(&app).opacity.value.value.parse::<f64>().unwrap(), 0.5);
         let id = page(&app).id;
         app.project.setup().pages.iter_mut().find(|p| p.id == id).unwrap().extra_properties = "extendBody: true".into();

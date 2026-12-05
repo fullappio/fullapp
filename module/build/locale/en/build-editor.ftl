@@ -3412,3 +3412,13 @@ build-backend-push-body = Message body
 build-backend-push-target = Topic or device token
 build-backend-push-send = Send
 build-backend-push-sent = Push notification sent.
+build-canvas-inspect = Inspect
+build-canvas-stop-preview = Stop preview
+build-canvas-start-preview = Start preview
+build-canvas-preview-stopped = Preview stopped
+build-canvas-restart-app = Restart app
+build-canvas-hot-reload = Hot reload  ⌘S
+build-canvas-hot-restart = Restart
+build-canvas-maximize-preview = Maximize preview
+build-canvas-restore-panels = Restore panels
+

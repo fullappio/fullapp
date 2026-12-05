@@ -469,7 +469,7 @@ mod ui_tests {
     fn the_version_is_proposed_at_once_and_an_invalid_one_dropped() {
         let t = texts(serde_json::json!({"capture": "opening", "section": "Publish as Library"}));
         assert!(has(&t, "0.0.1") && !has(&t, super::VERSION_HINT), "nothing to wait for: {t}");
-        let t = texts(serde_json::json!({"capture": "refresh", "section": "Publish as Library", "settings": {"lib.version": "2.0.0"}, "steps": [{"click_at": [937, 259]}]}));
+        let t = texts(serde_json::json!({"capture": "refresh", "section": "Publish as Library", "settings": {"lib.version": "2.0.0"}, "steps": [{"click_at": [985, 252]}]}));
         assert!(has(&t, "0.0.1") && !has(&t, "2.0.0"), "Refresh proposes at once: {t}");
         let t = texts(serde_json::json!({"capture": "abc", "section": "Publish as Library", "steps": [{"wait": 30}, {"click": "0.0.1", "dx": 100}, {"key": "End"}, {"key": "Backspace", "times": 5}, {"type": "abc"}, {"blur": true}]}));
         assert!(has(&t, "0.0.1") && !has(&t, "abc"), "{t}");

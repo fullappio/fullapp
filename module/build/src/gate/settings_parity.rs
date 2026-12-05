@@ -859,13 +859,13 @@ mod explorer_tests {
 
     #[test]
     fn the_explorer_search_ignores_case_and_leaves_the_native_folders_folded() {
-        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}]"#);
+        let (player, _) = play(r#"[{"click_at": [220, 142]}, {"type": "second"}]"#);
         let shown = explorer(&player);
         assert!(shown.contains(&"SecondPage".to_string()) && !shown.contains(&"HomePage".to_string()), "{shown:?}");
-        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "dart"}]"#);
+        let (player, _) = play(r#"[{"click_at": [220, 142]}, {"type": "dart"}]"#);
         let shown = explorer(&player);
         assert!(shown.contains(&"Flutter".to_string()) && !shown.contains(&"main.dart".to_string()), "{shown:?}");
-        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "zzz"}]"#);
+        let (player, _) = play(r#"[{"click_at": [220, 142]}, {"type": "zzz"}]"#);
         let shown: Vec<_> = explorer(&player).into_iter().filter(|t| !t.chars().all(|c| c.is_ascii_digit()) && t != "zzz").collect();
         assert!(["Flutter", "Android", "iOS"].iter().all(|g| shown.contains(&g.to_string())));
         assert!(!shown.contains(&"pages".to_string()), "{shown:?}");
@@ -873,10 +873,10 @@ mod explorer_tests {
 
     #[test]
     fn escape_clears_the_explorer_search_and_the_cross_keeps_the_focus() {
-        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}, {"key": "Escape"}]"#);
+        let (player, _) = play(r#"[{"click_at": [220, 142]}, {"type": "second"}, {"key": "Escape"}]"#);
         assert!(player.app.left_panel.tree_query.is_empty());
         assert!(!player.ctx.memory(|m| m.has_focus(egui::Id::new("explorer_search"))));
-        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}, {"click_at": [338, 119]}]"#);
+        let (player, _) = play(r#"[{"click_at": [220, 142]}, {"type": "second"}, {"click_at": [336, 142]}]"#);
         assert!(player.app.left_panel.tree_query.is_empty());
         assert!(player.ctx.memory(|m| m.has_focus(egui::Id::new("explorer_search"))));
     }
@@ -895,19 +895,19 @@ mod explorer_tests {
 
     #[test]
     fn scopes_follow_their_tabs_and_alt_shortcuts() {
-        let (player, _) = play(r#"[{"click_at": [205, 75]}]"#);
+        let (player, _) = play(r#"[{"click_at": [249, 98]}]"#);
         let shown = explorer(&player);
         assert!(shown.contains(&"Flutter".to_string()) && !shown.contains(&"pages".to_string()));
         let (player, _) = play(r#"[{"key": "Alt+2"}]"#);
         assert_eq!(player.ctx.data_mut(|d| d.get_temp::<usize>(egui::Id::new("file_explorer_scope"))), Some(1));
         assert!(!explorer(&player).contains(&"Flutter".to_string()));
-        let (_, shown) = play(r#"[{"click_at": [165, 75]}, {"hover_at": [307, 75]}]"#);
+        let (_, shown) = play(r#"[{"click_at": [209, 98]}, {"hover_at": [298, 98]}]"#);
         assert!(shown.contains(":View All Components\n"), "{shown}");
     }
 
     #[test]
     fn pins_put_a_page_on_top() {
-        let (player, _) = play(r#"[{"hover": "x<380,y>190:SecondPage"}, {"click_at": [355, 208]}]"#);
+        let (player, _) = play(r#"[{"hover": "x<380,y>190:SecondPage"}, {"click_at": [340, 231]}]"#);
         let pinned = player.ctx.data_mut(|d| d.get_persisted::<Vec<(String, u64)>>(egui::Id::new("explorer_pinned")).unwrap_or_default());
         assert_eq!(pinned, vec![("page".to_string(), player.app.project.pages[1].id)]);
     }
@@ -931,13 +931,13 @@ mod explorer_tests {
 
     #[test]
     fn collapsed_view_folds_the_app_bar_and_names_the_view_shown() {
-        let (_, shown) = play(r#"[{"hover_at": [343, 539]}]"#);
+        let (_, shown) = play(r#"[{"hover_at": [334, 552]}]"#);
         assert!(shown.contains(":Expanded View\n"));
-        let (player, shown) = play(r#"[{"click_at": [343, 539]}, {"hover_at": [1150, 300]}, {"hover_at": [343, 539]}]"#);
+        let (player, shown) = play(r#"[{"click_at": [334, 552]}, {"hover_at": [1150, 300]}, {"hover_at": [334, 552]}]"#);
         assert!(shown.contains(":Collapsed View\n"));
         assert!(!shown.lines().any(|l| l.ends_with(":Text") && l.split(':').nth(1).and_then(|y| y.parse::<i32>().ok()).is_some_and(|y| y > 600)), "the AppBar's Text is folded");
         assert!(tree_collapsed_view_of(&player));
-        let (player, _) = play(r#"[{"click_at": [343, 539]}, {"click_at": [343, 539]}]"#);
+        let (player, _) = play(r#"[{"click_at": [334, 552]}, {"click_at": [334, 552]}]"#);
         assert!(!tree_collapsed_view_of(&player));
     }
     fn tree_collapsed_view_of(player: &Player) -> bool { crate::editor::left::tree_collapsed_view(&player.ctx) }
@@ -954,12 +954,12 @@ mod explorer_tests {
 
     #[test]
     fn add_a_child_opens_the_palette_and_a_click_adds_the_widget() {
-        let (player, shown) = play(r#"[{"click_at": [331, 658]}]"#);
+        let (player, shown) = play(r#"[{"click_at": [331, 662]}]"#);
         let column = player.app.project.pages[0].root.id;
         assert_eq!(player.app.selected, None);
         assert_eq!(player.ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_popover"))), Some(column));
         assert!(shown.contains(":FREQUENTLY USED ELEMENTS") || shown.contains("Search widget..."), "{shown}");
-        let (player, _) = play(r#"[{"click_at": [331, 658]}, {"click": "x>364,y>560,y<700:Text"}]"#);
+        let (player, _) = play(r#"[{"click_at": [331, 662]}, {"click": "x>364,y>560,y<720:Text"}]"#);
         let root = &player.app.project.pages[0].root;
         assert_eq!(root.children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Text]);
         assert_eq!(player.app.selected, Some(root.children[0].id));
@@ -968,29 +968,29 @@ mod explorer_tests {
 
     #[test]
     fn separate_views_have_their_rail_icons_and_tab_shortcuts() {
-        let (player, shown) = play(r#"[{"click_at": [307, 539]}, {"hover_at": [26, 142]}]"#);
+        let (player, shown) = play(r#"[{"click_at": [298, 552]}, {"hover_at": [76, 114]}]"#);
         assert!(crate::editor::left::explorer_separated(&player.ctx));
         assert!(shown.contains(":Widget Tree (Tab+3)\n"), "{shown}");
-        let (_, shown) = play(r#"[{"click_at": [307, 539]}, {"click_at": [26, 105]}]"#);
+        let (_, shown) = play(r#"[{"click_at": [298, 552]}, {"click_at": [76, 86]}]"#);
         assert!(shown.contains(":Flutter\n") && !shown.contains(":Search for widget...\n"));
-        let (player, _) = play(r#"[{"click_at": [307, 539]}, {"click_at": [307, 75]}]"#);
+        let (player, _) = play(r#"[{"click_at": [298, 552]}, {"click_at": [298, 98]}]"#);
         assert!(!crate::editor::left::explorer_separated(&player.ctx));
     }
 
     #[test]
     fn view_all_pages_opens_in_the_canvas_place_and_escape_closes_it() {
-        let (player, shown) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}]"#);
+        let (player, shown) = play(r#"[{"click_at": [169, 98]}, {"click_at": [298, 98]}]"#);
         assert!(player.app.page_overview.open && !player.app.page_overview.components);
         assert!(shown.contains(":New page\n") && shown.contains(":Open\n") && shown.contains(":HomePage\n"));
         assert!(player.ctx.memory(|m| m.has_focus(egui::Id::new(crate::editor::canvas::page_overview::SEARCH_ID))));
-        let (_, shown) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}, {"type": "zzz"}]"#);
+        let (_, shown) = play(r#"[{"click_at": [169, 98]}, {"click_at": [298, 98]}, {"type": "zzz"}]"#);
         assert!(shown.contains(":No pages match your search\n"));
-        let (player, _) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}, {"type": "sec"}, {"key": "Enter"}]"#);
+        let (player, _) = play(r#"[{"click_at": [169, 98]}, {"click_at": [298, 98]}, {"type": "sec"}, {"key": "Enter"}]"#);
         assert!(!player.app.page_overview.open);
         assert_eq!(player.app.editing, crate::studio::Editing::Page(player.app.project.pages[1].id));
-        let (player, _) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}, {"key": "Escape"}]"#);
+        let (player, _) = play(r#"[{"click_at": [169, 98]}, {"click_at": [298, 98]}, {"key": "Escape"}]"#);
         assert!(!player.app.page_overview.open);
-        let (player, shown) = play(r#"[{"click_at": [165, 75]}, {"click_at": [307, 75]}]"#);
+        let (player, shown) = play(r#"[{"click_at": [209, 98]}, {"click_at": [298, 98]}]"#);
         assert!(player.app.page_overview.components && shown.contains(":No components yet\n"));
     }
 }
@@ -1116,7 +1116,7 @@ mod app_bar_panel_tests {
 
     #[test]
     fn the_name_field_renames_the_bar_in_the_tree() {
-        let (player, _) = play("Properties", r#"[{"click": "x>1280,y>80,y<120:AppBar", "dx": 60}, {"key": "Cmd+A"}, {"type": "TopBar"}, {"key": "Enter"}]"#);
+        let (player, _) = play("Properties", r#"[{"click": "x>1280,y>95,y<150:AppBar", "dx": 60}, {"key": "Cmd+A"}, {"type": "TopBar"}, {"key": "Enter"}]"#);
         assert_eq!(crate::editor::property::app_bar::name(&bar(&player)), "TopBar");
         assert!(texts(player.shapes()).iter().any(|(r, t)| r.center().x < 380.0 && t == "TopBar"));
     }
@@ -1184,7 +1184,7 @@ mod common_props_tests {
 
     #[test]
     fn the_title_tooltip_gives_the_widgets_id() {
-        let (player, shown) = play("Column", r#"[{"hover": "x>1290,y<80:Column"}]"#);
+        let (player, shown) = play("Column", r#"[{"hover": "x>1290,y<115:Column"}]"#);
         let id = format!("ID: Column_{}", crate::export::project_yaml::key(column(&player).id));
         assert!(has(&shown, &id), "{id}: {shown:?}");
     }

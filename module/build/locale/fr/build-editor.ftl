@@ -3458,3 +3458,13 @@ build-backend-push-body = Message
 build-backend-push-target = Sujet ou jeton d’appareil
 build-backend-push-send = Envoyer
 build-backend-push-sent = Notification push envoyée.
+build-canvas-inspect = Inspect
+build-canvas-stop-preview = Arrêter l’aperçu
+build-canvas-start-preview = Lancer l’aperçu
+build-canvas-preview-stopped = Aperçu arrêté
+build-canvas-restart-app = Relancer l’app
+build-canvas-hot-reload = Hot reload  ⌘S
+build-canvas-hot-restart = Redémarrer
+build-canvas-maximize-preview = Agrandir l’aperçu
+build-canvas-restore-panels = Restaurer les panneaux
+

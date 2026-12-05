@@ -273,7 +273,8 @@ mod tests {
         assert!((cards[0].width() - CARD_W).abs() < 0.1);
         assert!((cards[1].left() - cards[0].right() - CARD_GAP).abs() < 0.1);
         assert_eq!(cards.iter().take_while(|r| r.top() == cards[0].top()).count(), 3);
-        assert!((cards[0].left() - 391.0).abs() < 1.0 && (cards[0].top() - 146.0).abs() < 1.0, "{:?}", cards[0]);
+        let left_panel = ctx.data(|d| d.get_temp::<Rect>(egui::Id::new("left_panel_rect"))).expect("left panel rect");
+        assert!((cards[0].left() - (left_panel.right() + 13.0)).abs() < 2.0 && (cards[0].top() - (crate::studio::layout::TOP_BAR_HEIGHT + 101.0)).abs() < 2.0, "{:?}", cards[0]);
         assert!(ctx.memory(|m| m.has_focus(egui::Id::new(SEARCH_ID))));
         let device = ctx.read_response(egui::Id::new("page_overview_bezels")).unwrap().rect.center();
         click_at(&ctx, &mut app, size, device);

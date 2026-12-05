@@ -204,8 +204,8 @@ pub(crate) fn field_table(
         .id_salt("field_table_scroll")
         .show(ui, |ui| {
             if persisted { ui.add_space(12.0); }
-            let available = ui.available_width().max(680.0);
-            let table_width = if duplicate { (available - 28.0).max(680.0) } else { available };
+            let available = ui.available_width().max(600.0);
+            let table_width = if duplicate { (available - 28.0).max(600.0) } else { available };
             let columns = if persisted { 5.0 } else { 4.0 };
             let usable = table_width - 8.0 * (columns - 1.0);
             let name_width = usable * if persisted { 0.33 } else { 0.40 };

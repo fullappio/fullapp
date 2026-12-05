@@ -427,10 +427,10 @@ mod ui_tests {
         assert!(has(&t, super::DUPLICATE_WARNING), "{t}");
         let one = serde_json::to_string(&[super::LiveActivity::default()]).unwrap();
         let t = texts(serde_json::json!({"capture": "delete", "section": "Live Activities", "settings": {"live_activities.enabled": "true", "live_activities.list": one},
-            "steps": [{"click_at": [1417, 308]}]}));
+            "steps": [{"click_at": [1465, 301]}]}));
         assert!(has(&t, "No action uses it.") && has(&t, "Cancel"), "{t}");
         let t = texts(serde_json::json!({"capture": "deleted", "section": "Live Activities", "settings": {"live_activities.enabled": "true", "live_activities.list": one},
-            "steps": [{"click_at": [1417, 308]}, {"click": "y>540:Delete"}]}));
+            "steps": [{"click_at": [1465, 301]}, {"click": "y>540:Delete"}]}));
         assert!(has(&t, super::EMPTY_TITLE), "{t}");
     }
 

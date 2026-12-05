@@ -40,7 +40,7 @@ fn panel_body(app: &mut FlowApp, ui: &mut Ui) {
         if page_id.is_some() && app.selected.is_none() && !app_bar && element_panel.is_none() {
             crate::editor::property::page_panel::header_cards(app, ui);
         }
-        egui::Frame::new().fill(fullapp_theme::color(ui, Role::FormSurface)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::FormSwitchOff))).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+        egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfacePanel)).stroke(Stroke::NONE).corner_radius(CornerRadius::ZERO).inner_margin(egui::Margin { left: 17, right: 22, top: 8, bottom: 8 }).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let (field_fill, field_edge) = (fullapp_theme::color(ui, Role::FieldFill), fullapp_theme::color(ui, Role::FieldEdge));
             let v = ui.visuals_mut();

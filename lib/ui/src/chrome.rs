@@ -3,7 +3,7 @@ use fullapp_theme::Role;
 
 pub const CONTROL_RADIUS: u8 = 6;
 pub const PANEL_RADIUS: u8 = 12;
-pub const TITLE_TEXT_SIZE: f32 = 13.0;
+pub const TITLE_TEXT_SIZE: f32 = 12.0;
 
 pub fn side_card(ui: &Ui, light: bool) -> Rect {
     let theme = fullapp_theme::of(!light);
@@ -21,14 +21,9 @@ pub fn side_card(ui: &Ui, light: bool) -> Rect {
 
 pub fn title_bar(ctx: &egui::Context, fill: Color32, light: bool, show: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::top("top")
-        .exact_height(45.0)
+        .exact_height(38.0)
         .show_separator_line(false)
-        .frame(egui::Frame::new().fill(fill).inner_margin(egui::Margin {
-            left: 0,
-            right: 0,
-            top: 2,
-            bottom: 0,
-        }))
+        .frame(egui::Frame::new().fill(fill).inner_margin(egui::Margin::ZERO))
         .show(ctx, |ui| {
             if light {
                 ui.style_mut().visuals = egui::Visuals::light();
@@ -39,8 +34,9 @@ pub fn title_bar(ctx: &egui::Context, fill: Color32, light: bool, show: impl FnO
                     .text_styles
                     .insert(style, egui::FontId::proportional(TITLE_TEXT_SIZE));
             }
+            let rect = ui.max_rect();
             let title = ui.interact(
-                ui.max_rect(),
+                rect,
                 ui.id().with("title_bar_drag"),
                 egui::Sense::click_and_drag(),
             );
@@ -50,6 +46,8 @@ pub fn title_bar(ctx: &egui::Context, fill: Color32, light: bool, show: impl FnO
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
             }
             show(ui);
+            let line = fullapp_theme::of(!light).get(Role::Line);
+            ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, line));
         });
 }
 

@@ -142,3 +142,73 @@ fn the_build_roles_keep_the_dark_colours_and_the_light_recolouring() {
     assert_eq!(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioYellow), egui::Color32::from_rgb(0xF2, 0xC5, 0x4B));
     assert_eq!(fullapp_theme::light().get(fullapp_theme::Role::BuildStudioMenuFill), fullapp_theme::recolour(fullapp_theme::dark().get(fullapp_theme::Role::BuildStudioMenuFill)));
 }
+
+#[test]
+fn workspace_retraction_hides_top_brand_and_arrows_and_keeps_panel_order() {
+    use crate::gate::audit::ui_test::frame;
+    use crate::studio::layout::{Pane, WorkspaceLayout};
+    // Desktop defaults open all 4 panels (Workspace, Provider, Left, Properties)
+    let default_layout = WorkspaceLayout::default();
+    let default_ai = crate::ai::builder::AiBuilder::default();
+    assert!(default_layout.workspace_open && default_ai.open && default_layout.left_open && default_layout.properties_open);
+
+    let ctx = egui::Context::default();
+    let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
+    let size = [1440.0, 900.0];
+    app.layout.set_open(Pane::Workspace, &mut app.ai.open, true, size[0]);
+    app.layout.set_open(Pane::Provider, &mut app.ai.open, true, size[0]);
+    for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+
+    let brand_rect = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("brand_f_rect")));
+    let undo_rect = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("undo_arrow_rect")));
+    let redo_rect = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("redo_arrow_rect")));
+    let brand_rect = brand_rect.expect("Brand F logo must be visible when Workspace is open");
+    let undo_rect = undo_rect.expect("Undo arrow must be visible when Workspace is open");
+    let redo_rect = redo_rect.expect("Redo arrow must be visible when Workspace is open");
+    assert!(brand_rect.right() < undo_rect.left() && undo_rect.right() <= redo_rect.left() && redo_rect.right() <= app.layout.workspace_width);
+
+    let left_rect = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("left_panel_rect"))).expect("left panel rect");
+    let canvas_rect = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("canvas_body"))).expect("canvas rect");
+    assert!(left_rect.left() > app.layout.workspace_width + app.layout.provider_width, "Left panel sits after Workspace, Provider, and Rail");
+    assert!(canvas_rect.left() >= left_rect.right() - 2.0, "Canvas sits to the right of Left panel");
+
+    // Retract Workspace -> brand F mark and undo/redo arrows disappear with Workspace
+    app.layout.set_open(Pane::Workspace, &mut app.ai.open, false, size[0]);
+    for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
+    assert!(ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("brand_f_rect"))).is_none(), "Brand F logo must disappear when Workspace is retracted");
+    assert!(ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("undo_arrow_rect"))).is_none(), "Undo arrow must disappear when Workspace is retracted");
+    assert!(ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("redo_arrow_rect"))).is_none(), "Redo arrow must disappear when Workspace is retracted");
+
+    // Reopen Workspace -> brand F mark and arrows return
+    app.layout.set_open(Pane::Workspace, &mut app.ai.open, true, size[0]);
+    for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
+    assert!(ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("brand_f_rect"))).is_some(), "Brand F logo must return when Workspace is reopened");
+    assert!(ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("undo_arrow_rect"))).is_some(), "Undo arrow must return when Workspace is reopened");
+    assert!(ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("redo_arrow_rect"))).is_some(), "Redo arrow must return when Workspace is reopened");
+}
+
+#[test]
+fn provider_threads_switch_create_and_delete_cleanly() {
+    let mut ai = crate::ai::builder::AiBuilder::default();
+    ai.chat.lock().unwrap().push(crate::ai::builder::line(crate::ai::builder::Role::User, "First task"));
+    ai.sync_active_thread();
+    assert_eq!(ai.threads[0].title, "First task");
+
+    ai.new_thread();
+    assert_eq!(ai.threads.len(), 2);
+    assert_eq!(ai.active_thread, 1);
+    assert!(ai.chat.lock().unwrap().is_empty());
+
+    ai.chat.lock().unwrap().push(crate::ai::builder::line(crate::ai::builder::Role::User, "Second task"));
+    ai.sync_active_thread();
+    assert_eq!(ai.threads[1].title, "Second task");
+
+    ai.select_thread(0);
+    assert_eq!(ai.active_thread, 0);
+    assert_eq!(ai.chat.lock().unwrap().len(), 1);
+    assert_eq!(ai.chat.lock().unwrap()[0].text, "First task");
+
+    ai.delete_thread(0);
+    assert_eq!(ai.threads.len(), 1);
+    assert_eq!(ai.threads[0].title, "Second task");
+}

@@ -569,7 +569,8 @@ fn preview(app: &mut FlowApp, ui: &mut Ui, d: &mut Draft, col: Rect) {
     let (mut w, mut h) = (dev.w, dev.h);
     if d.landscape { std::mem::swap(&mut w, &mut h); }
     let area = Rect::from_min_max(pos2(card.left() + 10.0, card.top() + 48.0), pos2(card.right() - 10.0, card.bottom() - 28.0));
-    let fit = (area.width() / w).min(area.height() / h);
+    if area.width() <= 1.0 || area.height() <= 1.0 { return; }
+    let fit = (area.width() / w).min(area.height() / h).max(0.05);
     let s = d.zoom.unwrap_or(1.0) * fit;
     let screen = if d.landscape { Rect::from_center_size(area.center(), vec2(w, h) * s) } else { Rect::from_min_size(pos2(area.center().x - w * s / 2.0, area.top()), vec2(w, h) * s) };
     let painter = ui.painter().with_clip_rect(area.intersect(screen));

@@ -1,103 +1,124 @@
-rect 1424 8.5 66 30 fill 00bf9cff stroke 0 00000000
-text 1439 14.5 b4b4b4ff "\u{e0ee}"
-text 1461 16.5 b4b4b4ff "\u{e06d}"
-rect 1389 11.5 19 24 fill 00000000 stroke 0 00000000
-text 1389 14 b4b4b4ff "\u{e0ba}"
-rect 1359 11.5 18 24 fill 00000000 stroke 0 00000000
-text 1359 14.5 b4b4b4ff "\u{e999}"
-rect 1329 11.5 18 24 fill 00000000 stroke 0 00000000
-text 1329 14.5 b4b4b4ff "\u{e093}"
-rect 1297.3 14.5 17.3 4.7 fill 00bf9cff stroke 0 00000000
-rect 1297.3 18.2 6.9 8.3 fill 00bf9cff stroke 0 00000000
-rect 1303.2 21.8 9.5 4.7 fill 00bf9cff stroke 0 00000000
-shape 1297.3 25.5 6.2 7
-rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
-rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
-text 1201 59.5 e6e7eaff "\u{e9a8}"
-text 1222 58.5 e6e7eaff "Divider"
-rect 1201 82 276 32 fill 121415ff stroke 1 2e333aff
-text 1211 90 e6e7eaff "Divider"
-rect 1201 125 276 32 fill 1b1e22ff stroke 1 23272dff
-rect 1204 128 49.2 26 fill 16181bff stroke 0 00000000
-text 1219.6 132 e6e7eaff "\u{e924}"
-text 1274.8 132 969aa1ff "\u{e906}"
-text 1330 132 969aa1ff "\u{e902}"
-text 1386.2 133 969aa1ff "\u{e13c}"
-text 1440.4 132 969aa1ff "\u{e99f}"
-rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
-text 1215 174 969aa1ff "\u{e151}"
-text 1236 172.5 8a8b8c99 "Search properties..."
-text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 929 fill 00000000 stroke 0 00000000
-text 1201 210 e6e7eaff "Widget Styling"
-rect 1201 240 276 32 fill 00000000 stroke 1 21252aff
-text 1279 248 e6e7eaff "Theme Style Unset"
-line 1201 283 1477 283 1 2a2c31ff
-text 1201 300 e6e7eaff "Visibility"
-text 1461.5 300.5 969aa1ff "\u{e06d}"
-text 1201 330 969aa1ff "Conditional"
-rect 1443 328 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 338 7 ffffffff
-text 1201 367 969aa1ff "Responsive"
-rect 1320 359 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1328 367 e6e7eaff "\u{e163}"
-rect 1360 359 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1368 367 e6e7eaff "\u{e17e}"
-rect 1400 359 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1408 367 e6e7eaff "\u{e50a}"
-rect 1440 359 32 32 fill 23282eff stroke 1 2a2e35ff
-text 1448 367 e6e7eaff "\u{e11d}"
-text 1201 401 b4b4b4ff "Opacity"
-rect 1254.3 401 13 16 fill 00000000 stroke 0 00000000
-text 1254.3 402.5 b4b4b4ff "\u{e986}"
-rect 1211 437 156 4 fill 333b44ff stroke 0 00000000
-rect 1211 437 156 4 fill 00bf9cff stroke 0 00000000
-circle 1367 439 7 ffffffff
-rect 1380 423 96 32 fill 00000000 stroke 1 2e333aff
-text 1391 431 e6e7eaff "1.0"
-rect 1201 463 198 32 fill 00000000 stroke 1 212529ff
-text 1218.5 472.5 7b7d80ff "\u{e13d}"
-text 1240 471 7b7d80ff "Add Animated Opacity"
-line 1189 504.5 1489 504.5 1 21252aff
-text 1201 523 e6e7eaff "Divider Properties"
-text 1201 552 919aa4ff "Line Style"
-rect 1201 574 276 32 fill 121315ff stroke 1 2e333aff
-text 1212 582 f3f5f7ff "Solid"
-text 1455.5 583 919aa4ff "\u{e06d}"
-text 1201 614 919aa4ff "Color"
-text 1237.3 615.5 dd976dff "\u{e986}"
-text 1345 614 919aa4ff "Thickness"
-text 1410.3 615.5 dd976dff "\u{e986}"
-rect 1201 638 132 30 fill 00000000 stroke 1 252a30ff
-rect 1210.5 645.5 15 15 fill e0e3e7ff stroke 1 2a2c31ff
-text 1234 645 e6e7eaff "Alternate"
-text 1311.5 646.5 969aa1ff "\u{e1b2}"
-rect 1345 637 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 645 f3f5f7ff "2.0"
-text 1201 677 919aa4ff "Height"
-text 1245.2 678.5 dd976dff "\u{e986}"
-text 1345 677 919aa4ff "Width (Optional)"
-text 1448.2 678.5 dd976dff "\u{e986}"
-rect 1201 700 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 708 f3f5f7ff ""
-rect 1345 700 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 708 f3f5f7ff ""
-text 1201 740 919aa4ff "Indent"
-text 1243.2 741.5 dd976dff "\u{e986}"
-text 1345 740 919aa4ff "End-Indent"
-text 1416.2 741.5 dd976dff "\u{e986}"
-rect 1201 763 132 32 fill 00000000 stroke 1 2e333aff
-text 1211 771 f3f5f7ff ""
-rect 1345 763 132 32 fill 00000000 stroke 1 2e333aff
-text 1355 771 f3f5f7ff ""
-line 1189 805.5 1489 805.5 1 21252aff
-text 1201 824 e6e7eaff "Additional Flutter Properties"
-text 1461.5 824.5 969aa1ff "\u{e06f}"
-line 1182 45 1182 8972 0 00000000
-rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
-circle 1151 67 18 17181cff
-text 1142.5 58.5 e6e7eaff "\u{e29a}"
-circle 1164 3795.1 15 17181cff
-text 1155.5 3786.6 969aa1ff "\u{e6de}"
-circle 1164 5231.9 15 17181cff
-text 1155.5 5223.4 969aa1ff "\u{e12e}"
+rect 1418.8 6.5 71.2 25 fill 1e2024ff stroke 1 2a2c31ff
+shape 1429.3 14.5 8 9
+text 1443.8 12 e6e7eaff "Run"
+text 1472.3 13 969aa1ff "\u{e06d}"
+text 1393.3 11.5 969aa1ff "\u{e093}"
+line 1379.8 11 1379.8 27 1 2a2c31ff
+rect 1266.8 13.5 12 11 fill 00000000 stroke 1.4 969aa1ff
+line 1270.8 14 1270.8 24 1.4 969aa1ff
+line 1286.8 8.5 1286.8 29.5 1 2a2c31ff
+line 1300.8 13.5 1302.4 17.5 1.4 969aa1ff
+line 1302.4 17.5 1306.3 19 1.4 969aa1ff
+line 1306.3 19 1302.4 20.5 1.4 969aa1ff
+line 1302.4 20.5 1300.8 24.5 1.4 969aa1ff
+line 1300.8 24.5 1299.3 20.5 1.4 969aa1ff
+line 1299.3 20.5 1295.3 19 1.4 969aa1ff
+line 1295.3 19 1299.3 17.5 1.4 969aa1ff
+line 1299.3 17.5 1300.8 13.5 1.4 969aa1ff
+rect 1314.8 7.5 28 23 fill 1e2024ff stroke 0 00000000
+line 1314.8 8.5 1314.8 29.5 1 2a2c31ff
+rect 1322.8 13.5 12 11 fill 00000000 stroke 1.4 e6e7eaff
+line 1327.8 14 1327.8 24 1.4 e6e7eaff
+rect 1342.8 7.5 28 23 fill 1e2024ff stroke 0 00000000
+line 1342.8 8.5 1342.8 29.5 1 2a2c31ff
+rect 1350.8 13.5 12 11 fill 00000000 stroke 1.4 e6e7eaff
+line 1358.3 14 1358.3 24 1.4 e6e7eaff
+rect 1258.8 7.5 112 23 fill 00000000 stroke 1 2a2c31ff
+rect 1182 38 318 8938 fill 17181cff stroke 0 00000000
+rect 1182 38 318 30 fill 17181cff stroke 0 00000000
+line 1182 67.5 1500 67.5 1 2a2c31ff
+text 1192 46 e6e7eaff "Properties"
+line 1480.2 49.2 1487.8 56.8 1.4 969aa1ff
+line 1487.8 49.2 1480.2 56.8 1.4 969aa1ff
+rect 1183 68 317 8908 fill 17181cff stroke 0 00000000
+text 1200 77.5 e6e7eaff "\u{e9a8}"
+text 1221 76.5 e6e7eaff "Divider"
+rect 1200 100 278 32 fill 121415ff stroke 1 2e333aff
+text 1210 108 e6e7eaff "Divider"
+rect 1200 143 278 32 fill 1b1e22ff stroke 1 23272dff
+rect 1203 146 49.6 26 fill 16181bff stroke 0 00000000
+text 1218.8 150 e6e7eaff "\u{e924}"
+text 1274.4 150 969aa1ff "\u{e906}"
+text 1330 150 969aa1ff "\u{e902}"
+text 1386.6 151 969aa1ff "\u{e13c}"
+text 1441.2 150 969aa1ff "\u{e99f}"
+rect 1200 183 278 32 fill 121415ff stroke 1 2e333aff
+text 1214 192 969aa1ff "\u{e151}"
+text 1235 190.5 8a8b8c99 "Search properties..."
+text 1235 190.5 e6e7eaff ""
+rect 1200 210 278 911 fill 00000000 stroke 0 00000000
+text 1200 222 e6e7eaff "Widget Styling"
+rect 1200 246 278 32 fill 00000000 stroke 1 21252aff
+text 1279 254 e6e7eaff "Theme Style Unset"
+line 1200 283 1478 283 1 2a2c31ff
+text 1200 294 e6e7eaff "Visibility"
+text 1462.5 294.5 969aa1ff "\u{e06d}"
+text 1200 324 969aa1ff "Conditional"
+rect 1444 322 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1454 332 7 ffffffff
+text 1200 361 969aa1ff "Responsive"
+rect 1321 353 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1329 361 e6e7eaff "\u{e163}"
+rect 1361 353 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1369 361 e6e7eaff "\u{e17e}"
+rect 1401 353 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1409 361 e6e7eaff "\u{e50a}"
+rect 1441 353 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1449 361 e6e7eaff "\u{e11d}"
+text 1200 395 b4b4b4ff "Opacity"
+rect 1253.3 395 13 16 fill 00000000 stroke 0 00000000
+text 1253.3 396.5 b4b4b4ff "\u{e986}"
+rect 1210 431 158 4 fill 333b44ff stroke 0 00000000
+rect 1210 431 158 4 fill 00bf9cff stroke 0 00000000
+circle 1368 433 7 ffffffff
+rect 1381 417 96 32 fill 00000000 stroke 1 2e333aff
+text 1392 425 e6e7eaff "1.0"
+rect 1200 457 198 32 fill 00000000 stroke 1 212529ff
+text 1217.5 466.5 7b7d80ff "\u{e13d}"
+text 1239 465 7b7d80ff "Add Animated Opacity"
+line 1188 498.5 1490 498.5 1 21252aff
+text 1200 517 e6e7eaff "Divider Properties"
+text 1200 546 919aa4ff "Line Style"
+rect 1200 568 278 32 fill 121315ff stroke 1 2e333aff
+text 1211 576 f3f5f7ff "Solid"
+text 1456.5 577 919aa4ff "\u{e06d}"
+text 1200 608 919aa4ff "Color"
+text 1236.3 609.5 dd976dff "\u{e986}"
+text 1346 608 919aa4ff "Thickness"
+text 1411.3 609.5 dd976dff "\u{e986}"
+rect 1200 632 132 30 fill 00000000 stroke 1 252a30ff
+rect 1209.5 639.5 15 15 fill e0e3e7ff stroke 1 2a2c31ff
+text 1233 639 e6e7eaff "Alternate"
+text 1310.5 640.5 969aa1ff "\u{e1b2}"
+rect 1346 631 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 639 f3f5f7ff "2.0"
+text 1200 671 919aa4ff "Height"
+text 1244.2 672.5 dd976dff "\u{e986}"
+text 1346 671 919aa4ff "Width (Optional)"
+text 1449.2 672.5 dd976dff "\u{e986}"
+rect 1200 694 132 32 fill 00000000 stroke 1 2e333aff
+text 1210 702 f3f5f7ff ""
+rect 1346 694 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 702 f3f5f7ff ""
+text 1200 734 919aa4ff "Indent"
+text 1242.2 735.5 dd976dff "\u{e986}"
+text 1346 734 919aa4ff "End-Indent"
+text 1417.2 735.5 dd976dff "\u{e986}"
+rect 1200 757 132 32 fill 00000000 stroke 1 2e333aff
+text 1210 765 f3f5f7ff ""
+rect 1346 757 132 32 fill 00000000 stroke 1 2e333aff
+text 1356 765 f3f5f7ff ""
+line 1188 799.5 1490 799.5 1 21252aff
+text 1200 818 e6e7eaff "Additional Flutter Properties"
+text 1462.5 818.5 969aa1ff "\u{e06f}"
+line 1182.5 38 1182.5 8976 1 2a2c31ff
+line 1182 38 1182 8976 0 00000000
+rect 1138.6 4148.2 6.8 153.4 fill 323232ff stroke 0 00000000
+rect 1159.5 47.5 11 11 fill 00000000 stroke 1.4 969aa1ff
+line 1148 45 1148 61 1 2a2c31ff
+text 1125.5 46.5 969aa1ff "\u{e29a}"
+rect 1103.8 48.8 8.5 8.5 fill 00000000 stroke 1.4 969aa1ff
+circle 1160.4 3768.5 13 17181cff
+text 1152.9 3761 969aa1ff "\u{e6de}"
+circle 1160.4 5233.5 13 17181cff
+text 1152.9 5226 969aa1ff "\u{e12e}"

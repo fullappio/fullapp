@@ -99,10 +99,11 @@ pub fn rail(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn rail_body(app: &mut FlowApp, ui: &mut Ui) {
-    ui.add_space(7.0);
+    ui.add_space(6.0);
     ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        egui::ScrollArea::vertical().id_salt("rail_scroll").max_height((ui.available_height() - 112.0).max(100.0)).show(ui, |ui| {
+        let bottom_reserve = 74.0;
+        egui::ScrollArea::vertical().id_salt("rail_scroll").max_height((ui.available_height() - bottom_reserve).max(100.0)).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let separated = explorer_separated(ui.ctx());
             let canonical: Vec<LeftTab> = RAIL.iter().map(|(tab, _, _, _)| *tab).collect();
@@ -126,7 +127,10 @@ fn rail_body(app: &mut FlowApp, ui: &mut Ui) {
                         ui.painter().hline(response.rect.x_range(), response.rect.top(), Stroke::new(2.0, fullapp_theme::color(ui, Role::Accent)));
                     }
                 }
-                if *tab == LeftTab::Search { ui.add_space(6.0); ui.separator(); ui.add_space(6.0); }
+                if matches!(*tab, LeftTab::Search | LeftTab::AppEvents) {
+                    let (sr, _) = ui.allocate_exact_size(vec2(16.0, 9.0), Sense::hover());
+                    ui.painter().hline(sr.x_range(), sr.center().y, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)));
+                }
             }
             if let Some(from) = dragging {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -143,48 +147,50 @@ fn rail_body(app: &mut FlowApp, ui: &mut Ui) {
             }
             if let Some((from, to)) = drop { app.rail_order.move_to(&canonical, from, to); }
         });
-        let rest = ui.available_height() - 116.0;
+        let rest = ui.available_height() - bottom_reserve;
         ui.add_space(rest.max(0.0));
+        let (sr, _) = ui.allocate_exact_size(vec2(16.0, 9.0), Sense::hover());
+        ui.painter().hline(sr.x_range(), sr.center().y, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)));
         rail_button(app, ui, LeftTab::Theme, "material", '\u{f24f}', "Theme Settings");
         rail_button(app, ui, LeftTab::Settings, "flutterflow-icons", '\u{e903}', "Settings and Integrations");
-        let (r, user) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
-        if user.hovered() { ui.painter().rect_filled(r, 8, fullapp_theme::color(ui, Role::FormSurface)); }
-        ui.painter().circle_filled(r.center(), 14.0, fullapp_theme::color(ui, Role::BuildLeftAvatar));
-        let name = app.dashboard.profile_name.clone();
-        let short: String = name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase();
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, &short,
-            FontId::new(15.0, egui::FontFamily::Name("storyboard-bold".into())), fullapp_theme::color(ui, Role::BuildLeftAvatarText));
-        if user.clicked() { app.dashboard.user_menu = !app.dashboard.user_menu; }
-        crate::dashboard::user_menu(app, ui, egui::pos2(r.right() + 1.0, r.bottom()), Align2::LEFT_BOTTOM, r);
     });
 }
 
-fn rail_button(editor: &mut Editor, ui: &mut Ui, tab: LeftTab, font: &str, glyph: char, tip: &str) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click_and_drag());
-    ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("rail_control",tip)),r));
+fn rail_button(app: &mut FlowApp, ui: &mut Ui, tab: LeftTab, font: &str, glyph: char, tip: &str) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click_and_drag());
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("rail_control", tip)), r));
     let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
-    let active = editor.left == tab
-        || (tab == LeftTab::Palette && editor.left == LeftTab::Components)
-        || (tab == LeftTab::TestPilot && editor.left == LeftTab::TestMode);
+    let active = app.editor.left == tab
+        || (tab == LeftTab::Palette && app.editor.left == LeftTab::Components)
+        || (tab == LeftTab::TestPilot && app.editor.left == LeftTab::TestMode);
     let separated = explorer_separated(ui.ctx());
     let on = active && (tab != LeftTab::Pages || !separated || tree_only == tip.starts_with("Widget Tree"));
     if on {
-        ui.painter().rect(r, CornerRadius::same(8), fullapp_theme::color(ui, Role::FormSurface), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildLeftRailEdge)), StrokeKind::Inside);
+        ui.painter().rect_filled(r, CornerRadius::same(6), fullapp_theme::color(ui, Role::SurfaceRaised));
     } else if resp.hovered() {
-        ui.painter().rect_filled(r, CornerRadius::same(8), fullapp_theme::color(ui, Role::FormSurface));
+        ui.painter().rect_filled(r, CornerRadius::same(6), fullapp_theme::color(ui, Role::Hover));
     }
-    let col = fullapp_theme::color(ui, if on { Role::BuildLeftRailActive } else if resp.hovered() { Role::Text } else { Role::TextMuted });
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, FontId::new(18.0, egui::FontFamily::Name(font.into())), col);
+    let col = fullapp_theme::color(ui, if on || resp.hovered() { Role::Text } else { Role::TextMuted });
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, FontId::new(16.0, egui::FontFamily::Name(font.into())), col);
     let label = display_label(tip);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &label));
     tip_at(ui, &resp, &label, egui::pos2(r.right() + 8.0, r.center().y), Align2::LEFT_CENTER, 365.0);
     if resp.clicked() {
-        if tab == LeftTab::Palette { crate::editor::left::palette::dock(ui.ctx()); }
-        editor.left = tab;
-        if tab != LeftTab::Pages { crate::editor::code::file_editor::close(editor); }
-        if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), separated && tip.starts_with("Widget Tree"))); }
+        let viewport_w = ui.ctx().content_rect().width();
+        let builder_tab = crate::editor::canvas::workspace::is_builder_tab(tab);
+        if on && builder_tab {
+            app.layout.toggle(crate::studio::layout::Pane::Left, &mut app.ai.open, viewport_w);
+        } else {
+            if tab == LeftTab::Palette { crate::editor::left::palette::dock(ui.ctx()); }
+            app.editor.left = tab;
+            if builder_tab {
+                app.layout.set_open(crate::studio::layout::Pane::Left, &mut app.ai.open, true, viewport_w);
+            }
+            if tab != LeftTab::Pages { crate::editor::code::file_editor::close(&mut app.editor); }
+            if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), separated && tip.starts_with("Widget Tree"))); }
+        }
     }
-    ui.add_space(5.0);
+    ui.add_space(3.0);
     resp
 }
 
@@ -294,9 +300,10 @@ mod rail_tests {
                     app.palette.query = query.into();
                     for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
                     let output = frame(&ctx, &mut app, size, vec![]);
+                    let left_rect = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("left_panel_rect"))).expect("left panel rect");
                     let visible: Vec<_> = output.shapes.iter().filter_map(|shape| match &shape.shape {
                         egui::Shape::Text(text) if shape.clip_rect.contains(text.pos)
-                            && text.pos.x > 48.0 && text.pos.x < 380.0 => Some(text.galley.job.text.as_str()),
+                            && left_rect.contains(text.pos) => Some(text.galley.job.text.as_str()),
                         _ => None,
                     }).collect();
                     assert_eq!(palette_summary(query), summary);
@@ -564,8 +571,8 @@ fn panel_body(app: &mut FlowApp, ui: &mut Ui) {
         palette(&mut app.schema, &mut app.canvas, &mut app.left_panel, &mut app.palette, &mut app.editor, ui);
         return;
     }
-    let margin = if app.left == LeftTab::Theme { egui::Margin { left: 12, right: 12, top: 20, bottom: 10 } } else { egui::Margin::same(10) };
-    egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::Line))).corner_radius(12).inner_margin(margin).show(ui, |ui| {
+    let margin = if app.left == LeftTab::Theme { egui::Margin { left: 10, right: 10, top: 8, bottom: 10 } } else { egui::Margin::same(8) };
+    egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfacePanel)).stroke(Stroke::NONE).corner_radius(CornerRadius::ZERO).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.set_min_height(ui.available_height());
         match app.left {

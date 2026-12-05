@@ -18,10 +18,7 @@ pub fn light_visuals(dark: &egui::Visuals) -> egui::Visuals {
     crate::editor::tone::light_visuals(dark)
 }
 const FLUTTER_VERSION: &str = "Flutter v3.47.8";
-const DESIGNER: &str = "FlutterFlow Designer";
 const MAIN_BRANCH: &str = " main ";
-const LINK_ICON: &str = "link_outlined";
-const SEARCH_ICON: &str = "search_outlined";
 const WARNING_ICON: &str = "warning";
 const CHECK_ICON: &str = "check";
 const PLAY_ICON: &str = "play_arrow";
@@ -209,6 +206,7 @@ pub struct FlowApp {
     pub code_check: crate::editor::code::check::Checker,
     pub versions: crate::editor::versions::VersionsUi,
     pub page_overview: crate::editor::canvas::page_overview::PageOverview,
+    pub layout: crate::studio::layout::WorkspaceLayout,
 }
 
 impl std::ops::Deref for FlowApp {
@@ -332,7 +330,12 @@ impl FlowApp {
     }
 
     pub fn scene(ctx: &egui::Context, args: &crate::cli::Args) -> Self {
-        Self::launched(ctx, Launch::Scene { screenshot: None }, false, args)
+        let mut app = Self::launched(ctx, Launch::Scene { screenshot: None }, false, args);
+        app.layout.workspace_open = false;
+        if args.value("--left") != Some("ai") {
+            app.ai.open = false;
+        }
+        app
     }
 
     pub fn for_test_sample(ctx: &egui::Context) -> Self {
@@ -388,6 +391,7 @@ impl FlowApp {
             code_check: Default::default(),
             versions: Default::default(),
             page_overview: Default::default(),
+            layout: Default::default(),
         };
         if scene {
             app.editor.no_save = true;
@@ -1042,6 +1046,7 @@ impl FlowApp {
         if self.view != View::Editor || self.preview.running.is_some() {
             return;
         }
+        crate::studio::layout::handle_shortcuts(ctx, &mut self.layout, &mut self.ai.open);
         let separated = crate::editor::left::explorer_separated(ctx);
         if let Some((tab, tree)) = ctx.input(|input| {
             if !input.key_down(egui::Key::Tab) { return None; }
@@ -1100,9 +1105,23 @@ impl FlowApp {
 
     fn toolbar_left(&mut self, ui: &mut Ui, shell: &mut Shell) {
         let width = ui.available_width();
-        let name = if width >= 180.0 { self.editor.project.name.clone() } else { String::new() };
-        let r = ui.add(egui::Button::new((RichText::new(name).strong().size(TITLE_TEXT_SIZE), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(hue(ui, Role::TextMuted)))).frame(false).truncate())
-            .on_hover_text(&self.editor.project.name);
+        let name = if width >= 120.0 { self.editor.project.name.clone() } else { String::new() };
+        let initial: String = self.editor.project.name.chars().find(|c| c.is_alphanumeric())
+            .map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "P".into());
+        let [raised, hover, text, muted] = fullapp_theme::colors(ui, [Role::SurfaceRaised, Role::Hover, Role::Text, Role::TextMuted]);
+        let name_galley = ui.painter().layout_no_wrap(name.clone(), FontId::new(TITLE_TEXT_SIZE, crate::render::bold_family()), text);
+        let pill_w = (5.0 + 15.0 + 6.0 + name_galley.size().x + 6.0 + 12.0 + 6.0).min(width.max(40.0));
+        let (pill_rect, r) = ui.allocate_exact_size(vec2(pill_w, 24.0), egui::Sense::click());
+        if r.hovered() {
+            ui.painter().rect_filled(pill_rect, CornerRadius::same(5), hover);
+        }
+        // Small monochrome B&W project monogram
+        let badge = egui::Rect::from_center_size(egui::pos2(pill_rect.left() + 12.5, pill_rect.center().y), vec2(15.0, 15.0));
+        ui.painter().rect_filled(badge, CornerRadius::same(4), raised);
+        ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, initial, FontId::new(8.5, crate::render::bold_family()), text);
+        ui.painter().galley(egui::pos2(badge.right() + 6.0, pill_rect.center().y - name_galley.size().y / 2.0), name_galley, text);
+        ui.painter().text(egui::pos2(pill_rect.right() - 10.0, pill_rect.center().y), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), muted);
+        let r = r.on_hover_text(&self.editor.project.name);
         egui::Popup::menu(&r).show(|ui| {
             ui.set_min_width(200.0);
             let project_id = format!("{}-{:06x}", self.editor.project.name.to_lowercase().replace(' ', "-"),
@@ -1173,85 +1192,12 @@ impl FlowApp {
                 self.design_import_warnings = warnings;
                 ui.close();
             }
-            if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { t!("build-studio-dark-mode") } else { t!("build-studio-light-mode") })).clicked() {
-                self.dashboard.light = !self.dashboard.light;
-                ui.close();
-            }
             fullapp_platform::native_window::appearance_menu(ui);
             ui.separator();
             if ui.button(t!("build-studio-new-page")).clicked() {
                 self.editor.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
             }
         });
-        if width >= 310.0 {
-            let can_undo = self.editor.project.can_undo();
-            let undo = ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false))
-                .on_hover_text(if can_undo { t!("build-studio-undo-changes-z") } else { t!("build-studio-undo-changes-history") });
-            if undo.clicked() {
-                shell.request(Request::Undo);
-            }
-            undo.context_menu(|ui| {
-                ui.label(RichText::new(t!("build-studio-edit-history")).strong());
-                ui.separator();
-                if can_undo {
-                    if ui.button(t!("build-studio-undo-changes")).clicked() { shell.request(Request::Undo); ui.close(); }
-                } else {
-                    ui.add_enabled(false, egui::Button::new(t!("build-studio-nothing-to-undo")));
-                }
-                if self.editor.project.can_redo() {
-                    if ui.button(t!("build-studio-redo")).clicked() { shell.request(Request::Redo); ui.close(); }
-                }
-            });
-            if ui.add_enabled(self.editor.project.can_redo(), egui::Button::new(chrome_icon("redo_outlined", 17.0)).frame(false)).on_hover_text(t!("build-studio-redo-z")).clicked() {
-                shell.request(Request::Redo);
-            }
-        }
-        if width >= 450.0 {
-            let label = match self.editor.left {
-                LeftTab::Design => t!("build-left-rail-design"),
-                LeftTab::Screens => t!("build-left-rail-screens"),
-                _ => match self.editor.editing {
-                    Editing::Page(_) => self.editor.editing_name(),
-                    Editing::Component(_) => format!("◇ {}", self.editor.editing_name()),
-                },
-            };
-            ui.add(egui::Label::new(RichText::new(label).color(hue(ui, Role::Text)).size(TITLE_TEXT_SIZE)).truncate());
-            if !matches!(self.editor.left, LeftTab::Design | LeftTab::Screens) {
-                if let Some(pg) = self.editor.page() {
-                    let link = chrome_icon(LINK_ICON, 16.0).color(hue(ui, Role::TextMuted));
-                    ui.label(link).on_hover_text(t!("build-studio-route", route = pg.route.as_str()));
-                }
-            }
-        }
-
-        let search_w = 312.0;
-        let search_clicked = if ui.available_width() >= search_w + 44.0 {
-            let centred = ui.ctx().content_rect().center().x - search_w / 2.0 - ui.cursor().min.x;
-            ui.add_space(centred.clamp(0.0, ui.available_width() - search_w - 44.0));
-            let (rect, resp) = ui.allocate_exact_size(vec2(search_w, 32.0), egui::Sense::click());
-            let p = ui.painter();
-            p.rect(rect, CornerRadius::same(8), hue(ui, Role::SurfaceRaised), Stroke::new(1.0, hue(ui, Role::Line)), egui::StrokeKind::Inside);
-            p.text(rect.left_center() + vec2(12.0, 0.0), egui::Align2::LEFT_CENTER,
-                crate::render::nav_icons::glyph(SEARCH_ICON), crate::render::nav_icons::font(15.0), hue(ui, Role::TextMuted));
-            p.text(rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER,
-                t!("build-studio-search-or-run-a-command-2"), FontId::proportional(TITLE_TEXT_SIZE), hue(ui, Role::TextMuted));
-            p.text(rect.right_center() - vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER, "⌘K", FontId::proportional(TITLE_TEXT_SIZE), hue(ui, Role::TextMuted));
-            resp.clicked()
-        } else {
-            ui.add(egui::Button::new(chrome_icon("search_outlined", 17.0)).frame(false))
-                .on_hover_text(t!("build-studio-search-or-run-a-command")).clicked()
-        };
-        if search_clicked {
-            self.dialogs.command_open = true;
-            self.dialogs.command_query.clear();
-        }
-        ui.add_space(8.0);
-        let on = self.ai.open;
-        let brain = egui::Button::new(lucide(LUCIDE_BRAIN, 19.0).color(if on { hue(ui, Role::AccentText) } else { hue(ui, Role::Text) }))
-            .fill(if on { hue(ui, Role::Accent) } else { Color32::TRANSPARENT }).frame(on).corner_radius(8.0).min_size(vec2(30.0, 30.0));
-        if ui.add(brain).on_hover_text(if on { t!("build-studio-close-ai-agent-panel") } else { t!("build-studio-open-ai-agent-panel") }).clicked() {
-            self.ai.open = !on;
-        }
     }
 
     pub fn build_toolbar_right(&mut self, ui: &mut Ui) {
@@ -1260,13 +1206,20 @@ impl FlowApp {
 
     fn toolbar_right(&mut self, ui: &mut Ui) {
         ui.add_space(10.0);
-        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.spacing_mut().item_spacing.x = 6.0;
         let test_active = self.preview.running.is_some() && self.preview.kind == PreviewKind::Test;
-        let run_button = egui::Button::new((
-            chrome_icon("bolt", 18.0).color(hue(ui, Role::AccentText)),
-            lucide(LUCIDE_CHEVRON_DOWN, 14.0).color(hue(ui, Role::AccentText)),
-        )).fill(hue(ui, Role::Accent)).corner_radius(8).min_size(vec2(66.0, 30.0));
-        let run_button = ui.add(run_button).on_hover_text(if test_active { t!("build-studio-test-mode-running") } else { t!("build-studio-test-run-publish") });
+        let [raised, line, text, muted, hover] = fullapp_theme::colors(ui, [
+            Role::SurfaceRaised, Role::Line, Role::Text, Role::TextMuted, Role::Hover,
+        ]);
+        let run_label = t!("build-studio-run");
+        let run_galley = ui.painter().layout_no_wrap(run_label.clone(), FontId::new(11.5, crate::render::bold_family()), text);
+        let run_w = (10.0 + 10.0 + 6.0 + run_galley.size().x + 5.0 + 11.0 + 8.0).max(66.0);
+        let (run_rect, run_resp) = ui.allocate_exact_size(vec2(run_w, 25.0), egui::Sense::click());
+        ui.painter().rect(run_rect, CornerRadius::same(6), if run_resp.hovered() { hover } else { raised }, Stroke::new(1.0, if run_resp.hovered() { muted } else { line }), egui::StrokeKind::Inside);
+        crate::studio::layout::paint_play_icon(ui.painter(), egui::pos2(run_rect.left() + 14.0, run_rect.center().y), text);
+        ui.painter().galley(egui::pos2(run_rect.left() + 25.0, run_rect.center().y - run_galley.size().y / 2.0), run_galley, text);
+        ui.painter().text(egui::pos2(run_rect.right() - 12.0, run_rect.center().y), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), FontId::new(11.5, egui::FontFamily::Name("lucide-light".into())), muted);
+        let run_button = run_resp.on_hover_text(if test_active { t!("build-studio-test-mode-running") } else { t!("build-studio-test-run-publish") });
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("run-menu-button"), run_button.rect));
         let versions = self.dart_preview.versions().to_vec();
         let web = crate::core::project_setting::platform::WEB.on(&self.editor.project);
@@ -1590,26 +1543,19 @@ impl FlowApp {
                 }
             });
         ui.ctx().data_mut(|d| d.insert_temp(android_open_id, android_open));
-        ui.add_space(8.0);
         let blocking = self.editor.issues().iter().any(|issue| issue.0 == 2);
-        let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(hue(ui, Role::Text))).frame(false));
-        let preview = if blocking { preview.on_disabled_hover_text(t!("build-studio-make-sure-your-project-is")) } else { preview.on_hover_text(t!("build-studio-preview-app")) };
-        if preview.clicked() {
-            self.start_preview();
+        let (dev_rect, dev_resp) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::click());
+        if dev_resp.hovered() {
+            ui.painter().rect_filled(dev_rect, CornerRadius::same(5), hover);
         }
-        ui.add_space(4.0);
-        let share = ui.add(egui::Button::new(RichText::new("\u{e999}").font(FontId::new(18.0, egui::FontFamily::Name("flutterflow-icons".into()))).color(hue(ui, Role::Text))).frame(false)).on_hover_text(t!("build-studio-share-project"));
-        egui::Popup::menu(&share).show(|ui| {
-            ui.set_min_width(280.0);
-            ui.label(RichText::new(t!("build-studio-share-project")).strong().color(hue(ui, Role::Text)));
-            ui.label(RichText::new(t!("build-studio-let-others-view-and-clone")).size(12.5).color(hue(ui, Role::TextMuted)));
-            ui.add_space(6.0);
-            ui.add_enabled(false, egui::Button::new(t!("build-studio-make-public")));
-        });
-        ui.add_space(4.0);
-        let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(hue(ui, Role::Text))).frame(false)).on_hover_text(t!("build-studio-developer-menu"));
+        ui.painter().text(dev_rect.center(), egui::Align2::CENTER_CENTER, LUCIDE_CODE.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if dev_resp.hovered() { text } else { muted });
+        let dev = dev_resp.on_hover_text(t!("build-studio-developer-menu"));
         egui::Popup::menu(&dev).show(|ui| {
             ui.set_min_width(240.0);
+            if ui.add_enabled(!blocking, egui::Button::new(t!("build-studio-preview-app"))).clicked() {
+                self.start_preview();
+                ui.close();
+            }
             if ui.button(t!("build-studio-view-code")).clicked() {
                 self.dialogs.code_open = true;
                 self.dialogs.code_file = 0;
@@ -1642,21 +1588,9 @@ impl FlowApp {
             }
             ui.add_enabled(false, egui::Button::new(t!("build-studio-download-apk")));
         });
-        let (mark_rect, mark) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::click());
-        if mark.hovered() { ui.painter().rect_filled(mark_rect, 6, hue(ui, Role::SurfaceRaised)); }
-        crate::brand::paint_mark(ui.painter(), egui::Rect::from_center_size(mark_rect.center(), vec2(18.0, 18.0)), hue(ui, Role::BuildStudioMark));
-        let wand = mark.on_hover_text(DESIGNER);
-        egui::Popup::menu(&wand).show(|ui| {
-            ui.set_min_width(230.0);
-            if ui.button(t!("build-studio-export-to-designer")).clicked() {
-                self.editor.toast(t!("build-studio-export-to-designer-requires-the"));
-                ui.close();
-            }
-            if ui.button(t!("build-studio-paste-from-designer")).clicked() {
-                self.editor.toast(t!("build-studio-paste-from-designer-requires-the"));
-                ui.close();
-            }
-        });
+        let (sep_r, _) = ui.allocate_exact_size(vec2(6.0, 16.0), egui::Sense::hover());
+        ui.painter().vline(sep_r.center().x, sep_r.y_range(), Stroke::new(1.0, line));
+        crate::studio::layout::layout_toggle_group(self, ui);
         self.create_commit_dialog(ui.ctx());
         let ctx = ui.ctx().clone();
         crate::editor::data::yaml_edit::window(self, &ctx);
@@ -1752,33 +1686,48 @@ impl FlowApp {
             }
         }
         let diagnostics = self.editor.project.diagnostics();
+        let line_col = hue(ui, Role::Line);
+        let sep = |ui: &mut Ui| {
+            let (sr, _) = ui.allocate_exact_size(vec2(6.0, 14.0), egui::Sense::hover());
+            ui.painter().vline(sr.center().x, sr.y_range(), Stroke::new(1.0, line_col));
+        };
         ui.horizontal_centered(|ui| {
-            ui.add_space(8.0);
+            ui.add_space(6.0);
             ui.spacing_mut().item_spacing.x = 4.0;
             let item = |ui: &mut Ui, glyph: char, text: &str, color: Color32| {
                 let icon = if glyph == LUCIDE_CIRCLE_CHECK { hue(ui, Role::Success) } else { color };
-                ui.add(egui::Button::new((lucide(glyph, 14.0).color(icon), RichText::new(text).size(12.5).color(color))).frame(false))
+                ui.add(egui::Button::new((lucide(glyph, 12.5).color(icon), RichText::new(text).size(11.0).color(color))).frame(false))
             };
             if item(ui, LUCIDE_GIT_BRANCH, "main", hue(ui, Role::TextMuted)).on_hover_text(t!("build-studio-version-control")).clicked() {
                 if self.editor.path.is_none() { self.editor.save(); }
                 self.versions.open = true;
             }
-            ui.add_space(6.0);
+            sep(ui);
             crate::editor::bottom_bar::environment(&mut self.schema, &mut self.editor, ui);
-            ui.add_space(6.0);
+            sep(ui);
             if item(ui, LUCIDE_TERMINAL, &t!("build-studio-logs"), hue(ui, Role::TextMuted)).clicked() {
                 self.dialogs.logs = !self.dialogs.logs;
             }
-            ui.add_space(6.0);
+            sep(ui);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(RichText::new(t!("build-studio-status-label")).size(11.0).color(hue(ui, Role::TextMuted)));
+                let (dr, _) = ui.allocate_exact_size(vec2(8.0, 8.0), egui::Sense::hover());
+                let dot_col = if self.canvas.stopped { hue(ui, Role::BuildStudioYellow) } else { hue(ui, Role::Success) };
+                ui.painter().circle_filled(dr.center(), 3.5, dot_col);
+                let label = if self.canvas.stopped { t!("build-studio-status-stopped") } else { t!("build-studio-status-running") };
+                ui.label(RichText::new(label).size(11.0).color(hue(ui, Role::Text)));
+            });
+            sep(ui);
             use crate::render::status_rules::AnalysisIcon;
             let sync = if self.editor.dirty_at.is_some() { SyncStatus::Pending } else { self.editor.sync_status };
             let color = if sync == SyncStatus::TimedOut { hue(ui, Role::BuildStudioYellow) } else { hue(ui, Role::TextMuted) };
             let response = match sync.icon() {
                 Some(glyph) => item(ui, glyph, &sync_label(sync), color),
-                None => ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted))); ui.label(RichText::new(sync_label(sync)).size(12.5).color(hue(ui, Role::TextMuted))) }).inner,
+                None => ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(11.0).color(hue(ui, Role::TextMuted))); ui.label(RichText::new(sync_label(sync)).size(11.0).color(hue(ui, Role::TextMuted))) }).inner,
             };
             response.on_hover_text(sync.tooltip());
-            ui.add_space(6.0);
+            sep(ui);
             let check = self.code_check.state();
             let analysis = match &check {
                 _ if self.local.export_task.lock().unwrap().running => AnalysisStatus::ProjectGenerating,
@@ -1796,22 +1745,22 @@ impl FlowApp {
                 _ => t!("build-studio-dart-s-analyzer-checks-the").to_string(),
             };
             ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), egui::Sense::hover());
+                let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), egui::Sense::hover());
                 match analysis.icon() {
                     AnalysisIcon::Ready => {
-                        ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.6, hue(ui, Role::Success)));
-                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e06c}'.to_string(), FontId::new(9.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::Success));
+                        ui.painter().circle_stroke(r.center(), 5.5, Stroke::new(1.5, hue(ui, Role::Success)));
+                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e06c}'.to_string(), FontId::new(8.5, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::Success));
                     }
-                    AnalysisIcon::Progress => { ui.put(r, egui::Spinner::new().size(12.0).color(hue(ui, Role::TextMuted))); }
-                    AnalysisIcon::Failed => { ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::BuildStudioRed)); }
+                    AnalysisIcon::Progress => { ui.put(r, egui::Spinner::new().size(11.0).color(hue(ui, Role::TextMuted))); }
+                    AnalysisIcon::Failed => { ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(12.5, egui::FontFamily::Name("lucide-light".into())), hue(ui, Role::BuildStudioRed)); }
                     AnalysisIcon::Unsupported => {
                         let [r8, g, b] = crate::render::status_rules::WARNING_COLOR;
-                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), Color32::from_rgb(r8, g, b));
+                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(12.5, egui::FontFamily::Name("lucide-light".into())), Color32::from_rgb(r8, g, b));
                     }
                 }
-                ui.label(RichText::new(analysis_label(analysis)).size(12.5).color(hue(ui, Role::TextMuted))).on_hover_text(&analysis_tip);
+                ui.label(RichText::new(analysis_label(analysis)).size(11.0).color(hue(ui, Role::TextMuted))).on_hover_text(&analysis_tip);
             });
-            if ui.add(egui::Label::new(lucide(LUCIDE_ROTATE_CW, 14.0).color(hue(ui, Role::TextMuted))).sense(egui::Sense::click())).on_hover_text(crate::render::status_rules::REFRESH_ANALYZER).clicked() {
+            if ui.add(egui::Label::new(lucide(LUCIDE_ROTATE_CW, 12.5).color(hue(ui, Role::TextMuted))).sense(egui::Sense::click())).on_hover_text(crate::render::status_rules::REFRESH_ANALYZER).clicked() {
                 crate::editor::code::check::request_for_app(&mut self.local, &mut self.code_check, &mut self.editor, true, Some(ui.ctx().clone()));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2179,28 +2128,92 @@ impl FlowApp {
     }
 
     pub fn title_bar(&mut self, ui: &mut Ui, build: bool, studios: impl FnOnce(&mut Self, &mut Ui)) {
-        let mut bounds = ui.max_rect();
+        let full = ui.max_rect();
+        let viewport_w = ui.ctx().content_rect().width();
+        let inset = fullapp_platform::native_window::title_bar_inset(ui.ctx());
+        let ws_open = self.layout.is_open(crate::studio::layout::Pane::Workspace, self.ai.open, viewport_w);
+        let [line, text, muted, faint, hover] = fullapp_theme::colors(ui, [
+            Role::Line, Role::Text, Role::TextMuted, Role::TextFaint, Role::Hover,
+        ]);
+
+        let right_zone_left = if ws_open {
+            let left_w = self.layout.workspace_width;
+            let top_l = egui::Rect::from_min_max(full.min, egui::pos2(full.left() + left_w, full.bottom()));
+            let mut lrow = fullapp_ui::chrome::toolbar_row(ui, top_l, false, "workspace_top");
+            lrow.add_space(10.0 + inset);
+
+            // FullApp monochrome F logo ONLY (black box, white F)
+            let (rect, response) = lrow.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::click());
+            let back = t!("build-studio-brand-home");
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &back));
+            if response.hovered() {
+                lrow.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                lrow.painter().rect_filled(rect, CornerRadius::same(5), hover);
+            }
+            let fbox = egui::Rect::from_center_size(rect.center(), vec2(18.0, 18.0));
+            crate::studio::layout::paint_brand_f_box(lrow.painter(), fbox, line);
+            if response.on_hover_text(back).clicked() {
+                self.outbox.push(Request::Dashboard);
+            }
+
+            // Straight horizontal Undo / Redo arrows inside Workspace top zone
+            let arr_bounds = egui::Rect::from_min_max(egui::pos2(rect.right() + 4.0, top_l.top()), egui::pos2(top_l.right() - 6.0, top_l.bottom()));
+            let mut arow = fullapp_ui::chrome::toolbar_row(ui, arr_bounds, true, "workspace_arrows");
+            arow.spacing_mut().item_spacing.x = 2.0;
+            let can_redo = self.editor.project.can_redo();
+            let (redo_r, redo_resp) = arow.allocate_exact_size(vec2(22.0, 22.0), if can_redo { egui::Sense::click() } else { egui::Sense::hover() });
+            if can_redo && redo_resp.hovered() { arow.painter().rect_filled(redo_r, CornerRadius::same(5), hover); }
+            crate::studio::layout::paint_arrow_right(arow.painter(), redo_r.center(), if !can_redo { faint } else if redo_resp.hovered() { text } else { muted });
+            if can_redo && redo_resp.on_hover_text(t!("build-studio-redo-z")).clicked() {
+                self.outbox.push(Request::Redo);
+            }
+            let can_undo = self.editor.project.can_undo();
+            let (undo_r, undo_resp) = arow.allocate_exact_size(vec2(22.0, 22.0), if can_undo { egui::Sense::click() } else { egui::Sense::hover() });
+            if can_undo && undo_resp.hovered() { arow.painter().rect_filled(undo_r, CornerRadius::same(5), hover); }
+            crate::studio::layout::paint_arrow_left(arow.painter(), undo_r.center(), if !can_undo { faint } else if undo_resp.hovered() { text } else { muted });
+            let undo = undo_resp.on_hover_text(if can_undo { t!("build-studio-undo-changes-z") } else { t!("build-studio-undo-changes-history") });
+            if can_undo && undo.clicked() {
+                self.outbox.push(Request::Undo);
+            }
+            undo.context_menu(|ui| {
+                ui.label(RichText::new(t!("build-studio-edit-history")).strong());
+                ui.separator();
+                if can_undo {
+                    if ui.button(t!("build-studio-undo-changes")).clicked() { self.outbox.push(Request::Undo); ui.close(); }
+                } else {
+                    ui.add_enabled(false, egui::Button::new(t!("build-studio-nothing-to-undo")));
+                }
+                if can_redo {
+                    if ui.button(t!("build-studio-redo")).clicked() { self.outbox.push(Request::Redo); ui.close(); }
+                }
+            });
+
+            // Vertical divider seamlessly aligned with Workspace's right edge / Provider's left edge
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(egui::Id::new("brand_f_rect"), fbox);
+                d.insert_temp(egui::Id::new("undo_arrow_rect"), undo_r);
+                d.insert_temp(egui::Id::new("redo_arrow_rect"), redo_r);
+            });
+            ui.painter().vline(top_l.right() - 0.5, top_l.y_range(), Stroke::new(1.0, line));
+            top_l.right()
+        } else {
+            // When Workspace is retracted, both the F logo and the 2 arrows disappear with Workspace
+            ui.ctx().data_mut(|d| {
+                d.remove::<egui::Rect>(egui::Id::new("brand_f_rect"));
+                d.remove::<egui::Rect>(egui::Id::new("undo_arrow_rect"));
+                d.remove::<egui::Rect>(egui::Id::new("redo_arrow_rect"));
+            });
+            full.left() + inset + 8.0
+        };
+
+        let mut bounds = egui::Rect::from_min_max(egui::pos2(right_zone_left, full.top()), full.max);
         if build {
             let mut right = fullapp_ui::chrome::toolbar_row(ui, bounds, true, "build_tools");
             self.build_toolbar_right(&mut right);
             bounds.max.x = right.min_rect().left();
         }
         let mut row = fullapp_ui::chrome::toolbar_row(ui, bounds, false, "modules");
-        row.add_space(8.0 + fullapp_platform::native_window::title_bar_inset(ui.ctx()));
-        let (rect, response) = row.allocate_exact_size(vec2(23.0, 23.0), egui::Sense::click());
-        let back = t!("build-studio-brand-home");
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &back));
-        let mark = if response.hovered() {
-            row.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            hue(&row, Role::BrandMarkHover)
-        } else {
-            hue(&row, Role::Accent)
-        };
-        crate::brand::paint_mark(row.painter(), rect.shrink(2.0), mark);
-        if response.on_hover_text(back).clicked() {
-            self.outbox.push(Request::Dashboard);
-        }
-        row.add_space(6.0);
+        row.add_space(5.0);
         studios(self, &mut row);
     }
 
@@ -2224,7 +2237,7 @@ impl FlowApp {
         match self.view {
             View::Dashboard => self.dashboard_ui(ctx),
             View::Editor => {
-                fullapp_ui::chrome::title_bar(ctx, hue(ctx, Role::BgWindow), light, |ui| {
+                fullapp_ui::chrome::title_bar(ctx, hue(ctx, Role::SurfacePanel), light, |ui| {
                     self.title_bar(ui, true, |app, row| Build(app).toolbar(row, &mut shell));
                 });
                 Build(self).ui(ctx, &mut shell);
@@ -2331,46 +2344,174 @@ impl FlowApp {
 
     pub fn draw_build(&mut self, ctx: &egui::Context, shell: &mut Shell) {
         self.test_mode_sync(ctx);
-        egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| self.status_bar(ui));
+        let viewport_w = ctx.content_rect().width();
+        if ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("canvas_toggle_focus"))).unwrap_or(false) {
+            self.layout.toggle_focus(&mut self.ai.open, viewport_w);
+        }
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("canvas_focus_active"), self.layout.focused()));
+        egui::TopBottomPanel::bottom("status")
+            .exact_height(crate::studio::layout::STATUS_BAR_HEIGHT)
+            .show_separator_line(false)
+            .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
+            .show(ctx, |ui| {
+                let rect = ui.max_rect();
+                ui.painter().hline(rect.x_range(), rect.top() + 0.5, Stroke::new(1.0, hue(ui, Role::Line)));
+                self.status_bar(ui);
+            });
         if self.preview.running.is_some() && self.preview.kind == PreviewKind::Preview {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::preview(&mut self.canvas, &mut self.preview, &mut self.dart_preview, &mut self.editor, ui));
         } else {
-            egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::left::rail(self, ui));
+            // 1. Workspace global sidebar (open or 28px retracted strip)
+            if self.layout.is_open(crate::studio::layout::Pane::Workspace, self.ai.open, viewport_w) {
+                let ws_resp = egui::SidePanel::left("workspace_sidebar")
+                    .default_width(self.layout.workspace_width)
+                    .width_range(crate::studio::layout::WORKSPACE_MIN..=crate::studio::layout::WORKSPACE_MAX)
+                    .show_separator_line(false)
+                    .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
+                    .show(ctx, |ui| {
+                        crate::studio::look::zone(ui, |ui| crate::studio::layout::workspace_sidebar(self, ui, shell));
+                    });
+                self.layout.sync_workspace_width(ws_resp.response.rect.width());
+            } else {
+                let name = self.dashboard.profile_name.clone();
+                let short: String = name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase();
+                let short = if short.is_empty() { "U".into() } else { short };
+                let out = crate::studio::layout::retracted_strip_panel(
+                    ctx,
+                    "workspace_strip",
+                    false,
+                    crate::studio::layout::Pane::Workspace,
+                    &t!("build-studio-workspace"),
+                    Some(&short),
+                );
+                if out.opened {
+                    self.layout.set_open(crate::studio::layout::Pane::Workspace, &mut self.ai.open, true, viewport_w);
+                }
+                if out.avatar_clicked {
+                    self.dashboard.user_menu = !self.dashboard.user_menu;
+                }
+                if let Some(av_rect) = out.avatar_rect {
+                    egui::Area::new(egui::Id::new("workspace_strip_user_menu_anchor"))
+                        .fixed_pos(egui::pos2(av_rect.right() + 4.0, av_rect.bottom()))
+                        .show(ctx, |ui| {
+                            crate::dashboard::user_menu(self, ui, egui::pos2(av_rect.right() + 4.0, av_rect.bottom()), egui::Align2::LEFT_BOTTOM, av_rect);
+                        });
+                }
+            }
+
+            // 2. Provider panel (open or 28px retracted strip), BEFORE the vertical icon rail
             crate::ai::builder::dock(self, ctx);
+
+            // 3. Icons-only vertical project rail (40px, never expandable)
+            egui::SidePanel::left("rail")
+                .exact_width(crate::studio::layout::RAIL_WIDTH)
+                .resizable(false)
+                .show_separator_line(false)
+                .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
+                .show(ctx, |ui| {
+                    let full = ui.max_rect();
+                    crate::editor::left::rail(self, ui);
+                    ui.painter().vline(full.right() - 0.5, full.y_range(), Stroke::new(1.0, hue(ui, Role::Line)));
+                });
+
             if !crate::editor::canvas::workspace::is_builder_tab(self.editor.left) {
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::workspace::page(self, ui, shell));
             } else {
-            let code_open = self.editor.file_editor.path.as_ref().is_some_and(|path| self.editor.project.custom_code.iter()
-                .any(|f| !crate::editor::data::sources::is_server(f) && crate::editor::data::sources::source_path(f) == *path));
-            let explorer = self.editor.left == LeftTab::Pages && !code_open;
-            let split = explorer && crate::editor::left::explorer_separated(ctx);
-            let palette = matches!(self.editor.left, LeftTab::Palette | LeftTab::Components) && !code_open;
-            let theme = self.editor.left == LeftTab::Theme && !code_open;
-            let width = if code_open { 332.0 } else if explorer { crate::editor::left::panel_width(ctx.content_rect().width()).min(crate::editor::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
-                else if palette || theme { crate::editor::left::panel_width(ctx.content_rect().width()).min(crate::editor::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::editor::left::panel_width(ctx.content_rect().width()) };
-            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else if theme { "left_theme" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
-                let bounds = ui.available_rect_before_wrap();
-                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
-                content.set_clip_rect(bounds);
-                crate::editor::left::panel(self, &mut content);
-                ui.allocate_rect(bounds, egui::Sense::hover());
-            });
-            if crate::editor::code::file_editor::active(self) {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::editor::code::file_editor::workspace(&mut self.local, &mut self.schema, &mut self.dart_preview, &mut self.code_check, &mut self.editor, ui));
-            } else {
-            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(RIGHT_PANEL_WIDTH)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
-                let bounds = ui.available_rect_before_wrap();
-                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
-                content.set_clip_rect(bounds);
-                crate::editor::property::panel(self, &mut content);
-                ui.allocate_rect(bounds, egui::Sense::hover());
-            });
-            if self.page_overview.open && self.editor.left == LeftTab::Pages {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })).show(ctx, |ui| crate::editor::canvas::page_overview::panel(&mut self.canvas, &mut self.page_overview, &mut self.editor, ui));
-            } else {
-                egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::editor(&mut self.ai, &mut self.schema, &mut self.canvas, &mut self.preview, &mut self.editor, ui));
-            }
-            }
+                // 4. Contextual left panel (open or 28px retracted strip)
+                let code_open = self.editor.file_editor.path.as_ref().is_some_and(|path| self.editor.project.custom_code.iter()
+                    .any(|f| !crate::editor::data::sources::is_server(f) && crate::editor::data::sources::source_path(f) == *path));
+                let explorer = self.editor.left == LeftTab::Pages && !code_open;
+                let split = explorer && crate::editor::left::explorer_separated(ctx);
+                let palette = matches!(self.editor.left, LeftTab::Palette | LeftTab::Components) && !code_open;
+                let theme = self.editor.left == LeftTab::Theme && !code_open;
+                let left_title = crate::studio::layout::left_tab_title(self.editor.left);
+
+                if self.layout.is_open(crate::studio::layout::Pane::Left, self.ai.open, viewport_w) {
+                    let panel_id = if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else if theme { "left_theme" } else { "left" };
+                    let default_w = if code_open { 300.0 } else { self.layout.left_width };
+                    let left_resp = egui::SidePanel::left(panel_id)
+                        .default_width(default_w)
+                        .width_range(crate::studio::layout::LEFT_MIN..=crate::studio::layout::LEFT_MAX)
+                        .show_separator_line(false)
+                        .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
+                        .show(ctx, |ui| {
+                            let full = ui.max_rect();
+                            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("left_panel_rect"), full));
+                            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                            if crate::studio::layout::panel_header(ui, "left_panel", &left_title, None) {
+                                self.layout.set_open(crate::studio::layout::Pane::Left, &mut self.ai.open, false, viewport_w);
+                            }
+                            let bounds = egui::Rect::from_min_max(egui::pos2(full.left(), ui.cursor().top()), egui::pos2(full.right() - 1.0, full.bottom()));
+                            let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                            content.set_clip_rect(bounds);
+                            crate::editor::left::panel(self, &mut content);
+                            ui.allocate_rect(bounds, egui::Sense::hover());
+                            ui.painter().vline(full.right() - 0.5, full.y_range(), Stroke::new(1.0, hue(ui, Role::Line)));
+                        });
+                    if !code_open {
+                        self.layout.left_width = left_resp.response.rect.width().clamp(crate::studio::layout::LEFT_MIN, crate::studio::layout::LEFT_MAX);
+                    }
+                } else {
+                    let out = crate::studio::layout::retracted_strip_panel(
+                        ctx,
+                        "left_strip",
+                        false,
+                        crate::studio::layout::Pane::Left,
+                        &left_title,
+                        None,
+                    );
+                    if out.opened {
+                        self.layout.set_open(crate::studio::layout::Pane::Left, &mut self.ai.open, true, viewport_w);
+                    }
+                }
+
+                if crate::editor::code::file_editor::active(self) {
+                    egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::editor::code::file_editor::workspace(&mut self.local, &mut self.schema, &mut self.dart_preview, &mut self.code_check, &mut self.editor, ui));
+                } else {
+                    // 6. Properties right panel (open or 28px retracted strip)
+                    if self.layout.is_open(crate::studio::layout::Pane::Properties, self.ai.open, viewport_w) {
+                        let prop_resp = egui::SidePanel::right("right")
+                            .default_width(self.right_panel_width.unwrap_or(self.layout.properties_width))
+                            .width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(crate::studio::layout::PROPERTIES_MIN..=crate::studio::layout::PROPERTIES_MAX))
+                            .show_separator_line(false)
+                            .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
+                            .show(ctx, |ui| {
+                                let full = ui.max_rect();
+                                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                                if crate::studio::layout::panel_header(ui, "props_panel", &t!("build-studio-properties"), None) {
+                                    self.layout.set_open(crate::studio::layout::Pane::Properties, &mut self.ai.open, false, viewport_w);
+                                }
+                                let bounds = egui::Rect::from_min_max(egui::pos2(full.left() + 1.0, ui.cursor().top()), full.max);
+                                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                                content.set_clip_rect(bounds);
+                                crate::editor::property::panel(self, &mut content);
+                                ui.allocate_rect(bounds, egui::Sense::hover());
+                                ui.painter().vline(full.left() + 0.5, full.y_range(), Stroke::new(1.0, hue(ui, Role::Line)));
+                            });
+                        if self.right_panel_width.is_none() {
+                            self.layout.properties_width = prop_resp.response.rect.width().clamp(crate::studio::layout::PROPERTIES_MIN, crate::studio::layout::PROPERTIES_MAX);
+                        }
+                    } else {
+                        let out = crate::studio::layout::retracted_strip_panel(
+                            ctx,
+                            "props_strip",
+                            true,
+                            crate::studio::layout::Pane::Properties,
+                            &t!("build-studio-properties"),
+                            None,
+                        );
+                        if out.opened {
+                            self.layout.set_open(crate::studio::layout::Pane::Properties, &mut self.ai.open, true, viewport_w);
+                        }
+                    }
+
+                    // 5. Center Preview / Canvas
+                    if self.page_overview.open && self.editor.left == LeftTab::Pages {
+                        egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin::ZERO)).show(ctx, |ui| crate::editor::canvas::page_overview::panel(&mut self.canvas, &mut self.page_overview, &mut self.editor, ui));
+                    } else {
+                        egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow)).inner_margin(egui::Margin::ZERO)).show(ctx, |ui| crate::editor::canvas::editor(&mut self.ai, &mut self.schema, &mut self.canvas, &mut self.preview, &mut self.editor, ui));
+                    }
+                }
             }
         }
         crate::studio::dialogs::code_view(self, ctx);
@@ -2472,6 +2613,7 @@ pub fn device_name(i: usize) -> &'static str {
 pub mod desktop_theme;
 pub mod dialogs;
 pub mod file_dialog;
+pub mod layout;
 pub mod look;
 pub mod window;
 #[cfg(test)]

@@ -1390,7 +1390,7 @@ mod tests {
 
     #[test]
     fn implicit_animation_and_background_image_export() {
-        let (mut app, shown) = play(r#""Container""#, r#"[{"scroll": -3000, "at": [1440, 600]}, {"click_at": [1562, 544]}]"#);
+        let (mut app, shown) = play(r#""Container""#, r#"[{"scroll": -3000, "at": [1440, 600]}, {"click_at": [1562, 558]}]"#);
         assert!(shown.iter().any(|s| s == "Animation Curve") && shown.iter().any(|s| s == "Duration (ms)"), "{shown:?}");
         let id = added(&app, Kind::Container).id;
         let node = app.project.setup().pages.iter_mut().find(|p| p.name == "SecondPage").unwrap().root.find_mut(id).unwrap();
@@ -1421,7 +1421,7 @@ mod tests {
         let n = added(&app, Kind::ListView);
         assert_eq!(n.props.spacing(), 0.0);
         assert_eq!(n.props.spec.get("primary").map(String::as_str), Some("true"));
-        let (app, _) = play(r#""ListView""#, r#"[{"scroll": -3000, "at": [1440, 600]}, {"click_at": [1562, 373]}]"#);
+        let (app, _) = play(r#""ListView""#, r#"[{"scroll": -3000, "at": [1440, 600]}, {"click_at": [1562, 387]}]"#);
         let n = added(&app, Kind::ListView);
         assert_ne!(n.props.spec.get("shrinkWrap").map(String::as_str), Some("false"));
         assert!(app.selected.is_none(), "the page is selected");
