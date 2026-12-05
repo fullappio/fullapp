@@ -109,9 +109,215 @@ pub fn play_setup(p: &Project) -> Setup {
     }
 }
 
+pub fn team_id_valid(s: &str) -> bool {
+    let s = s.trim();
+    s.len() == 10 && s.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+}
+
+/// Apple Developer Team ID: prefers Mobile Deployment App Store (`deploy.team_id`), falls back to Dynamic Links (`dl.team_id`).
+pub fn team_id(p: &Project) -> String {
+    let direct = value(p, &setting::deploy::TEAM_ID).trim().to_uppercase();
+    if !direct.is_empty() { return direct; }
+    setting::dl::TEAM_ID.str(p).trim().to_uppercase()
+}
+
+/// APNs Key ID: uses dedicated `deploy.apns_key_id` when provided, otherwise reuses App Store Connect `deploy.asc_key_id`.
+pub fn apns_key_id(p: &Project) -> String {
+    let dedicated = value(p, &setting::deploy::APNS_KEY_ID).trim().to_string();
+    if !dedicated.is_empty() { return dedicated; }
+    value(p, &setting::deploy::ASC_KEY_ID).trim().to_string()
+}
+
+/// APNs .p8 private key file path: uses dedicated `deploy.apns_private_key`, otherwise reuses `deploy.asc_private_key`.
+pub fn apns_private_key_path(p: &Project) -> String {
+    let dedicated = value(p, &setting::deploy::APNS_PRIVATE_KEY).trim().to_string();
+    if !dedicated.is_empty() { return dedicated; }
+    value(p, &setting::deploy::ASC_PRIVATE_KEY).trim().to_string()
+}
+
+/// Reads the `.p8` private key content from disk for server-side push provisioning (never written into exported app code).
+pub fn apns_private_key_pem(p: &Project) -> Option<String> {
+    let raw = apns_private_key_path(p);
+    if raw.is_empty() { return None; }
+    if raw.contains("BEGIN PRIVATE KEY") { return Some(raw); }
+    let text = std::fs::read_to_string(&raw).ok()?;
+    text.contains("BEGIN PRIVATE KEY").then_some(text)
+}
+
+pub fn apns_sandbox(p: &Project) -> bool {
+    flag(p, &setting::deploy::APNS_SANDBOX)
+}
+
+/// True when App Store Connect credentials AND Apple Team ID are configured on Mobile Deployment App Store.
+pub fn app_store_ready(p: &Project) -> bool {
+    app_store_setup(p) == Setup::Ready && team_id_valid(&team_id(p))
+}
+
+/// True when iOS APNs push credentials (Team ID + Key ID + .p8 key path) are ready for automatic backend push setup.
+pub fn apns_ready(p: &Project) -> bool {
+    team_id_valid(&team_id(p)) && !apns_key_id(p).is_empty() && !apns_private_key_path(p).is_empty()
+}
+
+/// iOS Google OAuth Client ID: reads `deploy.google_ios_client_id`, or falls back to Firebase's iOS `iosClientId` when connected.
+pub fn google_ios_client_id(p: &Project) -> String {
+    let direct = value(p, &setting::deploy::GOOGLE_IOS_CLIENT_ID).trim().to_string();
+    if !direct.is_empty() { return direct; }
+    crate::setting::project_setup::firebase::export::options(p)
+        .get("ios")
+        .and_then(|ios| ios.get("iosClientId"))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Computes the reversed Google Client ID URL scheme (`com.googleusercontent.apps.<id>`) for iOS `Info.plist`.
+pub fn reversed_google_client_id(p: &Project) -> Option<String> {
+    let raw = google_ios_client_id(p);
+    if raw.is_empty() { return None; }
+    if raw.starts_with("com.googleusercontent.apps.") {
+        return Some(raw);
+    }
+    let prefix = raw.strip_suffix(".apps.googleusercontent.com")?;
+    (!prefix.is_empty()).then(|| format!("com.googleusercontent.apps.{prefix}"))
+}
+
+pub fn android_sha256(p: &Project) -> String {
+    let direct = value(p, &setting::deploy::ANDROID_SHA256).trim().to_uppercase();
+    if !direct.is_empty() { return direct; }
+    setting::dl::ANDROID_SHA256.str(p).trim().to_uppercase()
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct SyncReport {
+    pub applied: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// One-click environment synchronization: propagates App Store / Play / APNs / OAuth information
+/// from Mobile Deployment App Store into Dynamic Links, iOS Auth, Push Notifications, and every environment.
+pub fn sync_all_environments(p: &mut Project) -> SyncReport {
+    let mut report = SyncReport::default();
+
+    // 1. Bidirectional sync of Apple Team ID between Mobile Deployment App Store & Dynamic Links
+    let tid = team_id(p);
+    if team_id_valid(&tid) {
+        if value(p, &setting::deploy::TEAM_ID).trim().to_uppercase() != tid {
+            put(p, &setting::deploy::TEAM_ID, tid.clone());
+            report.applied.push(format!("Synced Apple Team ID ({tid}) into Mobile Deployment App Store."));
+        }
+        if setting::dl::TEAM_ID.str(p).trim().to_uppercase() != tid {
+            setting::dl::TEAM_ID.set(p, tid.clone());
+            report.applied.push(format!("Synced Apple Team ID ({tid}) into Dynamic Links."));
+        }
+    } else if tid.is_empty() {
+        report.warnings.push("Apple Team ID (10 characters) is missing in Mobile Deployment App Store.".into());
+    } else {
+        report.warnings.push(format!("Apple Team ID \"{tid}\" must be 10 uppercase letters/digits."));
+    }
+
+    // 2. Sync APNs push key defaults from App Store Connect key if dedicated APNs fields are blank
+    let asc_key = value(p, &setting::deploy::ASC_KEY_ID).trim().to_string();
+    let asc_p8 = value(p, &setting::deploy::ASC_PRIVATE_KEY).trim().to_string();
+    if value(p, &setting::deploy::APNS_KEY_ID).trim().is_empty() && !asc_key.is_empty() {
+        put(p, &setting::deploy::APNS_KEY_ID, asc_key.clone());
+        report.applied.push(format!("Linked APNs Key ID ({asc_key}) from App Store Connect."));
+    }
+    if value(p, &setting::deploy::APNS_PRIVATE_KEY).trim().is_empty() && !asc_p8.is_empty() {
+        put(p, &setting::deploy::APNS_PRIVATE_KEY, asc_p8.clone());
+        report.applied.push("Linked APNs .p8 private key from App Store Connect.".into());
+    }
+
+    // 3. Auto-fill Google iOS Client ID from Firebase GoogleService-Info.plist if connected
+    if value(p, &setting::deploy::GOOGLE_IOS_CLIENT_ID).trim().is_empty() {
+        let fb_ios = google_ios_client_id(p);
+        if !fb_ios.is_empty() {
+            put(p, &setting::deploy::GOOGLE_IOS_CLIENT_ID, fb_ios);
+            report.applied.push("Imported iOS Google Client ID from Firebase iOS configuration.".into());
+        }
+    }
+
+    // 4. Bidirectional sync of Android SHA-256 fingerprint between Mobile Deployment & Dynamic Links
+    let sha = android_sha256(p);
+    if !sha.is_empty() {
+        if value(p, &setting::deploy::ANDROID_SHA256).trim().to_uppercase() != sha {
+            put(p, &setting::deploy::ANDROID_SHA256, sha.clone());
+            report.applied.push("Synced Android SHA-256 fingerprint into Mobile Deployment App Store.".into());
+        }
+        if setting::dl::ANDROID_SHA256.str(p).trim().to_uppercase() != sha {
+            setting::dl::ANDROID_SHA256.set(p, sha);
+            report.applied.push("Synced Android SHA-256 fingerprint into Dynamic Links.".into());
+        }
+    }
+
+    // 5. Readiness warnings so the user & AI immediately see any remaining gap
+    if app_store_setup(p) != Setup::Ready {
+        report.warnings.push("App Store Connect setup is incomplete (Issuer ID, Key ID, .p8 Private Key, and 10-digit App ID).".into());
+    }
+    if !apns_ready(p) {
+        report.warnings.push("iOS Push APNs is not ready yet (needs Apple Team ID, APNs Key ID, and .p8 Private Key).".into());
+    }
+    if play_setup(p) != Setup::Ready {
+        report.warnings.push("Google Play Console setup is incomplete (Service Account JSON and track).".into());
+    }
+
+    // 6. Store sync fingerprint
+    let sig = format!(
+        "{}|{}|{}|{}|{}",
+        team_id(p),
+        apns_key_id(p),
+        apns_private_key_path(p),
+        google_ios_client_id(p),
+        value(p, &setting::deploy::APP_ID),
+    );
+    let hash = crate::run::localrun::podfile_hash(sig.as_bytes());
+    put(p, &setting::deploy::SYNCED_HASH, hash);
+    report
+}
+
+pub fn readiness_summary(p: &Project) -> serde_json::Value {
+    let setup_str = |s: Setup| match s {
+        Setup::NotSetUp => "not_set_up",
+        Setup::Incomplete => "incomplete",
+        Setup::Ready => "ready",
+    };
+    let ios_bundle = crate::setting::general::app_details::ios_bundle(p);
+    let android_pkg = crate::setting::general::app_details::android_package(p);
+    let tid = team_id(p);
+    let google_ios = google_ios_client_id(p);
+    let reversed = reversed_google_client_id(p);
+    serde_json::json!({
+        "version": pubspec_version(p),
+        "ios_bundle_id": ios_bundle,
+        "android_package": android_pkg,
+        "app_store_setup": setup_str(app_store_setup(p)),
+        "app_store_ready": app_store_ready(p),
+        "team_id": tid,
+        "team_id_valid": team_id_valid(&tid),
+        "app_id": value(p, &setting::deploy::APP_ID),
+        "has_asc_issuer": !value(p, &setting::deploy::ASC_ISSUER).trim().is_empty(),
+        "has_asc_key_id": !value(p, &setting::deploy::ASC_KEY_ID).trim().is_empty(),
+        "has_asc_private_key": !value(p, &setting::deploy::ASC_PRIVATE_KEY).trim().is_empty(),
+        "apns_ready": apns_ready(p),
+        "apns_key_id": apns_key_id(p),
+        "has_apns_private_key": !apns_private_key_path(p).is_empty(),
+        "apns_sandbox": apns_sandbox(p),
+        "google_ios_client_id": google_ios,
+        "google_ios_url_scheme": reversed,
+        "play_setup": setup_str(play_setup(p)),
+        "play_track": value(p, &setting::deploy::TRACK),
+        "has_play_service_account": !value(p, &setting::deploy::PLAY_SERVICE_ACCOUNT).trim().is_empty(),
+        "android_sha256": android_sha256(p),
+        "synced": !value(p, &setting::deploy::SYNCED_HASH).is_empty(),
+    })
+}
+
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
-    APIS.iter().filter(|a| api_on(p, a) && api_reason(p, a).is_empty())
-        .map(|a| (1, format!("Privacy Manifest: choose a reason for {}.", a.label))).collect()
+    let mut v: Vec<(u8, String)> = APIS.iter().filter(|a| api_on(p, a) && api_reason(p, a).is_empty())
+        .map(|a| (1, format!("Privacy Manifest: choose a reason for {}.", a.label))).collect();
+    let tid = value(p, &setting::deploy::TEAM_ID);
+    if !tid.trim().is_empty() && !team_id_valid(&tid) {
+        v.push((2, "Mobile Deployment App Store — Apple Team ID must be 10 uppercase letters or digits.".into()));
+    }
+    v
 }
 
 pub fn privacy_manifest(p: &Project) -> Option<String> {

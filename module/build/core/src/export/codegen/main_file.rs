@@ -37,6 +37,9 @@ pub fn main_file(project: &Project) -> CodeFile {
     if let Some(users) = crate::action::export::push_users_collection(project) {
         t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
             .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(&users)));
+    } else if crate::action::export::push_auto_register(project) {
+        t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
+            .replace(&new_state, &format!("  AppPushService.initializeAutoRegistration();\n{new_state}"));
     }
     if supabase {
         // Une app dont Supabase ne répond pas démarre quand même : ses actions Supabase échoueront avec un message.

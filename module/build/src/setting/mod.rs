@@ -62,11 +62,16 @@ pub fn index_of(name: &str) -> Option<usize> {
 }
 
 pub fn go_to(schema: &mut crate::editor::data::schema::SchemaUi, name: &str) -> bool {
-    let shown = crate::setting::app_setting::backend::shown_in(name);
+    let target = if name.eq_ignore_ascii_case("Mobile Deployment App Store") {
+        "Mobile Deployment"
+    } else {
+        name
+    };
+    let shown = crate::setting::app_setting::backend::shown_in(target);
     let shown = crate::setting::app_setting::in_app_purchase::shown_in(shown);
     let Some(i) = crate::gate::settings_parity::section_index(shown) else { return false };
     schema.settings_sel = i;
-    schema.settings_focus = (shown != name).then(|| name.trim().to_string());
+    schema.settings_focus = (shown != target).then(|| target.trim().to_string());
     true
 }
 

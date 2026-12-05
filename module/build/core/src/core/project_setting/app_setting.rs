@@ -12,6 +12,19 @@ pub mod auth {
     pub const TYPE: Text = Text::new("auth.type", "Firebase Auth");
     pub const USER_DATA_TYPE: Text = Text::new("auth.user_data_type", "");
     pub const USERS_COLLECTION: Text = Text::new("auth.users_collection", "users");
+
+    pub fn provider(name: &str) -> Flag {
+        let slug = name.trim().to_ascii_lowercase();
+        if slug == "google" {
+            GOOGLE
+        } else {
+            Flag::of(format!("auth.provider.{slug}"), false)
+        }
+    }
+
+    pub fn platform(name: &str) -> Flag {
+        Flag::of(format!("auth.platform.{}", name.trim().to_ascii_lowercase()), true)
+    }
 }
 
 pub mod deploy {
@@ -30,6 +43,13 @@ pub mod deploy {
     pub const TRACK: Text = Text::new("deploy.track", "internal");
     pub const UPLOAD_KEYSTORE: Flag = Flag::new("deploy.upload_keystore", false);
     pub const VERSION: Text = Text::new("deploy.version", "1.0.0");
+    pub const TEAM_ID: Text = Text::new("deploy.team_id", "");
+    pub const APNS_KEY_ID: Text = Text::new("deploy.apns_key_id", "");
+    pub const APNS_PRIVATE_KEY: Text = Text::new("deploy.apns_private_key", "");
+    pub const APNS_SANDBOX: Flag = Flag::new("deploy.apns_sandbox", false);
+    pub const GOOGLE_IOS_CLIENT_ID: Text = Text::new("deploy.google_ios_client_id", "");
+    pub const ANDROID_SHA256: Text = Text::new("deploy.android_sha256", "");
+    pub const SYNCED_HASH: Text = Text::new("deploy.synced_hash", "");
 }
 
 pub mod dl {
@@ -64,9 +84,18 @@ pub mod privacy {
 pub mod push {
     use crate::core::project_setting::{Flag, Text};
     pub const ENABLED: Flag = Flag::new("push.enabled", false);
+    pub const BACKEND: Text = Text::new("push.backend", "Firebase");
+    pub const USE_FCM_TRANSPORT: Flag = Flag::new("push.use_fcm_transport", true);
+    pub const DEFAULT_TOPIC: Text = Text::new("push.default_topic", "");
+    pub const ANDROID_CHANNEL: Text = Text::new("push.android_channel", "default_notifications");
     pub const GRANULARITY: Text = Text::new("push.granularity", "1 Hour");
     pub const PERMISSION_ON_LAUNCH: Flag = Flag::new("push.permission_on_launch", true);
     pub const SCHEDULING: Flag = Flag::new("push.scheduling", false);
+    pub const DEPLOYED_HASH: Text = Text::new("push.deployed_hash", "");
+    pub const DEPLOYED_BACKEND: Text = Text::new("push.deployed_backend", "");
+    pub const DEPLOYED_AT: Text = Text::new("push.deployed_at", "");
+    pub const APPWRITE_APNS_PROVIDER_ID: Text = Text::new("push.appwrite_apns_provider_id", "fullapp_apns");
+    pub const APPWRITE_FCM_PROVIDER_ID: Text = Text::new("push.appwrite_fcm_provider_id", "fullapp_fcm");
 }
 
 pub mod web {

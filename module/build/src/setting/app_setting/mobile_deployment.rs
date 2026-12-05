@@ -232,7 +232,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     if store(app, ui, x, APPLE, &t!("build-setting-mobile-app-store"), APP_STORE_TUTORIAL, APP_STORE_DOCS, &t!("build-setting-mobile-deploy-app-store"), &how) {
         space(ui, 17.5);
         app_store_connect(app, ui, x);
-        space(ui, 16.0);
+        space(ui, 12.0);
+        one_click_setup(app, ui, x);
+        space(ui, 12.0);
         privacy(app, ui, x);
         space(ui, 16.0);
         history(ui, x, "app-store");
@@ -286,7 +288,7 @@ fn version(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 
 fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let setup = app_store_setup(&app.project);
-    card(ui, x, "app-store-connect", KEY_ROUND, "App Store Connect", &t!("build-setting-mobile-asc-help"), true, |ui, right, cy| status(ui, right, cy, setup), 24.0, |ui, cx, _| {
+    card(ui, x, "app-store-connect", KEY_ROUND, "App Store Connect", &t!("build-setting-mobile-asc-help"), true, |ui, right, cy| status(ui, right, cy, setup), 16.0, |ui, cx, _| {
         let p = app.project.scope();
         space(ui, 22.0);
         let r = row(ui, LABEL_ROW);
@@ -309,7 +311,94 @@ fn app_store_connect(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let border = if app_id_valid(&shown) { Border::Normal } else { Border::Error };
         let e = field(ui, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), id, &saved, "", HINT_ROLE, kit::any, border, false);
         if e.changed && app_id_valid(&e.text) { put(p, &setting::deploy::APP_ID, e.text); }
+
+        space(ui, 12.0);
+        let r = row(ui, LABEL_ROW);
+        label_tip(ui, cx, r.center().y, &t!("build-setting-mobile-team-id"), Id::new("mobile-deployment-tip-team-id"), &t!("build-setting-mobile-tip-team-id"));
+        label_tip(ui, cx + HALF + 16.0, r.center().y, &t!("build-setting-mobile-google-ios-client-id"), Id::new("mobile-deployment-tip-google-ios"), &t!("build-setting-mobile-tip-google-ios"));
+        space(ui, 5.0);
+        let r = row(ui, FIELD);
+        let tid_id = Id::new("mobile-deployment-team-id");
+        let saved_tid = value(p, &setting::deploy::TEAM_ID);
+        let shown_tid = kit::draft(ui, tid_id, &saved_tid);
+        let tid_border = if shown_tid.trim().is_empty() || team_id_valid(&shown_tid.to_ascii_uppercase()) { Border::Normal } else { Border::Error };
+        let e = field(ui, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), tid_id, &saved_tid, &t!("build-setting-mobile-team-id-hint"), HINT_ROLE, |c| c.is_ascii_alphanumeric(), tid_border, false);
+        if e.changed { put(p, &setting::deploy::TEAM_ID, e.text.to_ascii_uppercase()); }
+        let saved_google = value(p, &setting::deploy::GOOGLE_IOS_CLIENT_ID);
+        let e = field(ui, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), Id::new("mobile-deployment-google-ios-client-id"), &saved_google, &t!("build-setting-mobile-google-ios-hint"), HINT_ROLE, kit::any, Border::Normal, false);
+        if e.changed { put(p, &setting::deploy::GOOGLE_IOS_CLIENT_ID, e.text.trim().to_string()); }
+
+        space(ui, 12.0);
+        let r = row(ui, LABEL_ROW);
+        label_tip(ui, cx, r.center().y, &t!("build-setting-mobile-apns-key-id"), Id::new("mobile-deployment-tip-apns-key-id"), &t!("build-setting-mobile-tip-apns-key-id"));
+        label_tip(ui, cx + HALF + 16.0, r.center().y, &t!("build-setting-mobile-apns-private-key"), Id::new("mobile-deployment-tip-apns-private-key"), &t!("build-setting-mobile-tip-apns-private-key"));
+        space(ui, 5.0);
+        let r = row(ui, FIELD);
+        let saved_apns_key = value(p, &setting::deploy::APNS_KEY_ID);
+        let e = field(ui, Rect::from_min_size(pos2(cx, r.top()), vec2(HALF, FIELD)), Id::new("mobile-deployment-apns-key-id"), &saved_apns_key, &t!("build-setting-mobile-apns-key-hint"), HINT_ROLE, kit::any, Border::Normal, false);
+        if e.changed { put(p, &setting::deploy::APNS_KEY_ID, e.text.trim().to_string()); }
+        upload(ui, p, Rect::from_min_size(pos2(cx + HALF + 16.0, r.top()), vec2(HALF, FIELD)), &setting::deploy::APNS_PRIVATE_KEY, &t!("build-setting-mobile-upload-apns-key"), &t!("build-setting-mobile-apns-private-key"), &["p8"]);
+
+        space(ui, 8.0);
+        let r = row(ui, 26.0);
+        if let Some(v) = switch_at(ui, cx, r.center().y, Id::new("mobile-deployment-apns-sandbox"), &t!("build-setting-mobile-apns-sandbox"), apns_sandbox(p), &t!("build-setting-mobile-tip-apns-sandbox")) {
+            put(p, &setting::deploy::APNS_SANDBOX, if v { "true" } else { "" });
+        }
     });
+}
+
+fn readiness_item(ui: &Ui, x: f32, cy: f32, label_text: &str, ready: bool) {
+    let (glyph, gc, tc) = if ready {
+        (CIRCLE_CHECK, GREEN_ROLE, TEXT)
+    } else {
+        (CIRCLE_DASHED, MUTED, MUTED)
+    };
+    text(ui, pos2(x + 6.0, cy), Align2::CENTER_CENTER, &glyph.to_string(), lucide(12.0), color(ui, gc));
+    text(ui, pos2(x + 17.0, cy), Align2::LEFT_CENTER, label_text, regular(BODY), color(ui, tc));
+}
+
+fn one_click_setup(app: &mut FlowApp, ui: &mut Ui, x: f32) {
+    let top = ui.cursor().top();
+    let edge = ui.painter().add(egui::Shape::Noop);
+    space(ui, 12.0);
+    let r = row(ui, 30.0);
+    let cy = r.center().y;
+    text(ui, pos2(x + 31.5, cy), Align2::CENTER_CENTER, &icon::WAND_SPARKLES.to_string(), lucide(16.0), color(ui, LINK_ROLE));
+    text(ui, pos2(x + 48.0, cy), Align2::LEFT_CENTER, &t!("build-setting-mobile-one-click-title"), bold(CARD_TITLE), color(ui, TEXT));
+    let btn_label = t!("build-setting-mobile-one-click-btn");
+    let bw = (ui.painter().layout_no_wrap(btn_label.clone(), regular(BODY), color(ui, TEXT)).size().x + 22.0 + 28.0).round();
+    let btn = Rect::from_min_max(pos2(x + kit::WIDE - 18.0 - bw, r.top()), pos2(x + kit::WIDE - 18.0, r.bottom()));
+    if kit::primary_button(ui, btn, icon::WAND_SPARKLES, &btn_label, Id::new("mobile-deployment-one-click"), true).clicked() {
+        let report = sync_all_environments(app.project.scope());
+        let count = report.applied.len().to_string();
+        let msg = if let Some(warning) = report.warnings.first() {
+            t!("build-setting-mobile-sync-warn", count = count.as_str(), warning = warning.as_str())
+        } else {
+            t!("build-setting-mobile-sync-ok", count = count.as_str())
+        };
+        app.toast(msg);
+    }
+    space(ui, 4.0);
+    let r = row(ui, 16.0);
+    text(ui, pos2(x + 48.0, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-mobile-one-click-help"), regular(BODY), color(ui, MUTED));
+    space(ui, 10.0);
+    let r = row(ui, 22.0);
+    let cy = r.center().y;
+    let p = &app.project;
+    let checks = [
+        (t!("build-setting-mobile-check-asc"), app_store_setup(p) == Setup::Ready),
+        (t!("build-setting-mobile-check-team"), team_id_valid(&team_id(p))),
+        (t!("build-setting-mobile-check-apns"), apns_ready(p)),
+        (t!("build-setting-mobile-check-google"), reversed_google_client_id(p).is_some()),
+        (t!("build-setting-mobile-check-play"), play_setup(p) == Setup::Ready),
+    ];
+    let col_w = (kit::WIDE - 72.0) / checks.len() as f32;
+    for (i, (label_text, ok)) in checks.iter().enumerate() {
+        readiness_item(ui, x + 48.0 + i as f32 * col_w, cy, label_text, *ok);
+    }
+    space(ui, 12.0);
+    let rect = Rect::from_min_max(pos2(x, top), pos2(x + kit::WIDE, ui.cursor().top()));
+    ui.painter().set(edge, egui::Shape::rect_stroke(rect, 10, Stroke::new(1.0, color(ui, CARD_EDGE_ROLE)), StrokeKind::Inside));
 }
 
 fn text_field(ui: &mut Ui, p: &mut Project, rect: Rect, field_key: &setting::Key) {
@@ -430,11 +519,11 @@ mod ui_tests {
     #[test]
     fn the_page_shows_the_originals_parts() {
         let t = texts(serde_json::json!({"capture": "top"}));
-        for s in ["\tMobile Deployment", "\tDeployment Source", "\tVersion", "\tApp Store", "\tDeploy to App Store", "\tApp Store Connect", "\tNot set up", "\tPrivacy Manifest", "\tNo APIs declared", "\tGoogle Play Store"] {
+        for s in ["\tMobile Deployment App Store", "\tDeployment Source", "\tVersion", "\tApp Store", "\tDeploy to App Store", "\tApp Store Connect", "\tApple Team ID", "\tAPNs Push Key ID", "\tOne-Click Environment Configuration", "\tConfigure All Environments", "\tNot set up", "\tPrivacy Manifest", "\tNo APIs declared"] {
             assert!(t.contains(s), "{s}: {t}");
         }
         let t = texts(serde_json::json!({"capture": "bottom", "steps": [{"scroll": -2000}, {"click": "Advanced Settings"}, {"scroll": -2000}, {"click": "Upload Keystore"}]}));
-        assert!(t.contains("\tKeystore Alias") && t.contains("\tmykey") && t.contains("\tUnset"), "{t}");
+        assert!(t.contains("\tGoogle Play Store") && t.contains("\tKeystore Alias") && t.contains("\tmykey") && t.contains("\tUnset"), "{t}");
     }
 
     #[test]

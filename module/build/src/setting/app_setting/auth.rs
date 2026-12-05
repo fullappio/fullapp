@@ -7,7 +7,7 @@ use crate::core::model::Project;
 use crate::core::project_setting as setting;
 use egui::{pos2, vec2, Align2, Id, Rect, Ui};
 use fullapp_i18n::t;
-use fullapp_theme::{color, Role};
+use fullapp_theme::{color, Paint, Role};
 fn ref_value(r: &PageRef) -> String {
     match r { PageRef::Page(id) => id.to_string(), PageRef::Library(id, page) => format!("{LIBRARY_REF}{id}/{page}") }
 }
@@ -45,6 +45,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 20.0);
     let r = row(ui, LABEL_ROW);
     label(ui, x, r.center().y, &t!("build-setting-auth-type"), false);
+    if kind != UNSET {
+        label(ui, x + 276.0, r.center().y, &t!("build-setting-auth-platforms"), false);
+    }
     space(ui, LABEL_GAP - 1.0);
     let r = row(ui, FIELD);
     let current = TYPES.iter().position(|(k, _)| *k == kind);
@@ -53,6 +56,16 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, &t!("build-setting-auth-unset"), SelectStyle::AUTHENTICATION) {
         setting::auth::TYPE.set(app.project.scope(), TYPES[i].0);
     }
+    if kind != UNSET {
+        let mut px = x + 276.0;
+        let p = app.project.scope();
+        for plat in PLATFORMS {
+            let on_plat = platform_enabled(p, plat);
+            let (l, clicked) = switch_label(ui, px, r.center().y, Id::new(("auth-platform", plat)), &platform_label(plat), on_plat, 36.0);
+            if let Some(v) = clicked { set_platform_enabled(p, plat, v); }
+            px = l.right() + 24.0;
+        }
+    }
     let banner_text = match kind.as_str() {
         UNSET => Some((t!("build-setting-auth-choose-type"), String::new(), "")),
         "Firebase Auth" if !firebase_set_up(&app.project) => Some((t!("build-setting-auth-firebase-not-set-up"), t!("build-setting-auth-set-up"), "Firebase")),
@@ -60,10 +73,35 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         "Appwrite" if !appwrite_set_up(&app.project) => Some((t!("build-setting-auth-appwrite-not-set-up"), t!("build-setting-auth-set-up"), "Appwrite")),
         _ => None,
     };
+    let prereqs = prerequisite_issues(&app.project);
+    let has_top_banner = banner_text.is_some();
     if let Some((message, link, section)) = banner_text {
         space(ui, 13.5);
         let (_, clicked) = notice(ui, x, NoticeStyle::WARNING, &message, &link, Id::new("auth-set-up"));
         if clicked { open_section(app, section); }
+    }
+    for (i, (sev, msg, target)) in prereqs.iter().enumerate() {
+        space(ui, if has_top_banner || i > 0 { 8.0 } else { 13.5 });
+        let text_msg = auth_prereq_message(msg);
+        let link_label = if *target == "Mobile Deployment" {
+            t!("build-setting-auth-open-mobile-deployment")
+        } else {
+            t!("build-setting-auth-set-up")
+        };
+        let style = if *sev >= 2 {
+            NoticeStyle {
+                fill: Paint::Role(Role::DangerSurface),
+                edge: Paint::Role(Role::DangerEdge),
+                color: Paint::Role(Role::ErrorText),
+                ..NoticeStyle::WARNING
+            }
+        } else {
+            NoticeStyle::WARNING
+        };
+        let (_, clicked) = notice(ui, x, style, &text_msg, &link_label, Id::new(("auth-prereq", i, *target)));
+        if clicked { open_section(app, target); }
+    }
+    if has_top_banner || !prereqs.is_empty() {
         space(ui, 25.0);
     } else {
         space(ui, 25.5);
@@ -101,6 +139,27 @@ fn provider_name(name: &str) -> String {
         "Phone" => t!("build-setting-auth-provider-phone"),
         "Anonymous" => t!("build-setting-auth-provider-anonymous"),
         other => other.to_string(),
+    }
+}
+
+fn platform_label(name: &str) -> String {
+    match name {
+        "iOS" => t!("build-setting-auth-platform-ios"),
+        "Android" => t!("build-setting-auth-platform-android"),
+        "Web" => t!("build-setting-auth-platform-web"),
+        other => other.to_string(),
+    }
+}
+
+fn auth_prereq_message(msg: &str) -> String {
+    if msg == ERROR_IOS_GOOGLE_APP_STORE {
+        t!("build-setting-auth-err-ios-google-app-store")
+    } else if msg == WARNING_IOS_GOOGLE_CLIENT_ID {
+        t!("build-setting-auth-warn-ios-google-client-id")
+    } else if msg == ERROR_IOS_APPLE_APP_STORE {
+        t!("build-setting-auth-err-ios-apple-app-store")
+    } else {
+        msg.to_string()
     }
 }
 
@@ -171,9 +230,18 @@ fn providers(p: &mut Project, ui: &mut Ui, x: f32, kind: &str) {
         let cy = r.center().y;
         for (i, provider) in chunk.iter().enumerate() {
             let px = x + i as f32 * (CARD_COLUMN + CARD_GAP);
+            let on = provider_enabled(p, provider.name);
+            if let Some(v) = switch_at(ui, px, cy, Id::new(("auth-provider-toggle", kind, provider.name)), on) {
+                set_provider_enabled(p, provider.name, v);
+            }
             let font = if provider.brand { egui::FontId::new(14.0, egui::FontFamily::Name("font-awesome-brands".into())) } else { lucide(14.0) };
-            text(ui, pos2(px + 7.0, cy), Align2::CENTER_CENTER, &provider.glyph.to_string(), font, color(ui, Role::FormTextMuted));
-            text(ui, pos2(px + 21.0, cy), Align2::LEFT_CENTER, &provider_name(provider.name), semibold(BODY), color(ui, Role::FormText));
+            text(ui, pos2(px + 42.0, cy), Align2::CENTER_CENTER, &provider.glyph.to_string(), font, color(ui, Role::FormTextMuted));
+            let name_rect = text(ui, pos2(px + 56.0, cy), Align2::LEFT_CENTER, &provider_name(provider.name), semibold(BODY), color(ui, Role::FormText));
+            if on && platform_enabled(p, "iOS") && matches!(provider.name, "Google" | "Apple") && !crate::setting::app_setting::mobile_deployment::app_store_ready(p) {
+                let warn_r = Rect::from_center_size(pos2(name_rect.right() + 10.0, cy), vec2(14.0, 14.0));
+                glyph(ui, warn_r.center(), icon::TRIANGLE_ALERT, 12.5, color(ui, Role::WarningText));
+                tip(ui, Id::new(("auth-provider-warn", kind, provider.name)), warn_r.expand(2.0), &t!("build-setting-auth-requires-app-store"));
+            }
         }
         space(ui, 8.0);
         let r = row(ui, 24.0);

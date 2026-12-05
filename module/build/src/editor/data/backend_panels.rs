@@ -1,7 +1,7 @@
 use crate::editor::data::backend::{
     act, act_msg, code_box, column_to_var, connect_of, danger_tool_btn, db_scope, empty_line,
     error_box, fetch, generation, infer_mime, json_output_box, known_tables, list, listed,
-    loading, notice, open_settings, pair_form, refresh, title, tool_btn, AsyncJob, ColumnDraft,
+    loading, notice, pair_form, refresh, title, tool_btn, AsyncJob, ColumnDraft,
     ConfirmTarget, CreateTableDraft, Edit, FuncEditorState, FuncInvokeState, NewBucketDraft, View,
     APPWRITE_RUNTIMES, COL_TYPES, FIREBASE_RUNTIMES,
 };
@@ -952,80 +952,40 @@ pub(crate) fn send_push_bar(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: 
     card_frame_end(ui, bg, left, width, top);
 }
 
-fn push_ios_toggle_card(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
-    let (flag, label) = match kind {
-        Kind::Supabase => (crate::core::project_setting::supabase::PUSH, t!("build-backend-push-supabase-enable")),
-        Kind::Appwrite => (crate::core::project_setting::appwrite::PUSH, t!("build-backend-push-appwrite-enable")),
-        _ => return,
-    };
-    let on = flag.on(&app.project);
-    let fb_ready = crate::setting::project_setup::firebase::export::ready(&app.project);
-    let (bg, left, width, top) = card_frame_start(ui);
-    let pad = 14.0;
-    let r = kit::row(ui, 26.0);
-    let (_, toggled) = kit::switch_label(
-        ui,
-        r.left() + pad,
-        r.center().y,
-        Id::new(("backend-push-ios-enable", kind.name())),
-        &label,
-        on,
-        38.0,
-    );
-    if let Some(val) = toggled {
-        flag.set(app.project.setup(), val);
-    }
-    kit::space(ui, 6.0);
-    let info = if on && fb_ready {
-        t!("build-backend-push-ios-on-fcm")
-    } else if on {
-        t!("build-backend-push-ios-on")
-    } else {
-        t!("build-backend-push-ios-off")
-    };
-    let text_w = (width - pad * 2.0).max(160.0);
-    let h = kit::paragraph_height(ui, &info, kit::regular(kit::NOTE), text_w, 17.0);
-    let r = kit::row(ui, h);
-    kit::paragraph(
-        ui,
-        pos2(r.left() + pad, r.top()),
-        &info,
-        kit::regular(kit::NOTE),
-        color(ui, if on { Role::FormText } else { Role::FormTextMuted }),
-        text_w,
-        17.0,
-    );
-    card_frame_end(ui, bg, left, width, top);
-    kit::space(ui, 12.0);
-}
-
 pub(crate) fn push(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
-    title(ui, &t!("build-backend-push"), &t!("build-backend-push-help"));
-    if kind == Kind::Supabase {
-        push_ios_toggle_card(app, ui, kind);
-        let width = ui.available_width();
-        let text = t!("build-backend-push-supabase");
-        let h = kit::paragraph_height(ui, &text, kit::regular(kit::BODY), width, 19.0);
-        let r = kit::row(ui, h);
-        kit::paragraph(ui, r.min, &text, kit::regular(kit::BODY), color(ui, Role::FormText), width, 19.0);
-        kit::space(ui, 14.0);
-        let r = kit::row(ui, 32.0);
-        if kit::secondary(ui, Rect::from_min_size(r.min, vec2(170.0, 32.0)), &t!("build-backend-push-use-firebase"), "backend-push-firebase").clicked() {
-            open_settings(app, Kind::Firebase);
+    let r = title(ui, &t!("build-backend-push"), &t!("build-backend-push-help"));
+    let mut rx = r.right();
+    if tool_btn(ui, &mut rx, r.top() + 4.0, icon::SETTINGS, &t!("build-backend-push-configure"), "configure-push", false) {
+        if !crate::core::project_setting::push::ENABLED.on(&app.project) {
+            let target_backend = match kind {
+                Kind::Firebase => "Firebase",
+                Kind::Supabase => "Supabase",
+                Kind::Appwrite => "Appwrite",
+                Kind::Sqlite => "",
+            };
+            if !target_backend.is_empty() {
+                crate::core::project_setting::push::BACKEND.set(app.project.scope(), target_backend);
+            }
         }
-        if kit::secondary(ui, Rect::from_min_size(pos2(r.left() + 180.0, r.top()), vec2(150.0, 32.0)), "OneSignal", "backend-push-onesignal").clicked() {
-            app.left = LeftTab::Settings;
-            crate::setting::go_to(&mut app.schema, "OneSignal");
+        app.left = LeftTab::Settings;
+        crate::setting::go_to(&mut app.schema, "Push Notifications");
+    }
+    if kind == Kind::Supabase {
+        let deployed_sb = crate::setting::app_setting::push::deployed(&app.project)
+            && crate::setting::app_setting::push::backend(&app.project) == "Supabase";
+        if deployed_sb || crate::core::project_setting::supabase::PUSH.on(&app.project) {
+            send_push_bar(app, ui, v, kind);
+        } else {
+            empty_line(ui, &t!("build-backend-push-supabase-hint"));
         }
         return;
     }
-    if kind == Kind::Appwrite {
-        push_ios_toggle_card(app, ui, kind);
-    }
     send_push_bar(app, ui, v, kind);
-    if let Some(items) = listed(app, ui, kind, "push".into(), |c| c.push()) {
-        if items.is_empty() { empty_line(ui, &t!("build-backend-no-push")); }
-        list(ui, &items, "push", false);
+    if kind == Kind::Appwrite {
+        if let Some(items) = listed(app, ui, kind, "push".into(), |c| c.push()) {
+            if items.is_empty() { empty_line(ui, &t!("build-backend-no-push")); }
+            list(ui, &items, "push", false);
+        }
     }
 }
 

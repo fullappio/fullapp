@@ -154,9 +154,15 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     add(&["algolia_search"], "http", "^1.2.2", "Algolia Search");
     add(&["download_file"], "http", "^1.2.2", "Download File");
     add(&["text_to_speech"], "just_audio", "0.10.4", "Text to Speech");
+    let push_mode = push_export_mode(p);
+    let push_util = exports_push_util(p);
+    let push_fb_full = firebase(p) && push_util && push_mode == Some(PushExportMode::FirebaseFull);
+    let push_uses_fcm = firebase(p)
+        && ((push_util && matches!(push_mode, Some(PushExportMode::FirebaseFull | PushExportMode::FirebaseFcmOnly)))
+            || crate::setting::app_setting::push::uses_fcm_transport(p));
     if firebase(p) {
         add(&["firebase_analytics"], "firebase_analytics", "12.6.1", "Google Analytics Event");
-        add(&["create_document", "update_document", "delete_document", "trigger_push_notification"], "cloud_firestore", "6.10.2", "Firestore actions");
+        add(&["create_document", "update_document", "delete_document"], "cloud_firestore", "6.10.2", "Firestore actions");
         add(&["firebase_remote_config_fetch"], "firebase_remote_config", "6.2.0", "Firebase Remote Config");
         add(&["stripe_payment"], "flutter_stripe", "11.5.0", "Stripe Payment");
         add(&["braintree"], "flutter_braintree", "git https://github.com/adlyyy4/flutter-braintree.git e7a543415b100be98b4ac19c964e6d29b69e5464", "Braintree Payment");
@@ -179,16 +185,19 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     if uses_records(p) {
         v.push(("cloud_firestore", "6.10.2", "Firestore records"));
     }
-    if (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "trigger_push_notification", "firebase_remote_config_fetch"])) && firebase(p) || uses_media(p) && media_to_firebase(p) {
+    if (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "firebase_remote_config_fetch"]) || push_uses_fcm) && firebase(p) || uses_media(p) && media_to_firebase(p) {
         v.push(("firebase_core", "4.15.2", "Firebase actions"));
     }
     if uses_media(p) && media_to_firebase(p) {
         v.push(("firebase_storage", "13.6.1", "Upload/Save Media"));
         v.push(("firebase_auth", "6.7.1", "Upload/Save Media"));
     }
-    if uses(p, &["trigger_push_notification"]) && firebase(p) {
-        v.push(("firebase_messaging", "16.7.1", "Trigger Push Notification"));
-        v.push(("firebase_auth", "6.7.1", "Trigger Push Notification"));
+    if push_uses_fcm {
+        v.push(("firebase_messaging", "16.7.1", "Push Notifications"));
+    }
+    if push_fb_full {
+        v.push(("cloud_firestore", "6.10.2", "Push Notifications"));
+        v.push(("firebase_auth", "6.7.1", "Push Notifications"));
     }
     if uses_sqlite(p) {
         v.push(("sqflite", "2.3.3+1", "SQLite Query"));
@@ -197,7 +206,10 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
 }
 
 pub fn uses_firebase(p: &Project) -> bool {
-    firebase(p) && (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "trigger_push_notification", "firebase_remote_config_fetch"]) || (uses_auth(p) && auth_type(p) == Some("Firebase")) || (uses_media(p) && media_to_firebase(p)))
+    let push_fb = (exports_push_util(p)
+        && matches!(push_export_mode(p), Some(PushExportMode::FirebaseFull | PushExportMode::FirebaseFcmOnly)))
+        || crate::setting::app_setting::push::uses_fcm_transport(p);
+    firebase(p) && (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "firebase_remote_config_fetch"]) || push_fb || (uses_auth(p) && auth_type(p) == Some("Firebase")) || (uses_media(p) && media_to_firebase(p)))
 }
 
 pub fn widget_exports(p: &Project) -> String {
@@ -223,7 +235,7 @@ pub fn widget_exports(p: &Project) -> String {
     add(uses(p, &["walkthrough"]), "export '/walkthroughs/walkthroughs.dart';");
     add(uses(p, &["firebase_analytics"]) && firebase(p), "export '/backend/firebase_analytics/analytics.dart';");
     add(uses(p, &["firebase_remote_config_fetch"]) && firebase(p), "export 'package:firebase_remote_config/firebase_remote_config.dart' show FirebaseRemoteConfig;");
-    add(uses(p, &["trigger_push_notification"]) && firebase(p), "export '/backend/push_notifications/push_notifications_util.dart';");
+    add(exports_push_util(p), "export '/backend/push_notifications/push_notifications_util.dart';");
     add(uses(p, &["stripe_payment"]) && firebase(p), "export '/backend/stripe/payment_manager.dart';");
     add(uses(p, &["braintree"]) && firebase(p), "export '/backend/braintree/payment_manager.dart';\nexport 'package:flutter_braintree/flutter_braintree.dart' show BraintreeDropIn, BraintreeDropInRequest, BraintreePayPalRequest;");
     add(uses(p, &["razorpay"]), "export '/backend/razorpay/razorpay_payment.dart';");

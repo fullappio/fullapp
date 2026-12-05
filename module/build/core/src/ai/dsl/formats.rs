@@ -281,6 +281,7 @@ pub fn actions() -> String {
     out.push_str("\n### Backend action notes & auto-output names\n\n");
     out.push_str("- Auto-outputs (when added in the editor without a custom 'output'): Appwrite actions (`appwrite_create_document` → `createdDocument…`, `appwrite_read_document` → `readDocument…`, `appwrite_query_collection` → `queryResult…`, `appwrite_upload_file` → `uploadedFileUrl…`, `appwrite_function_call` → `functionResult…`) and SQLite (`sqlite_run_query` → `sqliteRows…`) append 3 random letters or digits.\n");
     out.push_str("- Backend helpers when available in the catalogue: `appwrite_function_call` (with `arg:<parameter>`), `appwrite_delete_file`, `supabase_signed_url`, and `firebase_remote_config_fetch`.\n");
+    out.push_str("- Push notification actions (`trigger_push_notification`, `register_push_token`, `unregister_push_token`, `subscribe_push_topic`, `unsubscribe_push_topic`, `cancel_scheduled_push`) automatically adapt to the active push backend configured in Settings › Push Notifications (Firebase, Firebase FCM Only, Supabase, Appwrite, or OneSignal).\n");
     out
 }
 

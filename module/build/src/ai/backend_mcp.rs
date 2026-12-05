@@ -1,13 +1,17 @@
 use crate::core::model::{DataType, Project, VarType, Variable};
 use crate::core::project_setting::{
-    appwrite as aw_set, firebase as fb_set, push as push_set, sqlite as sq_set, supabase as sb_set,
+    appwrite as aw_set, auth as auth_set, deploy as deploy_set, firebase as fb_set,
+    push as push_set, sqlite as sq_set, supabase as sb_set,
 };
-use crate::setting::app_setting::admin_access;
+use crate::setting::app_setting::{
+    admin_access, auth as auth_cfg, mobile_deployment, push as push_cfg,
+};
 use crate::setting::integration::admin::{
     self, Column, Conn, FunctionSpec, Item, Kind, Table, TableSchema,
 };
 use crate::setting::integration::sqlite::{self, SqlQuery};
 use base64::Engine;
+use fullapp_build_core::setting::app_setting::push_deploy;
 use fullapp_module::mcp::{McpContext, McpTool, McpTools};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -48,7 +52,7 @@ fn tools_schema() -> Value {
     json!([
         {
             "name": "status",
-            "description": "Summary of all four backends (firebase, supabase, appwrite, sqlite): enabled state, admin_ready, identity, table/collection counts, function/query counts, and active non-credential settings.",
+            "description": "Complete summary of all four backends (firebase, supabase, appwrite, sqlite), plus top-level app_store, auth, and push status blocks with all prerequisite issues.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -326,6 +330,77 @@ fn tools_schema() -> Value {
                 },
                 "required": ["backend"]
             }
+        },
+        {
+            "name": "app_store_status",
+            "description": "Return Mobile Deployment App Store & Google Play readiness (Team ID, App ID, APNs key, Google iOS Client ID, Android SHA-256, sync state) plus all App Store, Authentication, and Push Notifications prerequisite issues.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "app_store_configure",
+            "description": "Configure non-secret Mobile Deployment App Store / Play fields (team_id, app_id, apns_key_id, apns_sandbox, google_ios_client_id, android_sha256, version, build, track) and run 1-click environment sync (sync defaults to true). Private key files (.p8, service account JSON, keystore) stay on disk and are never accepted here.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "team_id": { "type": "string", "description": "10-character Apple Developer Team ID." },
+                    "app_id": { "type": "string", "description": "10-digit App Store Connect App ID." },
+                    "apns_key_id": { "type": "string", "description": "Apple APNs Key ID." },
+                    "apns_sandbox": { "type": "boolean", "description": "Use APNs development/sandbox environment." },
+                    "google_ios_client_id": { "type": "string", "description": "iOS Google OAuth Client ID (registers reversed URL scheme in Info.plist)." },
+                    "android_sha256": { "type": "string", "description": "Android signing SHA-256 fingerprint (synced with Dynamic Links)." },
+                    "version": { "type": "string", "description": "App version (x.y.z or x.y.z+n)." },
+                    "build": { "type": "string", "description": "Numeric build number." },
+                    "track": { "type": "string", "enum": ["internal", "alpha", "beta", "production"], "description": "Google Play release track." },
+                    "sync": { "type": "boolean", "description": "Run sync_all_environments after updating settings (default: true)." }
+                }
+            }
+        },
+        {
+            "name": "auth_configure",
+            "description": "Configure Authentication settings (enabled, backend, platforms, providers, users_collection) and return current auth status plus all prerequisite issues (including iOS Google/Apple App Store requirements).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "enabled": { "type": "boolean", "description": "Enable or disable Authentication." },
+                    "backend": { "type": "string", "enum": ["Firebase Auth", "Supabase", "Appwrite", "Custom"], "description": "Authentication backend." },
+                    "platforms": {
+                        "type": "object",
+                        "description": "Target platforms, e.g. {\"ios\": true, \"android\": true, \"web\": false}.",
+                        "properties": {
+                            "ios": { "type": "boolean" },
+                            "android": { "type": "boolean" },
+                            "web": { "type": "boolean" }
+                        }
+                    },
+                    "providers": {
+                        "type": "object",
+                        "description": "Sign-in providers, e.g. {\"google\": true, \"apple\": true, \"email\": true}."
+                    },
+                    "users_collection": { "type": "string", "description": "Firestore Users Collection name." }
+                }
+            }
+        },
+        {
+            "name": "push_deploy",
+            "description": "Configure Push Notifications (enabled, backend including Firebase FCM Only, Supabase, Appwrite, OneSignal, use_fcm_transport, scheduling, granularity, permission_on_launch, default_topic, android_channel) and automatically deploy push infrastructure when deploy is true (default).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "enabled": { "type": "boolean", "description": "Enable or disable Push Notifications." },
+                    "backend": {
+                        "type": "string",
+                        "enum": ["Firebase", "Firebase FCM Only", "Supabase", "Appwrite", "OneSignal"],
+                        "description": "Push notification backend (use \"Firebase FCM Only\" for push without Firebase Auth or Firestore)."
+                    },
+                    "use_fcm_transport": { "type": "boolean", "description": "Use Firebase Cloud Messaging transport alongside Supabase or Appwrite." },
+                    "scheduling": { "type": "boolean", "description": "Enable scheduled push notifications." },
+                    "granularity": { "type": "string", "enum": ["1 minute", "5 minutes", "15 minutes", "1 Hour"], "description": "Scheduler granularity." },
+                    "permission_on_launch": { "type": "boolean", "description": "Automatically prompt users for permission on launch." },
+                    "default_topic": { "type": "string", "description": "Default push notification topic." },
+                    "android_channel": { "type": "string", "description": "Android notification channel ID." },
+                    "deploy": { "type": "boolean", "description": "Deploy push infrastructure immediately (default: true). Set false to only update settings." }
+                }
+            }
         }
     ])
 }
@@ -414,6 +489,10 @@ pub fn call(dir: &Path, name: &str, args: &Value) -> Result<String, String> {
         "rules" => tool_rules(&p, &base_dir, args)?,
         "send_push" => tool_send_push(&p, &base_dir, args)?,
         "configure" => tool_configure(&mut p, args)?,
+        "app_store_status" => tool_app_store_status(&p),
+        "app_store_configure" => tool_app_store_configure(&mut p, args)?,
+        "auth_configure" => tool_auth_configure(&mut p, args)?,
+        "push_deploy" => tool_push_deploy(&mut p, &base_dir, args)?,
         other => return Err(format!("unknown backend tool \"{other}\"")),
     };
     save(&file, &base_dir, &before, &p)?;
@@ -834,9 +913,13 @@ fn backend_settings_json(p: &Project, kind: Kind) -> Value {
             "android_provider": fb_set::ANDROID_PROVIDER.get(p),
             "ios_provider": fb_set::IOS_PROVIDER.get(p),
             "push.enabled": push_set::ENABLED.on(p),
+            "push.backend": push_cfg::backend(p),
+            "push.use_fcm_transport": push_set::USE_FCM_TRANSPORT.on(p),
             "push.scheduling": push_set::SCHEDULING.on(p),
             "push.granularity": push_set::GRANULARITY.get(p),
             "push.permission_on_launch": push_set::PERMISSION_ON_LAUNCH.on(p),
+            "push.default_topic": push_set::DEFAULT_TOPIC.get(p),
+            "push.android_channel": push_set::ANDROID_CHANNEL.get(p),
             "remote_config_params": p.remote_config.iter().map(|v| json!({
                 "name": v.name,
                 "type": v.ty.label(),
@@ -926,6 +1009,9 @@ fn tool_status(p: &Project, base_dir: &Path) -> Value {
             }),
         );
     }
+    map.insert("app_store".into(), tool_app_store_status(p));
+    map.insert("auth".into(), auth_status_json(p));
+    map.insert("push".into(), push_status_json(p));
     Value::Object(map)
 }
 
@@ -1760,11 +1846,20 @@ fn tool_configure(p: &mut Project, args: &Value) -> Result<Value, String> {
                     "android_provider" => fb_set::ANDROID_PROVIDER.set(p, val_str(val, k)?),
                     "ios_provider" => fb_set::IOS_PROVIDER.set(p, val_str(val, k)?),
                     "push.enabled" => push_set::ENABLED.set(p, val_bool(val, k)?),
+                    "push.backend" => {
+                        let b = parse_push_backend(&val_str(val, k)?)?;
+                        push_set::BACKEND.set(p, b);
+                    }
+                    "push.use_fcm_transport" => {
+                        push_set::USE_FCM_TRANSPORT.set(p, val_bool(val, k)?)
+                    }
                     "push.scheduling" => push_set::SCHEDULING.set(p, val_bool(val, k)?),
                     "push.granularity" => push_set::GRANULARITY.set(p, val_str(val, k)?),
                     "push.permission_on_launch" => {
                         push_set::PERMISSION_ON_LAUNCH.set(p, val_bool(val, k)?)
                     }
+                    "push.default_topic" => push_set::DEFAULT_TOPIC.set(p, val_str(val, k)?),
+                    "push.android_channel" => push_set::ANDROID_CHANNEL.set(p, val_str(val, k)?),
                     other => {
                         return Err(format!(
                             "setting \"{other}\" cannot be modified via backend_configure for Firebase (credentials and connection settings are managed in Project Settings › Backend)"
@@ -1851,6 +1946,378 @@ fn tool_configure(p: &mut Project, args: &Value) -> Result<Value, String> {
     }))
 }
 
+fn severity_label(sev: u8) -> &'static str {
+    match sev {
+        2 => "error",
+        1 => "warning",
+        _ => "info",
+    }
+}
+
+fn issue_json(sev: u8, message: String, section: Option<&str>) -> Value {
+    match section {
+        Some(sec) => json!({
+            "severity": severity_label(sev),
+            "message": message,
+            "section": sec,
+        }),
+        None => json!({
+            "severity": severity_label(sev),
+            "message": message,
+        }),
+    }
+}
+
+fn app_store_issues_json(p: &Project) -> Vec<Value> {
+    let mut list = Vec::new();
+    for (sev, msg) in mobile_deployment::issues(p) {
+        list.push(issue_json(sev, msg, Some("Mobile Deployment")));
+    }
+    for (sev, msg, sec) in auth_cfg::prerequisite_issues(p) {
+        list.push(issue_json(sev, msg, Some(sec)));
+    }
+    for (sev, msg, sec) in push_cfg::prerequisite_issues(p) {
+        list.push(issue_json(sev, msg, Some(sec)));
+    }
+    list
+}
+
+fn tool_app_store_status(p: &Project) -> Value {
+    let mut summary = mobile_deployment::readiness_summary(p);
+    let issues = app_store_issues_json(p);
+    if let Some(obj) = summary.as_object_mut() {
+        obj.insert("issues".into(), Value::Array(issues));
+    }
+    summary
+}
+
+fn auth_status_json(p: &Project) -> Value {
+    let kind = auth_cfg::auth_type(p);
+    let mut platforms = Map::new();
+    for plat in auth_cfg::PLATFORMS {
+        platforms.insert(
+            plat.to_ascii_lowercase(),
+            Value::Bool(auth_cfg::platform_enabled(p, plat)),
+        );
+    }
+    let mut providers = Map::new();
+    let provider_list: Vec<&str> = {
+        let known = auth_cfg::providers_of(&kind);
+        if known.is_empty() {
+            vec![
+                "Google",
+                "Apple",
+                "Email",
+                "Facebook",
+                "GitHub",
+                "Phone",
+                "Anonymous",
+            ]
+        } else {
+            known.iter().map(|pr| pr.name).collect()
+        }
+    };
+    for prov in provider_list {
+        providers.insert(
+            prov.to_ascii_lowercase(),
+            Value::Bool(auth_cfg::provider_enabled(p, prov)),
+        );
+    }
+    let prereq: Vec<Value> = auth_cfg::prerequisite_issues(p)
+        .into_iter()
+        .map(|(sev, msg, sec)| issue_json(sev, msg, Some(sec)))
+        .collect();
+    let prereq_msgs: std::collections::HashSet<String> = prereq
+        .iter()
+        .filter_map(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    let mut issues: Vec<Value> = auth_cfg::issues(p)
+        .into_iter()
+        .filter(|(_, msg)| !prereq_msgs.contains(msg))
+        .map(|(sev, msg)| issue_json(sev, msg, Some("Authentication")))
+        .collect();
+    issues.extend(prereq);
+    json!({
+        "enabled": auth_cfg::enabled(p),
+        "backend": kind,
+        "users_collection": auth_set::USERS_COLLECTION.get(p),
+        "platforms": platforms,
+        "providers": providers,
+        "issues": issues,
+    })
+}
+
+fn push_status_json(p: &Project) -> Value {
+    let issues: Vec<Value> = push_cfg::prerequisite_issues(p)
+        .into_iter()
+        .map(|(sev, msg, sec)| issue_json(sev, msg, Some(sec)))
+        .collect();
+    json!({
+        "enabled": push_cfg::enabled(p),
+        "backend": push_cfg::backend(p),
+        "is_fcm_only": push_cfg::is_fcm_only(p),
+        "uses_fcm_transport": push_cfg::uses_fcm_transport(p),
+        "use_fcm_transport": push_set::USE_FCM_TRANSPORT.on(p),
+        "ios_push_active": push_cfg::ios_push_active(p),
+        "active_backend_ready": push_cfg::active_backend_ready(p),
+        "deployed": push_cfg::deployed(p),
+        "deployed_backend": push_set::DEPLOYED_BACKEND.get(p),
+        "deployed_at": push_set::DEPLOYED_AT.get(p),
+        "scheduling": push_set::SCHEDULING.on(p),
+        "granularity": push_cfg::granularity(p),
+        "permission_on_launch": push_set::PERMISSION_ON_LAUNCH.on(p),
+        "default_topic": push_set::DEFAULT_TOPIC.get(p),
+        "android_channel": push_set::ANDROID_CHANNEL.get(p),
+        "issues": issues,
+    })
+}
+
+fn parse_auth_backend(raw: &str) -> Result<&'static str, String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "firebase" | "firebase auth" | "firebase_auth" => Ok("Firebase Auth"),
+        "supabase" | "supabase auth" => Ok("Supabase"),
+        "appwrite" | "appwrite auth" => Ok("Appwrite"),
+        "custom" | "custom auth" => Ok("Custom"),
+        other => Err(format!(
+            "unknown auth backend \"{other}\": expected \"Firebase Auth\", \"Supabase\", \"Appwrite\", or \"Custom\""
+        )),
+    }
+}
+
+fn parse_push_backend(raw: &str) -> Result<&'static str, String> {
+    let trimmed = raw.trim();
+    if let Some((canonical, _)) = push_cfg::BACKENDS
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(trimmed))
+    {
+        return Ok(*canonical);
+    }
+    match trimmed.to_ascii_lowercase().as_str() {
+        "fcm" | "fcm_only" | "firebase_fcm_only" | "fcm only" => Ok("Firebase FCM Only"),
+        other => Err(format!(
+            "unknown push backend \"{other}\": expected \"Firebase\", \"Firebase FCM Only\", \"Supabase\", \"Appwrite\", or \"OneSignal\""
+        )),
+    }
+}
+
+fn tool_app_store_configure(p: &mut Project, args: &Value) -> Result<Value, String> {
+    for forbidden in [
+        "asc_private_key",
+        "apns_private_key",
+        "play_service_account",
+        "keystore",
+    ] {
+        if args.get(forbidden).is_some() {
+            return Err(format!(
+                "\"{forbidden}\" cannot be set via MCP (upload key files in Settings › Mobile Deployment so private keys stay on disk)"
+            ));
+        }
+    }
+    if let Some(v) = args.get("team_id") {
+        let tid = val_str(v, "team_id")?.trim().to_uppercase();
+        if !tid.is_empty() && !mobile_deployment::team_id_valid(&tid) {
+            return Err("team_id must be 10 uppercase letters or digits".into());
+        }
+        mobile_deployment::put(p, &deploy_set::TEAM_ID, tid);
+    }
+    if let Some(v) = args.get("app_id") {
+        let app_id = val_str(v, "app_id")?.trim().to_string();
+        if !mobile_deployment::app_id_valid(&app_id) {
+            return Err("app_id must be a 10-digit number (or empty)".into());
+        }
+        mobile_deployment::put(p, &deploy_set::APP_ID, app_id);
+    }
+    if let Some(v) = args.get("apns_key_id") {
+        let key_id = val_str(v, "apns_key_id")?.trim().to_string();
+        mobile_deployment::put(p, &deploy_set::APNS_KEY_ID, key_id);
+    }
+    if let Some(v) = args.get("apns_sandbox") {
+        let on = val_bool(v, "apns_sandbox")?;
+        mobile_deployment::put(p, &deploy_set::APNS_SANDBOX, if on { "true" } else { "" });
+    }
+    if let Some(v) = args.get("google_ios_client_id") {
+        let cid = val_str(v, "google_ios_client_id")?.trim().to_string();
+        mobile_deployment::put(p, &deploy_set::GOOGLE_IOS_CLIENT_ID, cid);
+    }
+    if let Some(v) = args.get("android_sha256") {
+        let sha = val_str(v, "android_sha256")?.trim().to_uppercase();
+        mobile_deployment::put(p, &deploy_set::ANDROID_SHA256, sha);
+    }
+    if let Some(v) = args.get("version") {
+        let ver = val_str(v, "version")?.trim().to_string();
+        if !ver.is_empty() && !mobile_deployment::version_valid(&ver) {
+            return Err("version must match x.y.z or x.y.z+n".into());
+        }
+        mobile_deployment::put(p, &deploy_set::VERSION, ver);
+    }
+    if let Some(v) = args.get("build") {
+        let build = val_str(v, "build")?.trim().to_string();
+        if !build.is_empty() && !build.chars().all(|c| c.is_ascii_digit()) {
+            return Err("build must contain digits only".into());
+        }
+        mobile_deployment::put(p, &deploy_set::BUILD, build);
+    }
+    if let Some(v) = args.get("track") {
+        let raw = val_str(v, "track")?.trim().to_string();
+        if raw.is_empty() {
+            mobile_deployment::put(p, &deploy_set::TRACK, "");
+        } else {
+            let matched = mobile_deployment::TRACKS
+                .iter()
+                .find(|t| t.eq_ignore_ascii_case(&raw))
+                .ok_or_else(|| {
+                    format!(
+                        "unknown track \"{raw}\": expected internal, alpha, beta, or production"
+                    )
+                })?;
+            mobile_deployment::put(p, &deploy_set::TRACK, matched.to_ascii_lowercase());
+        }
+    }
+    let sync = opt_bool(args, "sync", true);
+    let sync_report = if sync {
+        let report = mobile_deployment::sync_all_environments(p);
+        serde_json::to_value(&report).map_err(|e| e.to_string())?
+    } else {
+        Value::Null
+    };
+    Ok(json!({
+        "readiness": mobile_deployment::readiness_summary(p),
+        "sync": sync_report,
+        "issues": app_store_issues_json(p),
+    }))
+}
+
+fn tool_auth_configure(p: &mut Project, args: &Value) -> Result<Value, String> {
+    if let Some(v) = args.get("enabled") {
+        auth_cfg::set_enabled(p, val_bool(v, "enabled")?);
+    }
+    if let Some(v) = args.get("backend") {
+        let backend = parse_auth_backend(&val_str(v, "backend")?)?;
+        auth_set::TYPE.set(p, backend);
+    }
+    if let Some(v) = args.get("users_collection") {
+        auth_set::USERS_COLLECTION.set(p, val_str(v, "users_collection")?.trim());
+    }
+    if let Some(platforms) = args.get("platforms") {
+        let obj = platforms.as_object().ok_or_else(|| {
+            "platforms must be a JSON object (e.g. {\"ios\": true, \"android\": true, \"web\": false})"
+                .to_string()
+        })?;
+        for (k, v) in obj {
+            let matched = auth_cfg::PLATFORMS
+                .iter()
+                .find(|plat| plat.eq_ignore_ascii_case(k.trim()))
+                .ok_or_else(|| {
+                    format!("unknown auth platform \"{k}\": expected ios, android, or web")
+                })?;
+            let on = val_bool(v, k)?;
+            auth_cfg::set_platform_enabled(p, matched, on);
+        }
+    }
+    if let Some(providers) = args.get("providers") {
+        let obj = providers.as_object().ok_or_else(|| {
+            "providers must be a JSON object (e.g. {\"google\": true, \"apple\": true, \"email\": true})"
+                .to_string()
+        })?;
+        let kind = auth_cfg::auth_type(p);
+        let allowed_for_kind = auth_cfg::providers_of(&kind);
+        let all_known = [
+            "google",
+            "apple",
+            "email",
+            "facebook",
+            "github",
+            "phone",
+            "anonymous",
+        ];
+        for (k, v) in obj {
+            let slug = k.trim().to_ascii_lowercase();
+            let valid = if !allowed_for_kind.is_empty() {
+                allowed_for_kind
+                    .iter()
+                    .any(|pr| pr.name.eq_ignore_ascii_case(&slug))
+            } else {
+                all_known.contains(&slug.as_str())
+            };
+            if !valid {
+                return Err(format!(
+                    "unknown auth provider \"{k}\" for backend \"{kind}\""
+                ));
+            }
+            let on = val_bool(v, k)?;
+            auth_cfg::set_provider_enabled(p, &slug, on);
+        }
+    }
+    Ok(auth_status_json(p))
+}
+
+fn tool_push_deploy(p: &mut Project, base_dir: &Path, args: &Value) -> Result<Value, String> {
+    if let Some(v) = args.get("enabled") {
+        push_set::ENABLED.set(p, val_bool(v, "enabled")?);
+    }
+    if let Some(v) = args.get("backend") {
+        let backend = parse_push_backend(&val_str(v, "backend")?)?;
+        push_set::BACKEND.set(p, backend);
+    }
+    if let Some(v) = args.get("use_fcm_transport") {
+        push_set::USE_FCM_TRANSPORT.set(p, val_bool(v, "use_fcm_transport")?);
+    }
+    if let Some(v) = args.get("scheduling") {
+        push_set::SCHEDULING.set(p, val_bool(v, "scheduling")?);
+    }
+    if let Some(v) = args.get("granularity") {
+        let raw = val_str(v, "granularity")?.trim().to_string();
+        let matched = push_cfg::GRANULARITIES
+            .iter()
+            .find(|g| g.eq_ignore_ascii_case(&raw))
+            .ok_or_else(|| {
+                format!(
+                    "unknown granularity \"{raw}\": expected \"1 minute\", \"5 minutes\", \"15 minutes\", or \"1 Hour\""
+                )
+            })?;
+        push_set::GRANULARITY.set(p, *matched);
+    }
+    if let Some(v) = args.get("permission_on_launch") {
+        push_set::PERMISSION_ON_LAUNCH.set(p, val_bool(v, "permission_on_launch")?);
+    }
+    if let Some(v) = args.get("default_topic") {
+        push_set::DEFAULT_TOPIC.set(p, val_str(v, "default_topic")?.trim());
+    }
+    if let Some(v) = args.get("android_channel") {
+        push_set::ANDROID_CHANNEL.set(p, val_str(v, "android_channel")?.trim());
+    }
+    let deploy = opt_bool(args, "deploy", true);
+    let report = if deploy {
+        let active_kind = match push_cfg::backend(p) {
+            "Firebase" => Some(Kind::Firebase),
+            "Supabase" => Some(Kind::Supabase),
+            "Appwrite" => Some(Kind::Appwrite),
+            _ => None,
+        };
+        let conn = match active_kind {
+            Some(kind) if admin_access::ready(p, kind) => Some(connect(p, kind, base_dir)?),
+            _ => None,
+        };
+        let sa = if push_cfg::backend(p) == "Appwrite" {
+            admin_access::load(p, admin_access::Slot::FirebaseServiceAccount)
+        } else {
+            None
+        };
+        let rep = push_deploy::deploy_push_backend(p, conn.as_ref(), sa.as_deref())?;
+        serde_json::to_value(&rep).map_err(|e| e.to_string())?
+    } else {
+        Value::Null
+    };
+    let status = push_status_json(p);
+    let issues = status.get("issues").cloned().unwrap_or_else(|| json!([]));
+    Ok(json!({
+        "ok": true,
+        "report": report,
+        "push": status,
+        "issues": issues,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1872,10 +2339,10 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_has_all_20_tools_with_valid_schemas() {
+    fn tools_list_has_all_24_tools_with_valid_schemas() {
         let list = (TOOLS.list)();
         assert_eq!(TOOLS.prefix, "backend");
-        assert_eq!(list.len(), 20);
+        assert_eq!(list.len(), 24);
         let names: Vec<&str> = list.iter().map(|t| t.name.as_str()).collect();
         for expected in [
             "status",
@@ -1898,6 +2365,10 @@ mod tests {
             "rules",
             "send_push",
             "configure",
+            "app_store_status",
+            "app_store_configure",
+            "auth_configure",
+            "push_deploy",
         ] {
             assert!(names.contains(&expected), "missing tool {expected}");
         }
@@ -2139,7 +2610,11 @@ mod tests {
                     "region": "europe-west1",
                     "remote_config": true,
                     "push.enabled": true,
-                    "push.scheduling": true
+                    "push.backend": "Firebase FCM Only",
+                    "push.use_fcm_transport": true,
+                    "push.scheduling": true,
+                    "push.default_topic": "news",
+                    "push.android_channel": "alerts"
                 },
                 "remote_config": [
                     { "name": "welcome_banner", "type": "String", "default": "Hello" },
@@ -2150,7 +2625,11 @@ mod tests {
         assert_eq!(cfg["settings"]["region"], json!("europe-west1"));
         assert_eq!(cfg["settings"]["remote_config"], json!(true));
         assert_eq!(cfg["settings"]["push.enabled"], json!(true));
+        assert_eq!(cfg["settings"]["push.backend"], json!("Firebase FCM Only"));
+        assert_eq!(cfg["settings"]["push.use_fcm_transport"], json!(true));
         assert_eq!(cfg["settings"]["push.scheduling"], json!(true));
+        assert_eq!(cfg["settings"]["push.default_topic"], json!("news"));
+        assert_eq!(cfg["settings"]["push.android_channel"], json!("alerts"));
         let p = load(&file).unwrap();
         assert_eq!(p.remote_config.len(), 2);
         assert_eq!(p.remote_config[0].name, "welcome_banner");
@@ -2188,28 +2667,313 @@ mod tests {
     }
 
     #[test]
+    fn app_store_status_and_configure_sync_into_dynamic_links() {
+        let dir = temp_project_dir("appstore");
+
+        let before = call_json(&dir, "app_store_status", json!({}));
+        assert_eq!(before["team_id"], json!(""));
+        assert_eq!(before["synced"], json!(false));
+        assert!(before["issues"].is_array());
+
+        // Private keys must never be accepted via MCP
+        for forbidden in [
+            "asc_private_key",
+            "apns_private_key",
+            "play_service_account",
+            "keystore",
+        ] {
+            assert!(
+                call(&dir, "app_store_configure", &json!({ forbidden: "/tmp/secret" })).is_err(),
+                "{forbidden} should be rejected"
+            );
+        }
+
+        let res = call_json(
+            &dir,
+            "app_store_configure",
+            json!({
+                "team_id": "abcde12345",
+                "app_id": "1234567890",
+                "apns_key_id": "KEY1234567",
+                "apns_sandbox": true,
+                "google_ios_client_id": "12345-xyz.apps.googleusercontent.com",
+                "android_sha256": "aa:bb:cc",
+                "version": "1.2.3",
+                "build": "42",
+                "track": "Beta"
+            }),
+        );
+        assert_eq!(res["readiness"]["team_id"], json!("ABCDE12345"));
+        assert_eq!(res["readiness"]["team_id_valid"], json!(true));
+        assert_eq!(res["readiness"]["app_id"], json!("1234567890"));
+        assert_eq!(res["readiness"]["apns_key_id"], json!("KEY1234567"));
+        assert_eq!(res["readiness"]["apns_sandbox"], json!(true));
+        assert_eq!(
+            res["readiness"]["google_ios_url_scheme"],
+            json!("com.googleusercontent.apps.12345-xyz")
+        );
+        assert_eq!(res["readiness"]["android_sha256"], json!("AA:BB:CC"));
+        assert_eq!(res["readiness"]["version"], json!("1.2.3+42"));
+        assert_eq!(res["readiness"]["play_track"], json!("beta"));
+        assert_eq!(res["readiness"]["synced"], json!(true));
+        assert!(res["sync"]["applied"].as_array().is_some_and(|a| !a.is_empty()));
+
+        // Verify 1-click sync propagated into Dynamic Links
+        let (file, _) = project_path(&dir);
+        let p = load(&file).unwrap();
+        assert_eq!(crate::core::project_setting::dl::TEAM_ID.str(&p), "ABCDE12345");
+        assert_eq!(
+            crate::core::project_setting::dl::ANDROID_SHA256.str(&p),
+            "AA:BB:CC"
+        );
+
+        // Verify backend_status includes app_store, auth, and push blocks
+        let status = call_json(&dir, "status", json!({}));
+        assert_eq!(status["app_store"]["team_id"], json!("ABCDE12345"));
+        assert!(status["auth"].is_object());
+        assert!(status["push"].is_object());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn auth_configure_reports_and_clears_ios_app_store_prerequisites() {
+        let dir = temp_project_dir("auth-prereq");
+
+        let res = call_json(
+            &dir,
+            "auth_configure",
+            json!({
+                "enabled": true,
+                "backend": "Supabase",
+                "platforms": { "ios": true, "android": true, "web": false },
+                "providers": { "google": true, "apple": true, "email": true }
+            }),
+        );
+        assert_eq!(res["enabled"], json!(true));
+        assert_eq!(res["backend"], json!("Supabase"));
+        assert_eq!(res["platforms"]["ios"], json!(true));
+        assert_eq!(res["platforms"]["web"], json!(false));
+        assert_eq!(res["providers"]["google"], json!(true));
+        assert_eq!(res["providers"]["apple"], json!(true));
+        assert_eq!(res["providers"]["email"], json!(true));
+
+        let msgs = |v: &Value| -> Vec<String> {
+            v["issues"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|i| i["message"].as_str().map(str::to_string))
+                .collect()
+        };
+        let before_msgs = msgs(&res);
+        assert!(
+            before_msgs.iter().any(|m| m == auth_cfg::ERROR_IOS_GOOGLE_APP_STORE),
+            "{before_msgs:?}"
+        );
+        assert!(
+            before_msgs.iter().any(|m| m == auth_cfg::WARNING_IOS_GOOGLE_CLIENT_ID),
+            "{before_msgs:?}"
+        );
+        assert!(
+            before_msgs.iter().any(|m| m == auth_cfg::ERROR_IOS_APPLE_APP_STORE),
+            "{before_msgs:?}"
+        );
+
+        // Configure App Store Connect credentials + Team ID + Google iOS Client ID
+        let (file, _) = project_path(&dir);
+        let mut p = load(&file).unwrap();
+        mobile_deployment::put(&mut p, &deploy_set::ASC_ISSUER, "issuer-1");
+        mobile_deployment::put(&mut p, &deploy_set::ASC_KEY_ID, "KEY1234567");
+        mobile_deployment::put(&mut p, &deploy_set::ASC_PRIVATE_KEY, "/tmp/AuthKey.p8");
+        std::fs::write(&file, crate::core::model::project_to_json(&p)).unwrap();
+
+        call_json(
+            &dir,
+            "app_store_configure",
+            json!({
+                "team_id": "ABCDE12345",
+                "app_id": "1234567890",
+                "google_ios_client_id": "99999-ios.apps.googleusercontent.com"
+            }),
+        );
+
+        let after = call_json(&dir, "auth_configure", json!({}));
+        let after_msgs = msgs(&after);
+        assert!(
+            !after_msgs.iter().any(|m| m == auth_cfg::ERROR_IOS_GOOGLE_APP_STORE),
+            "{after_msgs:?}"
+        );
+        assert!(
+            !after_msgs.iter().any(|m| m == auth_cfg::WARNING_IOS_GOOGLE_CLIENT_ID),
+            "{after_msgs:?}"
+        );
+        assert!(
+            !after_msgs.iter().any(|m| m == auth_cfg::ERROR_IOS_APPLE_APP_STORE),
+            "{after_msgs:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn push_deploy_supports_fcm_only_and_deferred_backend_configuration() {
+        let dir = temp_project_dir("push-deploy");
+        let (file, _) = project_path(&dir);
+
+        // Connect Firebase WITHOUT Firebase Auth, then deploy Firebase FCM Only
+        let mut p = load(&file).unwrap();
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut p, "demo-fcm");
+        std::fs::write(&file, crate::core::model::project_to_json(&p)).unwrap();
+
+        let fcm = call_json(
+            &dir,
+            "push_deploy",
+            json!({
+                "enabled": true,
+                "backend": "Firebase FCM Only",
+                "default_topic": "updates",
+                "android_channel": "high_priority"
+            }),
+        );
+        assert_eq!(fcm["ok"], json!(true));
+        assert_eq!(fcm["report"]["deployed"], json!(true));
+        assert_eq!(fcm["report"]["backend"], json!("Firebase FCM Only"));
+        assert_eq!(fcm["push"]["deployed"], json!(true));
+        assert_eq!(fcm["push"]["is_fcm_only"], json!(true));
+        assert_eq!(fcm["push"]["default_topic"], json!("updates"));
+        assert_eq!(fcm["push"]["android_channel"], json!("high_priority"));
+
+        // Configure Supabase push settings without deploying live
+        let supa = call_json(
+            &dir,
+            "push_deploy",
+            json!({
+                "enabled": true,
+                "backend": "Supabase",
+                "use_fcm_transport": true,
+                "scheduling": true,
+                "granularity": "5 minutes",
+                "permission_on_launch": false,
+                "deploy": false
+            }),
+        );
+        assert_eq!(supa["ok"], json!(true));
+        assert_eq!(supa["report"], Value::Null);
+        assert_eq!(supa["push"]["backend"], json!("Supabase"));
+        assert_eq!(supa["push"]["use_fcm_transport"], json!(true));
+        assert_eq!(supa["push"]["scheduling"], json!(true));
+        assert_eq!(supa["push"]["granularity"], json!("5 minutes"));
+        assert_eq!(supa["push"]["permission_on_launch"], json!(false));
+        assert!(
+            supa["issues"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["message"] == push_cfg::ERROR_SUPABASE_BACKEND),
+            "{supa}"
+        );
+
+        // Configure Appwrite push settings without deploying live
+        let aw = call_json(
+            &dir,
+            "push_deploy",
+            json!({
+                "enabled": true,
+                "backend": "Appwrite",
+                "use_fcm_transport": false,
+                "deploy": false
+            }),
+        );
+        assert_eq!(aw["ok"], json!(true));
+        assert_eq!(aw["report"], Value::Null);
+        assert_eq!(aw["push"]["backend"], json!("Appwrite"));
+        assert_eq!(aw["push"]["use_fcm_transport"], json!(false));
+        assert!(
+            aw["issues"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["message"] == push_cfg::ERROR_APPWRITE_BACKEND),
+            "{aw}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn agent_merge_preserves_safe_backend_settings_and_locks_credentials() {
         let mut current = Project::blank("MergeCheck");
         fb_set::PROJECT_ID.set(&mut current, "real-firebase-id");
         sb_set::URL.set(&mut current, "https://real.supabase.co");
         sb_set::ANON_KEY.set(&mut current, "sb_publishable_real");
+        deploy_set::ASC_PRIVATE_KEY.set(&mut current, "/real/AuthKey.p8");
+        deploy_set::APNS_PRIVATE_KEY.set(&mut current, "/real/ApnsKey.p8");
+        deploy_set::PLAY_SERVICE_ACCOUNT.set(&mut current, "/real/play-sa.json");
+        deploy_set::KEYSTORE.set(&mut current, "/real/upload.jks");
 
         let mut incoming = current.clone();
         fb_set::PROJECT_ID.set(&mut incoming, "evil-id");
         sb_set::URL.set(&mut incoming, "https://evil.supabase.co");
+        deploy_set::ASC_PRIVATE_KEY.set(&mut incoming, "/evil/AuthKey.p8");
+        deploy_set::APNS_PRIVATE_KEY.set(&mut incoming, "/evil/ApnsKey.p8");
+        deploy_set::PLAY_SERVICE_ACCOUNT.set(&mut incoming, "/evil/play-sa.json");
+        deploy_set::KEYSTORE.set(&mut incoming, "/evil/upload.jks");
         fb_set::REGION.set(&mut incoming, "europe-west1");
         push_set::ENABLED.set(&mut incoming, true);
         sq_set::ENABLED.set(&mut incoming, true);
         sq_set::NAME.set(&mut incoming, "local db");
+        auth_set::ENABLED.set(&mut incoming, true);
+        auth_set::TYPE.set(&mut incoming, "Supabase");
+        auth_set::GOOGLE.set(&mut incoming, true);
+        auth_set::provider("apple").set(&mut incoming, true);
+        auth_set::platform("web").set(&mut incoming, false);
+        auth_set::USERS_COLLECTION.set(&mut incoming, "profiles");
+        deploy_set::TEAM_ID.set(&mut incoming, "ABCDE12345");
+        deploy_set::APP_ID.set(&mut incoming, "1234567890");
+        deploy_set::APNS_KEY_ID.set(&mut incoming, "KEY1234567");
+        deploy_set::APNS_SANDBOX.set(&mut incoming, true);
+        deploy_set::GOOGLE_IOS_CLIENT_ID.set(&mut incoming, "123-ios.apps.googleusercontent.com");
+        deploy_set::ANDROID_SHA256.set(&mut incoming, "AA:BB:CC");
+        deploy_set::VERSION.set(&mut incoming, "2.0.0");
+        deploy_set::BUILD.set(&mut incoming, "9");
+        deploy_set::TRACK.set(&mut incoming, "beta");
+        deploy_set::SYNCED_HASH.set(&mut incoming, "hash123");
 
         let text = crate::core::model::project_to_json(&incoming);
         let merged = crate::ai::builder::load_agent_project(&text, &current).unwrap();
         assert_eq!(fb_set::PROJECT_ID.get(&merged), "real-firebase-id");
         assert_eq!(sb_set::URL.get(&merged), "https://real.supabase.co");
         assert_eq!(sb_set::ANON_KEY.get(&merged), "sb_publishable_real");
+        assert_eq!(deploy_set::ASC_PRIVATE_KEY.get(&merged), "/real/AuthKey.p8");
+        assert_eq!(deploy_set::APNS_PRIVATE_KEY.get(&merged), "/real/ApnsKey.p8");
+        assert_eq!(
+            deploy_set::PLAY_SERVICE_ACCOUNT.get(&merged),
+            "/real/play-sa.json"
+        );
+        assert_eq!(deploy_set::KEYSTORE.get(&merged), "/real/upload.jks");
         assert_eq!(fb_set::REGION.get(&merged), "europe-west1");
         assert!(push_set::ENABLED.on(&merged));
         assert!(sq_set::ENABLED.on(&merged));
         assert_eq!(sq_set::NAME.get(&merged), "local db");
+        assert!(auth_set::ENABLED.on(&merged));
+        assert_eq!(auth_set::TYPE.get(&merged), "Supabase");
+        assert!(auth_set::GOOGLE.on(&merged));
+        assert!(auth_set::provider("apple").on(&merged));
+        assert!(!auth_set::platform("web").on(&merged));
+        assert_eq!(auth_set::USERS_COLLECTION.get(&merged), "profiles");
+        assert_eq!(deploy_set::TEAM_ID.get(&merged), "ABCDE12345");
+        assert_eq!(deploy_set::APP_ID.get(&merged), "1234567890");
+        assert_eq!(deploy_set::APNS_KEY_ID.get(&merged), "KEY1234567");
+        assert!(deploy_set::APNS_SANDBOX.on(&merged));
+        assert_eq!(
+            deploy_set::GOOGLE_IOS_CLIENT_ID.get(&merged),
+            "123-ios.apps.googleusercontent.com"
+        );
+        assert_eq!(deploy_set::ANDROID_SHA256.get(&merged), "AA:BB:CC");
+        assert_eq!(deploy_set::VERSION.get(&merged), "2.0.0");
+        assert_eq!(deploy_set::BUILD.get(&merged), "9");
+        assert_eq!(deploy_set::TRACK.get(&merged), "beta");
+        assert_eq!(deploy_set::SYNCED_HASH.get(&merged), "hash123");
     }
 }

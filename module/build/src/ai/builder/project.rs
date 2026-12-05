@@ -217,9 +217,30 @@ pub fn load_agent_project_checked(text: &str, current: &crate::core::model::Proj
 
 fn is_agent_safe_backend_setting(key: &str) -> bool {
     key.starts_with("push.")
+        || key.starts_with("auth.provider.")
+        || key.starts_with("auth.platform.")
         || matches!(
             key,
-            "sqlite.enabled"
+            "auth.enabled"
+                | "auth.type"
+                | "auth.google"
+                | "auth.users_collection"
+                | "auth.entry_page"
+                | "auth.persist"
+                | "auth.secure_storage"
+                | "auth.associate_data"
+                | "auth.user_data_type"
+                | "deploy.team_id"
+                | "deploy.app_id"
+                | "deploy.apns_key_id"
+                | "deploy.apns_sandbox"
+                | "deploy.google_ios_client_id"
+                | "deploy.android_sha256"
+                | "deploy.version"
+                | "deploy.build"
+                | "deploy.track"
+                | "deploy.synced_hash"
+                | "sqlite.enabled"
                 | "sqlite.name"
                 | "sqlite.database"
                 | "sqlite.read_queries"

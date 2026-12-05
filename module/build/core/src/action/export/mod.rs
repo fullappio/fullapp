@@ -5,13 +5,23 @@ use crate::action::online::{firebase, firebase_auth, supabase, FIREBASE_SETUP};
 use crate::core::project_setting as setting;
 use std::collections::BTreeSet;
 
+pub const PUSH_ACTIONS: &[&str] = &[
+    "trigger_push_notification",
+    "register_push_token",
+    "unregister_push_token",
+    "subscribe_push_topic",
+    "unsubscribe_push_topic",
+    "cancel_scheduled_push",
+];
+
 pub const KINDS: &[&str] = &[
     "create_document", "update_document", "delete_document", "read_document", "query_collection", "firebase_remote_config_fetch", "insert_row", "update_row", "delete_row", "query_rows", "supabase_signed_url", "sqlite_query", "sqlite_run_query",
     "refresh_database_request", "algolia_search", "simple_search", "login", "logout", "create_account", "reset_password", "phone_sign_in",
     "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification", "expand_image", "map_launcher", "tab_bar", "clear_text_fields",
     "set_form_field", "reset_form_fields", "multiselect", "color_picker", "walkthrough", "google_map", "update_text_scaling",
     "update_app_badge_count", "download_file", "firebase_analytics", "upload_save_media", "clear_uploaded_data", "start_audio_recording",
-    "stop_audio_recording", "trigger_push_notification", "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
+    "stop_audio_recording", "trigger_push_notification", "register_push_token", "unregister_push_token", "subscribe_push_topic", "unsubscribe_push_topic", "cancel_scheduled_push",
+    "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
     "gemini", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text",
     "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call",
 ];
@@ -453,8 +463,76 @@ extension NullSafePostgrestFilters on PostgrestFilterBuilder {
 }
 "#;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PushExportMode {
+    FirebaseFull,
+    FirebaseFcmOnly,
+    Supabase,
+    Appwrite,
+}
+
+pub fn push_export_mode(p: &Project) -> Option<PushExportMode> {
+    use crate::setting::app_setting::push;
+    if push::enabled(p) {
+        match push::backend(p) {
+            "Firebase" => (firebase(p) && firebase_auth(p)).then_some(PushExportMode::FirebaseFull),
+            "Firebase FCM Only" => firebase(p).then_some(PushExportMode::FirebaseFcmOnly),
+            "Supabase" => supabase(p).then_some(PushExportMode::Supabase),
+            "Appwrite" => appwrite(p).then_some(PushExportMode::Appwrite),
+            _ => None,
+        }
+    } else if push::supabase_push_active(p) && supabase(p) {
+        Some(PushExportMode::Supabase)
+    } else if push::appwrite_push_active(p) && appwrite(p) {
+        Some(PushExportMode::Appwrite)
+    } else {
+        None
+    }
+}
+
+pub fn exports_push_util(p: &Project) -> bool {
+    let Some(mode) = push_export_mode(p) else { return false };
+    let used = uses(p, PUSH_ACTIONS);
+    let auto = crate::setting::app_setting::push::enabled(p)
+        && crate::setting::app_setting::push::active_backend_ready(p);
+    match mode {
+        PushExportMode::FirebaseFull | PushExportMode::FirebaseFcmOnly => firebase(p) && (used || auto),
+        PushExportMode::Supabase => supabase(p) && (used || auto),
+        PushExportMode::Appwrite => appwrite(p) && (used || auto),
+    }
+}
+
+pub fn exports_firebase_push_functions(p: &Project) -> bool {
+    push_export_mode(p) == Some(PushExportMode::FirebaseFull)
+        && firebase(p)
+        && (uses(p, PUSH_ACTIONS) || crate::setting::app_setting::push::active_backend_ready(p))
+}
+
 pub fn push_users_collection(p: &Project) -> Option<String> {
-    (uses(p, &["trigger_push_notification"]) && firebase(p) && setting::push::ENABLED.on(p) && firebase_auth(p) && !crate::run::local_backend::firebase(p)).then(|| setting::auth::USERS_COLLECTION.str(p).trim().to_string())
+    (push_export_mode(p) == Some(PushExportMode::FirebaseFull)
+        && (uses(p, PUSH_ACTIONS) || crate::setting::app_setting::push::active_backend_ready(p))
+        && !crate::run::local_backend::firebase(p))
+    .then(|| setting::auth::USERS_COLLECTION.str(p).trim().to_string())
+}
+
+pub fn push_auto_register(p: &Project) -> bool {
+    use crate::setting::app_setting::push;
+    if !push::enabled(p) || crate::run::local_backend::firebase(p) {
+        return false;
+    }
+    match push::backend(p) {
+        "Supabase" => {
+            crate::setting::integration::supabase::page::ready(p)
+                && setting::auth::ENABLED.on(p)
+                && setting::auth::TYPE.str(p) == "Supabase"
+        }
+        "Appwrite" => {
+            crate::setting::integration::appwrite::active(p)
+                && crate::setting::integration::appwrite::auth(p)
+        }
+        "Firebase FCM Only" => crate::setting::project_setup::firebase::export::ready(p),
+        _ => false,
+    }
 }
 
 pub fn is_walkthrough_target(p: &Project, id: u64) -> bool {
@@ -466,7 +544,34 @@ mod tests {
     use super::*;
 
     fn sample() -> Project {
-        crate::action::online::sample_project()
+        let mut p = crate::action::online::sample_project();
+        if let Some(page) = p.pages.iter_mut().find(|pg| pg.id == 9500) {
+            let call = |kind: &str, params: &[(&str, &str)], output: Option<&str>| {
+                let mut c = crate::action::new_call(crate::action::def(kind).unwrap());
+                for (k, v) in params {
+                    c.params.insert((*k).into(), (*v).into());
+                }
+                if let Some(o) = output {
+                    c.output = o.into();
+                }
+                Action::Do(c)
+            };
+            let mut b = Node::new(Kind::Button);
+            b.id = 9509;
+            *b.props.text_mut() = "Push".into();
+            b.flows.push(ActionFlow {
+                trigger: Trigger::OnTap,
+                actions: vec![
+                    call("register_push_token", &[("topic", "news"), ("ask_permission", "true")], Some("pushToken")),
+                    call("unregister_push_token", &[], None),
+                    call("subscribe_push_topic", &[("topic", "news")], None),
+                    call("unsubscribe_push_topic", &[("topic", "news")], None),
+                    call("cancel_scheduled_push", &[("notification_id", "notif_1")], None),
+                ],
+            });
+            page.root.children.push(b);
+        }
+        p
     }
 
     fn page_calls(p: &Project) -> Vec<(ActionCall, u64)> {
@@ -561,7 +666,7 @@ mod tests {
             key.clear(&mut p);
         }
         let calls = page_calls(&p);
-        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "firebase_remote_config_fetch", "supabase_signed_url", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call"].contains(&c.kind.as_str())) {
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "register_push_token", "unregister_push_token", "subscribe_push_topic", "unsubscribe_push_topic", "cancel_scheduled_push", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "firebase_remote_config_fetch", "supabase_signed_url", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call"].contains(&c.kind.as_str())) {
             assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
             assert!(crate::action::dart_lines(c, &crate::export::codegen::Gen::new(&p)).is_empty(), "{} writes code", c.kind);
         }
@@ -779,5 +884,132 @@ mod tests {
         aw.pages[0].root.children.push(sig_node);
         let aw_sig = crate::action::dart_lines(&sig_call, &crate::export::codegen::Gen::new(&aw)).join("\n");
         assert!(aw_sig.contains("await AppwriteBackend.uploadBytes("), "{aw_sig}");
+    }
+
+    #[test]
+    fn multi_backend_push_actions_export_clean_dart_without_leaking_firebase() {
+        let make_calls = || -> Vec<ActionCall> {
+            let mk = |kind: &str, params: &[(&str, &str)], output: Option<&str>| {
+                let mut c = crate::action::new_call(crate::action::def(kind).unwrap());
+                for (k, v) in params {
+                    c.params.insert((*k).into(), (*v).into());
+                }
+                if let Some(o) = output {
+                    c.output = o.into();
+                }
+                c
+            };
+            vec![
+                mk("trigger_push_notification", &[("title", "Hi"), ("message", "Body"), ("users", "u1, u2"), ("image_url", "https://example.com/a.png")], None),
+                mk("register_push_token", &[("topic", "alerts"), ("ask_permission", "true")], Some("tok")),
+                mk("unregister_push_token", &[], None),
+                mk("subscribe_push_topic", &[("topic", "alerts")], None),
+                mk("unsubscribe_push_topic", &[("topic", "alerts")], None),
+                mk("cancel_scheduled_push", &[("notification_id", "n-42")], None),
+            ]
+        };
+
+        let attach = |p: &mut Project, calls: &[ActionCall]| {
+            for c in calls {
+                p.pages[0].on_load.push(Action::Do(c.clone()));
+            }
+        };
+
+        // 1. Firebase full backend
+        let mut fb = Project::blank("FB Push");
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut fb, "demo-fb");
+        setting::auth::ENABLED.set(&mut fb, true);
+        setting::auth::TYPE.set(&mut fb, "Firebase Auth");
+        setting::auth::USERS_COLLECTION.set(&mut fb, "users");
+        setting::push::ENABLED.set(&mut fb, true);
+        let fb_calls = make_calls();
+        attach(&mut fb, &fb_calls);
+        let g = crate::export::codegen::Gen::new(&fb);
+        for c in &fb_calls {
+            assert!(problems(c, &fb).is_empty(), "Firebase {}: {:?}", c.kind, problems(c, &fb));
+        }
+        assert!(crate::action::dart_lines(&fb_calls[0], &g).join("\n").starts_with("triggerPushNotification("));
+        assert_eq!(crate::action::dart_lines(&fb_calls[1], &g).join("\n"), "final tok = await AppPushService.registerDeviceToken(askPermission: true, topic: 'alerts');");
+        assert_eq!(crate::action::dart_lines(&fb_calls[2], &g).join("\n"), "await AppPushService.unregisterDeviceToken();");
+        assert_eq!(crate::action::dart_lines(&fb_calls[3], &g).join("\n"), "await AppPushService.subscribeToTopic('alerts');");
+        assert_eq!(crate::action::dart_lines(&fb_calls[4], &g).join("\n"), "await AppPushService.unsubscribeFromTopic('alerts');");
+        assert_eq!(crate::action::dart_lines(&fb_calls[5], &g).join("\n"), "await AppPushService.cancelScheduledNotification('n-42');");
+        let fb_util = export_files(&fb).into_iter().find(|f| f.path == "lib/backend/push_notifications/push_notifications_util.dart").unwrap();
+        assert!(fb_util.text.contains("void triggerPushNotification(") && fb_util.text.contains("class AppPushService {"));
+        assert!(firebase_push_functions_js("users").contains("const kUsersCollection = 'users';"));
+
+        // 2. Firebase FCM Only (NO Firebase Auth, NO Firestore!)
+        let mut fcm = Project::blank("FCM Only");
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut fcm, "demo-fcm");
+        setting::push::ENABLED.set(&mut fcm, true);
+        setting::push::BACKEND.set(&mut fcm, "Firebase FCM Only");
+        let fcm_calls = make_calls();
+        attach(&mut fcm, &fcm_calls);
+        let g = crate::export::codegen::Gen::new(&fcm);
+        for c in &fcm_calls {
+            assert!(problems(c, &fcm).is_empty(), "FCM Only {}: {:?}", c.kind, problems(c, &fcm));
+        }
+        assert!(crate::action::dart_lines(&fcm_calls[0], &g).join("\n").contains("await AppPushService.triggerPushNotification("));
+        let fcm_files = crate::export::codegen::all_files(&fcm);
+        let fcm_util = fcm_files.iter().find(|f| f.path == "lib/backend/push_notifications/push_notifications_util.dart").unwrap();
+        assert!(fcm_util.text.contains("firebase_messaging") && !fcm_util.text.contains("cloud_firestore") && !fcm_util.text.contains("firebase_auth"), "{}", fcm_util.text);
+        let fcm_main = fcm_files.iter().find(|f| f.path == "lib/main.dart").unwrap();
+        assert!(fcm_main.text.contains("AppPushService.initializeAutoRegistration();"), "{}", fcm_main.text);
+        assert!(!fcm_files.iter().any(|f| f.path == "functions/push_notifications.js"));
+
+        // 3. Supabase Push ONLY (ZERO Firebase imports or packages anywhere!)
+        let mut sb = Project::blank("Supabase Push");
+        setting::supabase::ENABLED.set(&mut sb, true);
+        setting::supabase::URL.set(&mut sb, "https://example.supabase.co");
+        setting::supabase::ANON_KEY.set(&mut sb, "anon");
+        setting::auth::ENABLED.set(&mut sb, true);
+        setting::auth::TYPE.set(&mut sb, "Supabase");
+        setting::push::ENABLED.set(&mut sb, true);
+        setting::push::BACKEND.set(&mut sb, "Supabase");
+        let sb_calls = make_calls();
+        attach(&mut sb, &sb_calls);
+        let g = crate::export::codegen::Gen::new(&sb);
+        for c in &sb_calls {
+            assert!(problems(c, &sb).is_empty(), "Supabase {}: {:?}", c.kind, problems(c, &sb));
+        }
+        let sb_trig = crate::action::dart_lines(&sb_calls[0], &g).join("\n");
+        assert!(sb_trig.contains("await AppPushService.triggerPushNotification(") && sb_trig.contains("userIds: <String>['u1', 'u2']") && !sb_trig.contains("FirebaseFirestore"), "{sb_trig}");
+        let sb_files = crate::export::codegen::all_files(&sb);
+        let sb_util = sb_files.iter().find(|f| f.path == "lib/backend/push_notifications/push_notifications_util.dart").unwrap();
+        assert!(sb_util.text.contains("SupaFlow.client.from('push_tokens')") && sb_util.text.contains("send-push-notification"), "{}", sb_util.text);
+        for forbidden in ["firebase_core", "firebase_messaging", "cloud_firestore", "firebase_auth", "FirebaseFirestore", "FirebaseAuth"] {
+            assert!(!sb_util.text.contains(forbidden), "Supabase push util leaked {forbidden}:\n{}", sb_util.text);
+        }
+        let sb_pubspec = sb_files.iter().find(|f| f.path == "pubspec.yaml").unwrap();
+        assert!(!sb_pubspec.text.contains("firebase_messaging") && !sb_pubspec.text.contains("firebase_core"), "{}", sb_pubspec.text);
+        let sb_main = sb_files.iter().find(|f| f.path == "lib/main.dart").unwrap();
+        assert!(sb_main.text.contains("AppPushService.initializeAutoRegistration();"), "{}", sb_main.text);
+        assert!(widget_exports(&sb).contains("/backend/push_notifications/push_notifications_util.dart"));
+
+        // 4. Appwrite Push ONLY (ZERO Firebase imports or packages anywhere!)
+        let mut aw = Project::blank("Appwrite Push");
+        setting::appwrite::ENABLED.set(&mut aw, true);
+        setting::appwrite::ENDPOINT.set(&mut aw, "https://appwrite.example.com/v1");
+        setting::appwrite::PROJECT_ID.set(&mut aw, "proj1");
+        setting::auth::ENABLED.set(&mut aw, true);
+        setting::auth::TYPE.set(&mut aw, "Appwrite");
+        setting::push::ENABLED.set(&mut aw, true);
+        setting::push::BACKEND.set(&mut aw, "Appwrite");
+        let aw_calls = make_calls();
+        attach(&mut aw, &aw_calls);
+        let _g = crate::export::codegen::Gen::new(&aw);
+        for c in &aw_calls {
+            assert!(problems(c, &aw).is_empty(), "Appwrite {}: {:?}", c.kind, problems(c, &aw));
+        }
+        let aw_files = crate::export::codegen::all_files(&aw);
+        let aw_util = aw_files.iter().find(|f| f.path == "lib/backend/push_notifications/push_notifications_util.dart").unwrap();
+        assert!(aw_util.text.contains("createPushTarget") && aw_util.text.contains("AppwriteBackend.executeFunction"), "{}", aw_util.text);
+        for forbidden in ["firebase_core", "firebase_messaging", "cloud_firestore", "firebase_auth", "FirebaseFirestore", "FirebaseAuth"] {
+            assert!(!aw_util.text.contains(forbidden), "Appwrite push util leaked {forbidden}:\n{}", aw_util.text);
+        }
+        let aw_pubspec = aw_files.iter().find(|f| f.path == "pubspec.yaml").unwrap();
+        assert!(!aw_pubspec.text.contains("firebase_messaging") && !aw_pubspec.text.contains("firebase_core"), "{}", aw_pubspec.text);
+        let aw_main = aw_files.iter().find(|f| f.path == "lib/main.dart").unwrap();
+        assert!(aw_main.text.contains("AppPushService.initializeAutoRegistration();"), "{}", aw_main.text);
     }
 }

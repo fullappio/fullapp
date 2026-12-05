@@ -27,6 +27,11 @@ pub const ERROR_FIREBASE: &str = "Firebase Setup — Project uses Firebase Auth 
 pub const ERROR_SUPABASE: &str = "Supabase Setup — Supabase must be enabled in order to use Supabase Auth.";
 pub const ERROR_APPWRITE: &str = "Appwrite Setup — Appwrite must be enabled in order to use Appwrite Auth.";
 pub const ERROR_DATA_TYPE: &str = "Auth Setup — Authentication specifies user data type that does not exist.";
+pub const ERROR_IOS_GOOGLE_APP_STORE: &str = "Auth Setup — Google Sign-In on iOS requires Mobile Deployment App Store to be configured first (App Store Connect credentials and Apple Team ID).";
+pub const WARNING_IOS_GOOGLE_CLIENT_ID: &str = "Auth Setup — Google Sign-In on iOS needs an iOS Google Client ID in Mobile Deployment App Store (or a connected Firebase iOS app) to register the iOS callback URL scheme.";
+pub const ERROR_IOS_APPLE_APP_STORE: &str = "Auth Setup — Apple Sign-In on iOS requires Mobile Deployment App Store to be configured first (App Store Connect credentials and Apple Team ID).";
+
+pub const PLATFORMS: [&str; 3] = ["iOS", "Android", "Web"];
 
 pub struct Provider { pub name: &'static str, pub brand: bool, pub glyph: char, pub tutorial: &'static str, pub docs: &'static str }
 pub const FIREBASE_PROVIDERS: [Provider; 6] = [
@@ -63,6 +68,40 @@ pub fn providers_of(kind: &str) -> &'static [Provider] {
 }
 
 pub fn enabled(p: &Project) -> bool { setting::auth::ENABLED.on(p) }
+
+pub fn provider_enabled(p: &Project, name: &str) -> bool {
+    setting::auth::provider(name).on(p)
+}
+
+pub fn set_provider_enabled(p: &mut Project, name: &str, on: bool) {
+    setting::auth::provider(name).set(p, on);
+}
+
+pub fn platform_enabled(p: &Project, name: &str) -> bool {
+    setting::auth::platform(name).on(p)
+}
+
+pub fn set_platform_enabled(p: &mut Project, name: &str, on: bool) {
+    setting::auth::platform(name).set(p, on);
+}
+
+pub fn google_ios_enabled(p: &Project) -> bool {
+    enabled(p)
+        && auth_type(p) != UNSET
+        && auth_type(p) != "Custom"
+        && provider_enabled(p, "Google")
+        && platform_enabled(p, "iOS")
+        && crate::setting::platform_settings::enabled(p).contains(&"ios")
+}
+
+pub fn apple_ios_enabled(p: &Project) -> bool {
+    enabled(p)
+        && auth_type(p) != UNSET
+        && auth_type(p) != "Custom"
+        && provider_enabled(p, "Apple")
+        && platform_enabled(p, "iOS")
+        && crate::setting::platform_settings::enabled(p).contains(&"ios")
+}
 
 pub fn auth_type(p: &Project) -> String {
     let t = setting::auth::TYPE.get(p);
@@ -138,6 +177,28 @@ pub fn user_data_type(p: &Project) -> Option<&crate::core::model::DataType> {
     p.data_types.iter().find(|d| d.name == name)
 }
 
+/// Returns `(severity, message, target_section)` for every Authentication prerequisite issue so both
+/// UI banners and project diagnostics share one source of truth.
+pub fn prerequisite_issues(p: &Project) -> Vec<(u8, String, &'static str)> {
+    let mut v = vec![];
+    if !enabled(p) { return v; }
+    let kind = auth_type(p);
+    if kind == UNSET { return v; }
+    let app_store_ok = crate::setting::app_setting::mobile_deployment::app_store_ready(p);
+    if google_ios_enabled(p) {
+        if !app_store_ok {
+            v.push((2, ERROR_IOS_GOOGLE_APP_STORE.into(), "Mobile Deployment"));
+        }
+        if crate::setting::app_setting::mobile_deployment::reversed_google_client_id(p).is_none() {
+            v.push((1, WARNING_IOS_GOOGLE_CLIENT_ID.into(), "Mobile Deployment"));
+        }
+    }
+    if apple_ios_enabled(p) && !app_store_ok {
+        v.push((2, ERROR_IOS_APPLE_APP_STORE.into(), "Mobile Deployment"));
+    }
+    v
+}
+
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !enabled(p) { return v; }
@@ -154,6 +215,9 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
         _ => {}
     }
     if entry.is_some() && entry == logged { v.push((1, WARNING_SAME.into())); }
+    for (sev, msg, _) in prerequisite_issues(p) {
+        v.push((sev, msg));
+    }
     v
 }
 
@@ -258,18 +322,78 @@ pub fn android_strings(p: &Project) -> String {
     format!("    <string name=\"facebook_app_id\">{}</string>\n    <string name=\"fb_login_protocol_scheme\">fb{}</string>\n    <string name=\"facebook_client_token\">{}</string>\n", s(&id), s(&id), s(&token))
 }
 
-pub fn platform_file(p: &Project, path: &str, source: String) -> String {
-    let Some((id, _, name)) = facebook(p) else { return source };
-    match path {
-        "android/app/src/main/AndroidManifest.xml" if !source.contains("com.facebook.sdk.ApplicationId") => {
-            let meta = "        <meta-data android:name=\"com.facebook.sdk.ApplicationId\" android:value=\"@string/facebook_app_id\" />\n        <meta-data android:name=\"com.facebook.sdk.ClientToken\" android:value=\"@string/facebook_client_token\" />\n";
-            match source.rfind("    </application>") {
-                Some(at) => { let mut s = source; s.insert_str(at, meta); s }
-                None => source,
-            }
+const AUTH_XML_START: &str = "<!-- FullApp auth -->";
+const AUTH_XML_END: &str = "<!-- /FullApp auth -->";
+
+fn strip_auth_blocks(mut s: String) -> String {
+    while let Some(a) = s.find(AUTH_XML_START) {
+        let Some(rel_b) = s[a..].find(AUTH_XML_END) else { break };
+        let line_start = s[..a]
+            .rfind('\n')
+            .map(|n| n + 1)
+            .filter(|&ls| s[ls..a].trim().is_empty())
+            .unwrap_or(a);
+        let mut after = a + rel_b + AUTH_XML_END.len();
+        if s[after..].starts_with('\n') {
+            after += 1;
         }
-        "ios/Runner/Info.plist" if !source.contains("<key>FacebookAppID</key>") => {
-            let mut s = source;
+        s.replace_range(line_start..after, "");
+    }
+    s
+}
+
+pub fn platform_file(p: &Project, path: &str, source: String) -> String {
+    let mut s = match path {
+        "ios/Runner/Runner.entitlements" => {
+            let mut out = strip_auth_blocks(source);
+            if apple_ios_enabled(p) && !out.contains("<key>com.apple.developer.applesignin</key>") {
+                if let Some(at) = out.rfind("</dict>") {
+                    let line = out[..at].rfind('\n').map(|n| n + 1).unwrap_or(at);
+                    let at = if out[line..at].trim().is_empty() { line } else { at };
+                    out.insert_str(
+                        at,
+                        &format!("    {AUTH_XML_START}\n    <key>com.apple.developer.applesignin</key>\n    <array>\n        <string>Default</string>\n    </array>\n    {AUTH_XML_END}\n"),
+                    );
+                }
+            }
+            out
+        }
+        "ios/Runner/Info.plist" => {
+            let mut out = strip_auth_blocks(source);
+            if google_ios_enabled(p) {
+                if let Some(scheme) = crate::setting::app_setting::mobile_deployment::reversed_google_client_id(p) {
+                    let entry = format!("<string>{}</string>", xml(&scheme));
+                    if !out.contains(&entry) {
+                        let dict = format!("        {AUTH_XML_START}\n        <dict>\n        <key>CFBundleTypeRole</key>\n        <string>Editor</string>\n        <key>CFBundleURLSchemes</key>\n        <array>\n        {entry}\n        </array>\n        </dict>\n        {AUTH_XML_END}\n");
+                        let types = "<key>CFBundleURLTypes</key>\n    <array>\n";
+                        match out.find(types) {
+                            Some(at) => out.insert_str(at + types.len(), &dict),
+                            None => {
+                                if let Some(at) = out.rfind("</dict>") {
+                                    let line = out[..at].rfind('\n').map(|n| n + 1).unwrap_or(at);
+                                    let at = if out[line..at].trim().is_empty() { line } else { at };
+                                    out.insert_str(
+                                        at,
+                                        &format!("    {AUTH_XML_START}\n    <key>CFBundleURLTypes</key>\n    <array>\n        <dict>\n        <key>CFBundleTypeRole</key>\n        <string>Editor</string>\n        <key>CFBundleURLSchemes</key>\n        <array>\n        {entry}\n        </array>\n        </dict>\n    </array>\n    {AUTH_XML_END}\n"),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            out
+        }
+        _ => source,
+    };
+    let Some((id, _, name)) = facebook(p) else { return s };
+    match path {
+        "android/app/src/main/AndroidManifest.xml" if !s.contains("com.facebook.sdk.ApplicationId") => {
+            let meta = "        <meta-data android:name=\"com.facebook.sdk.ApplicationId\" android:value=\"@string/facebook_app_id\" />\n        <meta-data android:name=\"com.facebook.sdk.ClientToken\" android:value=\"@string/facebook_client_token\" />\n";
+            if let Some(at) = s.rfind("    </application>") { s.insert_str(at, meta); }
+            s
+        }
+        "ios/Runner/Info.plist" if !s.contains("<key>FacebookAppID</key>") => {
             let scheme = format!("        <dict>\n        <key>CFBundleURLSchemes</key>\n        <array>\n        <string>fb{}</string>\n        </array>\n        </dict>\n", xml(&id));
             let keys = format!("    <key>FacebookAppID</key>\n    <string>{}</string>\n    <key>FacebookClientToken</key>\n    <string>{}</string>\n    <key>FacebookDisplayName</key>\n    <string>{}</string>\n    <key>LSApplicationQueriesSchemes</key>\n    <array>\n        <string>fbapi</string>\n        <string>fb-messenger-share-api</string>\n    </array>\n",
                 xml(&id), xml(setting::auth::FACEBOOK_CLIENT_TOKEN.str(p)), xml(&name));
@@ -285,6 +409,6 @@ pub fn platform_file(p: &Project, path: &str, source: String) -> String {
             }
             s
         }
-        _ => source,
+        _ => s,
     }
 }

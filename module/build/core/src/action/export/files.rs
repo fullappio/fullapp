@@ -75,9 +75,18 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         add(true, "lib/walkthroughs/walkthroughs.dart", walkthroughs_file(p));
     }
     add(uses(p, &["firebase_analytics"]) && firebase(p), "lib/backend/firebase_analytics/analytics.dart", ANALYTICS.into());
-    if uses(p, &["trigger_push_notification"]) && firebase(p) {
-        add(true, "lib/backend/push_notifications/push_notifications_util.dart", crate::setting::app_setting::push::util_dart(p, PUSH_UTIL));
-        add(true, "functions/push_notifications.js", crate::setting::app_setting::push::functions_js(p, PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(setting::auth::USERS_COLLECTION.str(p).trim()))));
+    if exports_push_util(p) {
+        add(true, "lib/backend/push_notifications/push_notifications_util.dart", push_util_dart(p));
+    }
+    if exports_firebase_push_functions(p) {
+        add(
+            true,
+            "functions/push_notifications.js",
+            crate::setting::app_setting::push::functions_js(
+                p,
+                firebase_push_functions_js(setting::auth::USERS_COLLECTION.str(p)),
+            ),
+        );
     }
     if crate::setting::integration::payment::model::enabled(p, crate::setting::integration::payment::model::Provider::Stripe) || uses(p, &["stripe_payment"]) {
         let with_payment = uses(p, &["stripe_payment"]) && firebase(p);
@@ -108,10 +117,17 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     v
 }
 
+pub fn firebase_push_functions_js(users_collection: &str) -> String {
+    PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(users_collection.trim()))
+}
+
 pub fn function_modules(p: &Project) -> Vec<&'static str> {
     let mut v = vec![];
     let fb = firebase(p);
-    for (kinds, module) in [(&["trigger_push_notification"][..], "push_notifications"), (&["stripe_payment"][..], "stripe"), (&["braintree"][..], "braintree"), (&["razorpay"][..], "razorpay"), (&["onesignal"][..], "onesignal"), (&["ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"][..], "ai_agents")] {
+    if exports_firebase_push_functions(p) {
+        v.push("push_notifications");
+    }
+    for (kinds, module) in [(&["stripe_payment"][..], "stripe"), (&["braintree"][..], "braintree"), (&["razorpay"][..], "razorpay"), (&["onesignal"][..], "onesignal"), (&["ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"][..], "ai_agents")] {
         if fb && uses(p, kinds) {
             v.push(module);
         }
@@ -881,6 +897,509 @@ void registerPushNotificationToken(String usersCollection) {
   });
 }
 "#;
+
+fn push_util_dart(p: &Project) -> String {
+    use crate::setting::app_setting::push;
+    let default_topic = dart_str(setting::push::DEFAULT_TOPIC.get(p).trim());
+    let auto_prompt = push::auto_prompt(p);
+    match push_export_mode(p) {
+        Some(PushExportMode::FirebaseFull) => {
+            let mut out = push::util_dart(p, PUSH_UTIL);
+            let users_col = dart_str(setting::auth::USERS_COLLECTION.str(p).trim());
+            let perm_line = if auto_prompt || uses(p, &["register_push_token"]) {
+                "    if (askPermission) {\n      await FirebaseMessaging.instance.requestPermission();\n    }\n"
+            } else {
+                ""
+            };
+            out.push_str(&format!(
+                r#"
+class AppPushService {{
+  static const String usersCollection = {users_col};
+  static const String defaultTopic = {default_topic};
+
+  static Future<String?> registerDeviceToken({{
+    bool askPermission = true,
+    String? topic,
+  }}) async {{
+    if (Firebase.apps.isEmpty || kIsWeb) return null;
+{perm_line}    if (defaultTargetPlatform == TargetPlatform.iOS) {{
+      final apns = await FirebaseMessaging.instance.getAPNSToken();
+      if (apns == null) return null;
+    }}
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) return null;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {{
+      await FirebaseFirestore.instance
+          .collection(usersCollection)
+          .doc(user.uid)
+          .collection('fcm_tokens')
+          .doc(token)
+          .set({{
+        'fcm_token': token,
+        'device_type': defaultTargetPlatform == TargetPlatform.iOS ? 'iOS' : 'Android',
+        'created_at': FieldValue.serverTimestamp(),
+      }});
+    }}
+    final targetTopic = (topic != null && topic.isNotEmpty) ? topic : defaultTopic;
+    if (targetTopic.isNotEmpty) {{
+      await FirebaseMessaging.instance.subscribeToTopic(targetTopic);
+    }}
+    return token;
+  }}
+
+  static Future<void> unregisterDeviceToken() async {{
+    if (Firebase.apps.isEmpty || kIsWeb) return;
+    final token = await FirebaseMessaging.instance.getToken();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && token != null && token.isNotEmpty) {{
+      await FirebaseFirestore.instance
+          .collection(usersCollection)
+          .doc(user.uid)
+          .collection('fcm_tokens')
+          .doc(token)
+          .delete();
+    }}
+    await FirebaseMessaging.instance.deleteToken();
+  }}
+
+  static Future<void> subscribeToTopic(String topic) async {{
+    if (Firebase.apps.isEmpty || kIsWeb || topic.isEmpty) return;
+    await FirebaseMessaging.instance.subscribeToTopic(topic);
+  }}
+
+  static Future<void> unsubscribeFromTopic(String topic) async {{
+    if (Firebase.apps.isEmpty || kIsWeb || topic.isEmpty) return;
+    await FirebaseMessaging.instance.unsubscribeFromTopic(topic);
+  }}
+
+  static Future<void> cancelScheduledNotification(String notificationId) async {{
+    if (Firebase.apps.isEmpty || notificationId.isEmpty) return;
+    await FirebaseFirestore.instance
+        .collection(kUserPushNotificationsCollectionName)
+        .doc(notificationId)
+        .delete();
+  }}
+}}
+"#
+            ));
+            out
+        }
+        Some(PushExportMode::FirebaseFcmOnly) => format!(
+            r#"import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+
+class AppPushService {{
+  static const String defaultTopic = {default_topic};
+  static bool _autoRegistered = false;
+
+  static void initializeAutoRegistration() {{
+    if (_autoRegistered || Firebase.apps.isEmpty || kIsWeb) return;
+    _autoRegistered = true;
+    registerDeviceToken(askPermission: {auto_prompt});
+  }}
+
+  static Future<String?> registerDeviceToken({{
+    bool askPermission = true,
+    String? topic,
+  }}) async {{
+    if (Firebase.apps.isEmpty || kIsWeb) return null;
+    if (askPermission) {{
+      await FirebaseMessaging.instance.requestPermission();
+    }}
+    if (defaultTargetPlatform == TargetPlatform.iOS) {{
+      final apns = await FirebaseMessaging.instance.getAPNSToken();
+      if (apns == null) return null;
+    }}
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) return null;
+    final targetTopic = (topic != null && topic.isNotEmpty) ? topic : defaultTopic;
+    if (targetTopic.isNotEmpty) {{
+      await FirebaseMessaging.instance.subscribeToTopic(targetTopic);
+    }}
+    return token;
+  }}
+
+  static Future<void> unregisterDeviceToken() async {{
+    if (Firebase.apps.isEmpty || kIsWeb) return;
+    await FirebaseMessaging.instance.deleteToken();
+  }}
+
+  static Future<void> subscribeToTopic(String topic) async {{
+    if (Firebase.apps.isEmpty || kIsWeb || topic.isEmpty) return;
+    await FirebaseMessaging.instance.subscribeToTopic(topic);
+  }}
+
+  static Future<void> unsubscribeFromTopic(String topic) async {{
+    if (Firebase.apps.isEmpty || kIsWeb || topic.isEmpty) return;
+    await FirebaseMessaging.instance.unsubscribeFromTopic(topic);
+  }}
+
+  static Future<void> triggerPushNotification({{
+    required String notificationTitle,
+    required String notificationText,
+    String? notificationImageUrl,
+    List<String> userIds = const [],
+    String initialPageName = '',
+    DateTime? scheduledTime,
+  }}) async {{
+    debugPrint(
+      'FCM Only push trigger (dispatch from your backend): $notificationTitle - $notificationText (users: $userIds, page: $initialPageName, scheduled: $scheduledTime)',
+    );
+  }}
+
+  static Future<void> cancelScheduledNotification(String notificationId) async {{
+    debugPrint('FCM Only cancel scheduled push: $notificationId');
+  }}
+}}
+"#
+        ),
+        Some(PushExportMode::Supabase) => {
+            let use_fcm = push::uses_fcm_transport(p);
+            let fcm_imports = if use_fcm {
+                "import 'package:firebase_core/firebase_core.dart';\nimport 'package:firebase_messaging/firebase_messaging.dart';\n"
+            } else {
+                ""
+            };
+            let register_body = if use_fcm {
+                r#"    if (kIsWeb || Firebase.apps.isEmpty) return null;
+    if (askPermission) {
+      await FirebaseMessaging.instance.requestPermission();
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final apns = await FirebaseMessaging.instance.getAPNSToken();
+      if (apns == null) return null;
+    }
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) return null;
+    _lastToken = token;
+    final targetTopic = (topic != null && topic.isNotEmpty) ? topic : defaultTopic;
+    if (targetTopic.isNotEmpty) {
+      await FirebaseMessaging.instance.subscribeToTopic(targetTopic);
+    }
+    final userId = SupaFlow.currentUser?.id;
+    if (SupaFlow.ready && userId != null && userId.isNotEmpty) {
+      await SupaFlow.client.from('push_tokens').upsert({
+        'user_id': userId,
+        'token': token,
+        'platform': _platform,
+        if (targetTopic.isNotEmpty) 'topics': <String>[targetTopic],
+      }, onConflict: 'token');
+    }
+    return token;"#
+            } else {
+                r#"    final token = _lastToken;
+    if (token == null || token.isEmpty) return null;
+    final targetTopic = (topic != null && topic.isNotEmpty) ? topic : defaultTopic;
+    final userId = SupaFlow.currentUser?.id;
+    if (SupaFlow.ready && userId != null && userId.isNotEmpty) {
+      await SupaFlow.client.from('push_tokens').upsert({
+        'user_id': userId,
+        'token': token,
+        'platform': _platform,
+        if (targetTopic.isNotEmpty) 'topics': <String>[targetTopic],
+      }, onConflict: 'token');
+    }
+    return token;"#
+            };
+            let unregister_token = if use_fcm {
+                "    final token = _lastToken ?? (!kIsWeb && Firebase.apps.isNotEmpty ? await FirebaseMessaging.instance.getToken() : null);\n"
+            } else {
+                "    final token = _lastToken;\n"
+            };
+            let unregister_fcm = if use_fcm {
+                "    if (!kIsWeb && Firebase.apps.isNotEmpty) {\n      await FirebaseMessaging.instance.deleteToken();\n    }\n"
+            } else {
+                ""
+            };
+            let sub_fcm = if use_fcm {
+                "    if (!kIsWeb && Firebase.apps.isNotEmpty) {\n      await FirebaseMessaging.instance.subscribeToTopic(topic);\n    }\n"
+            } else {
+                ""
+            };
+            let unsub_fcm = if use_fcm {
+                "    if (!kIsWeb && Firebase.apps.isNotEmpty) {\n      await FirebaseMessaging.instance.unsubscribeFromTopic(topic);\n    }\n"
+            } else {
+                ""
+            };
+            format!(
+                r#"{fcm_imports}import 'package:flutter/foundation.dart';
+import '/backend/supabase/supabase.dart';
+
+class AppPushService {{
+  static const String defaultTopic = {default_topic};
+  static String? _lastToken;
+  static bool _autoRegistered = false;
+
+  static String get _platform => kIsWeb
+      ? 'web'
+      : defaultTargetPlatform == TargetPlatform.iOS
+          ? 'ios'
+          : defaultTargetPlatform == TargetPlatform.android
+              ? 'android'
+              : 'other';
+
+  static void initializeAutoRegistration() {{
+    if (_autoRegistered || !SupaFlow.ready) return;
+    _autoRegistered = true;
+    SupaFlow.client.auth.onAuthStateChange.listen((state) {{
+      if (state.session?.user != null) {{
+        registerDeviceToken(askPermission: {auto_prompt});
+      }}
+    }});
+    if (SupaFlow.currentUser != null) {{
+      registerDeviceToken(askPermission: {auto_prompt});
+    }}
+  }}
+
+  static Future<String?> setDeviceToken(String token, {{String? topic}}) async {{
+    _lastToken = token;
+    return registerDeviceToken(askPermission: false, topic: topic);
+  }}
+
+  static Future<String?> registerDeviceToken({{
+    bool askPermission = true,
+    String? topic,
+  }}) async {{
+{register_body}
+  }}
+
+  static Future<void> unregisterDeviceToken() async {{
+{unregister_token}    if (SupaFlow.ready && token != null && token.isNotEmpty) {{
+      await SupaFlow.client.from('push_tokens').delete().eq('token', token);
+    }}
+    _lastToken = null;
+{unregister_fcm}  }}
+
+  static Future<void> subscribeToTopic(String topic) async {{
+    if (topic.isEmpty) return;
+{sub_fcm}    final token = _lastToken;
+    if (SupaFlow.ready && token != null && token.isNotEmpty) {{
+      final rows = await SupaFlow.client.from('push_tokens').select('topics').eq('token', token);
+      final current = rows.isNotEmpty && rows.first['topics'] is List
+          ? List<String>.from((rows.first['topics'] as List).map((e) => e.toString()))
+          : <String>[];
+      if (!current.contains(topic)) {{
+        current.add(topic);
+        await SupaFlow.client.from('push_tokens').update({{'topics': current}}).eq('token', token);
+      }}
+    }}
+  }}
+
+  static Future<void> unsubscribeFromTopic(String topic) async {{
+    if (topic.isEmpty) return;
+{unsub_fcm}    final token = _lastToken;
+    if (SupaFlow.ready && token != null && token.isNotEmpty) {{
+      final rows = await SupaFlow.client.from('push_tokens').select('topics').eq('token', token);
+      if (rows.isNotEmpty && rows.first['topics'] is List) {{
+        final current = List<String>.from((rows.first['topics'] as List).map((e) => e.toString()));
+        current.remove(topic);
+        await SupaFlow.client.from('push_tokens').update({{'topics': current}}).eq('token', token);
+      }}
+    }}
+  }}
+
+  static Future<void> triggerPushNotification({{
+    required String notificationTitle,
+    required String notificationText,
+    String? notificationImageUrl,
+    List<String> userIds = const [],
+    String initialPageName = '',
+    DateTime? scheduledTime,
+  }}) async {{
+    if (!SupaFlow.ready) return;
+    await SupaFlow.client.functions.invoke(
+      'send-push-notification',
+      body: <String, dynamic>{{
+        'title': notificationTitle,
+        'body': notificationText,
+        if (notificationImageUrl != null && notificationImageUrl.isNotEmpty) 'image_url': notificationImageUrl,
+        if (userIds.isNotEmpty) 'users': userIds,
+        if (initialPageName.isNotEmpty) 'page': initialPageName,
+        if (scheduledTime != null) 'scheduled_time': scheduledTime.toUtc().toIso8601String(),
+      }},
+    );
+  }}
+
+  static Future<void> cancelScheduledNotification(String notificationId) async {{
+    if (!SupaFlow.ready || notificationId.isEmpty) return;
+    await SupaFlow.client.from('push_notifications').delete().eq('id', notificationId);
+  }}
+}}
+"#
+            )
+        }
+        Some(PushExportMode::Appwrite) => {
+            let use_fcm = push::uses_fcm_transport(p);
+            let fcm_imports = if use_fcm {
+                "import 'package:firebase_core/firebase_core.dart';\nimport 'package:firebase_messaging/firebase_messaging.dart';\n"
+            } else {
+                ""
+            };
+            let register_body = if use_fcm {
+                r#"    if (kIsWeb || Firebase.apps.isEmpty) return null;
+    if (askPermission) {
+      await FirebaseMessaging.instance.requestPermission();
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final apns = await FirebaseMessaging.instance.getAPNSToken();
+      if (apns == null) return null;
+    }
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) return null;
+    _lastToken = token;
+    final targetTopic = (topic != null && topic.isNotEmpty) ? topic : defaultTopic;
+    if (targetTopic.isNotEmpty) {
+      await FirebaseMessaging.instance.subscribeToTopic(targetTopic);
+    }
+    if (AppwriteBackend.configured) {
+      try {
+        final target = await AppwriteBackend.account.createPushTarget(
+          targetId: ID.unique(),
+          identifier: token,
+        );
+        _targetId = target.$id;
+      } catch (_) {}
+    }
+    return token;"#
+            } else {
+                r#"    final token = _lastToken;
+    if (token == null || token.isEmpty) return null;
+    if (AppwriteBackend.configured) {
+      try {
+        final target = await AppwriteBackend.account.createPushTarget(
+          targetId: ID.unique(),
+          identifier: token,
+        );
+        _targetId = target.$id;
+      } catch (_) {}
+    }
+    return token;"#
+            };
+            let unregister_fcm = if use_fcm {
+                "    if (!kIsWeb && Firebase.apps.isNotEmpty) {\n      await FirebaseMessaging.instance.deleteToken();\n    }\n"
+            } else {
+                ""
+            };
+            let sub_fcm = if use_fcm {
+                "    if (!kIsWeb && Firebase.apps.isNotEmpty) {\n      await FirebaseMessaging.instance.subscribeToTopic(topic);\n    }\n"
+            } else {
+                ""
+            };
+            let unsub_fcm = if use_fcm {
+                "    if (!kIsWeb && Firebase.apps.isNotEmpty) {\n      await FirebaseMessaging.instance.unsubscribeFromTopic(topic);\n    }\n"
+            } else {
+                ""
+            };
+            format!(
+                r#"import 'dart:convert';
+{fcm_imports}import 'package:flutter/foundation.dart';
+import '/backend/appwrite/appwrite.dart';
+
+class AppPushService {{
+  static const String defaultTopic = {default_topic};
+  static String? _lastToken;
+  static String? _targetId;
+  static bool _autoRegistered = false;
+
+  static void initializeAutoRegistration() {{
+    if (_autoRegistered || !AppwriteBackend.configured) return;
+    _autoRegistered = true;
+    Future<void>(() async {{
+      try {{
+        await AppwriteBackend.account.get();
+        await registerDeviceToken(askPermission: {auto_prompt});
+      }} catch (_) {{}}
+    }});
+  }}
+
+  static Future<String?> setDeviceToken(String token, {{String? topic}}) async {{
+    _lastToken = token;
+    return registerDeviceToken(askPermission: false, topic: topic);
+  }}
+
+  static Future<String?> registerDeviceToken({{
+    bool askPermission = true,
+    String? topic,
+  }}) async {{
+{register_body}
+  }}
+
+  static Future<void> unregisterDeviceToken() async {{
+    if (AppwriteBackend.configured && _targetId != null && _targetId!.isNotEmpty) {{
+      try {{
+        await AppwriteBackend.account.deletePushTarget(targetId: _targetId!);
+      }} catch (_) {{}}
+    }}
+    _targetId = null;
+    _lastToken = null;
+{unregister_fcm}  }}
+
+  static Future<void> subscribeToTopic(String topic) async {{
+    if (topic.isEmpty) return;
+{sub_fcm}    if (AppwriteBackend.configured) {{
+      await AppwriteBackend.executeFunction(
+        'send-push-notification',
+        body: jsonEncode(<String, dynamic>{{
+          'action': 'subscribe',
+          'topic': topic,
+          if (_targetId != null) 'target_id': _targetId,
+        }}),
+      );
+    }}
+  }}
+
+  static Future<void> unsubscribeFromTopic(String topic) async {{
+    if (topic.isEmpty) return;
+{unsub_fcm}    if (AppwriteBackend.configured) {{
+      await AppwriteBackend.executeFunction(
+        'send-push-notification',
+        body: jsonEncode(<String, dynamic>{{
+          'action': 'unsubscribe',
+          'topic': topic,
+          if (_targetId != null) 'target_id': _targetId,
+        }}),
+      );
+    }}
+  }}
+
+  static Future<void> triggerPushNotification({{
+    required String notificationTitle,
+    required String notificationText,
+    String? notificationImageUrl,
+    List<String> userIds = const [],
+    String initialPageName = '',
+    DateTime? scheduledTime,
+  }}) async {{
+    if (!AppwriteBackend.configured) return;
+    await AppwriteBackend.executeFunction(
+      'send-push-notification',
+      body: jsonEncode(<String, dynamic>{{
+        'title': notificationTitle,
+        'body': notificationText,
+        if (notificationImageUrl != null && notificationImageUrl.isNotEmpty) 'image_url': notificationImageUrl,
+        if (userIds.isNotEmpty) 'users': userIds,
+        if (initialPageName.isNotEmpty) 'page': initialPageName,
+        if (scheduledTime != null) 'scheduled_time': scheduledTime.toUtc().toIso8601String(),
+      }}),
+    );
+  }}
+
+  static Future<void> cancelScheduledNotification(String notificationId) async {{
+    if (!AppwriteBackend.configured || notificationId.isEmpty) return;
+    await AppwriteBackend.executeFunction(
+      'send-push-notification',
+      body: jsonEncode(<String, dynamic>{{'action': 'cancel', 'id': notificationId}}),
+    );
+  }}
+}}
+"#
+            )
+        }
+        None => String::new(),
+    }
+}
 
 const PUSH_FUNCTIONS: &str = r#"const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");

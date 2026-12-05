@@ -285,6 +285,20 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
             }
         }
         "trigger_push_notification" => pv.snack = Some((format!("🔔 {}", c.get("title")), time + 3.0)),
+        "register_push_token" => {
+            out = Some("simulated_push_token".into());
+            let topic = c.get("topic").trim();
+            let msg = if topic.is_empty() {
+                "🔔 Push token registered (simulated)".to_string()
+            } else {
+                format!("🔔 Push token registered for topic \"{topic}\" (simulated)")
+            };
+            pv.snack = Some((msg, time + 3.0));
+        }
+        "unregister_push_token" => pv.snack = Some(("🔕 Push token unregistered (simulated)".into(), time + 3.0)),
+        "subscribe_push_topic" => pv.snack = Some((format!("🔔 Subscribed to topic \"{}\"", c.get("topic").trim()), time + 3.0)),
+        "unsubscribe_push_topic" => pv.snack = Some((format!("🔕 Unsubscribed from topic \"{}\"", c.get("topic").trim()), time + 3.0)),
+        "cancel_scheduled_push" => pv.snack = Some((format!("🔕 Cancelled scheduled push \"{}\"", c.get("notification_id").trim()), time + 3.0)),
         "onesignal" => pv.snack = Some(("OneSignal Actions doesn't work in Preview Mode.".into(), time + 3.0)),
         "shader_animation" => {
             if let Ok(id) = c.get("widget").parse::<u64>() {

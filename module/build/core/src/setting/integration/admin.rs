@@ -1761,7 +1761,117 @@ impl Conn {
                 let v = json_of(call("POST", &format!("{base}/messaging/messages/push"), &h, Some(payload.to_string()))?)?;
                 Ok(if str_at(&v, "/$id").is_empty() { "sent".into() } else { str_at(&v, "/$id").to_string() })
             }
-            Conn::Supabase { .. } | Conn::Sqlite { .. } => Err("Push notifications are sent through Firebase or Appwrite.".into()),
+            Conn::Supabase { .. } => {
+                let v = self.invoke_function(
+                    "send-push-notification",
+                    &json!({"title": title, "body": body, "target": target}),
+                )?;
+                Ok(if str_at(&v, "/id").is_empty() { "sent".into() } else { str_at(&v, "/id").to_string() })
+            }
+            Conn::Sqlite { .. } => Err("Push notifications are not supported on SQLite.".into()),
+        }
+    }
+
+    /// Creates or updates an Appwrite Messaging APNs provider automatically from Mobile Deployment App Store credentials.
+    #[allow(clippy::too_many_arguments)]
+    pub fn upsert_appwrite_apns_provider(
+        &self,
+        provider_id: &str,
+        name: &str,
+        auth_key_pem: &str,
+        auth_key_id: &str,
+        team_id: &str,
+        bundle_id: &str,
+        sandbox: bool,
+    ) -> Result<Item, String> {
+        self.ready()?;
+        match self {
+            Conn::Appwrite { .. } => {
+                let (base, h) = self.aw();
+                let payload = json!({
+                    "providerId": provider_id,
+                    "name": name,
+                    "authKey": auth_key_pem,
+                    "authKeyId": auth_key_id,
+                    "teamId": team_id,
+                    "bundleId": bundle_id,
+                    "sandbox": sandbox,
+                    "enabled": true
+                });
+                let reply = call_bytes_raw(
+                    "POST",
+                    &format!("{base}/messaging/providers/apns"),
+                    &h,
+                    Some("application/json"),
+                    payload.to_string().into_bytes(),
+                )?;
+                if reply.status == 409 {
+                    let update = json!({
+                        "name": name,
+                        "authKey": auth_key_pem,
+                        "authKeyId": auth_key_id,
+                        "teamId": team_id,
+                        "bundleId": bundle_id,
+                        "sandbox": sandbox,
+                        "enabled": true
+                    });
+                    call("PATCH", &format!("{base}/messaging/providers/apns/{}", encode(provider_id)), &h, Some(update.to_string()))?;
+                } else {
+                    check_reply(reply)?;
+                }
+                Ok(Item {
+                    id: provider_id.into(),
+                    name: name.into(),
+                    detail: format!("APNS · {}", if sandbox { "sandbox" } else { "production" }),
+                })
+            }
+            _ => Err("APNs Messaging providers are only provisioned on Appwrite.".into()),
+        }
+    }
+
+    /// Creates or updates an Appwrite Messaging FCM provider automatically from a Firebase Service Account JSON.
+    pub fn upsert_appwrite_fcm_provider(
+        &self,
+        provider_id: &str,
+        name: &str,
+        service_account_json: &str,
+    ) -> Result<Item, String> {
+        self.ready()?;
+        match self {
+            Conn::Appwrite { .. } => {
+                let (base, h) = self.aw();
+                let sa: Value = serde_json::from_str(service_account_json)
+                    .map_err(|e| format!("Invalid Firebase service account JSON for FCM provider: {e}"))?;
+                let payload = json!({
+                    "providerId": provider_id,
+                    "name": name,
+                    "serviceAccountJSON": sa,
+                    "enabled": true
+                });
+                let reply = call_bytes_raw(
+                    "POST",
+                    &format!("{base}/messaging/providers/fcm"),
+                    &h,
+                    Some("application/json"),
+                    payload.to_string().into_bytes(),
+                )?;
+                if reply.status == 409 {
+                    let update = json!({
+                        "name": name,
+                        "serviceAccountJSON": sa,
+                        "enabled": true
+                    });
+                    call("PATCH", &format!("{base}/messaging/providers/fcm/{}", encode(provider_id)), &h, Some(update.to_string()))?;
+                } else {
+                    check_reply(reply)?;
+                }
+                Ok(Item {
+                    id: provider_id.into(),
+                    name: name.into(),
+                    detail: "FCM · enabled".into(),
+                })
+            }
+            _ => Err("FCM Messaging providers are only provisioned on Appwrite.".into()),
         }
     }
 }

@@ -9,31 +9,77 @@ pub const TIP_SCHEDULING: &str = "Allow you or your users to schedule push notif
 pub const TIP_AUTO_PROMPT: &str = "If true, your app will automatically prompt the user for permission to receive push notifications when your app detects that this is necessary. If false, you will need to manually request permission using the Request Permissions action at the appropriate time in your app.\n\nOn web, prefer the manual flow: browsers require a user gesture to show the permission prompt. Safari rejects a gesture-less request outright and Chrome deprioritizes it, so an automatic prompt right after login is unreliable.";
 pub const PERMISSION_BANNER: &str = "Turn on the Notifications permission in the Permissions tab and give it a permission message.";
 
+pub const BACKENDS: [(&str, &str); 5] = [
+    ("Firebase", "Firebase (Cloud Functions + FCM)"),
+    ("Firebase FCM Only", "Firebase FCM Only (Push without Firebase backend)"),
+    ("Supabase", "Supabase (Edge Function + APNs / FCM)"),
+    ("Appwrite", "Appwrite (Messaging APNs / FCM)"),
+    ("OneSignal", "OneSignal"),
+];
+
 pub const ERROR_CONFIG: &str = "Push Notifications Config — In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.";
 pub const ERROR_NOT_DEPLOYED: &str = "Push Notifications Config — Firebase functions not deployed for push notifications.";
+pub const ERROR_FCM_ONLY_FIREBASE: &str = "Push Notifications Config — Firebase FCM Only needs a Firebase project connected in Project Settings › Backend › Firebase (no Firebase Auth or Firestore required).";
+pub const ERROR_SUPABASE_BACKEND: &str = "Push Notifications Config — Supabase push requires Supabase to be enabled and configured in Project Settings › Backend › Supabase.";
+pub const ERROR_SUPABASE_NOT_DEPLOYED: &str = "Push Notifications Config — Supabase push tables and Edge Function are not deployed yet. Click Deploy Push System.";
+pub const ERROR_APPWRITE_BACKEND: &str = "Push Notifications Config — Appwrite push requires Appwrite to be enabled and configured in Project Settings › Backend › Appwrite.";
+pub const ERROR_APPWRITE_NOT_DEPLOYED: &str = "Push Notifications Config — Appwrite Messaging providers (APNs/FCM) are not deployed yet. Click Deploy Push System.";
+pub const ERROR_ONESIGNAL_BACKEND: &str = "Push Notifications Config — OneSignal push requires OneSignal to be enabled and configured in Settings › OneSignal.";
+pub const WARNING_IOS_APP_STORE_APNS: &str = "Push Notifications Config — iOS push delivery requires Apple Team ID and App Store / APNs key in Mobile Deployment App Store.";
 pub const DEPLOY_MESSAGE: &str = "Deploying the push notification functions needs your Firebase account: export the code, then run « firebase deploy --only functions ».";
 
 pub fn enabled(p: &Project) -> bool { setting::push::ENABLED.on(p) }
+
+pub fn backend(p: &Project) -> &'static str {
+    let raw = setting::push::BACKEND.get(p);
+    BACKENDS
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(raw.trim()))
+        .map(|(k, _)| *k)
+        .unwrap_or("Firebase")
+}
+
+pub fn is_fcm_only(p: &Project) -> bool {
+    enabled(p) && backend(p) == "Firebase FCM Only"
+}
+
+pub fn uses_fcm_transport(p: &Project) -> bool {
+    if !enabled(p) {
+        return fcm_bridge_active(p);
+    }
+    match backend(p) {
+        "Firebase" | "Firebase FCM Only" => crate::setting::project_setup::firebase::export::ready(p),
+        "Supabase" | "Appwrite" => {
+            setting::push::USE_FCM_TRANSPORT.on(p)
+                && crate::setting::project_setup::firebase::export::ready(p)
+        }
+        _ => false,
+    }
+}
+
 pub fn scheduling(p: &Project) -> bool { enabled(p) && setting::push::SCHEDULING.on(p) }
 pub fn auto_prompt(p: &Project) -> bool { setting::push::PERMISSION_ON_LAUNCH.on(p) }
 
 pub fn firebase_push_active(p: &Project) -> bool {
     let fb_on = crate::setting::project_setup::firebase::export::enabled(p);
-    (enabled(p) && fb_on)
+    (enabled(p) && matches!(backend(p), "Firebase" | "Firebase FCM Only") && fb_on)
         || (crate::setting::project_setup::firebase::export::ready(p)
             && crate::action::export::uses(p, &["trigger_push_notification"]))
 }
 
 pub fn supabase_push_active(p: &Project) -> bool {
-    setting::supabase::ENABLED.on(p) && setting::supabase::PUSH.on(p)
+    setting::supabase::ENABLED.on(p)
+        && (setting::supabase::PUSH.on(p) || (enabled(p) && backend(p) == "Supabase"))
 }
 
 pub fn appwrite_push_active(p: &Project) -> bool {
-    setting::appwrite::ENABLED.on(p) && setting::appwrite::PUSH.on(p)
+    setting::appwrite::ENABLED.on(p)
+        && (setting::appwrite::PUSH.on(p) || (enabled(p) && backend(p) == "Appwrite"))
 }
 
 pub fn onesignal_push_active(p: &Project) -> bool {
-    setting::onesignal::ENABLED.on(p)
+    setting::onesignal::ENABLED.on(p) && (enabled(p) && backend(p) == "OneSignal" || !enabled(p))
+        || setting::onesignal::ENABLED.on(p)
 }
 
 /// True whenever any enabled push notification setup requires iOS APNs & remote notifications
@@ -49,7 +95,48 @@ pub fn ios_push_active(p: &Project) -> bool {
 /// True when Supabase or Appwrite push uses Firebase Cloud Messaging alongside an active Firebase connection.
 pub fn fcm_bridge_active(p: &Project) -> bool {
     crate::setting::project_setup::firebase::export::ready(p)
-        && (supabase_push_active(p) || appwrite_push_active(p))
+        && ((supabase_push_active(p) && setting::push::USE_FCM_TRANSPORT.on(p))
+            || (appwrite_push_active(p) && setting::push::USE_FCM_TRANSPORT.on(p))
+            || (enabled(p) && backend(p) == "Firebase FCM Only"))
+}
+
+pub fn deployment_hash(p: &Project) -> String {
+    let b = backend(p);
+    let sig = format!(
+        "{b}|{}|{}|{}|{}|{}|{}|{}",
+        scheduling(p),
+        granularity(p),
+        setting::push::USE_FCM_TRANSPORT.on(p),
+        crate::setting::app_setting::mobile_deployment::team_id(p),
+        crate::setting::app_setting::mobile_deployment::apns_key_id(p),
+        crate::setting::app_setting::mobile_deployment::apns_sandbox(p),
+        crate::setting::general::app_details::ios_bundle(p),
+    );
+    crate::run::localrun::podfile_hash(sig.as_bytes())
+}
+
+pub fn deployed(p: &Project) -> bool {
+    let saved = setting::push::DEPLOYED_HASH.get(p);
+    let saved_backend = setting::push::DEPLOYED_BACKEND.get(p);
+    !saved.is_empty() && saved == deployment_hash(p) && saved_backend == backend(p)
+}
+
+pub fn active_backend_ready(p: &Project) -> bool {
+    if !enabled(p) {
+        return false;
+    }
+    match backend(p) {
+        "Firebase" => {
+            crate::setting::project_setup::firebase::export::ready(p)
+                && crate::action::online::firebase_auth(p)
+                && !setting::auth::USERS_COLLECTION.is_blank(p)
+        }
+        "Firebase FCM Only" => crate::setting::project_setup::firebase::export::ready(p),
+        "Supabase" => crate::setting::integration::supabase::page::ready(p),
+        "Appwrite" => crate::setting::integration::appwrite::active(p),
+        "OneSignal" => setting::onesignal::ENABLED.on(p) && !setting::onesignal::APP_ID.is_blank(p),
+        _ => false,
+    }
 }
 
 const XML_START: &str = "<!-- FullApp push -->";
@@ -85,13 +172,14 @@ fn insert_before_last_dict_close(s: &mut String, block: &str) {
     }
 }
 
-fn patch_ios_entitlements(active: bool, source: String) -> String {
+fn patch_ios_entitlements(active: bool, sandbox: bool, source: String) -> String {
     let mut s = strip_marked_blocks(source, XML_START, XML_END);
     if !active || s.contains("<key>aps-environment</key>") {
         return s;
     }
+    let env = if sandbox { "development" } else { "production" };
     let block = format!(
-        "    {XML_START}\n    <key>aps-environment</key>\n    <string>production</string>\n    {XML_END}\n"
+        "    {XML_START}\n    <key>aps-environment</key>\n    <string>{env}</string>\n    {XML_END}\n"
     );
     insert_before_last_dict_close(&mut s, &block);
     s
@@ -165,8 +253,9 @@ fn patch_ios_app_delegate(active: bool, source: String) -> String {
 /// cleanly on both activation and deactivation.
 pub fn platform_file(p: &Project, path: &str, source: String) -> String {
     let active = ios_push_active(p);
+    let sandbox = crate::setting::app_setting::mobile_deployment::apns_sandbox(p);
     match path {
-        "ios/Runner/Runner.entitlements" => patch_ios_entitlements(active, source),
+        "ios/Runner/Runner.entitlements" => patch_ios_entitlements(active, sandbox, source),
         "ios/Runner/Info.plist" => patch_ios_info_plist(active, source),
         "ios/Runner/AppDelegate.swift" => patch_ios_app_delegate(active, source),
         _ => source,
@@ -180,14 +269,56 @@ pub fn granularity_minutes(p: &Project) -> u32 {
     match granularity(p) { "1 minute" => 1, "5 minutes" => 5, "15 minutes" => 15, _ => 60 }
 }
 
-pub fn issues(p: &Project) -> Vec<(u8, String)> {
+/// Returns `(severity, message, target_section)` for every Push Notifications prerequisite/deployment issue.
+pub fn prerequisite_issues(p: &Project) -> Vec<(u8, String, &'static str)> {
     if !enabled(p) { return vec![]; }
     let mut v = vec![];
-    if !crate::action::online::firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
-        v.push((2, ERROR_CONFIG.into()));
+    match backend(p) {
+        "Firebase" => {
+            if !crate::action::online::firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
+                v.push((2, ERROR_CONFIG.into(), "Authentication"));
+            }
+            if !crate::run::local_backend::services(p) && !deployed(p) {
+                v.push((2, ERROR_NOT_DEPLOYED.into(), "Push Notifications"));
+            }
+        }
+        "Firebase FCM Only" => {
+            if !crate::setting::project_setup::firebase::export::ready(p) {
+                v.push((2, ERROR_FCM_ONLY_FIREBASE.into(), "Firebase"));
+            }
+        }
+        "Supabase" => {
+            if !crate::setting::integration::supabase::page::ready(p) {
+                v.push((2, ERROR_SUPABASE_BACKEND.into(), "Supabase"));
+            } else if !deployed(p) {
+                v.push((1, ERROR_SUPABASE_NOT_DEPLOYED.into(), "Push Notifications"));
+            }
+        }
+        "Appwrite" => {
+            if !crate::setting::integration::appwrite::active(p) {
+                v.push((2, ERROR_APPWRITE_BACKEND.into(), "Appwrite"));
+            } else if !deployed(p) {
+                v.push((1, ERROR_APPWRITE_NOT_DEPLOYED.into(), "Push Notifications"));
+            }
+        }
+        "OneSignal" => {
+            if !setting::onesignal::ENABLED.on(p) || setting::onesignal::APP_ID.is_blank(p) {
+                v.push((2, ERROR_ONESIGNAL_BACKEND.into(), "OneSignal"));
+            }
+        }
+        _ => {}
     }
-    if !crate::run::local_backend::services(p) { v.push((2, ERROR_NOT_DEPLOYED.into())); }
+    if crate::setting::platform_settings::enabled(p).contains(&"ios")
+        && !crate::setting::app_setting::mobile_deployment::apns_ready(p)
+        && backend(p) != "Firebase"
+    {
+        v.push((1, WARNING_IOS_APP_STORE_APNS.into(), "Mobile Deployment"));
+    }
     v
+}
+
+pub fn issues(p: &Project) -> Vec<(u8, String)> {
+    prerequisite_issues(p).into_iter().map(|(s, m, _)| (s, m)).collect()
 }
 
 pub fn util_dart(p: &Project, util: &str) -> String {
@@ -396,10 +527,10 @@ mod ios_push_tests {
         assert!(cleaned.contains("<string>audio</string>") && !cleaned.contains("remote-notification") && !cleaned.contains("<string>fetch</string>"), "{cleaned}");
 
         let custom_ent = "<plist version=\"1.0\"><dict>\n    <key>aps-environment</key>\n    <string>development</string>\n</dict></plist>\n";
-        let ent_on = patch_ios_entitlements(true, custom_ent.into());
+        let ent_on = patch_ios_entitlements(true, false, custom_ent.into());
         assert_eq!(ent_on.matches("<key>aps-environment</key>").count(), 1);
         assert!(ent_on.contains("<string>development</string>"));
-        let ent_off = patch_ios_entitlements(false, ent_on);
+        let ent_off = patch_ios_entitlements(false, false, ent_on);
         assert!(ent_off.contains("<string>development</string>"), "user custom aps-environment kept");
     }
 

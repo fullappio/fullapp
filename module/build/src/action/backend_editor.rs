@@ -925,7 +925,93 @@ fn sqlite_query_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[S
     changed
 }
 
-/// The dedicated editor for Firestore, Supabase, Appwrite, and SQLite actions, or `None` for other actions.
+fn push_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[String]) -> bool {
+    let mut changed = false;
+    let width = crate::action::flow_width(ui);
+    let backend = crate::setting::app_setting::push::backend(p);
+    note(ui, &format!("Push backend: {backend}"));
+    if crate::action::export::push_export_mode(p).is_none() && !crate::setting::app_setting::push::onesignal_push_active(p) {
+        ui.label(
+            RichText::new("Enable and configure Push Notifications in Project Settings › Push Notifications.")
+                .color(hue(ui, Role::BuildStudioRed))
+                .size(11.5),
+        );
+    }
+    ui.add_space(6.0);
+    let default_topic = crate::core::project_setting::push::DEFAULT_TOPIC.get(p);
+    match c.kind.as_str() {
+        "trigger_push_notification" => {
+            changed |= text_row(ui, c, "title", "Title", vars);
+            changed |= text_row(ui, c, "message", "Message", vars);
+            label(ui, "Page to open");
+            let current_page = c.get("page").to_string();
+            let selected = p
+                .page(current_page.parse().unwrap_or(0))
+                .map(|pg| pg.name.clone())
+                .unwrap_or_else(|| "None".into());
+            let mut next_page = current_page.clone();
+            egui::ComboBox::from_id_salt("push-page")
+                .selected_text(selected)
+                .width(width)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut next_page, String::new(), "None");
+                    for pg in &p.pages {
+                        ui.selectable_value(&mut next_page, pg.id.to_string(), &pg.name);
+                    }
+                });
+            if next_page != current_page {
+                param(c, "page", next_page);
+                changed = true;
+            }
+            ui.add_space(8.0);
+            let users_label = if backend == "Firebase" {
+                "Recipient user reference(s) (blank = all)"
+            } else {
+                "Recipient user ID(s) (blank = all)"
+            };
+            changed |= text_row(ui, c, "users", users_label, vars);
+            changed |= text_row(ui, c, "image_url", "Image URL", vars);
+            if crate::setting::app_setting::push::param_shown(p, "trigger_push_notification", "scheduled_time") {
+                changed |= text_row(ui, c, "scheduled_time", "Scheduled Time", vars);
+            }
+        }
+        "register_push_token" => {
+            label(ui, "Topic (optional)");
+            let mut topic = c.get("topic").to_string();
+            let hint = if default_topic.trim().is_empty() { "e.g. announcements" } else { default_topic.trim() };
+            if value_field_hint(ui, &mut topic, hint, vars) {
+                param(c, "topic", topic);
+                changed = true;
+            }
+            ui.add_space(8.0);
+            let mut ask = c.get("ask_permission").trim() != "false";
+            if ui.checkbox(&mut ask, "Ask notification permission").changed() {
+                c.params.insert("ask_permission".into(), ask.to_string());
+                changed = true;
+            }
+        }
+        "unregister_push_token" => {
+            note(ui, "Removes the current device push token from the active push backend.");
+        }
+        "subscribe_push_topic" | "unsubscribe_push_topic" => {
+            label(ui, "Topic");
+            let mut topic = c.get("topic").to_string();
+            let hint = if default_topic.trim().is_empty() { "e.g. announcements" } else { default_topic.trim() };
+            if value_field_hint(ui, &mut topic, hint, vars) {
+                param(c, "topic", topic);
+                changed = true;
+            }
+            ui.add_space(8.0);
+        }
+        "cancel_scheduled_push" => {
+            changed |= text_row(ui, c, "notification_id", "Notification ID", vars);
+        }
+        _ => {}
+    }
+    changed
+}
+
+/// The dedicated editor for Firestore, Supabase, Appwrite, SQLite, and Push Notification actions, or `None` for other actions.
 pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[String]) -> Option<bool> {
     match c.kind.as_str() {
         "create_document" | "read_document" | "update_document" | "delete_document" | "query_collection" => {
@@ -937,6 +1023,12 @@ pub fn editor_ui(ui: &mut egui::Ui, c: &mut ActionCall, p: &Project, vars: &[Str
         k if k.starts_with("appwrite_") => Some(appwrite_ui(ui, c, p, vars)),
         "sqlite_run_query" => Some(sqlite_run_query_ui(ui, c, p, vars)),
         "sqlite_query" => Some(sqlite_query_ui(ui, c, p, vars)),
+        "trigger_push_notification"
+        | "register_push_token"
+        | "unregister_push_token"
+        | "subscribe_push_topic"
+        | "unsubscribe_push_topic"
+        | "cancel_scheduled_push" => Some(push_ui(ui, c, p, vars)),
         _ => None,
     }
 }

@@ -70,8 +70,11 @@ the builder, so build what they ask *in the builder's project*:\n\n\
   `backend_run_sql` (Supabase/SQLite DDL, migrations, RLS, RPCs), `backend_upsert_row`, `backend_delete_row`,\n\
   `backend_list_functions`, `backend_deploy_function` (Cloud/Edge/Appwrite functions and named SQLite queries),\n\
   `backend_delete_function`, `backend_invoke_function`, `backend_storage`, `backend_users`, `backend_secrets`,\n\
-  `backend_rules` (Firestore Security Rules), `backend_send_push`, and `backend_configure` (non-credential settings and\n\
-  Firebase Remote Config). Table/schema changes update both the live backend and `{PROJECT_FILE}`.\n\
+  `backend_rules` (Firestore Security Rules), `backend_send_push`, `backend_configure` (non-credential settings and\n\
+  Firebase Remote Config), `backend_app_store_status`, `backend_app_store_configure` (one-click sync of App Store / APNs /\n\
+  Play / Dynamic Links across environments), `backend_auth_configure` (backend, platforms, providers, and iOS App Store\n\
+  prerequisite checks), and `backend_push_deploy` (auto-deploys push tables, Edge/Cloud functions, APNs/FCM providers for\n\
+  Firebase, Firebase FCM Only, Supabase, Appwrite, or OneSignal). Table/schema changes update both the live backend and `{PROJECT_FILE}`.\n\
 - Deleting a file doesn't delete its page: use delete_page. The files are written again from the builder before each\n\
   message: apply your edits before you finish.\n\
 - The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\

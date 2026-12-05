@@ -330,7 +330,7 @@ pub const CATEGORIES: &[&str] = &[
     "Custom Class Actions",
 ];
 
-pub const ACTION_COUNT: usize = 144;
+pub const ACTION_COUNT: usize = 149;
 
 pub const CATALOG: &[ActionDef] = &[
     a("api_call", "API Call", "Backend/Database", "⇄", &[p("method", "Method", P::Choice(METHODS), "GET"), p("url", "URL", P::Text, "https://"), p("headers", "Headers (one per line)", P::Multiline, ""), p("body", "Body", P::Multiline, "")], Some("apiResult")),
@@ -483,6 +483,11 @@ pub const CATALOG: &[ActionDef] = &[
     a("start_audio_recording", "Start Audio Recording", "Media", "🎙", &[], None),
     a("stop_audio_recording", "Stop Audio Recording", "Media", "⏹", &[], Some("recordedAudio")),
     a("trigger_push_notification", "Trigger Push Notification", "Notifications", "🔔", &[p("title", "Title", P::Text, ""), p("message", "Message", P::Text, ""), p("page", "Page to open", P::Page, ""), p("users", "Recipient user reference(s) (blank = all)", P::Text, ""), p("image_url", "Image URL", P::Text, ""), p("scheduled_time", "Scheduled Time", P::Text, "")], None),
+    a("register_push_token", "Register Push Token", "Notifications", "🔔", &[p("topic", "Topic (optional)", P::Text, ""), p("ask_permission", "Ask Permission", P::Bool, "true")], Some("pushToken")),
+    a("unregister_push_token", "Unregister Push Token", "Notifications", "🔕", &[], None),
+    a("subscribe_push_topic", "Subscribe to Push Topic", "Notifications", "🔔", &[p("topic", "Topic", P::Text, "")], None),
+    a("unsubscribe_push_topic", "Unsubscribe from Push Topic", "Notifications", "🔕", &[p("topic", "Topic", P::Text, "")], None),
+    a("cancel_scheduled_push", "Cancel Scheduled Push", "Notifications", "🔕", &[p("notification_id", "Notification ID", P::Text, "")], None),
     a("onesignal", "OneSignal", "Notifications", "🔔", &[p("action", "Action", P::Choice(&["Add User", "Delete User"]), "Add User"), p("email", "Email Address", P::Text, ""), p("phone", "Phone Number", P::Text, "")], None),
     a("share", "Share", "Share", "⇪", &[p("text", "Text or link", P::Text, ""), p("subject", "Subject", P::Text, "")], None),
     a("generate_current_page_link", "Generate Current Page Link", "Share", "🔗", &[
@@ -1866,6 +1871,9 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
         ("Alerts/Notifications", '\u{e059}', vec![Group("Alert Dialog", &[("Informational Dialog", "informational_dialog"), ("Confirm Dialog", "confirm_dialog"), ("Custom Dialog", "custom_dialog")]),
             Do("Dismiss Custom Dialog", "dismiss_dialog"), Do("Show Snack Bar", "show_snack_bar"), Do("Hide Snack Bar", "hide_snack_bar"), Do("Haptic Feedback", "haptic_feedback"),
             Do("Request Permissions", "request_permissions"), Do("Play Sound", "play_sound"), Do("Stop Sound", "stop_sound"), Do("Trigger Push Notification", "trigger_push_notification"),
+            Do("Register Push Token", "register_push_token"), Do("Unregister Push Token", "unregister_push_token"),
+            Do("Subscribe to Push Topic", "subscribe_push_topic"), Do("Unsubscribe from Push Topic", "unsubscribe_push_topic"),
+            Do("Cancel Scheduled Push", "cancel_scheduled_push"),
             Do("Update App Badge Count", "update_app_badge_count")]),
         ("Utilities", '\u{e1b1}', vec![Group("Upload Data", &[("Upload/Save Media", "upload_save_media"), ("Upload Signature", "upload_signature")]), Do("Delete Data", "delete_data"),
             Do("Wait (Delay)", "wait"), Do("Start Periodic Action", "start_periodic_action"), Do("Stop Periodic Action", "stop_periodic_action"), Do("Set Dark Mode Settings", "set_dark_mode"),

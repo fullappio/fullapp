@@ -232,12 +232,50 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         "upload_save_media" if !media_to_firebase(p) && !supabase(p) && !appwrite(p) => v.push("Firebase Auth, Supabase or Appwrite must be properly configured in order to upload data.".into()),
         "upload_save_media" if supabase_uploads(p) && setting::supabase::BUCKET.is_blank(p) => v.push("Upload/Save Media sends the files to Supabase Storage: choose its bucket in Project Settings › Backend › Supabase.".into()),
         "trigger_push_notification" => {
-            needs_firebase(&mut v);
-            if !setting::push::ENABLED.on(p) || !firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
-                v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
+            use crate::setting::app_setting::push;
+            let b = push::backend(p);
+            if b == "Supabase" || (!push::enabled(p) && push::supabase_push_active(p)) {
+                needs_supabase(&mut v);
+            } else if b == "Appwrite" || (!push::enabled(p) && push::appwrite_push_active(p)) {
+                needs_appwrite(&mut v);
+            } else if b == "Firebase FCM Only" {
+                needs_firebase(&mut v);
+                if !setting::push::ENABLED.on(p) {
+                    v.push("Trigger Push Notification needs Push Notifications enabled in Settings › Push Notifications.".into());
+                }
+            } else if b == "OneSignal" {
+                if !setting::onesignal::ENABLED.on(p) || setting::onesignal::APP_ID.is_blank(p) {
+                    v.push(push::ERROR_ONESIGNAL_BACKEND.into());
+                }
+            } else {
+                needs_firebase(&mut v);
+                if !setting::push::ENABLED.on(p) || !firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
+                    v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
+                }
             }
             if empty("title") || empty("message") {
                 v.push("Trigger Push Notification needs a title and a message.".into());
+            }
+        }
+        "register_push_token" | "unregister_push_token" => {
+            if push_export_mode(p).is_none() {
+                v.push(format!("{label} needs an enabled and configured push notification backend (Settings › Push Notifications)."));
+            }
+        }
+        "subscribe_push_topic" | "unsubscribe_push_topic" => {
+            if push_export_mode(p).is_none() && !crate::setting::app_setting::push::onesignal_push_active(p) {
+                v.push(format!("{label} needs an enabled and configured push notification backend (Settings › Push Notifications)."));
+            }
+            if empty("topic") {
+                v.push(format!("{label} needs a topic name."));
+            }
+        }
+        "cancel_scheduled_push" => {
+            if push_export_mode(p).is_none() {
+                v.push(format!("{label} needs an enabled and configured push notification backend (Settings › Push Notifications)."));
+            }
+            if empty("notification_id") {
+                v.push(format!("{label} needs a notification ID."));
             }
         }
         "onesignal" => {
@@ -810,23 +848,85 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             if crate::run::local_backend::simulates_push(p) {
                 return Some(vec![format!("await LocalBackend.simulatedPush(context, {}, {});", t("title"), t("message"))]);
             }
-            if !setting::push::ENABLED.on(p) || !firebase_auth(p) || !crate::setting::project_setup::firebase::export::ready(p) {
+            let Some(mode) = push_export_mode(p) else {
                 return Some(vec![]);
-            }
+            };
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();
             let users_raw = c.get("users").trim();
-            let user_refs = if users_raw.is_empty() {
-                "const []".to_string()
-            } else if users_raw.starts_with("{{") || crate::editor::code::custom::decode(users_raw).is_some() {
-                let expr = crate::editor::code::custom::value_dart(users_raw, &param("users", "dynamic", false), p);
-                format!("((v) => v is Iterable ? v.whereType<DocumentReference>().toList() : v is DocumentReference ? <DocumentReference>[v] : const <DocumentReference>[])({expr})")
-            } else {
-                let refs: Vec<String> = users_raw.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| format!("FirebaseFirestore.instance.doc({})", dart_str(s))).collect();
-                if refs.is_empty() { "const []".to_string() } else { format!("[{}]", refs.join(", ")) }
-            };
             let image = c.get("image_url").trim();
             let image_arg = if image.is_empty() { String::new() } else { format!(" notificationImageUrl: {},", t("image_url")) };
-            vec![crate::setting::app_setting::push::with_schedule(p, c, format!("triggerPushNotification(notificationTitle: {}, notificationText: {},{image_arg} notificationSound: 'default', userRefs: {user_refs}, initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page)))]
+            match mode {
+                PushExportMode::FirebaseFull => {
+                    let user_refs = if users_raw.is_empty() {
+                        "const []".to_string()
+                    } else if users_raw.starts_with("{{") || crate::editor::code::custom::decode(users_raw).is_some() {
+                        let expr = crate::editor::code::custom::value_dart(users_raw, &param("users", "dynamic", false), p);
+                        format!("((v) => v is Iterable ? v.whereType<DocumentReference>().toList() : v is DocumentReference ? <DocumentReference>[v] : const <DocumentReference>[])({expr})")
+                    } else {
+                        let refs: Vec<String> = users_raw.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| format!("FirebaseFirestore.instance.doc({})", dart_str(s))).collect();
+                        if refs.is_empty() { "const []".to_string() } else { format!("[{}]", refs.join(", ")) }
+                    };
+                    vec![crate::setting::app_setting::push::with_schedule(p, c, format!("triggerPushNotification(notificationTitle: {}, notificationText: {},{image_arg} notificationSound: 'default', userRefs: {user_refs}, initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page)))]
+                }
+                PushExportMode::FirebaseFcmOnly | PushExportMode::Supabase | PushExportMode::Appwrite => {
+                    let user_ids = if users_raw.is_empty() {
+                        "const <String>[]".to_string()
+                    } else if users_raw.starts_with("{{") || crate::editor::code::custom::decode(users_raw).is_some() {
+                        let expr = crate::editor::code::custom::value_dart(users_raw, &param("users", "dynamic", false), p);
+                        format!("((v) => v is Iterable ? v.map((e) => e.toString()).toList() : v != null && v.toString().isNotEmpty ? <String>[v.toString()] : const <String>[])({expr})")
+                    } else {
+                        let ids: Vec<String> = users_raw.split(',').map(str::trim).filter(|s| !s.is_empty()).map(dart_str).collect();
+                        if ids.is_empty() { "const <String>[]".to_string() } else { format!("<String>[{}]", ids.join(", ")) }
+                    };
+                    vec![crate::setting::app_setting::push::with_schedule(
+                        p,
+                        c,
+                        format!(
+                            "await AppPushService.triggerPushNotification(notificationTitle: {}, notificationText: {},{image_arg} userIds: {user_ids}, initialPageName: {},);",
+                            t("title"),
+                            t("message"),
+                            dart_str(&page),
+                        ),
+                    )]
+                }
+            }
+        }
+        "register_push_token" => {
+            if push_export_mode(p).is_none() {
+                return Some(vec![]);
+            }
+            let ask = c.get("ask_permission").trim() != "false";
+            let topic_arg = if c.get("topic").trim().is_empty() {
+                String::new()
+            } else {
+                format!(", topic: {}", t("topic"))
+            };
+            let call = format!("await AppPushService.registerDeviceToken(askPermission: {ask}{topic_arg})");
+            if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
+        }
+        "unregister_push_token" => {
+            if push_export_mode(p).is_none() {
+                return Some(vec![]);
+            }
+            vec!["await AppPushService.unregisterDeviceToken();".into()]
+        }
+        "subscribe_push_topic" => {
+            if push_export_mode(p).is_none() || c.get("topic").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("await AppPushService.subscribeToTopic({});", t("topic"))]
+        }
+        "unsubscribe_push_topic" => {
+            if push_export_mode(p).is_none() || c.get("topic").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("await AppPushService.unsubscribeFromTopic({});", t("topic"))]
+        }
+        "cancel_scheduled_push" => {
+            if push_export_mode(p).is_none() || c.get("notification_id").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("await AppPushService.cancelScheduledNotification({});", t("notification_id"))]
         }
         _ => return integration_lines(c, p, out),
     })

@@ -545,6 +545,8 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
     ("Push Notifications Config", Some("Push Notifications")),
     ("Live Activities Config", Some("Live Activities")),
     ("Mobile Deployment", Some("Mobile Deployment")),
+    ("Mobile Deployment App Store", Some("Mobile Deployment")),
+    ("App Store Setup", Some("Mobile Deployment")),
     ("Web Deployment", Some("Web Deployment")),
     ("Publish as Library", Some("Publish as Library")),
     ("Dynamic Links", Some("DYNAMIC LINKS > Setup")),

@@ -270,6 +270,7 @@ pub fn gradle_properties(source: &str) -> String {
 pub fn has_ios_entitlements(p: &Project) -> bool {
     if !crate::setting::project_setup::dynamic_links::ios_entitlements(p).is_empty()
         || crate::setting::app_setting::push::ios_push_active(p)
+        || crate::setting::app_setting::auth::apple_ios_enabled(p)
     {
         return true;
     }

@@ -804,7 +804,8 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
             if let Some(i)=source.rfind(anchor){source.insert_str(i,&format!("<!-- FULLAPP FILE SETTINGS {block} -->\n{entries}<!-- END FULLAPP FILE SETTINGS {block} -->"));}
         }
         let source=apply_sections(path,source,&settings);
-        let source=crate::setting::app_setting::push::platform_file(project,path,substitute(source,path,&settings));
+        let source=crate::setting::app_setting::auth::platform_file(project,path,substitute(source,path,&settings));
+        let source=crate::setting::app_setting::push::platform_file(project,path,source);
         Some(CodeFile{path:file.path.clone(),text:source})
     }).collect()
 }
