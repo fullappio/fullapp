@@ -6,7 +6,7 @@ use crate::core::project_setting as setting;
 use std::collections::BTreeSet;
 
 pub const KINDS: &[&str] = &[
-    "create_document", "update_document", "delete_document", "read_document", "query_collection", "insert_row", "update_row", "delete_row", "query_rows", "sqlite_query",
+    "create_document", "update_document", "delete_document", "read_document", "query_collection", "insert_row", "update_row", "delete_row", "query_rows", "sqlite_query", "sqlite_run_query",
     "refresh_database_request", "algolia_search", "simple_search", "login", "logout", "create_account", "reset_password", "phone_sign_in",
     "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification", "expand_image", "map_launcher", "tab_bar", "clear_text_fields",
     "set_form_field", "reset_form_fields", "multiselect", "color_picker", "walkthrough", "google_map", "update_text_scaling",
@@ -113,7 +113,7 @@ fn auth_type(p: &Project) -> Option<&'static str> {
     }
     match setting::auth::TYPE.str(p) {
         "Supabase" if supabase(p) => Some("Supabase"),
-        "Appwrite" if crate::setting::integration::appwrite::enabled(p) => Some("Appwrite"),
+        "Appwrite" if crate::setting::integration::appwrite::active(p) => Some("Appwrite"),
         "Firebase Auth" if firebase(p) => Some("Firebase"),
         _ => None,
     }
@@ -183,10 +183,15 @@ pub fn supabase_uploads(p: &Project) -> bool {
     !media_to_firebase(p) && supabase(p) && !crate::setting::integration::appwrite::auth(p)
 }
 pub fn uploads_exported(p: &Project) -> bool {
-    media_to_firebase(p) || supabase(p) || crate::setting::integration::appwrite::enabled(p)
+    media_to_firebase(p) || supabase(p) || appwrite(p)
 }
+/// Upload/Save Media sends the files to the Appwrite bucket (Firebase first, then Supabase unless Appwrite signs in).
+pub fn uploads_to_appwrite(p: &Project) -> bool {
+    appwrite(p) && !media_to_firebase(p) && !(supabase(p) && !crate::setting::integration::appwrite::auth(p))
+}
+/// The SQLite actions write code only when SQLite is switched on (Settings › Backend › SQLite).
 pub fn uses_sqlite(p: &Project) -> bool {
-    !setting::sqlite::DATABASE.is_blank(p) && uses(p, &["sqlite_query"])
+    crate::setting::integration::sqlite::exported(p) && uses(p, &["sqlite_query", "sqlite_run_query"])
 }
 pub fn uses_cloud_calls(p: &Project) -> bool {
     firebase(p) && uses(p, &["stripe_payment", "braintree", "razorpay", "onesignal", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"])
@@ -238,22 +243,30 @@ pub fn appwrite_tables(p: &Project) -> Vec<String> {
 }
 
 pub fn appwrite(p: &Project) -> bool {
-    crate::setting::integration::appwrite::enabled(p) && crate::setting::integration::appwrite::configured(p)
+    crate::setting::integration::appwrite::active(p)
 }
 
 pub fn appwrite_collection<'a>(p: &'a Project, name: &str) -> Option<&'a DataType> {
     p.data_types.iter().find(|t| t.folder == "Appwrite" && t.name == name.trim() && !name.trim().is_empty())
 }
 
-pub fn appwrite_entries(c: &ActionCall, p: &Project) -> Vec<(String, String)> {
-    let schema = appwrite_collection(p, c.get("collection"));
-    let value = |field: &str, value: &str| match schema.and_then(|t| t.fields.iter().find(|f| f.name == field)) {
-        Some(f) if f.ty != VarType::DocumentReference => field_value(value, f.ty, f.is_list, p),
+/// A document ID: typed text, or a bound value (`{{…}}`) read at run time.
+pub fn appwrite_id(c: &ActionCall, key: &str, p: &Project) -> String {
+    crate::editor::code::custom::value_dart(c.get(key).trim(), &param("id", "String", false), p)
+}
+
+fn appwrite_value(schema: Option<&DataType>, field: &str, value: &str, list: bool, p: &Project) -> String {
+    match schema.and_then(|t| t.fields.iter().find(|f| f.name == field)) {
+        Some(f) if f.ty != VarType::DocumentReference => field_value(value, f.ty, list && f.is_list, p),
         Some(_) => crate::editor::code::custom::value_dart(value, &Parameter { name: "v".into(), ty: "dynamic".into(), is_list: false, nullable: false }, p),
         None => field_value(value, VarType::String, false, p),
-    };
+    }
+}
+
+pub fn appwrite_entries(c: &ActionCall, p: &Project) -> Vec<(String, String)> {
+    let schema = appwrite_collection(p, c.get("collection"));
     field_lines(c.get("fields")).into_iter().map(|(k, v)| {
-        let dart = value(&k, &v);
+        let dart = appwrite_value(schema, &k, &v, true, p);
         (dart_str(&k), dart)
     }).collect()
 }
@@ -262,22 +275,58 @@ pub fn appwrite_data(c: &ActionCall, p: &Project) -> String {
     format!("{{{}}}", appwrite_entries(c, p).into_iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join(", "))
 }
 
+/// The filter operators of Appwrite Query Collection, as written in a filter line, with their Appwrite query.
+pub const APPWRITE_OPERATORS: [(&str, &str); 13] = [
+    ("=", "equal"), ("!=", "notEqual"), (">", "greaterThan"), (">=", "greaterThanEqual"), ("<", "lessThan"), ("<=", "lessThanEqual"),
+    ("contains", "contains"), ("not contains", "notContains"), ("starts with", "startsWith"), ("ends with", "endsWith"),
+    ("search", "search"), ("is null", "isNull"), ("is not null", "isNotNull"),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppwriteFilter { pub field: String, pub op: &'static str, pub value: String }
+
+impl AppwriteFilter {
+    pub fn line(&self) -> String {
+        if self.op.starts_with("is ") { format!("{} {}", self.field, self.op) } else { format!("{} {} {}", self.field, self.op, self.value).trim_end().to_string() }
+    }
+    pub fn method(&self) -> &'static str { APPWRITE_OPERATORS.iter().find(|(o, _)| *o == self.op).map(|(_, m)| *m).unwrap_or("equal") }
+}
+
+/// Reads one filter line: `field operator value`, spaces around symbols optional (`done=true`), word operators in
+/// any case (`title starts with Mi`), the value optionally quoted. `None` when the line can't be read.
+pub fn parse_appwrite_filter(line: &str) -> Option<AppwriteFilter> {
+    let line = line.trim();
+    let end = line.find(|c: char| c.is_whitespace() || "=!<>".contains(c)).unwrap_or(line.len());
+    let field = line[..end].trim();
+    if field.is_empty() || field.starts_with('{') { return None; }
+    let rest = line[end..].trim_start();
+    let lower = rest.to_ascii_lowercase();
+    let symbol = ["!=", ">=", "<=", "==", "=", ">", "<"].into_iter().find(|o| rest.starts_with(o));
+    let (op, after): (&'static str, &str) = if let Some(o) = symbol {
+        (if o == "==" { "=" } else { APPWRITE_OPERATORS.iter().find(|(x, _)| *x == o).map(|(x, _)| *x)? }, &rest[o.len()..])
+    } else {
+        let mut words: Vec<&'static str> = APPWRITE_OPERATORS.iter().map(|(o, _)| *o).filter(|o| o.chars().next().is_some_and(|c| c.is_ascii_alphabetic())).collect();
+        words.sort_by_key(|o| std::cmp::Reverse(o.len()));
+        let o = words.into_iter().find(|o| lower.starts_with(o) && lower[o.len()..].chars().next().is_none_or(char::is_whitespace))?;
+        (o, &rest[o.len()..])
+    };
+    let mut value = after.trim();
+    if op.starts_with("is ") && !value.is_empty() { return None; }
+    if value.len() >= 2 && ((value.starts_with('\'') && value.ends_with('\'')) || (value.starts_with('"') && value.ends_with('"'))) { value = &value[1..value.len() - 1]; }
+    Some(AppwriteFilter { field: field.to_string(), op, value: value.to_string() })
+}
+
+/// The filter lines that can't be read (1-based line numbers), blank lines aside.
+pub fn appwrite_unreadable_filters(c: &ActionCall) -> Vec<usize> {
+    c.get("filter").lines().enumerate().filter(|(_, l)| !l.trim().is_empty() && parse_appwrite_filter(l).is_none()).map(|(i, _)| i + 1).collect()
+}
+
 pub fn appwrite_queries(c: &ActionCall, p: &Project) -> Vec<String> {
     let schema = appwrite_collection(p, c.get("collection"));
-    c.get("filter").lines().filter_map(|line| {
-        let mut words = line.trim().splitn(3, ' ');
-        let (raw_field, op, raw_value) = (words.next()?, words.next()?, words.next().unwrap_or(""));
-        if raw_field.is_empty() { return None; }
-        let method = match op {
-            "!=" => "notEqual", ">" => "greaterThan", "<" => "lessThan", ">=" => "greaterThanEqual", "<=" => "lessThanEqual",
-            "contains" => "contains", "starts with" => "startsWith", "ends with" => "endsWith", _ => "equal",
-        };
-        let value = match schema.and_then(|t| t.fields.iter().find(|f| f.name == raw_field)) {
-            Some(f) if f.ty != VarType::DocumentReference => field_value(raw_value, f.ty, f.is_list, p),
-            Some(_) => crate::editor::code::custom::value_dart(raw_value, &Parameter { name: "v".into(), ty: "dynamic".into(), is_list: false, nullable: false }, p),
-            None => field_value(raw_value, VarType::String, false, p),
-        };
-        Some(format!("AppwriteFilters.{method}({}, {value})", dart_str(raw_field)))
+    c.get("filter").lines().filter_map(parse_appwrite_filter).map(|f| {
+        if f.op.starts_with("is ") { return format!("AppwriteFilters.{}({})", f.method(), dart_str(&f.field)); }
+        let value = if matches!(f.op, "starts with" | "ends with" | "search") { field_value(&f.value, VarType::String, false, p) } else { appwrite_value(schema, &f.field, &f.value, false, p) };
+        format!("AppwriteFilters.{}({}, {value})", f.method(), dart_str(&f.field))
     }).collect()
 }
 
@@ -439,11 +488,11 @@ mod tests {
     #[test]
     fn without_their_service_the_actions_say_so() {
         let mut p = sample();
-        for key in [&setting::firebase::PROJECT_ID, setting::supabase::ENABLED.key(), setting::auth::ENABLED.key(), setting::algolia::ENABLED.key(), setting::stripe::ENABLED.key(), setting::onesignal::ENABLED.key(), setting::revenuecat::ENABLED.key(), setting::admob::ENABLED.key(), setting::gemini::ENABLED.key(), &setting::gemini::API_KEY, &setting::gemini::ANDROID_KEY, &setting::gemini::IOS_KEY, setting::push::ENABLED.key(), &setting::sqlite::DATABASE, setting::braintree::ENABLED.key(), setting::razorpay::ENABLED.key(), setting::appwrite::ENABLED.key()] {
+        for key in [&setting::firebase::PROJECT_ID, setting::supabase::ENABLED.key(), setting::auth::ENABLED.key(), setting::algolia::ENABLED.key(), setting::stripe::ENABLED.key(), setting::onesignal::ENABLED.key(), setting::revenuecat::ENABLED.key(), setting::admob::ENABLED.key(), setting::gemini::ENABLED.key(), &setting::gemini::API_KEY, &setting::gemini::ANDROID_KEY, &setting::gemini::IOS_KEY, setting::push::ENABLED.key(), setting::sqlite::ENABLED.key(), setting::braintree::ENABLED.key(), setting::razorpay::ENABLED.key(), setting::appwrite::ENABLED.key()] {
             key.clear(&mut p);
         }
         let calls = page_calls(&p);
-        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file"].contains(&c.kind.as_str())) {
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file"].contains(&c.kind.as_str())) {
             assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
             assert!(crate::action::dart_lines(c, &crate::export::codegen::Gen::new(&p)).is_empty(), "{} writes code", c.kind);
         }

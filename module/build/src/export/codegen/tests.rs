@@ -472,7 +472,7 @@ fn the_exported_code_has_no_earlier_name() {
     projects.push(("sample".into(), crate::core::model::project_from_template("Travel App", "My App")));
     projects.push(("custom_sample".into(), crate::editor::code::custom::sample_project()));
     projects.push(("kitchen_sink".into(), kitchen_sink()));
-    assert_eq!(projects.len(), 14);
+    assert_eq!(projects.len(), 16);
     let mut found = vec![];
     for (name, project) in &projects {
         for file in all_files(project) {

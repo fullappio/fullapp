@@ -618,7 +618,7 @@ pub fn widget_exports(p: &Project) -> String {
     if n.firebase_storage {
         s.push_str("export 'package:firebase_storage/firebase_storage.dart' show FirebaseStorage;\nexport '/backend/firebase_storage/storage.dart';\n");
     }
-    if n.signature_upload || (crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p))) {
+    if n.signature_upload || (crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p) || crate::action::export::uploads_to_appwrite(p))) {
         s.push_str(&names.apply("export '/«support_dir»/upload_data.dart';\n"));
     }
     if n.supabase_client {
@@ -663,17 +663,21 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if n.firebase_storage {
         v.push(CodeFile { path: "lib/backend/firebase_storage/storage.dart".into(), text: FIREBASE_STORAGE.into() });
     }
-    let media = crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p));
+    let appwrite_media = crate::action::export::uploads_to_appwrite(p);
+    let media = crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p) || appwrite_media);
     if n.signature_upload || media {
         let firebase_media = crate::action::export::media_to_firebase(p);
-        let mut text = if n.signature_upload || firebase_media { UPLOAD_DATA.to_string() } else {
+        let mut text = if n.signature_upload || firebase_media { UPLOAD_DATA.to_string() } else if appwrite_media {
+            // Appwrite: the files go to the bucket (`AppwriteBackend.uploadBytes`), no Firebase or Supabase import.
+            UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "", 1).replacen(UPLOAD_SIGNATURE_PATH, "", 1)
+        } else {
             UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "import 'package:supabase_flutter/supabase_flutter.dart';\n", 1)
                 .replacen(UPLOAD_SIGNATURE_PATH, "", 1)
         };
         if media {
             text = text.replacen("import 'package:flutter/material.dart';\n", "import 'dart:typed_data';\n\nimport 'package:flutter/material.dart';\nimport 'package:image_picker/image_picker.dart';\n", 1);
             text.push_str(&names.apply(crate::action::export::MEDIA_UPLOAD));
-            text.push_str(&if n.signature_upload || firebase_media { names.apply("\nString «upload_user_id»() => FirebaseAuth.instance.currentUser?.uid ?? '';\n") } else { names.apply("\nString «upload_user_id»() => Supabase.instance.client.auth.currentUser?.id ?? '';\n") });
+            text.push_str(&if n.signature_upload || firebase_media { names.apply("\nString «upload_user_id»() => FirebaseAuth.instance.currentUser?.uid ?? '';\n") } else if appwrite_media { names.apply("\nString «upload_user_id»() => '';\n") } else { names.apply("\nString «upload_user_id»() => Supabase.instance.client.auth.currentUser?.id ?? '';\n") });
         }
         v.push(CodeFile { path: names.apply("lib/«support_dir»/upload_data.dart"), text });
     }
@@ -1174,6 +1178,10 @@ pub fn add_all_actions(p: &mut Project) {
     ] {
         key.set(p, value);
     }
+    setting::sqlite::UPDATE_QUERIES.store(p, &vec![crate::setting::integration::sqlite::SqlQuery {
+        name: "Rename Item".into(), sql: "UPDATE items SET name = ${name} WHERE id = ${id}".into(),
+        variables: vec![vec!["name".into(), "String".into(), "false".into(), "false".into()], vec!["id".into(), "Integer".into(), "false".into(), "false".into()]], columns: vec![],
+    }]);
     p.app_state.push(Variable { is_list: true, ..Variable::new("tags", VarType::String, "[\"red\",\"green\"]") });
     p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("name", VarType::String, ""), Variable::new("count", VarType::Integer, "0"), Variable::new("owner", VarType::DocumentReference, "")], folder: String::new() });
     p.data_types.push(DataType { name: "notes".into(), fields: vec![Variable::new("id", VarType::Integer, ""), Variable::new("title", VarType::String, "")], folder: "Supabase".into() });
@@ -1226,6 +1234,7 @@ pub fn add_all_actions(p: &mut Project) {
         ]),
         button(9503, "Search", vec![
             call("sqlite_query", &[("query", "SELECT * FROM items")], None),
+            call("sqlite_run_query", &[("query", "Rename Item"), ("arg:name", "Apple"), ("arg:id", "1")], None),
             call("refresh_database_request", &[("widget", "9405")], None),
             call("algolia_search", &[("index", "items"), ("term", "apple")], None),
             call("simple_search", &[("list", "tags"), ("term", "re")], None),

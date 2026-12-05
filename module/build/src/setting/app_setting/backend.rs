@@ -66,8 +66,8 @@ fn turn(app: &mut FlowApp, ctx: &egui::Context, name: &str, on: bool) {
         "Firebase" => firebase::page::switch_to(app, ctx, on),
         "Supabase" if !on => supabase::page::turn_off(app.project.scope(), ctx),
         "Supabase" => setting::supabase::ENABLED.set(app.project.scope(), true),
-        "Appwrite" => setting::appwrite::ENABLED.set(app.project.scope(), on),
-        _ => setting::sqlite::ENABLED.set(app.project.scope(), on),
+        "Appwrite" => appwrite::turn_on(app.project.scope(), on),
+        _ => sqlite::turn_on(app.project.scope(), on),
     }
 }
 
@@ -148,12 +148,7 @@ fn detail(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32, right: f32, name: 
             crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Supabase);
             false
         }
-        "Appwrite" => {
-            let open = appwrite::body(app, ui, x);
-            kit::space(ui, 16.0);
-            crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Appwrite);
-            open
-        }
+        "Appwrite" => appwrite::body(app, ui, x),
         _ => {
             sqlite::body(app, ui, x);
             false
@@ -211,6 +206,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     app.schema.settings_backend = Some(selected);
+    let scope = app.path.as_ref().map_or_else(|| app.project.name.clone(), |p| p.display().to_string());
+    crate::setting::app_setting::admin_access::track(&scope, &app.project);
     firebase::page::overlays(app, &ctx);
     supabase::page::overlays(app, &ctx);
     sqlite::overlays(app, &ctx);
@@ -386,6 +383,7 @@ mod tests {
         click(&ctx, &mut app, SIZE, "Appwrite");
         let (texts, _) = shown(&ctx, &mut app);
         assert!(texts.iter().any(|(_, t)| t == "API key"), "{texts:?}");
-        assert_eq!(texts.iter().filter(|(_, t)| t == "Admin access").count(), 1);
+        // Appwrite asks for its key inside the connection card, not under a separate « Admin access » block.
+        assert_eq!(texts.iter().filter(|(_, t)| t == "Admin access").count(), 0);
     }
 }

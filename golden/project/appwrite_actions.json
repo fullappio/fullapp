@@ -1,0 +1,1227 @@
+{
+  "ai_agents": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "app_state": [],
+  "assets": [],
+  "collections": [],
+  "components": [],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [],
+  "data_types": [
+    {
+      "fields": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "title",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "done",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "priority",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "score",
+          "persisted": false,
+          "required": true,
+          "ty": "Double"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "due",
+          "persisted": false,
+          "required": true,
+          "ty": "DateTime"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": true,
+          "name": "tags",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ],
+      "folder": "Appwrite",
+      "name": "todos"
+    }
+  ],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 9,
+  "initial_page": 9600,
+  "name": "appwrite_actions",
+  "package_name": "appwrite_actions",
+  "pages": [
+    {
+      "app_bar": {
+        "after_body": true,
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 4294967296,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9620,
+            "kind": "Text",
+            "props": {
+              "text": "Signed in"
+            }
+          },
+          {
+            "children": [],
+            "id": 9621,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "Authenticated User / Email",
+                  "page": null,
+                  "source": "Global",
+                  "ty": "String"
+                }
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 9622,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "Authenticated User / User ID",
+                  "page": null,
+                  "source": "Global",
+                  "ty": "String"
+                }
+              }
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "logout",
+                      "output": "",
+                      "params": {
+                        "then": "9600"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9623,
+            "kind": "Button",
+            "props": {
+              "text": "Log Out"
+            }
+          }
+        ],
+        "id": 4294967297,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 9600,
+      "name": "LoginPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9605,
+            "kind": "Text",
+            "props": {
+              "text": "Sign in"
+            }
+          },
+          {
+            "children": [],
+            "id": 9601,
+            "kind": "TextField",
+            "props": {
+              "label": "Email"
+            }
+          },
+          {
+            "children": [],
+            "id": 9602,
+            "kind": "TextField",
+            "props": {
+              "label": "Password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "{{widget:9601}}",
+                        "password": "{{widget:9602}}",
+                        "provider": "Email",
+                        "then": "4294967296"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9603,
+            "kind": "Button",
+            "props": {
+              "text": "Log In"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "NavigateTo": {
+                      "page": 9610
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9604,
+            "kind": "Button",
+            "props": {
+              "text": "Create an account"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "reset_password",
+                      "output": "",
+                      "params": {
+                        "email": "{{widget:9601}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9606,
+            "kind": "Button",
+            "props": {
+              "text": "Forgot password?"
+            }
+          }
+        ],
+        "id": 4294967299,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/loginPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 9610,
+      "name": "SignUpPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9615,
+            "kind": "Text",
+            "props": {
+              "text": "Create your account"
+            }
+          },
+          {
+            "children": [],
+            "id": 9611,
+            "kind": "TextField",
+            "props": {
+              "label": "Email"
+            }
+          },
+          {
+            "children": [],
+            "id": 9612,
+            "kind": "TextField",
+            "props": {
+              "label": "Password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "id": 9613,
+            "kind": "TextField",
+            "props": {
+              "label": "Confirm password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "create_account",
+                      "output": "",
+                      "params": {
+                        "confirm": "{{widget:9613}}",
+                        "email": "{{widget:9611}}",
+                        "password": "{{widget:9612}}",
+                        "then": "4294967296"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9614,
+            "kind": "Button",
+            "props": {
+              "text": "Create Account"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "NavigateTo": {
+                      "page": 9600
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9616,
+            "kind": "Button",
+            "props": {
+              "text": "Back to sign in"
+            }
+          }
+        ],
+        "id": 4294967301,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/signUpPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 9700,
+      "name": "TodosPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9701,
+            "kind": "TextField",
+            "props": {
+              "label": "Title"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_create_document",
+                      "output": "createdTodo",
+                      "params": {
+                        "collection": "todos",
+                        "document_id": "",
+                        "fields": "title: {{widget:9701}}\ndone: false\npriority: 2\nscore: 1.5"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9702,
+            "kind": "Button",
+            "props": {
+              "text": "Create"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_create_document",
+                      "output": "createdDocument",
+                      "params": {
+                        "collection": "todos",
+                        "document_id": "{{var:{\"source\":\"PageState\",\"name\":\"todoId\",\"page\":9700,\"ty\":\"String\"}}}",
+                        "fields": "title: Named"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9703,
+            "kind": "Button",
+            "props": {
+              "text": "Create with ID"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_read_document",
+                      "output": "readTodo",
+                      "params": {
+                        "collection": "todos",
+                        "document": "{{var:{\"source\":\"PageState\",\"name\":\"todoId\",\"page\":9700,\"ty\":\"String\"}}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9704,
+            "kind": "Button",
+            "props": {
+              "text": "Read"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_update_document",
+                      "output": "",
+                      "params": {
+                        "collection": "todos",
+                        "document": "{{var:{\"source\":\"PageState\",\"name\":\"todoId\",\"page\":9700,\"ty\":\"String\"}}}",
+                        "fields": "done: true\ntitle: {{widget:9701}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9705,
+            "kind": "Button",
+            "props": {
+              "text": "Update"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_delete_document",
+                      "output": "",
+                      "params": {
+                        "collection": "todos",
+                        "document": "todo-1"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9706,
+            "kind": "Button",
+            "props": {
+              "text": "Delete"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_query_collection",
+                      "output": "todos",
+                      "params": {
+                        "collection": "todos",
+                        "filter": "title = Milk\ndone != true\npriority > 1\npriority >= 2\npriority < 9\npriority <= 8\ntitle contains il\ntags not contains x\ntitle starts with Mi\ntitle ends with lk\ntitle search milk\ndue is null\nscore is not null",
+                        "limit": "10",
+                        "single": "false"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9707,
+            "kind": "Button",
+            "props": {
+              "text": "Query"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_query_collection",
+                      "output": "firstTodo",
+                      "params": {
+                        "collection": "todos",
+                        "filter": "done=false",
+                        "limit": "0",
+                        "single": "true"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9708,
+            "kind": "Button",
+            "props": {
+              "text": "First"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "appwrite_upload_file",
+                      "output": "fileUrl",
+                      "params": {
+                        "bucket": "",
+                        "path": "/tmp/avatar.png"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9709,
+            "kind": "Button",
+            "props": {
+              "text": "Upload"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "upload_save_media",
+                      "output": "mediaUrl",
+                      "params": {
+                        "max_width": "0",
+                        "media": "Image",
+                        "source": "Camera or Gallery"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9711,
+            "kind": "Button",
+            "props": {
+              "text": "Upload media"
+            }
+          },
+          {
+            "children": [],
+            "id": 9710,
+            "inspector": {
+              "backend": {
+                "arguments": {},
+                "cache": {
+                  "enabled": false,
+                  "name": "",
+                  "override_cache": {
+                    "ty": "Boolean",
+                    "value": "false",
+                    "variable": null
+                  },
+                  "scope": "Page Level",
+                  "unique_key": {
+                    "ty": "String",
+                    "value": "",
+                    "variable": null
+                  }
+                },
+                "empty": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "filter_any": false,
+                "filter_null": false,
+                "filters": [
+                  {
+                    "field": "done",
+                    "language": "",
+                    "relation": "Equal To",
+                    "search_type": "Websearch",
+                    "value": {
+                      "ty": "Boolean",
+                      "value": "false",
+                      "variable": null
+                    }
+                  }
+                ],
+                "hide_if_empty": false,
+                "ignore_empty": false,
+                "infinite_scroll": false,
+                "kind": "Appwrite",
+                "limit": 20,
+                "listen_for_changes": false,
+                "loading": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "orders": [
+                  {
+                    "descending": true,
+                    "field": "priority"
+                  }
+                ],
+                "page_size": 25,
+                "reference": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "search": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "show_empty": false,
+                "single": false,
+                "single_time": false,
+                "source": "todos"
+              }
+            },
+            "kind": "ListView"
+          }
+        ],
+        "id": 4294967319,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/todosPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "todoId",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "app.logged_in_page": "4294967296",
+    "app.package_id": "com.mycompany.appwriteauth",
+    "appwrite.bucket": "media",
+    "appwrite.buckets": "[{\"$id\":\"media\",\"$permissions\":[\"create(\\\"users\\\")\",\"read(\\\"any\\\")\"],\"fileSecurity\":false,\"name\":\"Media\"}]",
+    "appwrite.collections": "{\"collections\":[{\"$id\":\"todos\",\"$permissions\":[\"read(\\\"users\\\")\",\"create(\\\"users\\\")\",\"update(\\\"users\\\")\",\"delete(\\\"users\\\")\"],\"attributes\":[{\"key\":\"title\",\"type\":\"string\"},{\"key\":\"done\",\"type\":\"boolean\"},{\"key\":\"priority\",\"type\":\"integer\"},{\"key\":\"score\",\"type\":\"double\"},{\"key\":\"due\",\"type\":\"datetime\"},{\"array\":true,\"key\":\"tags\",\"type\":\"string\"}],\"documentSecurity\":false,\"name\":\"Todos\"}],\"database\":\"shop\"}",
+    "appwrite.database_id": "shop",
+    "appwrite.databases": "[{\"$id\":\"shop\",\"name\":\"Shop\"}]",
+    "appwrite.enabled": "true",
+    "appwrite.endpoint": "https://appwrite.example.com/v1",
+    "appwrite.project_id": "fullapp-test-project",
+    "auth.enabled": "true",
+    "auth.entry_page": "9600",
+    "auth.type": "Appwrite"
+  },
+  "show_nav_bar": false,
+  "storyboard": {},
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 991.0,
+      "medium": 767.0,
+      "small": 479.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          179
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "light": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 0
+}

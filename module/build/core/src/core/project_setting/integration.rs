@@ -27,6 +27,8 @@ pub mod appwrite {
     pub const BUCKET: Text = Text::new("appwrite.bucket", "media");
     pub const REDIRECT_URL: Text = Text::new("appwrite.redirect_url", "");
     pub const COLLECTIONS_JSON: Json = Json::new("appwrite.collections", "{}");
+    pub const DATABASES_JSON: Json = Json::new("appwrite.databases", "[]");
+    pub const BUCKETS_JSON: Json = Json::new("appwrite.buckets", "[]");
 }
 
 pub mod ga {

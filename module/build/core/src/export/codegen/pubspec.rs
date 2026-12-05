@@ -51,7 +51,7 @@ pub fn pubspec(project: &Project) -> CodeFile {
     text.push_str("  generate: true\n");
     text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", !setting::ios::DISABLE_SPM.on(project)));
     let assets = crate::render::media::export_sources(project);
-    let sqlite = crate::editor::property::inspector_export::uses_sqlite(project) || crate::setting::integration::sqlite::exported(project);
+    let sqlite = crate::setting::integration::sqlite::exported(project) && crate::setting::integration::sqlite::has_file(project);
     let mut shaders: Vec<String> = assets.iter().filter(|s| s.to_ascii_lowercase().ends_with(".frag")).map(|s| crate::render::media::export_path(s)).collect();
     shaders.extend(crate::widget::shader::package_shaders(project));
     let files: Vec<_> = assets.iter().filter(|s| !s.to_ascii_lowercase().ends_with(".frag")).collect();
