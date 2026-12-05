@@ -84,7 +84,7 @@ fn composer_now(app: &mut FlowApp, ui: &mut Ui) {
         .stroke(egui::Stroke::new(1.0, hue(ui, Role::BuildAiHomeEdge)))
         .corner_radius(14).inner_margin(egui::Margin::same(20)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(t!("build-ai-build-anything-with-ai")).size(25.0).strong().color(hue(ui, Role::Text)));
+        ui.label(RichText::new(t!("build-ai-build-anything-with-ai")).size(18.0).strong().color(hue(ui, Role::Text)));
         ui.label(RichText::new(t!("build-ai-turn-your-idea-into-an")).color(hue(ui, Role::TextMuted)));
         ui.add_space(12.0);
         ui.add_enabled_ui(!running, |ui| {

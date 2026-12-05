@@ -676,6 +676,7 @@ impl FlowApp {
                     .map(|t| ProjectEntry { path: PathBuf::new(), project: project_from_template(t, &format!("{t} demo")) })
                     .collect();
                 match args.value("--dashboard-page") {
+                    Some("new") => app.dashboard.page = crate::dashboard::Page::New,
                     Some("templates") => app.dashboard.page = crate::dashboard::Page::Templates,
                     Some("resources") => app.dashboard.page = crate::dashboard::Page::Resources,
                     Some("list") => app.dashboard.list = true,
@@ -2127,6 +2128,125 @@ impl FlowApp {
         }
     }
 
+    pub fn dashboard_title_bar(&mut self, ui: &mut Ui) {
+        let full = ui.max_rect();
+        let viewport_w = ui.ctx().content_rect().width();
+        let inset = fullapp_platform::native_window::title_bar_inset(ui.ctx());
+        let ws_open = crate::studio::layout::is_workspace_open(self, viewport_w);
+        let [line, raised, text, muted, faint, hover] = fullapp_theme::colors(ui, [
+            Role::Line, Role::SurfaceRaised, Role::Text, Role::TextMuted, Role::TextFaint, Role::Hover,
+        ]);
+
+        let right_zone_left = if ws_open {
+            let left_w = self.layout.workspace_width;
+            let top_l = egui::Rect::from_min_max(full.min, egui::pos2(full.left() + left_w, full.bottom()));
+            let mut lrow = fullapp_ui::chrome::toolbar_row(ui, top_l, false, "dash_workspace_top");
+            lrow.add_space(10.0 + inset);
+
+            let (rect, response) = lrow.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::click());
+            let home_tip = t!("build-studio-brand-home");
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &home_tip));
+            if response.hovered() {
+                lrow.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                lrow.painter().rect_filled(rect, CornerRadius::same(5), hover);
+            }
+            let fbox = egui::Rect::from_center_size(rect.center(), vec2(18.0, 18.0));
+            crate::studio::layout::paint_brand_f_box(lrow.painter(), fbox, line);
+            if response.on_hover_text(home_tip).clicked() {
+                self.dashboard.page = crate::dashboard::Page::Projects;
+            }
+
+            let arr_bounds = egui::Rect::from_min_max(egui::pos2(rect.right() + 4.0, top_l.top()), egui::pos2(top_l.right() - 6.0, top_l.bottom()));
+            let mut arow = fullapp_ui::chrome::toolbar_row(ui, arr_bounds, true, "dash_workspace_arrows");
+            arow.spacing_mut().item_spacing.x = 2.0;
+            let (redo_r, _) = arow.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::hover());
+            crate::studio::layout::paint_arrow_right(arow.painter(), redo_r.center(), faint);
+            let can_back = self.dashboard.page != crate::dashboard::Page::Projects;
+            let (undo_r, undo_resp) = arow.allocate_exact_size(vec2(22.0, 22.0), if can_back { egui::Sense::click() } else { egui::Sense::hover() });
+            if can_back && undo_resp.hovered() { arow.painter().rect_filled(undo_r, CornerRadius::same(5), hover); }
+            crate::studio::layout::paint_arrow_left(arow.painter(), undo_r.center(), if !can_back { faint } else if undo_resp.hovered() { text } else { muted });
+            if can_back && undo_resp.clicked() {
+                self.dashboard.page = crate::dashboard::Page::Projects;
+            }
+
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(egui::Id::new("brand_f_rect"), fbox);
+                d.insert_temp(egui::Id::new("undo_arrow_rect"), undo_r);
+                d.insert_temp(egui::Id::new("redo_arrow_rect"), redo_r);
+            });
+            ui.painter().vline(top_l.right() - 0.5, top_l.y_range(), Stroke::new(1.0, line));
+            top_l.right()
+        } else {
+            ui.ctx().data_mut(|d| {
+                d.remove::<egui::Rect>(egui::Id::new("brand_f_rect"));
+                d.remove::<egui::Rect>(egui::Id::new("undo_arrow_rect"));
+                d.remove::<egui::Rect>(egui::Id::new("redo_arrow_rect"));
+            });
+            full.left() + inset + 8.0
+        };
+
+        let bounds = egui::Rect::from_min_max(egui::pos2(right_zone_left, full.top()), full.max);
+        let mut right = fullapp_ui::chrome::toolbar_row(ui, bounds, true, "dash_tools");
+        right.spacing_mut().item_spacing.x = 4.0;
+        right.add_space(6.0);
+
+        let icon_btn = |ui: &mut Ui, glyph: char, label: &str| -> egui::Response {
+            let (r, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::click());
+            if resp.hovered() { ui.painter().rect_filled(r, CornerRadius::same(5), hover); }
+            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, glyph.to_string(),
+                FontId::new(13.5, egui::FontFamily::Name("lucide-light".into())), if resp.hovered() { text } else { muted });
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+            resp.on_hover_text(label)
+        };
+
+        let notif_label = t!("build-dashboard-notifications");
+        let notif = icon_btn(&mut right, crate::dashboard::glyph::BELL, &notif_label);
+        egui::Popup::menu(&notif).show(|ui| {
+            ui.set_max_width(240.0);
+            ui.label(RichText::new(&notif_label).strong().size(12.0));
+            ui.label(RichText::new(t!("build-dashboard-notifications-empty")).size(11.5).color(muted));
+        });
+
+        let theme_glyph = if self.dashboard.light { crate::dashboard::glyph::MOON } else { crate::dashboard::glyph::SUN };
+        if icon_btn(&mut right, theme_glyph, &t!("build-dashboard-toggle-appearance")).clicked() {
+            self.dashboard.light = !self.dashboard.light;
+            self.dashboard.appearance = if self.dashboard.light { crate::dashboard::Appearance::Light } else { crate::dashboard::Appearance::Dark };
+        }
+        if icon_btn(&mut right, crate::dashboard::glyph::HELP, &t!("build-dashboard-help-support")).clicked() {
+            right.ctx().open_url(egui::OpenUrl::new_tab(crate::brand::REPOSITORY));
+        }
+
+        let (sep_r, _) = right.allocate_exact_size(vec2(6.0, 16.0), egui::Sense::hover());
+        right.painter().vline(sep_r.center().x, sep_r.y_range(), Stroke::new(1.0, line));
+
+        let (tog_r, tog_resp) = right.allocate_exact_size(vec2(28.0, 23.0), egui::Sense::click());
+        if ws_open {
+            right.painter().rect_filled(tog_r, CornerRadius::same(6), raised);
+        } else if tog_resp.hovered() {
+            right.painter().rect_filled(tog_r, CornerRadius::same(6), hover);
+        }
+        right.painter().rect_stroke(tog_r, CornerRadius::same(6), Stroke::new(1.0, line), egui::StrokeKind::Inside);
+        crate::studio::layout::paint_pane_icon(right.painter(), tog_r.center(), crate::studio::layout::Pane::Workspace, if ws_open || tog_resp.hovered() { text } else { muted });
+        let ws_tip = t!("build-studio-toggle-workspace");
+        tog_resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, ws_open, &ws_tip));
+        if tog_resp.on_hover_text(ws_tip).clicked() {
+            self.layout.workspace_open = !self.layout.workspace_open;
+        }
+
+        let left_bounds = egui::Rect::from_min_max(bounds.min, egui::pos2(right.min_rect().left(), bounds.bottom()));
+        let mut ltitle = fullapp_ui::chrome::toolbar_row(ui, left_bounds, false, "dash_crumb");
+        ltitle.add_space(10.0);
+        let page_title = match self.dashboard.page {
+            crate::dashboard::Page::Projects => t!("build-dashboard-projects"),
+            crate::dashboard::Page::New => t!("build-studio-new"),
+            crate::dashboard::Page::Templates | crate::dashboard::Page::TemplateDetail => t!("build-dashboard-templates"),
+            crate::dashboard::Page::Resources => t!("build-dashboard-resources"),
+            crate::dashboard::Page::Account => t!("build-dashboard-account"),
+            crate::dashboard::Page::Billing => t!("build-dashboard-billing"),
+        };
+        ltitle.label(RichText::new(page_title).font(FontId::new(12.0, crate::render::bold_family())).color(text));
+    }
+
     pub fn title_bar(&mut self, ui: &mut Ui, build: bool, studios: impl FnOnce(&mut Self, &mut Ui)) {
         let full = ui.max_rect();
         let viewport_w = ui.ctx().content_rect().width();
@@ -2232,16 +2352,18 @@ impl FlowApp {
         }
         self.run_preview_actions(ctx);
         self.after_input(ctx);
-        let light = self.view == View::Editor && self.dashboard.light;
+        let light = self.dashboard.light;
         fullapp_ui::chrome::sync_studio_visuals(ctx, light.then_some(light_visuals as fn(&egui::Visuals) -> egui::Visuals));
+        fullapp_ui::chrome::title_bar(ctx, hue(ctx, Role::SurfacePanel), light, |ui| {
+            if self.view == View::Dashboard {
+                self.dashboard_title_bar(ui);
+            } else {
+                self.title_bar(ui, true, |app, row| Build(app).toolbar(row, &mut shell));
+            }
+        });
         match self.view {
             View::Dashboard => self.dashboard_ui(ctx),
-            View::Editor => {
-                fullapp_ui::chrome::title_bar(ctx, hue(ctx, Role::SurfacePanel), light, |ui| {
-                    self.title_bar(ui, true, |app, row| Build(app).toolbar(row, &mut shell));
-                });
-                Build(self).ui(ctx, &mut shell);
-            }
+            View::Editor => Build(self).ui(ctx, &mut shell),
         }
         self.overlays(ctx, true);
         self.draw_agent_preferences(ctx, &mut shell);
@@ -2362,42 +2484,7 @@ impl FlowApp {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(hue(ctx, Role::BgWindow))).show(ctx, |ui| crate::editor::canvas::preview(&mut self.canvas, &mut self.preview, &mut self.dart_preview, &mut self.editor, ui));
         } else {
             // 1. Workspace global sidebar (open or 28px retracted strip)
-            if self.layout.is_open(crate::studio::layout::Pane::Workspace, self.ai.open, viewport_w) {
-                let ws_resp = egui::SidePanel::left("workspace_sidebar")
-                    .default_width(self.layout.workspace_width)
-                    .width_range(crate::studio::layout::WORKSPACE_MIN..=crate::studio::layout::WORKSPACE_MAX)
-                    .show_separator_line(false)
-                    .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
-                    .show(ctx, |ui| {
-                        crate::studio::look::zone(ui, |ui| crate::studio::layout::workspace_sidebar(self, ui, shell));
-                    });
-                self.layout.sync_workspace_width(ws_resp.response.rect.width());
-            } else {
-                let name = self.dashboard.profile_name.clone();
-                let short: String = name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase();
-                let short = if short.is_empty() { "U".into() } else { short };
-                let out = crate::studio::layout::retracted_strip_panel(
-                    ctx,
-                    "workspace_strip",
-                    false,
-                    crate::studio::layout::Pane::Workspace,
-                    &t!("build-studio-workspace"),
-                    Some(&short),
-                );
-                if out.opened {
-                    self.layout.set_open(crate::studio::layout::Pane::Workspace, &mut self.ai.open, true, viewport_w);
-                }
-                if out.avatar_clicked {
-                    self.dashboard.user_menu = !self.dashboard.user_menu;
-                }
-                if let Some(av_rect) = out.avatar_rect {
-                    egui::Area::new(egui::Id::new("workspace_strip_user_menu_anchor"))
-                        .fixed_pos(egui::pos2(av_rect.right() + 4.0, av_rect.bottom()))
-                        .show(ctx, |ui| {
-                            crate::dashboard::user_menu(self, ui, egui::pos2(av_rect.right() + 4.0, av_rect.bottom()), egui::Align2::LEFT_BOTTOM, av_rect);
-                        });
-                }
-            }
+            crate::studio::layout::workspace_panel(self, ctx);
 
             // 2. Provider panel (open or 28px retracted strip), BEFORE the vertical icon rail
             crate::ai::builder::dock(self, ctx);
@@ -2424,7 +2511,7 @@ impl FlowApp {
                 let split = explorer && crate::editor::left::explorer_separated(ctx);
                 let palette = matches!(self.editor.left, LeftTab::Palette | LeftTab::Components) && !code_open;
                 let theme = self.editor.left == LeftTab::Theme && !code_open;
-                let left_title = crate::studio::layout::left_tab_title(self.editor.left);
+                let left_title = crate::studio::layout::left_panel_title(self.editor.left, crate::editor::code::file_editor::active(self));
 
                 if self.layout.is_open(crate::studio::layout::Pane::Left, self.ai.open, viewport_w) {
                     let panel_id = if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else if theme { "left_theme" } else { "left" };

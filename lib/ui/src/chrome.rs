@@ -1,4 +1,4 @@
-use egui::{vec2, Color32, Rect, Stroke, StrokeKind, Ui};
+use egui::{Color32, CornerRadius, Rect, Stroke, StrokeKind, Ui};
 use fullapp_theme::Role;
 
 pub const CONTROL_RADIUS: u8 = 6;
@@ -7,11 +7,10 @@ pub const TITLE_TEXT_SIZE: f32 = 12.0;
 
 pub fn side_card(ui: &Ui, light: bool) -> Rect {
     let theme = fullapp_theme::of(!light);
-    let area = ui.max_rect();
-    let card = Rect::from_min_max(area.min + vec2(8.0, 1.0), area.max - vec2(8.0, 6.0));
+    let card = ui.max_rect();
     ui.painter().rect(
         card,
-        PANEL_RADIUS,
+        CornerRadius::ZERO,
         theme.get(Role::SurfacePanel),
         Stroke::new(1.0, theme.get(Role::Line)),
         StrokeKind::Inside,

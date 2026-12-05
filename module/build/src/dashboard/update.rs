@@ -213,10 +213,10 @@ impl Update {
         let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), 86.0), Sense::hover());
         ui.painter().rect(card, 10, p.get(Role::BuildDashboardMenuFill), Stroke::new(1.0, p.get(Role::Accent)), StrokeKind::Inside);
         let title = t!("build-dashboard-update-available", version = version);
-        ui.painter().text(card.min + vec2(13.0, 21.0), Align2::LEFT_CENTER, &title, bold(13.5), p.text);
+        ui.painter().text(card.min + vec2(12.0, 20.0), Align2::LEFT_CENTER, &title, bold(12.0), p.text);
         let subtitle = self.subtitle();
-        let job = egui::text::LayoutJob::simple(subtitle, FontId::proportional(12.0), p.muted, card.width() - 26.0);
-        ui.painter().galley(card.min + vec2(13.0, 32.0), ui.painter().layout_job(job), p.muted);
+        let job = egui::text::LayoutJob::simple(subtitle, FontId::proportional(11.0), p.muted, card.width() - 24.0);
+        ui.painter().galley(card.min + vec2(12.0, 31.0), ui.painter().layout_job(job), p.muted);
         let busy = self.busy();
         if busy {
             let done = match self.status {
@@ -233,7 +233,7 @@ impl Update {
         let install = ui.interact(button, egui::Id::new("dashboard_update_install"), Sense::click());
         ui.painter().rect(button, 6, p.get(Role::Accent), Stroke::new(1.0, p.get(Role::Accent)), StrokeKind::Inside);
         let label = if self.status == Status::Failed { t!("build-dashboard-update-retry") } else { t!("build-dashboard-update-install") };
-        ui.painter().text(button.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.5), p.get(Role::AccentText));
+        ui.painter().text(button.center(), Align2::CENTER_CENTER, label, FontId::proportional(11.5), p.get(Role::AccentText));
         if install.on_hover_text(t!("build-dashboard-update-install-hint")).clicked() {
             self.install(ui.ctx());
         }

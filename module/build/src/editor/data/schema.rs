@@ -118,7 +118,7 @@ pub(crate) fn type_combo(ui: &mut Ui, id: impl std::hash::Hash, ty: &mut VarType
 }
 
 pub fn data_schema(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
-    ui.label(RichText::new(t!("build-data-data-schema")).strong().size(15.0).color(color(ui, Role::Text)));
+    ui.label(RichText::new(t!("build-data-data-schema")).strong().size(12.5).color(color(ui, Role::Text)));
     ui.add_space(4.0);
     let mut t = schema.schema_tab;
     tabs(ui, &mut t, &[t!("build-data-data-types").as_str(), t!("build-data-enums").as_str()]);
@@ -138,7 +138,7 @@ pub fn enum_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             let path = &*crate::repo::root().join("asset/empty-enums-reference.png").to_string_lossy().into_owned();
             let (rect, _) = ui.allocate_exact_size(vec2(238.0, 200.0), egui::Sense::hover());
             crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
-            ui.label(RichText::new(t!("build-data-no-enums-created")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+            ui.label(RichText::new(t!("build-data-no-enums-created")).family(egui::FontFamily::Name("storyboard-bold".into())).size(12.5));
             ui.add_space(18.0);
             if ui.add(egui::Button::new(t!("build-data-create-new-enum")).fill(color(ui, Role::Accent)).min_size(vec2(170.0, 32.0))).clicked() {
                 project.enums.push(EnumDef { name: "Status1".into(), ..Default::default() });
@@ -154,7 +154,7 @@ pub fn enum_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
 fn enums(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let project = editor.project.scope();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("build-data-enums")).strong().size(14.0));
+        ui.label(RichText::new(t!("build-data-enums")).strong().size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button(t!("build-data-create")).clicked() {
                 let n = project.enums.len() + 1;
@@ -308,7 +308,7 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
     let frame = egui::Frame::new().fill(color(ctx, Role::SurfacePanel)).stroke(egui::Stroke::new(1.0, color(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(22));
     egui::Modal::new(egui::Id::new("import_api_modal")).frame(frame).show(ctx, |ui| {
         ui.set_width(556.0);
-        ui.label(RichText::new(t!("build-data-import-api-definitions")).strong().size(15.0));
+        ui.label(RichText::new(t!("build-data-import-api-definitions")).strong().size(14.0));
         ui.add_space(4.0);
         ui.label(RichText::new(t!("build-data-import-api-help")).size(13.0).color(color(ui, Role::TextMuted)));
         ui.add_space(8.0);
@@ -319,7 +319,7 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
         ui.painter().rect(icon_box, 8, color(ui, Role::FormSurface),
             egui::Stroke::new(1.0, color(ui, Role::BuildDataDropEdge)), egui::StrokeKind::Inside);
         ui.painter().text(icon_box.center(), egui::Align2::CENTER_CENTER, "\u{e26e}",
-            egui::FontId::new(20.0, egui::FontFamily::Name("material".into())), color(ui, Role::Text));
+            egui::FontId::new(16.0, egui::FontFamily::Name("material".into())), color(ui, Role::Text));
         ui.painter().text(zone.center() - egui::vec2(0.0, 4.0), egui::Align2::CENTER_CENTER, t!("build-data-drag-api-definition"), egui::FontId::new(13.0, crate::render::bold_family()), color(ui, Role::Text));
         ui.painter().text(zone.center() + egui::vec2(0.0, 29.0), egui::Align2::CENTER_CENTER, t!("build-data-api-definition-formats"), egui::FontId::proportional(12.5), color(ui, Role::TextMuted));
         let browse = egui::Rect::from_center_size(zone.center() + egui::vec2(0.0, 59.0), egui::vec2(124.0, 30.0));
@@ -336,7 +336,7 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
             .corner_radius(8).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("\u{e4d2}").family(egui::FontFamily::Name("material".into())).size(17.0).color(color(ui, Role::AccentHover)));
+                ui.label(RichText::new("\u{e4d2}").family(egui::FontFamily::Name("material".into())).size(14.5).color(color(ui, Role::AccentHover)));
                 ui.vertical(|ui| {
                     ui.label(RichText::new(t!("build-data-import-first-api-calls")).strong().size(13.0));
                     ui.label(RichText::new(if message.is_empty() { t!("build-data-import-api-note") } else { message.clone() }).size(12.5).color(color(ui, Role::TextMuted)));
@@ -396,8 +396,8 @@ pub fn api_calls(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                     ui.close();
                 }
     });
-    let import_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
-    if ui.put(import_rect, egui::Button::new(RichText::new("\u{e26a}").family(egui::FontFamily::Name("material".into())).size(19.0).color(color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-data-import-openapi")).clicked() {
+    let import_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(30.0, 0.0), egui::vec2(26.0, 26.0));
+    if ui.put(import_rect, egui::Button::new(RichText::new("\u{e26a}").family(egui::FontFamily::Name("material".into())).size(15.0).color(color(ui, Role::TextMuted))).frame(false)).on_hover_text(t!("build-data-import-openapi")).clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(IMPORT_API), String::new()));
     }
     import_api_dialog(project, ui.ctx());
@@ -417,14 +417,15 @@ pub fn api_calls(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         if i == usize::MAX {
             let grp = &project.api_groups[g.unwrap_or(0)];
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("▤ {}", grp.name)).strong());
-                ui.label(RichText::new(&grp.base_url).color(color(ui, Role::TextMuted)).size(11.0));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button(t!("edit")).clicked() {
-                        schema.group_open = g;
-                        schema.api_open = None;
-                    }
+            let row_w = ui.available_width();
+            ui.allocate_ui_with_layout(vec2(row_w, 24.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button(t!("edit")).clicked() {
+                    schema.group_open = g;
+                    schema.api_open = None;
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(format!("▤ {}", grp.name)).strong().size(12.0));
+                    ui.add(egui::Label::new(RichText::new(&grp.base_url).color(color(ui, Role::TextMuted)).size(11.0)).truncate());
                 });
             });
             continue;
@@ -436,8 +437,8 @@ pub fn api_calls(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         let indent = if g.is_some() { "    " } else { "" };
         let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), egui::Sense::click());
         if schema.api_open == Some(i) || r.hovered() { ui.painter().rect_filled(rect, 5, color(ui, Role::SurfaceRaised)); }
-        ui.painter().text(rect.left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, format!("{indent}{}", c.name), egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), if schema.api_open == Some(i) { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
-        ui.painter().text(rect.right_center() - vec2(5.0, 0.0), egui::Align2::RIGHT_CENTER, &c.method, egui::FontId::new(11.0, egui::FontFamily::Name("storyboard".into())), if c.method == "GET" { color(ui, Role::BuildEditorGreen) } else { color(ui, Role::AccentHover) });
+        ui.painter().text(rect.left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, format!("{indent}{}", c.name), egui::FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), if schema.api_open == Some(i) { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
+        ui.painter().text(rect.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, &c.method, egui::FontId::new(10.5, egui::FontFamily::Name("storyboard".into())), if c.method == "GET" { color(ui, Role::BuildEditorGreen) } else { color(ui, Role::AccentHover) });
         if r.clicked() {
             schema.api_open = Some(i);
             schema.group_open = None;
@@ -534,7 +535,7 @@ fn define_tab(ui: &mut Ui, project: &mut Project, i: usize, tab: &mut usize) {
             egui::ComboBox::from_id_salt("api_method").selected_text(&c.method).width(120.0).show_ui(ui, |ui| {
                 for m in API_METHODS { ui.selectable_value(&mut c.method, m.to_string(), m); }
             });
-            if let Some(group) = groups.iter().find(|g| g.name == c.group) { ui.label(RichText::new(&group.base_url).color(muted)); }
+            if let Some(group) = groups.iter().find(|g| g.name == c.group) { ui.add(egui::Label::new(RichText::new(&group.base_url).color(muted).size(11.0)).truncate()); }
         });
         cols[1].label(RichText::new(t!("build-data-api-endpoint")).color(muted));
         let endpoint = if c.group.is_empty() { "https://api.example.com/users/[userId]" } else { "/users/[userId]" };
@@ -549,8 +550,8 @@ fn define_tab(ui: &mut Ui, project: &mut Project, i: usize, tab: &mut usize) {
     *tab = [0, 4, 1, 3][selected];
     ui.add_space(18.0);
     match selected {
-        0 => { ui.label(RichText::new(t!("build-data-additional-headers")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0)); kv_rows(ui, &mut c.headers, &t!("build-data-header-name"), &t!("build-data-header-value"), &t!("build-data-add-header")); }
-        1 if !body => { ui.label(RichText::new(t!("build-data-query-parameters")).strong().size(15.0)); kv_rows(ui, &mut c.query, "page", "[page]", &t!("build-data-add-query-parameter")); }
+        0 => { ui.label(RichText::new(t!("build-data-additional-headers")).family(egui::FontFamily::Name("storyboard-bold".into())).size(12.5)); kv_rows(ui, &mut c.headers, &t!("build-data-header-name"), &t!("build-data-header-value"), &t!("build-data-add-header")); }
+        1 if !body => { ui.label(RichText::new(t!("build-data-query-parameters")).strong().size(12.5)); kv_rows(ui, &mut c.query, "page", "[page]", &t!("build-data-add-query-parameter")); }
         1 => {
             ui.horizontal(|ui| {
                 ui.label(t!("build-data-body-type"));
@@ -577,7 +578,7 @@ pub(crate) fn underline_tabs(ui: &mut Ui, selected: &mut usize, names: &[&str]) 
 }
 
 fn advanced_api_tab(ui: &mut Ui, call: &mut ApiCall) {
-    ui.heading(t!("build-data-advanced-settings"));
+    ui.label(RichText::new(t!("build-data-advanced-settings")).family(egui::FontFamily::Name("storyboard-bold".into())).size(12.5));
     ui.checkbox(&mut call.private, t!("build-data-make-private"));
     if call.private {
         ui.label(RichText::new(t!("build-data-private-api-note")).color(color(ui, Role::BuildEditorYellow)));
@@ -713,10 +714,10 @@ fn response_tab(ui: &mut Ui, ctx: &egui::Context, project: &mut Project, i: usiz
 pub fn api_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let Some(i) = schema.api_open.filter(|i| *i < editor.project.api_calls.len()) else { return };
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("build-data-define-api-call")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+        ui.label(RichText::new(t!("build-data-define-api-call")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
         ui.hyperlink_to(t!("build-data-docs"), "https://docs.flutterflow.io/resources/backend-logic/rest-api/");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let menu = ui.button("⋮");
+            let menu = ui.button(RichText::new(fullapp_ui::control::icon::ELLIPSIS_VERTICAL.to_string()).font(fullapp_ui::control::lucide_light(14.0)));
             egui::Popup::menu(&menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                 let groups: Vec<String> = editor.project.api_groups.iter().map(|g| g.name.clone()).collect();
                 let c = &mut editor.project.scope().api_calls[i];
@@ -735,7 +736,9 @@ pub fn api_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     if mode != previous { schema.api_tab = if mode == 1 { 2 } else { 0 }; }
     ui.add_space(16.0);
     let ctx = ui.ctx().clone();
+    let body_w = ui.available_width();
     egui::ScrollArea::vertical().id_salt("api_body").auto_shrink([false, false]).show(ui, |ui| {
+        ui.set_max_width(body_w);
         if schema.api_tab == 2 {
             response_tab(ui, &ctx, editor.project.scope(), i, &schema.api_result);
         } else {
@@ -744,9 +747,11 @@ pub fn api_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         ui.add_space(20.0);
         let mut delete = false;
         let mut save = false;
-        ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(body_w, 30.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             delete = ui.button(RichText::new(t!("delete")).color(color(ui, Role::BuildEditorRed))).clicked();
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { save = ui.add_sized([120.0, 32.0], egui::Button::new(t!("save")).fill(color(ui, Role::Accent))).clicked(); });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                save = ui.add_sized([96.0, 28.0], egui::Button::new(RichText::new(t!("save")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent))).clicked();
+            });
         });
         if delete { editor.project.scope().api_calls.remove(i); schema.api_open = None; }
         if save { editor.save(); }
@@ -759,7 +764,7 @@ pub fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let old = editor.project.api_groups[g].name.clone();
     {
         let grp = &mut editor.project.scope().api_groups[g];
-        ui.label(RichText::new(t!("build-data-define-api-group")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+        ui.label(RichText::new(t!("build-data-define-api-group")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
         ui.label(RichText::new(t!("build-data-define-api-group-help")).color(color(ui, Role::TextMuted)));
         ui.add_space(8.0);
         ui.label(RichText::new(t!("build-data-api-group-name")).color(color(ui, Role::TextMuted)));
@@ -892,7 +897,7 @@ fn event_create_dialog(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) 
     let mut create_type = false;
     egui::Modal::new(egui::Id::new("new_app_event_modal")).show(ui.ctx(), |ui| {
         ui.set_width(430.0);
-        ui.label(RichText::new(t!("build-data-create-app-event")).family(egui::FontFamily::Name("storyboard-bold".into())).size(16.0));
+        ui.label(RichText::new(t!("build-data-create-app-event")).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0));
         ui.add_space(8.0);
         ui.label(RichText::new(t!("build-data-app-event-name")).color(color(ui, Role::TextMuted)));
         ui.add(egui::TextEdit::singleline(&mut draft.name).hint_text(t!("build-data-new-event-name-hint")).desired_width(f32::INFINITY));
@@ -1002,8 +1007,8 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
         let bad = event_name_error(&e.name, &others_of(i)).is_some();
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), egui::Sense::click());
         if schema.event_sel == i || response.hovered() { ui.painter().rect_filled(rect, 5, color(ui, Role::SurfaceRaised)); }
-        ui.painter().text(rect.left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, format!("ϟ  {}", e.name), egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), if bad { color(ui, Role::BuildEditorRed) } else if schema.event_sel == i { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
-        ui.painter().text(rect.right_center() - vec2(5.0, 0.0), egui::Align2::RIGHT_CENTER, if e.scope == "GLOBAL" { t!("build-data-global") } else { t!("build-data-local") }, egui::FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), color(ui, Role::TextMuted));
+        ui.painter().text(rect.left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, format!("ϟ  {}", e.name), egui::FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), if bad { color(ui, Role::BuildEditorRed) } else if schema.event_sel == i { color(ui, Role::Text) } else { color(ui, Role::TextMuted) });
+        ui.painter().text(rect.right_center() - vec2(5.0, 0.0), egui::Align2::RIGHT_CENTER, if e.scope == "GLOBAL" { t!("build-data-global") } else { t!("build-data-local") }, egui::FontId::new(11.0, egui::FontFamily::Name("storyboard".into())), color(ui, Role::TextMuted));
         if response.clicked() { schema.event_sel = i; }
     }
     return;
@@ -1024,9 +1029,9 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
     {
         let e = &mut project.app_events[i];
         ui.horizontal(|ui| {
-            ui.label(RichText::new(&e.name).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+            ui.label(RichText::new(&e.name).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let menu = ui.button("⋮").on_hover_text(t!("build-data-app-event-options"));
+                let menu = ui.button(RichText::new(fullapp_ui::control::icon::ELLIPSIS_VERTICAL.to_string()).font(fullapp_ui::control::lucide_light(14.0))).on_hover_text(t!("build-data-app-event-options"));
             egui::Popup::menu(&menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                     if ui.button(t!("build-data-duplicate-app-event")).clicked() { action = Some("dup"); ui.close(); }
                     if ui.button(t!("build-data-delete-app-event")).clicked() { schema.event_delete = Some(i); ui.close(); }
@@ -1039,7 +1044,7 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
         ui.add_space(22.0);
         ui.vertical(|ui| {
             ui.set_max_width(640.0);
-            ui.label(RichText::new(t!("build-data-event")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+            ui.label(RichText::new(t!("build-data-event")).family(egui::FontFamily::Name("storyboard-bold".into())).size(13.0));
             ui.label(RichText::new(t!("build-data-event-help")).color(color(ui, Role::TextMuted)));
             ui.add_space(8.0);
             ui.label(RichText::new(t!("build-data-app-event-name")).color(color(ui, Role::TextMuted)));
@@ -1082,7 +1087,7 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             ui.add_space(22.0);
             ui.separator();
             ui.add_space(22.0);
-            ui.label(RichText::new(t!("build-data-handling")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+            ui.label(RichText::new(t!("build-data-handling")).family(egui::FontFamily::Name("storyboard-bold".into())).size(13.0));
             ui.label(RichText::new(t!("build-data-handling-help")).color(color(ui, Role::TextMuted)));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t!("build-data-scope")).color(color(ui, Role::TextMuted)));
@@ -1095,7 +1100,7 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
             ui.label(RichText::new(if e.scope == "GLOBAL" { t!("build-data-global-handling") } else { t!("build-data-local-handling") }).color(color(ui, Role::TextMuted)).size(12.0));
             if e.scope == "GLOBAL" {
                 ui.add_space(10.0);
-                ui.label(RichText::new(t!("build-data-app-event-handler-settings")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+                ui.label(RichText::new(t!("build-data-app-event-handler-settings")).family(egui::FontFamily::Name("storyboard-bold".into())).size(13.0));
                 ui.label(RichText::new(t!("build-data-action-block")).color(color(ui, Role::TextMuted)));
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("ev_handler").width((ui.available_width() - 140.0).max(120.0)).selected_text(if e.handler.is_empty() { t!("build-data-select-action-block") } else { e.handler.clone() }).show_ui(ui, |ui| {
@@ -1124,7 +1129,7 @@ pub fn app_events(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detai
                 ui.add_space(22.0);
                 ui.separator();
                 ui.add_space(22.0);
-                ui.label(RichText::new(t!("build-data-app-event-listeners")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+                ui.label(RichText::new(t!("build-data-app-event-listeners")).family(egui::FontFamily::Name("storyboard-bold".into())).size(13.0));
                 ui.label(RichText::new(t!("build-data-app-event-listeners-help")).color(color(ui, Role::TextMuted)));
                 ui.add_space(8.0);
                 if listeners.is_empty() {
@@ -1213,7 +1218,7 @@ pub fn ai_agents(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     for (i, a) in project.ai_agents.iter().enumerate() {
         boxed(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("✦").size(16.0).color(color(ui, Role::AccentHover)));
+                ui.label(RichText::new("✦").size(13.5).color(color(ui, Role::AccentHover)));
                 ui.vertical(|ui| {
                     ui.label(RichText::new(&a.name).strong());
                     ui.label(RichText::new(format!("{} · {} · {}", provider_label(&a.provider), a.model, a.response_type)).color(color(ui, Role::TextMuted)).size(11.5));
@@ -1338,7 +1343,7 @@ pub fn agent_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         schema.agent_open = Some(0);
     }
     let Some(i) = schema.agent_open.filter(|i| *i < editor.project.ai_agents.len()) else { return };
-    ui.label(RichText::new(t!("build-data-ai-agent-title", name = editor.project.ai_agents[i].name.clone())).strong().size(18.0));
+    ui.label(RichText::new(t!("build-data-ai-agent-title", name = editor.project.ai_agents[i].name.clone())).strong().size(15.0));
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new(t!("build-data-provider")).color(color(ui, Role::TextMuted)));

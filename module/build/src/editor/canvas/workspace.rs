@@ -33,13 +33,7 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) 
     if app.left != LeftTab::Settings && app.left != LeftTab::Theme {
         resource_style(ui);
     }
-    let body = if matches!(app.left, LeftTab::Settings | LeftTab::Theme) {
-        full.shrink2(vec2(4.0, 4.0))
-    } else if app.left == LeftTab::TestMode {
-        full.shrink2(vec2(4.0, 0.0))
-    } else {
-        Rect::from_min_max(full.min + vec2(if matches!(app.left, LeftTab::AppState | LeftTab::Media) { 10.0 } else { 4.0 }, -2.0), full.max - vec2(10.0, 6.0))
-    };
+    let body = full;
     match app.left {
         LeftTab::TestMode => {
             ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| crate::run::dart_preview::test_mode_page(&mut app.local, &mut app.ai, &mut app.canvas, &mut app.preview, &mut app.test_mode, &mut app.dart_preview, &mut app.editor, ui));
@@ -53,8 +47,8 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) 
                 crate::editor::data::schema::group_editor(&mut app.schema, &mut app.editor, ui);
             } else {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(t!("build-canvas-define-api-call")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
-                    ui.add_space(0.0);
+                    ui.label(RichText::new(t!("build-canvas-define-api-call")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+                    ui.add_space(4.0);
                     docs_pill(ui, "https://docs.flutterflow.io/resources/backend-logic/rest-api/");
                 });
                 ui.label(RichText::new(t!("build-canvas-provide-the-name-and-configuration")).color(color(ui, Role::TextMuted)));
@@ -65,7 +59,7 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) 
                         let (rect, _) = ui.allocate_exact_size(vec2(360.0, 190.0), egui::Sense::hover());
                         crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
                         ui.add_space(2.0);
-                        ui.label(RichText::new(t!("build-canvas-no-api-call-yet")).strong().size(15.0));
+                        ui.label(RichText::new(t!("build-canvas-no-api-call-yet")).strong().size(12.5));
                         ui.add_space(2.0);
                         ui.label(RichText::new(t!("build-canvas-click-plus-in-the-api-calls-panel")).color(color(ui, Role::TextMuted)));
                     });
@@ -88,9 +82,9 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) 
                 points.push(points[0]);
                 ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, color(ui, Role::BuildCanvasEmptyIcon))));
                 let [text, muted] = colors(ui, [Role::Text, Role::TextMuted]);
-                ui.painter().text(pos2(c.x, c.y - 23.0), egui::Align2::CENTER_CENTER, t!("build-canvas-no-app-events"), font(15.0, true), text);
-                ui.painter().text(pos2(c.x, c.y + 3.5), egui::Align2::CENTER_CENTER, t!("build-canvas-app-events-let-one-part"), font(13.0, false), muted);
-                ui.painter().text(pos2(c.x, c.y + 22.0), egui::Align2::CENTER_CENTER, t!("build-canvas-something-happens"), font(13.0, false), muted);
+                ui.painter().text(pos2(c.x, c.y - 23.0), egui::Align2::CENTER_CENTER, t!("build-canvas-no-app-events"), font(13.5, true), text);
+                ui.painter().text(pos2(c.x, c.y + 3.5), egui::Align2::CENTER_CENTER, t!("build-canvas-app-events-let-one-part"), font(12.0, false), muted);
+                ui.painter().text(pos2(c.x, c.y + 20.0), egui::Align2::CENTER_CENTER, t!("build-canvas-something-happens"), font(12.0, false), muted);
                 let button = Rect::from_center_size(pos2(c.x, c.y + 64.0), vec2(146.0, 32.0));
                 let create = ui.put(button, egui::Button::new(RichText::new(t!("build-canvas-new-app-event-button")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent))).clicked();
                 if create {
@@ -108,9 +102,9 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) 
                 ui.add_space((ui.available_height() / 2.0 - 68.0).max(20.0));
                 ui.vertical_centered(|ui| {
                     let robot = "\u{f3a8}";
-                    ui.label(RichText::new(robot).family(egui::FontFamily::Name("material".into())).size(30.0).color(color(ui, Role::TextMuted)));
+                    ui.label(RichText::new(robot).family(egui::FontFamily::Name("material".into())).size(22.0).color(color(ui, Role::TextMuted)));
                     ui.add_space(8.0);
-                    ui.label(RichText::new(t!("build-canvas-no-ai-agents-yet")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
+                    ui.label(RichText::new(t!("build-canvas-no-ai-agents-yet")).family(egui::FontFamily::Name("storyboard-bold".into())).size(12.5));
                     ui.label(RichText::new(t!("build-canvas-create-an-agent-to-add-ai")).color(color(ui, Role::TextMuted)));
                     ui.add_space(10.0);
                     if ui.add(egui::Button::new(RichText::new(t!("build-canvas-create-agent")).color(color(ui, Role::AccentText))).fill(color(ui, Role::Accent))).clicked() {
@@ -153,11 +147,11 @@ pub(crate) fn resource_style(ui: &mut Ui) {
             font.family = egui::FontFamily::Name("storyboard".into());
         }
     }
-    style.text_styles.insert(egui::TextStyle::Body, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into())));
-    style.text_styles.insert(egui::TextStyle::Button, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into())));
-    style.spacing.interact_size.y = 32.0;
-    style.spacing.button_padding = vec2(12.0, 7.0);
-    style.spacing.item_spacing = vec2(8.0, 8.0);
+    style.text_styles.insert(egui::TextStyle::Body, egui::FontId::new(12.0, egui::FontFamily::Name("storyboard".into())));
+    style.text_styles.insert(egui::TextStyle::Button, egui::FontId::new(12.0, egui::FontFamily::Name("storyboard".into())));
+    style.spacing.interact_size.y = 28.0;
+    style.spacing.button_padding = vec2(10.0, 5.0);
+    style.spacing.item_spacing = vec2(8.0, 6.0);
     style.visuals.extreme_bg_color = panel;
     style.visuals.selection.bg_fill = panel2;
     style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, border);
@@ -172,27 +166,27 @@ pub(crate) fn nav_header(ui: &mut Ui, title: &str) -> egui::Response {
 pub(crate) fn nav_header_tip(ui: &mut Ui, title: &str, tip: &str) -> egui::Response {
     let mut response = None;
     ui.horizontal(|ui| {
-        ui.set_height(32.0);
-        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0));
+        ui.set_height(28.0);
+        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).size(12.0).color(color(ui, Role::Text)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
-            let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
+            let add = ui.add_sized([26.0, 26.0], egui::Button::new(RichText::new("+").size(15.0)));
             if !tip.is_empty() { fullapp_ui::control::hover_tip(ui, &add, tip); }
             response = Some(add);
         });
     });
-    ui.add_space(4.0);
+    ui.add_space(6.0);
     response.unwrap()
 }
 
 pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(64.0, 27.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(58.0, 24.0), egui::Sense::click());
     let [border, muted] = colors(ui, [Role::Line, Role::TextMuted]);
-    ui.painter().rect(rect, CornerRadius::same(14), Color32::TRANSPARENT, Stroke::new(1.0, border), egui::StrokeKind::Inside);
-    ui.painter().text(egui::pos2(rect.left() + 13.0, rect.center().y), egui::Align2::CENTER_CENTER,
-        "\u{e05f}", egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), muted);
-    ui.painter().text(egui::pos2(rect.left() + 26.0, rect.center().y), egui::Align2::LEFT_CENTER,
-        t!("build-canvas-docs"), egui::FontId::new(12.5, egui::FontFamily::Name("storyboard".into())), muted);
+    ui.painter().rect(rect, CornerRadius::same(12), Color32::TRANSPARENT, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    ui.painter().text(egui::pos2(rect.left() + 12.0, rect.center().y), egui::Align2::CENTER_CENTER,
+        "\u{e05f}", egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())), muted);
+    ui.painter().text(egui::pos2(rect.left() + 24.0, rect.center().y), egui::Align2::LEFT_CENTER,
+        t!("build-canvas-docs"), egui::FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), muted);
     if response.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
     response
 }
@@ -200,20 +194,20 @@ pub(crate) fn docs_pill(ui: &mut Ui, url: &str) -> egui::Response {
 pub(crate) fn nav_header_docs_tip(ui: &mut Ui, title: &str, url: &str, docs_tip: &str, plus_tip: &str) -> egui::Response {
     let mut response = None;
     ui.horizontal(|ui| {
-        ui.set_height(32.0);
-        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).size(14.0));
+        ui.set_height(28.0);
+        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).size(12.0).color(color(ui, Role::Text)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().button_padding = vec2(0.0, 0.0);
-            let add = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new("+").size(20.0)));
+            let add = ui.add_sized([26.0, 26.0], egui::Button::new(RichText::new("+").size(15.0)));
             if !plus_tip.is_empty() { fullapp_ui::control::hover_tip(ui, &add, plus_tip); }
             response = Some(add);
-            let docs = ui.add_sized([32.0, 32.0], egui::Button::new(RichText::new('\u{e05f}'.to_string())
-                .font(egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())))).frame(false));
+            let docs = ui.add_sized([26.0, 26.0], egui::Button::new(RichText::new('\u{e05f}'.to_string())
+                .font(egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())))).frame(false));
             fullapp_ui::control::hover_tip(ui, &docs, docs_tip);
             if docs.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
         });
     });
-    ui.add_space(4.0);
+    ui.add_space(6.0);
     response.unwrap()
 }
 
@@ -263,48 +257,41 @@ pub(crate) fn code_empty_image(ui: &mut Ui) {
 fn empty(ui: &mut Ui, text: &str) {
     ui.add_space(40.0);
     let muted = color(ui, Role::TextMuted);
-    ui.vertical_centered(|ui| ui.label(RichText::new(text).color(muted).size(14.0)));
+    ui.vertical_centered(|ui| ui.label(RichText::new(text).color(muted).size(12.5)));
 }
 
-fn card_frame(ui: &Ui) -> egui::Frame {
-    egui::Frame::new().fill(color(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, color(ui, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(12))
+fn flat_frame(fill: Color32, margin: egui::Margin) -> egui::Frame {
+    egui::Frame::new().fill(fill).stroke(Stroke::NONE).corner_radius(CornerRadius::ZERO).inner_margin(margin)
 }
 
 pub(crate) fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
     let resource = app.left != LeftTab::Settings;
     let wide = matches!(app.left, LeftTab::DataTypes | LeftTab::ApiCalls);
-    let mut left = Rect::from_min_size(body.min, vec2(list_w.min(body.width() * 0.36), body.height()));
-    let mut right = Rect::from_min_max(pos2(left.right() + 6.0, body.top()), body.max);
+    let col_w = if resource { list_w.min(256.0).min(body.width() * 0.34) } else { 244.0_f32.min(body.width() * 0.32) };
+    let left = Rect::from_min_size(body.min, vec2(col_w, body.height()));
+    let right = Rect::from_min_max(pos2(left.right() + 1.0, body.top()), body.max);
     if !resource {
-        let full = body.expand(4.0);
-        left = Rect::from_min_max(pos2(full.left() + 4.0, full.top()), pos2(full.left() + 4.0 + 322.0, full.bottom() - 4.0));
-        right = Rect::from_min_max(pos2(left.right() + 6.0, full.top() + 2.0), pos2(full.right() - 10.0, left.bottom()));
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("settings_card_rect"), right));
     }
-    let card = card_frame(ui);
-    let [column_fill, column_edge, card_fill, card_edge] = colors(ui, [Role::BuildCanvasSettingsColumn, Role::BuildPanelEdge, Role::FormSurface, Role::BuildCanvasSettingsCardEdge]);
-    let frame = |column: bool| if resource { card } else {
-        if column { card.fill(column_fill).stroke(Stroke::new(1.0, column_edge)).corner_radius(10) }
-        else { card.fill(card_fill).stroke(Stroke::new(1.0, card_edge)).corner_radius(10) }
-    };
+    let [panel_fill, bg_fill, column_fill, card_fill, line] = colors(ui, [Role::SurfacePanel, Role::BgWindow, Role::BuildCanvasSettingsColumn, Role::FormSurface, Role::Line]);
+    let left_fill = if resource { panel_fill } else { column_fill };
+    let right_fill = if resource { bg_fill } else { card_fill };
     ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
-        frame(true).show(ui, |ui| {
-            let padding = if resource { 26.0 } else { 24.0 };
+        flat_frame(left_fill, egui::Margin::same(12)).show(ui, |ui| {
+            let padding = 24.0;
             ui.set_min_size(left.size() - vec2(padding, padding));
             ui.set_max_width(left.width() - padding);
             if resource { egui::ScrollArea::vertical().id_salt("ws_list").auto_shrink([false, false]).show(ui, |ui| list(app, ui)); } else { list(app, ui); }
         });
     });
+    ui.painter().vline(left.right() + 0.5, body.y_range(), Stroke::new(1.0, line));
     ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
-        let margin = if resource { 20 } else { 12 };
         let package_editor = app.left == LeftTab::CloudFunctions && app.schema.cloud_package_open;
-let inner = if package_editor { egui::Margin { left: 16, right: 16, top: 5, bottom: 12 } }
-            else if wide { egui::Margin { left: 30, right: 30, top: 20, bottom: 20 } }
-            else if resource { egui::Margin::same(margin) } else { egui::Margin { left: 8, right: 8, top: 13, bottom: 12 } };
-        frame(false).inner_margin(inner).show(ui, |ui| {
-            let padding = if package_editor { vec2(32.0, 17.0) }
-                else if wide { vec2(62.0, 42.0) }
-                else if resource { vec2(margin as f32 * 2.0 + 2.0, margin as f32 * 2.0 + 2.0) } else { vec2(18.0, 27.0) };
+        let inner = if package_editor { egui::Margin { left: 16, right: 16, top: 8, bottom: 12 } }
+            else if wide { egui::Margin { left: 24, right: 24, top: 18, bottom: 18 } }
+            else if resource { egui::Margin::same(20) } else { egui::Margin::ZERO };
+        flat_frame(right_fill, inner).show(ui, |ui| {
+            let padding = vec2(f32::from(inner.left + inner.right), f32::from(inner.top + inner.bottom));
             ui.set_min_size(right.size() - padding);
             ui.set_max_width(right.width() - padding.x);
             main(app, ui);
@@ -316,10 +303,10 @@ fn single(app: &mut FlowApp, ui: &mut Ui, body: Rect, max_w: f32, content: impl 
     let w = body.width().min(max_w);
     let r = Rect::from_min_size(pos2(body.center().x - w / 2.0, body.top()), vec2(w, body.height()));
     ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
-        let margin = if matches!(app.left, LeftTab::AppState | LeftTab::Media | LeftTab::TestMode) { 20 } else { 12 };
-        let frame = if app.left == LeftTab::TestMode { egui::Frame::new().fill(color(ui, Role::BgWindow)) } else { card_frame(ui) };
-        frame.inner_margin(egui::Margin::same(margin)).show(ui, |ui| {
-            let padding = margin as f32 * 2.0 + if matches!(app.left, LeftTab::AppState | LeftTab::Media) { 2.0 } else { 0.0 };
+        let margin = if matches!(app.left, LeftTab::AppState | LeftTab::Media) { 24 } else { 16 };
+        let fill = color(ui, if app.left == LeftTab::TestMode { Role::BgWindow } else { Role::SurfacePanel });
+        flat_frame(fill, egui::Margin::same(margin)).show(ui, |ui| {
+            let padding = margin as f32 * 2.0;
             ui.set_min_size(r.size() - vec2(padding, padding));
             ui.set_max_width(r.width() - padding);
             egui::ScrollArea::vertical().id_salt("ws_single").auto_shrink([false, false]).show(ui, |ui| content(app, ui));
@@ -329,7 +316,8 @@ fn single(app: &mut FlowApp, ui: &mut Ui, body: Rect, max_w: f32, content: impl 
 
 fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Response {
     let w = ui.available_width();
-    let (r, resp) = ui.allocate_exact_size(vec2(w, 40.0), egui::Sense::click());
+    let h = if sub.is_empty() { 30.0 } else { 38.0 };
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), egui::Sense::click());
     let p = ui.painter();
     let [row_on, panel2, red, ink, muted] = colors(ui, [Role::BuildCanvasListRowOn, Role::SurfaceRaised, Role::BuildEditorRed, Role::Text, Role::TextMuted]);
     if on {
@@ -339,10 +327,10 @@ fn list_row(ui: &mut Ui, on: bool, text: &str, sub: &str, bad: bool) -> egui::Re
     }
     let col = if bad { red } else if on { ink } else { muted };
     if sub.is_empty() {
-        p.text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
+        p.text(r.left_center() + vec2(12.0, 0.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(12.0), col);
     } else {
-        p.text(pos2(r.left() + 18.0, r.top() + 13.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), col);
-        p.text(pos2(r.left() + 18.0, r.top() + 29.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), muted);
+        p.text(pos2(r.left() + 12.0, r.top() + 12.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(12.0), col);
+        p.text(pos2(r.left() + 12.0, r.top() + 27.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), muted);
     }
     resp
 }
@@ -553,7 +541,7 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
         egui::Modal::new(egui::Id::new("data_type_modal")).frame(frame).show(ctx, |ui| {
             ui.set_width(436.0);
             let [muted, notice_fill, notice_edge, accent, accent_text] = colors(ui, [Role::TextMuted, Role::BuildCanvasNoticeFill, Role::BuildCanvasNoticeEdge, Role::Accent, Role::AccentText]);
-            ui.label(RichText::new(if index.is_some() { t!("build-canvas-confirm-data-type") } else { t!("build-canvas-create-data-type") }).strong().size(15.0));
+            ui.label(RichText::new(if index.is_some() { t!("build-canvas-confirm-data-type") } else { t!("build-canvas-create-data-type") }).strong().size(14.0));
             ui.add_space(12.0);
             egui::Frame::new().fill(notice_fill).stroke(egui::Stroke::new(1.0, notice_edge)).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -602,7 +590,7 @@ fn data_type_dialogs(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Con
         let mut done = None;
         egui::Modal::new(egui::Id::new("data_type_json_modal")).show(ctx, |ui| {
             ui.set_width(420.0);
-            ui.label(RichText::new(t!("build-canvas-create-data-type-from-json")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-canvas-create-data-type-from-json")).strong().size(14.0));
             ui.add_space(8.0);
             let sample = "{ \"name\": \"value\" }";
             ui.add_sized([ui.available_width(), 160.0], egui::TextEdit::multiline(&mut text).code_editor().hint_text(sample));
@@ -643,11 +631,11 @@ fn data_type_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let dt = &mut editor.project.scope().data_types[idx];
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(&dt.name).size(24.0).family(egui::FontFamily::Name("storyboard-bold".into())));
+        ui.label(RichText::new(&dt.name).size(15.0).family(egui::FontFamily::Name("storyboard-bold".into())));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let more = "\u{e404}";
             let menu = ui.add(egui::Button::new(RichText::new(more)
-                .family(egui::FontFamily::Name("material".into())).size(18.0).color(color(ui, Role::TextMuted))).frame(false));
+                .family(egui::FontFamily::Name("material".into())).size(15.0).color(color(ui, Role::TextMuted))).frame(false));
             egui::Popup::menu(&menu).show(|ui| {
                 let [text, red] = colors(ui, [Role::Text, Role::BuildEditorRed]);
                 if menu_item(ui, '\u{e21a}', &t!("build-canvas-edit-data-type"), text).clicked() { open_data_type_dialog(ui.ctx(), Some(idx), dt.name.clone(),

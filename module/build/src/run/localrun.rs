@@ -1822,7 +1822,7 @@ fn step_done(lr: &LocalRun) -> [bool; 5] {
 }
 
 fn heading(ui: &mut Ui, title: &str, sub: &str) {
-    ui.label(RichText::new(title).strong().size(18.0));
+    ui.label(RichText::new(title).strong().size(15.0));
     ui.label(RichText::new(sub).color(hue(ui, Role::TextMuted)));
     ui.add_space(8.0);
 }

@@ -521,7 +521,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
     let mut team = ui.ctx().data_mut(|data| data.get_temp::<bool>(tab_id).unwrap_or(false));
     let mut filter = ui.ctx().data_mut(|data| data.get_temp::<usize>(filter_id).unwrap_or(0));
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("build-media-media-assets")).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+        ui.label(RichText::new(t!("build-media-media-assets")).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
         let mut scope = usize::from(team);
         crate::editor::canvas::workspace::segmented(ui, &mut scope, &["Project", "Team"]);
         team = scope == 1;
@@ -532,7 +532,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         ui.label(RichText::new(t!("build-media-images-videos-and-files-shared")).color(hue(ui, Role::TextMuted)));
         ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new(t!("build-media-team-media-assets")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-media-team-media-assets")).strong().size(12.5));
             ui.label(RichText::new(t!("build-media-you-don-t-have-any-2")).color(hue(ui, Role::TextMuted)));
             ui.add_space(6.0);
             ui.label(RichText::new(t!("build-media-navigate-to-the-team-media")).color(hue(ui, Role::TextMuted)));
@@ -609,14 +609,14 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
         if editor.project.assets.is_empty() {
             ui.add_space((ui.available_height() / 2.0 - 100.0).max(20.0));
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(t!("build-media-project-media")).strong().size(15.0));
+                ui.label(RichText::new(t!("build-media-project-media")).strong().size(12.5));
                 ui.label(RichText::new(t!("build-media-you-don-t-have-any")).color(hue(ui, Role::TextMuted)));
                 ui.add_space(6.0);
                 ui.label(RichText::new(t!("build-media-use-the-upload-media-button")).color(hue(ui, Role::TextMuted)));
             });
         } else {
             ui.add_space(40.0);
-            ui.vertical_centered(|ui| { ui.label(RichText::new(t!("build-media-no-matching-assets")).size(18.0)); });
+            ui.vertical_centered(|ui| { ui.label(RichText::new(t!("build-media-no-matching-assets")).size(14.0)); });
         }
     }
     let columns = ((ui.available_width() + 16.0) / 234.0).floor().max(1.0) as usize;
@@ -656,7 +656,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                                     ui.painter().circle_filled(rect.center(), 18.0, hue(ui, Role::BuildMediaVeil));
                                     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(PLAY_ICON), crate::render::nav_icons::font(22.0), hue(ui, Role::AccentText));
                                 } else {
-                                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, t!("build-media-video"), egui::FontId::proportional(20.0), hue(ui, Role::TextMuted));
+                                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, t!("build-media-video"), egui::FontId::proportional(14.0), hue(ui, Role::TextMuted));
                                 }
                                 ImageState::Loading
                             } else {
@@ -665,7 +665,7 @@ pub fn library(left_panel: &mut LeftPanel, editor: &mut Editor, ui: &mut egui::U
                                     AssetKind::Audio => "Audio",
                                     _ => "File",
                                 };
-                                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(20.0), hue(ui, Role::TextMuted));
+                                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(14.0), hue(ui, Role::TextMuted));
                                 ImageState::Loading
                             };
                             if response.double_clicked() && is_image && !selecting {

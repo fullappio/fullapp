@@ -27,24 +27,24 @@ rect 1258.8 7.5 112 23 fill 00000000 stroke 1 2a2c31ff
 rect 1182 38 318 8938 fill 17181cff stroke 0 00000000
 rect 1182 38 318 30 fill 17181cff stroke 0 00000000
 line 1182 67.5 1500 67.5 1 2a2c31ff
-text 1192 46 e6e7eaff "Properties"
+text 1192 45.5 e6e7eaff "Properties"
 line 1480.2 49.2 1487.8 56.8 1.4 969aa1ff
 line 1487.8 49.2 1480.2 56.8 1.4 969aa1ff
 rect 1183 68 317 8908 fill 17181cff stroke 0 00000000
 text 1200 77.5 e6e7eaff "\u{e59d}"
-text 1221 76.5 e6e7eaff "RichTextSpan"
+text 1221 77 e6e7eaff "RichTextSpan"
 rect 1200 100 278 32 fill 121415ff stroke 1 2e333aff
-text 1210 108 e6e7eaff "RichTextSpan"
+text 1210 108.5 e6e7eaff "RichTextSpan"
 rect 1200 143 278 32 fill 1b1e22ff stroke 1 23272dff
 rect 1203 146 63.5 26 fill 16181bff stroke 0 00000000
-text 1225.8 150 e6e7eaff "\u{e924}"
-text 1295.3 150 969aa1ff "\u{e906}"
-text 1365.8 151 969aa1ff "\u{e13c}"
-text 1434.3 150 969aa1ff "\u{e99f}"
+text 1227 151 e6e7eaff "\u{e924}"
+text 1296.5 151 969aa1ff "\u{e906}"
+text 1366.5 151.5 969aa1ff "\u{e13c}"
+text 1435.5 151 969aa1ff "\u{e99f}"
 rect 1200 183 278 32 fill 121415ff stroke 1 2e333aff
-text 1214 192 969aa1ff "\u{e151}"
-text 1235 190.5 8a8b8c99 "Search properties..."
-text 1235 190.5 e6e7eaff ""
+text 1214.3 192 969aa1ff "\u{e151}"
+text 1235 191.5 8a8b8c99 "Search properties..."
+text 1235 191.5 e6e7eaff ""
 rect 1200 210 278 811 fill 00000000 stroke 0 00000000
 text 1201 222.5 e6e7eaff "\u{e048}"
 text 1224 223 e6e7eaff "Back to RichText"
@@ -54,8 +54,8 @@ text 1264.1 263.5 dd976dff "\u{e986}"
 rect 1200 285 278 32 fill 00000000 stroke 1 2e333aff
 text 1210 293 f3f5f7ff "Hello World "
 line 1188 328.5 1490 328.5 1 21252aff
-text 1200 347 e6e7eaff "Text Style"
-text 1462.5 347.5 969aa1ff "\u{e06d}"
+text 1200 347.5 e6e7eaff "Text Style"
+text 1463.3 348 969aa1ff "\u{e06d}"
 text 1200 376 919aa4ff "Theme Text Style"
 rect 1200 398 278 32 fill 00000000 stroke 1 2e333aff
 rect 1211 408 12 12 fill 14181bff stroke 1 2e333aff
@@ -93,8 +93,8 @@ text 1210 664 f3f5f7ff ""
 rect 1344 656 132 32 fill 00000000 stroke 1 2e333aff
 text 1354 664 f3f5f7ff ""
 line 1188 699.5 1490 699.5 1 21252aff
-text 1200 718 e6e7eaff "Additional Flutter Properties"
-text 1462.5 718.5 969aa1ff "\u{e06f}"
+text 1200 718.5 e6e7eaff "Additional Flutter Properties"
+text 1463.3 719 969aa1ff "\u{e06f}"
 line 1182.5 38 1182.5 8976 1 2a2c31ff
 line 1182 38 1182 8976 0 00000000
 rect 1138.6 4148.2 6.8 153.4 fill 323232ff stroke 0 00000000

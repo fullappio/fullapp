@@ -125,12 +125,12 @@ pub(crate) fn head_title(ui: &mut Ui, glyph: crate::render::widget_icons::Widget
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 17.0), Sense::hover());
     let painter = ui.painter();
     glyph.paint(painter, egui::pos2(row.left() + 7.0, row.center().y), 14.0, fullapp_theme::color(ui, Role::Text));
-    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, fullapp_ui::control::semibold(13.0), fullapp_theme::color(ui, Role::Text));
+    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, fullapp_ui::control::semibold(12.0), fullapp_theme::color(ui, Role::Text));
     let title = egui::Rect::from_min_max(row.min, egui::pos2(text.right(), row.bottom()));
     let Some(id) = id else { return };
     let tip_id = egui::Id::new("panel_head_id_tip");
     let label = t!("build-property-id", id = id);
-    let galley = ui.painter().layout_no_wrap(label.clone(), FontId::proportional(13.0), fullapp_theme::color(ui.ctx(), Role::Text));
+    let galley = ui.painter().layout_no_wrap(label.clone(), FontId::proportional(11.5), fullapp_theme::color(ui.ctx(), Role::Text));
     let size = vec2(galley.size().x + 8.0 + 30.0, 26.0);
     let tip = egui::Rect::from_min_size(egui::pos2((title.center().x - size.x / 2.0).round(), title.bottom() + 7.0), size);
     let pointer = ui.ctx().pointer_hover_pos();
@@ -154,11 +154,11 @@ pub(crate) fn prop_search(ui: &mut Ui, query: &mut String) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     ui.painter().rect(rect, 8, fullapp_theme::color(ui, Role::FieldFillDeep), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
     ui.painter().text(egui::pos2(rect.left() + 21.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::SEARCH.to_string(),
-        FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
+        FontId::new(13.5, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     let inner = egui::Rect::from_min_max(egui::pos2(rect.left() + 35.0, rect.top()), egui::pos2(rect.right() - 10.0, rect.bottom()));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
     child.visuals_mut().override_text_color = Some(fullapp_theme::color(ui, Role::Text));
-    child.style_mut().override_font_id = Some(FontId::proportional(14.0));
+    child.style_mut().override_font_id = Some(FontId::proportional(12.0));
     let response = child.add(egui::TextEdit::singleline(query).id(egui::Id::new("prop_search")).frame(false).margin(egui::Margin::ZERO).desired_width(inner.width())
         .hint_text(RichText::new(t!("build-property-search-properties")).color(fullapp_theme::color(ui, Role::TextMuted))));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("search_box_rect", "Search properties...")), rect));
@@ -173,7 +173,7 @@ pub(crate) fn name_field<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui, f
     let inner = rect.shrink2(vec2(6.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
     child.visuals_mut().override_text_color = Some(fullapp_theme::color(ui, Role::Text));
-    child.style_mut().override_font_id = Some(FontId::proportional(13.0));
+    child.style_mut().override_font_id = Some(FontId::proportional(12.0));
     add(&mut child, inner.width())
 }
 
@@ -182,7 +182,7 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
     let on = response.hovered() && ui.is_enabled();
     let center = rect.center() + vec2(if hint.is_empty() && !title.is_empty() { 4.0 } else { 4.0 }, 0.0);
     if on { ui.painter().rect_filled(egui::Rect::from_center_size(center, vec2(30.0, 31.0)), 6, fullapp_theme::color(ui, Role::BuildPropertyHeadHover)); }
-    let (glyph, family, size) = if glyph == '\u{e242}' { ('\u{e915}', "flutterflow-icons", 17.0) } else { (glyph, "lucide-light", 16.0) };
+    let (glyph, family, size) = if glyph == '\u{e242}' { ('\u{e915}', "flutterflow-icons", 15.0) } else { (glyph, "lucide-light", 14.0) };
     ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(),
         FontId::new(size, egui::FontFamily::Name(family.into())), if !ui.is_enabled() { fullapp_theme::color(ui, Role::TextMuted).gamma_multiply(0.5) } else if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
     let tip = if hint.is_empty() { title } else { hint };
@@ -363,7 +363,7 @@ fn tabs(editor: &mut Editor, ui: &mut Ui) {
             ui.painter().rect_filled(tr, CornerRadius::same(6), fullapp_theme::color(ui, Role::FormSurface));
         }
         let family = match tab { RightTab::Animations => "lucide-light", _ => "flutterflow-icons" };
-        ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 16.0 } else { 18.0 }, egui::FontFamily::Name(family.into())), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+        ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 14.5 } else { 15.5 }, egui::FontFamily::Name(family.into())), if on { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
         let tip = ff(tip);
         resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &tip));
         if resp.on_hover_text(tip).clicked() {
@@ -410,7 +410,7 @@ pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Respo
     };
     if matches!(title, "Expandable Properties" | "Divider Properties" | "VerticalDivider Properties" | "Spacer Properties" | "Blur Properties" | "Transform Properties" | "Conditional Builder Properties") { return (response, rect, galley.width()); }
     let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
-    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(13.5, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, &shown));
     (response, rect, galley.width())
 }
@@ -565,8 +565,8 @@ pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String,
     painter.rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, fullapp_theme::color(ui, Role::PanelFieldEdge)), StrokeKind::Inside);
     let sw = egui::Rect::from_center_size(rect.left_center() + vec2(16.0, 0.0), vec2(12.0, 12.0));
     painter.rect(sw, 3, swatch(v), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertySwatchEdge)), StrokeKind::Inside);
-    painter.text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, v.as_str(), FontId::new(13.0, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
-    painter.text(rect.right_center() - vec2(30.0, 0.0), Align2::RIGHT_CENTER, summary(v), FontId::proportional(11.5), fullapp_theme::color(ui, Role::TextMuted));
+    painter.text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, v.as_str(), FontId::new(12.0, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
+    painter.text(rect.right_center() - vec2(30.0, 0.0), Align2::RIGHT_CENTER, summary(v), FontId::proportional(11.0), fullapp_theme::color(ui, Role::TextMuted));
     painter.text(rect.right_center() - vec2(14.0, 0.0), Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     let _ = ui.make_persistent_id(id);
     egui::Popup::menu(&response).width(rect.width()).show(|ui| {
@@ -576,7 +576,7 @@ pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String,
             if chosen || row.hovered() { ui.painter().rect_filled(r, 6, fullapp_theme::color(ui, Role::SurfaceRaised)); }
             let sw = egui::Rect::from_center_size(r.left_center() + vec2(12.0, 0.0), vec2(12.0, 12.0));
             ui.painter().rect(sw, 3, swatch(&s.name), Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertySwatchEdge)), StrokeKind::Inside);
-            ui.painter().text(r.left_center() + vec2(26.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::new(12.5, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
+            ui.painter().text(r.left_center() + vec2(26.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::new(12.0, crate::render::bold_family()), fullapp_theme::color(ui, Role::Text));
             ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, summary(&s.name), FontId::proportional(11.0), fullapp_theme::color(ui, Role::TextMuted));
             if row.clicked() { *v = s.name.clone(); ui.close(); }
         }
@@ -729,7 +729,7 @@ pub(crate) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> 
 pub(crate) fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool) -> egui::Response {
     fullapp_ui::control::horizontal(ui, 34.0, |ui| {
         let label = ff(label);
-        let text = if bold { RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)) } else { RichText::new(label).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.5) };
+        let text = if bold { RichText::new(label).font(FontId::new(12.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)) } else { RichText::new(label).color(fullapp_theme::color(ui, Role::TextMuted)).size(12.0) };
         ui.label(text);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| toggle(ui, value)).inner
     }).inner
@@ -838,7 +838,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, the
         align_ui(ui, p.text_align_mut());
     }
     ui.add_space(8.0);
-    ui.label(RichText::new(ff("Shadows")).font(FontId::new(13.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
+    ui.label(RichText::new(ff("Shadows")).font(FontId::new(12.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
     let b = p.button_mut();
     let mut remove = None;
     for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
@@ -944,9 +944,9 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
     match row.f {
         F::Head => {
             ui.add_space(6.0);
-            ui.label(RichText::new(ff(row.label)).font(FontId::new(13.5, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
+            ui.label(RichText::new(ff(row.label)).font(FontId::new(12.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
         }
-        F::Note => { ui.label(RichText::new(ff(row.label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.5)); }
+        F::Note => { ui.label(RichText::new(ff(row.label)).color(fullapp_theme::color(ui, Role::TextMuted)).size(11.0)); }
         F::Switch(_) if k == Kind::Barcode && key == "show_text" && spec_text(p, k, "dims") == "2D Barcode" => {
             let mut v = ws::on(p, k, key);
             ui.add_enabled_ui(false, |ui| switch_line(ui, row.label, false, &mut v));
@@ -1084,7 +1084,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
         }
         F::Shadows => {
             ui.add_space(4.0);
-            ui.label(RichText::new(ff(row.label)).font(FontId::new(13.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
+            ui.label(RichText::new(ff(row.label)).font(FontId::new(12.0, crate::render::bold_family())).color(fullapp_theme::color(ui, Role::Text)));
             let mut shadows: Vec<[f32; 3]> = ws::text(p, k, key).split(';').filter_map(|s| {
                 let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
                 (v.len() == 3).then(|| [v[0], v[1], v[2]])
@@ -1499,7 +1499,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
             } else {
                 let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
                 ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildPropertyVariableEdge)), StrokeKind::Inside);
-                ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, ff("Unset"), FontId::proportional(13.0), fullapp_theme::color(ui, Role::BuildPanelUnset));
+                ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, ff("Unset"), FontId::proportional(12.0), fullapp_theme::color(ui, Role::BuildPanelUnset));
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-property-set-from-variable-conditional")));
                 crate::editor::property::page_panel::variable_popup(ui, &response, rect.left_center(), ui.make_persistent_id(("visible_variable", id)), VarType::Boolean, "visible", &mut bindings, &binding_choices);
             }

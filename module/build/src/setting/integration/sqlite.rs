@@ -279,7 +279,7 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         pt.add(egui::epaint::Shadow { offset: [0, 8], blur: 24, spread: 0, color: color(ui, Role::BuildSettingSqliteDialogShadow) }.as_shape(rect, 12));
         pt.rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormTipEdge)), StrokeKind::Inside);
         let title = if d.index.is_some() { t!("build-setting-sqlite-edit-sqlite-query") } else { t!("build-setting-sqlite-new-sqlite-query") };
-        text(ui, pos2(l + 29.0, t + 43.0), Align2::LEFT_CENTER, &title, semibold(19.0), color(ui, Role::FormText));
+        text(ui, pos2(l + 29.0, t + 43.0), Align2::LEFT_CENTER, &title, semibold(15.0), color(ui, Role::FormText));
         let xr = Rect::from_center_size(pos2(l + 1048.0, t + 43.5), vec2(22.0, 22.0));
         let xresp = ui.interact(xr, Id::new("sqlite-dialog-close"), Sense::click());
         if xresp.hovered() { ui.painter().rect_filled(xr, 4, color(ui, Role::FormHover)); }

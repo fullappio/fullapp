@@ -9,9 +9,9 @@ use fullapp_ui::control as kit;
 
 pub const NAME: &str = "Backend";
 pub const BACKENDS: [&str; 4] = ["Firebase", "Supabase", "Appwrite", "SQLite"];
-const LOGO: f32 = 20.0;
-const LIST_WIDTH: f32 = 300.0;
-const LIST_ROW: f32 = 78.0;
+const LOGO: f32 = 18.0;
+const LIST_WIDTH: f32 = 276.0;
+const LIST_ROW: f32 = 68.0;
 
 pub fn shown_in(name: &str) -> &str {
     if BACKENDS.iter().any(|b| b.eq_ignore_ascii_case(name.trim())) { NAME } else { name }
@@ -86,7 +86,7 @@ fn list(app: &mut FlowApp, ui: &mut Ui, names: &[&'static str], selected: &mut S
         let row = ui.interact(rect, ui.id().with(("backend-row", *name)), Sense::click());
         let track = Rect::from_min_size(pos2(rect.right() - 12.0 - 30.0, rect.center().y - 8.5), vec2(30.0, 17.0));
         let switch = ui.interact(track.expand(3.0), Id::new(("backend-enable", *name)), Sense::click());
-        let grip = Rect::from_center_size(pos2(rect.left() + 15.0, rect.top() + 22.0), vec2(16.0, 22.0));
+        let grip = Rect::from_center_size(pos2(rect.left() + 14.0, rect.top() + 19.0), vec2(16.0, 22.0));
         let drag = ui.interact(grip, Id::new(("backend-drag", *name)), Sense::click_and_drag());
         let on = enabled(app, name);
         if switch.clicked() {
@@ -111,13 +111,13 @@ fn list(app: &mut FlowApp, ui: &mut Ui, names: &[&'static str], selected: &mut S
         if i > 0 {
             ui.painter().hline((rect.left() + 8.0)..=(rect.right() - 8.0), rect.top(), Stroke::new(1.0, color(ui, Role::FormRule)));
         }
-        kit::glyph(ui, grip.center(), kit::icon::GRIP_VERTICAL, 14.0, color(ui, if drag.hovered() || dragging == Some(*name) { Role::FormText } else { Role::FormTextMuted }));
-        let tx = rect.left() + 27.0 + LOGO + 10.0;
+        kit::glyph(ui, grip.center(), kit::icon::GRIP_VERTICAL, 13.0, color(ui, if drag.hovered() || dragging == Some(*name) { Role::FormText } else { Role::FormTextMuted }));
+        let tx = rect.left() + 26.0 + LOGO + 10.0;
         let text_width = (track.left() - 8.0 - tx).max(80.0);
-        logo(ui, name, Rect::from_center_size(pos2(rect.left() + 27.0 + LOGO / 2.0, rect.top() + 22.0), vec2(LOGO, LOGO)));
-        kit::text_at(ui, tx, rect.top() + 22.0, name, kit::semibold(13.5), color(ui, Role::FormText));
-        let sub = kit::wrapped(ui, &subtitle(name), kit::regular(11.5), color(ui, Role::FormTextMuted), text_width);
-        ui.painter().with_clip_rect(rect).galley(pos2(tx, rect.top() + 35.0), sub, color(ui, Role::FormTextMuted));
+        logo(ui, name, Rect::from_center_size(pos2(rect.left() + 26.0 + LOGO / 2.0, rect.top() + 19.0), vec2(LOGO, LOGO)));
+        kit::text_at(ui, tx, rect.top() + 19.0, name, kit::semibold(12.5), color(ui, Role::FormText));
+        let sub = kit::wrapped(ui, &subtitle(name), kit::regular(11.0), color(ui, Role::FormTextMuted), text_width);
+        ui.painter().with_clip_rect(rect).galley(pos2(tx, rect.top() + 31.0), sub, color(ui, Role::FormTextMuted));
         kit::switch(ui, track, on);
         if dragging.is_some() && hovered == Some(*name) && dragging != Some(*name) {
             ui.painter().hline((rect.left() + 8.0)..=(rect.right() - 8.0), rect.top() + 1.0, Stroke::new(2.0, color(ui, Role::FormAccent)));

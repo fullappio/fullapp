@@ -1,6 +1,6 @@
 use super::{bold, AccountDialog, Dashboard, Page, Palette};
 use crate::editor::Editor;
-use egui::{pos2, vec2, Align2, FontId, Key, Rect, RichText, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Key, Rect, RichText, Sense, Stroke, Ui};
 use fullapp_account::{Client, Config, Error, Saved, User, Vault};
 use fullapp_i18n::t;
 use fullapp_theme::Role;
@@ -372,28 +372,28 @@ fn field(ui: &mut Ui, label: &str, value: &mut String, password: bool, hint: Opt
 }
 
 fn link(ui: &mut Ui, label: &str, p: Palette) -> bool {
-    ui.add(egui::Button::new(RichText::new(label).size(13.0).color(p.get(Role::Accent))).frame(false)).clicked()
+    ui.add(egui::Button::new(RichText::new(label).size(12.0).color(p.get(Role::Accent))).frame(false)).clicked()
 }
 
 fn primary(ui: &mut Ui, label: &str, busy: bool, p: Palette) -> bool {
     let fill = if busy { p.get(Role::Accent).gamma_multiply(0.6) } else { p.get(Role::Accent) };
-    let response = ui.add_sized([WIDTH, FIELD], egui::Button::new(RichText::new(label).size(14.0).strong().color(p.get(Role::AccentText))).fill(fill).corner_radius(8));
+    let response = ui.add_sized([WIDTH, FIELD], egui::Button::new(RichText::new(label).size(12.0).strong().color(p.get(Role::AccentText))).fill(fill).corner_radius(6));
     if busy {
-        let spinner = Rect::from_center_size(pos2(response.rect.right() - 20.0, response.rect.center().y), vec2(16.0, 16.0));
-        ui.put(spinner, egui::Spinner::new().size(16.0).color(p.get(Role::AccentText)));
+        let spinner = Rect::from_center_size(pos2(response.rect.right() - 20.0, response.rect.center().y), vec2(14.0, 14.0));
+        ui.put(spinner, egui::Spinner::new().size(14.0).color(p.get(Role::AccentText)));
     }
     response.clicked() && !busy
 }
 
 fn heading(ui: &mut Ui, title: &str, intro: &str, p: Palette) {
-    let (mark, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
-    ui.painter().rect_filled(mark, 10, p.get(Role::Accent));
-    crate::brand::paint_mark(ui.painter(), mark.shrink(11.0), p.get(Role::AccentText));
-    ui.add_space(16.0);
-    ui.label(RichText::new(title).font(bold(24.0)).color(p.text));
+    let (mark, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
+    ui.painter().rect_filled(mark, 8, Color32::BLACK);
+    crate::brand::paint_mark(ui.painter(), mark.shrink(8.5), Color32::WHITE);
+    ui.add_space(14.0);
+    ui.label(RichText::new(title).font(bold(15.0)).color(p.text));
     ui.add_space(2.0);
-    ui.add(egui::Label::new(RichText::new(intro).size(14.0).color(p.muted)).wrap());
-    ui.add_space(20.0);
+    ui.add(egui::Label::new(RichText::new(intro).size(12.0).color(p.muted)).wrap());
+    ui.add_space(16.0);
 }
 
 fn title_band(ctx: &egui::Context) {
@@ -469,7 +469,7 @@ fn form(dashboard: &mut Dashboard, ui: &mut Ui, p: Palette) {
             field(ui, &t!("build-account-password"), &mut account.password, true, Some(t!("build-account-password-hint")), p);
         }
         Screen::Forgot if account.sent => {
-            ui.add(egui::Label::new(RichText::new(t!("build-account-link-sent", email = account.email.trim().to_string())).size(13.0).color(p.muted)).wrap());
+            ui.add(egui::Label::new(RichText::new(t!("build-account-link-sent", email = account.email.trim().to_string())).size(12.0).color(p.muted)).wrap());
             ui.add_space(4.0);
             first = Some(field(ui, &t!("build-account-link"), &mut account.link, false, Some(t!("build-account-link-hint")), p));
             field(ui, &t!("build-account-new-password"), &mut account.password, true, Some(t!("build-account-password-hint")), p);
@@ -483,10 +483,10 @@ fn form(dashboard: &mut Dashboard, ui: &mut Ui, p: Palette) {
         }
     }
     if let Some(error) = &account.error {
-        ui.add(egui::Label::new(RichText::new(error).size(13.0).color(p.get(Role::Danger))).wrap());
+        ui.add(egui::Label::new(RichText::new(error).size(12.0).color(p.get(Role::Danger))).wrap());
     }
     if let Some(notice) = &account.notice {
-        ui.add(egui::Label::new(RichText::new(notice).size(13.0).color(p.get(Role::Success))).wrap());
+        ui.add(egui::Label::new(RichText::new(notice).size(12.0).color(p.get(Role::Success))).wrap());
     }
     ui.add_space(6.0);
     let label = match screen {
@@ -503,7 +503,7 @@ fn form(dashboard: &mut Dashboard, ui: &mut Ui, p: Palette) {
     match screen {
         Screen::SignIn => {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("build-account-no-account")).size(13.0).color(p.muted));
+                ui.label(RichText::new(t!("build-account-no-account")).size(12.0).color(p.muted));
                 if link(ui, &t!("build-account-create-one"), p) {
                     account.go(Screen::SignUp);
                 }
@@ -516,7 +516,7 @@ fn form(dashboard: &mut Dashboard, ui: &mut Ui, p: Palette) {
         }
         Screen::SignUp => {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("build-account-have-account")).size(13.0).color(p.muted));
+                ui.label(RichText::new(t!("build-account-have-account")).size(12.0).color(p.muted));
                 if link(ui, &t!("build-account-sign-in"), p) {
                     account.go(Screen::SignIn);
                 }
@@ -588,13 +588,13 @@ mod tests {
         assert!(app.dashboard.account.gate());
         let shown = texts(&ctx, &mut app, size);
         assert!(shown.iter().any(|t| t == "Sign in to FullApp"), "{shown:?}");
-        assert!(!shown.iter().any(|t| t == "What should we build?"));
+        assert!(!shown.iter().any(|t| t == "Projects"));
         ui_test::click(&ctx, &mut app, size, "Create one");
         assert_eq!(app.dashboard.account.screen, Screen::SignUp);
         ui_test::click(&ctx, &mut app, size, "Continue without an account");
         assert_eq!(app.dashboard.account.mode, Mode::Local);
         assert!(app.dashboard.account.can_sign_in());
-        assert!(texts(&ctx, &mut app, size).iter().any(|t| t == "What should we build?"));
+        assert!(texts(&ctx, &mut app, size).iter().any(|t| t == "Projects"));
         assert!(recorded.requests().is_empty());
         let (later, _) = self::app(&ctx, vec![], dir.path(), true);
         assert_eq!(later.dashboard.account.mode, Mode::Local);

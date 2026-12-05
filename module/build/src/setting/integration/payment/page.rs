@@ -361,11 +361,11 @@ mod tests {
         let mut a = app(&ctx, "Stripe");
         stripe::ENABLED.set(a.project.setup(), true);
         frame(&ctx, &mut a, SIZE, vec![]);
-        click_at(&ctx, &mut a, SIZE, pos2(672.0, 326.0));
+        click_at(&ctx, &mut a, SIZE, pos2(600.0, 310.0));
         frame(&ctx, &mut a, SIZE, vec![egui::Event::Text("pk_test_fake".into())]);
         assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, ""), "pk_test_fake");
         frame(&ctx, &mut a, SIZE, vec![]);
-        click_at(&ctx, &mut a, SIZE, pos2(961.0 - 18.0, 326.0));
+        click_at(&ctx, &mut a, SIZE, pos2(860.0, 310.0));
         assert_eq!(stripe::TEST_PUBLISHABLE.or(&a.project, "x"), "");
         stripe::MERCHANT.set(a.project.setup(), "Test Shop");
         let json = serde_json::to_string(&a.project).unwrap();

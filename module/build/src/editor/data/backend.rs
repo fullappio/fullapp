@@ -10,8 +10,8 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-const NAV: f32 = 220.0;
-const BAR: f32 = 48.0;
+const NAV: f32 = 200.0;
+const BAR: f32 = 38.0;
 const KEY: &str = "backend-tab";
 const STAMP: &str = "backend-tab-stamp";
 static GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -314,31 +314,31 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     admin_access::track(&scope, &app.project);
     let stamp = fingerprint(&app.project, kind);
     ctx.data_mut(|d| d.insert_temp(Id::new(STAMP), stamp));
-    let x = area.left() + 24.0;
-    let right = area.right() - 24.0;
+    let x = area.left() + 20.0;
+    let right = area.right() - 20.0;
     let mut tx = x;
     let drag_id = Id::new("backend-kind-drag");
     let mut dragging: Option<Kind> = ui.ctx().data(|d| d.get_temp::<String>(drag_id)).and_then(|name| Kind::of(&name));
     let mut hovered: Option<Kind> = None;
     let mut reorder: Option<(Kind, Kind)> = None;
     for k in &kinds {
-        let font = kit::regular(14.0);
+        let font = kit::regular(12.5);
         let w = ui.painter().layout_no_wrap(k.name().to_string(), font.clone(), Color32::WHITE).size().x;
-        let r = Rect::from_min_size(pos2(tx, area.top() + 8.0), vec2(w, 30.0));
+        let r = Rect::from_min_size(pos2(tx, area.top() + 4.0), vec2(w, 28.0));
         let hit = ui.interact(r.expand2(vec2(8.0, 0.0)), Id::new(("backend-kind", k.name())), Sense::click_and_drag());
         let on = *k == kind;
         if hit.hovered() { hovered = Some(*k); }
-        kit::text(ui, r.left_center(), Align2::LEFT_CENTER, k.name(), font, color(ui, if on || hit.hovered() { Role::FormText } else { Role::FormTextMuted }));
-        if on { ui.painter().hline(r.x_range(), r.bottom() + 5.0, Stroke::new(2.0, color(ui, Role::Accent))); }
+        kit::text(ui, r.left_center(), Align2::LEFT_CENTER, k.name(), if on { kit::semibold(12.5) } else { font }, color(ui, if on || hit.hovered() { Role::FormText } else { Role::FormTextMuted }));
+        if on { ui.painter().hline(r.x_range(), area.top() + 35.0, Stroke::new(2.0, color(ui, Role::Accent))); }
         if hit.drag_started() {
             dragging = Some(*k);
             ui.ctx().data_mut(|d| d.insert_temp(drag_id, k.name().to_string()));
         }
         if dragging.is_some() && dragging != Some(*k) && hit.hovered() {
-            ui.painter().vline(r.left() - 14.0, r.y_range(), Stroke::new(2.0, color(ui, Role::Accent)));
+            ui.painter().vline(r.left() - 12.0, r.y_range(), Stroke::new(2.0, color(ui, Role::Accent)));
         }
         if hit.clicked() && !on { v = View { kind: Some(*k), ..View::default() }; }
-        tx = r.right() + 28.0;
+        tx = r.right() + 22.0;
     }
     if let Some(from) = dragging {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -351,21 +351,21 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         let project = app.project.clone();
         app.backend_order.move_to(&project, from, to);
     }
-    ui.painter().hline(area.left()..=area.right(), area.top() + 44.0, Stroke::new(1.0, color(ui, Role::FormRule)));
+    ui.painter().hline(area.left()..=area.right(), area.top() + 36.0, Stroke::new(1.0, color(ui, Role::Line)));
     let kind = v.kind.unwrap_or(kind);
     let sections = kind.sections();
     if !sections.contains(&v.section) {
         v.section = Section::Database;
     }
-    let hy = area.top() + 62.0;
-    crate::setting::app_setting::backend::logo(ui, kind.name(), Rect::from_min_size(pos2(x, hy), vec2(28.0, 28.0)));
-    let name = kit::text(ui, pos2(x + 38.0, hy + 14.0), Align2::LEFT_CENTER, kind.name(), kit::semibold(22.0), color(ui, Role::FormText));
-    let lx = name.right() + 22.0;
+    let hy = area.top() + 48.0;
+    crate::setting::app_setting::backend::logo(ui, kind.name(), Rect::from_min_size(pos2(x, hy + 4.0), vec2(20.0, 20.0)));
+    let name = kit::text(ui, pos2(x + 28.0, hy + 14.0), Align2::LEFT_CENTER, kind.name(), kit::semibold(15.0), color(ui, Role::FormText));
+    let lx = name.right() + 20.0;
     for (i, (label, value)) in identity_lines(app, kind).into_iter().enumerate() {
-        let cy = hy + 6.0 + 16.0 * i as f32;
-        let l = kit::text(ui, pos2(lx, cy), Align2::LEFT_CENTER, &label, kit::regular(10.0), color(ui, Role::FormTextMuted));
+        let cy = hy + 6.0 + 15.0 * i as f32;
+        let l = kit::text(ui, pos2(lx, cy), Align2::LEFT_CENTER, &label, kit::regular(9.5), color(ui, Role::FormTextMuted));
         let shown = if value.is_empty() { t!("build-backend-not-set") } else { value.clone() };
-        let val = kit::text(ui, pos2(l.right() + 8.0, cy), Align2::LEFT_CENTER, &shown, egui::FontId::monospace(12.0), color(ui, Role::FormText));
+        let val = kit::text(ui, pos2(l.right() + 8.0, cy), Align2::LEFT_CENTER, &shown, egui::FontId::monospace(11.5), color(ui, Role::FormText));
         if !value.is_empty() {
             let copy = kit::glyph(ui, pos2(val.right() + 10.0, cy), icon::COPY, 11.0, color(ui, Role::FormTextMuted));
             if ui.interact(copy.expand(3.0), Id::new(("backend-copy", i)), Sense::click()).clicked() {
@@ -374,28 +374,29 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
     }
-    let settings = Rect::from_min_size(pos2(right - 150.0, hy - 2.0), vec2(150.0, 32.0));
+    let settings = Rect::from_min_size(pos2(right - 136.0, hy), vec2(136.0, 28.0));
     if kit::secondary(ui, settings, &t!("build-backend-settings"), "backend-open-settings").clicked() { open_settings(app, kind); }
     let ready = admin_access::ready(&app.project, kind);
     let status = if ready { t!("build-backend-admin-ready") } else { t!("build-backend-admin-missing") };
-    let s = kit::text(ui, pos2(settings.left() - 16.0, settings.center().y), Align2::RIGHT_CENTER, &status, kit::regular(kit::NOTE), color(ui, if ready { Role::SuccessMuted } else { Role::Warning }));
-    kit::glyph(ui, pos2(s.left() - 10.0, s.center().y), if ready { icon::CIRCLE_CHECK } else { icon::TRIANGLE_ALERT }, 12.0, color(ui, if ready { Role::SuccessMuted } else { Role::Warning }));
-    let card = Rect::from_min_max(pos2(x, hy + 48.0), pos2(right, area.bottom() - 16.0));
-    ui.painter().rect(card, 8, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
-    kit::text(ui, pos2(card.left() + 22.0, card.top() + 26.0), Align2::LEFT_CENTER, &t!("build-backend-manage"), kit::semibold(13.0), color(ui, Role::FormTextMuted));
+    let s = kit::text(ui, pos2(settings.left() - 14.0, settings.center().y), Align2::RIGHT_CENTER, &status, kit::regular(kit::NOTE), color(ui, if ready { Role::SuccessMuted } else { Role::Warning }));
+    kit::glyph(ui, pos2(s.left() - 10.0, s.center().y), if ready { icon::CIRCLE_CHECK } else { icon::TRIANGLE_ALERT }, 11.5, color(ui, if ready { Role::SuccessMuted } else { Role::Warning }));
+    let card = Rect::from_min_max(pos2(area.left(), hy + 38.0), area.max);
+    ui.painter().rect_filled(card, egui::CornerRadius::ZERO, color(ui, Role::FormSurface));
+    ui.painter().hline(card.x_range(), card.top() + 0.5, Stroke::new(1.0, color(ui, Role::Line)));
+    kit::text(ui, pos2(card.left() + 18.0, card.top() + 22.0), Align2::LEFT_CENTER, &t!("build-backend-manage").to_uppercase(), kit::semibold(10.0), color(ui, Role::FormTextMuted));
     for (i, s) in sections.iter().copied().enumerate() {
-        let r = Rect::from_min_size(pos2(card.left() + 10.0, card.top() + 46.0 + 34.0 * i as f32), vec2(NAV - 20.0, 30.0));
+        let r = Rect::from_min_size(pos2(card.left() + 8.0, card.top() + 38.0 + 30.0 * i as f32), vec2(NAV - 16.0, 28.0));
         let hit = ui.interact(r, Id::new(("backend-section", kind.name(), i)), Sense::click());
         let on = v.section == s;
-        if on { ui.painter().rect_filled(r, 6, color(ui, Role::Accent)); } else if hit.hovered() { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowHovered)); }
-        let ink = color(ui, if on { Role::AccentText } else { Role::FormText });
-        kit::glyph(ui, pos2(r.left() + 16.0, r.center().y), section_glyph(s), 14.0, ink);
-        kit::text(ui, pos2(r.left() + 34.0, r.center().y), Align2::LEFT_CENTER, &section_name(kind, s), kit::regular(kit::BODY), ink);
+        if on { ui.painter().rect_filled(r, 6, color(ui, Role::SurfaceRaised)); } else if hit.hovered() { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowHovered)); }
+        let ink = color(ui, if on { Role::FormText } else { Role::FormTextMuted });
+        kit::glyph(ui, pos2(r.left() + 14.0, r.center().y), section_glyph(s), 13.0, ink);
+        kit::text(ui, pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, &section_name(kind, s), if on { kit::semibold(kit::BODY) } else { kit::regular(kit::BODY) }, ink);
         if hit.clicked() { v = View { kind: Some(kind), section: s, ..View::default() }; }
     }
-    ui.painter().vline(card.left() + NAV, card.y_range(), Stroke::new(1.0, color(ui, Role::FormFieldEdge)));
-    let content = Rect::from_min_max(pos2(card.left() + NAV + 1.0, card.top() + 1.0), card.max - vec2(1.0, 1.0));
-    ui.painter().hline(content.x_range(), content.top() + BAR, Stroke::new(1.0, color(ui, Role::FormFieldEdge)));
+    ui.painter().vline(card.left() + NAV, card.y_range(), Stroke::new(1.0, color(ui, Role::Line)));
+    let content = Rect::from_min_max(pos2(card.left() + NAV + 1.0, card.top() + 1.0), card.max);
+    ui.painter().hline(content.x_range(), content.top() + BAR, Stroke::new(1.0, color(ui, Role::Line)));
     let body = Rect::from_min_max(pos2(content.left() + 24.0, content.top() + BAR + 1.0), pos2(content.right() - 24.0, content.bottom()));
     bar(ui, &mut v, kind, content);
 
@@ -527,13 +528,13 @@ fn bar(ui: &mut Ui, v: &mut View, kind: Kind, content: Rect) {
 fn empty(app: &mut FlowApp, ui: &mut Ui, area: Rect) {
     let c = area.center();
     let count = Kind::ALL.len() as f32;
-    let start = c.x - (count - 1.0) * 30.0;
+    let start = c.x - (count - 1.0) * 26.0;
     for (i, k) in Kind::ALL.into_iter().enumerate() {
-        crate::setting::app_setting::backend::logo(ui, k.name(), Rect::from_center_size(pos2(start + 60.0 * i as f32, c.y - 90.0), vec2(36.0, 36.0)));
+        crate::setting::app_setting::backend::logo(ui, k.name(), Rect::from_center_size(pos2(start + 52.0 * i as f32, c.y - 78.0), vec2(28.0, 28.0)));
     }
-    kit::text(ui, pos2(c.x, c.y - 36.0), Align2::CENTER_CENTER, &t!("build-backend-empty-title"), kit::semibold(18.0), color(ui, Role::FormText));
+    kit::text(ui, pos2(c.x, c.y - 32.0), Align2::CENTER_CENTER, &t!("build-backend-empty-title"), kit::semibold(15.0), color(ui, Role::FormText));
     kit::text(ui, pos2(c.x, c.y - 10.0), Align2::CENTER_CENTER, &t!("build-backend-empty-text"), kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
-    let b = Rect::from_center_size(pos2(c.x, c.y + 32.0), vec2(200.0, 34.0));
+    let b = Rect::from_center_size(pos2(c.x, c.y + 28.0), vec2(190.0, 32.0));
     if kit::accent_button(ui, b, icon::SETTINGS, &t!("build-backend-open-settings"), Id::new("backend-empty-settings"), true, kit::regular(kit::BODY)).clicked() {
         app.left = LeftTab::Settings;
         crate::setting::go_to(&mut app.schema, "Backend");
@@ -541,10 +542,10 @@ fn empty(app: &mut FlowApp, ui: &mut Ui, area: Rect) {
 }
 
 pub(crate) fn title(ui: &mut Ui, title: &str, subtitle: &str) -> Rect {
-    let r = kit::row(ui, 46.0);
-    kit::text(ui, pos2(r.left(), r.top() + 11.0), Align2::LEFT_CENTER, title, kit::semibold(20.0), color(ui, Role::FormText));
-    kit::text(ui, pos2(r.left(), r.top() + 36.0), Align2::LEFT_CENTER, subtitle, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
-    kit::space(ui, 16.0);
+    let r = kit::row(ui, 38.0);
+    kit::text(ui, pos2(r.left(), r.top() + 9.0), Align2::LEFT_CENTER, title, kit::semibold(15.0), color(ui, Role::FormText));
+    kit::text(ui, pos2(r.left(), r.top() + 30.0), Align2::LEFT_CENTER, subtitle, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
+    kit::space(ui, 12.0);
     r
 }
 

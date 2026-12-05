@@ -83,7 +83,7 @@ pub fn new_background() -> Node {
 
 pub const BACKGROUND_NAME: &str = "AppBar Background";
 
-pub const LABEL: f32 = 12.5;
+pub const LABEL: f32 = 12.0;
 pub const LAST_ROW: f32 = -2.0;
 pub const TIP_WRAP: f32 = 280.0;
 

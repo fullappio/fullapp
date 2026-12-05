@@ -83,22 +83,23 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
         if cfg!(target_os = "macos") && ui.min_rect().left() < 80.0 {
             ui.add_space(64.0);
         }
-        let (rect, logo) = ui.allocate_exact_size(vec2(150.0, 36.0), Sense::click());
-        let mark = Rect::from_min_size(rect.min + vec2(0.0, 5.0), vec2(26.0, 28.0));
-        crate::brand::paint_mark(ui.painter(), mark, p.get(Role::Accent));
+        let (rect, logo) = ui.allocate_exact_size(vec2(142.0, 32.0), Sense::click());
+        let mark = Rect::from_min_size(rect.min + vec2(0.0, 4.0), vec2(24.0, 24.0));
+        ui.painter().rect_filled(mark, 6, Color32::BLACK);
+        crate::brand::paint_mark(ui.painter(), mark.shrink(5.5), Color32::WHITE);
         ui.painter().text(
-            pos2(mark.right() + 9.0, rect.top() + 12.0),
+            pos2(mark.right() + 8.0, rect.top() + 11.0),
             Align2::LEFT_CENTER,
             t!("build-marketplace-fullapp"),
-            crate::dashboard::bold(16.0),
+            crate::dashboard::bold(13.5),
             p.text,
         );
         ui.painter().text(
-            pos2(mark.right() + 9.0, rect.top() + 28.0),
+            pos2(mark.right() + 8.0, rect.top() + 25.0),
             Align2::LEFT_CENTER,
             t!("build-marketplace-marketplace"),
-            FontId::proportional(11.0),
-            p.text,
+            FontId::proportional(10.5),
+            p.muted,
         );
         logo.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-marketplace-fullapp-marketplace"))
@@ -110,15 +111,15 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
             *nav = Nav::Back;
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 24.0;
+            ui.spacing_mut().item_spacing.x = 20.0;
             let projects = egui::Button::new(
                 RichText::new(t!("build-marketplace-my-projects"))
-                    .size(15.0)
+                    .size(12.5)
                     .color(p.get(Role::AccentText)),
             )
             .fill(p.get(Role::Accent))
             .corner_radius(6)
-            .min_size(vec2(84.0, 32.0));
+            .min_size(vec2(84.0, 28.0));
             if ui.add(projects).clicked() {
                 *nav = Nav::Projects;
             }
@@ -128,7 +129,7 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
                 ("build-marketplace-home", Nav::Home),
             ] {
                 let link =
-                    egui::Button::new(RichText::new(tr(label)).size(15.0).color(p.text)).frame(false);
+                    egui::Button::new(RichText::new(tr(label)).size(12.5).color(p.text)).frame(false);
                 if ui
                     .add(link)
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -183,7 +184,7 @@ fn bordered(p: Palette) -> egui::Frame {
 }
 
 fn section_title(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).size(19.0));
+    ui.label(RichText::new(text).strong().size(14.5));
 }
 
 fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut Nav) {
@@ -216,11 +217,11 @@ fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut N
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(12.0, 8.0);
             for tag in &item.tags {
-                let chip = egui::Button::new(RichText::new(tag).size(14.0).color(p.text))
+                let chip = egui::Button::new(RichText::new(tag).size(12.0).color(p.text))
                     .fill(Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.5, p.border))
-                    .corner_radius(15)
-                    .min_size(vec2(0.0, 30.0));
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(13)
+                    .min_size(vec2(0.0, 26.0));
                 if ui
                     .add(chip)
                     .on_hover_text(t!("build-marketplace-templates-tagged", tag = tag.clone()))
@@ -304,18 +305,18 @@ fn reviews_line(item: &Listing) -> String {
 }
 
 fn primary(text: &str, p: Palette) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(text).size(15.0).color(p.get(Role::AccentText)))
+    egui::Button::new(RichText::new(text).size(12.5).color(p.get(Role::AccentText)))
         .fill(p.get(Role::Accent))
         .corner_radius(6)
-        .min_size(vec2(180.0, 40.0))
+        .min_size(vec2(156.0, 32.0))
 }
 
 fn outlined(text: &str, p: Palette) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(text).size(15.0).color(p.text))
+    egui::Button::new(RichText::new(text).size(12.5).color(p.text))
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(6)
-        .min_size(vec2(140.0, 40.0))
+        .min_size(vec2(124.0, 32.0))
 }
 
 fn listing_url(item: &Listing) -> String {
@@ -327,15 +328,15 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
     ui.add_space(20.0);
     ui.label(
         RichText::new(kind_title(item))
-            .size(15.0)
-            .color(p.get(Role::Accent)),
+            .size(12.0)
+            .color(p.muted),
     );
-    ui.add(egui::Label::new(RichText::new(&item.name).size(36.0).color(p.text)).wrap());
-    ui.add_space(20.0);
+    ui.add(egui::Label::new(RichText::new(&item.name).font(crate::dashboard::bold(16.0)).color(p.text)).wrap());
+    ui.add_space(12.0);
     ui.horizontal(|ui| {
-        stars(ui, item.ratings.avg_rating, 19.0, p.text);
+        stars(ui, item.ratings.avg_rating, 14.5, p.text);
         ui.add_space(6.0);
-        ui.label(RichText::new(reviews_line(item)).size(12.0).color(p.muted));
+        ui.label(RichText::new(reviews_line(item)).size(11.5).color(p.muted));
     });
     ui.add_space(22.0);
     prose(ui, &item.description, p);
@@ -405,18 +406,18 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
         label.append(
             &crate::render::nav_icons::glyph("download").to_string(),
             0.0,
-            egui::TextFormat::simple(crate::render::nav_icons::font(16.0), p.text),
+            egui::TextFormat::simple(crate::render::nav_icons::font(14.0), p.text),
         );
         label.append(
             &t!("build-marketplace-save-original"),
-            10.0,
-            egui::TextFormat::simple(FontId::proportional(15.0), p.text),
+            8.0,
+            egui::TextFormat::simple(FontId::proportional(12.5), p.text),
         );
         let save = egui::Button::new(label)
             .fill(p.surface)
             .stroke(Stroke::new(1.0, p.border))
             .corner_radius(6)
-            .min_size(vec2(ui.available_width(), 40.0));
+            .min_size(vec2(ui.available_width(), 32.0));
         if ui
             .add(save)
             .on_hover_text(t!("build-marketplace-save-original-tip"))
@@ -442,7 +443,7 @@ fn tabs(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
             let name = tr(key);
             let text = ui.painter().layout_no_wrap(
                 name.clone(),
-                FontId::proportional(17.0),
+                FontId::proportional(13.5),
                 if state.detail_tab == i {
                     p.text
                 } else {
@@ -511,7 +512,7 @@ fn card(ui: &mut Ui, p: Palette, title: &str, caption: &str, add: impl FnOnce(&m
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(RichText::new(title).size(17.0).color(p.text));
+            ui.label(RichText::new(title).strong().size(12.5).color(p.text));
             if !caption.is_empty() {
                 ui.label(RichText::new(caption).size(12.0).color(p.muted));
             }
@@ -614,26 +615,27 @@ fn badges(ui: &mut Ui, p: Palette, entries: impl Iterator<Item = (&'static str, 
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 14.0);
         for (icon, label) in entries {
-            let (rect, response) = ui.allocate_exact_size(vec2(100.0, 98.0), Sense::hover());
-            let centre = pos2(rect.center().x, rect.top() + 24.0);
-            ui.painter().circle_filled(centre, 24.0, p.get(Role::Accent));
+            let (rect, response) = ui.allocate_exact_size(vec2(88.0, 76.0), Sense::hover());
+            let centre = pos2(rect.center().x, rect.top() + 18.0);
+            ui.painter().circle_filled(centre, 18.0, p.selected);
+            ui.painter().circle_stroke(centre, 18.0, Stroke::new(1.0, p.border));
             ui.painter().text(
                 centre,
                 Align2::CENTER_CENTER,
                 crate::render::nav_icons::glyph(icon),
-                crate::render::nav_icons::font(24.0),
-                p.get(Role::AccentText),
+                crate::render::nav_icons::font(17.0),
+                p.text,
             );
             let mut job = egui::text::LayoutJob::simple(
                 label.clone(),
-                FontId::proportional(14.0),
+                FontId::proportional(11.5),
                 p.text,
                 rect.width(),
             );
             job.halign = Align::Center;
             let galley = ui.painter().layout_job(job);
             ui.painter()
-                .galley(pos2(rect.center().x, rect.top() + 58.0), galley, p.text);
+                .galley(pos2(rect.center().x, rect.top() + 44.0), galley, p.text);
             response
                 .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &label));
         }
@@ -681,19 +683,19 @@ fn long_date(iso: &str) -> String {
 
 fn row(ui: &mut Ui, p: Palette, icon: Option<&str>, label: &str, value: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
-        ui.set_min_height(if icon.is_some() { 30.0 } else { 38.0 });
+        ui.set_min_height(if icon.is_some() { 26.0 } else { 32.0 });
         if let Some(icon) = icon {
-            let (rect, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
+            let (rect, _) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
             ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 crate::render::nav_icons::glyph(icon),
-                crate::render::nav_icons::font(17.0),
-                p.text,
+                crate::render::nav_icons::font(14.5),
+                p.muted,
             );
             ui.add_space(6.0);
         }
-        ui.label(RichText::new(label).size(15.0).color(p.text));
+        ui.label(RichText::new(label).size(12.5).color(p.text));
         ui.with_layout(Layout::right_to_left(Align::Center), value);
     });
 }
@@ -713,8 +715,8 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                 row(ui, p, Some(icon), &label, |ui| {
                     ui.label(
                         RichText::new(count.to_string())
-                            .size(15.0)
-                            .color(p.get(Role::Accent)),
+                            .size(12.5)
+                            .color(p.text),
                     );
                 });
             }

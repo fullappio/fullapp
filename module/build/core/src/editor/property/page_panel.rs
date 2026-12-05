@@ -12,7 +12,7 @@ pub const ORANGE: Color32 = Color32::from_rgb(0xEC, 0x8E, 0x2C);
 pub const FOUND: Color32 = Color32::from_rgb(0xEE, 0x8B, 0x60);
 pub const VARIABLE: Color32 = Color32::from_rgb(221, 151, 109);
 pub const ACCENT: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
-pub const LABEL: f32 = 13.0;
+pub const LABEL: f32 = 12.0;
 
 pub const PENCIL: char = '\u{e1f9}';
 pub const MINUS: char = '\u{e11c}';

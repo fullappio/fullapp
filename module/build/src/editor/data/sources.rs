@@ -206,7 +206,7 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
         ui.vertical_centered(|ui| {
             crate::editor::canvas::workspace::code_empty_image(ui);
             ui.add_space(18.0);
-            ui.label(RichText::new(if cloud { t!("build-data-no-cloud-functions") } else { t!("build-data-no-custom-code") }).strong().size(15.0));
+            ui.label(RichText::new(if cloud { t!("build-data-no-cloud-functions") } else { t!("build-data-no-custom-code") }).strong().size(12.5));
             ui.label(RichText::new(if cloud { t!("build-data-first-cloud-function") } else { t!("build-data-first-custom-code") }).color(color(ui, Role::TextMuted)));
             if cloud { ui.label(RichText::new(t!("build-data-first-cloud-function-end")).color(color(ui, Role::TextMuted))); }
         });
@@ -246,7 +246,7 @@ pub fn editor(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut Da
             .unwrap_or_else(|| old_name.clone())
     });
     let edge = file.category == crate::action::online::EDGE;
-    ui.label(RichText::new(if edge { t!("build-data-edge-function") } else if cloud { t!("build-data-cloud-function") } else { crate::editor::code::custom::label(&file.category).to_string() }).strong().size(15.0));
+    ui.label(RichText::new(if edge { t!("build-data-edge-function") } else if cloud { t!("build-data-cloud-function") } else { crate::editor::code::custom::label(&file.category).to_string() }).strong().size(12.5));
     let response = ui.add(egui::TextEdit::singleline(&mut draft)
         .id(egui::Id::new(("source_name_input", i))).desired_width(f32::INFINITY));
     let commit_name = response.lost_focus();
@@ -704,7 +704,7 @@ fn firestore_settings(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let x = ui.max_rect().left() + 8.0;
     ui.allocate_exact_size(vec2(ui.available_width(), 400.0), Sense::hover());
     let (ink, muted) = (color(ui, Role::FormText), color(ui, Role::FormTextMuted));
-    kit::text_at(ui, x, top + 23.0, &t!("build-data-firestore-settings"), kit::semibold(15.0), ink);
+    kit::text_at(ui, x, top + 23.0, &t!("build-data-firestore-settings"), kit::semibold(12.5), ink);
     kit::text_at(ui, x, top + 43.0, &t!("build-data-firestore-steps"), kit::regular(kit::BODY), muted);
     let circle = |ui: &Ui, cy: f32, accent: bool| {
         let c = pos2(x + 15.5, cy);
@@ -802,9 +802,9 @@ pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui
         let top = c.y - 172.0;
         firestore_empty_illustration(ui, Rect::from_min_size(pos2(c.x - 160.0, top), vec2(320.0, 200.0)));
         let font = |size: f32, bold: bool| FontId::new(size, FontFamily::Name(if bold { "storyboard-bold" } else { "storyboard" }.into()));
-        ui.painter().text(pos2(c.x, top + 229.0), Align2::CENTER_CENTER, t!("build-data-no-collections"), font(15.0, true), color(ui, Role::Text));
-        ui.painter().text(pos2(c.x, top + 255.0), Align2::CENTER_CENTER, t!("build-data-no-collections-help"), font(13.0, false), color(ui, Role::TextMuted));
-        ui.painter().text(pos2(c.x, top + 275.0), Align2::CENTER_CENTER, t!("build-data-no-collections-help-end"), font(13.0, false), color(ui, Role::TextMuted));
+        ui.painter().text(pos2(c.x, top + 229.0), Align2::CENTER_CENTER, t!("build-data-no-collections"), font(13.5, true), color(ui, Role::Text));
+        ui.painter().text(pos2(c.x, top + 253.0), Align2::CENTER_CENTER, t!("build-data-no-collections-help"), font(12.0, false), color(ui, Role::TextMuted));
+        ui.painter().text(pos2(c.x, top + 271.0), Align2::CENTER_CENTER, t!("build-data-no-collections-help-end"), font(12.0, false), color(ui, Role::TextMuted));
         let button = Rect::from_center_size(pos2(c.x, top + 315.0), vec2(158.0, 32.0));
         let create = fullapp_ui::control::accent_button(ui, button, fullapp_ui::control::icon::PLUS, &t!("build-data-create-collection"), egui::Id::new("firestore-empty-create"), true, fullapp_ui::control::regular(fullapp_ui::control::BODY));
         if create.clicked() { open_create_collection(ui.ctx()); }
@@ -816,9 +816,9 @@ pub fn collection_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui
     let name = editor.project.collections[i].name.clone();
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(&name).size(24.0).family(FontFamily::Name("storyboard-bold".into())));
+        ui.label(RichText::new(&name).size(15.0).family(FontFamily::Name("storyboard-bold".into())));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let menu = ui.add(egui::Button::new(RichText::new("\u{e404}").family(FontFamily::Name("material".into())).size(18.0).color(color(ui, Role::TextMuted))).frame(false));
+            let menu = ui.add(egui::Button::new(RichText::new("\u{e404}").family(FontFamily::Name("material".into())).size(15.0).color(color(ui, Role::TextMuted))).frame(false));
             egui::Popup::menu(&menu).show(|ui| {
                 let [text, red] = fullapp_theme::colors(ui, [Role::Text, Role::BuildEditorRed]);
                 if crate::editor::canvas::workspace::menu_item(ui, '\u{e21a}', &t!("build-data-edit-collection"), text).clicked() { action = Some(false); ui.close(); }

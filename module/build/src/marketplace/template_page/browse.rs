@@ -85,14 +85,14 @@ fn rail(state: &mut State, ui: &mut Ui, catalog: &Catalog, p: Palette) -> Destin
             rect.left_center() + vec2(13.0, 0.0),
             Align2::CENTER_CENTER,
             crate::render::nav_icons::glyph(icon),
-            crate::render::nav_icons::font(14.0),
+            crate::render::nav_icons::font(13.5),
             p.muted,
         );
         ui.painter().text(
             rect.left_center() + vec2(28.0, 0.0),
             Align2::LEFT_CENTER,
             title,
-            FontId::proportional(13.5),
+            FontId::proportional(12.5),
             if state.section == key {
                 p.text
             } else {
@@ -103,7 +103,7 @@ fn rail(state: &mut State, ui: &mut Ui, catalog: &Catalog, p: Palette) -> Destin
             rect.right_center() - vec2(8.0, 0.0),
             Align2::RIGHT_CENTER,
             badge,
-            FontId::proportional(12.0),
+            FontId::proportional(11.0),
             p.muted,
         );
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
@@ -140,9 +140,9 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
     let margin = if compact { 16 } else { 32 };
     let mut dest = Destination::Stay;
     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(margin,0)).show(ui,|ui| {
-        ui.add_space(90.0);
-        ui.label(RichText::new(t!("build-dashboard-templates")).font(crate::dashboard::bold(26.0)).color(p.text));
-        ui.label(RichText::new(t!("build-marketplace-intro")).color(p.muted));
+        ui.add_space(22.0);
+        ui.label(RichText::new(t!("build-dashboard-templates")).font(crate::dashboard::bold(15.0)).color(p.text));
+        ui.label(RichText::new(t!("build-marketplace-intro")).size(12.0).color(p.muted));
         ui.add_space(8.0);
         super::update::bar(state,ui,p,Some(&catalog.root),&t!("build-marketplace-update"));
         ui.add_space(8.0);
@@ -198,8 +198,8 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                         }
                         ui.add_space(13.0);
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(section_title(section)).strong().size(16.0));
-                            ui.label(RichText::new(format!("{}   {caption}",items.len())).size(12.0).color(p.muted));
+                            ui.label(RichText::new(section_title(section)).strong().size(12.5));
+                            ui.label(RichText::new(format!("{}   {caption}",items.len())).size(11.0).color(p.muted));
                             ui.with_layout(Layout::right_to_left(egui::Align::Center),|ui|{
                                 if ui.add(egui::Button::new(RichText::new(t!("build-marketplace-see-all")).color(p.muted)).frame(false)).clicked(){state.section=section.into();state.page=0;}
                             });
@@ -269,7 +269,7 @@ fn cards<'a>(
                         pos2(rect.left() + 12.0, cover.bottom() + 21.0),
                         Align2::LEFT_CENTER,
                         &item.name,
-                        crate::dashboard::bold(15.0),
+                        crate::dashboard::bold(12.0),
                         p.text,
                     );
                     let mut stats = Vec::new();
@@ -293,10 +293,10 @@ fn cards<'a>(
                         }
                     }
                     painter.text(
-                        pos2(rect.left() + 12.0, cover.bottom() + 43.0),
+                        pos2(rect.left() + 12.0, cover.bottom() + 41.0),
                         Align2::LEFT_CENTER,
                         stats.join(" · "),
-                        FontId::proportional(12.0),
+                        FontId::proportional(11.0),
                         p.muted,
                     );
                 }

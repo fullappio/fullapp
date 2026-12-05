@@ -27,44 +27,44 @@ rect 1258.8 7.5 112 23 fill 00000000 stroke 1 2a2c31ff
 rect 1182 38 318 8938 fill 17181cff stroke 0 00000000
 rect 1182 38 318 30 fill 17181cff stroke 0 00000000
 line 1182 67.5 1500 67.5 1 2a2c31ff
-text 1192 46 e6e7eaff "Properties"
+text 1192 45.5 e6e7eaff "Properties"
 line 1480.2 49.2 1487.8 56.8 1.4 969aa1ff
 line 1487.8 49.2 1480.2 56.8 1.4 969aa1ff
 rect 1183 68 317 8908 fill 17181cff stroke 0 00000000
 text 1200 77.5 e6e7eaff "\u{e385}"
-text 1221 76.5 e6e7eaff "SlidableActionWidget"
+text 1221 77 e6e7eaff "SlidableActionWidget"
 rect 1200 100 202 32 fill 121415ff stroke 1 2e333aff
-text 1210 108 e6e7eaff "SlidableActionWidget"
-text 1416.5 107.5 969aa1ff "\u{e915}"
-text 1455 108 969aa1ff "\u{e207}"
+text 1210 108.5 e6e7eaff "SlidableActionWidget"
+text 1417.5 108.5 969aa1ff "\u{e915}"
+text 1456 109 969aa1ff "\u{e207}"
 rect 1200 143 278 32 fill 1b1e22ff stroke 1 23272dff
 rect 1203 146 49.6 26 fill 16181bff stroke 0 00000000
-text 1218.8 150 e6e7eaff "\u{e924}"
-text 1274.4 150 969aa1ff "\u{e906}"
-text 1330 150 969aa1ff "\u{e902}"
-text 1386.6 151 969aa1ff "\u{e13c}"
-text 1441.2 150 969aa1ff "\u{e99f}"
+text 1220.1 151 e6e7eaff "\u{e924}"
+text 1275.6 151 969aa1ff "\u{e906}"
+text 1331.3 151 969aa1ff "\u{e902}"
+text 1387.4 151.5 969aa1ff "\u{e13c}"
+text 1442.5 151 969aa1ff "\u{e99f}"
 rect 1200 183 278 32 fill 121415ff stroke 1 2e333aff
-text 1214 192 969aa1ff "\u{e151}"
-text 1235 190.5 8a8b8c99 "Search properties..."
-text 1235 190.5 e6e7eaff ""
+text 1214.3 192 969aa1ff "\u{e151}"
+text 1235 191.5 8a8b8c99 "Search properties..."
+text 1235 191.5 e6e7eaff ""
 rect 1200 210 278 508 fill 00000000 stroke 0 00000000
-text 1200 228 e6e7eaff "Slidable Action Widget Properties"
-text 1462.5 228.5 969aa1ff "\u{e06d}"
+text 1200 228.5 e6e7eaff "Slidable Action Widget Properties"
+text 1463.3 229 969aa1ff "\u{e06d}"
 text 1200 254 e6e7eaff "Appearance properties for this Slidable Action Widget."
 text 1200 290 e6e7eaff "Text"
-rect 1200 313 278 20 fill 16191dff stroke 1 333c43ff
-text 1204 315 e6e7eaff "Archive"
+rect 1200 313.5 278 19 fill 16191dff stroke 1 333c43ff
+text 1204 315.5 e6e7eaff "Archive"
 text 1200 341 e6e7eaff "Color"
 rect 1200 365 18 18 fill 123456ff stroke 1 2a2c31ff
 rect 1218 362 148 24 fill 1e2024ff stroke 1 333c43ff
 shape 1346.1 370.9 9.8 6.3
-text 1226 366 b4b4b4ff "#123456"
+text 1226 366.5 b4b4b4ff "#123456"
 rect 1367 363 38 22 fill 123456ff stroke 0 00000000
 rect 1366 362 40 24 fill 00000000 stroke 1 1e2024ff
 text 1200 392 e6e7eaff "Icon"
 rect 1200 413 24 24 fill 00000000 stroke 0 00000000
-text 1221 417 b4b4b4ff ""
+text 1221 417.5 b4b4b4ff ""
 rect 1203 418 14 14 fill 1e2024ff stroke 1 333c43ff
 shape 1205.5 420.5 9 9
 rect 1224 413 130 24 fill 1e2024ff stroke 1 333c43ff

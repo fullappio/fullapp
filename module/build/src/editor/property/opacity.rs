@@ -31,7 +31,7 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
         let mut text = if focused { ui.data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| format!("{value:.1}")) } else { format!("{value:.1}") };
         let field = ui.new_child(egui::UiBuilder::new().max_rect(field_rect.shrink2(egui::vec2(11.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
             ui.visuals_mut().override_text_color = Some(color(ui, Role::Text));
-            ui.add(egui::TextEdit::singleline(&mut text).id_salt("opacity-field").return_key(None).frame(false).margin(egui::Margin::ZERO).font(egui::FontId::proportional(13.0)).desired_width(field_rect.width() - 22.0))
+            ui.add(egui::TextEdit::singleline(&mut text).id_salt("opacity-field").return_key(None).frame(false).margin(egui::Margin::ZERO).font(egui::FontId::proportional(12.0)).desired_width(field_rect.width() - 22.0))
         }).inner;
         ui.data_mut(|d| d.insert_temp(draft_id.with("edit"), field.id));
         if field.has_focus() { ui.data_mut(|d| d.insert_temp(draft_id, text.clone())); } else { ui.data_mut(|d| d.remove::<String>(draft_id)); }

@@ -349,7 +349,7 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().rect_filled(veil, 0, tone(ui, Role::BuildSettingLiveActivityVeil));
         let width = 438.0;
         let mut job = egui::text::LayoutJob::default();
-        job.append(&t!("build-setting-live-activity-delete-title", name = a.name.as_str()), 0.0, egui::TextFormat { font_id: bold(20.0), color: tone(ui, TEXT), line_height: Some(23.0), extra_letter_spacing: -0.45, ..Default::default() });
+        job.append(&t!("build-setting-live-activity-delete-title", name = a.name.as_str()), 0.0, egui::TextFormat { font_id: bold(15.5), color: tone(ui, TEXT), line_height: Some(20.0), extra_letter_spacing: -0.2, ..Default::default() });
         job.wrap.max_width = width - 64.0;
         job.wrap.break_anywhere = true;
         let title = ui.fonts_mut(|f| f.layout_job(job));
@@ -361,7 +361,7 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
         let title_h = title.size().y;
         p.galley(pos2(rect.left() + 32.0, rect.top() + 32.0), title, tone(ui, TEXT));
         let text_y = rect.top() + 32.0 + title_h + 24.0;
-        p.text(pos2(rect.left() + 32.0, text_y), Align2::LEFT_CENTER, t!("build-setting-live-activity-delete-text"), regular(14.0), tone(ui, MUTED));
+        p.text(pos2(rect.left() + 32.0, text_y), Align2::LEFT_CENTER, t!("build-setting-live-activity-delete-text"), regular(12.5), tone(ui, MUTED));
         let by = text_y + 51.0;
         let del = Rect::from_center_size(pos2(rect.right() - 32.0 - 36.0, by), vec2(72.0, 31.0));
         let cancel = Rect::from_center_size(pos2(del.left() - 13.0 - 32.0, by), vec2(64.0, 31.0));
@@ -369,9 +369,9 @@ fn delete_dialog(app: &mut FlowApp, ui: &mut Ui) {
         let cr = ui.interact(cancel, Id::new("live-activities-delete-no"), Sense::click());
         let p = ui.painter();
         p.rect_filled(del, 6, if dr.hovered() { tone(ui, DANGER_BUTTON_ROLE).gamma_multiply(0.85) } else { tone(ui, DANGER_BUTTON_ROLE) });
-        p.text(del.center(), Align2::CENTER_CENTER, t!("delete"), regular(14.0), tone(ui, Role::AccentText));
+        p.text(del.center(), Align2::CENTER_CENTER, t!("delete"), regular(12.5), tone(ui, Role::AccentText));
         if cr.hovered() { p.rect_filled(cancel, 6, tone(ui, MENU_HIGHLIGHT)); }
-        p.text(cancel.center(), Align2::CENTER_CENTER, t!("cancel"), regular(14.0), tone(ui, TEXT));
+        p.text(cancel.center(), Align2::CENTER_CENTER, t!("cancel"), regular(12.5), tone(ui, TEXT));
         if dr.hovered() || cr.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
         delete = dr.clicked();
         close |= cr.clicked();
@@ -427,10 +427,10 @@ mod ui_tests {
         assert!(has(&t, super::DUPLICATE_WARNING), "{t}");
         let one = serde_json::to_string(&[super::LiveActivity::default()]).unwrap();
         let t = texts(serde_json::json!({"capture": "delete", "section": "Live Activities", "settings": {"live_activities.enabled": "true", "live_activities.list": one},
-            "steps": [{"click_at": [1465, 301]}]}));
+            "steps": [{"click_at": [1374, 285]}]}));
         assert!(has(&t, "No action uses it.") && has(&t, "Cancel"), "{t}");
         let t = texts(serde_json::json!({"capture": "deleted", "section": "Live Activities", "settings": {"live_activities.enabled": "true", "live_activities.list": one},
-            "steps": [{"click_at": [1465, 301]}, {"click": "y>540:Delete"}]}));
+            "steps": [{"click_at": [1374, 285]}, {"click": "y>500:Delete"}]}));
         assert!(has(&t, super::EMPTY_TITLE), "{t}");
     }
 

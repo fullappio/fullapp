@@ -72,10 +72,10 @@ fn heading(ui: &mut Ui, id: &str, title: &str, tip: &str) -> egui::Response {
     ui.add_space(20.0);
     ui.horizontal(|ui| {
         let (text, surface, border) = (color(ui, Role::FormText), color(ui, Role::FormSurface), color(ui, Role::BuildCodeBorder));
-        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).color(text).size(14.0));
+        ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).color(text).size(12.5));
         let response=ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-            ui.add_sized([32.0,32.0],egui::Button::new(RichText::new("+").size(18.0).color(text))
-                .fill(surface).stroke(egui::Stroke::new(1.0,border)).corner_radius(8)).on_hover_text(tip)
+            ui.add_sized([26.0,26.0],egui::Button::new(RichText::new("+").size(15.0).color(text))
+                .fill(surface).stroke(egui::Stroke::new(1.0,border)).corner_radius(6)).on_hover_text(tip)
         }).inner;
         ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("file_heading",id)),response.rect));
         response
@@ -490,9 +490,9 @@ pub fn workspace(local: &mut LocalRun, schema: &mut SchemaUi, dart_preview: &mut
                 ui.set_width(560.0);
                 let [text, muted, border, fill, gutter, hint, accent, on_accent] = fullapp_theme::colors(ui, [Role::FormText, Role::BuildCodeMuted, Role::BuildCodeBorder, Role::BuildCodeDialogFill, Role::BuildCodeDialogGutter, Role::BuildCodeDialogHint, Role::Accent, Role::AccentText]);
                 ui.horizontal(|ui|{
-                    ui.label(RichText::new(ff(section.dialog)).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0).color(text));
+                    ui.label(RichText::new(ff(section.dialog)).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0).color(text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(16.0).color(muted)).frame(false)).clicked(){keep=false;}
+                        if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(muted)).frame(false)).clicked(){keep=false;}
                     });
                 });
                 ui.add_space(14.0);

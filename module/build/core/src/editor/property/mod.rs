@@ -67,8 +67,8 @@ pub fn section_info(kind: &str, title: &str) -> Option<&'static str> {
 }
 pub const UNSET_RED: Color32 = Color32::from_rgb(0xCB, 0x4D, 0x3B);
 
-pub const SECTION_TITLE: f32 = 13.0;
-pub const ROW_LABEL: f32 = 13.0;
+pub const SECTION_TITLE: f32 = 12.0;
+pub const ROW_LABEL: f32 = 12.0;
 pub const SECTION_RULE: Color32 = Color32::from_rgb(0x21, 0x25, 0x2A);
 
 pub fn number_text(text: &str) -> String {

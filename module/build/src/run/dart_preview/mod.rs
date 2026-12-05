@@ -878,7 +878,7 @@ fn qr_panel(dart_preview: &mut DartPreview, ui: &mut egui::Ui) {
 fn build_error_page(local: &mut LocalRun, ai: &mut AiBuilder, dart_preview: &mut DartPreview, editor: &mut Editor, ui: &mut egui::Ui, error: &str) {
     let mut stop = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new("▣").size(20.0).color(hue(ui, Role::TextMuted)));
+        ui.label(RichText::new("▣").size(15.0).color(hue(ui, Role::TextMuted)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             stop = ui.add(egui::Button::new(t!("build-run-end-session-2")).fill(hue(ui, Role::BuildStudioRed)).corner_radius(18)).clicked();
         });
@@ -896,7 +896,7 @@ fn build_error_page(local: &mut LocalRun, ai: &mut AiBuilder, dart_preview: &mut
             crate::render::media::paint(ui.painter(), &*crate::repo::root().join("asset/buildFailed.svg").to_string_lossy().into_owned(), rect, crate::core::model::ImageFit::Contain, 0.0);
             ui.add_space(8.0);
             let packages = error.to_lowercase().contains("pub get") || error.to_lowercase().contains("package");
-            ui.label(RichText::new(if packages { t!("build-run-error-getting-packages") } else { t!("build-run-build-failed") }).size(26.0).strong());
+            ui.label(RichText::new(if packages { t!("build-run-error-getting-packages") } else { t!("build-run-build-failed") }).size(18.0).strong());
             ui.label(RichText::new(t!("build-run-please-make-sure-there-are")).color(hue(ui, Role::TextMuted)));
             if packages {
                 ui.label(RichText::new(t!("build-run-check-your-custom-dependencies-for")).color(hue(ui, Role::TextMuted)));

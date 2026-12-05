@@ -56,17 +56,17 @@ fn fold_section(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, icons:
     let key = ui.make_persistent_id(("theme-section", id));
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
     let mut clicked = None;
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), egui::Sense::click());
     if rule { ui.painter().line_segment([rect.left_top() + vec2(-12.0, 0.5), rect.right_top() + vec2(12.0, 0.5)], Stroke::new(1.0, color(ui, Role::FormRule))); }
-    let galley = ui.painter().layout_no_wrap(title.to_string(), fullapp_ui::control::semibold(13.0), color(ui, Role::Text));
+    let galley = ui.painter().layout_no_wrap(title.to_string(), fullapp_ui::control::semibold(12.0), color(ui, Role::Text));
     let width = galley.size().x;
     ui.painter().galley(egui::pos2(rect.left() + 4.0, rect.center().y + 0.5 - galley.size().y / 2.0), galley, color(ui, Role::Text));
     if let Some(count) = count {
-        ui.painter().text(egui::pos2(rect.left() + 12.0 + width, rect.center().y + 0.5), egui::Align2::LEFT_CENTER, count.to_string(), egui::FontId::proportional(13.0), color(ui, Role::TextMuted));
+        ui.painter().text(egui::pos2(rect.left() + 12.0 + width, rect.center().y + 0.5), egui::Align2::LEFT_CENTER, count.to_string(), egui::FontId::proportional(11.5), color(ui, Role::TextMuted));
     }
     let chevron = egui::pos2(rect.right() - 11.0, rect.center().y);
     let open_chevron = if icons.is_empty() && count.is_some() && !open { LUCIDE_CHEVRON_RIGHT } else if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
-    ui.painter().text(chevron, egui::Align2::CENTER_CENTER, open_chevron.to_string(), lucide(15.0), color(ui, Role::TextMuted));
+    ui.painter().text(chevron, egui::Align2::CENTER_CENTER, open_chevron.to_string(), lucide(13.5), color(ui, Role::TextMuted));
     let now = ui.input(|i| i.time);
     let mut x = rect.right() - 41.5;
     for (i, (glyph, tip, accent)) in icons.iter().enumerate().rev() {
@@ -176,14 +176,14 @@ fn color_row(ui: &mut Ui, name: &mut String, editable: bool, rgba: &mut [u8; 4],
 }
 
 fn link_row(ui: &mut Ui, glyph: char, title: &str, right: &str, external: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), egui::Sense::click());
     if response.hovered() { ui.painter().rect_filled(rect, 6, color(ui, Role::SurfaceRaised)); }
     ui.painter().text(rect.left_center() + vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), color(ui, Role::TextMuted));
-    ui.painter().text(rect.left_center() + vec2(26.0, 0.0), egui::Align2::LEFT_CENTER, title, egui::FontId::proportional(13.5), color(ui, Role::Text));
+    ui.painter().text(rect.left_center() + vec2(26.0, 0.0), egui::Align2::LEFT_CENTER, title, egui::FontId::proportional(12.0), color(ui, Role::Text));
     let arrow = if external { LUCIDE_EXTERNAL_LINK } else { LUCIDE_CHEVRON_RIGHT };
     ui.painter().text(rect.right_center() - vec2(10.0, 0.0), egui::Align2::CENTER_CENTER, arrow.to_string(), lucide(12.0), color(ui, Role::TextMuted));
     if !right.is_empty() {
-        ui.painter().text(rect.right_center() - vec2(24.0, 0.0), egui::Align2::RIGHT_CENTER, right, egui::FontId::proportional(12.5), color(ui, Role::TextMuted));
+        ui.painter().text(rect.right_center() - vec2(24.0, 0.0), egui::Align2::RIGHT_CENTER, right, egui::FontId::proportional(11.5), color(ui, Role::TextMuted));
     }
     response
 }
@@ -347,18 +347,18 @@ fn design_flyout(editor: &mut Editor, ctx: &egui::Context, which: &str, anchor: 
 
 pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Editor, ui: &mut Ui) {
     let project_id = editor.project.initial_page;
-    ui.label(RichText::new(t!("build-theme-theme")).font(fullapp_ui::control::semibold(14.0)).color(color(ui, Role::Text)));
-    ui.add_space(13.0);
-    let search = ui.add_sized([ui.available_width(), 33.0], egui::TextEdit::singleline(&mut schema.theme_search).hint_text(t!("build-theme-search-theme"))
-        .background_color(Color32::TRANSPARENT).vertical_align(egui::Align::Center).margin(egui::Margin { left: 40, right: 8, top: 0, bottom: 0 }));
-    ui.painter().text(search.rect.left_center() + vec2(22.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(24.0), color(ui, Role::TextMuted));
-    ui.painter().rect_stroke(search.rect, 8, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), egui::StrokeKind::Inside);
-    ui.add_space(2.0);
-    let (start_rect, start) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), egui::Sense::click());
+    ui.label(RichText::new(t!("build-theme-theme")).font(fullapp_ui::control::semibold(12.5)).color(color(ui, Role::Text)));
+    ui.add_space(8.0);
+    let search = ui.add_sized([ui.available_width(), 28.0], egui::TextEdit::singleline(&mut schema.theme_search).hint_text(t!("build-theme-search-theme"))
+        .background_color(Color32::TRANSPARENT).vertical_align(egui::Align::Center).margin(egui::Margin { left: 30, right: 8, top: 0, bottom: 0 }));
+    ui.painter().text(search.rect.left_center() + vec2(15.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(14.0), color(ui, Role::TextMuted));
+    ui.painter().rect_stroke(search.rect, 6, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), egui::StrokeKind::Inside);
+    ui.add_space(4.0);
+    let (start_rect, start) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), egui::Sense::click());
     ui.painter().rect(start_rect, 6, if start.hovered() { color(ui, Role::FormHover) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), egui::StrokeKind::Inside);
-    ui.painter().text(start_rect.left_center() + vec2(17.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e412}'.to_string(), lucide(15.0), color(ui, Role::AccentHover));
-    ui.painter().text(start_rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER, t!("build-theme-start-from"), egui::FontId::proportional(13.2), color(ui, Role::Text));
-    ui.painter().text(start_rect.right_center() - vec2(17.5, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), color(ui, Role::TextMuted));
+    ui.painter().text(start_rect.left_center() + vec2(15.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e412}'.to_string(), lucide(13.5), color(ui, Role::TextMuted));
+    ui.painter().text(start_rect.left_center() + vec2(30.0, 0.0), egui::Align2::LEFT_CENTER, t!("build-theme-start-from"), egui::FontId::proportional(12.0), color(ui, Role::Text));
+    ui.painter().text(start_rect.right_center() - vec2(15.0, 0.0), egui::Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), lucide(13.0), color(ui, Role::TextMuted));
     let start_open_id = egui::Id::new("theme-start-open");
     let mut start_open = ui.data(|d| d.get_temp::<bool>(start_open_id).unwrap_or(false));
     if start.clicked() { start_open = !start_open; ui.data_mut(|d| d.insert_temp(start_open_id, start_open)); }

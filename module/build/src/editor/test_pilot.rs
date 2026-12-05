@@ -63,16 +63,16 @@ pub fn show(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: boo
     if !detail { navigation(schema, editor, ui); return; }
     match schema.pilot_page {
         1 => {
-            ui.label(RichText::new(t!("build-editor-test-parameters")).size(22.0).strong());
+            ui.label(RichText::new(t!("build-editor-test-parameters")).size(15.0).strong());
             ui.label(RichText::new(t!("build-editor-test-parameters-help")).color(fullapp_theme::color(ui, Role::TextMuted)));
-            ui.add_space(20.0);
+            ui.add_space(16.0);
             if editor.project.test_parameters.is_empty() {
                 ui.add_space((ui.available_height() * 0.32).max(20.0));
                 ui.vertical_centered(|ui| {
                     let glyph = "\u{f4aa}";
-                    ui.label(RichText::new(glyph).family(egui::FontFamily::Name("material".into())).size(32.0).color(fullapp_theme::color(ui, Role::TextMuted)));
+                    ui.label(RichText::new(glyph).family(egui::FontFamily::Name("material".into())).size(22.0).color(fullapp_theme::color(ui, Role::TextMuted)));
                     ui.add_space(8.0);
-                    ui.label(RichText::new(t!("build-editor-no-test-parameters")).strong().size(15.0));
+                    ui.label(RichText::new(t!("build-editor-no-test-parameters")).strong().size(12.5));
                     ui.label(RichText::new(t!("build-editor-add-parameter-help")).color(fullapp_theme::color(ui, Role::TextMuted)));
                     ui.add_space(8.0);
                     if ui.add(egui::Button::new(t!("build-editor-add-parameter")).fill(fullapp_theme::color(ui, Role::Accent))).clicked() { editor.project.scope().test_parameters.push(KeyValue::default()); }
@@ -84,17 +84,17 @@ pub fn show(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, detail: boo
             ui.label(RichText::new(t!("build-editor-parameter-usage")).size(12.0).color(fullapp_theme::color(ui, Role::TextMuted)));
         }
         2 => {
-            ui.label(RichText::new(t!("build-editor-test-run-history")).size(22.0).strong());
+            ui.label(RichText::new(t!("build-editor-test-run-history")).size(15.0).strong());
             ui.label(RichText::new(t!("build-editor-test-run-history-help")).color(fullapp_theme::color(ui, Role::TextMuted)));
-            ui.add_space(70.0);
+            ui.add_space(56.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(t!("build-editor-no-test-runs")).size(18.0).strong());
+                ui.label(RichText::new(t!("build-editor-no-test-runs")).size(14.0).strong());
                 ui.label(RichText::new(t!("build-editor-runner-not-connected")).color(fullapp_theme::color(ui, Role::TextMuted)));
                 if ui.button(t!("build-editor-view-test-groups")).clicked() { schema.pilot_page = 0; }
             });
         }
         3 => {
-            ui.label(RichText::new(t!("build-editor-automated-tests")).size(22.0).strong());
+            ui.label(RichText::new(t!("build-editor-automated-tests")).size(15.0).strong());
             ui.label(RichText::new(t!("build-editor-automated-tests-help")).color(fullapp_theme::color(ui, Role::TextMuted)));
             ui.add_space(20.0);
             if ui.button(t!("build-editor-open-test-groups")).clicked() { schema.pilot_page = 0; }
@@ -145,7 +145,7 @@ fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
         let mut create = false;
         ui.add_space((ui.available_height() / 2.0 - 220.0).max(20.0));
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new(t!("build-editor-no-test-groups")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-editor-no-test-groups")).strong().size(12.5));
             ui.label(RichText::new(t!("build-editor-create-group-help")).color(fullapp_theme::color(ui, Role::TextMuted)));
             ui.add_space(8.0);
             create = ui.add(egui::Button::new(RichText::new(t!("build-editor-new-test-group-button")).color(fullapp_theme::color(ui, Role::AccentText))).fill(fullapp_theme::color(ui, Role::Accent))).clicked();
@@ -156,9 +156,9 @@ fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     let Some(group) = editor.project.scope().test_groups.get_mut(group_index) else { return };
     let mut delete_group = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(format!("▱   {}", group.name)).family(egui::FontFamily::Name("storyboard-bold".into())).size(20.0));
+        ui.label(RichText::new(format!("▱   {}", group.name)).family(egui::FontFamily::Name("storyboard-bold".into())).size(15.0));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let menu = ui.button("⋮");
+            let menu = ui.button(RichText::new(fullapp_ui::control::icon::ELLIPSIS_VERTICAL.to_string()).font(fullapp_ui::control::lucide_light(14.0)));
             egui::Popup::menu(&menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                 ui.label(t!("build-editor-group-name"));
                 ui.text_edit_singleline(&mut group.name);
@@ -193,7 +193,7 @@ fn group_editor(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                     ui.label(RichText::new(glyph).family(egui::FontFamily::Name("material".into())).size(14.0).color(fullapp_theme::color(ui, Role::TextMuted)));
                     if ui.add(egui::Button::new(RichText::new(&test.name).strong()).frame(false)).clicked() { schema.test_sel = if expanded { None } else { Some((group_index, t)) }; }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.menu_button("⋮", |ui| { if ui.button(t!("build-editor-delete-test")).clicked() { delete_test = Some(t); ui.close(); } });
+                        ui.menu_button(RichText::new(fullapp_ui::control::icon::ELLIPSIS_VERTICAL.to_string()).font(fullapp_ui::control::lucide_light(14.0)), |ui| { if ui.button(t!("build-editor-delete-test")).clicked() { delete_test = Some(t); ui.close(); } });
                         if ui.small_button(if expanded { "⌃" } else { "✎" }).clicked() { schema.test_sel = if expanded { None } else { Some((group_index, t)) }; }
                         let mut enabled = !test.disabled;
                         if crate::editor::property::toggle(ui, &mut enabled).on_hover_text(t!("build-editor-include-test")).changed() { test.disabled = !enabled; }

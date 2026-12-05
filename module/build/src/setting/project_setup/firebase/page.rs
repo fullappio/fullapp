@@ -672,18 +672,18 @@ fn advanced_sections_in(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut V
             if !connected { wy += 27.0; warning(ui, x, wy, &t!("build-setting-firebase-connect-for-remote-config")); }
             let ny = wy + 25.0;
             k::text_at(ui, x, ny, &t!("build-setting-firebase-parameters-note"), k::regular(11.8), color(ui, Role::FormText));
-            let search = Rect::from_min_size(pos2(x, ny + 22.0), vec2(width - 180.0, 46.0));
+            let search = Rect::from_min_size(pos2(x, ny + 18.0), vec2(width - 180.0, 34.0));
             let id = Id::new("firebase-rc-search");
             let focused = ui.memory(|m| m.has_focus(id));
             ui.painter().rect(search, 6, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, if focused { Role::FormAccent } else { Role::FormFieldEdge })), StrokeKind::Inside);
-            k::glyph(ui, pos2(search.left() + 19.0, search.center().y), icon::SEARCH, 18.0, color(ui, Role::FormText));
+            k::glyph(ui, pos2(search.left() + 16.0, search.center().y), icon::SEARCH, 14.0, color(ui, Role::FormText));
             let mut q = v.rc_query.clone();
             let ink = color(ui, Role::FormText);
-            ui.put(Rect::from_min_max(pos2(search.left() + 36.0, search.top() + 2.0), pos2(search.right() - 8.0, search.bottom() - 2.0)),
+            ui.put(Rect::from_min_max(pos2(search.left() + 32.0, search.top() + 2.0), pos2(search.right() - 8.0, search.bottom() - 2.0)),
                 egui::TextEdit::singleline(&mut q).id(id).frame(false).vertical_align(egui::Align::Center).font(k::regular(k::BODY)).text_color(ink)
                     .hint_text(egui::RichText::new(t!("build-setting-firebase-search-parameters")).color(ink).font(k::regular(k::BODY))));
             v.rc_query = q;
-            let add = Rect::from_min_size(pos2(search.right() + 25.0, search.center().y - 17.5), vec2(155.0, 35.0));
+            let add = Rect::from_min_size(pos2(search.right() + 25.0, search.center().y - 16.0), vec2(155.0, 32.0));
             if k::primary(ui, add, Some(icon::PLUS), &t!("build-setting-firebase-add-parameter"), true, "add-parameter").clicked() { v.add = Some(AddParameter::default()); }
             let inner_rule = search.bottom() + 14.0;
             k::rule_at(ui, card, inner_rule);
@@ -691,9 +691,9 @@ fn advanced_sections_in(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut V
             if p.remote_config.is_empty() && query.is_empty() {
                 let bx = Rect::from_center_size(pos2(x + width / 2.0, inner_rule + 43.0 + 109.5), vec2(370.0, 219.0));
                 illustration(ui, bx);
-                ui.painter().text(pos2(bx.center().x, bx.bottom() + 45.0), Align2::CENTER_CENTER, t!("build-setting-firebase-no-remote-configs"), k::semibold(24.0), color(ui, Role::FormText));
-                ui.painter().text(pos2(bx.center().x, bx.bottom() + 78.0), Align2::CENTER_CENTER, t!("build-setting-firebase-create-config-above"), k::regular(k::BODY), color(ui, Role::FormText));
-                y = bx.bottom() + 100.0;
+                ui.painter().text(pos2(bx.center().x, bx.bottom() + 36.0), Align2::CENTER_CENTER, t!("build-setting-firebase-no-remote-configs"), k::semibold(15.0), color(ui, Role::FormText));
+                ui.painter().text(pos2(bx.center().x, bx.bottom() + 62.0), Align2::CENTER_CENTER, t!("build-setting-firebase-create-config-above"), k::regular(k::BODY), color(ui, Role::FormTextMuted));
+                y = bx.bottom() + 86.0;
             } else {
                 y = parameters(p, ui, v, x, inner_rule, query.as_str());
             }

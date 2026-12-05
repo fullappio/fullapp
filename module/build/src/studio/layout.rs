@@ -2,7 +2,6 @@ use crate::dashboard::{glyph, Page};
 use crate::studio::{FlowApp, LeftTab, NewProjectDialog, View, LUCIDE_CHEVRONS_UP_DOWN, LUCIDE_PENCIL};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_i18n::t;
-use fullapp_module::Shell;
 use fullapp_theme::{color as hue, Role};
 
 pub const TOP_BAR_HEIGHT: f32 = 38.0;
@@ -125,6 +124,14 @@ impl WorkspaceLayout {
             self.workspace_width = width;
         }
     }
+}
+
+pub fn left_panel_title(tab: LeftTab, file_open: bool) -> String {
+    if tab == LeftTab::Pages && file_open {
+        let raw = t!("build-left-rail-explorer");
+        return raw.split(" (Tab+").next().unwrap_or(&raw).trim().to_string();
+    }
+    left_tab_title(tab)
 }
 
 pub fn left_tab_title(tab: LeftTab) -> String {
@@ -284,7 +291,7 @@ pub fn panel_header(ui: &mut Ui, id: &str, title: &str, icon: Option<Pane>) -> b
     let title_max_w = (close_rect.left() - left_x - 6.0).max(20.0);
     let mut job = egui::text::LayoutJob::simple(
         title.to_string(),
-        FontId::new(11.5, crate::render::bold_family()),
+        FontId::new(12.0, crate::render::bold_family()),
         text,
         title_max_w,
     );
@@ -450,7 +457,7 @@ fn workspace_nav_row(ui: &mut Ui, id: &str, icon: char, label: &str, kbd: Option
         pos2(rect.left() + 28.0, rect.center().y),
         Align2::LEFT_CENTER,
         label,
-        FontId::proportional(11.5),
+        FontId::proportional(12.0),
         fg,
     );
     if let Some(hint) = kbd {
@@ -466,8 +473,58 @@ fn workspace_nav_row(ui: &mut Ui, id: &str, icon: char, label: &str, kbd: Option
     resp
 }
 
+/// Whether the global Workspace sidebar is currently open (always obeys user toggle on Dashboard).
+pub fn is_workspace_open(app: &FlowApp, viewport_w: f32) -> bool {
+    if app.view == View::Dashboard {
+        app.layout.workspace_open
+    } else {
+        app.layout.is_open(Pane::Workspace, app.ai.open, viewport_w)
+    }
+}
+
+/// Renders the global Workspace panel (open sidebar or 28 px retracted strip) identically in Dashboard & Editor.
+pub fn workspace_panel(app: &mut FlowApp, ctx: &egui::Context) {
+    let viewport_w = ctx.content_rect().width();
+    if is_workspace_open(app, viewport_w) {
+        let ws_resp = egui::SidePanel::left("workspace_sidebar")
+            .default_width(app.layout.workspace_width)
+            .width_range(WORKSPACE_MIN..=WORKSPACE_MAX)
+            .show_separator_line(false)
+            .frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).inner_margin(egui::Margin::ZERO))
+            .show(ctx, |ui| {
+                crate::studio::look::zone(ui, |ui| workspace_sidebar(app, ui));
+            });
+        app.layout.sync_workspace_width(ws_resp.response.rect.width());
+    } else {
+        let name = app.dashboard.profile_name.clone();
+        let short: String = name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase();
+        let short = if short.is_empty() { "U".into() } else { short };
+        let out = retracted_strip_panel(
+            ctx,
+            "workspace_strip",
+            false,
+            Pane::Workspace,
+            &t!("build-studio-workspace"),
+            Some(&short),
+        );
+        if out.opened {
+            app.layout.set_open(Pane::Workspace, &mut app.ai.open, true, viewport_w);
+        }
+        if out.avatar_clicked {
+            app.dashboard.user_menu = !app.dashboard.user_menu;
+        }
+        if let Some(av_rect) = out.avatar_rect {
+            egui::Area::new(egui::Id::new("workspace_strip_user_menu_anchor"))
+                .fixed_pos(pos2(av_rect.right() + 4.0, av_rect.bottom()))
+                .show(ctx, |ui| {
+                    crate::dashboard::user_menu(app, ui, pos2(av_rect.right() + 6.0, av_rect.bottom()), Align2::LEFT_BOTTOM, av_rect);
+                });
+        }
+    }
+}
+
 /// Persistent left global `Workspace` sidebar (Lovable-inspired, compact monochrome B&W project marks).
-pub fn workspace_sidebar(app: &mut FlowApp, ui: &mut Ui, _shell: &mut Shell) {
+pub fn workspace_sidebar(app: &mut FlowApp, ui: &mut Ui) {
     let viewport_w = ui.ctx().content_rect().width();
     let full = ui.max_rect();
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -478,8 +535,9 @@ pub fn workspace_sidebar(app: &mut FlowApp, ui: &mut Ui, _shell: &mut Shell) {
 
     ui.add_space(6.0);
     let in_dash = app.view == View::Dashboard;
-    if workspace_nav_row(ui, "new", LUCIDE_PENCIL, &t!("build-studio-new"), None, false).clicked() {
-        app.dialogs.new_project = Some(NewProjectDialog { name: String::new(), template: 0 });
+    if workspace_nav_row(ui, "new", LUCIDE_PENCIL, &t!("build-studio-new"), None, in_dash && app.dashboard.page == Page::New).clicked() {
+        app.view = View::Dashboard;
+        app.dashboard.page = Page::New;
     }
     if workspace_nav_row(ui, "search", glyph::SEARCH, &t!("build-studio-search"), Some("⌘K"), false).clicked() {
         app.dialogs.command_open = true;
@@ -527,8 +585,9 @@ pub fn workspace_sidebar(app: &mut FlowApp, ui: &mut Ui, _shell: &mut Shell) {
         app.dialogs.new_project = Some(NewProjectDialog { name: String::new(), template: 0 });
     }
 
-    // Scrollable monochrome project list (leaves 44px for bottom account row)
-    let list_h = (full.bottom() - ui.cursor().top() - 46.0).max(40.0);
+    // Scrollable monochrome project list (leaves space for optional update card + 42px bottom account row)
+    let update_reserve = if app.dashboard.update.release.is_some() { 96.0 } else { 0.0 };
+    let list_h = (full.bottom() - ui.cursor().top() - 46.0 - update_reserve).max(40.0);
     let active_path = app.editor.path.clone();
     let active_name = app.editor.project.name.clone();
     let mut open_idx: Option<usize> = None;
@@ -558,8 +617,18 @@ pub fn workspace_sidebar(app: &mut FlowApp, ui: &mut Ui, _shell: &mut Shell) {
         if generating {
             app.toast(t!("build-dashboard-ai-running"));
         } else if let Some((proj, path)) = app.projects.get(i).map(|e| (e.project.clone(), e.path.clone())) {
+            if let Some(store) = app.dashboard.store.as_mut() {
+                store.opened(&path.display().to_string(), crate::studio::now_secs_pub());
+            }
             app.open_project(proj, Some(path));
         }
+    }
+
+    if app.dashboard.update.release.is_some() {
+        let card_rect = Rect::from_min_max(pos2(full.left() + 8.0, full.bottom() - 42.0 - 92.0), pos2(full.right() - 8.0, full.bottom() - 48.0));
+        let p = crate::dashboard::Palette::new(app.dashboard.light);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(card_rect));
+        app.dashboard.update.card(&mut child, p);
     }
 
     // Bottom-pinned user account footer
@@ -583,7 +652,7 @@ pub fn workspace_sidebar(app: &mut FlowApp, ui: &mut Ui, _shell: &mut Shell) {
     let text_x = foot_rect.left() + 39.0;
     let right_pad = if app.dashboard.update.release.is_some() { 34.0 } else { 24.0 };
     let text_max = (foot_rect.right() - text_x - right_pad).max(30.0);
-    let mut name_job = egui::text::LayoutJob::simple(name.clone(), FontId::new(11.5, crate::render::bold_family()), text, text_max);
+    let mut name_job = egui::text::LayoutJob::simple(name.clone(), FontId::new(12.0, crate::render::bold_family()), text, text_max);
     name_job.wrap.max_rows = 1;
     name_job.wrap.break_anywhere = true;
     let name_g = ui.painter().layout_job(name_job);
@@ -647,7 +716,7 @@ fn draw_project_row(
     );
     let fg = if active || resp.hovered() { text } else { muted };
     let label_max = (rect.right() - (badge.right() + 14.0)).max(20.0);
-    let mut job = egui::text::LayoutJob::simple(name.to_string(), FontId::proportional(11.5), fg, label_max);
+    let mut job = egui::text::LayoutJob::simple(name.to_string(), FontId::proportional(12.0), fg, label_max);
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;
     let galley = ui.painter().layout_job(job);

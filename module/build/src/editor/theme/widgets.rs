@@ -214,7 +214,7 @@ pub fn editor(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     egui::Modal::new(egui::Id::new("theme_widget_editor")).show(ctx, |ui| {
         ui.set_width(w);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(t!("build-theme-create-themed")).size(22.0).strong());
+            ui.label(RichText::new(t!("build-theme-create-themed")).size(15.0).strong());
             ui.label(RichText::new(ff(draft.kind.label())).color(color(ui, Role::BuildEditorYellow)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(error.is_none(), egui::Button::new(t!("save")).fill(color(ui, Role::Accent))).clicked() { save_clicked = true; }

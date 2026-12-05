@@ -4,7 +4,7 @@ use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, Ui};
 use fullapp_i18n::t;
 use fullapp_theme::{color, Role};
 
-pub const INSET: f32 = 28.0;
+pub const INSET: f32 = 24.0;
 pub const WIDE: f32 = 1040.0;
 
 fn card_scroll(ui: &mut Ui, salt: impl std::hash::Hash, content: impl FnOnce(&mut Ui, Rect, f32)) {
@@ -34,8 +34,8 @@ pub fn titled_page(ui: &mut Ui, id: &str, title: &str, subtitle: &str, chips: &[
 }
 
 pub fn titled_header(ui: &mut Ui, id: &str, width: f32, x: f32, title: &str, subtitle: &str, chips: &[(char, &str, &str)]) {
-    ui.add_space(28.5);
-    let (r, _) = ui.allocate_exact_size(vec2(width, 25.0), Sense::hover());
+    ui.add_space(18.0);
+    let (r, _) = ui.allocate_exact_size(vec2(width, 22.0), Sense::hover());
     let t = text_at(ui, x, r.center().y, title, bold(TITLE), color(ui, Role::FormText));
     let mut cx = t.right() + 10.5;
     for (i, (g, label, url)) in chips.iter().enumerate() {
@@ -45,31 +45,31 @@ pub fn titled_header(ui: &mut Ui, id: &str, width: f32, x: f32, title: &str, sub
         cx = rect.right() + 10.0;
     }
     ui.add_space(4.0);
-    let (r, _) = ui.allocate_exact_size(vec2(width, 17.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(vec2(width, 16.0), Sense::hover());
     text_at(ui, x, r.center().y, subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted));
 }
 
 pub fn header(ui: &mut Ui, x: f32, title: &str, docs: Option<&str>, subtitle: &str) {
-    space(ui, 28.5);
-    let r = row(ui, 25.0);
+    space(ui, 18.0);
+    let r = row(ui, 22.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(TITLE), color(ui, Role::FormText));
     if let Some(url) = docs {
         let (_, clicked) = chip(ui, t.right() + 10.5, r.center().y, icon::BOOK_OPEN, &t!("page-docs"), Id::new(("page-docs", title)));
         if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
     }
     space(ui, 4.0);
-    let h = paragraph_height(ui, subtitle, regular(SUBTITLE), WIDE, 20.0).max(17.0);
+    let h = paragraph_height(ui, subtitle, regular(SUBTITLE), WIDE, 18.0).max(16.0);
     let r = row(ui, h);
-    if h > 17.0 {
-        paragraph(ui, pos2(x, r.top() - 1.5), subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted), WIDE, 20.0);
+    if h > 16.0 {
+        paragraph(ui, pos2(x, r.top() - 1.5), subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted), WIDE, 18.0);
     } else {
         text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted));
     }
 }
 
 fn title_with_chips(ui: &mut Ui, x: f32, title: &str, chips: &[(char, &str, &str)], salt: &str, gap: f32, skip_empty: bool) {
-    space(ui, 28.5);
-    let r = row(ui, 25.0);
+    space(ui, 18.0);
+    let r = row(ui, 22.0);
     let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(TITLE), color(ui, Role::FormText));
     let mut cx = t.right() + 10.5;
     for (g, label_text, url) in chips {
@@ -82,7 +82,7 @@ fn title_with_chips(ui: &mut Ui, x: f32, title: &str, chips: &[(char, &str, &str
 
 pub fn header_chips(ui: &mut Ui, x: f32, title: &str, chips: &[(char, &str, &str)], subtitle: &[(&str, Option<&str>)]) {
     title_with_chips(ui, x, title, chips, "integration-chip", 10.0, false);
-    let r = row(ui, 17.0);
+    let r = row(ui, 16.0);
     let mut at = x;
     for (part, link) in subtitle {
         let tint = color(ui, if link.is_some() { Role::FormLinkStrong } else { Role::FormTextMuted });
@@ -98,7 +98,7 @@ pub fn header_chips(ui: &mut Ui, x: f32, title: &str, chips: &[(char, &str, &str
 
 pub fn app_header(ui: &mut Ui, x: f32, title: &str, chips: &[(char, &str, &str)], subtitle: &str) {
     title_with_chips(ui, x, title, chips, "app-settings-header-chip", 8.0, true);
-    let r = row(ui, 17.0);
+    let r = row(ui, 16.0);
     text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, subtitle, regular(SUBTITLE), color(ui, Role::FormTextMuted));
 }
 

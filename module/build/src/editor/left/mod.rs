@@ -619,7 +619,7 @@ fn icon_button(ui: &mut Ui, glyph: char, tip: &str, selected: bool) -> egui::Res
     if glyph == '\u{e933}' {
         ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)), StrokeKind::Inside);
     }
-    paint_icon(ui, rect.center(), glyph, 16.0, if selected { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
+    paint_icon(ui, rect.center(), glyph, 14.5, if selected { fullapp_theme::color(ui, Role::Text) } else { fullapp_theme::color(ui, Role::TextMuted) });
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, tip));
     response.on_hover_text(tip.to_string())
 }
@@ -642,7 +642,7 @@ pub fn search_box(ui: &mut Ui, text: &mut String, hint: &str) {
 
 fn header(ui: &mut Ui, title: &str) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(title).strong().size(15.0).color(fullapp_theme::color(ui, Role::Text)));
+        ui.label(RichText::new(title).strong().size(12.0).color(fullapp_theme::color(ui, Role::Text)));
     });
     ui.add_space(6.0);
 }
@@ -747,7 +747,7 @@ pub fn tip_at(ui: &Ui, response: &egui::Response, tip: &str, at: egui::Pos2, ali
 fn lucide(size: f32) -> FontId { fullapp_ui::control::lucide(size) }
 
 fn panel_card(ui: &mut Ui, rect: egui::Rect, id: &str, add: impl FnOnce(&mut Ui, egui::Rect)) {
-    ui.painter().rect(rect, 12, fullapp_theme::color(ui, Role::FormSurface), Stroke::new(1.0, fullapp_theme::color(ui, Role::FormSwitchOff)), StrokeKind::Inside);
+    ui.painter().rect_filled(rect, CornerRadius::ZERO, fullapp_theme::color(ui, Role::SurfacePanel));
     let mut child = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(rect.shrink(10.0)).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));
     add(&mut child, rect);
@@ -770,6 +770,7 @@ fn pages_and_tree(ai: &mut AiBuilder, schema: &mut SchemaUi, left_panel: &mut Le
     }
     ui.allocate_rect(area, Sense::hover());
     if both {
+        ui.painter().hline(area.x_range(), split, Stroke::new(1.0, fullapp_theme::color(ui, Role::Line)));
         explorer_tree_splitter(&ctx, ui, area, split);
     }
 }
@@ -781,7 +782,7 @@ fn submenu_row(ui: &mut Ui, glyph: char, label: &str, enabled: bool, crown: bool
     if glyph != '\0' {
         ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     }
-    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, display_label(label), FontId::proportional(13.5), colour);
+    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, display_label(label), FontId::proportional(12.0), colour);
     if crown {
         ui.painter().text(rect.right_center() - vec2(14.0, 0.0), Align2::CENTER_CENTER, '\u{e1d6}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::AccentHover));
     }
@@ -794,7 +795,7 @@ fn explorer_command(ui: &mut Ui, label: &str, glyph: char, submenu: bool) -> egu
     paint_icon(ui, rect.left_center() + vec2(12.0, 0.0), glyph, 16.0, fullapp_theme::color(ui, Role::TextMuted));
     let label = display_label(label);
     ui.painter().text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, &label,
-        FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), fullapp_theme::color(ui, Role::Text));
+        FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), fullapp_theme::color(ui, Role::Text));
     if submenu { ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::CENTER_CENTER,
         "›", FontId::proportional(16.0), fullapp_theme::color(ui, Role::TextMuted)); }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
@@ -825,7 +826,7 @@ pub fn add_menu(schema: &mut SchemaUi, left_panel: &mut LeftPanel, editor: &mut 
     }
     ctx.data_mut(|d| match sub { Some(i) => d.insert_temp(sub_id, i), None => d.remove::<usize>(sub_id) });
     let [edge, fill, hover, text, shadow] = fullapp_theme::colors(&ctx, [Role::FormChipEdge, Role::FormSurface, Role::FormHover, Role::BuildLeftMenuText, Role::BuildLeftMenuShadow]);
-    let font = FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    let font = FontId::new(12.0, egui::FontFamily::Name("storyboard".into()));
     egui::Area::new(button.id.with("add_menu_area")).order(egui::Order::Foreground).fixed_pos(menu.min).show(&ctx, |ui| {
         ui.set_clip_rect(ctx.content_rect());
         ui.painter().add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: shadow }.as_shape(menu, 8));
@@ -971,11 +972,11 @@ pub fn explorer_search(ui: &mut Ui, rect: egui::Rect, text: &mut String, hint: &
     }
     let lit = !text.is_empty() || (focus_edge && focused);
     ui.painter().rect(rect, 8, fullapp_theme::color(ui, Role::FormSurface), Stroke::new(1.0, if lit { fullapp_theme::color(ui, Role::BuildLeftSearchFocus) } else { fullapp_theme::color(ui, Role::BuildLeftSearchEdge) }), StrokeKind::Inside);
-    ui.painter().text(egui::pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide(14.0), fullapp_theme::color(ui, Role::BuildLeftRowText));
+    ui.painter().text(egui::pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide(13.5), fullapp_theme::color(ui, Role::BuildLeftRowText));
     let clear = !text.is_empty();
     let text_rect = egui::Rect::from_min_max(egui::pos2(rect.left() + 31.0, rect.top() + 1.0), egui::pos2(rect.right() - if clear { 34.0 } else { 8.0 }, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let font = FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    let font = FontId::new(12.0, egui::FontFamily::Name("storyboard".into()));
     let edit = egui::TextEdit::singleline(text).id(id).frame(false).font(font.clone()).text_color(fullapp_theme::color(ui, Role::BuildLeftRowSelectedText))
         .hint_text(RichText::new(hint).font(font).color(fullapp_theme::color(ui, Role::BuildLeftRowText))).margin(egui::Margin::ZERO)
         .vertical_align(egui::Align::Center).desired_width(text_rect.width());
@@ -1011,7 +1012,7 @@ fn file_explorer(schema: &mut SchemaUi, left_panel: &mut LeftPanel, page_overvie
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", label)), cell));
         let on = scope == index;
         if on { ui.painter().rect_filled(cell, 6, fullapp_theme::color(ui, Role::FormSurface)); }
-        paint_icon(ui, egui::pos2(well.left() + 19.0 + 40.0 * index as f32, well.center().y), glyph, 16.0, if on || response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftRowText) });
+        paint_icon(ui, egui::pos2(well.left() + 19.0 + 40.0 * index as f32, well.center().y), glyph, 14.5, if on || response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftRowText) });
         let tip = display_label(label);
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &tip));
         tip_at(ui, &response, &tip, egui::pos2(cell.center().x, cell.bottom() - 1.0), Align2::CENTER_TOP, 365.0);
@@ -1022,7 +1023,7 @@ fn file_explorer(schema: &mut SchemaUi, left_panel: &mut LeftPanel, page_overvie
     let add = ui.interact(plus, ui.id().with("explorer_add"), Sense::click());
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "Add Page, Component, Custom Code, or Flow")), plus));
     ui.painter().rect(plus, 8, if add.hovered() { fullapp_theme::color(ui, Role::FormHover) } else { fullapp_theme::color(ui, Role::FormSurface) }, Stroke::new(1.0, fullapp_theme::color(ui, Role::FormSwitchOff)), StrokeKind::Inside);
-    ui.painter().text(plus.center(), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), lucide(17.0), if add.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftPlusGlyph) });
+    ui.painter().text(plus.center(), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), lucide(14.5), if add.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftPlusGlyph) });
     let add_tip = t!("build-left-add-tip");
     add.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &add_tip));
     tip_at(ui, &add, &add_tip, egui::pos2(plus.center().x, plus.bottom() + 13.0), Align2::CENTER_TOP, 365.0);
@@ -1033,7 +1034,7 @@ fn file_explorer(schema: &mut SchemaUi, left_panel: &mut LeftPanel, page_overvie
         let response = ui.interact(grid, ui.id().with("explorer_grid"), Sense::click());
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "View All Pages")), grid));
         if response.hovered() { ui.painter().rect_filled(grid, 8, fullapp_theme::color(ui, Role::FormHover)); }
-        ui.painter().text(grid.center(), Align2::CENTER_CENTER, LUCIDE_LAYOUT_GRID.to_string(), lucide(16.0), if response.hovered() { fullapp_theme::color(ui, Role::BuildLeftGridGlyphHover) } else { fullapp_theme::color(ui, Role::BuildLeftGridGlyph) });
+        ui.painter().text(grid.center(), Align2::CENTER_CENTER, LUCIDE_LAYOUT_GRID.to_string(), lucide(14.5), if response.hovered() { fullapp_theme::color(ui, Role::BuildLeftGridGlyphHover) } else { fullapp_theme::color(ui, Role::BuildLeftGridGlyph) });
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &tip));
         tip_at(ui, &response, &tip, egui::pos2(grid.center().x, grid.bottom() + 13.0), Align2::CENTER_TOP, 365.0);
         if response.clicked() { crate::editor::canvas::page_overview::open(page_overview, ui.ctx(), scope == 2); }
@@ -1521,7 +1522,7 @@ fn lucide_button(ui: &mut Ui, center: egui::Pos2, glyph: char, tip: &str, id: &s
     let response = ui.interact(rect, ui.id().with(("tree_header", id)), Sense::click());
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", id)), rect));
     if response.hovered() { ui.painter().rect_filled(rect, 6, fullapp_theme::color(ui, Role::FormHover)); }
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(16.0), if response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftRowText) });
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), if response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftRowText) });
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
     tip_at(ui, &response, tip, egui::pos2(rect.center().x, rect.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
     response
@@ -1535,8 +1536,8 @@ pub fn tree_collapsed_view(ctx: &egui::Context) -> bool {
 fn widget_tree(ai: &mut AiBuilder, schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, card: egui::Rect) {
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_card_rect"), card));
     let y = card.top() + 30.0;
-    paint_icon(ui, egui::pos2(card.left() + 22.0, y), '\u{e904}', 18.0, fullapp_theme::color(ui, Role::BuildLeftRowText));
-    ui.painter().text(egui::pos2(card.left() + 39.0, y), Align2::LEFT_CENTER, t!("build-left-widget-tree"), FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), fullapp_theme::color(ui, Role::BuildLeftRowText));
+    paint_icon(ui, egui::pos2(card.left() + 22.0, y), '\u{e904}', 14.5, fullapp_theme::color(ui, Role::BuildLeftRowText));
+    ui.painter().text(egui::pos2(card.left() + 36.0, y), Align2::LEFT_CENTER, t!("build-left-widget-tree"), FontId::new(12.0, egui::FontFamily::Name("storyboard-bold".into())), fullapp_theme::color(ui, Role::BuildLeftRowText));
     let title = ui.interact(egui::Rect::from_min_max(egui::pos2(card.left() + 13.0, y - 14.0), egui::pos2(card.left() + 125.0, y + 14.0)), ui.id().with("tree_title"), Sense::hover());
     tip_at(ui, &title, &t!("build-left-tree-title-tip"), egui::pos2(card.left() + 111.0, card.top() + 45.0), Align2::CENTER_TOP, 300.0);
     let locked = tree_scroll_locked(ui.ctx());
@@ -1655,7 +1656,7 @@ fn no_tree_results(ui: &mut Ui, list: egui::Rect) {
     p.circle_filled(user.center() - vec2(0.0, 4.0), 3.5, bright);
     p.line_segment([user.center() + vec2(-6.0, 6.0), user.center() + vec2(6.0, 6.0)], Stroke::new(1.5, bright));
     for i in 0..4 { for j in 0..3 { p.circle_filled(c + vec2(-74.0 + 4.0 * j as f32, -14.0 + 4.0 * i as f32), 0.8, frame); } }
-    p.text(egui::pos2(list.center().x, list.top() + 158.0), Align2::CENTER_CENTER, t!("build-left-no-results"), FontId::new(14.0, egui::FontFamily::Name("storyboard-bold".into())), bright);
+    p.text(egui::pos2(list.center().x, list.top() + 158.0), Align2::CENTER_CENTER, t!("build-left-no-results"), FontId::new(12.5, egui::FontFamily::Name("storyboard-bold".into())), bright);
     let galley = p.layout(t!("build-left-tree-no-match"), FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), ink, 200.0);
     let at = egui::pos2(list.center().x - galley.size().x / 2.0, list.top() + 180.0);
     for row in &galley.rows {
@@ -2336,7 +2337,7 @@ fn search(schema: &mut SchemaUi, left_panel: &mut LeftPanel, editor: &mut Editor
     const CATEGORIES: [&str; 5] = ["Data", "Design", "State", "Code", "Pages & Components"];
     let filter_id = egui::Id::new("project_search_filters");
     let mut filters = ui.ctx().data_mut(|data| data.get_temp::<[bool; 5]>(filter_id).unwrap_or([true; 5]));
-    egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::AccentHover))).corner_radius(8)
+    egui::Frame::new().fill(fullapp_theme::color(ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, fullapp_theme::color(ui, Role::Line))).corner_radius(6)
         .inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
@@ -2366,11 +2367,11 @@ fn search(schema: &mut SchemaUi, left_panel: &mut LeftPanel, editor: &mut Editor
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         let content = rect.shrink(SEARCH_MESSAGE_PADDING);
         let center = content.center();
-        paint_icon(ui, center - vec2(0.0, 42.0), '\u{e998}', 32.0, fullapp_theme::color(ui, Role::TextMuted).gamma_multiply(0.5));
+        paint_icon(ui, center - vec2(0.0, 38.0), '\u{e998}', 22.0, fullapp_theme::color(ui, Role::TextMuted).gamma_multiply(0.5));
         ui.painter().text(center - vec2(0.0, 4.0), Align2::CENTER_CENTER, t!("build-left-find-anything"),
-            FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), fullapp_theme::color(ui, Role::Text));
+            FontId::new(12.5, egui::FontFamily::Name("storyboard-bold".into())), fullapp_theme::color(ui, Role::Text));
         let mut job = egui::text::LayoutJob::simple(t!("build-left-search-by-name"),
-            FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), fullapp_theme::color(ui, Role::TextMuted),
+            FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), fullapp_theme::color(ui, Role::TextMuted),
             SEARCH_DESCRIPTION_WIDTH.min(content.width().max(1.0)));
         job.halign = egui::Align::Center;
         let description = ui.painter().layout_job(job);
@@ -2531,7 +2532,7 @@ pub(crate) fn var_row(ui: &mut Ui, v: &mut Variable, show_default: bool, show_pe
 
 pub(crate) fn data_types(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("build-left-data-types")).strong().size(14.0).color(fullapp_theme::color(ui, Role::Text)));
+        ui.label(RichText::new(t!("build-left-data-types")).strong().size(12.5).color(fullapp_theme::color(ui, Role::Text)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button(t!("build-left-create")).clicked() {
                 let n = editor.project.data_types.len() + 1;
@@ -2593,7 +2594,7 @@ pub(crate) fn data_types(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui
 
 pub(crate) fn app_state(editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("build-left-app-state")).strong().size(14.0).color(fullapp_theme::color(ui, Role::Text)));
+        ui.label(RichText::new(t!("build-left-app-state")).strong().size(12.5).color(fullapp_theme::color(ui, Role::Text)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button(t!("build-left-add-field")).clicked() {
                 let n = editor.project.app_state.len() + 1;

@@ -995,7 +995,7 @@ fn dialog(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
         pt.add(egui::epaint::Shadow { offset: [0, 8], blur: 24, spread: 0, color: color(ui, Role::BuildSettingSupabaseDialogShadow) }.as_shape(rect, 12));
         pt.rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormTipEdge)), StrokeKind::Inside);
         let x = rect.left() + 29.0;
-        text(ui, pos2(x, rect.top() + 43.5), Align2::LEFT_CENTER, &t!("build-setting-supabase-enter-secret-key"), semibold(18.0), color(ui, Role::FormText));
+        text(ui, pos2(x, rect.top() + 43.5), Align2::LEFT_CENTER, &t!("build-setting-supabase-enter-secret-key"), semibold(15.0), color(ui, Role::FormText));
         if icon(ui, pos2(rect.right() - 41.5, rect.top() + 43.0), icon::X, Id::new("supabase-dialog-close"), Some(t!("close").as_str()), false) { close = true; }
         kit::paragraph(ui, pos2(x, rect.top() + 68.5), &t!("build-setting-supabase-dialog-text"), regular(BODY), color(ui, Role::FormTextMuted), 374.0, 18.5);
         let f = Rect::from_min_size(pos2(x, rect.top() + 163.5), vec2(377.0, 33.0));

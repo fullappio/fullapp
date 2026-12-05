@@ -33,7 +33,7 @@ pub fn flow_card(ui: &mut Ui, id: impl std::hash::Hash, title: &str, sub: &str) 
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 57.0), Sense::hover());
     let resp = ui.interact(r, Id::new(("page-tabs-card", id)), Sense::click());
     ui.painter().rect(r, 10, if resp.hovered() { color(ui, Role::BuildPropsCardHover) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::BuildPropsCardEdge)), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 13.0, r.top() + 19.5), Align2::LEFT_CENTER, title, FontId::new(13.0, crate::render::bold_family()), color(ui, Role::FormText));
+    ui.painter().text(pos2(r.left() + 13.0, r.top() + 19.5), Align2::LEFT_CENTER, title, FontId::new(12.0, crate::render::bold_family()), color(ui, Role::FormText));
     ui.painter().text(pos2(r.left() + 13.0, r.top() + 39.5), Align2::LEFT_CENTER, sub, FontId::proportional(12.0), color(ui, Role::FormTextMuted));
     ui.painter().text(pos2(r.right() - 20.0, r.center().y), Align2::CENTER_CENTER, '\u{e04d}'.to_string(), FontId::new(12.0, family(LUCIDE)), color(ui, Role::FormTextMuted));
     resp
@@ -45,12 +45,12 @@ pub fn accent(ui: &mut Ui, id: impl std::hash::Hash, glyph: Option<(char, &str)>
     let fill = color(ui, if resp.hovered() { Role::FormAccentHover } else { Role::Accent });
     let white = color(ui, Role::AccentText);
     ui.painter().rect_filled(r, 8, fill);
-    let font = FontId::proportional(13.5);
+    let font = FontId::proportional(12.0);
     let w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), white).size().x;
     let icon_w = if glyph.is_some() { 20.0 } else { 0.0 };
     let left = r.center().x - (w + icon_w) / 2.0;
     if let Some((g, fam)) = glyph {
-        ui.painter().text(pos2(left + 6.0, r.center().y), Align2::CENTER_CENTER, g.to_string(), FontId::new(14.0, family(fam)), white);
+        ui.painter().text(pos2(left + 6.0, r.center().y), Align2::CENTER_CENTER, g.to_string(), FontId::new(13.5, family(fam)), white);
     }
     ui.painter().text(pos2(left + icon_w, r.center().y), Align2::LEFT_CENTER, label, font, white);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -60,8 +60,8 @@ pub fn accent(ui: &mut Ui, id: impl std::hash::Hash, glyph: Option<(char, &str)>
 pub fn banner(ui: &mut Ui, text: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
     ui.painter().rect(r, 8, color(ui, Role::BuildPropsWarningFill), Stroke::new(1.0, color(ui, Role::BuildPropsWarningEdge)), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 20.0, r.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_TRIANGLE_ALERT.to_string(), FontId::new(15.0, family(LUCIDE)), color(ui, Role::Warning));
-    ui.painter().text(pos2(r.left() + 39.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(13.0), color(ui, Role::FormText));
+    ui.painter().text(pos2(r.left() + 20.0, r.center().y), Align2::CENTER_CENTER, crate::studio::LUCIDE_TRIANGLE_ALERT.to_string(), FontId::new(14.0, family(LUCIDE)), color(ui, Role::Warning));
+    ui.painter().text(pos2(r.left() + 39.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(12.0), color(ui, Role::FormText));
 }
 
 pub fn button(ui: &mut Ui, id: impl std::hash::Hash, label: &str, primary: bool, width: f32) -> Response {
@@ -72,7 +72,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, label: &str, primary: bool,
     } else {
         ui.painter().rect(r, 8, if resp.hovered() { color(ui, Role::BuildPropsCardHover) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::BuildPropsCardEdge)), StrokeKind::Inside);
     }
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.5), color(ui, if primary { Role::AccentText } else { Role::FormText }));
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.0), color(ui, if primary { Role::AccentText } else { Role::FormText }));
     resp
 }
 

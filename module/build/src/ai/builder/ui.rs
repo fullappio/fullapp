@@ -361,9 +361,9 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                 if chat.is_empty() {
                     ui.add_space(28.0);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new(t!("build-ai-thread-empty-title")).strong().size(13.0).color(text));
+                        ui.label(RichText::new(t!("build-ai-thread-empty-title")).strong().size(12.5).color(text));
                         ui.add_space(4.0);
-                        ui.label(RichText::new(t!("build-ai-thread-empty-body")).size(11.5).color(muted));
+                        ui.label(RichText::new(t!("build-ai-thread-empty-body")).size(12.0).color(muted));
                         ui.add_space(12.0);
                         for (key, s) in [
                             ("build-ai-suggest-explain", "Explain how this project is organised"),
@@ -372,7 +372,7 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                         ] {
                             let label = fullapp_i18n::tr(&crate::LOCALE, key);
                             if ui.add(
-                                egui::Button::new(RichText::new(label).size(11.5).color(muted))
+                                egui::Button::new(RichText::new(label).size(12.0).color(muted))
                                     .fill(raised)
                                     .stroke(Stroke::new(1.0, border))
                                     .corner_radius(6),
@@ -819,7 +819,7 @@ fn thread_bar(app: &mut FlowApp, ui: &mut Ui) {
 
     let controls_w = 136.0;
     let title_w = (inner.width() - controls_w).max(40.0);
-    row.add_sized([title_w, 24.0], egui::Label::new(RichText::new(display_title).size(11.5).color(muted)).truncate());
+    row.add_sized([title_w, 24.0], egui::Label::new(RichText::new(display_title).size(12.0).color(muted)).truncate());
     row.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         if small_icon_btn(ui, "th_new", !running, &t!("build-ai-new-thread"), |p, c, col| {
@@ -853,7 +853,7 @@ fn thread_list_view(app: &mut FlowApp, ui: &mut Ui) {
             [ui.available_width(), 25.0],
             egui::TextEdit::singleline(&mut app.ai.thread_query)
                 .hint_text(t!("build-ai-search-threads"))
-                .font(egui::FontId::proportional(11.0)),
+                .font(egui::FontId::proportional(12.0)),
         );
     });
     let query = app.ai.thread_query.trim().to_lowercase();
@@ -894,7 +894,7 @@ fn thread_list_view(app: &mut FlowApp, ui: &mut Ui) {
                 if is_renaming {
                     if let Some((_, draft)) = app.ai.renaming_thread.as_mut() {
                         egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 2)).show(ui, |ui| {
-                            let edit = ui.add_sized([ui.available_width(), 24.0], egui::TextEdit::singleline(draft).font(egui::FontId::proportional(11.5)));
+                            let edit = ui.add_sized([ui.available_width(), 24.0], egui::TextEdit::singleline(draft).font(egui::FontId::proportional(12.0)));
                             if ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
                                 commit_rename = Some((i, draft.clone()));
                             } else if ui.input(|inp| inp.key_pressed(egui::Key::Escape)) || edit.lost_focus() {
@@ -924,7 +924,7 @@ fn thread_list_view(app: &mut FlowApp, ui: &mut Ui) {
                 let text_right = if row_hovered { ren_r.left() - 4.0 } else { rect.right() - 8.0 };
                 let max_w = (text_right - (rect.left() + 8.0)).max(20.0);
                 let combined = format!("{label} · {age}");
-                let mut job = egui::text::LayoutJob::simple(combined, egui::FontId::proportional(11.5), if i == active { text } else { muted }, max_w);
+                let mut job = egui::text::LayoutJob::simple(combined, egui::FontId::proportional(12.0), if i == active { text } else { muted }, max_w);
                 job.wrap.max_rows = 1;
                 job.wrap.break_anywhere = true;
                 let g = ui.painter().layout_job(job);

@@ -89,8 +89,20 @@ pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool
     style.spacing.item_spacing = egui::vec2(8.0, 6.0);
     style.spacing.button_padding = egui::vec2(8.0, 4.0);
     style.spacing.interact_size.y = 24.0;
+    for (text_style, font) in [
+        (egui::TextStyle::Body, egui::FontId::proportional(12.0)),
+        (egui::TextStyle::Button, egui::FontId::proportional(12.0)),
+        (egui::TextStyle::Heading, egui::FontId::new(15.0, crate::render::bold_family())),
+        (egui::TextStyle::Monospace, egui::FontId::monospace(11.5)),
+        (egui::TextStyle::Small, egui::FontId::proportional(10.5)),
+    ] {
+        style.text_styles.insert(text_style, font);
+    }
+    let mut light_style = style.clone();
+    light_style.visuals = crate::editor::tone::light_visuals(&style.visuals);
     ctx.set_theme(egui::ThemePreference::Dark);
     ctx.set_style_of(egui::Theme::Dark, style);
+    ctx.set_style_of(egui::Theme::Light, light_style);
 }
 
 #[cfg(test)]

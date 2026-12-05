@@ -15,7 +15,7 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
                 t!("build-data-app-state")
             })
             .strong()
-            .size(20.0),
+            .size(15.0),
         );
         let mut tab = usize::from(schema.values_tab == 2);
         crate::editor::canvas::workspace::segmented(ui, &mut tab, &[t!("build-data-app-state").as_str(), t!("build-data-constants").as_str()]);
@@ -116,7 +116,7 @@ pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
             let (rect, _) = ui.allocate_exact_size(vec2(240.0, 195.0), egui::Sense::hover());
             crate::render::media::paint(ui.painter(), path, rect, ImageFit::Contain, 0.0);
             ui.add_space(15.0);
-            ui.label(RichText::new(t!("build-data-no-app-constants")).strong().size(15.0));
+            ui.label(RichText::new(t!("build-data-no-app-constants")).strong().size(12.5));
             ui.add_space(2.0);
             ui.label(RichText::new(t!("build-data-add-constant-help")).color(color(ui, Role::TextMuted)));
         });
@@ -237,9 +237,9 @@ pub(crate) fn field_table(
                         ui.push_id(i, |ui| {
                             let (rect, _) = ui.allocate_exact_size(vec2(name_width, 32.0), egui::Sense::hover());
                             ui.painter().text(rect.left_center() + vec2(6.0, 0.0), egui::Align2::CENTER_CENTER,
-                                '\u{eff6}', egui::FontId::new(14.0, egui::FontFamily::Name("material".into())), color(ui, Role::TextMuted));
+                                '\u{eff6}', egui::FontId::new(13.0, egui::FontFamily::Name("material".into())), color(ui, Role::TextMuted));
                             ui.painter().text(rect.left_center() + vec2(21.0, 0.0), egui::Align2::LEFT_CENTER,
-                                &value.name, egui::FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), color(ui, Role::Text));
+                                &value.name, egui::FontId::new(12.0, egui::FontFamily::Name("storyboard-bold".into())), color(ui, Role::Text));
                         });
                         table_label(
                             ui,
@@ -277,7 +277,7 @@ pub(crate) fn field_table(
                                                     .family(egui::FontFamily::Name(
                                                         "material".into(),
                                                     ))
-                                                    .size(15.0),
+                                                    .size(13.5),
                                             )
                                             .small()
                                             .frame(false),
@@ -292,7 +292,7 @@ pub(crate) fn field_table(
                                         egui::Button::new(
                                             RichText::new('\u{f00d}'.to_string())
                                                 .family(egui::FontFamily::Name("material".into()))
-                                                .size(15.0),
+                                                .size(13.5),
                                         )
                                         .small()
                                         .frame(false),
@@ -306,7 +306,7 @@ pub(crate) fn field_table(
                                         egui::Button::new(
                                             RichText::new('\u{efaa}'.to_string())
                                                 .family(egui::FontFamily::Name("material".into()))
-                                                .size(15.0),
+                                                .size(13.5),
                                         )
                                         .small()
                                         .frame(false),
@@ -429,7 +429,7 @@ fn table_label(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
 
 fn table_header(ui: &mut Ui, width: f32, text: &str, info: bool, centre: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), egui::Sense::hover());
-    let font = egui::FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    let font = egui::FontId::new(12.0, egui::FontFamily::Name("storyboard".into()));
     let left = if text == t!("build-data-field-name") { 22.0 } else { 0.0 };
     let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color(ui, Role::TextMuted));
     let x = if centre { rect.center().x - galley.size().x / 2.0 } else { rect.left() + left };

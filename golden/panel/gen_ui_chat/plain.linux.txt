@@ -27,33 +27,33 @@ rect 1258.8 7.5 112 23 fill 00000000 stroke 1 2a2c31ff
 rect 1182 38 318 8938 fill 17181cff stroke 0 00000000
 rect 1182 38 318 30 fill 17181cff stroke 0 00000000
 line 1182 67.5 1500 67.5 1 2a2c31ff
-text 1192 46 e6e7eaff "Properties"
+text 1192 45.5 e6e7eaff "Properties"
 line 1480.2 49.2 1487.8 56.8 1.4 969aa1ff
 line 1487.8 49.2 1480.2 56.8 1.4 969aa1ff
 rect 1183 68 317 8908 fill 17181cff stroke 0 00000000
 text 1200 77.5 e6e7eaff "\u{f3a8}"
-text 1221 76.5 e6e7eaff "GenUIChatWidget"
+text 1221 77 e6e7eaff "GenUIChatWidget"
 rect 1200 100 202 32 fill 121415ff stroke 1 2e333aff
-text 1210 108 e6e7eaff "GenUIChatWidget"
-text 1416.5 107.5 969aa1ff "\u{e915}"
-text 1455 108 969aa1ff "\u{e207}"
+text 1210 108.5 e6e7eaff "GenUIChatWidget"
+text 1417.5 108.5 969aa1ff "\u{e915}"
+text 1456 109 969aa1ff "\u{e207}"
 rect 1200 143 278 32 fill 1b1e22ff stroke 1 23272dff
 rect 1203 146 63.5 26 fill 16181bff stroke 0 00000000
-text 1225.8 150 e6e7eaff "\u{e924}"
-text 1295.3 150 969aa1ff "\u{e906}"
-text 1365.8 151 969aa1ff "\u{e13c}"
-text 1434.3 150 969aa1ff "\u{e99f}"
+text 1227 151 e6e7eaff "\u{e924}"
+text 1296.5 151 969aa1ff "\u{e906}"
+text 1366.5 151.5 969aa1ff "\u{e13c}"
+text 1435.5 151 969aa1ff "\u{e99f}"
 rect 1200 183 278 32 fill 121415ff stroke 1 2e333aff
-text 1214 192 969aa1ff "\u{e151}"
-text 1235 190.5 8a8b8c99 "Search properties..."
-text 1235 190.5 e6e7eaff ""
+text 1214.3 192 969aa1ff "\u{e151}"
+text 1235 191.5 8a8b8c99 "Search properties..."
+text 1235 191.5 e6e7eaff ""
 rect 1200 210 278 5168 fill 00000000 stroke 0 00000000
-text 1200 228 e6e7eaff "Visibility"
-text 1462.5 228.5 969aa1ff "\u{e06d}"
-text 1200 258 969aa1ff "Conditional"
+text 1200 228.5 e6e7eaff "Visibility"
+text 1463.3 229 969aa1ff "\u{e06d}"
+text 1200 258.5 969aa1ff "Conditional"
 rect 1444 256 34 20 fill 3a3c42ff stroke 0 00000000
 circle 1454 266 7 ffffffff
-text 1200 295 969aa1ff "Responsive"
+text 1200 295.5 969aa1ff "Responsive"
 rect 1321 287 32 32 fill 23282eff stroke 1 2a2e35ff
 text 1329 295 e6e7eaff "\u{e163}"
 rect 1361 287 32 32 fill 23282eff stroke 1 2a2e35ff
@@ -62,19 +62,19 @@ rect 1401 287 32 32 fill 23282eff stroke 1 2a2e35ff
 text 1409 295 e6e7eaff "\u{e50a}"
 rect 1441 287 32 32 fill 23282eff stroke 1 2a2e35ff
 text 1449 295 e6e7eaff "\u{e11d}"
-text 1200 329 b4b4b4ff "Opacity"
-rect 1253.3 329 13 16 fill 00000000 stroke 0 00000000
-text 1253.3 330.5 b4b4b4ff "\u{e986}"
+text 1200 329.5 b4b4b4ff "Opacity"
+rect 1249.7 329 13 16 fill 00000000 stroke 0 00000000
+text 1249.7 330.5 b4b4b4ff "\u{e986}"
 rect 1210 365 158 4 fill 333b44ff stroke 0 00000000
 rect 1210 365 158 4 fill 00bf9cff stroke 0 00000000
 circle 1368 367 7 ffffffff
 rect 1381 351 96 32 fill 00000000 stroke 1 2e333aff
-text 1392 359 e6e7eaff "1.0"
+text 1392 359.5 e6e7eaff "1.0"
 rect 1200 391 198 32 fill 00000000 stroke 1 212529ff
 text 1217.5 400.5 7b7d80ff "\u{e13d}"
 text 1239 399 7b7d80ff "Add Animated Opacity"
 line 1188 432.5 1490 432.5 1 21252aff
-text 1200 452 e6e7eaff "Expansion"
+text 1200 452.5 e6e7eaff "Expansion"
 rect 1384 444 94 32 fill 23282eff stroke 0 00000000
 rect 1387 447 28 26 fill 16181bff stroke 0 00000000
 text 1394 453 e6e7eaff "\u{e43c}"
@@ -84,8 +84,8 @@ rect 1320 444 56 32 fill 00000000 stroke 1 1e2226ff
 text 1330 452 8a8b8c99 "Flex"
 text 1330 452 e6e7eaff ""
 line 1188 485.5 1490 485.5 1 21252aff
-text 1200 504 e6e7eaff "Padding"
-text 1462.5 504.5 969aa1ff "\u{e06d}"
+text 1200 504.5 e6e7eaff "Padding"
+text 1463.3 505 969aa1ff "\u{e06d}"
 rect 1200 533 80 24 fill 1b1e22ff stroke 0 00000000
 rect 1202 535 36 20 fill 16181bff stroke 0 00000000
 text 1212.5 537.5 e6e7eaff "\u{e9df}"
@@ -113,14 +113,14 @@ rect 1200 699 201 32 fill 00000000 stroke 1 212529ff
 text 1217.5 708.5 7b7d80ff "\u{e13d}"
 text 1239 707 7b7d80ff "Add Animated Padding"
 line 1188 740.5 1490 740.5 1 21252aff
-text 1200 759 e6e7eaff "Alignment"
-text 1462.5 759.5 969aa1ff "\u{e06d}"
-text 1200 789 969aa1ff "X"
-text 1210.8 790.5 f09a6aff "\u{e986}"
+text 1200 759.5 e6e7eaff "Alignment"
+text 1463.3 760 969aa1ff "\u{e06d}"
+text 1200 789.5 969aa1ff "X"
+text 1210.2 790.5 f09a6aff "\u{e986}"
 rect 1200 811 169 32 fill 00000000 stroke 1 2e333aff
 text 1211 819 e6e7eaff ""
-text 1200 852 969aa1ff "Y"
-text 1211.2 853.5 f09a6aff "\u{e986}"
+text 1200 852.5 969aa1ff "Y"
+text 1210.5 853.5 f09a6aff "\u{e986}"
 rect 1200 874 169 32 fill 00000000 stroke 1 2e333aff
 text 1211 882 e6e7eaff ""
 text 1459 793 969aa1ff "\u{e148}"
@@ -138,18 +138,18 @@ rect 1200 914 212 32 fill 00000000 stroke 1 212529ff
 text 1217.5 923.5 7b7d80ff "\u{e13d}"
 text 1239 922 7b7d80ff "Add Animated Alignment"
 line 1188 955.5 1490 955.5 1 21252aff
-text 1200 974 e6e7eaff "Value Key"
-text 1462.5 974.5 969aa1ff "\u{e06f}"
+text 1200 974.5 e6e7eaff "Value Key"
+text 1463.3 975 969aa1ff "\u{e06f}"
 line 1188 1008.5 1490 1008.5 1 21252aff
-text 1200 1027 e6e7eaff "AI Model"
-text 1462.5 1027.5 969aa1ff "\u{e06d}"
+text 1200 1027.5 e6e7eaff "AI Model"
+text 1463.3 1028 969aa1ff "\u{e06d}"
 text 1200 1056 919aa4ff "Model"
 rect 1200 1078 278 32 fill 121415ff stroke 1 2e333aff
 text 1210 1085 f3f5f7ff "Default (gemini-3-flash-preview)"
 text 1455.5 1087.5 919aa4ff "\u{e06d}"
 line 1188 1119.5 1490 1119.5 1 21252aff
-text 1200 1138 e6e7eaff "System Prompt"
-text 1462.5 1138.5 969aa1ff "\u{e06d}"
+text 1200 1138.5 e6e7eaff "System Prompt"
+text 1463.3 1139 969aa1ff "\u{e06d}"
 text 1200 1168 919aa4ff "Custom System Prompt"
 text 1351.2 1168.5 dd976dff "\u{e986}"
 rect 1200 1190 278 92 fill 00000000 stroke 1 2e333aff
@@ -165,22 +165,22 @@ text 1313.1 1438.5 dd976dff "\u{e986}"
 rect 1200 1460 278 32 fill 00000000 stroke 1 2e333aff
 text 1210 1468 f3f5f7ff "Putting it together..."
 line 1188 1501.5 1490 1501.5 1 21252aff
-text 1200 1520 e6e7eaff "Component Catalog"
-text 1462.5 1520.5 969aa1ff "\u{e06d}"
+text 1200 1520.5 e6e7eaff "Component Catalog"
+text 1463.3 1521 969aa1ff "\u{e06d}"
 text 1200 1549 6a6a6aff "No serializable components available. Components with action parameters cannot be used in the catalog."
 line 1188 1600.5 1490 1600.5 1 21252aff
-text 1200 1619 e6e7eaff "Functions Catalog"
-text 1462.5 1619.5 969aa1ff "\u{e06d}"
+text 1200 1619.5 e6e7eaff "Functions Catalog"
+text 1463.3 1620 969aa1ff "\u{e06d}"
 text 1200 1648 6a6a6aff "Expose action blocks as functions the AI can call to retrieve data. Selected action blocks must have a return value."
 text 1200 1718 6a6a6aff "No action blocks with return values available. Create action blocks with return parameters to expose them as AI functions."
 line 1188 1769.5 1490 1769.5 1 21252aff
-text 1200 1788 e6e7eaff "App Event Listeners"
-text 1462.5 1788.5 969aa1ff "\u{e06d}"
+text 1200 1788.5 e6e7eaff "App Event Listeners"
+text 1463.3 1789 969aa1ff "\u{e06d}"
 text 1200 1817 6a6a6aff "When a listened app event fires, a context message is injected into the AI conversation. The AI can then react proactively or use it as background context."
 text 1200 1901 6a6a6aff "No LOCAL app events available. Create an app event with LOCAL scope to use as a listener."
 line 1188 1938.5 1490 1938.5 1 21252aff
-text 1200 1957 e6e7eaff "Styling"
-text 1462.5 1957.5 969aa1ff "\u{e06d}"
+text 1200 1957.5 e6e7eaff "Styling"
+text 1463.3 1958 969aa1ff "\u{e06d}"
 text 1200 1987 919aa4ff "Background Color"
 text 1315.3 1987.5 dd976dff "\u{e986}"
 rect 1200 2009 133 32 fill 00000000 stroke 1 2e333aff
@@ -247,8 +247,8 @@ text 1313.4 2313.5 dd976dff "\u{e986}"
 rect 1200 2335 133 32 fill 00000000 stroke 1 2e333aff
 text 1210 2343 f3f5f7ff "8.0"
 line 1188 2376.5 1490 2376.5 1 21252aff
-text 1200 2395 e6e7eaff "User Message Bubble"
-text 1462.5 2395.5 969aa1ff "\u{e06d}"
+text 1200 2395.5 e6e7eaff "User Message Bubble"
+text 1463.3 2396 969aa1ff "\u{e06d}"
 text 1200 2425 919aa4ff "Background Color"
 text 1315.3 2425.5 dd976dff "\u{e986}"
 rect 1200 2447 133 32 fill 00000000 stroke 1 2e333aff
@@ -274,8 +274,8 @@ rect 1382 2579 96 32 fill 00000000 stroke 1 2e333aff
 text 1393 2587 e6e7eaff "16.0"
 text 1454.5 2587.5 dd976dff "\u{e986}"
 line 1188 2619.5 1490 2619.5 1 21252aff
-text 1200 2638 e6e7eaff "AI Message Bubble"
-text 1462.5 2638.5 969aa1ff "\u{e06d}"
+text 1200 2638.5 e6e7eaff "AI Message Bubble"
+text 1463.3 2639 969aa1ff "\u{e06d}"
 text 1200 2668 919aa4ff "Background Color"
 text 1315.3 2668.5 dd976dff "\u{e986}"
 rect 1200 2690 133 32 fill 00000000 stroke 1 2e333aff
@@ -301,8 +301,8 @@ rect 1382 2822 96 32 fill 00000000 stroke 1 2e333aff
 text 1393 2830 e6e7eaff "16.0"
 text 1454.5 2830.5 dd976dff "\u{e986}"
 line 1188 2862.5 1490 2862.5 1 21252aff
-text 1200 2881 e6e7eaff "Send Button"
-text 1462.5 2881.5 969aa1ff "\u{e06d}"
+text 1200 2881.5 e6e7eaff "Send Button"
+text 1463.3 2882 969aa1ff "\u{e06d}"
 text 1200 2911 919aa4ff "Icon Color"
 text 1267.3 2911.5 dd976dff "\u{e986}"
 rect 1200 2933 133 32 fill 00000000 stroke 1 2e333aff
@@ -314,8 +314,8 @@ rect 1200 2996 133 32 fill 00000000 stroke 1 2e333aff
 rect 1209.5 3004.5 15 15 fill 00000000 stroke 1 3a3f45ff
 text 1233 3004 919aa4ff "Unset"
 line 1188 3037.5 1490 3037.5 1 21252aff
-text 1200 3056 e6e7eaff "Input Area"
-text 1462.5 3056.5 969aa1ff "\u{e06d}"
+text 1200 3056.5 e6e7eaff "Input Area"
+text 1463.3 3057 969aa1ff "\u{e06d}"
 text 1200 3086 919aa4ff "Background Color"
 text 1315.3 3086.5 dd976dff "\u{e986}"
 rect 1200 3108 133 32 fill 00000000 stroke 1 2e333aff
@@ -365,8 +365,8 @@ text 1309.2 3382.5 dd976dff "\u{e986}"
 rect 1200 3404 278 32 fill 00000000 stroke 1 2e333aff
 text 1210 3412 f3f5f7ff "Type a message..."
 line 1188 3445.5 1490 3445.5 1 21252aff
-text 1200 3464 e6e7eaff "Welcome Message"
-text 1462.5 3464.5 969aa1ff "\u{e06d}"
+text 1200 3464.5 e6e7eaff "Welcome Message"
+text 1463.3 3465 969aa1ff "\u{e06d}"
 text 1200 3501 919aa4ff "Show Welcome Message"
 rect 1448 3500 30 18 fill 00bf9cff stroke 0 00000000
 circle 1469 3509 7 ffffffff
@@ -392,18 +392,18 @@ rect 1200 3805 133 32 fill 00000000 stroke 1 2e333aff
 rect 1209.5 3813.5 15 15 fill 00000000 stroke 1 3a3f45ff
 text 1233 3813 919aa4ff "Unset"
 line 1188 3846.5 1490 3846.5 1 21252aff
-text 1200 3865 e6e7eaff "Starter Prompts"
-text 1462.5 3865.5 969aa1ff "\u{e06d}"
+text 1200 3865.5 e6e7eaff "Starter Prompts"
+text 1463.3 3866 969aa1ff "\u{e06d}"
 text 1208 3898.5 ee8b5aff "Add Prompt"
 line 1188 3931.5 1490 3931.5 1 21252aff
-text 1200 3950 e6e7eaff "Follow-ups"
-text 1462.5 3950.5 969aa1ff "\u{e06d}"
+text 1200 3950.5 e6e7eaff "Follow-ups"
+text 1463.3 3951 969aa1ff "\u{e06d}"
 text 1200 3987 919aa4ff "Suggest Follow-ups"
 rect 1448 3986 30 18 fill 303439ff stroke 0 00000000
 circle 1457 3995 7 ffffffff
 line 1188 4020.5 1490 4020.5 1 21252aff
-text 1200 4039 e6e7eaff "Header"
-text 1462.5 4039.5 969aa1ff "\u{e06d}"
+text 1200 4039.5 e6e7eaff "Header"
+text 1463.3 4040 969aa1ff "\u{e06d}"
 text 1200 4076 919aa4ff "Show Header"
 rect 1448 4075 30 18 fill 00bf9cff stroke 0 00000000
 circle 1469 4084 7 ffffffff
@@ -428,8 +428,8 @@ text 1200 4354 919aa4ff "Icon"
 rect 1200 4380 278 32 fill 00000000 stroke 1 2e333aff
 text 1211 4387 919aa4ff "Robot (default)"
 line 1188 4422.5 1490 4422.5 1 21252aff
-text 1200 4441 e6e7eaff "Avatars"
-text 1462.5 4441.5 969aa1ff "\u{e06d}"
+text 1200 4441.5 e6e7eaff "Avatars"
+text 1463.3 4442 969aa1ff "\u{e06d}"
 text 1200 4478 919aa4ff "Show Avatars"
 rect 1448 4477 30 18 fill 00bf9cff stroke 0 00000000
 circle 1469 4486 7 ffffffff
@@ -456,8 +456,8 @@ text 1233.2 4875.5 dd976dff "\u{e986}"
 rect 1200 4897 278 32 fill 00000000 stroke 1 2e333aff
 text 1210 4905 f3f5f7ff ""
 line 1188 4938.5 1490 4938.5 1 21252aff
-text 1200 4957 e6e7eaff "Scroll Behavior"
-text 1462.5 4957.5 969aa1ff "\u{e06d}"
+text 1200 4957.5 e6e7eaff "Scroll Behavior"
+text 1463.3 4958 969aa1ff "\u{e06d}"
 text 1200 4994 919aa4ff "Auto-scroll to New Messages"
 rect 1448 4993 30 18 fill 00bf9cff stroke 0 00000000
 circle 1469 5002 7 ffffffff

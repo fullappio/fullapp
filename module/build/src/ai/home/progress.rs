@@ -101,7 +101,7 @@ fn show_now(app: &mut FlowApp, ctx: &egui::Context) {
             });
             illustration(ui, running, ready, attention, ctx.input(|input| input.time) as f32);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(&title).size(26.0).strong().color(hue(ui, Tone::Text)));
+                ui.label(RichText::new(&title).size(18.0).strong().color(hue(ui, Tone::Text)));
                 ui.add_space(4.0);
                 ui.label(RichText::new(&creation.name).size(14.0).strong().color(hue(ui, Tone::AccentHover)));
                 ui.label(RichText::new(excerpt(&creation.description, 130)).size(13.0).color(hue(ui, Tone::TextMuted)));

@@ -16,12 +16,12 @@ use std::sync::Arc;
 pub static LOCALE: fullapp_i18n::Catalog = fullapp_i18n::catalog!("ui");
 
 pub const TITLE_TEXT_SIZE: f32 = chrome::TITLE_TEXT_SIZE;
-pub const BODY_SIZE: f32 = 13.0;
-pub const LABEL_SIZE: f32 = 12.5;
-pub const SECTION_SIZE: f32 = 13.5;
+pub const BODY_SIZE: f32 = 12.0;
+pub const LABEL_SIZE: f32 = 12.0;
+pub const SECTION_SIZE: f32 = 12.0;
 pub const HEADING_SIZE: f32 = 15.0;
-pub const SMALL_SIZE: f32 = 11.5;
-pub const FIELD_HEIGHT: f32 = 32.0;
+pub const SMALL_SIZE: f32 = 11.0;
+pub const FIELD_HEIGHT: f32 = 30.0;
 pub const FIELD_RADIUS: u8 = 8;
 
 pub const LUCIDE_CHEVRON_DOWN: char = '\u{e06d}';
@@ -165,7 +165,7 @@ pub fn style(light: bool) -> egui::Style {
         (TextStyle::Button, body(BODY_SIZE)),
         (TextStyle::Small, body(SMALL_SIZE)),
         (TextStyle::Heading, bold(HEADING_SIZE)),
-        (TextStyle::Monospace, FontId::monospace(12.0)),
+        (TextStyle::Monospace, FontId::monospace(11.5)),
     ] {
         style.text_styles.insert(text_style, font);
     }
@@ -206,7 +206,7 @@ pub fn section_head(ui: &mut Ui, title: &str, open: bool) -> (Response, Rect, f3
         rect.right_center() - vec2(8.0, 0.0),
         Align2::CENTER_CENTER,
         chevron.to_string(),
-        lucide(15.0),
+        lucide(13.5),
         color(ui, Role::TextMuted),
     );
     response.widget_info(|| {
@@ -349,7 +349,7 @@ pub fn segmented_icons(
     let w = (rect.width() - 6.0) / options.len().max(1) as f32;
     let mut picked = None;
     for (i, (glyph, font, tip)) in options.iter().enumerate() {
-        let r = Rect::from_min_size(rect.min + vec2(3.0 + w * i as f32, 3.0), vec2(w, 26.0));
+        let r = Rect::from_min_size(rect.min + vec2(3.0 + w * i as f32, 3.0), vec2(w, rect.height() - 6.0));
         let response = ui.interact(r, id.with(i), Sense::click());
         let on = i == selected;
         if on {
@@ -513,7 +513,7 @@ pub fn search_box(ui: &mut Ui, text: &mut String, hint: &str) -> egui::InnerResp
                 ui.label(
                     egui::RichText::new(MATERIAL_SEARCH)
                         .family(FontFamily::Name("material".into()))
-                        .size(16.0)
+                        .size(14.0)
                         .color(muted),
                 );
                 let clear = !text.is_empty();

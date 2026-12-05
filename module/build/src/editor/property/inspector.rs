@@ -261,7 +261,7 @@ fn query_menu(ui: &mut Ui, items: &[&str], selected: Option<usize>) -> Option<us
     for (i, label) in items.iter().enumerate() {
         let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
         if hit.hovered() || selected == Some(i) { ui.painter().rect_filled(row.shrink2(egui::vec2(4.0, 1.0)), 6, fullapp_theme::color(ui, Role::BuildPropertyMenuHover)); }
-        ui.painter().text(row.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER, *label, egui::FontId::proportional(13.0), fullapp_theme::color(ui, Role::Text));
+        ui.painter().text(row.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER, *label, egui::FontId::proportional(12.0), fullapp_theme::color(ui, Role::Text));
         if hit.clicked() { picked = Some(i); }
     }
     ui.add_space(4.0);
@@ -273,7 +273,7 @@ fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, op
     let menu_open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&hit)) || open;
     let focused = focused || menu_open;
     crate::editor::property::text_panel::frame(ui, row, egui::Color32::TRANSPARENT, focused);
-    let g = ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, shown, egui::FontId::proportional(13.0), if placeholder { fullapp_theme::color(ui, Role::TextMuted) } else { fullapp_theme::color(ui, Role::Text) });
+    let g = ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, shown, egui::FontId::proportional(12.0), if placeholder { fullapp_theme::color(ui, Role::TextMuted) } else { fullapp_theme::color(ui, Role::Text) });
     if menu_open { ui.painter().vline(g.right() + 0.5, (row.center().y - 8.0)..=(row.center().y + 8.0), egui::Stroke::new(1.0, fullapp_theme::color(ui, Role::Text))); }
     ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, Role::TextMuted));
     let menu_id = egui::Popup::default_response_id(&hit);

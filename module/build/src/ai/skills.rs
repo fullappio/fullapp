@@ -94,7 +94,7 @@ fn input(ui: &mut Ui, label: &str, value: &mut String, multiline: bool, enabled:
 
 pub fn page(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("build-ai-ai-skills")).strong().size(20.0));
+        ui.label(RichText::new(t!("build-ai-ai-skills")).strong().size(15.5));
         ui.label(RichText::new("BETA").size(10.0).color(hue(ui, Role::TextMuted)));
     });
     let _ = INTRO;
@@ -180,7 +180,7 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
     let mut cancel = false;
     let response = egui::Modal::new(egui::Id::new("skill_editor")).show(ctx, |ui| {
         ui.set_width(640.0_f32.min(ctx.content_rect().width()-100.0));
-        ui.label(RichText::new(draft.original.as_ref().map(|s|t!("build-ai-edit-skill", name = s.name.as_str())).unwrap_or_else(||t!("build-ai-new-skill").into())).strong().size(18.0));
+        ui.label(RichText::new(draft.original.as_ref().map(|s|t!("build-ai-edit-skill", name = s.name.as_str())).unwrap_or_else(||t!("build-ai-new-skill").into())).strong().size(14.5));
         egui::ScrollArea::vertical().id_salt("skill_editor_fields").max_height((ctx.content_rect().height()-220.0).max(160.0)).show(ui, |ui| {
             ui.label(RichText::new(t!("build-ai-a-skill-is-a-procedure")).size(12.0).color(hue(ui, Role::TextMuted)));
             ui.add_space(8.0);

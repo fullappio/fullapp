@@ -17,15 +17,15 @@ fn line_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, hint: &str) ->
     ui.painter().rect(rect, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(if focused { 1.5 } else { 1.0 }, if focused { color(ui, Role::BuildPanelFocus) } else { color(ui, Role::BuildPanelEdge) }), StrokeKind::Inside);
     let inner = Rect::from_min_max(pos2(rect.left() + 10.0, rect.top()), pos2(rect.right() - 8.0, rect.bottom() - 2.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-    child.add_sized(inner.size(), egui::TextEdit::singleline(text).id(id).frame(false).font(FontId::proportional(13.0)).text_color(color(ui, Role::FormText))
-        .hint_text(egui::RichText::new(hint).color(color(ui, Role::FormTextMuted)).size(13.0)).vertical_align(egui::Align::Center).margin(vec2(0.0, 0.0)))
+    child.add_sized(inner.size(), egui::TextEdit::singleline(text).id(id).frame(false).font(FontId::proportional(12.0)).text_color(color(ui, Role::FormText))
+        .hint_text(egui::RichText::new(hint).color(color(ui, Role::FormTextMuted)).size(12.0)).vertical_align(egui::Align::Center).margin(vec2(0.0, 0.0)))
 }
 
 fn button(ui: &mut Ui, rect: Rect, id: Id, text: &str, ink: Color32, fill: Option<Color32>, edge: Color32, strong: bool) -> egui::Response {
     let response = ui.interact(rect, id, Sense::click());
     let fill = fill.map(|f| if response.hovered() { f.gamma_multiply(0.9) } else { f }).unwrap_or(if response.hovered() { color(ui, Role::BuildPropsButtonHover) } else { Color32::TRANSPARENT });
     ui.painter().rect(rect, CornerRadius::same(6), fill, Stroke::new(1.0, edge), StrokeKind::Inside);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, if strong { bold(13.0) } else { FontId::proportional(13.0) }, ink);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, if strong { bold(12.0) } else { FontId::proportional(12.0) }, ink);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
     response
 }
@@ -74,7 +74,7 @@ pub fn dynamic_children(ui: &mut Ui, node: &mut Node, choices: &[Choice]) {
     ui.painter().text(pos2(value_rect.left() + 17.0, value_rect.center().y), Align2::CENTER_CENTER, '\u{e473}'.to_string(),
         FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), color(ui, Role::FormTextMuted));
     let shown = draft.value.as_ref().map(crate::core::bindings::describe).unwrap_or_else(|| t!("build-props-unset-upper"));
-    ui.painter().with_clip_rect(value_rect.shrink(1.0)).text(pos2(value_rect.left() + 33.0, value_rect.center().y), Align2::LEFT_CENTER, shown, bold(13.0), color(ui, Role::BuildPropsVariable));
+    ui.painter().with_clip_rect(value_rect.shrink(1.0)).text(pos2(value_rect.left() + 33.0, value_rect.center().y), Align2::LEFT_CENTER, shown, bold(12.0), color(ui, Role::BuildPropsVariable));
     ui.painter().text(pos2(value_rect.right() - 17.0, value_rect.center().y), Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), fullapp_ui::lucide(13.0), color(ui, Role::FormTextMuted));
     let value_label = ff("Value");
     value_response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &value_label));
@@ -129,7 +129,7 @@ fn title(ui: &Ui, x: f32, ink: f32, glyph: Option<char>, text: &str) -> Rect {
         ui.painter().text(pos2(x + 7.0, ink + 5.5), Align2::CENTER_CENTER, g.to_string(), fullapp_ui::lucide(14.0), color(ui, Role::FormTextMuted));
         x + 22.0
     } else { x };
-    ui.painter().text(pos2(tx, ink - 3.0), Align2::LEFT_TOP, text, bold(13.0), color(ui, Role::FormText))
+    ui.painter().text(pos2(tx, ink - 3.0), Align2::LEFT_TOP, text, bold(12.0), color(ui, Role::FormText))
 }
 
 fn note(ui: &Ui, x: f32, ink: f32, width: f32, text: &str) -> f32 {
@@ -194,8 +194,8 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
         let mut description = |text: &mut String| {
             let inner = Rect::from_min_max(pos2(area.left() + 10.0, area.top() + 10.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-            child.add_sized(inner.size(), egui::TextEdit::multiline(text).id(edit_id).frame(false).font(FontId::proportional(13.0)).text_color(color(ui, Role::FormText))
-                .hint_text(egui::RichText::new(t!("build-props-add-a-description-here")).color(color(ui, Role::FormTextMuted)).size(13.0)).margin(vec2(0.0, 0.0)));
+            child.add_sized(inner.size(), egui::TextEdit::multiline(text).id(edit_id).frame(false).font(FontId::proportional(12.0)).text_color(color(ui, Role::FormText))
+                .hint_text(egui::RichText::new(t!("build-props-add-a-description-here")).color(color(ui, Role::FormTextMuted)).size(12.0)).margin(vec2(0.0, 0.0)));
         };
         if page_selected {
             if let Some(page) = editor.page_mut() { description(&mut page.description); }
@@ -266,7 +266,7 @@ pub fn documentation(editor: &mut Editor, ui: &mut Ui, choices: &[Choice]) {
             label_at(ui, x, callbacks, &ff("Action Callbacks"), color(ui, Role::FormTextMuted));
             let card = Rect::from_min_size(pos2(x, callbacks + 18.0), vec2(width, 52.0));
             ui.painter().rect(card, CornerRadius::same(10), Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside);
-            ui.painter().text(pos2(card.left() + 12.0, card.top() + 10.0), Align2::LEFT_TOP, t!("build-props-open-action-flow-editor"), bold(13.0), color(ui, Role::FormText));
+            ui.painter().text(pos2(card.left() + 12.0, card.top() + 10.0), Align2::LEFT_TOP, t!("build-props-open-action-flow-editor"), bold(12.0), color(ui, Role::FormText));
             let configured = node.flows.iter().map(|f| f.actions.len()).sum::<usize>();
             let plural = if configured == 1 { "one" } else { "other" };
             ui.painter().text(pos2(card.left() + 12.0, card.top() + 29.0), Align2::LEFT_TOP, t!("build-props-actions-configured", count = configured.to_string(), plural = plural), FontId::proportional(12.0), color(ui, Role::FormTextMuted));
@@ -324,7 +324,7 @@ pub fn trigger_bar(ui: &mut Ui, id: Id, labels: [&str; 2], selected: usize) -> u
         let response = ui.interact(cell, id.with(i), Sense::click());
         let on = i == selected;
         if on { p.rect(cell, CornerRadius::same(6), color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::BuildPanelEdge)), StrokeKind::Inside); }
-        p.text(cell.center(), Align2::CENTER_CENTER, &label, bold(13.0), if on || response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+        p.text(cell.center(), Align2::CENTER_CENTER, &label, bold(12.0), if on || response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &label));
         if response.clicked() { chosen = i; }
     }
@@ -338,7 +338,7 @@ pub fn accent_button(ui: &mut Ui, id: Id, glyph: char, label: &str, pressed: boo
     let white = color(ui, Role::AccentText);
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(8), fill);
-    let galley = p.layout_no_wrap(label.to_string(), FontId::proportional(13.0), white);
+    let galley = p.layout_no_wrap(label.to_string(), FontId::proportional(12.0), white);
     let total = galley.size().x + 16.0;
     let left = rect.center().x - total / 2.0;
     p.text(pos2(left + 5.0, rect.center().y), Align2::CENTER_CENTER, glyph.to_string(), fullapp_ui::lucide(13.0), white);
@@ -352,7 +352,7 @@ pub fn no_animations(ui: &mut Ui) {
     let p = ui.painter();
     p.rect(card, CornerRadius::same(10), Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::BuildPropsCardLine)), StrokeKind::Inside);
     p.text(pos2(card.center().x, card.top() + 44.0), Align2::CENTER_CENTER, '\u{e13c}'.to_string(), fullapp_ui::lucide(21.0), color(ui, Role::FormTextMuted));
-    p.text(pos2(card.center().x, card.top() + 70.0 - 3.0), Align2::CENTER_TOP, t!("build-props-no-animations-defined"), bold(13.0), color(ui, Role::FormText));
+    p.text(pos2(card.center().x, card.top() + 70.0 - 3.0), Align2::CENTER_TOP, t!("build-props-no-animations-defined"), bold(12.0), color(ui, Role::FormText));
     let mut job = egui::text::LayoutJob::simple(t!("build-props-click-add-animation-above"), FontId::proportional(12.0), color(ui, Role::FormTextMuted), card.width() - 24.0);
     job.halign = egui::Align::Center;
     for s in &mut job.sections { s.format.line_height = Some(17.0); }

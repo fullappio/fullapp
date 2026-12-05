@@ -538,7 +538,7 @@ mod ui_tests {
             "steps": [{"hover": "Entry Page"}]}));
         assert!(t.contains("This is the page that will load if a user is not logged in."), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-pick", "section": "Authentication", "project": {"pages": ["SecondPage"]}, "settings": {"auth.enabled": "true", "auth.type": "Custom", "auth.entry_page": ""},
-            "steps": [{"click": "No page selected", "nth": 1}, {"click": "SecondPage"}, {"click": "No page selected"}, {"click": "y>400,x<760:HomePage"}]}));
+            "steps": [{"click": "No page selected", "nth": 1}, {"click": "SecondPage"}, {"click": "No page selected"}, {"click": "y>300,x<760:HomePage"}]}));
         assert!(has(&t, "HomePage") && has(&t, "SecondPage") && !has(&t, super::SAME_PAGES), "{t}");
     }
 }

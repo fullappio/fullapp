@@ -142,14 +142,14 @@ fn library_values(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
     if list.is_empty() {
         let cx = ix + w / 2.0;
         kit::space(ui, 22.0);
-        let r = kit::row(ui, 26.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &'\u{e473}'.to_string(), lucide(24.0), color(ui, MUTED));
-        kit::space(ui, 15.5);
-        let r = kit::row(ui, 22.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &t!("build-setting-library-empty-title"), bold(16.0), color(ui, TEXT));
-        kit::space(ui, 7.0);
-        let r = kit::row(ui, 17.0);
-        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &t!("build-setting-library-empty-text"), regular(14.0), color(ui, MUTED));
+        let r = kit::row(ui, 24.0);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &'\u{e473}'.to_string(), lucide(20.0), color(ui, MUTED));
+        kit::space(ui, 12.0);
+        let r = kit::row(ui, 20.0);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &t!("build-setting-library-empty-title"), bold(14.0), color(ui, TEXT));
+        kit::space(ui, 6.0);
+        let r = kit::row(ui, 16.0);
+        kit::text(ui, pos2(cx, r.center().y), Align2::CENTER_CENTER, &t!("build-setting-library-empty-text"), regular(12.0), color(ui, MUTED));
         kit::space(ui, 11.5);
         let r = kit::row(ui, 31.0);
         if add_button(ui, Rect::from_center_size(pos2(cx, r.center().y), vec2(116.0, 31.0)), Id::new("library-add-empty")).clicked() { dialog::open(ui.ctx()); }
@@ -469,7 +469,7 @@ mod ui_tests {
     fn the_version_is_proposed_at_once_and_an_invalid_one_dropped() {
         let t = texts(serde_json::json!({"capture": "opening", "section": "Publish as Library"}));
         assert!(has(&t, "0.0.1") && !has(&t, super::VERSION_HINT), "nothing to wait for: {t}");
-        let t = texts(serde_json::json!({"capture": "refresh", "section": "Publish as Library", "settings": {"lib.version": "2.0.0"}, "steps": [{"click_at": [985, 252]}]}));
+        let t = texts(serde_json::json!({"capture": "refresh", "section": "Publish as Library", "settings": {"lib.version": "2.0.0"}, "steps": [{"click_at": [894, 235]}]}));
         assert!(has(&t, "0.0.1") && !has(&t, "2.0.0"), "Refresh proposes at once: {t}");
         let t = texts(serde_json::json!({"capture": "abc", "section": "Publish as Library", "steps": [{"wait": 30}, {"click": "0.0.1", "dx": 100}, {"key": "End"}, {"key": "Backspace", "times": 5}, {"type": "abc"}, {"blur": true}]}));
         assert!(has(&t, "0.0.1") && !has(&t, "abc"), "{t}");
@@ -488,11 +488,11 @@ mod ui_tests {
     #[test]
     fn deleting_a_value_asks_first() {
         let rows = "[[\"testValue\",\"String\",\"\",\"true\"]]";
-        let t = texts(serde_json::json!({"capture": "ask", "section": "Publish as Library", "settings": {"lib.values": rows}, "steps": [{"click_at": [1523, 615]}]}));
+        let t = texts(serde_json::json!({"capture": "ask", "section": "Publish as Library", "settings": {"lib.values": rows}, "steps": [{"click_at": [1536, 592]}]}));
         assert!(has(&t, "Delete testValue?") && has(&t, "testValue"), "{t}");
-        let t = texts(serde_json::json!({"capture": "cancel", "section": "Publish as Library", "settings": {"lib.values": rows}, "steps": [{"click_at": [1523, 615]}, {"click": "Cancel"}]}));
+        let t = texts(serde_json::json!({"capture": "cancel", "section": "Publish as Library", "settings": {"lib.values": rows}, "steps": [{"click_at": [1536, 592]}, {"click": "Cancel"}]}));
         assert!(has(&t, "testValue") && !has(&t, "Delete testValue?"), "{t}");
-        let t = texts(serde_json::json!({"capture": "deleted", "section": "Publish as Library", "settings": {"lib.values": rows}, "steps": [{"click_at": [1523, 615]}, {"click": "Delete"}]}));
+        let t = texts(serde_json::json!({"capture": "deleted", "section": "Publish as Library", "settings": {"lib.values": rows}, "steps": [{"click_at": [1536, 592]}, {"click": "Delete"}]}));
         assert!(has(&t, "No library values yet"), "{t}");
     }
 }

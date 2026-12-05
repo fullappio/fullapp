@@ -83,7 +83,7 @@ fn tab_of(editor: &Editor, ctx: &egui::Context) -> usize {
 pub fn panel(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut LeftPanel, palette: &mut PaletteState, editor: &mut Editor, ui: &mut Ui) {
     let card = ui.available_rect_before_wrap();
     ui.allocate_rect(card, Sense::hover());
-    ui.painter().rect(card, 12, fullapp_theme::color(ui, Role::FormSurface), Stroke::new(1.0, fullapp_theme::color(ui, Role::FormSwitchOff)), StrokeKind::Inside);
+    ui.painter().rect_filled(card, egui::CornerRadius::ZERO, fullapp_theme::color(ui, Role::SurfacePanel));
     body(schema, canvas, left_panel, palette, editor, ui, card, card.top(), Place::Docked);
 }
 
@@ -104,9 +104,9 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
         let ink = if on || response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) };
         let center = pos2(well.left() + 20.0 + 36.0 * index as f32, well.center().y);
         match index {
-            0 => { ui.painter().text(center, Align2::CENTER_CENTER, glyph, FontId::new(18.0, egui::FontFamily::Name("material".into())), ink); }
-            1 => { crate::render::widget_icons::WidgetIcon::new("flutterflow-icons", glyph).paint(ui.painter(), center, 16.0, ink); }
-            _ => { ui.painter().text(center, Align2::CENTER_CENTER, glyph, lucide(16.0), ink); }
+            0 => { ui.painter().text(center, Align2::CENTER_CENTER, glyph, FontId::new(15.0, egui::FontFamily::Name("material".into())), ink); }
+            1 => { crate::render::widget_icons::WidgetIcon::new("flutterflow-icons", glyph).paint(ui.painter(), center, 14.5, ink); }
+            _ => { ui.painter().text(center, Align2::CENTER_CENTER, glyph, lucide(14.5), ink); }
         }
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &tip));
         crate::editor::left::tip_at(ui, &response, &tip, pos2(cell.center().x, well.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
@@ -122,7 +122,7 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
     let add = ui.interact(plus, ui.id().with(("palette_add", place)), Sense::click());
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "Add Page, Component, Custom Code, or Flow")), plus));
     ui.painter().rect(plus, 8, if add.hovered() { fullapp_theme::color(ui, Role::FormHover) } else { fullapp_theme::color(ui, Role::FormSurface) }, Stroke::new(1.0, fullapp_theme::color(ui, Role::FormSwitchOff)), StrokeKind::Inside);
-    ui.painter().text(plus.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::PLUS.to_string(), lucide(17.0), if add.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftPlusGlyph) });
+    ui.painter().text(plus.center(), Align2::CENTER_CENTER, fullapp_ui::control::icon::PLUS.to_string(), lucide(14.5), if add.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::BuildLeftPlusGlyph) });
     let add_tip = t!("build-left-add-tip");
     add.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &add_tip));
     crate::editor::left::tip_at(ui, &add, &add_tip, pos2(plus.center().x, plus.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
@@ -131,7 +131,7 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
         let detach = Rect::from_center_size(pos2(plus.left() - 20.0, plus.center().y), vec2(32.0, 32.0));
         let response = ui.interact(detach, ui.id().with("palette_detach"), Sense::click());
         if response.hovered() { ui.painter().rect_filled(detach, 8, fullapp_theme::color(ui, Role::FormHover)); }
-        ui.painter().text(detach.center(), Align2::CENTER_CENTER, '\u{e3ae}'.to_string(), lucide(16.0), if response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) });
+        ui.painter().text(detach.center(), Align2::CENTER_CENTER, '\u{e3ae}'.to_string(), lucide(14.5), if response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) });
         let detach_tip = t!("build-left-detach-palette");
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &detach_tip));
         crate::editor::left::tip_at(ui, &response, &detach_tip, pos2(detach.center().x, detach.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
@@ -156,7 +156,7 @@ pub fn body(schema: &mut SchemaUi, canvas: &mut CanvasView, left_panel: &mut Lef
             let on = palette.list == list;
             if on { ui.painter().rect_filled(cell, 6, fullapp_theme::color(ui, Role::FormSurface)); }
             let center = pos2(well.left() + if list { 56.0 } else { 20.0 }, well.center().y);
-            ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(16.0), if on || response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) });
+            ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(), lucide(14.5), if on || response.hovered() { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) });
             response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &tip));
             crate::editor::left::tip_at(ui, &response, &tip, pos2(cell.center().x, well.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
             if response.clicked() { palette.select_view(editor.path.as_deref(), list); }
@@ -195,11 +195,11 @@ fn search(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, id: egui::Id) 
     let focused = ui.memory(|m| m.has_focus(id));
     let lit = focused;
     ui.painter().rect(rect, 8, fullapp_theme::color(ui, Role::FormSurface), Stroke::new(1.0, if lit { fullapp_theme::color(ui, Role::BuildLeftSearchFocus) } else { fullapp_theme::color(ui, Role::BuildLeftSearchEdge) }), StrokeKind::Inside);
-    ui.painter().text(pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::SEARCH.to_string(), lucide(14.0), fullapp_theme::color(ui, Role::FormTextMuted));
+    ui.painter().text(pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, fullapp_ui::control::icon::SEARCH.to_string(), lucide(13.5), fullapp_theme::color(ui, Role::FormTextMuted));
     let clear = !text.is_empty();
     let text_rect = Rect::from_min_max(pos2(rect.left() + 31.0, rect.top() + 1.0), pos2(rect.right() - if clear { 34.0 } else { 8.0 }, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let font = inter(13.0);
+    let font = inter(12.0);
     let edit = egui::TextEdit::singleline(text).id(id).frame(false).font(font.clone()).text_color(fullapp_theme::color(ui, Role::BuildLeftRowSelectedText))
         .hint_text(egui::RichText::new(hint).font(font).color(fullapp_theme::color(ui, Role::FormTextMuted))).margin(egui::Margin::ZERO)
         .vertical_align(egui::Align::Center).desired_width(text_rect.width());
@@ -238,7 +238,7 @@ fn section_title(ui: &mut Ui, salt: impl std::hash::Hash, name: &str, default_op
 
 fn section_galley(ui: &Ui, name: &str) -> std::sync::Arc<egui::Galley> {
     let job = egui::text::LayoutJob::single_section(name.to_uppercase(), egui::TextFormat {
-        font_id: inter(12.5), color: fullapp_theme::color(ui, Role::FormTextMuted), extra_letter_spacing: 0.5, ..Default::default() });
+        font_id: semibold(10.5), color: fullapp_theme::color(ui, Role::FormTextMuted), extra_letter_spacing: 0.6, ..Default::default() });
     ui.painter().layout_job(job)
 }
 
@@ -365,7 +365,7 @@ fn tile(editor: &mut Editor, ui: &mut Ui, section: &str, rect: Rect, hit: Hit, p
     let hovered = response.hovered() && !ui.input(|i| i.pointer.any_down()) && !still;
     ui.painter().rect(rect, 8, if hovered { fullapp_theme::color(ui, Role::BuildLeftTileHover) } else { fullapp_theme::color(ui, Role::FormSurface) }, Stroke::new(1.0, fullapp_theme::color(ui, Role::BuildLeftTileEdge)), StrokeKind::Inside);
     let ink = if hovered { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) };
-    let (glyph_y, glyph_size, name_y, name_size) = if place == Place::Popover { (23.0, 18.0, 47.0, 12.0) } else { (31.0, 26.0, 57.0, 12.5) };
+    let (glyph_y, glyph_size, name_y, name_size) = if place == Place::Popover { (23.0, 16.0, 47.0, 11.5) } else { (30.0, 20.0, 56.0, 11.5) };
     if let Some(icon) = hit_icon(hit) { icon.paint(ui.painter(), pos2(rect.center().x, rect.top() + glyph_y), glyph_size, ink); }
     let label = ff(hit.label(place));
     let ellipsis = !matches!(hit, Hit::Page(..)) || place != Place::Popover;
@@ -385,9 +385,9 @@ fn row(editor: &mut Editor, ui: &mut Ui, section: &str, hit: Hit, width: f32, pl
     let hovered = response.hovered() && !ui.input(|i| i.pointer.any_down());
     if hovered { ui.painter().rect_filled(rect, 6, fullapp_theme::color(ui, Role::BuildLeftTileHover)); }
     let ink = if hovered { fullapp_theme::color(ui, Role::BuildLeftRowSelectedText) } else { fullapp_theme::color(ui, Role::FormTextMuted) };
-    if let Some(icon) = hit_icon(hit) { icon.paint(ui.painter(), pos2(rect.left() + 17.0, rect.center().y), 16.0, ink); }
+    if let Some(icon) = hit_icon(hit) { icon.paint(ui.painter(), pos2(rect.left() + 17.0, rect.center().y), 14.5, ink); }
     let label = ff(hit.label(place));
-    let mut job = name_job(&label, if matches!(hit, Hit::Page(..)) { "" } else { query }, 13.0, None, true, fullapp_theme::colors(ui, [Role::FormTextMuted, Role::BuildLeftRowSelectedText]));
+    let mut job = name_job(&label, if matches!(hit, Hit::Page(..)) { "" } else { query }, 12.0, None, true, fullapp_theme::colors(ui, [Role::FormTextMuted, Role::BuildLeftRowSelectedText]));
     if hovered { for s in &mut job.sections { s.format.color = fullapp_theme::color(ui, Role::BuildLeftRowSelectedText); } }
     let galley = ui.painter().layout_job(job);
     ui.painter().galley(pos2(rect.left() + 32.0, rect.center().y - galley.size().y / 2.0), galley, ink);

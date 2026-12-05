@@ -1,11 +1,11 @@
 use egui::{FontFamily, FontId};
 
-pub const BODY: f32 = 13.0;
-pub const NOTE: f32 = 12.0;
-pub const SUBTITLE: f32 = 14.0;
-pub const SECTION: f32 = 14.9;
-pub const TITLE: f32 = 19.6;
-pub const TIP: f32 = 12.2;
+pub const BODY: f32 = 12.0;
+pub const NOTE: f32 = 11.0;
+pub const SUBTITLE: f32 = 12.0;
+pub const SECTION: f32 = 12.5;
+pub const TITLE: f32 = 15.0;
+pub const TIP: f32 = 11.0;
 
 pub fn regular(size: f32) -> FontId { FontId::proportional(size) }
 pub fn semibold(size: f32) -> FontId { FontId::new(size, FontFamily::Name("storyboard-bold".into())) }

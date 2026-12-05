@@ -63,7 +63,7 @@ fn new_project_now(app: &mut FlowApp, ctx: &egui::Context) {
     let mut cancel = false;
     egui::Modal::new(egui::Id::new("newproj")).show(ctx, |ui| {
         ui.set_width(560.0);
-        ui.label(RichText::new(t!("build-studio-create-a-new-project")).size(20.0).strong());
+        ui.label(RichText::new(t!("build-studio-create-a-new-project")).size(15.0).strong());
         ui.add_space(10.0);
         ui.label(t!("build-studio-project-name"));
         ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY));
@@ -75,8 +75,8 @@ fn new_project_now(app: &mut FlowApp, ctx: &egui::Context) {
                 let on = d.template == i;
                 ui.painter().rect(r, CornerRadius::same(10), if on { hue(ui, Role::BuildStudioSelectedFill) } else { hue(ui, Role::SurfaceRaised) }, Stroke::new(if on { 2.0 } else { 1.0 }, if on { hue(ui, Role::AccentHover) } else { hue(ui, Role::Line) }), StrokeKind::Inside);
                 let glyph = ["＋", "✈", "☑", "🛒"][i.min(3)];
-                ui.painter().text(r.center() - vec2(0.0, 12.0), Align2::CENTER_CENTER, glyph, FontId::proportional(24.0), hue(ui, Role::Text));
-                ui.painter().text(r.center() + vec2(0.0, 24.0), Align2::CENTER_CENTER, *t, FontId::proportional(13.0), hue(ui, Role::Text));
+                ui.painter().text(r.center() - vec2(0.0, 12.0), Align2::CENTER_CENTER, glyph, FontId::proportional(18.0), hue(ui, Role::Text));
+                ui.painter().text(r.center() + vec2(0.0, 22.0), Align2::CENTER_CENTER, *t, FontId::proportional(12.0), hue(ui, Role::Text));
                 if resp.clicked() {
                     d.template = i;
                 }
@@ -350,7 +350,7 @@ fn rename_project_now(dialogs: &mut Dialogs, editor: &mut Editor, ctx: &egui::Co
     let mut done = None;
     egui::Modal::new(egui::Id::new("rename")).show(ctx, |ui| {
         ui.set_width(360.0);
-        ui.label(RichText::new(t!("build-studio-rename-project-2")).size(18.0).strong());
+        ui.label(RichText::new(t!("build-studio-rename-project-2")).size(15.0).strong());
         ui.text_edit_singleline(name);
         ui.horizontal(|ui| {
             if ui.button(t!("save")).clicked() {
@@ -408,7 +408,7 @@ fn code_rewrites_now(app: &mut FlowApp, ctx: &egui::Context) {
     let (mut keep, mut undo) = (false, false);
     egui::Modal::new(egui::Id::new("code-rewrites")).show(ctx, |ui| {
         ui.set_width(620.0);
-        ui.label(RichText::new(t!("build-studio-custom-code-updated-to-the")).size(18.0).strong());
+        ui.label(RichText::new(t!("build-studio-custom-code-updated-to-the")).size(15.0).strong());
         ui.add_space(6.0);
         let n = app.dialogs.code_rewrites.len();
         ui.label(t!("build-studio-code-rewritten", count = n));
@@ -521,7 +521,7 @@ fn code_view_now(app: &mut FlowApp, ctx: &egui::Context) {
         ui.set_width((screen.width() - 160.0).min(1200.0));
         ui.set_height((screen.height() - 140.0).min(800.0));
         ui.horizontal(|ui| {
-            ui.label(RichText::new(t!("build-studio-code")).size(18.0).strong());
+            ui.label(RichText::new(t!("build-studio-code")).size(15.0).strong());
             ui.label(RichText::new(t!("build-studio-flutter-source-generated-from-your")).color(hue(ui, Role::TextMuted)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button("✕").clicked() {
@@ -667,7 +667,7 @@ fn command_palette_now(app: &mut FlowApp, ctx: &egui::Context) {
     let mut close = false;
     egui::Modal::new(egui::Id::new("cmd")).frame(egui::Frame::new().fill(hue(ctx, Role::SurfacePanel)).stroke(Stroke::new(1.0, hue(ctx, Role::Line))).corner_radius(12).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
         ui.set_width(520.0);
-        let r = ui.add(egui::TextEdit::singleline(&mut app.dialogs.command_query).hint_text(t!("build-studio-search-or-run-a-command-2")).desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
+        let r = ui.add(egui::TextEdit::singleline(&mut app.dialogs.command_query).hint_text(t!("build-studio-search-or-run-a-command-2")).desired_width(f32::INFINITY).font(FontId::proportional(13.5)));
         r.request_focus();
         if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             chosen = filtered.first().copied();

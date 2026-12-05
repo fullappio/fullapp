@@ -23,7 +23,7 @@ fn mono(size: f32) -> FontId { FontId::monospace(size) }
 
 fn tip_box(ctx: &egui::Context, at: egui::Pos2, align: Align2, id: impl std::hash::Hash, s: &str) {
     let bright = color(ctx, Role::FormText);
-    let mut job = egui::text::LayoutJob::simple(ff(s), regular(13.0), bright, 280.0);
+    let mut job = egui::text::LayoutJob::simple(ff(s), regular(11.5), bright, 280.0);
     for sec in &mut job.sections { sec.format.line_height = Some(16.0); }
     let galley = ctx.fonts_mut(|f| f.layout_job(job));
     let size = vec2(galley.size().x + 16.0, galley.size().y + 8.0);
@@ -119,16 +119,16 @@ fn add_button(ui: &mut Ui, rect: Rect, label: &str, id: Id, strong: bool) -> Res
     let label = label.as_str();
     let response = ui.interact(rect, id, Sense::click());
     ui.painter().rect_filled(rect, 8, color(ui, if response.hovered() { Role::BuildPropsAddHover } else { Role::BuildPropsCardFill }));
-    let font = if strong { bold(13.0) } else { regular(13.0) };
+    let font = if strong { bold(12.0) } else { regular(12.0) };
     let w = fullapp_ui::control::width(ui, label, font.clone()) + 22.0;
     let x = rect.center().x - w / 2.0;
-    glyph(ui, pos2(x + 6.0, rect.center().y), PLUS, 14.0, color(ui, Role::FormText));
+    glyph(ui, pos2(x + 6.0, rect.center().y), PLUS, 13.5, color(ui, Role::FormText));
     text(ui, pos2(x + 22.0, rect.center().y), Align2::LEFT_CENTER, label, font, color(ui, Role::FormText));
     response
 }
 
 fn discard_save(ui: &mut Ui, right: f32, top: f32, id: Id, strong: bool) -> (bool, bool) {
-    let font = if strong { bold(13.0) } else { regular(13.0) };
+    let font = if strong { bold(12.0) } else { regular(12.0) };
     let save = Rect::from_min_size(pos2(right - 70.0, top), vec2(70.0, 30.0));
     let discard = Rect::from_min_size(pos2(save.left() - 95.0, top), vec2(86.0, 30.0));
     let d = ui.interact(discard, id.with("discard"), Sense::click());
@@ -178,8 +178,8 @@ pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(Id::new("variable_create_function"))).unwrap_or(false) {
         editor.left = crate::studio::LeftTab::CustomCode;
     }
-    let right = ui.max_rect().right() - 6.0;
-    let left = right - 288.0;
+    let right = ui.max_rect().right();
+    let left = ui.max_rect().left();
     let top = ui.cursor().top() - 1.0;
     let mut y = top;
     let bg = ui.painter().add(egui::Shape::Noop);
@@ -188,20 +188,19 @@ pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
         let title = ff(["Page Parameters", "Route Settings", "Page Imports"][i]);
         let response = ui.interact(row, id.with(("row", i)), Sense::click());
         if !cards.open[i] && ui.rect_contains_pointer(row) {
-            let corners = if i == 0 { egui::CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 } } else { egui::CornerRadius::ZERO };
-            ui.painter().rect_filled(row, corners, color(ui, Role::BuildPropsRowHover));
+            ui.painter().rect_filled(row, egui::CornerRadius::ZERO, color(ui, Role::Hover));
         }
-        text(ui, pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, &title, bold(12.7), color(ui, Role::FormText));
-        let icon = Rect::from_center_size(pos2(row.right() - 20.0, row.center().y), vec2(22.0, 22.0));
+        text(ui, pos2(row.left() + 16.0, row.center().y), Align2::LEFT_CENTER, &title, fullapp_ui::control::semibold(12.0), color(ui, Role::FormText));
+        let icon = Rect::from_center_size(pos2(row.right() - 22.0, row.center().y), vec2(22.0, 22.0));
         let icon_response = ui.interact(icon, id.with(("icon", i)), Sense::click());
         let open = cards.open[i];
         if open {
-            glyph(ui, icon.center(), MINUS, 15.0, color(ui, Role::FormText));
+            glyph(ui, icon.center(), MINUS, 13.5, color(ui, Role::FormText));
             if rested(ui, &icon_response) { tip_under(ui, icon, id.with(("tip", i)), &t!("build-props-minimize")); }
         } else {
-            if i == 1 { text(ui, pos2(row.right() - 33.0, row.center().y), Align2::RIGHT_CENTER, &page.route, regular(12.0), color(ui, Role::FormTextMuted)); }
+            if i == 1 { text(ui, pos2(row.right() - 35.0, row.center().y), Align2::RIGHT_CENTER, &page.route, regular(11.5), color(ui, Role::FormTextMuted)); }
             let lit = response.hovered() || icon_response.hovered();
-            ui.painter().text(icon.center(), Align2::CENTER_CENTER, PENCIL.to_string(), light(15.0), if lit { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
+            ui.painter().text(icon.center(), Align2::CENTER_CENTER, PENCIL.to_string(), light(13.5), if lit { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
             if rested(ui, &icon_response) { tip_under(ui, icon, id.with(("tip", i)), &t!("edit")); }
         }
         if icon_response.clicked() || (!open && response.clicked()) {
@@ -211,7 +210,7 @@ pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
         y = row.bottom();
         if cards.open[i] {
             let body_top = y;
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(left + 13.0, body_top), pos2(right - 12.0, body_top + 2000.0)))
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(left + 16.0, body_top), pos2(right - 16.0, body_top + 2000.0)))
                 .layout(egui::Layout::top_down(egui::Align::Min)));
             child.spacing_mut().item_spacing = vec2(0.0, 0.0);
             match i {
@@ -221,9 +220,10 @@ pub fn header_cards(editor: &mut Editor, ui: &mut Ui) {
             }
             y = child.min_rect().bottom().max(body_top);
         }
+        ui.painter().hline(left..=right, y - 0.5, Stroke::new(1.0, color(ui, Role::Line)));
     }
     let card = Rect::from_min_max(pos2(left, top), pos2(right, y + 1.0));
-    ui.painter().set(bg, egui::Shape::rect_filled(card.with_max_y(y + 14.0), egui::CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 }, color(ui, Role::BuildPropsHeadFill)));
+    ui.painter().set(bg, egui::Shape::rect_filled(card, egui::CornerRadius::ZERO, color(ui, Role::SurfacePanel)));
     ui.allocate_rect(Rect::from_min_max(pos2(ui.max_rect().left(), top - 6.0), pos2(right, y + 1.0)), Sense::hover());
     ui.data_mut(|d| d.insert_temp(id, cards));
     ui.add_space(-ui.spacing().item_spacing.y);
@@ -815,7 +815,7 @@ fn edge_mark(ui: &Ui, c: egui::Pos2, edge: usize, color: Color32) {
 fn sub_head(ui: &mut Ui, title: &str, info: &str, id: Id) -> bool {
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(true));
-    let t = text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, &ff(title), bold(13.0), color(ui, Role::BuildPropsSubTitle));
+    let t = text(ui, pos2(row.left(), row.center().y), Align2::LEFT_CENTER, &ff(title), bold(12.0), color(ui, Role::BuildPropsSubTitle));
     glyph(ui, pos2(row.right() - 8.0, row.center().y), if open { CHEVRON_DOWN } else { fullapp_ui::control::icon::CHEVRON_RIGHT }, 13.0, if response.hovered() { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) });
     if response.hovered() && !info.is_empty() {
         let c = pos2(t.right() + 10.0, row.center().y);
