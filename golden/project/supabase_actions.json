@@ -1,0 +1,1033 @@
+{
+  "ai_agents": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "app_state": [],
+  "assets": [],
+  "collections": [],
+  "components": [],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [
+    {
+      "category": "Edge Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": true,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "greet",
+      "parameters": [
+        {
+          "is_list": false,
+          "name": "name",
+          "nullable": false,
+          "ty": "String"
+        }
+      ],
+      "return_list": false,
+      "return_nullable": false,
+      "return_type": "String",
+      "source": "// Supabase Edge Function \"greet\": deploy it with `supabase functions deploy greet`.\nimport \"jsr:@supabase/functions-js/edge-runtime.d.ts\"\n\nDeno.serve(async (req) => {\n  const { name } = await req.json()\n  const data = { message: \"Hello from greet!\" }\n\n  return new Response(\n    JSON.stringify(data),\n    { headers: { \"Content-Type\": \"application/json\" } },\n  )\n})\n"
+    }
+  ],
+  "data_types": [
+    {
+      "fields": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "completed",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "id",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "title",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ],
+      "folder": "Supabase",
+      "name": "todos"
+    }
+  ],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 9,
+  "initial_page": 9700,
+  "name": "supabase_actions",
+  "package_name": "supabase_actions",
+  "pages": [
+    {
+      "app_bar": {
+        "after_body": true,
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 4294967297,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9720,
+            "kind": "Text",
+            "props": {
+              "text": "Todos"
+            }
+          },
+          {
+            "children": [],
+            "id": 9721,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "Authenticated User / Email",
+                  "page": null,
+                  "source": "Global",
+                  "ty": "String"
+                }
+              }
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 9723,
+                "kind": "Text",
+                "props": {
+                  "text": "Todo"
+                }
+              }
+            ],
+            "id": 9722,
+            "inspector": {
+              "backend": {
+                "arguments": {},
+                "cache": {
+                  "enabled": false,
+                  "name": "",
+                  "override_cache": {
+                    "ty": "Boolean",
+                    "value": "false",
+                    "variable": null
+                  },
+                  "scope": "Page Level",
+                  "unique_key": {
+                    "ty": "String",
+                    "value": "",
+                    "variable": null
+                  }
+                },
+                "empty": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "filter_any": false,
+                "filter_null": false,
+                "filters": [],
+                "hide_if_empty": false,
+                "ignore_empty": false,
+                "infinite_scroll": false,
+                "kind": "Supabase",
+                "limit": 20,
+                "listen_for_changes": false,
+                "loading": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "orders": [],
+                "page_size": 25,
+                "reference": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "search": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "show_empty": false,
+                "single": false,
+                "single_time": false,
+                "source": "todos"
+              }
+            },
+            "kind": "ListView"
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "insert_row",
+                      "output": "insertedRow",
+                      "params": {
+                        "fields": "title: From FullApp\ncompleted: false",
+                        "table": "todos"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "update_row",
+                      "output": "",
+                      "params": {
+                        "fields": "completed: true",
+                        "filter": "id = 1",
+                        "table": "todos"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "query_rows",
+                      "output": "rows",
+                      "params": {
+                        "filter": "id > 0",
+                        "limit": "5",
+                        "table": "todos"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "delete_row",
+                      "output": "",
+                      "params": {
+                        "filter": "id = 2",
+                        "table": "todos"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9731,
+            "kind": "Button",
+            "props": {
+              "text": "Rows"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "supabase_rpc_call",
+                      "output": "sum",
+                      "params": {
+                        "arg:a": "2",
+                        "arg:b": "3",
+                        "function": "add_numbers"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "supabase_edge_function_call",
+                      "output": "greeting",
+                      "params": {
+                        "arg:name": "Ada",
+                        "name": "greet"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9732,
+            "kind": "Button",
+            "props": {
+              "text": "Functions"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "upload_save_media",
+                      "output": "uploadedFileUrl",
+                      "params": {
+                        "max_width": "0",
+                        "media": "Image",
+                        "source": "Gallery"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9733,
+            "kind": "Button",
+            "props": {
+              "text": "Upload"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "update_email",
+                      "output": "",
+                      "params": {
+                        "email": "new@example.com"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "update_password",
+                      "output": "",
+                      "params": {
+                        "password": "new-password"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9734,
+            "kind": "Button",
+            "props": {
+              "text": "Account"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "logout",
+                      "output": "",
+                      "params": {
+                        "then": "9700"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9735,
+            "kind": "Button",
+            "props": {
+              "text": "Log Out"
+            }
+          }
+        ],
+        "id": 4294967299,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 9700,
+      "name": "LoginPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9705,
+            "kind": "Text",
+            "props": {
+              "text": "Sign in"
+            }
+          },
+          {
+            "children": [],
+            "id": 9701,
+            "kind": "TextField",
+            "props": {
+              "label": "Email"
+            }
+          },
+          {
+            "children": [],
+            "id": 9702,
+            "kind": "TextField",
+            "props": {
+              "label": "Password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "{{widget:9701}}",
+                        "password": "{{widget:9702}}",
+                        "provider": "Email",
+                        "then": "4294967297"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9703,
+            "kind": "Button",
+            "props": {
+              "text": "Log In"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "create_account",
+                      "output": "",
+                      "params": {
+                        "confirm": "{{widget:9702}}",
+                        "email": "{{widget:9701}}",
+                        "password": "{{widget:9702}}",
+                        "then": "4294967297"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9704,
+            "kind": "Button",
+            "props": {
+              "text": "Create Account"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "reset_password",
+                      "output": "",
+                      "params": {
+                        "email": "{{widget:9701}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9706,
+            "kind": "Button",
+            "props": {
+              "text": "Forgot password?"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "",
+                        "password": "",
+                        "provider": "Google",
+                        "then": "4294967297"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9707,
+            "kind": "Button",
+            "props": {
+              "text": "Continue with Google"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "",
+                        "password": "",
+                        "provider": "Apple",
+                        "then": "4294967297"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9708,
+            "kind": "Button",
+            "props": {
+              "text": "Continue with Apple"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "",
+                        "password": "",
+                        "provider": "GitHub",
+                        "then": "4294967297"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9709,
+            "kind": "Button",
+            "props": {
+              "text": "Continue with GitHub"
+            }
+          }
+        ],
+        "id": 4294967301,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/loginPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "app.logged_in_page": "4294967297",
+    "auth.enabled": "true",
+    "auth.entry_page": "9700",
+    "auth.type": "Supabase",
+    "supabase.anon_key": "supabase_anon_key_example",
+    "supabase.bucket": "media",
+    "supabase.enabled": "true",
+    "supabase.organization": "acme",
+    "supabase.private_bucket": "true",
+    "supabase.project_name": "Example",
+    "supabase.project_ref": "example",
+    "supabase.schema_json": "{\"definitions\":{\"todos\":{\"properties\":{\"completed\":{\"format\":\"boolean\",\"type\":\"boolean\"},\"id\":{\"format\":\"bigint\",\"type\":\"integer\"},\"title\":{\"format\":\"text\",\"type\":\"string\"}},\"required\":[\"id\"]}},\"paths\":{\"/rpc/add_numbers\":{\"post\":{\"parameters\":[{\"in\":\"body\",\"name\":\"args\",\"required\":true,\"schema\":{\"properties\":{\"a\":{\"format\":\"integer\",\"type\":\"integer\"},\"b\":{\"format\":\"integer\",\"type\":\"integer\"}},\"required\":[\"a\",\"b\"],\"type\":\"object\"}}]}},\"/todos\":{}},\"swagger\":\"2.0\"}",
+    "supabase.signed_expiry": "600",
+    "supabase.url": "https://example.supabase.co"
+  },
+  "show_nav_bar": false,
+  "storyboard": {},
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 991.0,
+      "medium": 767.0,
+      "small": 479.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          179
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "light": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 0
+}

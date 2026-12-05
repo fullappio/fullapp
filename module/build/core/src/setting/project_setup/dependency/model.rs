@@ -808,7 +808,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
         add(&name, &version, "Widgets / action flows / API calls".into());
     }
     if crate::widget::embed::uses_ad_banner(p) { add("google_mobile_ads", "8.0.0", "AdBanner".into()); }
-    if crate::core::project_setting::supabase::ENABLED.on(p) {
+    if crate::setting::integration::supabase::page::ready(p) {
         add("supabase_flutter", "^2.16.0", "Supabase integration".into());
     }
     for (name, version, reason) in crate::setting::integration::packages(p) { add(name, version, reason.into()); }

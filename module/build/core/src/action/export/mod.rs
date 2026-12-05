@@ -178,6 +178,10 @@ pub fn uses_media(p: &Project) -> bool {
 pub fn media_to_firebase(p: &Project) -> bool {
     (firebase_auth(p) || crate::run::local_backend::firebase(p)) && firebase(p)
 }
+/// Upload/Save Media envoie les fichiers dans Supabase Storage.
+pub fn supabase_uploads(p: &Project) -> bool {
+    !media_to_firebase(p) && supabase(p) && !crate::setting::integration::appwrite::auth(p)
+}
 pub fn uploads_exported(p: &Project) -> bool {
     media_to_firebase(p) || supabase(p) || crate::setting::integration::appwrite::enabled(p)
 }
@@ -282,8 +286,10 @@ abstract class SupabaseTable {
   SupabaseTable(this.tableName);
   final String tableName;
 
-  Future<Map<String, dynamic>> insert(Map<String, dynamic> data) async =>
-      Map<String, dynamic>.from(await SupaFlow.client.from(tableName).insert(data).select().single());
+  Future<Map<String, dynamic>> insert(Map<String, dynamic> data) async {
+    final rows = await SupaFlow.client.from(tableName).insert(data).select();
+    return Map<String, dynamic>.from(rows.first);
+  }
 
   Future<List<Map<String, dynamic>>> update({
     required Map<String, dynamic> data,

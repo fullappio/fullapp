@@ -18,7 +18,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeStripe();
   usePathUrlStrategy();
-  await SupaFlow.initialize();
+  try {
+    await SupaFlow.initialize();
+  } catch (e) {
+    debugPrint('Supabase could not start: $e');
+  }
   await AppLanguage.initialize();
   await variableServices.initialize();
   registerPushNotificationToken('users');

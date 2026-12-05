@@ -678,7 +678,7 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     let firebase_auth = auth && crate::core::project_setting::auth::TYPE.str(p) == "Firebase Auth";
     let firestore_query = crate::editor::property::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
-    let supabase = auth && crate::core::project_setting::auth::TYPE.str(p) == "Supabase" && crate::core::project_setting::supabase::ENABLED.on(p);
+    let supabase = auth && crate::core::project_setting::auth::TYPE.str(p) == "Supabase" && crate::setting::integration::supabase::page::ready(p);
     let appwrite = crate::setting::integration::appwrite::auth(p);
     let firebase_actions = crate::action::online::uses_firebase(p) || crate::action::export::uses_firebase(p);
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }

@@ -443,8 +443,8 @@ mod tests {
         let messages: Vec<String> = all.iter().flat_map(|a| crate::action::problems(a, &p)).collect();
         for expected in [
             FIREBASE_SETUP,
-            "Supabase Edge Function calls need Supabase: enable it in Settings -> Supabase.",
-            "Supabase RPC calls need Supabase: enable it in Settings -> Supabase.",
+            "Supabase Edge Function calls: turn on Supabase in Project Settings › Backend › Supabase.",
+            "Supabase RPC calls: turn on Supabase in Project Settings › Backend › Supabase.",
             "Upload signature action for {owner} requires Firebase authentication to be enabled.",
             "The destination in Delete Data Action by {owner} is set to Firebase, but Firebase Auth is not enabled in the project.",
             "The destination in Delete Data Action by {owner} is set to Supabase, but Supabase is not enabled in the project.",

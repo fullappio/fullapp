@@ -328,11 +328,13 @@ mod tests {
         switch(&ctx, &mut app, "Supabase");
         let (texts, _) = shown(&ctx, &mut app);
         assert!(texts.iter().any(|(_, t)| t == "Connection"), "Supabase configuration: {texts:?}");
-        assert!(texts.iter().any(|(_, t)| t == "Supabase OAuth"), "Supabase configuration: {texts:?}");
+        assert!(texts.iter().any(|(_, t)| t == "Sign in with Supabase"), "Supabase configuration: {texts:?}");
+        assert!(texts.iter().any(|(_, t)| t == "Self-hosted server"), "the manual entry stays one link away: {texts:?}");
+        assert!(!texts.iter().any(|(_, t)| t == "Supabase OAuth" || t.starts_with("Enable self-hosted")), "no tabs and a single switch: {texts:?}");
         click(&ctx, &mut app, SIZE, "Appwrite");
         let (texts, _) = shown(&ctx, &mut app);
         assert!(!texts.iter().any(|(_, t)| t == "API Endpoint"), "a disabled backend shows no configuration: {texts:?}");
-        assert!(!texts.iter().any(|(_, t)| t == "Supabase OAuth"), "the previous backend is closed");
+        assert!(!texts.iter().any(|(_, t)| t == "Sign in with Supabase"), "the previous backend is closed");
         switch(&ctx, &mut app, "Appwrite");
         let (texts, _) = shown(&ctx, &mut app);
         assert!(texts.iter().any(|(_, t)| t == "API Endpoint"), "Appwrite configuration: {texts:?}");

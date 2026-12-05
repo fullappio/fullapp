@@ -22,6 +22,15 @@ fi
 VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
 test -n "$VERSION"
 
+# Identifiants des clients OAuth (Supabase, Google…) gardés hors du dépôt : le
+# binaire les lit par option_env! quand ils ne sont pas dans l'environnement.
+OAUTH_ENV="$HOME/.config/fullapp/oauth.env"
+if [ -f "$OAUTH_ENV" ]; then
+    set -a
+    . "$OAUTH_ENV"
+    set +a
+fi
+
 FULLAPP_DEV=1 cargo build $CARGO_FLAGS -p fullapp
 
 APP="dist/FullApp Dev.app"

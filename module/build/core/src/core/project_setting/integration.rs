@@ -88,7 +88,10 @@ pub mod supabase {
     pub const AUTH_REDIRECT: Text = Text::new("supabase.auth_redirect", "");
     pub const BUCKET: Text = Text::new("supabase.bucket", "");
     pub const ENABLED: Flag = Flag::new("supabase.enabled", false);
+    pub const ORGANIZATION: Text = Text::new("supabase.organization", "");
     pub const PRIVATE_BUCKET: Flag = Flag::new("supabase.private_bucket", true);
+    pub const PROJECT_NAME: Text = Text::new("supabase.project_name", "");
+    pub const PROJECT_REF: Text = Text::new("supabase.project_ref", "");
     pub const SCHEMA: Text = Text::new("supabase.schema", "public");
     pub const SCHEMA_JSON: Json = Json::new("supabase.schema_json", "");
     pub const SIGNED_EXPIRY: Text = Text::new("supabase.signed_expiry", "3600");

@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Slot { FirebaseServiceAccount, SupabaseSecretKey, SupabaseAccessToken, AppwriteApiKey }
+pub enum Slot { FirebaseServiceAccount, SupabaseSecretKey, SupabaseAccessToken, AppwriteApiKey,
+    /// Les jetons de la connexion « Se connecter avec Supabase » (JSON), hors de la liste des champs.
+    SupabaseOAuth }
 
 impl Slot {
     fn tag(self) -> &'static str {
@@ -17,11 +19,12 @@ impl Slot {
             Slot::SupabaseSecretKey => "supabase-secret-key",
             Slot::SupabaseAccessToken => "supabase-access-token",
             Slot::AppwriteApiKey => "appwrite-api-key",
+            Slot::SupabaseOAuth => "supabase-oauth",
         }
     }
 
     pub fn kind(self) -> Kind {
-        match self { Slot::FirebaseServiceAccount => Kind::Firebase, Slot::SupabaseSecretKey | Slot::SupabaseAccessToken => Kind::Supabase, Slot::AppwriteApiKey => Kind::Appwrite }
+        match self { Slot::FirebaseServiceAccount => Kind::Firebase, Slot::SupabaseSecretKey | Slot::SupabaseAccessToken | Slot::SupabaseOAuth => Kind::Supabase, Slot::AppwriteApiKey => Kind::Appwrite }
     }
 
     pub fn of(kind: Kind) -> &'static [Slot] {
@@ -38,6 +41,7 @@ impl Slot {
             Slot::SupabaseSecretKey => t!("build-backend-admin-secret-key"),
             Slot::SupabaseAccessToken => t!("build-backend-admin-access-token"),
             Slot::AppwriteApiKey => t!("build-backend-admin-api-key"),
+            Slot::SupabaseOAuth => t!("build-backend-admin-supabase-account"),
         }
     }
 
@@ -47,6 +51,7 @@ impl Slot {
             Slot::SupabaseSecretKey => "sb_secret_… or service_role key",
             Slot::SupabaseAccessToken => "sbp_…",
             Slot::AppwriteApiKey => "standard_…",
+            Slot::SupabaseOAuth => "",
         }
     }
 }
@@ -108,6 +113,23 @@ pub fn clear(p: &Project, slot: Slot) {
     if let Some(name) = name(p, slot) { forget(&name); }
 }
 
+/// Les jetons OAuth Supabase gardés pour le projet branché.
+pub fn supabase_tokens(p: &Project) -> Option<crate::setting::integration::supabase::connect::Tokens> {
+    load(p, Slot::SupabaseOAuth).and_then(|text| crate::setting::integration::supabase::connect::Tokens::parse(&text))
+}
+
+pub fn store_supabase_tokens(p: &Project, tokens: &crate::setting::integration::supabase::connect::Tokens) -> Result<(), String> {
+    store(p, Slot::SupabaseOAuth, &tokens.text())
+}
+
+/// Le jeton d'accès OAuth Supabase, rafraîchi s'il a expiré ; les nouveaux
+/// jetons remplacent les anciens dans le trousseau.
+fn oauth_token(api: &crate::setting::integration::supabase::connect::Api, client: Option<crate::setting::integration::supabase::connect::Client>, name: &str, tokens: &crate::setting::integration::supabase::connect::Tokens) -> Result<String, String> {
+    let fresh = crate::setting::integration::supabase::connect::fresh_with(api, client, tokens)?;
+    if fresh != *tokens { keep(name, &fresh.text())?; }
+    Ok(fresh.access_token)
+}
+
 static TOKENS: Mutex<BTreeMap<String, (String, std::time::Instant)>> = Mutex::new(BTreeMap::new());
 
 fn google_token(account: &ServiceAccount) -> Result<String, String> {
@@ -122,6 +144,7 @@ fn google_token(account: &ServiceAccount) -> Result<String, String> {
 pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
     let p = p.clone();
     let secrets: Vec<Option<String>> = Slot::of(kind).iter().map(|s| load(&p, *s)).collect();
+    let oauth = if kind == Kind::Supabase { supabase_tokens(&p).zip(name(&p, Slot::SupabaseOAuth)) } else { None };
     let emulators = if kind == Kind::Firebase { Emulators::local(&p) } else { Emulators::default() };
     move || {
         let secret = |i: usize| secrets.get(i).cloned().flatten().unwrap_or_default();
@@ -133,7 +156,17 @@ pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, Strin
                 };
                 admin::firebase(&p, emulators, token)
             }
-            Kind::Supabase => admin::supabase(&p, secret(0), secret(1)),
+            Kind::Supabase => {
+                // La connexion OAuth sert à l'API Management (Edge Functions, secrets) ; son jeton est rafraîchi s'il a expiré.
+                let token = match oauth {
+                    Some((tokens, name)) => {
+                        use crate::setting::integration::supabase::connect;
+                        oauth_token(&connect::Api::from_env(), connect::client(), &name, &tokens)?
+                    }
+                    None => secret(1),
+                };
+                admin::supabase(&p, secret(0), token)
+            }
             Kind::Appwrite => admin::appwrite(&p, secret(0)),
         })
     }
@@ -164,6 +197,17 @@ pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
     let ctx = ui.ctx().clone();
     let message_id = Id::new(("backend-admin-message", kind.name()));
     for slot in Slot::of(kind) {
+        if *slot == Slot::SupabaseAccessToken && supabase_tokens(p).is_some() {
+            // Connecté avec Supabase : le jeton OAuth remplace le jeton d'accès sbp_.
+            kit::space(ui, 10.0);
+            let r = kit::row(ui, 16.0);
+            kit::label(ui, x, r.center().y, &Slot::SupabaseOAuth.label(), false);
+            kit::space(ui, 4.0);
+            let r = kit::row(ui, 32.0);
+            kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 13.0, color(ui, Role::SuccessMuted));
+            kit::text_at(ui, x + 22.0, r.center().y, &t!("build-backend-admin-supabase-oauth"), kit::regular(kit::BODY), color(ui, Role::FormText));
+            continue;
+        }
         kit::space(ui, 10.0);
         let r = kit::row(ui, 16.0);
         kit::label(ui, x, r.center().y, &slot.label(), false);
@@ -234,5 +278,43 @@ mod tests {
         assert!(store(&p, Slot::FirebaseServiceAccount, "{}").is_err());
         clear(&p, Slot::AppwriteApiKey);
         assert!(load(&p, Slot::AppwriteApiKey).is_none() && !ready(&p, Kind::Appwrite));
+    }
+
+    /// Le parcours « Se connecter avec Supabase » contre un faux Supabase :
+    /// jetons échangés, projet choisi, réglages remplis, clé secrète et jetons
+    /// au trousseau (jamais dans le projet), puis le jeton expiré rafraîchi
+    /// quand l'onglet Backend s'en sert.
+    #[test]
+    fn signing_in_with_supabase_fills_the_project_and_keeps_tokens_in_the_vault() {
+        use crate::setting::integration::supabase::connect::{self, fake, Api, Client, Session, Tokens};
+        let server = fake::start();
+        let api = Api { base: server.base.clone(), project_url: server.base.clone() };
+        let client = Client { id: "client-id".into(), secret: "client-secret".into() };
+        let tokens = connect::exchange(&api, &client, "code", "verifier").unwrap();
+        let session = Session::new(api.clone(), &tokens);
+        let shop = session.projects().unwrap().into_iter().find(|p| p.name == "Shop").unwrap();
+        let mut p = crate::core::model::project_from_template("Blank", "supabaseoauth");
+        let fetched = session.fetch(&shop, "public", "supabaseoauth://login-callback").unwrap();
+        assert_eq!(connect::apply(&mut p, &fetched), 2);
+        store(&p, Slot::SupabaseSecretKey, &fetched.keys.secret).unwrap();
+        store_supabase_tokens(&p, &tokens).unwrap();
+        assert!(ready(&p, Kind::Supabase));
+        assert_eq!(load(&p, Slot::SupabaseSecretKey).as_deref(), Some(fake::SECRET));
+        assert_eq!(supabase_tokens(&p).unwrap(), tokens);
+        let json = crate::core::model::project_to_json(&p);
+        assert!(!json.contains(fake::SECRET) && !json.contains(fake::ACCESS) && !json.contains(fake::REFRESH));
+        let code: String = crate::export::codegen::all_files(&p).into_iter().map(|f| f.text).collect();
+        assert!(code.contains(fake::PUBLISHABLE) && !code.contains(fake::SECRET) && !code.contains(fake::ACCESS));
+        let name = name(&p, Slot::SupabaseOAuth).unwrap();
+        assert_eq!(oauth_token(&api, None, &name, &tokens).unwrap(), fake::ACCESS, "a valid token needs no client");
+        let expired = Tokens { expires_at: 1, ..tokens.clone() };
+        store_supabase_tokens(&p, &expired).unwrap();
+        assert_eq!(oauth_token(&api, None, &name, &expired).unwrap_err(), connect::NO_REFRESH);
+        assert_eq!(oauth_token(&api, Some(client), &name, &expired).unwrap(), fake::REFRESHED);
+        let kept = supabase_tokens(&p).unwrap();
+        assert_eq!(kept.access_token, fake::REFRESHED);
+        assert!(!kept.expired(connect::now()));
+        for slot in [Slot::SupabaseSecretKey, Slot::SupabaseOAuth] { clear(&p, slot); }
+        assert!(supabase_tokens(&p).is_none());
     }
 }

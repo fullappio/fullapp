@@ -103,7 +103,7 @@ pub fn identity(p: &Project, kind: Kind) -> Option<String> {
 pub fn enabled(p: &Project, kind: Kind) -> bool {
     match kind {
         Kind::Firebase => firebase::ENABLED.on(p) || crate::setting::project_setup::firebase::export::connected(p),
-        Kind::Supabase => supabase::ENABLED.on(p) || crate::run::local_backend::supabase(p),
+        Kind::Supabase => supabase::ENABLED.on(p),
         Kind::Appwrite => appwrite::ENABLED.on(p),
     }
 }
@@ -251,7 +251,7 @@ impl Conn {
     fn management(&self) -> Result<(String, Vec<(&'static str, String)>), String> {
         let Conn::Supabase { token, management, reference, .. } = self else { unreachable!() };
         if reference.is_empty() { return Err("Edge Functions and secrets are managed by Supabase's Management API: it needs a Supabase-hosted project (https://<ref>.supabase.co).".into()); }
-        if token.is_empty() { return Err("Add a Supabase access token in Project Settings › Backend to manage Edge Functions and secrets.".into()); }
+        if token.is_empty() { return Err("Sign in with Supabase in Project Settings › Backend › Supabase (or add an access token) to manage Edge Functions and secrets.".into()); }
         Ok((format!("{management}/v1/projects/{reference}"), vec![("Authorization", format!("Bearer {token}"))]))
     }
 

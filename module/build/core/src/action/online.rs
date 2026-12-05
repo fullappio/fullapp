@@ -24,8 +24,19 @@ pub fn firebase_auth(p: &Project) -> bool {
     setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Firebase Auth"
 }
 
+/// Supabase est allumé et branché (URL et clé publique) : sans cela, aucune
+/// action Supabase n'est exportée.
 pub fn supabase(p: &Project) -> bool {
-    setting::supabase::ENABLED.on(p)
+    crate::setting::integration::supabase::page::ready(p)
+}
+
+/// Pourquoi une action Supabase ne peut pas être exportée.
+pub fn supabase_missing(label: &str, p: &Project) -> String {
+    if setting::supabase::ENABLED.on(p) {
+        format!("{label}: connect a Supabase project in Project Settings › Backend › Supabase.")
+    } else {
+        format!("{label}: turn on Supabase in Project Settings › Backend › Supabase.")
+    }
 }
 
 pub fn cloud_function<'a>(p: &'a Project, name: &str) -> Option<&'a SourceFile> {
@@ -168,7 +179,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "supabase_edge_function_call" => {
             if !supabase(p) {
-                v.push("Supabase Edge Function calls need Supabase: enable it in Settings -> Supabase.".into());
+                v.push(supabase_missing("Supabase Edge Function calls", p));
             }
             if missing(c.get("name")) {
                 v.push("Edge Function not selected.".into());
@@ -180,13 +191,13 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "supabase_rpc_call" => {
             if !supabase(p) {
-                v.push("Supabase RPC calls need Supabase: enable it in Settings -> Supabase.".into());
+                v.push(supabase_missing("Supabase RPC calls", p));
             }
             let name = c.get("function");
             if missing(name) {
                 v.push("Postgres function not selected.".into());
             } else if !rpc_functions(p).iter().any(|f| f.name == name) {
-                v.push(format!("Postgres function \"{name}\" is not in the synced schema for the current environment. Select a different function or delete this action. If the function still exists in Supabase, run \"Get Schema\" in Settings -> Supabase."));
+                v.push(format!("Postgres function \"{name}\" is not in the synced schema for the current environment. Select a different function or delete this action. If the function still exists in Supabase, reimport the schema in Project Settings › Backend › Supabase."));
             } else {
                 args("supabase_rpc_call", "Postgres function", &mut v);
             }

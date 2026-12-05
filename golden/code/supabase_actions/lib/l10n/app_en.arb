@@ -1,0 +1,22 @@
+{
+  "@@locale": "en",
+  "account": "Account",
+  "continueWithApple": "Continue with Apple",
+  "continueWithGitHub": "Continue with GitHub",
+  "continueWithGoogle": "Continue with Google",
+  "createAccount": "Create Account",
+  "email": "Email",
+  "forgotPassword": "Forgot password?",
+  "functions": "Functions",
+  "helloWorld": "Hello World",
+  "logIn": "Log In",
+  "logOut": "Log Out",
+  "pageTitle": "Page Title",
+  "password": "Password",
+  "rows": "Rows",
+  "signIn": "Sign in",
+  "thisAppRequiresAccess": "This app requires access to your photo library to pick pictures.",
+  "todo": "Todo",
+  "todos": "Todos",
+  "upload": "Upload"
+}

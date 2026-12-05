@@ -598,8 +598,9 @@ bool get currentUserEmailVerified => false;
 Future<String> get currentJwtToken async => '';
 "#;
 
-const SUPABASE_AUTH: &str = r#"import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+const SUPABASE_AUTH: &str = r#"import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import '/backend/supabase/supabase.dart';
 
 /// The signed-in user (Supabase Auth), as the original's auth_util.
 final authManager = SupabaseAuthManager();
@@ -634,11 +635,25 @@ class SupabaseAuthManager {
     }
   }
 
+  /// Opens the provider's page; Supabase comes back to the app by its deep link
+  /// (SupaFlow.authRedirect) and signs the user in. On the web the page itself
+  /// leaves for the provider and comes back signed in.
   Future<User?> _oauth(BuildContext context, OAuthProvider provider) async {
+    final before = _auth.currentSession?.accessToken;
+    final signedIn = kIsWeb
+        ? null
+        : _auth.onAuthStateChange
+            .firstWhere((state) => state.event == AuthChangeEvent.signedIn && state.session != null && state.session!.accessToken != before)
+            .timeout(const Duration(minutes: 5));
     try {
-      await _auth.signInWithOAuth(provider);
-      return _auth.currentUser;
+      final launched = await _auth.signInWithOAuth(provider, redirectTo: SupaFlow.authRedirect);
+      if (!launched || signedIn == null) {
+        signedIn?.ignore();
+        return null;
+      }
+      return (await signedIn).session?.user;
     } catch (e) {
+      signedIn?.ignore();
       _error(context, e);
       return null;
     }
@@ -647,8 +662,22 @@ class SupabaseAuthManager {
   Future<User?> signInWithEmail(BuildContext context, String email, String password) =>
       _signIn(context, () => _auth.signInWithPassword(email: email.trim(), password: password));
 
-  Future<User?> createAccountWithEmail(BuildContext context, String email, String password) =>
-      _signIn(context, () => _auth.signUp(email: email.trim(), password: password));
+  Future<User?> createAccountWithEmail(BuildContext context, String email, String password) async {
+    try {
+      final response = await _auth.signUp(email: email.trim(), password: password, emailRedirectTo: SupaFlow.authRedirect);
+      if (response.session == null && response.user != null) {
+        // The project confirms addresses: the user signs in from the link of the email.
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Check your email to confirm your account.')));
+        }
+        return null;
+      }
+      return response.user;
+    } catch (e) {
+      _error(context, e);
+      return null;
+    }
+  }
 
   Future<User?> signInAnonymously(BuildContext context) => _signIn(context, () => _auth.signInAnonymously());
   Future<User?> signInWithGoogle(BuildContext context) => _oauth(context, OAuthProvider.google);
@@ -659,7 +688,7 @@ class SupabaseAuthManager {
 
   Future resetPassword({required String email, required BuildContext context}) async {
     try {
-      await _auth.resetPasswordForEmail(email);
+      await _auth.resetPasswordForEmail(email.trim(), redirectTo: SupaFlow.authRedirect);
     } catch (e) {
       _error(context, e);
       return;
@@ -670,7 +699,7 @@ class SupabaseAuthManager {
 
   Future updateEmail({required String email, required BuildContext context}) async {
     try {
-      await _auth.updateUser(UserAttributes(email: email));
+      await _auth.updateUser(UserAttributes(email: email.trim()), emailRedirectTo: SupaFlow.authRedirect);
     } catch (e) {
       _error(context, e);
     }
@@ -1502,9 +1531,10 @@ Future<String> uploadSupabaseStorageFile({
   await storageBucket.uploadBinary(
     selectedFile.storagePath,
     selectedFile.bytes,
-    fileOptions: const FileOptions(contentType: null),
+    fileOptions: const FileOptions(contentType: null, upsert: true),
   );
-  return storageBucket.getPublicUrl(selectedFile.storagePath);
+  // A private bucket gives a signed URL, a public one its public URL (Project Settings › Backend › Supabase).
+  return SupaFlow.fileUrl(selectedFile.storagePath, bucket: bucketName);
 }
 "#;
 

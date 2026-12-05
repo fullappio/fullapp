@@ -3,6 +3,8 @@ use crate::studio::FlowApp;
 use crate::core::model::Project;
 use crate::setting::project_setup::environment::model::connection;
 use crate::core::project_setting::supabase;
+use crate::setting::app_setting::admin_access::{self, Slot};
+use crate::setting::integration::supabase::connect as sc;
 use fullapp_ui::control::{self as kit, regular, icon, lucide, semibold, space, text, Border, FieldOptions, BODY, NOTE};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_i18n::t;
@@ -26,7 +28,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 fn view(app: &mut FlowApp, ctx: &egui::Context) -> View {
     let mut v: View = fullapp_ui::control::get(ctx, VIEW);
     let pass = ctx.cumulative_pass_nr();
-    if v.pass + 1 < pass { v.tab = 0; v.panel = None; v.dialog = None; }
+    // Les fenêtres flottantes se ferment quand la page n'est plus dessinée ; une connexion en cours continue.
+    if v.pass + 1 < pass { v.panel = None; v.dialog = None; }
     v.pass = pass;
     poll(app, ctx, &mut v);
     v
@@ -39,11 +42,16 @@ pub fn section_body(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     fullapp_ui::control::set(&ctx, VIEW, v);
 }
 
+/// Éteindre Supabase garde sa configuration (projet, clés, bucket) : le
+/// rallumer la retrouve. Seul « Déconnecter » l'oublie.
 pub fn turn_off(p: &mut Project, ctx: &egui::Context) {
-    reset(p);
-    crate::core::project_setting::local::SUPABASE.clear(p);
+    supabase::ENABLED.set(p, false);
     let mut v: View = fullapp_ui::control::get(ctx, VIEW);
+    if let Some(pending) = v.oauth.take() { pending.cancel(); }
     v.panel = None;
+    v.dialog = None;
+    v.picking = false;
+    v.busy.clear();
     fullapp_ui::control::set(ctx, VIEW, v);
 }
 
@@ -51,26 +59,213 @@ pub fn overlays(app: &mut FlowApp, ctx: &egui::Context) {
     let mut v: View = fullapp_ui::control::get(ctx, VIEW);
     if v.panel.is_some() { panel(app.project.scope(), ctx, &mut v); }
     if v.dialog.is_some() { dialog(app, ctx, &mut v); }
+    if v.picking { picker(app, ctx, &mut v); }
     clear_schema_dialog(app.project.scope(), ctx);
     fullapp_ui::control::set(ctx, VIEW, v);
 }
 
+fn busy(v: &View) -> bool {
+    v.oauth.is_some() || v.projects.is_some() || v.connecting.is_some() || v.fetching.is_some()
+}
+
 fn poll(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
-    let Some(job) = v.fetching.clone() else { return };
-    let done = job.lock().ok().and_then(|mut j| j.take());
-    let Some(result) = done else { ctx.request_repaint(); return };
-    v.fetching = None;
-    match result {
-        Ok(schema) => match crate::setting::integration::supabase::backend::apply_schema(app.project.scope(), &schema) {
-            Ok(n) => fullapp_ui::control::show_toast(ctx, &t!("build-setting-supabase-schema-fetched", count = n)),
-            Err(e) => fullapp_ui::control::show_toast_kind(ctx, &e, true),
-        },
-        Err(e) => fullapp_ui::control::show_toast_kind(ctx, &shown_error(&e), true),
+    if let Some(job) = v.fetching.clone() {
+        let done = job.lock().ok().and_then(|mut j| j.take());
+        if let Some(result) = done {
+            v.fetching = None;
+            let typed = v.typed_secret.take();
+            match result {
+                Ok(schema) => {
+                    if let Some(key) = typed { let _ = admin_access::store(&app.project, Slot::SupabaseSecretKey, &key); }
+                    match crate::setting::integration::supabase::backend::apply_schema(app.project.scope(), &schema) {
+                        Ok(n) => fullapp_ui::control::show_toast(ctx, &t!("build-setting-supabase-schema-fetched", count = n)),
+                        Err(e) => fullapp_ui::control::show_toast_kind(ctx, &e, true),
+                    }
+                }
+                Err(e) => fullapp_ui::control::show_toast_kind(ctx, &shown_error(&e), true),
+            }
+        }
     }
+    if let Some(pending) = v.oauth.clone() {
+        if let Some(result) = pending.job.poll() {
+            v.oauth = None;
+            v.busy.clear();
+            match result {
+                Ok(tokens) => list_projects(ctx, v, tokens),
+                Err(e) if e == sc::CANCELLED => {}
+                Err(e) => fail(ctx, v, &e),
+            }
+        }
+    }
+    if let Some(job) = v.projects.clone() {
+        if let Some(result) = job.poll() {
+            v.projects = None;
+            v.busy.clear();
+            match result {
+                Ok((tokens, list)) => {
+                    v.tokens = Some(tokens);
+                    if list.is_empty() {
+                        v.picking = false;
+                        v.error = false;
+                        v.notice = t!("build-setting-supabase-oauth-no-project");
+                    }
+                    v.project_list = list;
+                }
+                Err(e) => { v.picking = false; fail(ctx, v, &e); }
+            }
+        }
+    }
+    if let Some(job) = v.connecting.clone() {
+        if let Some(result) = job.poll() {
+            v.connecting = None;
+            v.busy.clear();
+            match result {
+                Ok((tokens, fetched)) => {
+                    let p = app.project.scope();
+                    // Les clés du projet précédent ne servent plus.
+                    for slot in [Slot::SupabaseSecretKey, Slot::SupabaseOAuth] { admin_access::clear(p, slot); }
+                    let tables = sc::apply(p, &fetched);
+                    let stored = admin_access::store(p, Slot::SupabaseSecretKey, &fetched.keys.secret).and_then(|_| admin_access::store_supabase_tokens(p, &tokens));
+                    v.tokens = None;
+                    v.manual = false;
+                    v.project_list.clear();
+                    v.bucket_list = Some(fetched.buckets.clone());
+                    v.error = false;
+                    v.notice = if fetched.notes.is_empty() { String::new() } else { t!("build-setting-supabase-oauth-partial", detail = fetched.notes.join(" · ").as_str()) };
+                    match stored {
+                        Ok(()) => fullapp_ui::control::show_toast(ctx, &t!("build-setting-supabase-oauth-connected", project = fetched.name.as_str(), count = tables)),
+                        Err(e) => fail(ctx, v, &e),
+                    }
+                }
+                Err(e) => fail(ctx, v, &e),
+            }
+        }
+    }
+    if let Some(job) = v.buckets.clone() {
+        if let Some(result) = job.poll() {
+            v.buckets = None;
+            match result {
+                Ok(list) => v.bucket_list = Some(list),
+                Err(e) => { v.bucket_list = Some(vec![]); v.error = true; v.notice = shown_error(&e); }
+            }
+        }
+    }
+    if busy(v) || v.buckets.is_some() { ctx.request_repaint_after(std::time::Duration::from_millis(120)); }
+}
+
+fn fail(ctx: &egui::Context, v: &mut View, message: &str) {
+    v.error = true;
+    v.notice = shown_error(message);
+    fullapp_ui::control::show_toast_kind(ctx, &v.notice, true);
 }
 
 fn shown_error(message: &str) -> String {
-    if message == UNREACHABLE { t!("build-setting-supabase-unreachable") } else { message.to_string() }
+    match message {
+        UNREACHABLE => t!("build-setting-supabase-unreachable"),
+        sc::PORT_BUSY => t!("build-setting-supabase-oauth-port-busy"),
+        sc::TIMED_OUT => t!("build-setting-supabase-oauth-timed-out"),
+        sc::STATE_MISMATCH => t!("build-setting-supabase-oauth-state"),
+        sc::NO_KEYS => t!("build-setting-supabase-oauth-no-keys"),
+        sc::NO_REFRESH => t!("build-setting-supabase-oauth-expired"),
+        m if m.starts_with(sc::DENIED_PREFIX) => t!("build-setting-supabase-oauth-denied", detail = &m[sc::DENIED_PREFIX.len()..]),
+        m => m.to_string(),
+    }
+}
+
+/// Ouvre la page de connexion de Supabase dans le navigateur.
+fn start_sign_in(ctx: &egui::Context, v: &mut View) {
+    v.notice.clear();
+    v.error = false;
+    let Some(client) = sc::client() else {
+        fail(ctx, v, &t!("build-setting-supabase-oauth-missing-client"));
+        return;
+    };
+    if let Some(previous) = v.oauth.take() { previous.cancel(); }
+    match sc::start_oauth(&sc::Api::from_env(), &client) {
+        Ok(pending) => {
+            ctx.open_url(egui::OpenUrl::new_tab(pending.url.clone()));
+            v.oauth = Some(pending);
+            v.busy = t!("build-setting-supabase-oauth-waiting");
+            ctx.request_repaint();
+        }
+        Err(e) => fail(ctx, v, &e),
+    }
+}
+
+fn list_projects(ctx: &egui::Context, v: &mut View, tokens: sc::Tokens) {
+    let api = sc::Api::from_env();
+    v.picking = true;
+    v.query.clear();
+    v.project_list.clear();
+    v.busy = t!("build-setting-supabase-oauth-listing");
+    v.projects = Some(sc::Job::spawn(move || {
+        let tokens = sc::fresh(&api, &tokens)?;
+        let list = sc::Session::new(api, &tokens).projects()?;
+        Ok((tokens, list))
+    }));
+    ctx.request_repaint();
+}
+
+/// « Changer de projet » : la liste des projets avec les jetons gardés, sinon une nouvelle connexion.
+fn change_project(app: &FlowApp, ctx: &egui::Context, v: &mut View) {
+    v.notice.clear();
+    v.error = false;
+    match admin_access::supabase_tokens(&app.project) {
+        Some(tokens) => list_projects(ctx, v, tokens),
+        None => start_sign_in(ctx, v),
+    }
+}
+
+fn connect_project(app: &FlowApp, ctx: &egui::Context, v: &mut View, project: sc::SupaProject) {
+    let Some(tokens) = v.tokens.clone() else { return };
+    let api = sc::Api::from_env();
+    let schema = crate::setting::integration::supabase::backend::schema_name(&app.project);
+    let redirect = auth_redirect(&app.project);
+    v.picking = false;
+    v.busy = t!("build-setting-supabase-oauth-connecting", project = project.name.as_str());
+    v.connecting = Some(sc::Job::spawn(move || {
+        let tokens = sc::fresh(&api, &tokens)?;
+        let fetched = sc::Session::new(api, &tokens).fetch(&project, &schema, &redirect)?;
+        Ok((tokens, fetched))
+    }));
+    ctx.request_repaint();
+}
+
+fn disconnect_project(p: &mut Project, v: &mut View) {
+    for slot in [Slot::SupabaseSecretKey, Slot::SupabaseOAuth] { admin_access::clear(p, slot); }
+    disconnect(p);
+    v.bucket_list = None;
+    v.notice.clear();
+    v.error = false;
+}
+
+/// Relit le schéma avec la clé secrète du trousseau ; sans elle, la demande.
+fn get_schema(app: &FlowApp, ctx: &egui::Context, v: &mut View) {
+    match admin_access::load(&app.project, Slot::SupabaseSecretKey) {
+        Some(key) => {
+            let kind = key_kind(&key);
+            start_fetch(&app.project, v, key, kind, ctx);
+        }
+        None => v.dialog = Some(Dialog::new()),
+    }
+}
+
+/// Les buckets du Storage : par l'API Management si le projet est branché par
+/// OAuth, sinon par l'API Storage avec la clé secrète.
+fn refresh_buckets(app: &FlowApp, v: &mut View) -> bool {
+    let p = &app.project;
+    if let (Some((reference, _, _)), Some(tokens)) = (connected(p), admin_access::supabase_tokens(p)) {
+        let api = sc::Api::from_env();
+        v.buckets = Some(sc::Job::spawn(move || sc::Session::new(api.clone(), &sc::fresh(&api, &tokens)?).buckets(&reference)));
+        return true;
+    }
+    if let Some(key) = admin_access::load(p, Slot::SupabaseSecretKey) {
+        let url = api_url(p);
+        if url.is_empty() { return false; }
+        v.buckets = Some(sc::Job::spawn(move || sc::buckets_with_key(&url, &key)));
+        return true;
+    }
+    false
 }
 
 fn header(ui: &mut Ui, x: f32) {
@@ -94,33 +289,120 @@ fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     }
     let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     kit::fold_card(ui, Id::new("supabase-connection"), x, right, &t!("build-setting-supabase-connection"), None, |ui, top| {
-        let self_hosted_tab = t!("build-setting-supabase-self-hosted");
-        if let Some(t) = kit::tabs(ui, top + 79.0, Id::new("supabase-tabs"), &[(x + 36.0, "Supabase OAuth"), (x + 163.0, self_hosted_tab.as_str())], v.tab) { v.tab = t; }
-        if v.tab == 0 { oauth(ui, x + 24.0, top); } else { self_hosted(app, ui, v, x + 24.0, right - 24.0, top); }
+        kit::goto(ui, top + 50.0);
+        let (cx, cright) = (x + 24.0, right - 24.0);
+        if let Some(project) = connected(&app.project) {
+            connected_view(app, ui, v, cx, cright, &project);
+        } else if v.manual || !api_url(&app.project).is_empty() {
+            self_hosted(app, ui, v, cx, cright);
+        } else {
+            sign_in(ui, v, cx, cright);
+        }
+        status(ui, v, cx, cright);
+        kit::space(ui, 20.0);
     });
     tables(app.project.scope(), ui, card, x);
     space(ui, 30.0);
 }
 
-fn oauth(ui: &mut Ui, x: f32, top: f32) {
-    text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, &t!("build-setting-supabase-sign-in"), regular(BODY), color(ui, Role::BuildSettingSupabaseNote));
-    let b = Rect::from_min_size(pos2(x, top + 154.5), vec2(185.0, 32.0));
-    let w = kit::accent_button(ui, b, icon::ZAP, &t!("build-setting-supabase-connect-to-supabase"), Id::new("supabase-connect"), true, regular(BODY));
-    if w.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(OAUTH_URL)); }
-    kit::goto(ui, top + 210.0);
+fn note(ui: &mut Ui, x: f32, width: f32, s: &str, role: Role) {
+    let h = kit::paragraph_height(ui, s, regular(NOTE), width, 17.0);
+    let r = kit::row(ui, h + 2.0);
+    kit::paragraph(ui, pos2(x, r.top() + 1.0), s, regular(NOTE), color(ui, role), width, 17.0);
 }
 
-fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) {
+fn link_at(ui: &mut Ui, x: f32, cy: f32, label: &str, id: &str) -> (Rect, bool) {
+    let rect = kit::text_at(ui, x, cy, label, regular(BODY), color(ui, Role::FormLink));
+    let hit = ui.interact(rect.expand(3.0), Id::new(id), Sense::click());
+    if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    (rect, hit.clicked())
+}
+
+/// Pas encore branché : un seul bouton, et la saisie manuelle en lien discret.
+fn sign_in(ui: &mut Ui, v: &mut View, x: f32, right: f32) {
+    let width = (right - x).min(640.0);
+    let intro = t!("build-setting-supabase-oauth-intro");
+    let h = kit::paragraph_height(ui, &intro, regular(BODY), width, 19.0);
+    let r = kit::row(ui, h);
+    kit::paragraph(ui, pos2(x, r.top()), &intro, regular(BODY), color(ui, Role::FormTextMuted), width, 19.0);
+    kit::space(ui, 14.0);
+    let client = sc::client().is_some();
+    let r = kit::row(ui, 36.0);
+    let button = Rect::from_min_size(pos2(x, r.top()), vec2(232.0, 36.0));
+    if kit::primary(ui, button, Some(icon::ZAP), &t!("build-setting-supabase-oauth-sign-in"), client && v.oauth.is_none() && !busy(v), "supabase-oauth-sign-in").clicked() {
+        start_sign_in(ui.ctx(), v);
+    }
+    if v.oauth.is_some() {
+        let (_, cancel) = link_at(ui, button.right() + 16.0, button.center().y, &t!("cancel"), "supabase-oauth-cancel");
+        if cancel {
+            if let Some(pending) = v.oauth.take() { pending.cancel(); }
+            v.busy.clear();
+        }
+    }
+    if !client {
+        kit::space(ui, 10.0);
+        note(ui, x, width, &t!("build-setting-supabase-oauth-missing-client"), Role::WarningText);
+    }
+    kit::space(ui, 12.0);
+    let r = kit::row(ui, 20.0);
+    if link_at(ui, x, r.center().y, &t!("build-setting-supabase-self-hosted-link"), "supabase-self-hosted-link").1 {
+        v.manual = true;
+    }
+}
+
+/// Branché par OAuth : le projet, ses actions, puis les réglages qui en dépendent.
+fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, project: &(String, String, String)) {
+    let (_, name, organization) = project;
+    let r = kit::row(ui, 24.0);
+    kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 14.0, color(ui, Role::SuccessMuted));
+    kit::text_at(ui, x + 24.0, r.center().y, &t!("build-setting-supabase-connected-to", project = name.as_str()), semibold(14.0), color(ui, Role::FormText));
+    let url = api_url(&app.project);
+    let detail = [organization.as_str(), url.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+    let r = kit::row(ui, 20.0);
+    kit::text_at(ui, x + 24.0, r.center().y, &detail, regular(NOTE), color(ui, Role::FormTextMuted));
+    let key = api_key(&app.project);
+    let r = kit::row(ui, 20.0);
+    kit::text_at(ui, x + 24.0, r.center().y, &t!("build-setting-supabase-public-key", key = masked(&key).as_str()), regular(NOTE), color(ui, Role::FormTextMuted));
+    kit::space(ui, 12.0);
+    let r = kit::row(ui, 32.0);
+    let idle = !busy(v);
+    let change = Rect::from_min_size(pos2(x, r.top()), vec2(160.0, 32.0));
+    if kit::secondary(ui, change, &t!("build-setting-supabase-change-project"), "supabase-change-project").clicked() && idle { change_project(app, ui.ctx(), v); }
+    let reimport = Rect::from_min_size(pos2(change.right() + 10.0, r.top()), vec2(170.0, 32.0));
+    if kit::secondary(ui, reimport, &t!("build-setting-supabase-reimport-schema"), "supabase-reimport-schema").clicked() && idle {
+        get_schema(app, ui.ctx(), v);
+        refresh_buckets(app, v);
+    }
+    let disconnect = Rect::from_min_size(pos2(reimport.right() + 10.0, r.top()), vec2(120.0, 32.0));
+    if kit::secondary(ui, disconnect, &t!("build-setting-supabase-disconnect"), "supabase-disconnect").clicked() && idle {
+        disconnect_project(app.project.scope(), v);
+        return;
+    }
+    kit::space(ui, 20.0);
+    options(app, ui, v, x, right);
+}
+
+fn fallback_hint(p: &Project, key: &crate::core::project_setting::Key) -> String {
+    let production = key.or(p, "");
+    if connection(p, key).is_set(p) { String::new() }
+    else if !production.trim().is_empty() && connection(p, key).name() != key.name() { format!("{} (Production)", production.trim()) }
+    else { t!("build-setting-integration-unset") }
+}
+
+/// La saisie manuelle : serveur auto-hébergé, émulateur, backend local.
+fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32) {
+    let width = (right - x).min(640.0);
+    note(ui, x, width, &t!("build-setting-supabase-self-hosted-text"), Role::BuildSettingSupabaseNote);
+    if sc::client().is_some() && connected(&app.project).is_none() {
+        let r = kit::row(ui, 22.0);
+        if link_at(ui, x, r.center().y, &t!("build-setting-supabase-oauth-instead"), "supabase-oauth-instead").1 {
+            v.manual = false;
+            start_sign_in(ui.ctx(), v);
+        }
+    }
+    kit::space(ui, 4.0);
+    let top = ui.cursor().top() - 169.0;
     let p = app.project.scope();
-    let on = supabase::ENABLED.on(p);
-    if !on {
-        text(ui, pos2(x, top + 133.0), Align2::LEFT_CENTER, &t!("build-setting-supabase-self-hosted-text"), regular(BODY), color(ui, Role::BuildSettingSupabaseNote));
-    }
-    let cy = if on { top + 133.0 } else { top + 165.0 };
-    if let (_, Some(nv)) = kit::switch_label(ui, x, cy, Id::new("supabase-self-hosted"), &t!("build-setting-supabase-enable-self-hosted"), on, 42.0) {
-        if nv { supabase::ENABLED.set(p, true); } else { reset(p); v.panel = None; }
-    }
-    if !on { kit::goto(ui, top + 210.0); return; }
     let half = (right - 16.0 - x - 16.0) / 2.0;
     let key_x = x + half + 16.0;
     let (_, info) = kit::label_info(ui, x, top + 177.0, &t!("build-setting-supabase-api-url"), Some(t!("build-setting-supabase-tip-url").as_str()));
@@ -135,7 +417,7 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         bound_field(p, ui, v, url_rect, &var, Field::Url);
     } else {
         let key = connection(p, &supabase::URL);
-        let hint = if key.is_set(p) { String::new() } else { t!("build-setting-integration-unset") };
+        let hint = fallback_hint(p, &supabase::URL);
         let saved = key.or(p, "");
         let e = kit::field_with(ui, url_rect, Id::new("supabase-url"), &saved, &hint, kit::any, Border::Normal, FieldOptions { clear: true, ..Default::default() });
         if e.changed { set_conn(p, &supabase::URL, e.text.trim().to_string()); }
@@ -149,11 +431,11 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         api_key(p)
     } else {
         let kkey = connection(p, &supabase::ANON_KEY);
-        let hint = if kkey.is_set(p) { String::new() } else { t!("build-setting-integration-unset") };
+        let hint = if kkey.is_set(p) || supabase::ANON_KEY.is_set(p) { String::new() } else { t!("build-setting-integration-unset") };
         let saved = kkey.or(p, "");
         let e = kit::field_with(ui, key_rect, Id::new("supabase-key"), &saved, &hint, kit::any, Border::Normal, FieldOptions { secret: true, ..Default::default() });
         if e.changed { set_conn(p, &supabase::ANON_KEY, e.text.trim().to_string()); }
-        e.text
+        if e.text.trim().is_empty() { api_key(p) } else { e.text }
     };
     let ready = !api_url(p).is_empty() && !api_key(p).is_empty();
     let b = Rect::from_min_size(pos2(x, top + 250.5), vec2(126.0, 32.0));
@@ -166,14 +448,26 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         kit::accent_button(ui, b, icon::DOWNLOAD, &t!("build-setting-supabase-get-schema"), Id::new("supabase-get-schema"), ready, regular(BODY))
     };
     if !ready { kit::tip_below(ui, Id::new("supabase-schema-tip"), resp.rect, &t!("build-setting-supabase-tip-schema")); }
-    if ready && !fetching && resp.clicked() { v.dialog = Some(Dialog::new()); }
+    if ready && !fetching && resp.clicked() { get_schema(app, ui.ctx(), v); }
+    let p = app.project.scope();
     let key = key_text.trim().to_string();
-    if key.is_empty() { kit::goto(ui, top + 305.5); return; }
-    let kind = key_kind(&key);
+    if key.is_empty() {
+        kit::goto(ui, top + 305.5);
+    } else {
+        stored_key(ui, &key, x, right, top);
+    }
+    kit::space(ui, 8.0);
+    if !api_url(p).is_empty() {
+        options(app, ui, v, x, right);
+    }
+}
+
+fn stored_key(ui: &mut Ui, key: &str, x: f32, right: f32, top: f32) {
+    let kind = key_kind(key);
     let cy = top + 310.5;
     text(ui, pos2(x, cy), Align2::LEFT_CENTER, &t!("build-setting-supabase-stored-key"), regular(BODY), color(ui, Role::FormTextMuted));
     let pill = pill(ui, x + 74.0, cy, &kind_label(kind), color(ui, kind_role(kind)));
-    text(ui, pos2(pill.right() + 10.0, cy + 1.0), Align2::LEFT_CENTER, &masked(&key), regular(NOTE), color(ui, Role::FormTextMuted));
+    text(ui, pos2(pill.right() + 10.0, cy + 1.0), Align2::LEFT_CENTER, &masked(key), regular(NOTE), color(ui, Role::FormTextMuted));
     let pill_id = Id::new("supabase-pill");
     let _ = ui.interact(pill, pill_id, Sense::hover());
     let warning = if kind.secret() { Some((t!("build-setting-supabase-secret-warning"), false)) } else if kind == KeyKind::LegacyAnon { Some((t!("build-setting-supabase-legacy-warning"), true)) } else { None };
@@ -199,6 +493,149 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32,
         if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(LEARN_MORE)); }
     }
     kit::goto(ui, rect.bottom() + 24.0);
+}
+
+/// Bucket du Storage, URL de retour de l'Auth, schéma Postgres.
+fn options(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32) {
+    let width = (right - x).min(640.0);
+    if v.bucket_list.is_none() && v.buckets.is_none() && !refresh_buckets(app, v) {
+        v.bucket_list = Some(vec![]);
+    }
+    let p = app.project.scope();
+    let r = kit::row(ui, 22.0);
+    kit::text_at(ui, x, r.center().y, &t!("build-setting-supabase-storage"), semibold(BODY), color(ui, Role::FormText));
+    kit::space(ui, 6.0);
+    let r = kit::row(ui, 16.0);
+    kit::label(ui, x, r.center().y, &t!("build-setting-supabase-bucket"), false);
+    kit::space(ui, 4.0);
+    let r = kit::row(ui, 32.0);
+    let field = Rect::from_min_size(pos2(x, r.top()), vec2(260.0_f32.min(width), 32.0));
+    let bucket = supabase::BUCKET.get(p).trim().to_string();
+    let list = v.bucket_list.clone().unwrap_or_default();
+    if v.buckets.is_some() {
+        kit::text_at(ui, x, r.center().y, &t!("build-setting-supabase-loading-buckets"), regular(BODY), color(ui, Role::FormTextMuted));
+    } else if !list.is_empty() {
+        let names: Vec<String> = list.iter().map(|b| b.name.clone()).collect();
+        if let Some(name) = kit::dropdown(ui, Id::new("supabase-bucket"), field, &bucket, &t!("build-setting-supabase-choose-bucket"), &names, None) {
+            if let Some(b) = list.iter().find(|b| b.name == name) { sc::choose_bucket(p, b); }
+        }
+    } else {
+        let e = kit::field_with(ui, field, Id::new("supabase-bucket-name"), &bucket, "media", kit::any, Border::Normal, FieldOptions::default());
+        if e.changed { supabase::BUCKET.set(p, e.text.trim().to_string()); }
+        let (_, nv) = kit::switch_label(ui, field.right() + 18.0, field.center().y, Id::new("supabase-private-bucket"), &t!("build-setting-supabase-private-bucket"), supabase::PRIVATE_BUCKET.on(p), 42.0);
+        if let Some(on) = nv { supabase::PRIVATE_BUCKET.set(p, on); }
+    }
+    kit::space(ui, 6.0);
+    let bucket = supabase::BUCKET.get(p).trim().to_string();
+    if bucket.is_empty() {
+        note(ui, x, width, &t!("build-setting-supabase-bucket-missing"), Role::WarningText);
+    } else if supabase::PRIVATE_BUCKET.on(p) {
+        let expiry = crate::setting::integration::supabase::backend::signed_expiry(p);
+        note(ui, x, width, &t!("build-setting-supabase-bucket-private", seconds = expiry), Role::FormTextMuted);
+        kit::space(ui, 4.0);
+        let r = kit::row(ui, 30.0);
+        kit::text_at(ui, x, r.center().y, &t!("build-setting-supabase-signed-expiry"), regular(BODY), color(ui, Role::FormText));
+        let f = Rect::from_min_size(pos2(x + 210.0, r.top()), vec2(110.0, 30.0));
+        let e = kit::field_with(ui, f, Id::new("supabase-signed-expiry"), &supabase::SIGNED_EXPIRY.get(p), "3600", kit::any, Border::Normal, FieldOptions::default());
+        if e.changed { supabase::SIGNED_EXPIRY.set(p, e.text.trim().chars().filter(char::is_ascii_digit).collect::<String>()); }
+    } else {
+        note(ui, x, width, &t!("build-setting-supabase-bucket-public"), Role::FormTextMuted);
+    }
+    kit::space(ui, 16.0);
+    let r = kit::row(ui, 16.0);
+    kit::label(ui, x, r.center().y, &t!("build-setting-supabase-auth-redirect"), false);
+    kit::space(ui, 4.0);
+    let r = kit::row(ui, 32.0);
+    let field = Rect::from_min_size(pos2(x, r.top()), vec2(360.0_f32.min(width), 32.0));
+    let default = default_auth_redirect(p);
+    let e = kit::field_with(ui, field, Id::new("supabase-auth-redirect"), &supabase::AUTH_REDIRECT.get(p), &default, kit::any, Border::Normal, FieldOptions { clear: true, ..Default::default() });
+    if e.changed { supabase::AUTH_REDIRECT.set(p, e.text.trim().to_string()); }
+    kit::space(ui, 4.0);
+    let help = if connected(p).is_some() { t!("build-setting-supabase-auth-redirect-help-connected", url = auth_redirect(p).as_str()) } else { t!("build-setting-supabase-auth-redirect-help", url = auth_redirect(p).as_str()) };
+    note(ui, x, width, &help, Role::FormTextMuted);
+    kit::space(ui, 16.0);
+    let r = kit::row(ui, 16.0);
+    kit::label(ui, x, r.center().y, &t!("build-setting-supabase-schema"), false);
+    kit::space(ui, 4.0);
+    let r = kit::row(ui, 32.0);
+    let field = Rect::from_min_size(pos2(x, r.top()), vec2(200.0, 32.0));
+    let e = kit::field_with(ui, field, Id::new("supabase-schema-name"), &supabase::SCHEMA.get(p), "public", kit::any, Border::Normal, FieldOptions::default());
+    if e.changed { supabase::SCHEMA.set(p, e.text.trim().to_string()); }
+}
+
+fn status(ui: &mut Ui, v: &View, x: f32, right: f32) {
+    let width = (right - x).min(640.0);
+    if !v.busy.is_empty() {
+        kit::space(ui, 10.0);
+        let r = kit::row(ui, 20.0);
+        kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::LOADER, 13.0, color(ui, Role::FormTextMuted));
+        kit::text_at(ui, x + 22.0, r.center().y, &v.busy, regular(NOTE), color(ui, Role::FormTextMuted));
+    }
+    if !v.notice.is_empty() {
+        kit::space(ui, 8.0);
+        note(ui, x, width, &v.notice, if v.error { Role::ErrorText } else { Role::FormTextMuted });
+    }
+}
+
+/// La liste des projets de toutes les organisations du compte Supabase.
+fn picker(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
+    kit::dim_alpha(ctx, "supabase-oauth-dim", 115);
+    let rect = Rect::from_center_size(ctx.content_rect().center(), vec2(560.0, 480.0));
+    let mut close = false;
+    let mut chosen: Option<sc::SupaProject> = None;
+    egui::Area::new(Id::new("supabase-oauth-projects")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
+        ui.allocate_rect(rect, Sense::click());
+        ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
+        let x = rect.left() + 24.0;
+        let right = rect.right() - 24.0;
+        kit::text_at(ui, x, rect.top() + 30.0, &t!("build-setting-supabase-choose-project"), semibold(15.0), color(ui, Role::FormText));
+        let search = Rect::from_min_size(pos2(x, rect.top() + 50.0), vec2(right - x, 34.0));
+        let sid = Id::new("supabase-project-search");
+        kit::field_frame(ui, search, ui.memory(|m| m.has_focus(sid)), Border::Normal);
+        kit::line_edit(ui, search, sid, &mut v.query, Some(t!("build-setting-supabase-search-project").as_str()), (10, 10), false);
+        let list = Rect::from_min_max(pos2(x, search.bottom() + 12.0), pos2(right, rect.bottom() - 58.0));
+        ui.painter().rect(list, 6, Color32::TRANSPARENT, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
+        let query = v.query.trim().to_lowercase();
+        let projects: Vec<sc::SupaProject> = v.project_list.iter().filter(|p| query.is_empty() || p.name.to_lowercase().contains(&query) || p.organization.to_lowercase().contains(&query) || p.reference.contains(&query)).cloned().collect();
+        if v.projects.is_some() {
+            kit::text_at(ui, list.left() + 14.0, list.top() + 22.0, &t!("build-setting-supabase-oauth-listing"), regular(BODY), color(ui, Role::FormTextMuted));
+        } else if projects.is_empty() {
+            kit::text_at(ui, list.left() + 14.0, list.top() + 22.0, &t!("build-setting-supabase-oauth-no-project"), regular(BODY), color(ui, Role::FormTextMuted));
+        } else {
+            let inner = list.shrink2(vec2(4.0, 4.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
+                ui.set_width(inner.width());
+                egui::ScrollArea::vertical().id_salt("supabase-project-list").auto_shrink([false, false]).show(ui, |ui| {
+                    let mut organization: Option<&str> = None;
+                    for project in &projects {
+                        if organization != Some(project.organization.as_str()) {
+                            organization = Some(project.organization.as_str());
+                            let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
+                            kit::text_at(ui, row.left() + 10.0, row.center().y + 3.0, &project.organization.to_uppercase(), semibold(11.0), color(ui, Role::FormTextMuted));
+                        }
+                        let (row, hit) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+                        let active = project.active();
+                        if hit.hovered() && active { ui.painter().rect_filled(row, 5, color(ui, Role::FormHover)); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+                        let ink = if active { color(ui, Role::FormText) } else { color(ui, Role::FormTextMuted) };
+                        kit::text_at(ui, row.left() + 12.0, row.center().y, &project.name, regular(BODY), ink);
+                        let detail = if active { project.region.clone() } else { t!("build-setting-supabase-project-paused") };
+                        let galley = ui.painter().layout_no_wrap(detail.clone(), regular(NOTE), color(ui, Role::FormTextMuted));
+                        kit::text_at(ui, row.right() - 12.0 - galley.size().x, row.center().y, &detail, regular(NOTE), color(ui, Role::FormTextMuted));
+                        if hit.clicked() && active { chosen = Some(project.clone()); }
+                    }
+                });
+            });
+        }
+        let cancel = Rect::from_min_size(pos2(right - 84.0, rect.bottom() - 46.0), vec2(84.0, 32.0));
+        if kit::secondary(ui, cancel, &t!("cancel"), "supabase-oauth-picker-cancel").clicked() { close = true; }
+    });
+    if let Some(project) = chosen { connect_project(app, ctx, v, project); return; }
+    if close || ctx.input(|i| i.key_pressed(Key::Escape)) {
+        v.picking = false;
+        v.tokens = None;
+        v.projects = None;
+        v.busy.clear();
+    }
 }
 
 fn flutterflow_icons(size: f32) -> egui::FontId {
@@ -506,6 +943,7 @@ fn dialog(app: &mut FlowApp, ctx: &egui::Context, v: &mut View) {
             _ if key.is_empty() => { d.error = Some(ENTER_KEY); }
             KeyKind::Publishable | KeyKind::LegacyAnon => { d.error = Some(PUBLISHABLE_KEY); }
             kind => {
+                v.typed_secret = Some(key.clone());
                 start_fetch(&app.project, v, key, kind, ctx);
                 return;
             }

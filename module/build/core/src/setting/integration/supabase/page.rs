@@ -1,11 +1,12 @@
 use crate::core::model::Project;
-use crate::setting::project_setup::environment::model::{connection, connection_value};
+use crate::setting::project_setup::environment::model::{connection, inherited_value};
 use crate::core::project_setting::{self as setting, supabase};
 use ecolor::Color32;
 use serde::{Deserialize, Serialize};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/integrations/supabase/setup/";
-pub const OAUTH_URL: &str = "https://supabase.com/dashboard/projects";
+pub const OAUTH_APPS: &str = "https://supabase.com/dashboard/org/_/apps";
+pub const URL_CONFIGURATION: &str = "https://supabase.com/docs/guides/auth/redirect-urls";
 pub const LEARN_MORE: &str = "https://supabase.com/docs/guides/api/api-keys";
 
 pub const SUBTITLE: &str = "Connect to your Supabase project and fetch your database schemas.";
@@ -17,7 +18,7 @@ pub const TIP_KEY: &str = "Your project's publishable key (sb_publishable_...) f
 pub const TIP_SCHEMA: &str = "Add the API URL and API key first.";
 pub const SECRET_WARNING: &str = "This is a secret key. Secret keys bypass Row Level Security and must never ship inside an app. Use your publishable key (sb_publishable_...) here instead.";
 pub const LEGACY_WARNING: &str = "This is a legacy anon key (JWT). Supabase is retiring legacy API keys in late 2026. If this is a Supabase-hosted project on a custom domain, paste your publishable key (sb_publishable_...) from Supabase > Project Settings > API Keys here now. If you self-host Supabase, your gateway needs to accept publishable keys first; once it does, paste the key here and re-publish.";
-pub const DIALOG_TEXT: &str = "Reading your schema requires a secret key (sb_secret_...) or a legacy service_role key; publishable and anon keys can no longer read it. FullApp uses the key for this one request and never stores it.";
+pub const DIALOG_TEXT: &str = "Reading your schema requires a secret key (sb_secret_...) or a legacy service_role key; publishable and anon keys can no longer read it. FullApp keeps it in your system keychain (Admin access), never in the project.";
 pub const DIALOG_HINT: &str = "sb_secret_... or service_role key";
 pub const ENTER_KEY: &str = "Enter a key.";
 pub const PUBLISHABLE_KEY: &str = "This is a publishable key. Reading the schema needs a secret key (sb_secret_...).";
@@ -134,14 +135,56 @@ impl Field {
 pub fn url_variable(p: &Project) -> Option<UrlVariable> { variable(p, Field::Url) }
 
 pub fn variable(p: &Project, field: Field) -> Option<UrlVariable> {
-    serde_json::from_str(&connection_value(p, &field.variable())).ok()
+    serde_json::from_str(&inherited_value(p, &field.variable())).ok()
 }
 
 pub fn api_url(p: &Project) -> String {
-    match url_variable(p) { Some(v) => v.value(), None => connection_value(p, &supabase::URL) }.trim().to_string()
+    match url_variable(p) { Some(v) => v.value(), None => inherited_value(p, &supabase::URL) }.trim().to_string()
 }
 pub fn api_key(p: &Project) -> String {
-    match variable(p, Field::AnonKey) { Some(v) => v.value(), None => connection_value(p, &supabase::ANON_KEY) }.trim().to_string()
+    match variable(p, Field::AnonKey) { Some(v) => v.value(), None => inherited_value(p, &supabase::ANON_KEY) }.trim().to_string()
+}
+
+/// Supabase est allumé et a son URL et sa clé publique : seul cas où l'export
+/// écrit du code Supabase.
+pub fn ready(p: &Project) -> bool {
+    supabase::ENABLED.on(p) && !api_url(p).is_empty() && !api_key(p).is_empty()
+}
+
+/// Le projet Supabase branché par la connexion OAuth : (ref, nom, organisation).
+pub fn connected(p: &Project) -> Option<(String, String, String)> {
+    let reference = inherited_value(p, &supabase::PROJECT_REF).trim().to_string();
+    if reference.is_empty() || api_url(p).is_empty() { return None; }
+    let name = inherited_value(p, &supabase::PROJECT_NAME).trim().to_string();
+    Some((reference.clone(), if name.is_empty() { reference } else { name }, inherited_value(p, &supabase::ORGANIZATION).trim().to_string()))
+}
+
+/// Où Supabase renvoie l'utilisateur après une connexion Google/Apple/GitHub,
+/// la confirmation d'un email ou la réinitialisation d'un mot de passe :
+/// le lien profond de l'app (`<schéma>://login-callback`) sauf réglage.
+pub fn auth_redirect(p: &Project) -> String {
+    let own = supabase::AUTH_REDIRECT.get(p).trim().to_string();
+    if !own.is_empty() { return own; }
+    default_auth_redirect(p)
+}
+
+pub fn default_auth_redirect(p: &Project) -> String {
+    format!("{}://login-callback", crate::setting::general::app_details::url_scheme(p))
+}
+
+/// Oublie le projet branché dans l'environnement courant (URL, clé, projet) ;
+/// Supabase reste allumé et le schéma importé reste là.
+pub fn disconnect(p: &mut Project) {
+    for key in [supabase::URL, supabase::ANON_KEY, supabase::PROJECT_REF, supabase::PROJECT_NAME, supabase::ORGANIZATION] {
+        let scoped = connection(p, &key);
+        scoped.clear(p);
+    }
+    for key in [supabase::URL_VARIABLE, supabase::ANON_KEY_VARIABLE] {
+        let scoped = connection(p, &key);
+        scoped.clear(p);
+    }
+    supabase::BUCKET.clear(p);
+    crate::core::project_setting::local::SUPABASE.clear(p);
 }
 
 pub fn set_conn(p: &mut Project, key: &setting::Key, value: impl Into<String>) {
@@ -150,7 +193,7 @@ pub fn set_conn(p: &mut Project, key: &setting::Key, value: impl Into<String>) {
 }
 
 pub fn reset(p: &mut Project) {
-    let fields: [&setting::Key; 4] = [&supabase::URL, &supabase::ANON_KEY, &supabase::URL_VARIABLE, &supabase::ANON_KEY_VARIABLE];
+    let fields: [&setting::Key; 7] = [&supabase::URL, &supabase::ANON_KEY, &supabase::URL_VARIABLE, &supabase::ANON_KEY_VARIABLE, &supabase::PROJECT_REF, &supabase::PROJECT_NAME, &supabase::ORGANIZATION];
     p.settings.retain(|k, _| !fields.iter().any(|f| k == f.name() || (k.starts_with(crate::core::project_setting::environment::PREFIX) && k.ends_with(&format!(".{}", f.name())))));
     supabase::ENABLED.set(p, false);
 }
@@ -158,27 +201,42 @@ pub fn reset(p: &mut Project) {
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];
     if !supabase::ENABLED.on(p) { return v; }
-    let url_set = url_variable(p).is_some() || !connection_value(p, &supabase::URL).trim().is_empty();
+    let url_set = url_variable(p).is_some() || !inherited_value(p, &supabase::URL).trim().is_empty();
     let key = api_key(p);
-    let key_absent = !connection(p, &supabase::ANON_KEY).is_set(p) && variable(p, Field::AnonKey).is_none();
+    let key_absent = !connection(p, &supabase::ANON_KEY).is_set(p) && !supabase::ANON_KEY.is_set(p) && variable(p, Field::AnonKey).is_none();
     if !url_set { v.push((2, "Supabase Setup: Project uses Supabase but Project URL is not valid".into())); }
     if key.is_empty() {
         if key_absent && !url_set { v.push((2, "Supabase Setup: Project uses Supabase but API key is not valid".into())); }
         else { v.push((2, "Supabase Setup: Project uses Supabase but API key is not specified".into())); }
     } else if key_kind(&key).secret() {
         let env = crate::editor::data::schema::env_name(&p.current_env);
-        v.push((2, format!("Supabase Setup: Supabase secret key detected for {env}. Secret keys bypass Row Level Security and must never ship inside an app. Replace it with your publishable key (sb_publishable_...) in Settings > Supabase.")));
+        v.push((2, format!("Supabase Setup: Supabase secret key detected for {env}. Secret keys bypass Row Level Security and must never ship inside an app. Replace it with your publishable key (sb_publishable_...) in Project Settings › Backend › Supabase.")));
     }
     v
 }
 
 #[derive(Clone, Default)]
 pub struct View {
-    pub tab: usize,
     pub pass: u64,
     pub panel: Option<Panel>,
     pub dialog: Option<Dialog>,
     pub fetching: Option<std::sync::Arc<std::sync::Mutex<Option<Result<serde_json::Value, String>>>>>,
+    /// La clé secrète tapée dans la boîte de dialogue, gardée au trousseau si le schéma est lu.
+    pub typed_secret: Option<String>,
+    /// La saisie manuelle (serveur auto-hébergé, émulateur, backend local).
+    pub manual: bool,
+    pub oauth: Option<super::connect::Pending>,
+    pub projects: Option<super::connect::Job<(super::connect::Tokens, Vec<super::connect::SupaProject>)>>,
+    pub tokens: Option<super::connect::Tokens>,
+    pub project_list: Vec<super::connect::SupaProject>,
+    pub picking: bool,
+    pub query: String,
+    pub connecting: Option<super::connect::Job<(super::connect::Tokens, super::connect::Fetched)>>,
+    pub buckets: Option<super::connect::Job<Vec<super::connect::Bucket>>>,
+    pub bucket_list: Option<Vec<super::connect::Bucket>>,
+    pub busy: String,
+    pub notice: String,
+    pub error: bool,
 }
 
 #[derive(Clone, Default)]

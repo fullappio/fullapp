@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 export 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -7,30 +7,53 @@ class SupaFlow {
   static const publicKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'public-anon-key');
   static const schema = 'public';
   static const defaultBucket = '';
-  static const redirectUrl = '';
+  static const privateBucket = true;
+  static const signedUrlExpiry = 3600;
+  static const redirectUrl = 'onlineactions://login-callback';
+  static bool _ready = false;
+
+  /// Supabase answered at start-up: false when its URL or key is missing.
+  static bool get ready => _ready;
+
+  /// Where Supabase Auth sends the user back (OAuth, email confirmation,
+  /// password reset): the app's deep link on Android and iOS, the Site URL of
+  /// the Supabase project on the web.
+  static String? get authRedirect => kIsWeb || redirectUrl.isEmpty ? null : redirectUrl;
   static SupabaseClient get client => Supabase.instance.client;
-  static User? get currentUser => client.auth.currentUser;
+  static User? get currentUser => _ready ? client.auth.currentUser : null;
   static Future<void> initialize() async {
-    if (projectUrl.isEmpty || publicKey.isEmpty) { throw StateError('Set Supabase URL and public key for this environment.'); }
+    if (projectUrl.isEmpty || publicKey.isEmpty) {
+      debugPrint('Supabase is not configured: set its URL and public key in Project Settings > Backend > Supabase.');
+      return;
+    }
     await Supabase.initialize(url: projectUrl, publishableKey: publicKey, postgrestOptions: const PostgrestClientOptions(schema: schema));
+    _ready = true;
   }
   static SupabaseQueryBuilder table(String name) => client.from(name);
   static Future<AuthResponse> signIn(String email, String password) => client.auth.signInWithPassword(email: email, password: password);
-  static Future<AuthResponse> signUp(String email, String password) => client.auth.signUp(email: email, password: password, emailRedirectTo: redirectUrl.isEmpty ? null : redirectUrl);
+  static Future<AuthResponse> signUp(String email, String password) => client.auth.signUp(email: email, password: password, emailRedirectTo: authRedirect);
   static Future<void> signOut() => client.auth.signOut();
-  static Future<void> resetPassword(String email) => client.auth.resetPasswordForEmail(email, redirectTo: redirectUrl.isEmpty ? null : redirectUrl);
-  static Future<bool> signInWithOAuth(OAuthProvider provider) => client.auth.signInWithOAuth(provider, redirectTo: redirectUrl.isEmpty ? null : redirectUrl);
-  static Future<String> upload(String path, Uint8List bytes) => client.storage.from(defaultBucket).uploadBinary(path, bytes);
-  static Future<String> fileUrl(String path) async => await signedUrl(path);
-  static Future<String> signedUrl(String path, {int expiresIn = 3600}) => client.storage.from(defaultBucket).createSignedUrl(path, expiresIn);
+  static Future<void> resetPassword(String email) => client.auth.resetPasswordForEmail(email, redirectTo: authRedirect);
+  static Future<bool> signInWithOAuth(OAuthProvider provider) => client.auth.signInWithOAuth(provider, redirectTo: authRedirect);
+  static Future<String> upload(String path, Uint8List bytes, {String? bucket}) => client.storage.from(bucket ?? defaultBucket).uploadBinary(path, bytes);
+
+  /// The URL of an uploaded file: a signed URL for a private bucket, the
+  /// public URL otherwise.
+  static Future<String> fileUrl(String path, {String? bucket}) async {
+    final storage = client.storage.from(bucket ?? defaultBucket);
+    return privateBucket ? await storage.createSignedUrl(path, signedUrlExpiry) : storage.getPublicUrl(path);
+  }
+  static Future<String> signedUrl(String path, {int expiresIn = signedUrlExpiry, String? bucket}) => client.storage.from(bucket ?? defaultBucket).createSignedUrl(path, expiresIn);
 }
 
 abstract class SupabaseTable {
   SupabaseTable(this.tableName);
   final String tableName;
 
-  Future<Map<String, dynamic>> insert(Map<String, dynamic> data) async =>
-      Map<String, dynamic>.from(await SupaFlow.client.from(tableName).insert(data).select().single());
+  Future<Map<String, dynamic>> insert(Map<String, dynamic> data) async {
+    final rows = await SupaFlow.client.from(tableName).insert(data).select();
+    return Map<String, dynamic>.from(rows.first);
+  }
 
   Future<List<Map<String, dynamic>>> update({
     required Map<String, dynamic> data,

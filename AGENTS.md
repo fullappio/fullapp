@@ -296,14 +296,53 @@ les options des trois plateformes, et allume Firebase : aucune étape manuelle. 
 Accès admin est utilisé pour les mêmes appels. `FULLAPP_FIREBASE_API` remplace l'adresse de l'API (tests). Ce qui
 manque si aucun des deux n'est fourni est dit dans le panneau (clés à définir, compte de service à enregistrer).
 
+**Connexion Supabase** (`module/build/core/src/setting/integration/supabase/connect.rs`, interface
+`module/build/src/setting/integration/supabase/page.rs`) : allumer Supabase, puis « Se connecter avec Supabase ». Le
+navigateur ouvre `https://api.supabase.com/v1/oauth/authorize` (PKCE) ; le retour arrive sur la boucle locale à port fixe
+`http://localhost:54317/callback` (`connect::REDIRECT_URI`, à déclarer tel quel dans l'app OAuth ; si le port est pris,
+le panneau le dit) et le code est échangé sur `/v1/oauth/token` (Basic `client_id:secret`). On choisit ensuite le projet
+dans une liste groupée par organisation (projets en pause grisés) ; FullApp lit seul l'URL `https://<ref>.supabase.co`,
+la clé publique et la clé secrète (`/v1/projects/{ref}/api-keys?reveal=true`), importe le schéma (`/rest/v1/` avec la
+clé secrète), liste les buckets (un seul : choisi d'office ; sinon liste ; un bucket privé fait rendre des URL signées
+par Upload/Save Media) et ajoute l'URL de retour de l'auth à `uri_allow_list` du projet. Les jetons d'accès et de
+rafraîchissement et la clé secrète vont au trousseau (Accès admin, emplacements `supabase-oauth` et
+`supabase-secret-key`) : l'onglet Backend s'en sert pour l'API Management (Edge Functions, secrets) et rafraîchit le
+jeton expiré ; plus de `sbp_` à coller. Connecté : nom du projet, « Changer de projet », « Réimporter le schéma »
+(sans redemander la clé), « Déconnecter » (oublie le projet de l'environnement courant et les secrets ; Supabase reste
+allumé). Éteindre l'interrupteur garde la configuration. Le lien « Serveur auto-hébergé » garde la saisie URL + clé
+(sans onglets). Sous la connexion : bucket, URL signées (durée), URL de retour de l'auth (défaut
+`<schéma de l'app>://login-callback`, filtre d'intention Android et `CFBundleURLSchemes` iOS ajoutés à l'export ; sur le
+web, la Site URL du projet), schéma Postgres. Une valeur vide d'un environnement reprend celle de Production.
+Rien de Supabase n'est exporté (fichier, `SupaFlow`, import dans `main`) tant que Supabase est éteint ou sans URL ni
+clé ; les actions le disent dans le panneau des problèmes. `SupaFlow.initialize` ne lève plus (try/catch dans `main`).
+
+- Client OAuth : `FULLAPP_SUPABASE_CLIENT_ID` et `FULLAPP_SUPABASE_CLIENT_SECRET` (environnement, sinon lus à la
+  compilation par `option_env!` ; `script/build_dev_mac.sh` charge `~/.config/fullapp/oauth.env`, hors du dépôt). Sans
+  eux, le panneau le dit et propose le serveur auto-hébergé. L'app OAuth se crée dans Supabase › Organization settings ›
+  OAuth Apps (« Publish OAuth app »), callback `http://localhost:54317/callback`, scopes : Organizations Read,
+  Projects Read, Secrets Read/Write, Storage Read, Edge Functions Read, Auth Read/Write.
+- Tests : `FULLAPP_SUPABASE_MANAGEMENT` remplace l'API Management, `FULLAPP_SUPABASE_PROJECT_URL` le modèle d'URL des
+  projets (`{ref}`) ; `connect::fake` est un faux Supabase complet.
+- Projet de test `golden/project/supabase_actions.json` (valeurs factices ; chaque action : lignes, requête d'un widget,
+  RPC, Edge Function, envoi de médias, email, Google, Apple, GitHub, changement d'email et de mot de passe).
+
+```sh
+cargo test -p fullapp-build-core supabase                        # connexion (faux serveur), export, rien si éteint
+cargo test -p fullapp-build-core supabase_end_to_end -- --ignored --nocapture
+# le code exporté contre l'émulateur (4200, FULLAPP_SUPABASE) : compte, connexion, mots de passe, email, lignes
+```
+
+L'émulateur ne sert ni RPC, ni Edge Functions, ni Storage, ni OAuth : ces actions sont vérifiées par le code exporté
+(`dart analyze`) et les tests du code généré.
+
 **Ordre des backends** (`setting/app_setting/backend_order.rs`, `editor/left/rail_order.rs`) : l'onglet Backend et la
 liste des Réglages partagent le même ordre ; tant que l'utilisateur n'a pas glissé un onglet, le backend dont le type
 d'authentification est actif passe en premier. Un glisser-déposer (rail ou onglets Backend) fixe l'ordre et prime
 ensuite sur la règle ; il est gardé dans les préférences (`build_left_rail_order`, `build_backend_order`).
 
 **Accès admin** (`setting/app_setting/admin_access.rs`) : sous chaque backend, la clé qui permet à FullApp de lire et de
-modifier le backend — compte de service Firebase (JSON), clé secrète et jeton d'accès Supabase (`sbp_`, API Management
-pour Edge Functions et secrets), clé API Appwrite. Gardée dans le trousseau (`fullapp_account::Vault::secret`, service
+modifier le backend — compte de service Firebase (JSON), clé secrète et jetons OAuth Supabase (ou, pour un serveur
+auto-hébergé, jeton d'accès `sbp_` ; API Management pour Edge Functions et secrets), clé API Appwrite. Gardée dans le trousseau (`fullapp_account::Vault::secret`, service
 `dev.fullapp.studio`, nom `backend:<emplacement>:<identité du backend>` ; sans trousseau `<data>/backend-secrets.json`
 en 600), jamais dans le projet ni dans le code exporté (testé). Les émulateurs Firebase locaux n'en demandent pas.
 

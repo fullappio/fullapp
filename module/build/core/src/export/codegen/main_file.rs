@@ -17,7 +17,8 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("import '{}';\n", n.component_path(&component.name)));
     }
     t.push_str(&format!("import 'package:flutter_localizations/flutter_localizations.dart';\nimport '{}';\n", n.support("internationalization.dart")));
-    if setting::supabase::ENABLED.on(project) {t.push_str("import 'backend/supabase/supabase.dart';\n");}
+    let supabase = crate::setting::integration::supabase::page::ready(project);
+    if supabase {t.push_str("import 'backend/supabase/supabase.dart';\n");}
     let initial_name = project.page(project.initial_page).or(project.pages.first()).map(|p| p.name.as_str()).unwrap_or("HomePage");
     let initial = n.page_class(initial_name);
     let initial_name = pascal(initial_name);
@@ -37,7 +38,10 @@ pub fn main_file(project: &Project) -> CodeFile {
         t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
             .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(&users)));
     }
-    if setting::supabase::ENABLED.on(project) {t=t.replace(&init_localizations,&format!("  await SupaFlow.initialize();\n{init_localizations}"));}
+    if supabase {
+        // Une app dont Supabase ne répond pas démarre quand même : ses actions Supabase échoueront avec un message.
+        t = t.replace(&init_localizations, &format!("  try {{\n    await SupaFlow.initialize();\n  }} catch (e) {{\n    debugPrint('Supabase could not start: $e');\n  }}\n{init_localizations}"));
+    }
     for (import, call) in crate::setting::integration::main_init(project) {
         t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{import}\n"), 1);
         t = t.replace(&init_localizations, &format!("  {call}\n{init_localizations}"));

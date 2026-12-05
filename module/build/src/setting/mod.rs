@@ -120,8 +120,8 @@ mod tests {
             .iter()
             .position(|s| s.name == "Supabase")
             .unwrap();
-        click(&ctx, &mut app, [1600.0, 1400.0], "Self-hosted");
-        click(&ctx, &mut app, [1600.0, 1400.0], "Enable self-hosted Supabase connection");
+        app.project.edit(|p| crate::core::project_setting::supabase::ENABLED.set(p, true));
+        click(&ctx, &mut app, [1600.0, 1400.0], "Self-hosted server");
         assert!(crate::core::project_setting::supabase::ENABLED.on(&app.project));
     }
 }

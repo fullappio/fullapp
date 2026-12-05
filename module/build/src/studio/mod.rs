@@ -467,6 +467,10 @@ impl FlowApp {
                         if let Some(n) = args.value("--settings-section").and_then(|v| v.parse().ok()) {
                             app.schema.settings_sel = n;
                         }
+                        // Réglages › Backend ouvert sur un backend précis (captures).
+                        if let Some(name) = args.value("--settings-backend") {
+                            app.schema.settings_focus = Some(name.to_string());
+                        }
                         LeftTab::Settings
                     }
                     "state" => LeftTab::AppState,

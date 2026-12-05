@@ -7,7 +7,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
     let label = crate::action::def(&c.kind).map(|d| d.label).unwrap_or("Action");
     let empty = |k: &str| c.get(k).trim().is_empty();
     let needs_firebase = |v: &mut Vec<String>| if !firebase(p) { v.push(FIREBASE_SETUP.into()) };
-    let needs_supabase = |v: &mut Vec<String>| if !supabase(p) { v.push(format!("{label} needs Supabase: enable it in Settings -> Supabase.")) };
+    let needs_supabase = |v: &mut Vec<String>| if !supabase(p) { v.push(crate::action::online::supabase_missing(label, p)) };
     let needs_appwrite = |v: &mut Vec<String>| if !appwrite(p) { v.push(format!("{label} needs Appwrite: enable it and set the API endpoint and project ID in Settings -> Appwrite.")) };
     match c.kind.as_str() {
         "create_document" | "update_document" => {
@@ -54,7 +54,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         "insert_row" | "update_row" | "delete_row" | "query_rows" => {
             needs_supabase(&mut v);
             match table(p, c.get("table")) {
-                None => v.push(format!("{label}: the table \"{}\" isn't in the Supabase schema. Run \"Get Schema\" in Settings -> Supabase.", c.get("table"))),
+                None => v.push(format!("{label}: the table \"{}\" isn't in the Supabase schema. Reimport the schema in Project Settings › Backend › Supabase.", c.get("table"))),
                 Some(t) => {
                     if c.kind != "delete_row" && c.kind != "query_rows" {
                         if field_lines(c.get("fields")).is_empty() {
@@ -178,6 +178,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "upload_save_media" if !media_to_firebase(p) && !supabase(p) && !appwrite(p) => v.push("Firebase Auth, Supabase or Appwrite must be properly configured in order to upload data.".into()),
+        "upload_save_media" if supabase_uploads(p) && setting::supabase::BUCKET.is_blank(p) => v.push("Upload/Save Media sends the files to Supabase Storage: choose its bucket in Project Settings › Backend › Supabase.".into()),
         "trigger_push_notification" => {
             if !setting::push::ENABLED.on(p) || !firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
                 v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
@@ -593,8 +594,11 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             };
             let upload = if media_to_firebase(p) {
                 "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
-            } else if supabase(p) && !crate::setting::integration::appwrite::auth(p) {
-                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&setting::supabase::BUCKET.get(p)))
+            } else if supabase_uploads(p) {
+                if setting::supabase::BUCKET.is_blank(p) {
+                    return Some(vec![]);
+                }
+                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(setting::supabase::BUCKET.get(p).trim()))
             } else {
                 "(await Future.wait(selectedMedia.map((m) async => await AppwriteBackend.uploadBytes(m.bytes, m.storagePath.split('/').last),),)).toList()".to_string()
             };

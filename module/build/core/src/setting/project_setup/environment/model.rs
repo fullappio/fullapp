@@ -46,6 +46,14 @@ pub fn connection_value(p: &Project, key: &Key) -> String {
     connection(p, key).or(p, "")
 }
 
+/// La valeur de l'environnement courant, ou celle de Production quand
+/// l'environnement n'en a pas : un backend réglé une fois en Production sert
+/// aussi en Development tant qu'on ne lui donne pas d'autre valeur.
+pub fn inherited_value(p: &Project, key: &Key) -> String {
+    let own = connection_value(p, key);
+    if own.trim().is_empty() { key.or(p, "") } else { own }
+}
+
 pub fn visible_environments(p: &Project) -> Vec<String> {
     environments(p).into_iter().filter(|name| name != "Development"
         || p.current_env == "Development"
@@ -135,5 +143,16 @@ mod tests {
         assert_eq!(connection_value(&p, &setting::web::DOMAIN), "staging.example.com");
         p.current_env = "Production".into();
         assert_eq!(connection_value(&p, &setting::web::DOMAIN), "production.example.com");
+    }
+
+    #[test]
+    fn an_empty_environment_value_falls_back_to_production() {
+        let mut p = Project::blank("Inherited");
+        setting::supabase::URL.set(&mut p, "https://prod.example");
+        add_environment(&mut p, "Staging");
+        assert_eq!(connection_value(&p, &setting::supabase::URL), "");
+        assert_eq!(inherited_value(&p, &setting::supabase::URL), "https://prod.example");
+        connection(&p, &setting::supabase::URL).set(&mut p, "https://staging.example");
+        assert_eq!(inherited_value(&p, &setting::supabase::URL), "https://staging.example");
     }
 }

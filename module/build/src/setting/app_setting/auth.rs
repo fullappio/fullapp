@@ -352,6 +352,9 @@ pub(crate) mod tests {
         setting::auth::TYPE.set(&mut p, "Supabase");
         assert!(issues(&p).contains(&(2, ERROR_SUPABASE.to_string())));
         setting::supabase::ENABLED.set(&mut p, true);
+        assert!(issues(&p).contains(&(2, ERROR_SUPABASE.to_string())), "switched on but not connected yet");
+        setting::supabase::URL.set(&mut p, "https://example.supabase.co");
+        setting::supabase::ANON_KEY.set(&mut p, "sb_publishable_example");
         assert!(!issues(&p).iter().any(|i| i.0 == 2));
         setting::auth::TYPE.set(&mut p, "Appwrite");
         assert!(issues(&p).contains(&(2, ERROR_APPWRITE.to_string())));

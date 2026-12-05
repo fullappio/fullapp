@@ -59,7 +59,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     let config: std::collections::BTreeMap<String, &BackendQuery> = queries.iter().map(|n| (n.id.to_string(), n.inspector.backend.as_ref().unwrap())).collect();
     text.push_str(&format!("\nfinal Map<String, dynamic> {backend_configurations} = (jsonDecode({}) as Map).cast<String, dynamic>();\n", state_literal(VarType::String,&serde_json::to_string(&config).unwrap()), backend_configurations = names.backend_configurations));
     let firestore = uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document);
-    let supabase = uses_query(project, QueryKind::Supabase);
+    let supabase = uses_query(project, QueryKind::Supabase) && crate::setting::integration::supabase::page::ready(project);
     let appwrite = uses_query(project, QueryKind::Appwrite) && crate::setting::integration::appwrite::enabled(project) && crate::setting::integration::appwrite::configured(project);
     let algolia = uses_query(project, QueryKind::Algolia);
     let sqlite = uses_sqlite(project);
@@ -81,7 +81,8 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         text.push_str(&format!("    case '{}':\n",node.id));
         let expression = match query.kind {
             QueryKind::Collection | QueryKind::Document => names.apply("«firestore_query»(q, values, pageLimit)"),
-            QueryKind::Supabase => names.apply("«supabase_query»(q, values, pageLimit)"),
+            QueryKind::Supabase if supabase => names.apply("«supabase_query»(q, values, pageLimit)"),
+            QueryKind::Supabase => "Stream.error(StateError('Connect Supabase in Project Settings > Backend > Supabase.'))".into(),
             QueryKind::Appwrite if appwrite => names.apply("«appwrite_query»(q, values, pageLimit)"),
             QueryKind::Appwrite => "Stream.error(StateError('Enable and connect Appwrite in Settings.'))".into(),
             QueryKind::Algolia => format!("Stream.fromFuture({algolia_query}(q, values, {}, {}))",state_literal(VarType::String,&crate::core::project_setting::algolia::APP_ID.get(project)),state_literal(VarType::String,&crate::core::project_setting::algolia::SEARCH_KEY.get(project)), algolia_query = names.algolia_query),
