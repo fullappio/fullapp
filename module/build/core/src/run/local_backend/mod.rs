@@ -112,6 +112,7 @@ pub fn demo_options(project_id: &str) -> BTreeMap<String, String> {
 
 pub fn enable_firebase(p: &mut Project, project_id: &str) {
     setting::local::FIREBASE.set(p, true);
+    setting::firebase::ENABLED.set(p, true);
     setting::firebase::PROJECT_ID.set(p, project_id);
     setting::firebase::STORAGE_BUCKET.set(p, format!("{project_id}.appspot.com"));
     let all: BTreeMap<String, BTreeMap<String, String>> = crate::setting::project_setup::firebase::export::PLATFORMS.iter().map(|k| (k.to_string(), demo_options(project_id))).collect();
@@ -333,7 +334,7 @@ pub fn dart_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     let (fb, sb) = (firebase(p), supabase(p));
     let firestore = fb && uses_firestore(p);
     let storage = fb && uses_storage(p);
-    let mut t = String::from("// FullApp's local backend: the services this app runs on while it has no Firebase or Supabase project of its\n// own (Settings › Firebase / Supabase connect one). The ports are FullApp's, read from fullapp_backend.json on the web.\nimport 'dart:async';\n");
+    let mut t = String::from("// FullApp's local backend: the services this app runs on while it has no Firebase or Supabase project of its\n// own (Settings › Backend › Firebase / Supabase connect one). The ports are FullApp's, read from fullapp_backend.json on the web.\nimport 'dart:async';\n");
     if fb || sb {
         t.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }

@@ -1,5 +1,6 @@
 use crate::core::model::Project;
 use crate::setting::integration::admin::{self, Conn, Emulators, Kind, ServiceAccount};
+use crate::setting::project_setup::firebase::connect as gc;
 use egui::{pos2, vec2, Id, Rect, Sense, Ui};
 use fullapp_i18n::t;
 use fullapp_theme::{color, Role};
@@ -8,11 +9,12 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Slot { FirebaseServiceAccount, SupabaseSecretKey, SupabaseAccessToken, AppwriteApiKey }
+pub enum Slot { FirebaseGoogle, FirebaseServiceAccount, SupabaseSecretKey, SupabaseAccessToken, AppwriteApiKey }
 
 impl Slot {
     fn tag(self) -> &'static str {
         match self {
+            Slot::FirebaseGoogle => "firebase-google",
             Slot::FirebaseServiceAccount => "firebase-service-account",
             Slot::SupabaseSecretKey => "supabase-secret-key",
             Slot::SupabaseAccessToken => "supabase-access-token",
@@ -21,12 +23,12 @@ impl Slot {
     }
 
     pub fn kind(self) -> Kind {
-        match self { Slot::FirebaseServiceAccount => Kind::Firebase, Slot::SupabaseSecretKey | Slot::SupabaseAccessToken => Kind::Supabase, Slot::AppwriteApiKey => Kind::Appwrite }
+        match self { Slot::FirebaseGoogle | Slot::FirebaseServiceAccount => Kind::Firebase, Slot::SupabaseSecretKey | Slot::SupabaseAccessToken => Kind::Supabase, Slot::AppwriteApiKey => Kind::Appwrite }
     }
 
     pub fn of(kind: Kind) -> &'static [Slot] {
         match kind {
-            Kind::Firebase => &[Slot::FirebaseServiceAccount],
+            Kind::Firebase => &[Slot::FirebaseGoogle, Slot::FirebaseServiceAccount],
             Kind::Supabase => &[Slot::SupabaseSecretKey, Slot::SupabaseAccessToken],
             Kind::Appwrite => &[Slot::AppwriteApiKey],
         }
@@ -34,6 +36,7 @@ impl Slot {
 
     fn label(self) -> String {
         match self {
+            Slot::FirebaseGoogle => t!("build-backend-admin-google"),
             Slot::FirebaseServiceAccount => t!("build-backend-admin-service-account"),
             Slot::SupabaseSecretKey => t!("build-backend-admin-secret-key"),
             Slot::SupabaseAccessToken => t!("build-backend-admin-access-token"),
@@ -43,7 +46,7 @@ impl Slot {
 
     fn hint(self) -> &'static str {
         match self {
-            Slot::FirebaseServiceAccount => "",
+            Slot::FirebaseGoogle | Slot::FirebaseServiceAccount => "",
             Slot::SupabaseSecretKey => "sb_secret_… or service_role key",
             Slot::SupabaseAccessToken => "sbp_…",
             Slot::AppwriteApiKey => "standard_…",
@@ -101,8 +104,23 @@ pub fn store(p: &Project, slot: Slot, value: &str) -> Result<(), String> {
     let value = value.trim();
     if value.is_empty() { return Err(t!("build-backend-admin-empty")); }
     if slot == Slot::FirebaseServiceAccount { ServiceAccount::parse(value)?; }
+    if slot == Slot::FirebaseGoogle && gc::parse_stored(value).is_none() { return Err(t!("build-backend-admin-empty")); }
     keep(&name, value)
 }
+
+/// Garde un compte de service Firebase : l'ID du projet est pris au JSON
+/// quand il n'est pas encore réglé (il nomme le secret dans le trousseau).
+pub fn store_service_account(p: &mut Project, text: &str) -> Result<(), String> {
+    let account = ServiceAccount::parse(text.trim())?;
+    if crate::core::project_setting::firebase::PROJECT_ID.is_blank(p) && !account.project.trim().is_empty() {
+        crate::core::project_setting::firebase::PROJECT_ID.set(p, account.project.trim());
+    }
+    store(p, Slot::FirebaseServiceAccount, text)
+}
+
+/// La connexion Google gardée pour ce projet : son jeton de rafraîchissement
+/// et l'adresse du compte.
+pub fn google(p: &Project) -> Option<(String, String)> { load(p, Slot::FirebaseGoogle).and_then(|text| gc::parse_stored(&text)) }
 
 pub fn clear(p: &Project, slot: Slot) {
     if let Some(name) = name(p, slot) { forget(&name); }
@@ -120,6 +138,12 @@ fn google_token(account: &ServiceAccount) -> Result<String, String> {
 }
 
 pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
+    connector_with(p, kind, gc::Client::configured())
+}
+
+/// Firebase : la connexion Google gardée (jeton de rafraîchissement, avec le
+/// client OAuth) d'abord, sinon le compte de service ; rien avec les émulateurs.
+pub fn connector_with(p: &Project, kind: Kind, client: Option<gc::Client>) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
     let p = p.clone();
     let secrets: Vec<Option<String>> = Slot::of(kind).iter().map(|s| load(&p, *s)).collect();
     let emulators = if kind == Kind::Firebase { Emulators::local(&p) } else { Emulators::default() };
@@ -127,9 +151,15 @@ pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, Strin
         let secret = |i: usize| secrets.get(i).cloned().flatten().unwrap_or_default();
         Ok(match kind {
             Kind::Firebase => {
-                let token = match secrets[0].as_deref() {
-                    Some(text) if !emulators.any() => google_token(&ServiceAccount::parse(text)?)?,
-                    _ => String::new(),
+                let google = secrets[0].as_deref().and_then(gc::parse_stored).zip(client);
+                let token = if emulators.any() {
+                    String::new()
+                } else if let Some(((refresh, _), client)) = google {
+                    client.access_token(&refresh).map_err(|e| failure_text(&e))?
+                } else if let Some(text) = secrets[1].as_deref() {
+                    google_token(&ServiceAccount::parse(text)?)?
+                } else {
+                    String::new()
                 };
                 admin::firebase(&p, emulators, token)
             }
@@ -139,9 +169,14 @@ pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, Strin
     }
 }
 
+/// Le texte (traduit) d'une erreur de la connexion Google.
+pub fn failure_text(e: &gc::Failure) -> String {
+    fullapp_i18n::tr_args(&crate::LOCALE, e.key, e.args.iter().map(|(name, value)| (*name, fullapp_i18n::Value::from(value.clone()))).collect())
+}
+
 pub fn ready(p: &Project, kind: Kind) -> bool {
     match kind {
-        Kind::Firebase => Emulators::local(p).any() || load(p, Slot::FirebaseServiceAccount).is_some(),
+        Kind::Firebase => Emulators::local(p).any() || load(p, Slot::FirebaseServiceAccount).is_some() || (google(p).is_some() && gc::client_configured()),
         _ => load(p, Slot::of(kind)[0]).is_some(),
     }
 }
@@ -164,6 +199,7 @@ pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
     let ctx = ui.ctx().clone();
     let message_id = Id::new(("backend-admin-message", kind.name()));
     for slot in Slot::of(kind) {
+        if *slot == Slot::FirebaseGoogle && load(p, *slot).is_none() { continue; }
         kit::space(ui, 10.0);
         let r = kit::row(ui, 16.0);
         kit::label(ui, x, r.center().y, &slot.label(), false);
@@ -172,6 +208,7 @@ pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
         if let Some(saved) = load(p, *slot) {
             kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 13.0, color(ui, Role::SuccessMuted));
             let detail = match slot {
+                Slot::FirebaseGoogle => gc::parse_stored(&saved).map(|(_, email)| email).filter(|e| !e.is_empty()).unwrap_or_else(|| "Google".into()),
                 Slot::FirebaseServiceAccount => ServiceAccount::parse(&saved).map(|a| a.email).unwrap_or_default(),
                 _ => crate::setting::integration::supabase::page::masked(&saved),
             };
@@ -186,7 +223,7 @@ pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
             let b = Rect::from_min_size(pos2(x, r.top()), vec2(250.0, 32.0));
             if kit::secondary(ui, b, &t!("build-backend-admin-select-service-account"), ("backend-admin-file", slot.tag())).clicked() {
                 if let Some(path) = crate::studio::file_dialog::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
-                    let result = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| store(p, *slot, &text));
+                    let result = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| store_service_account(p, &text));
                     ctx.data_mut(|d| d.insert_temp(message_id, result.err().unwrap_or_default()));
                 }
             }
@@ -234,5 +271,50 @@ mod tests {
         assert!(store(&p, Slot::FirebaseServiceAccount, "{}").is_err());
         clear(&p, Slot::AppwriteApiKey);
         assert!(load(&p, Slot::AppwriteApiKey).is_none() && !ready(&p, Kind::Appwrite));
+    }
+
+    /// Le jeton de rafraîchissement gardé à la connexion Google sert ensuite à
+    /// l'onglet Backend (Firestore, Auth, Storage, Functions), sans compte de service.
+    #[test]
+    fn the_kept_google_sign_in_opens_the_backend_tab() {
+        let mock = gc::mock::google(true);
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        p.package_name = "com.mycompany.mytesta".into();
+        let session = mock.client().refresh("refresh-1").unwrap().with_email("ada@example.com");
+        let fetched = session.fetch_at(&mock.base, &p, "demo-connect").unwrap();
+        gc::apply(&mut p, &fetched);
+        store(&p, Slot::FirebaseGoogle, &gc::stored("refresh-1", "ada@example.com")).unwrap();
+        assert_eq!(google(&p), Some(("refresh-1".to_string(), "ada@example.com".to_string())));
+        let json = crate::core::model::project_to_json(&p);
+        assert!(!json.contains("refresh-1"), "the token stays out of the project");
+        let conn = connector_with(&p, Kind::Firebase, Some(mock.client()))().unwrap();
+        let Conn::Firebase { project, bucket, token, .. } = conn else { panic!() };
+        assert_eq!((project.as_str(), bucket.as_str(), token.as_str()), ("demo-connect", "demo-connect.firebasestorage.app", "access-2"));
+        clear(&p, Slot::FirebaseGoogle);
+        let conn = connector_with(&p, Kind::Firebase, Some(mock.client()))().unwrap();
+        let Conn::Firebase { token, .. } = conn else { panic!() };
+        assert!(token.is_empty());
+    }
+
+    #[test]
+    fn a_service_account_gives_the_project_id_it_belongs_to() {
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        assert!(store_service_account(&mut p, "{}").is_err());
+        let text = serde_json::json!({"type": "service_account", "project_id": "from-the-key", "client_email": "a@from-the-key.iam.gserviceaccount.com", "private_key": "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}).to_string();
+        store_service_account(&mut p, &text).unwrap();
+        assert_eq!(crate::core::project_setting::firebase::PROJECT_ID.or(&p, ""), "from-the-key");
+        assert!(load(&p, Slot::FirebaseServiceAccount).is_some());
+        clear(&p, Slot::FirebaseServiceAccount);
+    }
+
+    #[test]
+    fn every_google_error_is_translated() {
+        for key in gc::KEYS {
+            for language in fullapp_i18n::Language::ALL {
+                assert!(crate::LOCALE.has(language, key), "{key} ({})", language.code());
+            }
+        }
+        let e = gc::Failure { key: gc::API, args: vec![("status", "403".into()), ("message", "denied".into())] };
+        assert!(failure_text(&e).contains("403") && failure_text(&e).contains("denied"));
     }
 }

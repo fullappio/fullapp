@@ -101,7 +101,7 @@ pub static WINDOW_OPTIONS: &[(&str, &str)] = &[
     ("--page <name>, --canvas-device <name>, --landscape, --canvas-dark, --no-frame, --no-safe-area", "With --screenshot: the canvas"),
     ("--canvas-folded, --canvas-fold <0..1>, --canvas-turn <0..1>", "With --screenshot: a foldable closed, a fold or the orientation turn frozen part way"),
     ("--dashboard [--dashboard-page templates|resources|list]", "With --screenshot: the dashboard"),
-    ("--left <tab>, --settings-section <n>, --select-kind <Kind> [--spec <name>], --select-button, --gallery <n>", "With --screenshot: panels and selection"),
+    ("--left <tab>, --settings-section <n> [--settings-backend <Firebase|Supabase|…>], --select-kind <Kind> [--spec <name>], --select-button, --gallery <n>", "With --screenshot: panels and selection"),
     ("--schema-sample [--api-open] [--agent-open], --prop-query <text>, --icon-picker <tab>", "With --screenshot: review scenes"),
     ("--nav-component, --flow, --flow-pick, --flow-widget <texte> [--flow-index <n>], --custom-tab <n>, --custom-flow, --builder-light", "With --screenshot: review scenes"),
     ("--localrun, --localrun-panel, --localrun-devices, --localrun-logs, --localrun-window", "With --screenshot: Local Run"),

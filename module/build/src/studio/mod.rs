@@ -467,6 +467,12 @@ impl FlowApp {
                         if let Some(n) = args.value("--settings-section").and_then(|v| v.parse().ok()) {
                             app.schema.settings_sel = n;
                         }
+                        if let Some(name) = args.value("--settings-backend") {
+                            app.schema.settings_focus = Some(name.to_string());
+                            if name.eq_ignore_ascii_case("firebase") {
+                                app.project.silent(|p| crate::core::project_setting::firebase::ENABLED.set(p, true));
+                            }
+                        }
                         LeftTab::Settings
                     }
                     "state" => LeftTab::AppState,

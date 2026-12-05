@@ -151,7 +151,7 @@ impl Status {
             return None;
         }
         Some(format!(
-            "The local Firebase (emulators of Authentication, Firestore and Storage, no account needed) needs:\n{}\n\n« Install the local backend tools » (Settings › Firebase, or Test Live) downloads what is missing into FullApp's folder (about 800 MB, no administrator rights).",
+            "The local Firebase (emulators of Authentication, Firestore and Storage, no account needed) needs:\n{}\n\n« Install the local backend tools » (Settings › Backend › Firebase, or Test Live) downloads what is missing into FullApp's folder (about 800 MB, no administrator rights).",
             lines.join("\n")
         ))
     }

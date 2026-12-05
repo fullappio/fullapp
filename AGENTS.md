@@ -287,14 +287,48 @@ pages d'origine restent dans `SECTIONS` pour les états de parité ; un lien ver
 le bon moyen de paiement. Le corps réutilise `integration/payment/page.rs::body`, dont les colonnes s'adaptent à la
 largeur du volet.
 
-**Connexion Google Firebase** (`module/build/core/src/setting/project_setup/firebase/connect.rs`) : le bouton ouvre un
-client OAuth « application de bureau » (PKCE, retour sur `http://127.0.0.1:<port>`), liste les projets Firebase
-(`firebase.googleapis.com/v1beta1`), puis lit ou crée l'app Android (paquet du projet), l'app iOS (`bundle_id`) et
-l'app Web. `Fetched::apply` écrit l'ID du projet, `google-services.json`, `GoogleService-Info.plist`, la config web et
-les options des trois plateformes, et allume Firebase : aucune étape manuelle. Le client OAuth se règle par
-`FULLAPP_GOOGLE_CLIENT_ID` et `FULLAPP_GOOGLE_CLIENT_SECRET` ; sans client OAuth, le compte de service enregistré dans
-Accès admin est utilisé pour les mêmes appels. `FULLAPP_FIREBASE_API` remplace l'adresse de l'API (tests). Ce qui
-manque si aucun des deux n'est fourni est dit dans le panneau (clés à définir, compte de service à enregistrer).
+**Connexion Google Firebase** (`module/build/core/src/setting/project_setup/firebase/connect.rs`, panneau
+`module/build/src/setting/project_setup/firebase/page.rs`) : allumer Firebase, puis « Se connecter avec Google » ouvre
+le navigateur sur le client OAuth « application de bureau » de FullApp (PKCE S256, retour sur
+`http://127.0.0.1:<port libre>`, `access_type=offline`, portées `openid email https://www.googleapis.com/auth/cloud-platform`).
+Les projets Firebase du compte s'affichent (`firebase.googleapis.com/v1beta1/projects`) ; choisir l'un lit ou crée l'app
+Android (paquet du projet), l'app iOS (`bundle_id`) et l'app Web (la création attend l'opération longue, 3 min au
+plus), puis `connect::apply` écrit l'ID et le nom du projet, le bucket Storage (options, sinon
+`resources.storageBucket` du projet), `google-services.json`, `GoogleService-Info.plist`, la config web, les options des
+trois plateformes, et allume Firebase. « Nouveau projet » crée un projet Google Cloud (Cloud Resource Manager v1,
+`POST /v1/projects`) puis lui ajoute Firebase (`projects/<id>:addFirebase`). Une fois relié, le panneau montre le nom du
+projet, son ID, ses plateformes, le bucket et le compte Google, avec « Changer de projet » (sans repasser par le
+navigateur) et « Déconnecter ». La configuration manuelle (Project ID, fichiers, config web) reste repliée sous le lien
+« Configuration manuelle ».
+
+- Jeton : seul le refresh token est gardé, dans le trousseau (Accès admin, emplacement `firebase-google`) ; l'onglet
+  Backend en tire un jeton d'accès (gardé en mémoire jusqu'à son expiration). Un compte de service (JSON) reste
+  possible : enregistré, il donne aussi l'ID du projet s'il manquait.
+- Client OAuth : `FULLAPP_GOOGLE_CLIENT_ID` et `FULLAPP_GOOGLE_CLIENT_SECRET` à l'exécution, sinon intégrés à la
+  compilation (`option_env!`) ; `script/build_dev_mac.sh` charge `~/.config/fullapp/oauth.env` (`set -a`) avant
+  `cargo build`. Jamais dans le dépôt. Sans client, le panneau le dit et propose le compte de service.
+- Adresses remplaçables (tests) : `FULLAPP_FIREBASE_API`, `FULLAPP_RESOURCE_MANAGER_API`, `FULLAPP_GOOGLE_TOKEN_URL` ;
+  `connect::mock::google` est le faux Google des tests (jeton, projets, apps, opérations, création de projet).
+- Une seule condition pour tout le code Firebase exporté : `firebase::export::ready` = interrupteur allumé et projet
+  relié (ID et options complètes d'une plateforme ; un ID seul ne suffit pas). Prêt : `main` appelle
+  `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` et `lib/firebase_options.dart` est écrit ;
+  sinon aucun paquet ni code Firebase n'est exporté, et le panneau des problèmes dit s'il faut allumer ou relier
+  Firebase (Réglages › Backend › Firebase).
+- Actions (groupe Firestore du sélecteur : Create, Read, Update, Delete Document, Query Collection ; Authentication :
+  connexion, compte, téléphone, email, mot de passe, vérification, suppression ; Upload/Save Media et Delete Data dans
+  Storage ; Upload Signature ; Firebase Analytics ; Trigger Push Notification ; Cloud Function Call ; requêtes des widgets
+  Query Collection et Document from Reference) : toutes dans `golden/project/firebase_actions.json`, exporté sans erreur
+  `dart analyze`.
+- Réglages Google Cloud (projet du client OAuth) : écran de consentement (External, en test avec les comptes testeurs ;
+  la portée `cloud-platform` est sensible et demande la validation de Google pour publier), client OAuth de type
+  « Application de bureau », API activées : Firebase Management, Cloud Resource Manager, et pour l'onglet Backend
+  Identity Toolkit, Cloud Firestore, Cloud Storage JSON, Cloud Functions, Secret Manager.
+
+```sh
+cargo test -p fullapp-build-core firebase::connect                 # le parcours OAuth complet contre le faux Google
+cargo test -p fullapp-build-core write_the_firebase_test_project -- --ignored   # réécrit firebase_actions.json
+./target/debug/fullapp --screenshot f.png --window-size 1600x1000 --left settings --settings-section 37 --settings-backend firebase [--project golden/project/firebase_actions.json]
+```
 
 **Ordre des backends** (`setting/app_setting/backend_order.rs`, `editor/left/rail_order.rs`) : l'onglet Backend et la
 liste des Réglages partagent le même ordre ; tant que l'utilisateur n'a pas glissé un onglet, le backend dont le type

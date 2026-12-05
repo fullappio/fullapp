@@ -1,5 +1,5 @@
 {
-  "format_version": 7,
+  "format_version": 9,
   "name": "Online Actions",
   "pages": [
     {
@@ -29,7 +29,8 @@
         "button_color": "None",
         "appbar_height": null,
         "toolbar_height": null,
-        "title_style": ""
+        "title_style": "",
+        "after_body": true
       },
       "nav_item": null,
       "fab": null,
@@ -752,7 +753,7 @@
               "gradient_to": {
                 "Theme": "Secondary"
               },
-              "width_mode": "Fill",
+              "width_mode": "Auto",
               "width": 100.0,
               "height_mode": "Fixed",
               "height": 120.0,
@@ -1432,7 +1433,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -2211,7 +2211,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -2979,7 +2978,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -3733,7 +3731,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -4478,7 +4475,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -5243,7 +5239,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -6020,7 +6015,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -6058,7 +6052,6 @@
           "exclude_focus": false,
           "testing_key": "",
           "additional_properties": "",
-          "widget_fields": {},
           "component_state": [],
           "component_parameters": [],
           "component_arguments": {},
@@ -7522,7 +7515,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -7560,7 +7552,6 @@
           "exclude_focus": false,
           "testing_key": "",
           "additional_properties": "",
-          "widget_fields": {},
           "component_state": [],
           "component_parameters": [],
           "component_arguments": {},
@@ -9000,7 +8991,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -9030,9 +9020,7 @@
               "widget_theme": 0,
               "text": "",
               "style": "Body Medium",
-              "color": {
-                "Theme": "Primary"
-              },
+              "color": "None",
               "fill": "None",
               "border_color": "None",
               "border_width": 0.0,
@@ -9725,7 +9713,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -11130,7 +11117,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -12535,7 +12521,6 @@
                       "exclude_focus": false,
                       "testing_key": "",
                       "additional_properties": "",
-                      "widget_fields": {},
                       "component_state": [],
                       "component_parameters": [],
                       "component_arguments": {},
@@ -12573,7 +12558,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -13293,7 +13277,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -14698,7 +14681,6 @@
                       "exclude_focus": false,
                       "testing_key": "",
                       "additional_properties": "",
-                      "widget_fields": {},
                       "component_state": [],
                       "component_parameters": [],
                       "component_arguments": {},
@@ -14736,7 +14718,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -15456,7 +15437,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -16861,7 +16841,6 @@
                       "exclude_focus": false,
                       "testing_key": "",
                       "additional_properties": "",
-                      "widget_fields": {},
                       "component_state": [],
                       "component_parameters": [],
                       "component_arguments": {},
@@ -16899,7 +16878,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -16937,7 +16915,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -17659,7 +17636,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -19064,7 +19040,6 @@
                   "exclude_focus": false,
                   "testing_key": "",
                   "additional_properties": "",
-                  "widget_fields": {},
                   "component_state": [],
                   "component_parameters": [],
                   "component_arguments": {},
@@ -19164,7 +19139,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -19914,6 +19888,30 @@
                       "disabled": false,
                       "output": ""
                     }
+                  },
+                  {
+                    "Do": {
+                      "kind": "read_document",
+                      "params": {
+                        "collection": "items",
+                        "document": "items/old"
+                      },
+                      "disabled": false,
+                      "output": "readItem"
+                    }
+                  },
+                  {
+                    "Do": {
+                      "kind": "query_collection",
+                      "params": {
+                        "collection": "items",
+                        "filter": "count > 2",
+                        "limit": "5",
+                        "single": "false"
+                      },
+                      "disabled": false,
+                      "output": "bigItems"
+                    }
                   }
                 ]
               }
@@ -19932,7 +19930,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -20713,7 +20710,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -21491,7 +21487,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -22297,6 +22292,14 @@
                   },
                   {
                     "Do": {
+                      "kind": "send_email_verification",
+                      "params": {},
+                      "disabled": false,
+                      "output": ""
+                    }
+                  },
+                  {
+                    "Do": {
                       "kind": "logout",
                       "params": {
                         "then": "4294967296"
@@ -22322,7 +22325,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -23184,7 +23186,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -23965,6 +23966,7 @@
                       "params": {
                         "message": "World",
                         "page": "4294967296",
+                        "scheduled_time": "",
                         "title": "Hello"
                       },
                       "disabled": false,
@@ -24000,7 +24002,6 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -24852,7 +24853,810 @@
               "exclude_focus": false,
               "testing_key": "",
               "additional_properties": "",
-              "widget_fields": {},
+              "component_state": [],
+              "component_parameters": [],
+              "component_arguments": {},
+              "animation_options": [
+                {
+                  "looping": false,
+                  "reverse": false,
+                  "hide_before": false,
+                  "apply_same": false,
+                  "apply_initial": true
+                },
+                {
+                  "looping": false,
+                  "reverse": false,
+                  "hide_before": false,
+                  "apply_same": false,
+                  "apply_initial": true
+                }
+              ]
+            }
+          },
+          {
+            "id": 9508,
+            "kind": "Button",
+            "name": "",
+            "props": {
+              "widget_theme": 0,
+              "text": "Appwrite",
+              "style": "Title Small",
+              "color": {
+                "Custom": [
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              },
+              "fill": {
+                "Theme": "Primary"
+              },
+              "border_color": "None",
+              "border_width": 0.0,
+              "radius": 8.0,
+              "elevation": 0.0,
+              "gradient": false,
+              "gradient_to": {
+                "Theme": "Secondary"
+              },
+              "width_mode": "Auto",
+              "width": 100.0,
+              "height_mode": "Fixed",
+              "height": 40.0,
+              "padding": [
+                16.0,
+                0.0,
+                16.0,
+                0.0
+              ],
+              "main_axis": "Start",
+              "cross_axis": "Center",
+              "spacing": 0.0,
+              "align": {
+                "x": 0,
+                "y": 0
+              },
+              "text_align": "Start",
+              "font_size": 0.0,
+              "bold": false,
+              "icon": "",
+              "icon_size": 24.0,
+              "image_seed": 1,
+              "image_path": "",
+              "image_fit": "Cover",
+              "hint": "",
+              "label": "",
+              "options": [],
+              "value": 0.0,
+              "min": 0.0,
+              "max": 1.0,
+              "checked": false,
+              "obscure": false,
+              "columns": 2,
+              "aspect": 1.0,
+              "flex": 0,
+              "flexible": false,
+              "button": {
+                "font_family": "",
+                "font_weight": 400,
+                "strikethrough": false,
+                "line_height": 0.0,
+                "letter_spacing": 0.0,
+                "text_shadows": [],
+                "show_loading": true,
+                "disable_options": false,
+                "disabled_color": "None",
+                "disabled_text_color": "None",
+                "hover_style": false,
+                "hover_color": "None",
+                "hover_text_color": "None",
+                "hover_border_color": "None",
+                "hover_elevation": null,
+                "disable_preview": false,
+                "icon_color": "None",
+                "icon_trailing": false,
+                "icon_padding": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "container": {
+                "border_style": "Solid",
+                "border_sides": [
+                  true,
+                  true,
+                  true,
+                  true
+                ],
+                "min_width": 0.0,
+                "min_height": 0.0,
+                "max_width": 0.0,
+                "max_height": 0.0,
+                "clip": false,
+                "box_shadow": false,
+                "background_image": "",
+                "implicit_animated": false,
+                "safe_area": false
+              },
+              "max_lines": 0,
+              "visible": true,
+              "visible_if": "",
+              "responsive_visibility": {
+                "mobile": true,
+                "tablet": true,
+                "tablet_landscape": true,
+                "desktop": true
+              },
+              "opacity": {
+                "value": {
+                  "ty": "Double",
+                  "value": "1.0",
+                  "variable": null
+                },
+                "animation": null
+              },
+              "show_in_builder": true,
+              "circular": false,
+              "component": 0,
+              "custom_name": "",
+              "enforce_custom_widget_dimensions": true,
+              "custom_args": {},
+              "step": 1.0,
+              "limit": false,
+              "flex_horizontal": false,
+              "pen_stroke_width": 0.0,
+              "export_background": {
+                "Custom": [
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              },
+              "italic": false,
+              "underline": false,
+              "tab_bar": {
+                "style": "Indicator",
+                "unselected_label_color": {
+                  "Theme": "Secondary Text"
+                },
+                "custom_unselected_style": true,
+                "unselected_style": "Title Medium",
+                "unselected_family": "",
+                "unselected_weight": 0,
+                "unselected_size": 0.0,
+                "unselected_line_height": 0.0,
+                "unselected_letter_spacing": 0.0,
+                "unselected_align": "Start",
+                "unselected_shadows": [],
+                "unselected_overflow": null,
+                "label_padding": null,
+                "indicator_color": {
+                  "Theme": "Primary"
+                },
+                "indicator_weight": 0.0,
+                "fill_color": {
+                  "Theme": "Accent 1"
+                },
+                "idle_fill_color": {
+                  "Theme": "Alternate"
+                },
+                "border_color": {
+                  "Theme": "Primary"
+                },
+                "idle_border_color": {
+                  "Theme": "Alternate"
+                },
+                "border_width": 2.0,
+                "border_radius": 8.0,
+                "elevation": 0.0,
+                "button_margin": [
+                  8.0,
+                  0.0,
+                  8.0,
+                  0.0
+                ],
+                "padding": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "initial_index": 0,
+                "at_bottom": false,
+                "scrollable": false,
+                "alignment": 0.0,
+                "prevent_swipe": false,
+                "keep_alive": false
+              },
+              "icon_inline": false,
+              "data_table": {
+                "num_rows": null,
+                "builder_rows": 4,
+                "builder_columns": null,
+                "paginated": true,
+                "selectable": false,
+                "rebuild_on_select": false,
+                "hide_paginator": false,
+                "show_first_last": false,
+                "table_width": null,
+                "table_height": null,
+                "min_width": null,
+                "heading_row_height": 56.0,
+                "data_row_height": 48.0,
+                "column_spacing": 20.0,
+                "heading_row_color": {
+                  "Theme": "Primary"
+                },
+                "row_color": {
+                  "Theme": "Secondary Background"
+                },
+                "alternate_row_color": {
+                  "Theme": "Primary Background"
+                },
+                "sort_icon_color": {
+                  "Theme": "Primary"
+                },
+                "border_radius": 8.0,
+                "add_horizontal_dividers": true,
+                "horizontal_divider_color": {
+                  "Theme": "Secondary Background"
+                },
+                "horizontal_divider_thickness": 1.0,
+                "add_bottom_divider": false,
+                "hide_default_dividers": true,
+                "add_vertical_dividers": false,
+                "vertical_divider_color": {
+                  "Theme": "Secondary Background"
+                },
+                "vertical_divider_thickness": 1.0,
+                "checkbox_selected_fill": {
+                  "Custom": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "checkbox_unselected_fill": {
+                  "Custom": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "checkbox_unselected_border": {
+                  "Custom": [
+                    0,
+                    0,
+                    0,
+                    138
+                  ]
+                },
+                "checkbox_selected_border": {
+                  "Custom": [
+                    0,
+                    0,
+                    0,
+                    138
+                  ]
+                },
+                "checkbox_check": {
+                  "Custom": [
+                    0,
+                    0,
+                    0,
+                    138
+                  ]
+                }
+              },
+              "shader": {
+                "preset": "RIPPLE",
+                "animation_mode": "Continuous",
+                "time": 0.0,
+                "curve": null,
+                "duration_ms": null,
+                "delay_ms": null,
+                "looping": false,
+                "reverse": false,
+                "invert": false,
+                "range_start": null,
+                "range_end": null,
+                "cache": null,
+                "interactive": null,
+                "persist_taps": null,
+                "tap": {
+                  "curve": null,
+                  "duration_ms": null,
+                  "delay_ms": null,
+                  "reverse": null,
+                  "invert": null,
+                  "range_start": null,
+                  "range_end": null
+                },
+                "custom": false,
+                "asset": "",
+                "uniforms": [],
+                "values": [
+                  [
+                    "frequency",
+                    1.5
+                  ],
+                  [
+                    "numWaves",
+                    5.0
+                  ],
+                  [
+                    "amplitude",
+                    1.0
+                  ],
+                  [
+                    "speed",
+                    1.0
+                  ],
+                  [
+                    "origin1X",
+                    1.0
+                  ],
+                  [
+                    "origin1Y",
+                    -1.0
+                  ],
+                  [
+                    "origin2X",
+                    -1.0
+                  ],
+                  [
+                    "origin2Y",
+                    1.0
+                  ],
+                  [
+                    "originScale",
+                    1.5
+                  ]
+                ],
+                "colors": [
+                  [
+                    "bgColor",
+                    {
+                      "Custom": [
+                        32,
+                        35,
+                        41,
+                        255
+                      ]
+                    }
+                  ]
+                ]
+              },
+              "sortable": false,
+              "selectable": false,
+              "text_animation": null,
+              "text_gradient": null,
+              "auto_size": false,
+              "min_font_size": null,
+              "text_overflow": null,
+              "password_toggle": false,
+              "password_icon_traversal": true,
+              "subtitle_style": "Label Medium",
+              "page_view": {
+                "vertical": false,
+                "allow_swipe": true,
+                "keep_alive": false,
+                "update_on_swipe": false,
+                "margin": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  40.0
+                ],
+                "initial_index": 0,
+                "show_indicator": true,
+                "indicator_x": 0.0,
+                "indicator_y": 1.0,
+                "indicator_padding": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "active_color": {
+                  "Theme": "Primary"
+                },
+                "inactive_color": {
+                  "Theme": "Accent 1"
+                },
+                "dot_width": 8.0,
+                "dot_height": 8.0,
+                "expansion_factor": 1.0,
+                "spacing": 8.0,
+                "radius": 8.0,
+                "outline": false
+              },
+              "carousel": {
+                "vertical": false,
+                "initial_index": 1,
+                "loop_items": true,
+                "center_items": false,
+                "viewport_fraction": 0.5,
+                "shrink_factor": 0.25,
+                "auto_play": false,
+                "auto_play_duration_ms": 800,
+                "auto_play_delay_ms": 4000,
+                "replay": false
+              },
+              "scroll": {
+                "scrollable": false,
+                "primary": true,
+                "physics": "Unset",
+                "intrinsic": false
+              },
+              "list_view": {
+                "reorderable": false,
+                "drag_handle": "Default",
+                "drag_component": 0,
+                "start_at_end": false,
+                "separator": "Spacing",
+                "separator_component": 0,
+                "separator_width": null,
+                "separator_height": null,
+                "apply_to_start_end": false,
+                "start_spacing": null,
+                "end_spacing": null,
+                "show_empty": false,
+                "empty_kind": "",
+                "empty_component": 0,
+                "empty_image": "",
+                "empty_view_in_builder": false,
+                "empty_width": null,
+                "empty_height": null,
+                "empty_center": false
+              },
+              "text_field": {
+                "initial_value": "",
+                "align_label_with_hint": false,
+                "border_type": "",
+                "not_filled": false,
+                "focus_border_color": "None",
+                "error_border_color": "None",
+                "hover_color": "None",
+                "content_padding": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "dense": false
+              },
+              "chips": {
+                "initial_option": "",
+                "multiselect": false,
+                "require_selection": false,
+                "row_spacing": 8.0,
+                "alignment": "Start",
+                "disabled": false,
+                "selected": {
+                  "color": "None",
+                  "icon_color": "None",
+                  "icon_size": null,
+                  "elevation": 0.0,
+                  "border_color": "None",
+                  "border_width": null,
+                  "radius": 8.0,
+                  "padding": [
+                    12.0,
+                    8.0,
+                    12.0,
+                    8.0
+                  ],
+                  "text": {
+                    "style": "Body Medium",
+                    "family": "",
+                    "weight": 0,
+                    "italic": false,
+                    "underline": false,
+                    "strike": false,
+                    "size": 0.0,
+                    "color": {
+                      "Theme": "Info"
+                    },
+                    "line_height": 0.0,
+                    "letter_spacing": 0.0,
+                    "align": "Start",
+                    "shadows": [],
+                    "overflow": null
+                  }
+                },
+                "unselected": {
+                  "color": {
+                    "Theme": "Secondary Background"
+                  },
+                  "icon_color": "None",
+                  "icon_size": null,
+                  "elevation": 0.0,
+                  "border_color": {
+                    "Theme": "Alternate"
+                  },
+                  "border_width": 1.0,
+                  "radius": 8.0,
+                  "padding": [
+                    12.0,
+                    8.0,
+                    12.0,
+                    8.0
+                  ],
+                  "text": {
+                    "style": "Body Medium",
+                    "family": "",
+                    "weight": 0,
+                    "italic": false,
+                    "underline": false,
+                    "strike": false,
+                    "size": 0.0,
+                    "color": {
+                      "Theme": "Secondary Text"
+                    },
+                    "line_height": 0.0,
+                    "letter_spacing": 0.0,
+                    "align": "Start",
+                    "shadows": [],
+                    "overflow": null
+                  }
+                }
+              },
+              "form": {
+                "check_border_color": {
+                  "Theme": "Alternate"
+                },
+                "check_color": {
+                  "Theme": "Info"
+                },
+                "check_radius": 4.0,
+                "circular_check": false,
+                "density": "Dense",
+                "active_track_color": {
+                  "Theme": "Primary"
+                },
+                "inactive_track_color": {
+                  "Theme": "Alternate"
+                },
+                "inactive_thumb_color": {
+                  "Theme": "Secondary Background"
+                },
+                "step": null,
+                "inactive_color": {
+                  "Theme": "Alternate"
+                },
+                "show_value": false,
+                "round_value": true,
+                "decimals": 2,
+                "disabled": false,
+                "indent": null,
+                "end_indent": null,
+                "line_width": null,
+                "diameter": 120.0,
+                "start_angle": null,
+                "animate": true,
+                "cached": false,
+                "error_image": false,
+                "expandable": false,
+                "hero": false,
+                "image_align": {
+                  "x": 0,
+                  "y": 0
+                },
+                "initial_option": "",
+                "loading": false,
+                "interactive": true,
+                "unrated_color": {
+                  "Theme": "Accent 1"
+                },
+                "icon_padding": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "vertical": false,
+                "count_min": null,
+                "count_max": null,
+                "decrement_icon": "remove_rounded",
+                "decrement_color": {
+                  "Theme": "Secondary Text"
+                },
+                "increment_icon": "add_rounded",
+                "increment_color": {
+                  "Theme": "Primary"
+                },
+                "control_icon_size": 24.0,
+                "disabled_icon_color": {
+                  "Theme": "Alternate"
+                },
+                "content_padding": [
+                  12.0,
+                  0.0,
+                  12.0,
+                  0.0
+                ],
+                "show_badge": true,
+                "badge_start": false,
+                "badge_padding": [
+                  8.0,
+                  8.0,
+                  8.0,
+                  8.0
+                ],
+                "count_up": false,
+                "timer_format": "mm:ss",
+                "update_interval_ms": 1000.0,
+                "off_icon": "",
+                "off_icon_size": null,
+                "off_icon_color": {
+                  "Theme": "Secondary Text"
+                },
+                "run_spacing": 0.0,
+                "wrap_vertical": false,
+                "wrap_alignment": "Start",
+                "run_alignment": "Start",
+                "wrap_cross": "Start",
+                "vertical_up": false,
+                "clip": "No clip",
+                "main_spacing": null,
+                "grid_horizontal": false,
+                "sigma_y": null,
+                "apply_blur": true,
+                "backdrop": false,
+                "tooltip_trigger": "Tap",
+                "prefer_above": false,
+                "selectable": false,
+                "disable_options": false,
+                "disable_preview": false,
+                "disabled_colors": [
+                  "None",
+                  "None",
+                  "None",
+                  "None"
+                ],
+                "platform_android": false
+              },
+              "list_tile": {
+                "content_padding": null,
+                "radius": null,
+                "dense": false,
+                "leading": false,
+                "title": {
+                  "style": "Title Large",
+                  "family": "",
+                  "weight": 0,
+                  "italic": false,
+                  "underline": false,
+                  "strike": false,
+                  "size": 0.0,
+                  "color": {
+                    "Theme": "Primary Text"
+                  },
+                  "line_height": 0.0,
+                  "letter_spacing": 0.0,
+                  "align": "Start",
+                  "shadows": [],
+                  "overflow": null
+                },
+                "subtitle": {
+                  "style": "Label Medium",
+                  "family": "",
+                  "weight": 0,
+                  "italic": false,
+                  "underline": false,
+                  "strike": false,
+                  "size": 0.0,
+                  "color": {
+                    "Theme": "Secondary Text"
+                  },
+                  "line_height": 0.0,
+                  "letter_spacing": 0.0,
+                  "align": "Start",
+                  "shadows": [],
+                  "overflow": null
+                }
+              }
+            },
+            "children": [],
+            "flows": [
+              {
+                "trigger": "OnTap",
+                "actions": [
+                  {
+                    "Do": {
+                      "kind": "appwrite_create_document",
+                      "params": {
+                        "collection": "appwrite_notes",
+                        "document_id": "",
+                        "fields": "title: Hello\ndone: false"
+                      },
+                      "disabled": false,
+                      "output": "createdAppwriteDocument"
+                    }
+                  },
+                  {
+                    "Do": {
+                      "kind": "appwrite_read_document",
+                      "params": {
+                        "collection": "appwrite_notes",
+                        "document": "1"
+                      },
+                      "disabled": false,
+                      "output": "readAppwriteDocument"
+                    }
+                  },
+                  {
+                    "Do": {
+                      "kind": "appwrite_update_document",
+                      "params": {
+                        "collection": "appwrite_notes",
+                        "document": "1",
+                        "fields": "title: Hi"
+                      },
+                      "disabled": false,
+                      "output": ""
+                    }
+                  },
+                  {
+                    "Do": {
+                      "kind": "appwrite_delete_document",
+                      "params": {
+                        "collection": "appwrite_notes",
+                        "document": "2"
+                      },
+                      "disabled": false,
+                      "output": ""
+                    }
+                  },
+                  {
+                    "Do": {
+                      "kind": "appwrite_query_collection",
+                      "params": {
+                        "collection": "appwrite_notes",
+                        "filter": "done = true",
+                        "limit": "5",
+                        "single": "false"
+                      },
+                      "disabled": false,
+                      "output": "appwriteRows"
+                    }
+                  },
+                  {
+                    "Do": {
+                      "kind": "appwrite_upload_file",
+                      "params": {
+                        "bucket": "",
+                        "path": "/tmp/avatar.png"
+                      },
+                      "disabled": false,
+                      "output": "appwriteFileUrl"
+                    }
+                  }
+                ]
+              }
+            ],
+            "animations": [],
+            "inspector": {
+              "backend": null,
+              "dynamic": null,
+              "documentation": "",
+              "description": "",
+              "semantic_label": "",
+              "exclude_semantics": false,
+              "focus_border": null,
+              "focus_traversal_group": false,
+              "focus_order": null,
+              "exclude_focus": false,
+              "testing_key": "",
+              "additional_properties": "",
               "component_state": [],
               "component_parameters": [],
               "component_arguments": {},
@@ -24890,7 +25694,6 @@
           "exclude_focus": false,
           "testing_key": "",
           "additional_properties": "",
-          "widget_fields": {},
           "component_state": [],
           "component_parameters": [],
           "component_arguments": {},
@@ -25314,6 +26117,30 @@
         }
       ],
       "folder": "Supabase"
+    },
+    {
+      "name": "appwrite_notes",
+      "fields": [
+        {
+          "name": "title",
+          "ty": "String",
+          "is_list": false,
+          "default": "",
+          "persisted": false,
+          "data_type": "",
+          "required": true
+        },
+        {
+          "name": "done",
+          "ty": "Boolean",
+          "is_list": false,
+          "default": "false",
+          "persisted": false,
+          "data_type": "",
+          "required": true
+        }
+      ],
+      "folder": "Appwrite"
     }
   ],
   "collections": [
@@ -25596,7 +26423,10 @@
     "braintree.private_key": "private",
     "braintree.public_key": "public",
     "braintree.tokenization_key": "sandbox_key",
+    "firebase.enabled": "true",
+    "firebase.options": "{\"android\":{\"apiKey\":\"AIzaTestANDROID\",\"appId\":\"1:123456789012:android:1a2b\",\"messagingSenderId\":\"123456789012\",\"projectId\":\"online-actions-demo\",\"storageBucket\":\"online-actions-demo.firebasestorage.app\"},\"ios\":{\"apiKey\":\"AIzaTestIOS\",\"appId\":\"1:123456789012:ios:3c4d\",\"iosBundleId\":\"com.mycompany.onlineactions\",\"messagingSenderId\":\"123456789012\",\"projectId\":\"online-actions-demo\",\"storageBucket\":\"online-actions-demo.firebasestorage.app\"},\"web\":{\"apiKey\":\"AIzaTestWEB\",\"appId\":\"1:123456789012:web:5e6f\",\"authDomain\":\"online-actions-demo.firebaseapp.com\",\"messagingSenderId\":\"123456789012\",\"projectId\":\"online-actions-demo\",\"storageBucket\":\"online-actions-demo.firebasestorage.app\"}}",
     "firebase.project_id": "online-actions-demo",
+    "firebase.storage_bucket": "online-actions-demo.firebasestorage.app",
     "gemini.api_key": "gemini-key",
     "gemini.enabled": "true",
     "gemini.web_key_restricted": "true",

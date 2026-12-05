@@ -58,7 +58,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     let queries = nodes(project).into_iter().filter(|n| n.inspector.backend.is_some()).collect::<Vec<_>>();
     let config: std::collections::BTreeMap<String, &BackendQuery> = queries.iter().map(|n| (n.id.to_string(), n.inspector.backend.as_ref().unwrap())).collect();
     text.push_str(&format!("\nfinal Map<String, dynamic> {backend_configurations} = (jsonDecode({}) as Map).cast<String, dynamic>();\n", state_literal(VarType::String,&serde_json::to_string(&config).unwrap()), backend_configurations = names.backend_configurations));
-    let firestore = uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document);
+    let firestore = (uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document)) && crate::setting::project_setup::firebase::export::ready(project);
     let supabase = uses_query(project, QueryKind::Supabase);
     let appwrite = uses_query(project, QueryKind::Appwrite) && crate::setting::integration::appwrite::enabled(project) && crate::setting::integration::appwrite::configured(project);
     let algolia = uses_query(project, QueryKind::Algolia);
@@ -74,13 +74,14 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         text.push_str(&format!("\nconst double {radians_per_degree} = {RADIANS_PER_DEGREE};\n", radians_per_degree = names.radians_per_degree));
         text.push_str(&names.apply(include_str!("inspector_animations.dart")));
     }
-    let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Appwrite | QueryKind::Algolia)));
+    let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Supabase | QueryKind::Appwrite | QueryKind::Algolia) || (firestore && matches!(q.kind, QueryKind::Collection | QueryKind::Document))));
     text.push_str(&format!("\nStream<dynamic> {backend_stream}(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { names.apply("  final q = «backend_configurations»[id] as Map<String, dynamic>;\n") } else { String::new() }, backend_stream = names.backend_stream));
     for node in &queries {
         let query = node.inspector.backend.as_ref().unwrap();
         text.push_str(&format!("    case '{}':\n",node.id));
         let expression = match query.kind {
-            QueryKind::Collection | QueryKind::Document => names.apply("«firestore_query»(q, values, pageLimit)"),
+            QueryKind::Collection | QueryKind::Document if firestore => names.apply("«firestore_query»(q, values, pageLimit)"),
+            QueryKind::Collection | QueryKind::Document => "Stream.error(StateError('Turn on and connect Firebase in Settings › Backend › Firebase.'))".into(),
             QueryKind::Supabase => names.apply("«supabase_query»(q, values, pageLimit)"),
             QueryKind::Appwrite if appwrite => names.apply("«appwrite_query»(q, values, pageLimit)"),
             QueryKind::Appwrite => "Stream.error(StateError('Enable and connect Appwrite in Settings.'))".into(),

@@ -672,15 +672,16 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     if p.custom_code.iter().any(|f| !f.exclude && f.source.contains("dateTimeFormat(")) && !text.contains("dateTimeFormat(") {
         text.push_str("\nString dateTimeFormat(String format, DateTime? dateTime, {String? locale}) => dateTime == null ? '' : DateFormat(format, locale).format(dateTime);\n");
     }
-    let remote = crate::core::project_setting::firebase::REMOTE_CONFIG.on(p);
+    let firebase = crate::setting::project_setup::firebase::export::ready(p);
+    let remote = firebase && crate::core::project_setting::firebase::REMOTE_CONFIG.on(p);
     let revenue = crate::core::project_setting::revenuecat::ENABLED.on(p);
     let auth = crate::core::project_setting::auth::ENABLED.on(p);
-    let firebase_auth = auth && crate::core::project_setting::auth::TYPE.str(p) == "Firebase Auth";
-    let firestore_query = crate::editor::property::inspector_export::uses_firestore(p);
+    let firebase_auth = firebase && auth && crate::core::project_setting::auth::TYPE.str(p) == "Firebase Auth";
+    let firestore_query = firebase && crate::editor::property::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::core::project_setting::auth::TYPE.str(p) == "Supabase" && crate::core::project_setting::supabase::ENABLED.on(p);
     let appwrite = crate::setting::integration::appwrite::auth(p);
-    let firebase_actions = crate::action::online::uses_firebase(p) || crate::action::export::uses_firebase(p);
+    let firebase_actions = firebase && (crate::action::online::uses_firebase(p) || crate::action::export::uses_firebase(p));
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
     if remote { text.insert_str(0, "import 'package:firebase_remote_config/firebase_remote_config.dart';\n"); }
     if firebase_auth { text.insert_str(0, "import 'package:firebase_auth/firebase_auth.dart';\n"); }

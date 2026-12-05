@@ -174,7 +174,7 @@ fn catalogue_line(d: &ActionDef) -> String {
     if matches!(d.id, "custom_action" | "custom_function") {
         s.push_str(": name: the custom code's name; arg:<parameter>: each parameter's value, e.g. 'arg:oldIndex': '{{reorderableOldIndex}}'");
     } else if d.id == "cloud_function_call" {
-        s.push_str(": name: a Firebase Cloud Function of the project (category 'Cloud Functions'); arg:<parameter>: each parameter's value. Its output has succeeded, errorCode, resultAsString, jsonBody and data ({{x.succeeded}}…). Needs Firebase (Settings › Firebase)");
+        s.push_str(": name: a Firebase Cloud Function of the project (category 'Cloud Functions'); arg:<parameter>: each parameter's value. Its output has succeeded, errorCode, resultAsString, jsonBody and data ({{x.succeeded}}…). Needs Firebase (Settings › Backend › Firebase)");
     } else if d.id == "supabase_edge_function_call" {
         s.push_str(": name: a Supabase Edge Function of the project (category 'Edge Functions'); arg:<parameter>: each body value. Needs Supabase");
     } else if d.id == "supabase_rpc_call" {

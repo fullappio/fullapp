@@ -1837,13 +1837,13 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
     vec![
         ("Navigation", '\u{e09b}', vec![Do("Navigate To", "navigate_to"), Do("Navigate Back", "navigate_back"), Do("Close Dialog, Drawer, etc. (pop)", "dismiss_dialog")]),
         ("Backend/Database", '\u{e0ad}', vec![
-            Group("Firestore", &[("Create Document", "create_document"), ("Update Document", "update_document"), ("Delete Document", "delete_document")]),
+            Group("Firestore", &[("Create Document", "create_document"), ("Read Document", "read_document"), ("Update Document", "update_document"), ("Delete Document", "delete_document"), ("Query Collection", "query_collection")]),
             Do("API Call", "api_call"), Do("Cancel Streaming Response Subscription", "cancel_streaming_response"), Do("SQLite Query", "sqlite_query"), Do("Refresh Database Request", "refresh_database_request"),
             Do("Simple Search (On Device)", "simple_search"), Do("Google Analytics Event", "firebase_analytics"),
             Group("Supabase", &[("Insert Row", "insert_row"), ("Update Row", "update_row"), ("Delete Row", "delete_row"), ("Query Rows", "query_rows"), ("Supabase RPC", "supabase_rpc_call")]),
             Group("Appwrite", &[("Create Document", "appwrite_create_document"), ("Read Document", "appwrite_read_document"), ("Update Document", "appwrite_update_document"), ("Delete Document", "appwrite_delete_document"), ("Query Collection", "appwrite_query_collection"), ("Upload File", "appwrite_upload_file")]),
             Group("Authentication", &[("Login", "login"), ("Create Account", "create_account"), ("Log Out", "logout"), ("Reset Password", "reset_password"),
-                ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code"),
+                ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Send Email Verification", "send_email_verification"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code"),
                 ("Log In (Custom Authentication)", "custom_auth_login"), ("Update Authenticated User", "custom_auth_update")]),
             Do("Algolia Search", "algolia_search"), Do("Generate Current Page Link", "generate_current_page_link")]),
         ("App Events", '\u{e13c}', vec![]),

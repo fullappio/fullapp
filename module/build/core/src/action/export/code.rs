@@ -179,6 +179,7 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
         }
         "upload_save_media" if !media_to_firebase(p) && !supabase(p) && !appwrite(p) => v.push("Firebase Auth, Supabase or Appwrite must be properly configured in order to upload data.".into()),
         "trigger_push_notification" => {
+            needs_firebase(&mut v);
             if !setting::push::ENABLED.on(p) || !firebase_auth(p) || setting::auth::USERS_COLLECTION.is_blank(p) {
                 v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
             }
@@ -628,7 +629,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             if crate::run::local_backend::simulates_push(p) {
                 return Some(vec![format!("await LocalBackend.simulatedPush(context, {}, {});", t("title"), t("message"))]);
             }
-            if !setting::push::ENABLED.on(p) || !firebase_auth(p) {
+            if !setting::push::ENABLED.on(p) || !firebase_auth(p) || !crate::setting::project_setup::firebase::export::ready(p) {
                 return Some(vec![]);
             }
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();

@@ -41,6 +41,7 @@ pub(crate) mod tests {
     #[test]
     fn app_check_crashlytics_and_performance_change_main_and_the_packages() {
         let mut p = project();
+        connect_for_tests(&mut p, "mytesta-1");
         for k in [firebase::APP_CHECK, firebase::CRASHLYTICS, firebase::PERF] { k.set(&mut p, true); }
         firebase::RECAPTCHA_V3.set(&mut p, "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1");
         firebase::ANDROID_PROVIDER.set(&mut p, "Debug");
@@ -56,7 +57,7 @@ pub(crate) mod tests {
         let names: Vec<_> = packages(&p).iter().map(|p| p.0).collect();
         assert_eq!(names, ["firebase_core", "firebase_app_check", "firebase_crashlytics", "firebase_performance"]);
         let main = crate::export::codegen::main_file(&p).text;
-        assert!(main.contains("await FirebaseAppCheck.instance.activate(") && main.contains("Firebase.initializeApp()"), "{main}");
+        assert!(main.contains("await FirebaseAppCheck.instance.activate(") && main.contains("Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)"), "{main}");
         let pubspec = crate::export::codegen::all_files(&p).into_iter().find(|f| f.path == "pubspec.yaml").unwrap().text;
         assert!(pubspec.contains("firebase_app_check: 0.4.9") && pubspec.contains("firebase_crashlytics: 5.4.1"), "{pubspec}");
         firebase::RECAPTCHA_V3.set(&mut p, String::new());

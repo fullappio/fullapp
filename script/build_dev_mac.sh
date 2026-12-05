@@ -22,6 +22,9 @@ fi
 VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
 test -n "$VERSION"
 
+# Client OAuth Google (Réglages › Backend › Firebase) : intégré au binaire par option_env!, jamais dans le dépôt.
+OAUTH="$HOME/.config/fullapp/oauth.env"
+if [ -f "$OAUTH" ]; then set -a; . "$OAUTH"; set +a; fi
 FULLAPP_DEV=1 cargo build $CARGO_FLAGS -p fullapp
 
 APP="dist/FullApp Dev.app"

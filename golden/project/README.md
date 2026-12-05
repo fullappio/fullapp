@@ -66,3 +66,12 @@ connexion d'`appwrite_auth` avec en plus « Continue with Google », « Continue
 (Log In, fournisseurs Google, Apple et Anonymous), et sur la page connectée « Save my account » (vers l'inscription,
 qui change l'invité en compte email). Même identifiant d'app que `appwrite_auth` (`com.mycompany.appwriteauth`) : une
 seule plateforme à déclarer dans la console Appwrite. C'est ce projet que le test de bout en bout exporte.
+
+## firebase_actions.json : chaque action Firebase
+
+Fait par `setting::project_setup::firebase::export::test_project()` (cœur de Build) et écrit par
+`cargo test -p fullapp-build-core write_the_firebase_test_project -- --ignored` : relié au projet factice
+`fullapp-firebase-demo` (options Android, iOS et Web, bucket `fullapp-firebase-demo.firebasestorage.app`), Firebase
+Auth, push, collections `users` et `items` ; une liste de `items` (Query Collection), un texte lu par Document from
+Reference et un bouton par groupe d'actions (Firestore, connexion email, téléphone, Storage, Analytics et push, Cloud
+Functions). Son export passe `dart analyze` sans erreur ; éteindre Firebase n'exporte plus aucun code Firebase.
