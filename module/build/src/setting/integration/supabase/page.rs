@@ -288,12 +288,13 @@ fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         kit::goto(ui, top + used + 16.0);
     }
     let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
+    let is_self_hosted = connected(&app.project).is_none() && (v.manual || !api_url(&app.project).is_empty());
     kit::fold_card(ui, Id::new("supabase-connection"), x, right, &t!("build-setting-supabase-connection"), None, |ui, top| {
         kit::goto(ui, top + 50.0);
         let (cx, cright) = (x + 24.0, right - 24.0);
         if let Some(project) = connected(&app.project) {
             connected_view(app, ui, v, cx, cright, &project);
-        } else if v.manual || !api_url(&app.project).is_empty() {
+        } else if is_self_hosted {
             self_hosted(app, ui, v, cx, cright);
         } else {
             sign_in(ui, v, cx, cright);
@@ -301,7 +302,13 @@ fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         status(ui, v, cx, cright);
         kit::space(ui, 20.0);
     });
-    tables(app.project.scope(), ui, card, x);
+    if is_self_hosted {
+        kit::space(ui, 16.0);
+        crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Supabase);
+    }
+    if v.advanced {
+        tables(app.project.scope(), ui, card, x);
+    }
     space(ui, 30.0);
 }
 
@@ -350,19 +357,27 @@ fn sign_in(ui: &mut Ui, v: &mut View, x: f32, right: f32) {
     }
 }
 
-/// Branché par OAuth : le projet, ses actions, puis les réglages qui en dépendent.
+fn advanced_toggle(ui: &mut Ui, x: f32, open: &mut bool, id: &str) {
+    let r = kit::row(ui, 22.0);
+    let label = kit::text_at(ui, x, r.center().y, &t!("build-setting-backend-advanced"), regular(NOTE), color(ui, Role::FormLink));
+    let chevron = kit::glyph(ui, pos2(label.right() + 9.0, label.center().y + 0.5), if *open { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 11.0, color(ui, Role::FormLink));
+    let hit = ui.interact(label.union(chevron).expand(3.0), Id::new(id), Sense::click());
+    if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    if hit.clicked() { *open = !*open; }
+}
+
+/// Branché par OAuth : le projet, ses actions, et les options avancées repliées par défaut.
 fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, project: &(String, String, String)) {
     let (_, name, organization) = project;
     let r = kit::row(ui, 24.0);
     kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 14.0, color(ui, Role::SuccessMuted));
     kit::text_at(ui, x + 24.0, r.center().y, &t!("build-setting-supabase-connected-to", project = name.as_str()), semibold(14.0), color(ui, Role::FormText));
     let url = api_url(&app.project);
-    let detail = [organization.as_str(), url.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+    let count = app.project.data_types.iter().filter(|t| t.folder == "Supabase").count();
+    let mut parts: Vec<String> = [organization.as_str(), url.as_str()].iter().filter(|s| !s.is_empty()).map(|s| (*s).to_string()).collect();
+    if count > 0 { parts.push(t!("build-setting-supabase-tables-count", count = count)); }
     let r = kit::row(ui, 20.0);
-    kit::text_at(ui, x + 24.0, r.center().y, &detail, regular(NOTE), color(ui, Role::FormTextMuted));
-    let key = api_key(&app.project);
-    let r = kit::row(ui, 20.0);
-    kit::text_at(ui, x + 24.0, r.center().y, &t!("build-setting-supabase-public-key", key = masked(&key).as_str()), regular(NOTE), color(ui, Role::FormTextMuted));
+    kit::text_at(ui, x + 24.0, r.center().y, &parts.join(" · "), regular(NOTE), color(ui, Role::FormTextMuted));
     kit::space(ui, 12.0);
     let r = kit::row(ui, 32.0);
     let idle = !busy(v);
@@ -378,8 +393,35 @@ fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f
         disconnect_project(app.project.scope(), v);
         return;
     }
-    kit::space(ui, 20.0);
-    options(app, ui, v, x, right);
+    if v.bucket_list.is_none() && v.buckets.is_none() && !refresh_buckets(app, v) {
+        v.bucket_list = Some(vec![]);
+    }
+    let list = v.bucket_list.clone().unwrap_or_default();
+    if list.len() > 1 && !v.advanced {
+        let width = (right - x).min(640.0);
+        let p = app.project.scope();
+        kit::space(ui, 14.0);
+        let r = kit::row(ui, 16.0);
+        kit::label(ui, x, r.center().y, &t!("build-setting-supabase-bucket"), false);
+        kit::space(ui, 4.0);
+        let r = kit::row(ui, 32.0);
+        let field = Rect::from_min_size(pos2(x, r.top()), vec2(260.0_f32.min(width), 32.0));
+        let bucket = supabase::BUCKET.get(p).trim().to_string();
+        let names: Vec<String> = list.iter().map(|b| b.name.clone()).collect();
+        if let Some(chosen) = kit::dropdown(ui, Id::new("supabase-bucket-quick"), field, &bucket, &t!("build-setting-supabase-choose-bucket"), &names, None) {
+            if let Some(b) = list.iter().find(|b| b.name == chosen) { sc::choose_bucket(p, b); }
+        }
+    }
+    kit::space(ui, 14.0);
+    advanced_toggle(ui, x, &mut v.advanced, "supabase-advanced-toggle");
+    if v.advanced {
+        kit::space(ui, 10.0);
+        let key = api_key(&app.project);
+        let r = kit::row(ui, 20.0);
+        kit::text_at(ui, x, r.center().y, &t!("build-setting-supabase-public-key", key = masked(&key).as_str()), regular(NOTE), color(ui, Role::FormTextMuted));
+        kit::space(ui, 10.0);
+        options(app, ui, v, x, right);
+    }
 }
 
 fn fallback_hint(p: &Project, key: &crate::core::project_setting::Key) -> String {
@@ -458,7 +500,11 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32)
     }
     kit::space(ui, 8.0);
     if !api_url(p).is_empty() {
-        options(app, ui, v, x, right);
+        advanced_toggle(ui, x, &mut v.advanced, "supabase-advanced-toggle");
+        if v.advanced {
+            kit::space(ui, 10.0);
+            options(app, ui, v, x, right);
+        }
     }
 }
 

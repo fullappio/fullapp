@@ -2020,3 +2020,5 @@ build-setting-firebase-error-operation = Google couldn't finish: { $error }
 build-setting-firebase-error-operation-timeout = Google is taking too long: try again in a minute.
 build-setting-firebase-error-project-name = Give the project a name of 4 to 30 letters, digits or spaces.
 build-setting-firebase-error-other = { $error }
+build-setting-backend-advanced = Advanced options
+build-setting-supabase-tables-count = { $count } tables imported

@@ -225,6 +225,8 @@ pub struct View {
     pub typed_secret: Option<String>,
     /// La saisie manuelle (serveur auto-hébergé, émulateur, backend local).
     pub manual: bool,
+    /// Les réglages avancés (clé publique, stockage, URL de retour, schéma, tables).
+    pub advanced: bool,
     pub oauth: Option<super::connect::Pending>,
     pub projects: Option<super::connect::Job<(super::connect::Tokens, Vec<super::connect::SupaProject>)>>,
     pub tokens: Option<super::connect::Tokens>,

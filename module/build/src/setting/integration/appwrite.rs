@@ -22,6 +22,7 @@ struct View {
     found: Option<(u64, Discovery)>,
     error: Option<(u64, String)>,
     note: Option<(String, bool)>,
+    advanced: bool,
 }
 
 const VIEW: &str = "appwrite-connection-view";
@@ -87,21 +88,24 @@ fn status_line(ui: &mut Ui, x: f32, width: f32, text: &str, state: Role) {
     kit::paragraph(ui, pos2(x + 22.0, r.top() + 2.0), text, regular(BODY), color(ui, if state == Role::SuccessMuted { Role::FormText } else { state }), width - 22.0, 18.0);
 }
 
-fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut View) {
+fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut View, compact: bool) {
     let ctx = ui.ctx().clone();
     let key = connect(p, &ctx, view);
     let left = x + 24.0;
     let width = right - 24.0 - left;
     let half = (width - 16.0) / 2.0;
-    kit::fold_card(ui, Id::new("appwrite-connection"), x, right, &t!("build-setting-appwrite-connection"), Some(t!("build-setting-appwrite-connection-help").as_str()), |ui, top| {
+    let help = (!compact).then(|| t!("build-setting-appwrite-connection-help"));
+    kit::fold_card(ui, Id::new("appwrite-connection"), x, right, &t!("build-setting-appwrite-connection"), help.as_deref(), |ui, top| {
+        let field_top = if compact { top + 58.0 } else { top + 89.5 };
         let (tip_endpoint, tip_project) = (t!("build-setting-appwrite-tip-endpoint"), t!("build-setting-appwrite-tip-project"));
-        labeled_field(p, ui, left, top + 89.5, top + 102.0, half, &appwrite::ENDPOINT, &t!("build-setting-appwrite-endpoint"), Some(tip_endpoint.as_str()), true, FieldOptions { clear: true, ..Default::default() });
-        labeled_field(p, ui, left + half + 16.0, top + 89.5, top + 102.0, half, &appwrite::PROJECT_ID, &t!("build-setting-appwrite-project-id"), Some(tip_project.as_str()), true, FieldOptions { clear: true, ..Default::default() });
-        kit::goto(ui, top + 142.0);
+        labeled_field(p, ui, left, field_top, field_top + 12.5, half, &appwrite::ENDPOINT, &t!("build-setting-appwrite-endpoint"), Some(tip_endpoint.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+        labeled_field(p, ui, left + half + 16.0, field_top, field_top + 12.5, half, &appwrite::PROJECT_ID, &t!("build-setting-appwrite-project-id"), Some(tip_project.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+        kit::goto(ui, field_top + 52.5);
         admin_access::fields(ui, p, left, width, Kind::Appwrite);
         kit::space(ui, 14.0);
         let running = view.job.is_some();
         let stamp = key.as_deref().map(|k| connection_stamp(p, k));
+        let ready = missing(p, key.is_some()).is_none();
         if let Some(code) = missing(p, key.is_some()) {
             let text = match code {
                 "endpoint" => t!("build-setting-appwrite-missing-endpoint"),
@@ -141,7 +145,7 @@ fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut 
             }
         }
         let known = buckets(p);
-        if !known.is_empty() {
+        if !known.is_empty() && (!compact || known.len() > 1 || view.advanced) {
             kit::space(ui, 10.0);
             let r = kit::row(ui, 16.0);
             kit::label(ui, left, r.center().y, &t!("build-setting-appwrite-bucket"), false);
@@ -157,14 +161,36 @@ fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut 
             kit::space(ui, 8.0);
             status_line(ui, left, width, &note, if error { Role::Warning } else { Role::SuccessMuted });
         }
-        kit::space(ui, 12.0);
-        let y = ui.cursor().top();
-        let tip_redirect = t!("build-setting-appwrite-tip-redirect");
-        labeled_field(p, ui, left, y + 8.0, y + 20.5, half, &appwrite::REDIRECT_URL, &t!("build-setting-appwrite-redirect"), Some(tip_redirect.as_str()), true, FieldOptions { clear: true, ..Default::default() });
-        let package = crate::setting::general::app_details::android_package(p);
-        let note = kit::paragraph(ui, pos2(left, y + 66.0), &t!("build-setting-appwrite-key-note"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
-        let platform = kit::paragraph(ui, pos2(left, note.bottom() + 8.0), &t!("build-setting-appwrite-platform", package = package), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
-        kit::goto(ui, platform.bottom() + 24.0);
+        if compact && ready {
+            kit::space(ui, 10.0);
+            let r = kit::row(ui, 32.0);
+            let label = if running { t!("build-setting-appwrite-getting-schema") } else { t!("build-setting-appwrite-reimport") };
+            if kit::secondary(ui, Rect::from_min_size(pos2(left, r.top()), vec2(175.0, 32.0)), &label, "appwrite-reimport-quick").clicked() && !running {
+                view.found = None;
+                view.error = None;
+            }
+        }
+        if compact {
+            kit::space(ui, 12.0);
+            let r = kit::row(ui, 22.0);
+            let label = kit::text_at(ui, left, r.center().y, &t!("build-setting-backend-advanced"), regular(kit::NOTE), color(ui, Role::FormLink));
+            let chevron = kit::glyph(ui, pos2(label.right() + 9.0, label.center().y + 0.5), if view.advanced { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 11.0, color(ui, Role::FormLink));
+            let hit = ui.interact(label.union(chevron).expand(3.0), Id::new("appwrite-advanced-toggle"), egui::Sense::click());
+            if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+            if hit.clicked() { view.advanced = !view.advanced; }
+        }
+        if !compact || view.advanced {
+            kit::space(ui, 12.0);
+            let y = ui.cursor().top();
+            let tip_redirect = t!("build-setting-appwrite-tip-redirect");
+            labeled_field(p, ui, left, y + 8.0, y + 20.5, half, &appwrite::REDIRECT_URL, &t!("build-setting-appwrite-redirect"), Some(tip_redirect.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+            let package = crate::setting::general::app_details::android_package(p);
+            let note = kit::paragraph(ui, pos2(left, y + 66.0), &t!("build-setting-appwrite-key-note"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+            let platform = kit::paragraph(ui, pos2(left, note.bottom() + 8.0), &t!("build-setting-appwrite-platform", package = package), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+            kit::goto(ui, platform.bottom() + 24.0);
+        } else {
+            kit::space(ui, 18.0);
+        }
     });
 }
 
@@ -222,22 +248,22 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             turn_on(p, nv);
         }
         if !on { kit::goto(ui, o + 175.0); return; }
-        open_auth = body_at(app, ui, x, o);
+        open_auth = body_at(app, ui, x, o, false);
     });
     if open_auth { crate::setting::control::open_section(app, "Authentication"); }
 }
 
 pub fn body(app: &mut FlowApp, ui: &mut Ui, x: f32) -> bool {
     let o = ui.cursor().top() - 172.5;
-    body_at(app, ui, x, o)
+    body_at(app, ui, x, o, true)
 }
 
-fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32) -> bool {
+fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32, compact: bool) -> bool {
     let mut open_auth = false;
     let p = app.project.scope();
     let mut top = o + 175.5;
     let signs_in = crate::setting::app_setting::auth::enabled(p) && crate::setting::app_setting::auth::auth_type(p) == "Appwrite";
-    if !signs_in {
+    if !compact && !signs_in {
         kit::goto(ui, o + 172.5);
         if kit::banner(ui, x, &t!("build-setting-appwrite-auth-off"), &t!("build-setting-appwrite-open-authentication"), Id::new("appwrite-open-auth")).clicked() { open_auth = true; }
         top = o + 236.5;
@@ -246,9 +272,11 @@ fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32) -> bool {
     let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     let ctx = ui.ctx().clone();
     let mut view: View = kit::get(&ctx, VIEW);
-    connection_card(p, ui, x, right, &mut view);
-    space(ui, 30.0);
-    collections_card(p, ui, x, right, &mut view);
+    connection_card(p, ui, x, right, &mut view, compact);
+    if !compact || view.advanced {
+        space(ui, 20.0);
+        collections_card(p, ui, x, right, &mut view);
+    }
     space(ui, 30.0);
     kit::set(&ctx, VIEW, view);
     open_auth

@@ -588,15 +588,18 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
     let connected = fx::ready(&app.project);
     let right = x + (width - 8.0).min(760.0);
     let mut y = google_connect(app, ui, v, x, right, top);
-    if v.manual { y = connection(app, ui, v, x, right, y); }
+    if v.manual {
+        y = connection(app, ui, v, x, right, y);
+        k::goto(ui, y);
+        crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, right - x, crate::setting::integration::admin::Kind::Firebase);
+        y = ui.cursor().top() + 18.0;
+    }
     if crate::run::local_backend::firebase(&app.project) {
         let area = Rect::from_min_size(pos2(x, y), vec2(width - 8.0, 600.0));
         let used = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| crate::run::local_backend::settings_block(ui, app.project.scope(), false)).response.rect.height();
         y += used + 12.0;
     }
     k::goto(ui, y);
-    crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, right - x, crate::setting::integration::admin::Kind::Firebase);
-    y = ui.cursor().top() + 18.0;
 
     let p = app.project.scope();
     let mut open = v.open[0];

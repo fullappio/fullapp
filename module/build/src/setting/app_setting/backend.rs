@@ -145,7 +145,6 @@ fn detail(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32, right: f32, name: 
         }
         "Supabase" => {
             supabase::page::section_body(app, ui, card, x);
-            crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Supabase);
             false
         }
         "Appwrite" => appwrite::body(app, ui, x),
@@ -357,10 +356,14 @@ mod tests {
         switch(&ctx, &mut app, "Firebase");
         assert!(setting::firebase::ENABLED.on(&app.project));
         let (texts, _) = shown(&ctx, &mut app);
-        for s in ["Connect a Firebase project", "Manual configuration", "Admin access"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
+        for s in ["Connect a Firebase project", "Manual configuration"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
+        assert!(!texts.iter().any(|(_, t)| t == "Admin access"), "admin access stays under Manual configuration: {texts:?}");
         let way = if crate::setting::project_setup::firebase::connect::client_configured() { "Sign in with Google" } else { "Use a service account key (JSON)" };
         assert!(texts.iter().any(|(_, t)| t == way), "{texts:?}");
         assert!(!texts.iter().any(|(_, t)| t.contains("wizard")), "{texts:?}");
+        click(&ctx, &mut app, SIZE, "Manual configuration");
+        let (texts, _) = shown(&ctx, &mut app);
+        assert!(texts.iter().any(|(_, t)| t == "Admin access"), "admin access opens under Manual configuration: {texts:?}");
         switch(&ctx, &mut app, "Firebase");
         assert!(!setting::firebase::ENABLED.on(&app.project), "nothing to disconnect: off at once");
         crate::run::local_backend::enable_firebase(app.project.setup(), "demo-mytesta");
@@ -379,6 +382,9 @@ mod tests {
         let mut app = backend_app(&ctx);
         for name in ["Supabase", "Appwrite"] { switch(&ctx, &mut app, name); }
         click(&ctx, &mut app, SIZE, "Supabase");
+        let (texts, _) = shown(&ctx, &mut app);
+        assert!(!texts.iter().any(|(_, t)| t == "Admin access"), "OAuth screen stays uncluttered: {texts:?}");
+        click(&ctx, &mut app, SIZE, "Self-hosted server");
         let (texts, _) = shown(&ctx, &mut app);
         for s in ["Secret key", "Access token"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
         click(&ctx, &mut app, SIZE, "Appwrite");
