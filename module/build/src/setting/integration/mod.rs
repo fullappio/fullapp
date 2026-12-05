@@ -14,7 +14,7 @@ pub(crate) mod tests {
         let db = crate::repo::root().join("golden/sqlite/online_actions.db").display().to_string();
         let reads = r#"[{"name":"Get Items","sql":"SELECT id, name, price, created FROM items WHERE price > ${minPrice} AND tags = ${tags}","variables":[["minPrice","Double","false","false"],["tags","String","true","true"]],"columns":[["id","Integer","false","false"],["name","String","false","true"],["price","Double","false","true"],["created","DateTime","false","true"],["flags","Boolean","true","true"],["meta","JSON","false","true"]]}]"#;
         let updates = r#"[{"name":"Rename Item","sql":"UPDATE items SET name = ${name}, seen = ${seen}, at = ${at} WHERE id = ${id}","variables":[["name","String","false","true"],["seen","Boolean","false","false"],["at","DateTime","false","true"],["id","Integer","false","false"]],"columns":[]}]"#;
-        use crate::core::project_setting::{admob, algolia, ga, github, maps, mux, onesignal, sqlite, supabase};
+        use crate::core::project_setting::{admob, algolia, ga, github, maps, onesignal, sqlite, supabase};
         let settings: &[(&Key, &str)] = &[
             (&supabase::ENABLED, "true"), (&supabase::URL, "https://abcd.supabase.co"), (&supabase::ANON_KEY, "sb_publishable_abcd"),
             (&sqlite::ENABLED, "true"), (&sqlite::NAME, "shop data"), (&sqlite::DATABASE, db.as_str()), (&sqlite::READ_QUERIES, reads), (&sqlite::UPDATE_QUERIES, updates),
@@ -24,7 +24,6 @@ pub(crate) mod tests {
             (&maps::ANDROID, "android-key"), (&maps::IOS, "ios-key"), (&maps::WEB, "web-key"),
             (&admob::ENABLED, "true"), (&admob::IOS_APP, "ca-app-pub-3940256099942544~1458002511"), (&admob::ANDROID_APP, "ca-app-pub-3940256099942544~3347511713"),
             (&admob::TEST_ADS, "false"), (&admob::CONSENT_AT_LAUNCH, "true"), (&admob::CHILD_DIRECTED, "true"), (&admob::UNDER_AGE, "true"), (&admob::CONTENT_RATING, "PG"),
-            (&mux::ENABLED, "true"), (&mux::TOKEN_ID, "token-id"), (&mux::TOKEN_SECRET, "token-secret"),
             (&onesignal::ENABLED, "true"), (&onesignal::APP_ID, "app-id"), (&onesignal::API_KEY, "api-key"), (&onesignal::ORGANIZATION_KEY, "org-key"),
         ];
         for (k, v) in settings {
@@ -68,8 +67,8 @@ pub(crate) mod tests {
     fn settings_are_kept_and_read_back() {
         let p = integrations_sample();
         let back = crate::core::model::project_from_json(&crate::core::model::project_to_json(&p)).unwrap();
-        use crate::core::project_setting::{admob, algolia, ga, github, mux, onesignal, sqlite};
-        let keys: [&Key; 7] = [&sqlite::READ_QUERIES, &algolia::INDEXES, &admob::CONTENT_RATING, &ga::AUTH, &mux::TOKEN_SECRET, &onesignal::ORGANIZATION_KEY, &github::DART_FIX];
+        use crate::core::project_setting::{admob, algolia, ga, github, onesignal, sqlite};
+        let keys: [&Key; 6] = [&sqlite::READ_QUERIES, &algolia::INDEXES, &admob::CONTENT_RATING, &ga::AUTH, &onesignal::ORGANIZATION_KEY, &github::DART_FIX];
         for k in keys {
             assert_eq!(k.raw(&back), k.raw(&p), "{}", k.name());
         }
@@ -79,7 +78,7 @@ pub(crate) mod tests {
     fn the_issues_of_a_full_project_are_the_deployments_only() {
         let p = integrations_sample();
         let all: Vec<String> = issues(&p).into_iter().map(|(_, m)| m).collect();
-        assert_eq!(all, ["Mux Broadcast Config: Firebase functions not deployed for Mux Broadcast.", "Auth Setup: OneSignal requires Firebase Authentication", "One Signal Config: Firebase functions not deployed for OneSignal."]);
+        assert_eq!(all, ["Auth Setup: OneSignal requires Firebase Authentication", "One Signal Config: Firebase functions not deployed for OneSignal."]);
     }
 
     #[test]
@@ -106,7 +105,6 @@ pub mod appwrite;
 pub mod analytics;
 pub mod github;
 pub mod maps;
-pub mod mux;
 pub mod onesignal;
 pub mod payment;
 pub mod service_request;

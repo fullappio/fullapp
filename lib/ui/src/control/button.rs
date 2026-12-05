@@ -57,7 +57,6 @@ impl ButtonLook {
             text: Paint::Role(Role::AccentText), disabled_text: Paint::Role(Role::ButtonDisabledText), glyph_gap: 21.0, glyph_dx: 7.0, glyph_size: 13.0, pointer: false }
     }
     pub fn filled_with(fill: Color32, hover_fill: Color32) -> Self { Self { fill: fill.into(), hover_fill: hover_fill.into(), ..Self::project_setup_filled() } }
-    pub fn web_deployment_filled() -> Self { Self { fill: Paint::Role(Role::FormAccent), hover_fill: Paint::Role(Role::ButtonPressed), ..Self::project_setup_filled() } }
     pub fn walkthroughs_filled() -> Self {
         Self { edge: None, fill: Paint::Role(Role::FormAccent), hover_fill: Paint::Role(Role::ButtonHoverBright), disabled_fill: Paint::Role(Role::ButtonDisabledFillDim),
             text: Paint::Role(Role::AccentText), disabled_text: Paint::Role(Role::ButtonDisabledTextDim), glyph_gap: 20.0, glyph_dx: 6.0, glyph_size: 13.0, pointer: false }

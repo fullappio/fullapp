@@ -8,7 +8,7 @@ pub fn files(project: &crate::core::model::Project) -> Vec<(String, Vec<u8>)> {
     let bundle = crate::core::model::bundle_id(project);
     let org = bundle.rsplit_once('.').map(|(org, _)| org.to_string()).unwrap_or_else(|| ORG.to_string());
     crate::export::platform_scaffold_files::FILES.iter()
-        .filter(|(path, _)| path.split('/').next().is_some_and(|p| platforms.contains(&p)) && *path != WEB_INDEX && !crate::setting::app_setting::web_deployment::EXPORTED.contains(path))
+        .filter(|(path, _)| path.split('/').next().is_some_and(|p| platforms.contains(&p)) && *path != WEB_INDEX)
         .map(|(path, bytes)| {
             let path = path.replace("gitignore.template", ".gitignore");
             let bundle = if path.starts_with("ios/") { crate::setting::general::app_details::ios_bundle(project) } else { bundle.clone() };
@@ -64,7 +64,7 @@ pub fn web_index(project: &crate::core::model::Project) -> String {
     if !favicon.trim().is_empty() {
         page = page.replace("<link rel=\"icon\" type=\"image/png\" href=\"favicon.png\"/>", &format!("<link rel=\"icon\" href=\"{}\" sizes=\"any\"/>", html(&asset(favicon))));
     }
-    crate::setting::app_setting::web_deployment::index_html(project, page.replacen("</head>", &format!("{head}</head>"), 1))
+    page.replacen("</head>", &format!("{head}</head>"), 1)
 }
 
 pub fn write_missing(project: &crate::core::model::Project, dir: &std::path::Path) -> std::io::Result<usize> {

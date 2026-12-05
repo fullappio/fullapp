@@ -140,7 +140,6 @@ pub fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     }
     let web_image_proxy = crate::setting::platform_settings::web_image_proxy_file(project);
     if let Some(text) = &web_image_proxy { v.push(CodeFile { path: format!("lib/{}", names.support("web_image_proxy.dart")), text: text.clone() }); }
-    v.extend(crate::setting::app_setting::web_deployment::export_files(project));
     let util = format!("lib/{}", names.support(names.util_file));
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\nexport 'dart:typed_data' show Uint8List;\nexport 'dart:convert' show jsonEncode, jsonDecode;\nexport 'dart:math' show min, max;\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }

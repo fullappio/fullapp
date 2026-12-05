@@ -31,7 +31,6 @@ pub const SECTIONS: &[Section] = &[
     entry("APP SETTINGS", "Authentication", Some(setting::auth::ENABLED), crate::setting::app_setting::auth::page),
     entry("APP SETTINGS", "Push Notifications", Some(setting::push::ENABLED), crate::setting::app_setting::push::page),
     entry("APP SETTINGS", "Mobile Deployment", None, crate::setting::app_setting::mobile_deployment::page),
-    entry("APP SETTINGS", "Web Deployment", None, crate::setting::app_setting::web_deployment::page),
     entry("APP SETTINGS", "Publish as Library", None, crate::setting::app_setting::library::page),
     entry("DYNAMIC LINKS", "Setup", Some(setting::dl::ENABLED), crate::setting::project_setup::dynamic_links::setup_page),
     entry("DYNAMIC LINKS", "Links", None, crate::setting::project_setup::dynamic_links::links_section),
@@ -49,12 +48,13 @@ pub const SECTIONS: &[Section] = &[
     entry("IN APP PURCHASE", "RevenueCat", Some(setting::revenuecat::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::RevenueCat)),
     entry("IN APP PURCHASE", "Razorpay", Some(setting::razorpay::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Razorpay)),
     entry("INTEGRATIONS", "Algolia", Some(setting::algolia::ENABLED), crate::setting::integration::algolia::page),
-    entry("INTEGRATIONS", "Mux Livestream", Some(setting::mux::ENABLED), crate::setting::integration::mux::page),
     entry("INTEGRATIONS", "OneSignal", Some(setting::onesignal::ENABLED), crate::setting::integration::onesignal::page),
     entry("PROJECT SETUP", "AI Skills", None, |app, ui| crate::ai::skills::page(&mut app.schema, &mut app.editor, ui)),
     entry("PROJECT SETUP", "Best practices", None, crate::setting::project_setup::best_practice::page::page),
     entry("APP SETTINGS", "Live Activities", None, crate::setting::app_setting::live_activity::page),
     entry("APP SETTINGS", "Backend", None, crate::setting::app_setting::backend::page),
+    entry("PROJECT SETUP", "Dynamic Links", Some(setting::dl::ENABLED), crate::setting::project_setup::dynamic_links::unified_page),
+    entry("PROJECT SETUP", "Integrations", None, crate::setting::app_setting::integrations::page),
 ];
 
 pub fn index_of(name: &str) -> Option<usize> {
@@ -71,6 +71,8 @@ pub fn go_to(schema: &mut crate::editor::data::schema::SchemaUi, name: &str) -> 
     };
     let shown = crate::setting::app_setting::backend::shown_in(target);
     let shown = crate::setting::app_setting::in_app_purchase::shown_in(shown);
+    let shown = crate::setting::app_setting::integrations::shown_in(shown);
+    let shown = crate::setting::project_setup::dynamic_links::shown_in(shown);
     let Some(i) = crate::gate::settings_parity::section_index(shown) else { return false };
     schema.settings_sel = i;
     schema.settings_focus = (shown != target).then(|| target.trim().to_string());
@@ -100,10 +102,12 @@ mod tests {
         assert_eq!(names.len(), 38);
         assert_eq!(SECTIONS[index_of("AI Skills").unwrap()].group, "PROJECT SETUP");
         assert_eq!(SECTIONS[index_of("In App Purchases").unwrap()].group, "APP SETTINGS");
-        for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
+        assert_eq!(SECTIONS[index_of("Dynamic Links").unwrap()].group, "PROJECT SETUP");
+        assert_eq!(SECTIONS[index_of("Integrations").unwrap()].group, "PROJECT SETUP");
+        for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
             assert!(names.contains(&want), "{want}");
         }
-        assert!(!names.contains(&"Gemini"));
+        assert!(!names.contains(&"Gemini") && !names.contains(&"Web Deployment") && !names.contains(&"Mux Livestream"));
         for s in SECTIONS {
             if let Some(switch) = &s.switch {
                 assert!(switch.name().ends_with(".enabled"), "{}", s.name);

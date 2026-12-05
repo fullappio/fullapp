@@ -1545,7 +1545,7 @@ impl FlowApp {
                         if ui.add(egui::Button::new(RichText::new(if web { t!("build-studio-publish") } else { t!("build-studio-open-settings") }).color(hue(ui, Role::AccentText)).size(12.0))
                             .fill(hue(ui, Role::Accent)).corner_radius(6).min_size(vec2(104.0, 30.0))).clicked() {
                             self.editor.left = LeftTab::Settings;
-                            self.schema.settings_sel = crate::setting::SECTIONS.iter().position(|s| s.name == if web { "Web Deployment" } else { "Platforms" }).unwrap_or(0);
+                            self.schema.settings_sel = crate::setting::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
                             ui.close();
                         }
                     });

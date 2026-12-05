@@ -12,13 +12,9 @@ pub const SEARCH_BORDER: Role = Role::BuildSettingNavSearchEdge;
 pub const SEARCH_FOCUS: Role = Role::BuildSettingNavSearchFocus;
 pub const SEARCH_HOVER: Role = Role::BuildSettingNavRow;
 
-pub const GROUPS: [(&str, &str); 6] = [
+pub const GROUPS: [(&str, &str); 2] = [
     ("GENERAL", "GENERAL"),
     ("PROJECT SETUP", "PROJECT SETUP"),
-    ("APP SETTINGS", "APP SETTINGS"),
-    ("DYNAMIC LINKS", "DYNAMIC LINKS"),
-    ("IN APP PURCHASE", "IN APP PURCHASES & SUBSCRIPTIONS"),
-    ("INTEGRATIONS", "INTEGRATIONS"),
 ];
 
 pub const PAGES: &[(&str, &str, char, &[&str])] = &[
@@ -26,31 +22,22 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("GENERAL", "App Assets", '\u{e0f6}', &["icon", "splash"]),
     ("GENERAL", "Nav Bar & App Bar", '\u{e42c}', &[]),
     ("GENERAL", "Walkthroughs", '\u{e53e}', &[]),
-    ("PROJECT SETUP", "Collaboration", '\u{e1a4}', &["team", "invite"]),
+    ("PROJECT SETUP", "Platforms", '\u{e3a2}', &["ios", "android"]),
+    ("PROJECT SETUP", "Mobile Deployment", '\u{e163}', &["app store", "app stores", "play store", "apns"]),
+    ("PROJECT SETUP", "Backend", '\u{e0ad}', &["firebase", "supabase", "appwrite", "sqlite", "database", "backend", "self-hosted", "app check", "crashlytics", "performance", "remote config", "storage", "users", "secrets", "functions"]),
+    ("PROJECT SETUP", "Authentication", '\u{e19f}', &["login", "sign in"]),
+    ("PROJECT SETUP", "Push Notifications", '\u{e1f1}', &["push", "notifications", "fcm", "apns"]),
     ("PROJECT SETUP", "Languages", '\u{e0fe}', &["translation"]),
-    ("PROJECT SETUP", "Platforms", '\u{e3a2}', &["web"]),
+    ("PROJECT SETUP", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
+    ("PROJECT SETUP", "Dynamic Links", '\u{e102}', &["setup", "links", "analytics", "deep link", "ios team id"]),
+    ("PROJECT SETUP", "Integrations", '\u{e29a}', &["github", "algolia", "google analytics", "google maps", "admob", "onesignal", "ads", "search", "maps"]),
     ("PROJECT SETUP", "Permissions", '\u{e10b}', &[]),
     ("PROJECT SETUP", "Project Dependencies", '\u{e0ff}', &["dependency"]),
+    ("PROJECT SETUP", "Collaboration", '\u{e1a4}', &["team", "invite"]),
     ("PROJECT SETUP", "Dev Environments", '\u{e1b1}', &["environment"]),
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
-    ("APP SETTINGS", "Backend", '\u{e0ad}', &["firebase", "supabase", "appwrite", "sqlite", "database", "backend", "self-hosted", "app check", "crashlytics", "performance", "remote config", "storage", "users", "secrets", "functions"]),
-    ("APP SETTINGS", "Authentication", '\u{e19f}', &["login", "sign in"]),
-    ("APP SETTINGS", "Push Notifications", '\u{e1f1}', &["push", "notifications", "fcm", "apns"]),
-    ("APP SETTINGS", "Live Activities", '\u{e038}', &[]),
-    ("APP SETTINGS", "Mobile Deployment", '\u{e163}', &["app store", "app stores", "play store", "apns"]),
-    ("APP SETTINGS", "Web Deployment", '\u{e11d}', &["custom domain", "hosting"]),
-    ("APP SETTINGS", "Publish as Library", '\u{e0e8}', &["dependency"]),
-    ("APP SETTINGS", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
-    ("DYNAMIC LINKS", "Setup", '\u{e154}', &["ios team id", "app deep link domain"]),
-    ("DYNAMIC LINKS", "Links", '\u{e102}', &["firebase dynamic links", "app invite", "deep link"]),
-    ("DYNAMIC LINKS", "Analytics", '\u{e2a5}', &["deep link analytics"]),
-    ("INTEGRATIONS", "GitHub", '\u{e0e2}', &[]),
-    ("INTEGRATIONS", "Algolia", '\u{e151}', &["search"]),
-    ("INTEGRATIONS", "Google Analytics", '\u{e2a3}', &[]),
-    ("INTEGRATIONS", "Google Maps", '\u{e110}', &[]),
-    ("INTEGRATIONS", "AdMob", '\u{e235}', &["ads"]),
-    ("INTEGRATIONS", "Mux Livestream", '\u{e142}', &["video"]),
-    ("INTEGRATIONS", "OneSignal", '\u{e224}', &["email"]),
+    ("PROJECT SETUP", "Live Activities", '\u{e038}', &[]),
+    ("PROJECT SETUP", "Publish as Library", '\u{e0e8}', &["dependency"]),
 ];
 
 const LUCIDE_SEARCH: char = '\u{e151}';
@@ -89,7 +76,7 @@ fn regular(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
 fn semibold(size: f32) -> FontId { fullapp_ui::semibold(size) }
 
 fn place(section: &Section) -> Option<(usize, &'static str, char, &'static [&'static str])> {
-    PAGES.iter().position(|(g, n, ..)| *n == section.name && *g == section.group)
+    PAGES.iter().position(|(_, n, ..)| *n == section.name)
         .map(|i| (i, PAGES[i].0, PAGES[i].2, PAGES[i].3))
 }
 
@@ -263,14 +250,53 @@ mod tests {
 
     #[test]
     fn the_column_lists_the_originals_pages_in_its_order() {
-        let shown: Vec<&str> = names("");
-        let expected: Vec<&str> = PAGES.iter().map(|p| p.1).filter(|n| SECTIONS.iter().any(|s| s.name == *n)).collect();
+        assert_eq!(GROUPS.map(|(g, _)| g), ["GENERAL", "PROJECT SETUP"]);
+        let all = listed("");
+        let shown: Vec<&str> = all.iter().map(|(i, _)| SECTIONS[*i].name).collect();
+        let expected = [
+            "App Details",
+            "App Assets",
+            "Nav Bar & App Bar",
+            "Walkthroughs",
+            "Platforms",
+            "Mobile Deployment",
+            "Backend",
+            "Authentication",
+            "Push Notifications",
+            "Languages",
+            "In App Purchases",
+            "Dynamic Links",
+            "Integrations",
+            "Permissions",
+            "Project Dependencies",
+            "Collaboration",
+            "Dev Environments",
+            "Best practices",
+            "Live Activities",
+            "Publish as Library",
+        ];
+        assert_eq!(shown.len(), 20);
         assert_eq!(shown, expected);
-        assert_eq!(&shown[..5], ["App Details", "App Assets", "Nav Bar & App Bar", "Walkthroughs", "Collaboration"]);
-        assert!(!shown.contains(&"Gemini") && !shown.contains(&"AI Skills"));
-        assert_eq!(listed("").iter().find(|(i, _)| SECTIONS[*i].name == "Backend").unwrap().1, "APP SETTINGS");
-        let auth_pos = shown.iter().position(|n| *n == "Authentication").unwrap();
-        assert_eq!(shown[auth_pos + 1], "Push Notifications");
+        assert!(all[..4].iter().all(|(_, g)| *g == "GENERAL"));
+        assert!(all[4..].iter().all(|(_, g)| *g == "PROJECT SETUP"));
+        for omitted in [
+            "Web Deployment",
+            "Mux Livestream",
+            "Gemini",
+            "AI Skills",
+            "Firebase",
+            "Supabase",
+            "Appwrite",
+            "SQLite",
+            "Stripe",
+            "GitHub",
+            "Algolia",
+            "Setup",
+            "Links",
+            "Analytics",
+        ] {
+            assert!(!shown.contains(&omitted), "{omitted}");
+        }
     }
 
     #[test]
@@ -278,45 +304,26 @@ mod tests {
         assert_eq!(names("push"), ["Push Notifications"]);
         assert_eq!(names("Push"), ["Push Notifications"]);
         assert_eq!(names("fcm"), ["Push Notifications"]);
-        assert_eq!(names("apns"), ["Push Notifications", "Mobile Deployment"]);
-        assert_eq!(names("fire"), ["Backend", "Links"]);
-        assert_eq!(names("google"), ["Google Analytics", "Google Maps"]);
-        assert_eq!(names("deploy"), ["Mobile Deployment", "Web Deployment"]);
+        assert_eq!(names("apns"), ["Mobile Deployment", "Push Notifications"]);
         assert_eq!(names("app stores"), ["Mobile Deployment"]);
-        assert_eq!(names("app"), ["App Details", "App Assets", "Nav Bar & App Bar", "Backend", "Mobile Deployment", "In App Purchases", "Setup", "Links"]);
-        assert_eq!(names("firebase"), ["Backend", "Links"]);
-        for q in ["appwrite", "self-hosted", "supabase", "sqlite", "tab"] {
+        for q in ["firebase", "supabase", "appwrite", "sqlite", "self-hosted", "crashlytics", "app check", "performance", "remote config"] {
             assert_eq!(names(q), ["Backend"], "{q}");
         }
-        assert_eq!(names("team"), ["Collaboration", "Setup"]);
-        assert_eq!(names("domain"), ["Web Deployment", "Setup"]);
-        assert_eq!(names("ios"), ["Setup"]);
-        assert_eq!(names("purchase"), ["In App Purchases"]);
-        assert_eq!(names("pay"), ["In App Purchases"]);
-        assert_eq!(names("deep"), ["App Details", "Setup", "Links", "Analytics"]);
-        assert_eq!(names("analytics"), ["Analytics", "Google Analytics"]);
+        assert_eq!(names("deep"), ["App Details", "Dynamic Links"]);
+        assert_eq!(names("links"), ["Dynamic Links"]);
+        assert_eq!(names("analytics"), ["Dynamic Links", "Integrations"]);
+        for q in ["github", "algolia", "google", "admob", "onesignal"] {
+            assert_eq!(names(q), ["Integrations"], "{q}");
+        }
+        assert_eq!(names("ios"), ["Platforms", "Dynamic Links"]);
+        assert_eq!(names("android"), ["Platforms"]);
+        for q in ["purchase", "pay", "stripe", "braintree", "revenuecat", "razorpay"] {
+            assert_eq!(names(q), ["In App Purchases"], "{q}");
+        }
         assert_eq!(names("dependency"), ["Project Dependencies", "Publish as Library"]);
-        let live = names("live");
-        assert!(live.contains(&"Mux Livestream"));
-        assert_eq!(live.contains(&"Live Activities"), SECTIONS.iter().any(|s| s.name == "Live Activities"));
-        let space = names(" ");
-        for n in ["App Details", "Backend", "Project Dependencies", "Authentication", "Push Notifications", "Mobile Deployment", "Setup", "Links", "Analytics", "In App Purchases", "Google Analytics"] {
-            assert!(space.contains(&n), "{n}");
-        }
-        for n in ["Collaboration", "Languages", "Platforms", "Permissions", "Stripe", "Braintree", "Razorpay", "Supabase", "SQLite", "GitHub", "Algolia"] {
-            assert!(!space.contains(&n), "{n}");
-        }
-        for q in ["key", "zzz", "theme", "api", "android", "camera", "location", "pubspec", "lint", "member", "locale", "onboarding", "tour",
-            "testflight", "apple", "paypal", "widget", "dart", "flutter", "branch", "general", "setting", &"a".repeat(110)] {
-            assert!(names(q).is_empty(), "{q}: {:?}", names(q));
-        }
-        assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "In App Purchases", "Setup", "OneSignal"]);
+        assert_eq!(names("live"), ["Live Activities"]);
         assert_eq!(names("agent"), ["Best practices"]);
-        for q in ["crashlytics", "app check", "performance", "remote config"] {
-            assert_eq!(names(q), ["Backend"], "{q}");
-        }
-        assert_eq!(names("mux"), ["Mux Livestream"]);
-        for q in ["gemini", "openai", "llm", "mapbox", "custom code"] {
+        for q in ["mux", "web deployment", "gemini", "openai", "llm", "mapbox", "custom code", "zzz", &"a".repeat(110)] {
             assert!(names(q).is_empty(), "{q}: {:?}", names(q));
         }
     }
@@ -332,8 +339,8 @@ mod tests {
     fn a_fold_belongs_to_its_group_while_searching() {
         let ctx = egui::Context::default();
         set_folded(&ctx, "GENERAL", true);
-        assert!(!folded(&ctx, "APP SETTINGS"));
-        assert_eq!(listed("push"), vec![(SECTIONS.iter().position(|s| s.name == "Push Notifications").unwrap(), "APP SETTINGS")]);
+        assert!(!folded(&ctx, "PROJECT SETUP"));
+        assert_eq!(listed("push"), vec![(SECTIONS.iter().position(|s| s.name == "Push Notifications").unwrap(), "PROJECT SETUP")]);
         assert!(folded(&ctx, "GENERAL"));
     }
 }

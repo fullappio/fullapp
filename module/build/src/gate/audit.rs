@@ -329,7 +329,6 @@ pub fn run(dir: &Path, args: &crate::cli::Args) -> Result<(), Box<dyn std::error
             ("Authentication", vec!["Deploy-Auth-off", "Deploy-Auth-firebase", "Deploy-Auth-supabase", "Deploy-Auth-custom"]),
             ("Push Notifications", vec!["Deploy-Push-off", "Deploy-Push-on"]),
             ("Mobile Deployment", vec!["Deploy-Mobile-top", "Deploy-Mobile-bottom"]),
-            ("Web Deployment", vec!["Deploy-Web-top", "Deploy-Web-bottom", "Deploy-Web-disabled", "Deploy-Web-restricted-bottom"]),
             ("Publish as Library", vec!["Deploy-Library", "Deploy-Library-values", "Deploy-Library-dialog"]),
         ] {
             let index = crate::setting::SECTIONS.iter().position(|s| s.name == section).unwrap();

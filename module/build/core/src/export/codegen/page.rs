@@ -38,7 +38,6 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     state.extend(promoted_fields(&file.text));
     file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
     file.text = selected(project, file.text);
-    file.text = crate::setting::app_setting::web_deployment::page_title(project, page, file.text);
     file
 }
 

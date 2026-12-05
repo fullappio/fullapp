@@ -10,7 +10,6 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     v.extend(crate::setting::integration::sqlite::issues(p));
     v.extend(crate::setting::integration::algolia::issues(p));
     v.extend(crate::setting::integration::analytics::issues(p));
-    v.extend(crate::setting::integration::mux::issues(p));
     v.extend(crate::setting::integration::onesignal::issues(p));
     v
 }
@@ -80,7 +79,6 @@ pub mod algolia;
 pub mod appwrite;
 pub mod analytics;
 pub mod deployment_hash;
-pub mod mux;
 pub mod onesignal;
 pub mod payment;
 pub mod sqlite;

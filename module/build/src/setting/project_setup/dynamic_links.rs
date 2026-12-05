@@ -12,6 +12,110 @@ pub fn open_dialog(ctx: &egui::Context) {
     k::set(ctx, "dynamic-links-view", v);
 }
 
+pub const UNIFIED_NAME: &str = "Dynamic Links";
+
+const UNIFIED_TAB_ID: &str = "dl-unified-tab";
+const UNIFIED_BAR_HEIGHT: f32 = 56.0;
+const UNIFIED_PILL_HEIGHT: f32 = 32.0;
+const UNIFIED_PILL_GAP: f32 = 8.0;
+
+fn tab_for_name(name: &str) -> Option<usize> {
+    let trimmed = name.trim();
+    let sub = match trimmed.split_once('>') {
+        Some((group, rest)) if group.trim().eq_ignore_ascii_case("DYNAMIC LINKS") => rest.trim(),
+        Some(_) => return None,
+        None => trimmed,
+    };
+    if sub.eq_ignore_ascii_case("Setup") {
+        Some(0)
+    } else if sub.eq_ignore_ascii_case("Links") {
+        Some(1)
+    } else if sub.eq_ignore_ascii_case("Analytics") {
+        Some(2)
+    } else {
+        None
+    }
+}
+
+pub fn shown_in(name: &str) -> &str {
+    if tab_for_name(name).is_some() { UNIFIED_NAME } else { name }
+}
+
+pub fn unified_page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
+    let ctx = ui.ctx().clone();
+    let tab_id = Id::new(UNIFIED_TAB_ID);
+    let mut selected = ctx.data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0).min(2);
+    if let Some(focus) = app.schema.settings_focus.take() {
+        if let Some(index) = tab_for_name(&focus) {
+            selected = index;
+        }
+    }
+
+    let card_id = Id::new("settings_card_rect");
+    let prev_card = ctx.data(|d| d.get_temp::<Rect>(card_id));
+    let card = prev_card.unwrap_or_else(|| ui.max_rect());
+    let bar_bottom = (card.top() + UNIFIED_BAR_HEIGHT).min(card.bottom());
+    let bar_rect = Rect::from_min_max(card.min, pos2(card.right(), bar_bottom));
+
+    let tabs = [
+        ('\u{e154}', t!("build-setting-page-setup"), "setup"),
+        ('\u{e102}', t!("build-setting-page-links"), "links"),
+        ('\u{e2a5}', t!("build-setting-page-analytics"), "analytics"),
+    ];
+
+    ui.scope_builder(egui::UiBuilder::new().max_rect(bar_rect), |ui| {
+        ui.set_clip_rect(bar_rect);
+        let cy = bar_rect.center().y;
+        let mut tx = card.left() + 1.0 + k::INSET;
+
+        for (index, (glyph, label, key)) in tabs.iter().enumerate() {
+            let active = index == selected;
+            let font = if active { k::semibold(k::BODY) } else { k::regular(k::BODY) };
+            let text_w = k::width(ui, label, font.clone());
+            let pill_w = 12.0 + 15.0 + 7.0 + text_w + 12.0;
+            let pill = Rect::from_min_size(pos2(tx, cy - UNIFIED_PILL_HEIGHT / 2.0), vec2(pill_w, UNIFIED_PILL_HEIGHT));
+            let resp = ui.interact(pill, Id::new(("dl-unified-tab-btn", *key)), Sense::click());
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if resp.clicked() {
+                selected = index;
+            }
+            if active {
+                ui.painter().rect(
+                    pill,
+                    8,
+                    color(ui, Role::FormHover),
+                    Stroke::new(1.0, color(ui, Role::FormAccent)),
+                    StrokeKind::Inside,
+                );
+            } else if resp.hovered() {
+                ui.painter().rect_filled(pill, 8, color(ui, Role::FormHover).gamma_multiply(0.55));
+            }
+            let ink = color(ui, if active || resp.hovered() { Role::FormText } else { Role::FormTextMuted });
+            k::glyph(ui, pos2(pill.left() + 19.5, cy), *glyph, 14.0, ink);
+            k::text_at(ui, pill.left() + 34.0, cy, label, font, ink);
+            tx = pill.right() + UNIFIED_PILL_GAP;
+        }
+
+        ui.painter().hline((card.left() + 1.0)..=(card.right() - 1.0), bar_bottom - 0.5, Stroke::new(1.0, color(ui, Role::FormRule)));
+    });
+
+    ctx.data_mut(|d| d.insert_temp(tab_id, selected));
+
+    let detail_rect = Rect::from_min_max(pos2(card.left(), bar_bottom), card.max);
+    ctx.data_mut(|d| d.insert_temp(card_id, detail_rect));
+    match selected {
+        0 => setup_page(app, ui),
+        1 => links_section(app, ui),
+        _ => analytics_section(app, ui),
+    }
+    ctx.data_mut(|d| match prev_card {
+        Some(rect) => d.insert_temp(card_id, rect),
+        None => d.remove::<Rect>(card_id),
+    });
+}
+
 pub fn setup_page(app: &mut crate::studio::FlowApp, ui: &mut Ui) { page(app, ui, "Setup") }
 pub fn links_section(app: &mut crate::studio::FlowApp, ui: &mut Ui) { page(app, ui, "Links") }
 pub fn analytics_section(app: &mut crate::studio::FlowApp, ui: &mut Ui) { page(app, ui, "Analytics") }
@@ -27,7 +131,11 @@ fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui, name: &str) {
     }
     if v.dialog.is_some() { dialog(app.project.scope(), &ctx, &mut v); }
     if go_setup {
-        if let Some(i) = crate::setting::SECTIONS.iter().position(|s| s.group == "DYNAMIC LINKS" && s.name == "Setup") { app.schema.settings_sel = i; }
+        if crate::setting::SECTIONS.get(app.schema.settings_sel).is_some_and(|s| s.name == UNIFIED_NAME) {
+            ctx.data_mut(|d| d.insert_temp(Id::new(UNIFIED_TAB_ID), 0usize));
+        } else if let Some(i) = crate::setting::SECTIONS.iter().position(|s| s.group == "DYNAMIC LINKS" && s.name == "Setup") {
+            app.schema.settings_sel = i;
+        }
     }
     k::toasts(&ctx);
     k::set(&ctx, "dynamic-links-view", v);
@@ -318,5 +426,49 @@ mod tests {
         assert_eq!(dl::TEAM_ID.or(&p, ""), "ABCDE12345");
         let p = project(&[(&dl::ENABLED, "true")]);
         assert_eq!(issues(&p), ["Dynamic Links needs the domain that hosts the links."]);
+    }
+
+    #[test]
+    fn shown_in_routes_dynamic_links_subpages() {
+        for name in [
+            "Setup",
+            "Links",
+            "Analytics",
+            "DYNAMIC LINKS > Setup",
+            "DYNAMIC LINKS > Links",
+            "DYNAMIC LINKS > Analytics",
+            " dynamic links > links ",
+        ] {
+            assert_eq!(shown_in(name), UNIFIED_NAME, "{name}");
+        }
+        for other in ["Dynamic Links", "Google Analytics", "Backend", "Integrations"] {
+            assert_eq!(shown_in(other), other, "{other}");
+        }
+    }
+
+    #[test]
+    fn unified_page_switches_tabs_and_go_to_setup_stays_on_unified_page() {
+        let ctx = egui::Context::default();
+        let mut a = crate::studio::FlowApp::for_test(&ctx, project(&[]));
+        a.view = crate::studio::View::Editor;
+        a.left = crate::studio::LeftTab::Settings;
+        a.schema.settings_sel = crate::setting::index_of(UNIFIED_NAME).unwrap();
+
+        click(&ctx, &mut a, [1600.0, 1000.0], "Links");
+        let output = frame(&ctx, &mut a, [1600.0, 1000.0], vec![]);
+        let texts = crate::gate::settings_parity::texts(&output.shapes);
+        assert!(texts.iter().any(|(_, t)| t == "Go to Setup"), "{texts:?}");
+
+        click(&ctx, &mut a, [1600.0, 1000.0], "Analytics");
+        let output = frame(&ctx, &mut a, [1600.0, 1000.0], vec![]);
+        let texts = crate::gate::settings_parity::texts(&output.shapes);
+        assert!(texts.iter().any(|(_, t)| t == "Go to Setup"), "{texts:?}");
+
+        click(&ctx, &mut a, [1600.0, 1000.0], "Go to Setup");
+        for _ in 0..2 { frame(&ctx, &mut a, [1600.0, 1000.0], vec![]); }
+        let output = frame(&ctx, &mut a, [1600.0, 1000.0], vec![]);
+        let texts = crate::gate::settings_parity::texts(&output.shapes);
+        assert_eq!(crate::setting::SECTIONS[a.schema.settings_sel].name, UNIFIED_NAME);
+        assert!(texts.iter().any(|(_, t)| t == "Enable FullApp Dynamic Links"), "{texts:?}");
     }
 }

@@ -256,8 +256,8 @@ mod tests {
         let names: Vec<&str> = crate::setting::nav::listed("").iter().map(|(i, _)| crate::setting::SECTIONS[*i].name).collect();
         assert!(names.contains(&NAME));
         for b in BACKENDS { assert!(!names.contains(&b), "{b} is no longer its own page"); }
-        let app_settings: Vec<&str> = crate::setting::nav::listed("").iter().filter(|(_, g)| *g == "APP SETTINGS").map(|(i, _)| crate::setting::SECTIONS[*i].name).collect();
-        assert_eq!(app_settings.first(), Some(&NAME));
+        let project_setup: Vec<&str> = crate::setting::nav::listed("").iter().filter(|(_, g)| *g == "PROJECT SETUP").map(|(i, _)| crate::setting::SECTIONS[*i].name).collect();
+        assert!(project_setup.contains(&NAME));
         for q in ["supabase", "fire", "appwrite", "sqlite"] {
             assert!(crate::setting::nav::listed(q).iter().any(|(i, _)| crate::setting::SECTIONS[*i].name == NAME), "{q}");
         }

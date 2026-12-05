@@ -4,24 +4,20 @@ use fullapp_i18n::t;
 use fullapp_theme::{color, Role};
 use crate::setting::platform_settings as ps;
 use crate::core::project_setting as setting;
-use egui::{pos2, vec2, Align2, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Id, Key, Rect, Sense, Ui};
 
 pub const DOCS: &str = "https://docs.flutterflow.io/settings-and-integrations/project-setup/platforms";
 
 const HINT: Role = Role::BuildSettingPlatformsHint;
-const PILL_RED: Role = Role::BuildSettingPlatformsPillRed;
 const WARNING: Role = Role::BuildSettingPlatformsWarning;
 const ERROR_NOTE: Role = Role::ErrorText;
 
 const LUCIDE_X: char = '\u{e1b2}';
-const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
-const LUCIDE_ROCKET: char = '\u{e286}';
 
 const CARD_GAP: f32 = 16.0;
 const PLATFORM_COLUMN: f32 = 336.0;
 const SDK_FIELD: f32 = 236.0;
 const SDK_GAP: f32 = 16.0;
-const WEB_FIELD: f32 = 330.0;
 
 pub const URL_STRATEGIES: &[&str] = &["Path (default)", "Hash", "Don't update URL"];
 pub const CORS_PROXIES: &[&str] = &["None", "Deploy with Firebase", "Custom Proxy URL"];
@@ -67,18 +63,6 @@ fn tip_text(s: &str) -> String {
         TIP_EMOJI => lines(t!("build-setting-platforms-tip-emoji")),
         TIP_CANVASKIT => lines(t!("build-setting-platforms-tip-canvaskit")),
         TIP_WASM => lines(t!("build-setting-platforms-tip-wasm")),
-        _ => s.to_string(),
-    }
-}
-
-fn option_text(s: &str) -> String {
-    match s {
-        "Path (default)" => t!("build-setting-platforms-path-default"),
-        "Hash" => t!("build-setting-platforms-hash"),
-        "Don't update URL" => t!("build-setting-platforms-dont-update-url"),
-        "None" => t!("build-setting-platforms-none"),
-        "Deploy with Firebase" => t!("build-setting-platforms-deploy-with-firebase"),
-        "Custom Proxy URL" => t!("build-setting-platforms-custom-proxy-url"),
         _ => s.to_string(),
     }
 }
@@ -147,13 +131,13 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
     v
 }
 
-fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str, below: bool) {
-    kit::tip_with(ui, id, target, tip_text, if below { kit::TipStyle::PLATFORMS_BELOW } else { kit::TipStyle::PLATFORMS_ABOVE });
+fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
+    kit::tip_with(ui, id, target, tip_text, kit::TipStyle::PLATFORMS_ABOVE);
 }
 
 fn label(ui: &Ui, x: f32, cy: f32, s: &str, tooltip: Option<&str>) -> Rect {
     let r = kit::label(ui, x, cy, s, false);
-    if let Some(tooltip) = tooltip { tip(ui, Id::new(("platforms-tip", s)), r, &tip_text(tooltip), false); }
+    if let Some(tooltip) = tooltip { tip(ui, Id::new(("platforms-tip", s)), r, &tip_text(tooltip)); }
     r
 }
 
@@ -162,7 +146,7 @@ fn switch(ui: &mut Ui, x: f32, cy: f32, key: &str, name: &str, value: bool, lock
     let id = Id::new(("platforms-switch", key));
     let state = if locked { kit::SwitchState::Locked } else { kit::SwitchState::Enabled };
     let (l, clicked) = kit::switch_label_with(ui, x, cy, id, name, value, 38.0, state);
-    if let Some(tooltip) = tooltip { tip(ui, id, l, &tip_text(tooltip), false); }
+    if let Some(tooltip) = tooltip { tip(ui, id, l, &tip_text(tooltip)); }
     (l, clicked)
 }
 
@@ -250,48 +234,27 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
     let origin = ui.cursor().top();
     space(ui, 28.5);
     let r = kit::row(ui, 25.0);
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-platforms-platforms"), bold(fullapp_ui::control::TITLE), color(ui, Role::FormText));
-    if kit::chip(ui, t.right() + 10.5, r.center().y, fullapp_ui::control::icon::BOOK_OPEN, &t!("build-setting-platforms-docs"), Id::new("platforms-docs")).1 {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS));
-    }
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-platforms-platforms"), bold(fullapp_ui::control::TITLE), color(ui, Role::FormText));
     space(ui, 4.0);
     let r = kit::row(ui, 17.0);
     text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, &t!("build-setting-platforms-select-which-platforms-to-include"), regular(fullapp_ui::control::SUBTITLE), color(ui, Role::FormTextMuted));
     kit::goto(ui, origin + 92.0);
-    card(ui, x, "Target Platforms", &t!("build-setting-platforms-target-platforms"), true, |ui, top| target(app, ui, x, top));
+    card(ui, x, "Target Platforms", &t!("build-setting-platforms-target-platforms"), true, |ui, top| target(ui, x, top));
     space(ui, CARD_GAP);
     card(ui, x, "Advanced Android Settings", &t!("build-setting-platforms-advanced-android-settings"), false, |ui, top| android(app, ui, x, top));
     space(ui, CARD_GAP);
     card(ui, x, "Advanced iOS Settings", &t!("build-setting-platforms-advanced-ios-settings"), false, |ui, top| ios(app, ui, x, top));
-    if ps::enabled(&app.project).contains(&"web") {
-        space(ui, CARD_GAP);
-        card(ui, x, "Advanced Web Settings", &t!("build-setting-platforms-advanced-web-settings"), false, |ui, top| web(app, ui, x, top));
-    }
     space(ui, 30.0);
 }
 
-fn target(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
+fn target(ui: &mut Ui, x: f32, top: f32) {
     let x = x + 24.0;
     text(ui, pos2(x, top + 49.5), Align2::LEFT_CENTER, &t!("build-setting-platforms-android-and-ios-are-always-included"), regular(BODY), color(ui, Role::FormTextMuted));
     kit::caps(ui, x, top + 87.5, &t!("build-setting-platforms-mobile"), kit::CapsStyle::PLATFORMS);
     for (i, (key, name)) in [("android", "Android"), ("ios", "iOS")].into_iter().enumerate() {
         switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 124.0, key, name, true, true, None);
     }
-    kit::caps(ui, x, top + 180.5, &t!("build-setting-platforms-web-caps"), kit::CapsStyle::PLATFORMS);
-    let p = app.project.scope();
-    let web = ps::enabled(p).contains(&"web");
-    if let Some(v) = switch(ui, x, top + 217.0, "web", &t!("build-setting-platforms-web-enables-deep-linking"), web, false, None).1 { setting::platform::WEB.set(p, v); }
-    kit::caps(ui, x, top + 273.5, &t!("build-setting-platforms-desktop"), kit::CapsStyle::PLATFORMS);
-    for (i, (flag, key, name, warning)) in [(setting::platform::MACOS, "macos", t!("build-setting-platforms-macos-alpha"), TIP_MACOS), (setting::platform::WINDOWS, "windows", t!("build-setting-platforms-windows-alpha"), TIP_WINDOWS), (setting::platform::LINUX, "linux", t!("build-setting-platforms-linux"), TIP_LINUX)].into_iter().enumerate() {
-        let value = flag.on(p);
-        let (l, clicked) = switch(ui, x + i as f32 * PLATFORM_COLUMN, top + 310.0, key, &name, value, false, None);
-        if let Some(v) = clicked { flag.set(p, v); }
-        let at = pos2(l.right() + 11.5, top + 310.5);
-        let hovered = ui.rect_contains_pointer(Rect::from_center_size(at, vec2(13.0, 12.0)));
-        let t = text(ui, at, Align2::CENTER_CENTER, &LUCIDE_TRIANGLE_ALERT.to_string(), lucide(13.0), if hovered { color(ui, Role::Attention).gamma_multiply(0.5) } else { color(ui, Role::Attention) });
-        tip(ui, Id::new(("platforms-warning", key)), t, &tip_text(warning), true);
-    }
-    kit::goto(ui, top + 350.0);
+    kit::goto(ui, top + 162.0);
 }
 
 fn android(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
@@ -323,63 +286,6 @@ fn ios(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
     }
     setting_switch(p, ui, x, top + 191.5, &setting::ios::DISABLE_SPM, &t!("build-setting-platforms-disable-swift-package-manager"), Some(TIP_SPM));
     kit::goto(ui, top + 231.0);
-}
-
-fn web(app: &mut FlowApp, ui: &mut Ui, x: f32, top: f32) {
-    let x = x + 24.0;
-    let p = app.project.scope();
-    label(ui, x, top + 65.0, &t!("build-setting-platforms-url-strategy"), Some(TIP_URL_STRATEGY));
-    label(ui, x, top + 135.5, &t!("build-setting-platforms-cors-proxy-for-images"), Some(TIP_CORS));
-    let mut y = top + 182.0;
-    let proxy = setting::web::CORS_PROXY.get(p);
-    match proxy.as_str() {
-        "Custom Proxy URL" => {
-            label(ui, x, y + 24.5, &t!("build-setting-platforms-custom-proxy-url"), None);
-            setting_field(p, ui, Rect::from_min_size(pos2(x, y + 39.0), vec2(WEB_FIELD, FIELD)), &setting::web::CORS_PROXY_URL, "", Role::FormTextMuted, kit::any);
-            y += 71.0;
-        }
-        "Deploy with Firebase" => {
-            let cy = y + 28.0;
-            let red = color(ui, PILL_RED);
-            let galley = ui.painter().layout_no_wrap(t!("build-setting-platforms-not-deployed"), regular(NOTE), red);
-            let pill = Rect::from_min_size(pos2(x, cy - 9.0), vec2(21.0 + galley.size().x + 10.5, 18.0));
-            let painter = ui.painter();
-            painter.rect(pill, 9, red.gamma_multiply(0.08), Stroke::new(1.0, red.gamma_multiply(0.32)), StrokeKind::Inside);
-            painter.circle_filled(pos2(pill.left() + 11.5, cy), 2.5, red);
-            painter.galley(pos2(pill.left() + 21.0, cy - galley.size().y / 2.0), galley, red);
-            let deploy = Rect::from_min_size(pos2(pill.right() + 12.0, cy - 16.0), vec2(96.0, 32.0));
-            if kit::button_styled(ui, deploy, LUCIDE_ROCKET, &t!("build-setting-platforms-deploy"), Id::new("platforms-deploy-cors-proxy"), true, true) {
-                kit::show_page_toast(ui.ctx(), &t!("build-setting-platforms-deploy-the-cors-proxy-toast"));
-            }
-            y += 44.0;
-        }
-        _ => {}
-    }
-    let mut cy = y + 40.5;
-    setting_switch(p, ui, x, cy, &setting::web::EMOJI, &t!("build-setting-platforms-import-emoji-library"), Some(TIP_EMOJI));
-    cy += 40.0;
-    setting_switch(p, ui, x, cy, &setting::web::BUNDLE_CANVASKIT, &t!("build-setting-platforms-bundle-canvaskit-for-offline-use"), Some(TIP_CANVASKIT));
-    if setting::web::BUNDLE_CANVASKIT.on(p) {
-        label(ui, x, cy + 33.0, &t!("build-setting-platforms-canvaskit-base-url"), None);
-        setting_field(p, ui, Rect::from_min_size(pos2(x, cy + 47.0), vec2(WEB_FIELD, FIELD)), &setting::web::CANVASKIT_BASE_URL, ps::CANVASKIT_BASE_URL, Role::FormTextMuted, kit::any);
-        cy += 107.0;
-    } else {
-        cy += 40.0;
-    }
-    setting_switch(p, ui, x, cy, &setting::web::WASM, &t!("build-setting-platforms-use-wasm-beta"), Some(TIP_WASM));
-    kit::goto(ui, cy + 39.5);
-    let strategy = URL_STRATEGIES.iter().position(|s| ps::url_strategy_label(p) == *s).unwrap_or(0);
-    let strategies: Vec<String> = URL_STRATEGIES.iter().map(|s| option_text(s)).collect();
-    let strategies: Vec<&str> = strategies.iter().map(String::as_str).collect();
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 79.0), vec2(WEB_FIELD, FIELD)), Id::new(setting::web::URL_STRATEGY.name()), strategy, &strategies) {
-        setting::web::URL_STRATEGY.set(p, ["path", "hash", "none"][i]);
-    }
-    let current = CORS_PROXIES.iter().position(|s| *s == proxy).unwrap_or(0);
-    let proxies: Vec<String> = CORS_PROXIES.iter().map(|s| option_text(s)).collect();
-    let proxies: Vec<&str> = proxies.iter().map(String::as_str).collect();
-    if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(x, top + 150.0), vec2(WEB_FIELD, FIELD)), Id::new(setting::web::CORS_PROXY.name()), current, &proxies) {
-        setting::web::CORS_PROXY.set(p, CORS_PROXIES[i]);
-    }
 }
 
 #[cfg(test)]
@@ -645,5 +551,54 @@ mod tests {
         assert!(!android(&p).iter().any(|a| a.contains("READ_MEDIA_IMAGES")));
         setting::android::BROAD_MEDIA.set(&mut p, true);
         assert!(android(&p).iter().any(|a| a == "android.permission.READ_MEDIA_IMAGES"), "{:?}", android(&p));
+    }
+
+    #[test]
+    fn platforms_page_shows_only_mobile_options() {
+        let ctx = egui::Context::default();
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        setting::platform::WEB.set(&mut p, true);
+        let mut app = FlowApp::for_test(&ctx, p);
+        app.schema.settings_sel = crate::setting::index_of("Platforms").unwrap();
+        let raw = || egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 1400.0))),
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            let _ = ctx.run(raw(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| crate::setting::content(&mut app, ui));
+            });
+        }
+        let output = ctx.run(raw(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| crate::setting::content(&mut app, ui));
+        });
+        let shown: Vec<String> = crate::gate::settings_parity::texts(&output.shapes)
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect();
+        for expected in [
+            "Android".to_string(),
+            "iOS".to_string(),
+            t!("build-setting-platforms-target-platforms"),
+            t!("build-setting-platforms-advanced-android-settings"),
+            t!("build-setting-platforms-advanced-ios-settings"),
+        ] {
+            assert!(shown.contains(&expected), "missing {expected:?}: {shown:?}");
+        }
+        for forbidden in [
+            "Web",
+            "Desktop",
+            "macOS",
+            "Windows",
+            "Linux",
+            "Advanced Web Settings",
+            "Docs",
+        ] {
+            let needle = forbidden.to_ascii_lowercase();
+            assert!(
+                !shown.iter().any(|text| text.to_ascii_lowercase().contains(&needle)),
+                "unexpected {forbidden:?}: {shown:?}",
+            );
+        }
     }
 }
