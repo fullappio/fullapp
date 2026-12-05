@@ -37,10 +37,13 @@ pub const FIREBASE_PROVIDERS: [Provider; 6] = [
     Provider { name: "Phone", brand: false, glyph: '\u{e163}', tutorial: "https://www.youtube.com/watch?v=hWDwlbIPRMM", docs: "https://docs.flutterflow.io/integrations/authentication/firebase/phone-auth/" },
     Provider { name: "Anonymous", brand: false, glyph: '\u{e19f}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/firebase/anonymous-auth/" },
 ];
-pub const SUPABASE_PROVIDERS: [Provider; 3] = [
+pub const SUPABASE_PROVIDERS: [Provider; 6] = [
     Provider { name: "Google", brand: true, glyph: '\u{f1a0}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/google-auth/" },
     Provider { name: "Apple", brand: true, glyph: '\u{f179}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/apple-auth/" },
     Provider { name: "Email", brand: false, glyph: '\u{e10f}', tutorial: "", docs: "https://docs.flutterflow.io/integrations/authentication/supabase/email-auth/" },
+    Provider { name: "GitHub", brand: true, glyph: '\u{f09b}', tutorial: "", docs: "https://supabase.com/docs/guides/auth/social-login/auth-github" },
+    Provider { name: "Phone", brand: false, glyph: '\u{e163}', tutorial: "", docs: "https://supabase.com/docs/guides/auth/phone-login" },
+    Provider { name: "Anonymous", brand: false, glyph: '\u{e19f}', tutorial: "", docs: "https://supabase.com/docs/guides/auth/auth-anonymous" },
 ];
 
 pub const APPWRITE_PROVIDERS: [Provider; 4] = [

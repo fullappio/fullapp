@@ -527,7 +527,7 @@ mod ui_tests {
         let t = texts("auth", serde_json::json!({"capture": "auth-firebase", "section": "Authentication", "settings": base}));
         for s in ["Firebase has not been set up yet.", "Set up", "Sign In Providers", "Anonymous", "Phone", "FACEBOOK", "Facebook Client Token", "Tutorial"] { assert!(has(&t, s), "{s}: {t}"); }
         let t = texts("auth", serde_json::json!({"capture": "auth-supabase", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Supabase"}}));
-        assert!(has(&t, "Supabase has not been set up yet.") && has(&t, "Email") && !has(&t, "Phone") && !has(&t, "FACEBOOK"), "{t}");
+        assert!(has(&t, "Supabase has not been set up yet.") && has(&t, "Email") && has(&t, "GitHub") && has(&t, "Phone") && has(&t, "Anonymous") && !has(&t, "FACEBOOK"), "{t}");
         let t = texts("auth", serde_json::json!({"capture": "auth-appwrite", "section": "Authentication", "settings": {"auth.enabled": "true", "auth.type": "Appwrite"}}));
         for s in ["Appwrite has not been set up yet.", "Set up", "Google", "Apple", "Email", "Anonymous", "APPWRITE CONSOLE", "Google redirect URI", "Apple redirect URI"] { assert!(has(&t, s), "{s}: {t}"); }
         assert!(!has(&t, "Phone") && !has(&t, "FACEBOOK") && has(&t, "Set the API endpoint and project ID in Settings › Appwrite to see this redirect URI."), "{t}");

@@ -426,7 +426,7 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
         QueryKind::Appwrite => t!("build-property-import-your-appwrite-collections-first"),
         QueryKind::Sqlite => t!("build-property-add-a-read-query-in-sqlite-settings-first"), _ => t!("build-property-create-a-collection-in-firestore-first"),
     }); }
-    if matches!(query.kind, QueryKind::Collection | QueryKind::Supabase) {
+    if matches!(query.kind, QueryKind::Collection | QueryKind::Supabase | QueryKind::Appwrite) {
         field(ui, &ff("Query Result"), |ui| {
             egui::ComboBox::from_id_salt("backend_result").selected_text(if query.single {
                 if query.kind == QueryKind::Supabase { ff("Single Row") } else { ff("Single Document") }
@@ -452,13 +452,18 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
                     } }
                     let mut relations = vec!["Equal To", "Not Equal To", "Less Than", "Less Than Or Equal To", "Greater Than", "Greater Than Or Equal To", "In", "Not In"];
                     if query.kind == QueryKind::Collection { relations.extend(["Array Contains", "Array Contains Any"]); }
+                    else if query.kind == QueryKind::Appwrite { relations.extend(["Contains", "Not Contains", "Starts With", "Ends With", "Search (Full-Text)", "Is Null", "Is Not Null"]); }
                     else { relations.extend(["Is", "Like", "ILike", "Contains", "Search (Full-Text)"]); }
                     select_named(ui, &ff("Relation"), &mut filter.relation, &relations);
-                    if filter.relation == "Search (Full-Text)" {
+                    if query.kind == QueryKind::Supabase && filter.relation == "Search (Full-Text)" {
                         select_named(ui, &ff("Search Type"), &mut filter.search_type, &["Websearch", "All Words", "Phrase", "Raw tsquery"]);
                         text(ui, &ff("Language"), &mut filter.language);
                     }
-                    input_ui_list(ui, &ff("Value"), &mut filter.value, &choices, ["In", "Not In", "Array Contains Any", "Contains"].contains(&filter.relation.as_str()));
+                    let list = ["In", "Not In", "Array Contains Any"].contains(&filter.relation.as_str())
+                        || (query.kind == QueryKind::Supabase && filter.relation == "Contains");
+                    if !matches!(filter.relation.as_str(), "Is Null" | "Is Not Null") {
+                        input_ui_list(ui, &ff("Value"), &mut filter.value, &choices, list);
+                    }
                     ui.separator();
                 });
             }
@@ -485,6 +490,9 @@ pub fn backend_panel(editor: &mut Editor, ui: &mut Ui) {
             toggle(ui, "Hide Widget If No Match", &mut query.hide_if_empty);
             toggle(ui, "Ignore Empty Filter Values", &mut query.ignore_empty);
             toggle(ui, "Filter on Null Values", &mut query.filter_null);
+        } else if query.kind == QueryKind::Appwrite {
+            toggle(ui, "Hide Widget If No Match", &mut query.hide_if_empty);
+            toggle(ui, "Ignore Empty Filter Values", &mut query.ignore_empty);
         }
         if !query.single {
             toggle(ui, "Enable Infinite Scroll", &mut query.infinite_scroll);
@@ -1094,6 +1102,16 @@ mod tests {
         assert_eq!(query_sources(&p, QueryKind::Appwrite), vec!["todos"]);
         let query = BackendQuery { kind: QueryKind::Appwrite, source: "todos".into(), ..Default::default() };
         assert_eq!(query_fields(&p, &query).iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), vec!["title"]);
+        let ctx = egui::Context::default();
+        let mut app = app(&ctx);
+        app.project.setup().data_types.push(crate::core::model::DataType { name: "todos".into(), fields: vec![crate::core::model::Variable::new("title", VarType::String, "")], folder: "Appwrite".into() });
+        app.right = RightTab::BackendQuery;
+        app.selected_node_mut().unwrap().inspector.backend = Some(query);
+        let output = frame(&ctx, &mut app, vec![]);
+        let texts: Vec<String> = output.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.galley.job.text.clone()) } else { None }).collect();
+        for expected in ["List of Documents", "Limit (0 = no limit)", "Filters", "Ordering"] {
+            assert!(texts.iter().any(|t| t == expected), "Missing {expected} in {texts:?}");
+        }
     }
 
     #[test]
@@ -1237,7 +1255,8 @@ mod tests {
         app.selected=Some(app.project.pages[0].root.children[1].id);
         let generator=app.selected_node().unwrap().inspector.dynamic.clone();
         for (kind,single,expected) in [(QueryKind::Collection,false,false),(QueryKind::Collection,true,true),
-            (QueryKind::Supabase,false,false),(QueryKind::Supabase,true,true),(QueryKind::Algolia,false,false),
+            (QueryKind::Supabase,false,false),(QueryKind::Supabase,true,true),
+            (QueryKind::Appwrite,false,false),(QueryKind::Appwrite,true,true),(QueryKind::Algolia,false,false),
             (QueryKind::Sqlite,false,false),(QueryKind::Document,false,true),(QueryKind::Api,false,true)] {
             app.selected_node_mut().unwrap().inspector.backend=Some(BackendQuery{kind,single,..Default::default()});
             app.right=RightTab::DynamicChildren;

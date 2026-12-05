@@ -216,7 +216,7 @@ const SUBJECT_FILES: &[(&str, &[&str])] = &[
     ("languages.dart", &["language_name", "language_flag", "language_names", "language_flags"]),
     ("api.dart", &["api", "api_response"]),
     ("navigation.dart", &["TransitionInfo", "PageTransitionType", "RouteArguments", "pageRoute", "initialRoutes"]),
-    ("queries.dart", &["backend_query", "query_request_key", "query_path", "query_limit", "clear_query_cache", "clear_query_cache_named", "backend_configurations", "backend_stream", "firestore_query", "supabase_query", "algolia_query", "listen_to_loaded_documents"]),
+    ("queries.dart", &["backend_query", "query_request_key", "query_path", "query_limit", "clear_query_cache", "clear_query_cache_named", "backend_configurations", "backend_stream", "firestore_query", "supabase_query", "appwrite_query", "algolia_query", "listen_to_loaded_documents", "FirestoreDocumentData"]),
 ];
 
 fn destination(n: &Names, name: &str) -> Option<String> {

@@ -316,6 +316,7 @@
                       "output": "createdItem",
                       "params": {
                         "collection": "items",
+                        "document_id": "",
                         "fields": "name: Apple\ncount: 3\nowner: {{selectedItem}}"
                       }
                     }
@@ -352,6 +353,7 @@
                         "collection": "items",
                         "filter": "count > 2",
                         "limit": "5",
+                        "order": "",
                         "single": "false"
                       }
                     }
@@ -580,10 +582,12 @@
                       "kind": "trigger_push_notification",
                       "output": "",
                       "params": {
+                        "image_url": "",
                         "message": "World",
                         "page": "4294967296",
                         "scheduled_time": "",
-                        "title": "Hello"
+                        "title": "Hello",
+                        "users": ""
                       }
                     }
                   }

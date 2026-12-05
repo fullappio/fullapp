@@ -42,6 +42,17 @@ pub fn auth(p: &Project) -> bool {
     setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Appwrite" && active(p)
 }
 
+pub fn uses(p: &Project) -> bool {
+    active(p)
+        && (auth(p)
+            || crate::action::export::calls(p).iter().any(|c| {
+                c.kind.starts_with("appwrite_")
+                    || (c.kind == "delete_data" && c.get("destination") == "Appwrite Storage")
+                    || (c.kind == "upload_save_media" && crate::action::export::uploads_to_appwrite(p))
+            })
+            || crate::editor::property::inspector_export::uses_query(p, crate::editor::property::inspector::QueryKind::Appwrite))
+}
+
 pub fn endpoint(p: &Project) -> String { appwrite::ENDPOINT.str(p).trim().trim_end_matches('/').to_string() }
 pub fn project_id(p: &Project) -> String { appwrite::PROJECT_ID.str(p).trim().to_string() }
 pub fn redirect_url(p: &Project) -> String { appwrite::REDIRECT_URL.str(p).trim().to_string() }
@@ -304,6 +315,16 @@ pub fn permission_issues(p: &Project) -> Vec<(u8, String)> {
                 bucket_ops.entry(b).or_default().extend(["create", "read"]);
                 continue;
             }
+            "appwrite_delete_file" => {
+                let b = c.get("bucket").trim();
+                let b = if b.is_empty() { bucket(p) } else { b.to_string() };
+                bucket_ops.entry(b).or_default().push("delete");
+                continue;
+            }
+            "delete_data" if c.get("destination") == "Appwrite Storage" => {
+                bucket_ops.entry(bucket(p)).or_default().push("delete");
+                continue;
+            }
             _ => continue,
         };
         let name = c.get("collection").trim();
@@ -449,6 +470,7 @@ class AppwriteBackend {
   static Account get account => Account(client);
   static Databases get databases => Databases(client);
   static Storage get storage => Storage(client);
+  static Functions get functions => Functions(client);
   static String get databaseId => database.isNotEmpty ? database : 'main';
   static String get defaultBucket => bucket.isNotEmpty ? bucket : 'media';
   static bool get configured => endpoint.isNotEmpty && projectId.isNotEmpty;
@@ -480,6 +502,22 @@ class AppwriteBackend {
       file: InputFile.fromPath(path: path),
     );
     return fileUrl((bucketId == null || bucketId.isEmpty) ? defaultBucket : bucketId, file.$id);
+  }
+
+  static Future<String> executeFunction(String functionId, {String body = '', bool xasync = false}) async {
+    final exec = await functions.createExecution(functionId: functionId, body: body, xasync: xasync);
+    return exec.responseBody;
+  }
+
+  static Future<void> deleteFile(String fileId, {String? bucketId}) =>
+      fileId.contains('/storage/buckets/')
+          ? deleteFileByUrl(fileId)
+          : storage.deleteFile(bucketId: (bucketId == null || bucketId.isEmpty) ? defaultBucket : bucketId, fileId: fileId);
+
+  static Future<void> deleteFileByUrl(String url) async {
+    final m = RegExp(r'/storage/buckets/([^/]+)/files/([^/?]+)').firstMatch(url);
+    if (m == null) return;
+    await storage.deleteFile(bucketId: Uri.decodeComponent(m.group(1)!), fileId: Uri.decodeComponent(m.group(2)!));
   }
 }
 

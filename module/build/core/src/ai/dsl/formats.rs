@@ -178,10 +178,40 @@ fn catalogue_line(d: &ActionDef) -> String {
     } else if d.id == "supabase_edge_function_call" {
         s.push_str(": name: a Supabase Edge Function of the project (category 'Edge Functions'); arg:<parameter>: each body value. Needs Supabase");
     } else if d.id == "supabase_rpc_call" {
-        s.push_str(": function: a Postgres function of the Supabase schema (Settings › Supabase › Get Schema); arg:<argument>: each argument's value (one with a default in Postgres may be left out). Needs Supabase");
+        s.push_str(": function: a Postgres function of the Supabase schema (Project Settings › Backend › Supabase › Get Schema); arg:<argument>: each argument's value (one with a default in Postgres may be left out). Needs Supabase");
     } else if !d.params.is_empty() {
         s.push_str(": ");
         s.push_str(&d.params.iter().map(param_text).collect::<Vec<_>>().join("; "));
+    }
+    if d.id == "sqlite_run_query" {
+        s.push_str("; arg:<variable>: each variable declared on the named query in Project Settings › Backend › SQLite (Read Queries or Update Queries). Needs SQLite");
+    }
+    if d.id == "create_document" {
+        s.push_str("; optional document_id: custom document ID (blank = auto-generated), parent: parent document reference ({{parentRef}}) for a subcollection. Needs Firebase");
+    }
+    if d.id == "firebase_analytics" {
+        s.push_str("; param:<name>: each event parameter value, e.g. 'param:item_id': '{{itemId}}'. Needs Firebase");
+    }
+    if d.id == "query_collection" {
+        s.push_str(" (filter lines: 'field op value' with =, ==, !=, >, >=, <, <=; optional order_by / order_desc for ordering. Needs Firebase)");
+    }
+    if d.id == "query_rows" {
+        s.push_str(" (filter lines: 'column op value' with =, ==, !=, >, >=, <, <=, one per line; optional order_by / order_desc for ordering. Needs Supabase)");
+    }
+    if d.id == "appwrite_query_collection" {
+        s.push_str(" (filter lines: 'field op value' with =, !=, >, >=, <, <=, contains, not contains, starts with, ends with, search, is null, is not null; optional order_by / order_desc for ordering. Needs Appwrite)");
+    }
+    if d.id == "appwrite_function_call" {
+        s.push_str("; arg:<parameter>: payload fields passed to the Appwrite Function execution. Needs Appwrite");
+    }
+    if d.id == "appwrite_delete_file" {
+        s.push_str(" (deletes a file by ID from the chosen or default bucket. Needs Appwrite)");
+    }
+    if d.id == "supabase_signed_url" {
+        s.push_str(" (creates a temporary signed URL for a file in a Supabase Storage bucket. Needs Supabase)");
+    }
+    if d.id == "firebase_remote_config_fetch" {
+        s.push_str(" (fetches and activates the latest Firebase Remote Config values. Needs Firebase with Remote Config enabled)");
     }
     if d.id == "api_call" {
         s.push_str("; or call: an API call of the API Calls tab (then method, url, headers and body aren't read), arg:<variable>: each of its variables' value; for a call processing a streaming response (Process Streaming Response): on_message, on_error, on_close: action block names run with the message (or error) as their data ({{data.serverSentEvent.data}}), key: the Stream Subscription Key that cancel_streaming_response cancels");
@@ -199,7 +229,7 @@ fn catalogue_line(d: &ActionDef) -> String {
         s.push_str(&format!(" → {{{{{out}}}}}"));
         match d.id {
             "cloud_function_call" | "api_call" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits and adds a Conditional on its succeeded after it)")),
-            "supabase_edge_function_call" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits)")),
+            "supabase_edge_function_call" | "appwrite_create_document" | "appwrite_read_document" | "appwrite_query_collection" | "appwrite_upload_file" | "appwrite_function_call" | "sqlite_run_query" | "supabase_signed_url" => s.push_str(&format!(" without 'output' (the editor names a new one {out} + 3 random letters or digits)")),
             "supabase_rpc_call" => s.push_str(" without 'output' (the editor names a new one <function in camelCase>Result, e.g. getUserStatsResult)"),
             _ => {}
         }
@@ -248,6 +278,9 @@ pub fn actions() -> String {
         out.push_str(&catalogue_line(d));
         out.push('\n');
     }
+    out.push_str("\n### Backend action notes & auto-output names\n\n");
+    out.push_str("- Auto-outputs (when added in the editor without a custom 'output'): Appwrite actions (`appwrite_create_document` → `createdDocument…`, `appwrite_read_document` → `readDocument…`, `appwrite_query_collection` → `queryResult…`, `appwrite_upload_file` → `uploadedFileUrl…`, `appwrite_function_call` → `functionResult…`) and SQLite (`sqlite_run_query` → `sqliteRows…`) append 3 random letters or digits.\n");
+    out.push_str("- Backend helpers when available in the catalogue: `appwrite_function_call` (with `arg:<parameter>`), `appwrite_delete_file`, `supabase_signed_url`, and `firebase_remote_config_fetch`.\n");
     out
 }
 
@@ -300,7 +333,7 @@ pub fn bindings() -> String {
         (Source::Constant, "a constant of the project"),
         (Source::Environment, "an environment value"),
         (Source::WidgetState, "a widget's value: the widget's id ('57'), e.g. a TextField's text or a Switch's state (ty: its type)"),
-        (Source::Global, "'Screen Width', 'Screen Height', 'Is Dark Mode', 'Current Time', 'Is User Logged In'…"),
+        (Source::Global, "'Screen Width', 'Screen Height', 'Is Dark Mode', 'Current Time', 'Is User Logged In', 'Authenticated User / User ID', 'Authenticated User / Email', 'Authenticated User / Display Name', 'Authenticated User / Email Verified', 'Authenticated User / Photo URL', 'Authenticated User / Phone Number'…"),
         (Source::Conditional, "if / then / else: args 'if0', 'then0' (more pairs: 'if1', 'then1'…), 'else'"),
         (Source::CombineText, "texts joined: args 'text0', 'text1'…"),
     ];
@@ -309,6 +342,10 @@ pub fn bindings() -> String {
     }
     let rest: Vec<String> = variant_names::<Source>().into_iter().filter(|n| !named.iter().any(|(s, _)| source_name(*s) == *n)).collect();
     out.push_str(&format!("Also: {} (as the builder's Set from Variable menu has them).\n", quoted(&rest)));
+    out.push_str("\n### Widget Backend Queries (`inspector.backend`)\n\n");
+    out.push_str("Attach a query to any widget with `inspector: {'backend': {'kind': …, 'source': …, …}}` and bind descendants to its result with `Source::BackendQuery` (page: the querying widget's id) or iterate its list rows via `inspector.dynamic` (`DynamicItem` `'item.field'`).\n");
+    out.push_str("- kind: 'Collection' (Firestore collection), 'Document' (Firestore document by `reference`), 'Supabase' (Supabase table), 'Appwrite' (Appwrite collection), 'Sqlite' (named read query in Project Settings › Backend › SQLite with `arguments`), 'Api' (named API call with `arguments`), 'Algolia' (index search with `search` and `limit`).\n");
+    out.push_str("- Collection / Supabase / Appwrite options: `single` (bool), `limit` (int), `filters` (`[{'field', 'relation', 'value'}]`), `orders` (`[{'field', 'descending'}]`), `ignore_empty`, `hide_if_empty`, `infinite_scroll`, `page_size`, `cache`.\n");
     out
 }
 
@@ -479,5 +516,42 @@ mod tests {
             assert!(index().contains(&format!("- {name}: ")));
         }
         assert!(all().contains("## Generated (dynamic) children") && topic("bogus").is_none());
+    }
+
+    #[test]
+    fn backend_actions_and_widget_queries_are_documented() {
+        let act = actions();
+        assert!(!act.contains("Settings › Supabase › Get Schema"));
+        for snippet in [
+            "Project Settings › Backend › Supabase › Get Schema",
+            "arg:<variable>",
+            "Project Settings › Backend › SQLite",
+            "document_id",
+            "parent",
+            "param:<name>",
+            "appwrite_function_call",
+            "appwrite_delete_file",
+            "supabase_signed_url",
+            "firebase_remote_config_fetch",
+            "starts with",
+            "sqliteRows",
+            "createdDocument",
+        ] {
+            assert!(act.contains(snippet), "actions() missing {snippet}");
+        }
+        let bind = bindings();
+        for snippet in [
+            "Widget Backend Queries",
+            "'Collection'",
+            "'Document'",
+            "'Supabase'",
+            "'Appwrite'",
+            "'Sqlite'",
+            "'Api'",
+            "'Algolia'",
+            "Authenticated User / Photo URL",
+        ] {
+            assert!(bind.contains(snippet), "bindings() missing {snippet}");
+        }
     }
 }

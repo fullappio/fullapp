@@ -51,6 +51,18 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("Document reference in Delete Document action is not properly set.".into());
             }
         }
+        "firebase_remote_config_fetch" => {
+            needs_firebase(&mut v);
+        }
+        "supabase_signed_url" => {
+            needs_supabase(&mut v);
+            if empty("path") {
+                v.push(format!("{label} needs the file path."));
+            }
+            if empty("bucket") && setting::supabase::BUCKET.is_blank(p) {
+                v.push(format!("{label} needs a bucket (set it here or in Project Settings › Backend › Supabase)."));
+            }
+        }
         "insert_row" | "update_row" | "delete_row" | "query_rows" => {
             needs_supabase(&mut v);
             match table(p, c.get("table")) {
@@ -107,6 +119,18 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             needs_appwrite(&mut v);
             if empty("path") {
                 v.push(format!("{label} needs the file path."));
+            }
+        }
+        "appwrite_delete_file" => {
+            needs_appwrite(&mut v);
+            if empty("file_id") {
+                v.push(format!("{label} needs the file ID or URL."));
+            }
+        }
+        "appwrite_function_call" => {
+            needs_appwrite(&mut v);
+            if empty("function_id") {
+                v.push(format!("{label} needs the function ID."));
             }
         }
         "sqlite_query" => {
@@ -332,13 +356,56 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let mut query = format!("{class}.collection");
             for (field, op, value) in query_filters(c.get("filter")) {
                 let Some(f) = col.fields.iter().find(|x| x.name == field) else { continue };
-                let method = match op.as_str() { "!=" => "isNotEqualTo", ">" => "isGreaterThan", "<" => "isLessThan", ">=" => "isGreaterThanOrEqualTo", "<=" => "isLessThanOrEqualTo", _ => "isEqualTo" };
-                query.push_str(&format!(".where({}, {method}: {})", dart_str(&field), field_value(&value, f.ty, false, p)));
+                match op.as_str() {
+                    "is null" => query.push_str(&format!(".where({}, isNull: true)", dart_str(&field))),
+                    "is not null" => query.push_str(&format!(".where({}, isNull: false)", dart_str(&field))),
+                    "in" => query.push_str(&format!(".where({}, whereIn: {})", dart_str(&field), list_filter_value(&value, f.ty, p))),
+                    "not-in" => query.push_str(&format!(".where({}, whereNotIn: {})", dart_str(&field), list_filter_value(&value, f.ty, p))),
+                    "array-contains" => query.push_str(&format!(".where({}, arrayContains: {})", dart_str(&field), field_value(&value, f.ty, false, p))),
+                    _ => {
+                        let method = match op.as_str() { "!=" => "isNotEqualTo", ">" => "isGreaterThan", "<" => "isLessThan", ">=" => "isGreaterThanOrEqualTo", "<=" => "isLessThanOrEqualTo", _ => "isEqualTo" };
+                        query.push_str(&format!(".where({}, {method}: {})", dart_str(&field), field_value(&value, f.ty, false, p)));
+                    }
+                }
+            }
+            for (field, desc) in parse_order(c.get("order")) {
+                query.push_str(&format!(".orderBy({}, descending: {desc})", dart_str(&field)));
             }
             if let Some(n) = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0) { query.push_str(&format!(".limit({n})")); }
             let docs = format!("(await {query}.get()).docs.map((d) => {class}.getDocumentFromData(d.data() as Map<String, dynamic>, d.reference)).toList()");
             if c.get("single") == "true" { vec![format!("final {out}List = {docs};"), format!("final {out} = {out}List.isEmpty ? null : {out}List.first;")] }
             else { vec![format!("final {out} = {docs};")] }
+        }
+        "firebase_remote_config_fetch" => {
+            if !firebase(p) {
+                return Some(vec![]);
+            }
+            if has_out {
+                vec![format!("final {out} = await FirebaseRemoteConfig.instance.fetchAndActivate();")]
+            } else {
+                vec!["await FirebaseRemoteConfig.instance.fetchAndActivate();".into()]
+            }
+        }
+        "supabase_signed_url" => {
+            if !supabase(p) || c.get("path").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let mut args = vec![t("path")];
+            let expires = c.get("expires_in").trim();
+            if !expires.is_empty() {
+                let exp = if expires.starts_with("{{") {
+                    crate::editor::code::custom::value_dart(expires, &param("expires_in", "int", false), p)
+                } else {
+                    expires.parse::<i64>().unwrap_or(3600).max(1).to_string()
+                };
+                args.push(format!("expiresIn: {exp}"));
+            }
+            let bucket = c.get("bucket").trim();
+            if !bucket.is_empty() {
+                args.push(format!("bucket: {}", t("bucket")));
+            }
+            let call = format!("await SupaFlow.signedUrl({})", args.join(", "));
+            if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
         }
         "insert_row" | "update_row" | "delete_row" | "query_rows" => {
             let Some(tb) = table(p, c.get("table")).filter(|_| supabase(p)) else { return Some(vec![]) };
@@ -348,18 +415,38 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             match c.kind.as_str() {
                 "insert_row" => vec![if has_out { format!("final {out} = await {class}().insert({});", data()) } else { format!("await {class}().insert({});", data()) }],
                 "update_row" => match filter {
+                    Some(f) if has_out => vec![format!("final {out} = await {class}().update(data: {}, matchingRows: (rows) => rows.{f}, returnRows: true,);", data())],
                     Some(f) => vec![format!("await {class}().update(data: {}, matchingRows: (rows) => rows.{f},);", data())],
                     None => vec![],
                 },
                 "delete_row" => match filter {
+                    Some(f) if has_out => vec![format!("final {out} = await {class}().delete(matchingRows: (rows) => rows.{f}, returnRows: true,);")],
                     Some(f) => vec![format!("await {class}().delete(matchingRows: (rows) => rows.{f},);")],
                     None => vec![],
                 },
                 _ => {
-                    let limit = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0);
-                    let query = filter.map(|f| format!("(q) => q.{f}")).unwrap_or_else(|| "(q) => q".into());
+                    let orders = parse_order(c.get("order"));
+                    let mut chain = String::new();
+                    if let Some(f) = filter {
+                        chain.push('.');
+                        chain.push_str(&f);
+                    }
+                    for (field, desc) in &orders {
+                        chain.push_str(&format!(".order({}, ascending: {})", dart_str(field), !desc));
+                    }
+                    let query = format!("(q) => q{chain}");
+                    let single = c.get("single") == "true";
+                    let limit = if single { Some(1) } else { c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0) };
                     let limit = limit.map(|n| format!(" limit: {n},")).unwrap_or_default();
-                    vec![format!("final {out} = await {class}().queryRows(queryFn: {query},{limit});")]
+                    let call = format!("await {class}().queryRows(queryFn: {query},{limit})");
+                    if single {
+                        vec![
+                            format!("final {out}List = {call};"),
+                            format!("final {out} = {out}List.isEmpty ? null : {out}List.first;"),
+                        ]
+                    } else {
+                        vec![format!("final {out} = {call};")]
+                    }
                 }
             }
         }
@@ -369,11 +456,16 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             }
             let sql = c.get("query").trim();
             let method = if crate::setting::integration::sqlite::reads(sql) { "read" } else { "write" };
-            if method == "read" || has_out {
-                let call = format!("await SQLiteManager.instance.{method}({})", dart_str(sql));
-                if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
+            let (bound_sql, args) = sqlite_bound(sql, p);
+            let call = if args.is_empty() {
+                format!("await SQLiteManager.instance.{method}({})", dart_str(&bound_sql))
             } else {
-                vec![format!("await SQLiteManager.instance.write({});", dart_str(sql))]
+                format!("await SQLiteManager.instance.{method}({}, [{}])", dart_str(&bound_sql), args.join(", "))
+            };
+            if method == "read" && has_out {
+                vec![format!("final {out} = {call};")]
+            } else {
+                vec![format!("{call};")]
             }
         }
         "sqlite_run_query" => {
@@ -616,7 +708,11 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let class = format!("{}Table", pascal(collection));
-            let queries = appwrite_queries(c, p);
+            let mut queries = appwrite_queries(c, p);
+            for (field, desc) in parse_order(c.get("order")) {
+                let method = if desc { "orderDesc" } else { "orderAsc" };
+                queries.push(format!("AppwriteFilters.{method}({})", dart_str(&field)));
+            }
             let limit = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0).map(|n| format!(", limit: {n}")).unwrap_or_default();
             let single = c.get("single") == "true";
             let limit = if single && limit.is_empty() { ", limit: 1".to_string() } else { limit };
@@ -634,6 +730,34 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let bucket = c.get("bucket").trim();
             let bucket = if bucket.is_empty() { String::new() } else { format!(", bucketId: {}", text(c, "bucket", p)) };
             vec![format!("final {out} = await AppwriteBackend.uploadFile({}{bucket});", t("path"))]
+        }
+        "appwrite_delete_file" => {
+            if !appwrite(p) || c.get("file_id").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let raw = c.get("file_id").trim();
+            let target = appwrite_id(c, "file_id", p);
+            if raw.starts_with("http://") || raw.starts_with("https://") || raw.contains("/storage/buckets/") {
+                vec![format!("await AppwriteBackend.deleteFileByUrl({target});")]
+            } else {
+                let bucket = c.get("bucket").trim();
+                let bucket = if bucket.is_empty() { String::new() } else { format!(", bucketId: {}", text(c, "bucket", p)) };
+                vec![format!("await AppwriteBackend.deleteFile({target}{bucket});")]
+            }
+        }
+        "appwrite_function_call" => {
+            if !appwrite(p) || c.get("function_id").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let mut args = vec![t("function_id")];
+            if !c.get("body").trim().is_empty() {
+                args.push(format!("body: {}", t("body")));
+            }
+            if c.get("async") == "true" {
+                args.push("xasync: true".into());
+            }
+            let call = format!("await AppwriteBackend.executeFunction({})", args.join(", "));
+            if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
         }
         "upload_save_media" => {
             if !media_to_firebase(p) && !supabase(p) && !appwrite(p) {
@@ -690,7 +814,19 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();
-            vec![crate::setting::app_setting::push::with_schedule(p, c, format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page)))]
+            let users_raw = c.get("users").trim();
+            let user_refs = if users_raw.is_empty() {
+                "const []".to_string()
+            } else if users_raw.starts_with("{{") || crate::editor::code::custom::decode(users_raw).is_some() {
+                let expr = crate::editor::code::custom::value_dart(users_raw, &param("users", "dynamic", false), p);
+                format!("((v) => v is Iterable ? v.whereType<DocumentReference>().toList() : v is DocumentReference ? <DocumentReference>[v] : const <DocumentReference>[])({expr})")
+            } else {
+                let refs: Vec<String> = users_raw.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| format!("FirebaseFirestore.instance.doc({})", dart_str(s))).collect();
+                if refs.is_empty() { "const []".to_string() } else { format!("[{}]", refs.join(", ")) }
+            };
+            let image = c.get("image_url").trim();
+            let image_arg = if image.is_empty() { String::new() } else { format!(" notificationImageUrl: {},", t("image_url")) };
+            vec![crate::setting::app_setting::push::with_schedule(p, c, format!("triggerPushNotification(notificationTitle: {}, notificationText: {},{image_arg} notificationSound: 'default', userRefs: {user_refs}, initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page)))]
         }
         _ => return integration_lines(c, p, out),
     })
@@ -702,10 +838,88 @@ fn grouped(e: &str) -> String {
 
 fn query_filters(text: &str) -> Vec<(String, String, String)> {
     text.lines().filter_map(|l| {
-        let mut words = l.trim().splitn(3, ' ');
-        let (field, op, value) = (words.next()?, words.next()?, words.next().unwrap_or(""));
-        matches!(op, "=" | "==" | "!=" | ">" | "<" | ">=" | "<=").then(|| (field.to_string(), op.to_string(), value.to_string()))
+        let line = l.trim();
+        let end = line.find(|c: char| c.is_whitespace() || "=!<>".contains(c)).unwrap_or(line.len());
+        let field = line[..end].trim();
+        if field.is_empty() {
+            return None;
+        }
+        let rest = line[end..].trim_start();
+        let lower = rest.to_ascii_lowercase();
+        if lower == "is not null" {
+            return Some((field.to_string(), "is not null".into(), String::new()));
+        }
+        if lower == "is null" {
+            return Some((field.to_string(), "is null".into(), String::new()));
+        }
+        for op in ["!=", ">=", "<=", "==", "=", ">", "<"] {
+            if let Some(after) = rest.strip_prefix(op) {
+                return Some((field.to_string(), op.to_string(), after.trim().to_string()));
+            }
+        }
+        for (raw, canonical) in [("array-contains", "array-contains"), ("array contains", "array-contains"), ("not-in", "not-in"), ("not in", "not-in"), ("in", "in")] {
+            if lower.starts_with(raw) && rest[raw.len()..].chars().next().is_some_and(char::is_whitespace) {
+                return Some((field.to_string(), canonical.into(), rest[raw.len()..].trim().to_string()));
+            }
+        }
+        None
     }).collect()
+}
+
+fn sqlite_bound(sql: &str, p: &Project) -> (String, Vec<String>) {
+    let bytes = sql.as_bytes();
+    let mut out = String::with_capacity(sql.len());
+    let mut args = vec![];
+    let mut i = 0;
+    let mut last = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'{' && bytes[i + 1] == b'{' {
+            let mut j = i + 2;
+            let mut depth = 0usize;
+            let mut in_str = false;
+            let mut escape = false;
+            let mut end = None;
+            while j < bytes.len() {
+                let b = bytes[j];
+                if in_str {
+                    if escape {
+                        escape = false;
+                    } else if b == b'\\' {
+                        escape = true;
+                    } else if b == b'"' {
+                        in_str = false;
+                    }
+                } else if b == b'"' {
+                    in_str = true;
+                } else if b == b'{' {
+                    depth += 1;
+                } else if b == b'}' {
+                    if depth > 0 {
+                        depth -= 1;
+                    } else if j + 1 < bytes.len() && bytes[j + 1] == b'}' {
+                        end = Some(j + 2);
+                        break;
+                    }
+                }
+                j += 1;
+            }
+            if let Some(close) = end {
+                let token = &sql[i..close];
+                let quoted = i > last && close < bytes.len() && matches!(bytes[i - 1], b'\'' | b'"') && bytes[close] == bytes[i - 1];
+                let replace_start = if quoted { i - 1 } else { i };
+                let replace_end = if quoted { close + 1 } else { close };
+                out.push_str(&sql[last..replace_start]);
+                out.push('?');
+                args.push(crate::editor::code::custom::value_dart(token, &param("arg", "dynamic", false), p));
+                last = replace_end;
+                i = replace_end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out.push_str(&sql[last..]);
+    (out, args)
 }
 
 fn create_data(c: &ActionCall, col: &DataType, p: &Project) -> String {

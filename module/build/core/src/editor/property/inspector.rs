@@ -49,9 +49,9 @@ pub fn dynamic_supported(kind: Kind) -> bool {
 
 pub fn dynamic_configurable(node: &Node) -> bool {
     let backend_list = node.inspector.backend.as_ref().is_some_and(|query| match query.kind {
-        QueryKind::Collection | QueryKind::Supabase => !query.single,
+        QueryKind::Collection | QueryKind::Supabase | QueryKind::Appwrite => !query.single,
         QueryKind::Algolia | QueryKind::Sqlite => true,
-        QueryKind::Document | QueryKind::Api | QueryKind::Appwrite => false,
+        QueryKind::Document | QueryKind::Api => false,
     });
     dynamic_supported(node.kind) && !backend_list
 }
@@ -118,9 +118,10 @@ pub fn query_sources(project: &Project, kind: QueryKind) -> Vec<String> {
 }
 pub fn query_fields<'a>(project: &'a Project, query: &BackendQuery) -> Vec<&'a Variable> {
     match query.kind {
+        QueryKind::Collection | QueryKind::Document => project.collections.iter().find(|c| c.name == query.source),
         QueryKind::Supabase => project.data_types.iter().find(|c| c.folder == "Supabase" && c.name == query.source),
         QueryKind::Appwrite => project.data_types.iter().find(|c| c.folder == "Appwrite" && c.name == query.source),
-        _ => project.collections.iter().find(|c| c.name == query.source),
+        QueryKind::Sqlite | QueryKind::Api | QueryKind::Algolia => None,
     }.map(|c| c.fields.iter().collect()).unwrap_or_default()
 }
 
@@ -143,7 +144,7 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     if !query_sources(project, query.kind).contains(&query.source) { issues.push(SOURCE_HINT.into()); }
     if query.cache.enabled && query.cache.name.trim().is_empty() { issues.push("Enter a query name to enable caching.".into()); }
     let fields = query_fields(project, query);
-    for filter in &query.filters { if !fields.iter().any(|v| v.name == filter.field) { issues.push(format!("Select a field for filter {}.", issues.len() + 1)); } }
+    for (i, filter) in query.filters.iter().enumerate() { if !fields.iter().any(|v| v.name == filter.field) { issues.push(format!("Select a field for filter {}.", i + 1)); } }
     if query.kind == QueryKind::Supabase && query.listen_for_changes && query.filters.len() > 1 { issues.push("Supabase real-time streaming supports only one filter.".into()); }
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
     if query.kind == QueryKind::Supabase && !crate::setting::integration::supabase::page::ready(project) { issues.push("Turn on and connect Supabase in Project Settings › Backend › Supabase before running this query.".into()); }
@@ -541,5 +542,45 @@ pub fn curve(curve: &str, t: f32) -> f32 {
         },
         "Elastic" => 2.0_f32.powf(-10.0*t)*((t-0.1)*std::f32::consts::TAU/0.4).sin()+1.0,
         _ => cubic(0.42,0.58),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn appwrite_list_query_hides_dynamic_children_like_collection_and_supabase() {
+        let mut list = Node::new(Kind::ListView);
+        list.inspector.backend = Some(BackendQuery { kind: QueryKind::Appwrite, source: "todos".into(), single: false, ..Default::default() });
+        assert!(!dynamic_configurable(&list));
+        list.inspector.backend.as_mut().unwrap().single = true;
+        assert!(dynamic_configurable(&list));
+    }
+
+    #[test]
+    fn sqlite_query_fields_do_not_fall_through_to_firestore_collections() {
+        let mut p = Project::blank("Sqlite");
+        p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("name", VarType::String, "")], folder: String::new() });
+        let q = BackendQuery { kind: QueryKind::Sqlite, source: "items".into(), ..Default::default() };
+        assert!(query_fields(&p, &q).is_empty());
+    }
+
+    #[test]
+    fn query_errors_reports_the_actual_filter_index() {
+        let mut p = Project::blank("Filters");
+        p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("title", VarType::String, "")], folder: String::new() });
+        let q = BackendQuery {
+            kind: QueryKind::Collection,
+            source: "items".into(),
+            cache: QueryCache { enabled: true, name: String::new(), ..Default::default() },
+            filters: vec![
+                QueryFilter { field: "title".into(), ..Default::default() },
+                QueryFilter { field: "missing".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let errs = query_errors(&p, &q);
+        assert!(errs.contains(&"Select a field for filter 2.".to_string()), "{errs:?}");
     }
 }

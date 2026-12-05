@@ -110,7 +110,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     text.push_str("    default: return Stream.error(StateError('Unknown backend query: $id'));\n  }\n}\n");
     let mut files = vec![CodeFile { path:names.apply("lib/«support_dir»/inspector_runtime.dart"),text }];
     if sqlite {
-        files.push(CodeFile { path:names.apply("lib/«support_dir»/sqlite_stub.dart"),text:names.apply("Future<List<Map<String, Object?>>> «sqlite_read»(String sql, List<Object?> args) => Future.error(UnsupportedError('SQLite queries require an Android, iOS or macOS local run.'));\n") });
+        files.push(CodeFile { path:names.apply("lib/«support_dir»/sqlite_stub.dart"),text:names.apply("Future<List<Map<String, Object?>>> «sqlite_read»(String sql, List<Object?> args) => Future.error(UnsupportedError('SQLite runs on Android, iOS, macOS, Windows and Linux, not on the web.'));\n") });
         files.push(CodeFile { path:names.apply("lib/«support_dir»/sqlite_native.dart"),text:names.apply(SQLITE) });
     }
     files
@@ -233,19 +233,39 @@ Stream<dynamic> «appwrite_query»(Map<String, dynamic> q, Map<String, dynamic> 
   final filters = q['filters'] as List;
   for (var i = 0; i < filters.length; i++) {
     final f = filters[i] as Map;
-    final value = values['filter.$i'];
     final field = f['field'] as String;
-    queries.add(switch (f['relation']) {
-      'Not Equal To' => Query.notEqual(field, value),
-      'Less Than' => Query.lessThan(field, value),
-      'Less Than Or Equal To' => Query.lessThanEqual(field, value),
-      'Greater Than' => Query.greaterThan(field, value),
-      'Greater Than Or Equal To' => Query.greaterThanEqual(field, value),
-      'In' => Query.containsAny(field, value is List ? value : [value]),
-      'Not In' => Query.notContains(field, value),
-      'Contains' => Query.contains(field, value),
-      'Search (Full-Text)' => Query.search(field, value.toString()),
-      _ => value == null ? Query.isNull(field) : Query.equal(field, value),
+    final relation = f['relation'];
+    if (relation == 'Is Null') {
+      queries.add(Query.isNull(field));
+      continue;
+    }
+    if (relation == 'Is Not Null') {
+      queries.add(Query.isNotNull(field));
+      continue;
+    }
+    dynamic value = values['filter.$i'];
+    if (['In', 'Not In', 'Contains', 'Not Contains'].contains(relation) && value is String) {
+      final trimmed = value.trim();
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) value = jsonDecode(trimmed);
+    }
+    if ((q['ignore_empty'] == true || f['ignore_empty'] == true) && (value == null || value == '' || (value is List && value.isEmpty))) {
+      continue;
+    }
+    final val = AppwriteFilters.value(value);
+    queries.add(switch (relation) {
+      'Not Equal To' => Query.notEqual(field, val),
+      'Less Than' => Query.lessThan(field, val),
+      'Less Than Or Equal To' => Query.lessThanEqual(field, val),
+      'Greater Than' => Query.greaterThan(field, val),
+      'Greater Than Or Equal To' => Query.greaterThanEqual(field, val),
+      'In' => Query.containsAny(field, val is List ? val : [val]),
+      'Not In' => Query.notContains(field, val),
+      'Contains' => Query.contains(field, val),
+      'Not Contains' => Query.notContains(field, val),
+      'Starts With' => Query.startsWith(field, '${val ?? ''}'),
+      'Ends With' => Query.endsWith(field, '${val ?? ''}'),
+      'Search (Full-Text)' => Query.search(field, '${val ?? ''}'),
+      _ => val == null ? Query.isNull(field) : Query.equal(field, val),
     });
   }
   for (final order in q['orders'] as List) {
@@ -296,5 +316,26 @@ mod tests {
             query_widget(&widget, &project, false),
             "Padding(padding: EdgeInsets.all(0), child: EmptyState(icon: '', title: 'Nothing here'))"
         );
+    }
+
+    #[test]
+    fn appwrite_widget_query_exports_full_operators_and_sqlite_stub_matches_platforms() {
+        let mut p = Project::blank("Queries");
+        crate::core::project_setting::appwrite::ENABLED.set(&mut p, true);
+        crate::core::project_setting::appwrite::ENDPOINT.set(&mut p, "https://cloud.appwrite.io/v1");
+        crate::core::project_setting::appwrite::PROJECT_ID.set(&mut p, "proj-1");
+        crate::core::project_setting::sqlite::ENABLED.set(&mut p, true);
+        let mut list = Node::new(Kind::ListView);
+        list.inspector.backend = Some(BackendQuery { kind: QueryKind::Appwrite, source: "todos".into(), ..Default::default() });
+        let mut sql = Node::new(Kind::ListView);
+        sql.inspector.backend = Some(BackendQuery { kind: QueryKind::Sqlite, source: "listTodos".into(), ..Default::default() });
+        p.pages[0].root.children = vec![list, sql];
+        let generated = files(&p);
+        let runtime = &generated[0].text;
+        for expected in ["Query.startsWith", "Query.endsWith", "Query.notContains", "Query.isNull", "Query.isNotNull", "AppwriteFilters.value", "jsonDecode", "ignore_empty"] {
+            assert!(runtime.contains(expected), "Missing {expected} in\n{runtime}");
+        }
+        let stub = generated.iter().find(|f| f.path.ends_with("sqlite_stub.dart")).unwrap();
+        assert!(stub.text.contains("Android, iOS, macOS, Windows and Linux"), "{}", stub.text);
     }
 }

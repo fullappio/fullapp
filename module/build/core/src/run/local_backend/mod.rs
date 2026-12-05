@@ -48,8 +48,8 @@ pub fn demo_maps(p: &Project) -> bool {
 }
 
 pub const FIRESTORE_ACTIONS: &[&str] = &["create_document", "update_document", "read_document", "query_collection", "delete_document", "group_chat"];
-pub const FIREBASE_ACTIONS: &[&str] = &["firebase_analytics", "cloud_function_call", "trigger_push_notification", "stripe_payment", "braintree", "razorpay"];
-pub const SUPABASE_ACTIONS: &[&str] = &["insert_row", "update_row", "delete_row", "query_rows", "supabase_edge_function_call", "supabase_rpc_call"];
+pub const FIREBASE_ACTIONS: &[&str] = &["firebase_analytics", "firebase_remote_config_fetch", "cloud_function_call", "trigger_push_notification", "stripe_payment", "braintree", "razorpay"];
+pub const SUPABASE_ACTIONS: &[&str] = &["insert_row", "update_row", "delete_row", "query_rows", "supabase_edge_function_call", "supabase_rpc_call", "supabase_signed_url"];
 
 pub fn uses_action(p: &Project, kinds: &[&str]) -> bool {
     crate::action::export::calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()))

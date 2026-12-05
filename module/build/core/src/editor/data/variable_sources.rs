@@ -43,7 +43,7 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         if label == "Current Device Location" { c.hint = "Requires location permission on the running device.".into(); }
         out.push(c);
     }
-    if crate::setting::integration::appwrite::auth(project) {
+    if crate::setting::app_setting::auth::enabled(project) {
         for (label, ty, _) in AUTHENTICATED_USER {
             out.push(configured(Source::Global, label, ty, vec![]));
         }
@@ -770,11 +770,13 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     crate::export::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }
 }
 
-pub const AUTHENTICATED_USER: [(&str, VarType, &str); 4] = [
+pub const AUTHENTICATED_USER: [(&str, VarType, &str); 6] = [
     ("Authenticated User / User ID", VarType::String, "currentUserUid"),
     ("Authenticated User / Email", VarType::String, "currentUserEmail"),
     ("Authenticated User / Display Name", VarType::String, "currentUserDisplayName"),
     ("Authenticated User / Email Verified", VarType::Boolean, "currentUserEmailVerified"),
+    ("Authenticated User / Photo URL", VarType::ImagePath, "currentUserPhoto"),
+    ("Authenticated User / Phone Number", VarType::String, "currentUserPhoneNumber"),
 ];
 
 pub fn custom_auth(p: &Project) -> bool {
@@ -859,4 +861,35 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
         if own.focus { focus.push(format!("'{}': FocusNode()", n.id)); }
     });
     format!("  final Map<String, dynamic> _values = {{{}}};\n  final Map<String, FocusNode> _focus = {{{}}};\n  final Map<String, dynamic> _signatures = {{}};\n  final Map<String, dynamic> _eventSubscriptions = {{}};\n  final Map<String, PageController> _pageControllers = {{}};\n  final Map<String, ScrollController> _scrollControllers = {{}};\n{}{}{}{}{}  void _variableChanged() {{ if (mounted) setState(() {{}}); }}\n  @override\n  void dispose() {{\n    {variable_services}.removeListener(_variableChanged);\n    for (final node in _focus.values) {{ node.dispose(); }}\n    for (final signature in _signatures.values) {{ signature.dispose(); }}\n    for (final subscription in _eventSubscriptions.values) {{ subscription.cancel(); }}\n    for (final controller in _pageControllers.values) {{ controller.dispose(); }}\n    for (final controller in _scrollControllers.values) {{ controller.dispose(); }}\n{}    super.dispose();\n  }}\n", defaults.join(", "), focus.join(", "), carousels, positioned, start_at_end, directions, tables, table_dispose, variable_services = names.variable_services)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authenticated_user_bindings_are_available_for_every_auth_backend() {
+        let blank = Project::blank("NoAuth");
+        let mut choices = vec![];
+        extend_choices(&blank, None, &mut choices);
+        assert!(!choices.iter().any(|c| c.label.starts_with("Authenticated User / ")));
+
+        for kind in ["Firebase Auth", "Supabase", "Appwrite", "Custom"] {
+            let mut p = Project::blank(kind);
+            crate::core::project_setting::auth::ENABLED.set(&mut p, true);
+            crate::core::project_setting::auth::TYPE.set(&mut p, kind);
+            let mut out = vec![];
+            extend_choices(&p, None, &mut out);
+            for (label, ty, expected_dart) in AUTHENTICATED_USER {
+                let choice = out.iter().find(|c| c.binding.source == Source::Global && c.binding.name == label)
+                    .unwrap_or_else(|| panic!("Missing {label} for {kind}"));
+                assert_eq!(choice.ty, ty);
+                assert!(usable(choice, ty), "{label} must be usable for {ty:?}");
+                if ty == VarType::ImagePath {
+                    assert!(usable(choice, VarType::String), "{label} must also be usable for String");
+                }
+                assert_eq!(dart(&choice.binding, &p), expected_dart);
+            }
+        }
+    }
 }

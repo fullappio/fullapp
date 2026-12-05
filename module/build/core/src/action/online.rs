@@ -12,7 +12,7 @@ pub const EDGE: &str = "Edge Functions";
 pub const FIREBASE_SETUP: &str = "In order to use Firebase in your app, turn Firebase on and connect a Firebase project in Settings › Backend › Firebase (Sign in with Google).";
 
 pub const CHAT_TYPES: &[&str] = &["Create Group Chat", "Add Group Members", "Remove Group Members"];
-pub const DESTINATIONS: &[&str] = &["Firebase Storage", "Supabase Storage"];
+pub const DESTINATIONS: &[&str] = &["Firebase Storage", "Supabase Storage", "Appwrite Storage"];
 pub const API_CALL_EXTRA: &[&str] = &["call", "on_message", "on_error", "on_close", "key"];
 pub const CAMPAIGN: &[(&str, &str)] = &[("campaign_source", "Source"), ("campaign_medium", "Medium"), ("campaign_name", "Name"), ("campaign_term", "Term"), ("campaign_content", "Content")];
 
@@ -29,6 +29,20 @@ pub fn firebase_auth(p: &Project) -> bool {
 /// action Supabase n'est exportée.
 pub fn supabase(p: &Project) -> bool {
     crate::setting::integration::supabase::page::ready(p)
+}
+
+pub fn signature_backend(p: &Project) -> Option<&'static str> {
+    if firebase(p) && firebase_auth(p) {
+        Some("Firebase")
+    } else if supabase(p) && !setting::supabase::BUCKET.is_blank(p) {
+        Some("Supabase")
+    } else if crate::setting::integration::appwrite::active(p) && !setting::firebase::ENABLED.on(p) {
+        Some("Appwrite")
+    } else if supabase(p) {
+        Some("Supabase")
+    } else {
+        None
+    }
 }
 
 /// Pourquoi une action Supabase ne peut pas être exportée.
@@ -204,16 +218,24 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "delete_data" => {
-            if c.get("destination") == "Supabase Storage" {
-                if !supabase(p) {
-                    v.push("The destination in Delete Data Action by {owner} is set to Supabase, but Supabase is not enabled in the project.".into());
+            match c.get("destination") {
+                "Supabase Storage" => {
+                    if !supabase(p) {
+                        v.push("The destination in Delete Data Action by {owner} is set to Supabase, but Supabase is not enabled in the project.".into());
+                    }
                 }
-            } else {
-                if !firebase(p) {
-                    v.push(FIREBASE_SETUP.into());
+                "Appwrite Storage" => {
+                    if !crate::setting::integration::appwrite::active(p) {
+                        v.push("The destination in Delete Data Action by {owner} is set to Appwrite, but Appwrite is not enabled in the project.".into());
+                    }
                 }
-                if !firebase_auth(p) {
-                    v.push("The destination in Delete Data Action by {owner} is set to Firebase, but Firebase Auth is not enabled in the project.".into());
+                _ => {
+                    if !firebase(p) {
+                        v.push(FIREBASE_SETUP.into());
+                    }
+                    if !firebase_auth(p) {
+                        v.push("The destination in Delete Data Action by {owner} is set to Firebase, but Firebase Auth is not enabled in the project.".into());
+                    }
                 }
             }
             if missing(c.get("url")) {
@@ -227,11 +249,21 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             } else if crate::studio::find_node(p, id.parse().unwrap_or(0)).is_none_or(|n| n.kind != Kind::Signature) {
                 v.push("Upload signature action for {owner} is trying to upload a signature widget that doesn't exist.".into());
             }
-            if !firebase(p) {
-                v.push(FIREBASE_SETUP.into());
-            }
-            if !firebase_auth(p) {
-                v.push("Upload signature action for {owner} requires Firebase authentication to be enabled.".into());
+            match signature_backend(p) {
+                Some("Firebase") | Some("Appwrite") => {}
+                Some("Supabase") => {
+                    if setting::supabase::BUCKET.is_blank(p) {
+                        v.push("Upload Signature sends the file to Supabase Storage: choose its bucket in Project Settings › Backend › Supabase.".into());
+                    }
+                }
+                _ => {
+                    if !firebase(p) {
+                        v.push(FIREBASE_SETUP.into());
+                    }
+                    if !firebase_auth(p) {
+                        v.push("Upload signature action for {owner} requires Firebase authentication to be enabled.".into());
+                    }
+                }
             }
         }
         "cancel_streaming_response" if missing(c.get("key")) => {
@@ -355,8 +387,9 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
     };
     Some(match c.kind.as_str() {
         "cloud_function_call" if !firebase(p) => if has_out { vec![format!("dynamic {out};")] } else { vec![] },
-        "delete_data" if c.get("destination") != "Supabase Storage" && !firebase(p) => vec![],
-        "upload_signature" if !firebase(p) || !firebase_auth(p) => vec![format!("dynamic {out};")],
+        "delete_data" if c.get("destination") == "Appwrite Storage" && !crate::setting::integration::appwrite::active(p) => vec![],
+        "delete_data" if !matches!(c.get("destination"), "Supabase Storage" | "Appwrite Storage") && !firebase(p) => vec![],
+        "upload_signature" if signature_backend(p).is_none() => vec![format!("dynamic {out};")],
         "group_chat" if !firebase(p) || !firebase_auth(p) => if has_out { vec![format!("dynamic {out};")] } else { vec![] },
         "cloud_function_call" => {
             let Some(f) = cloud_function(p, c.get("name")) else { return Some(vec![]) };
@@ -410,10 +443,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             if c.get("url").trim().is_empty() {
                 return Some(vec![]);
             }
-            if c.get("destination") == "Supabase Storage" {
-                vec![format!("await deleteSupabaseFileFromPublicUrl({});", text("url"))]
-            } else {
-                vec![format!("await FirebaseStorage.instance.refFromURL({}).delete();", text("url"))]
+            match c.get("destination") {
+                "Supabase Storage" => vec![format!("await deleteSupabaseFileFromPublicUrl({});", text("url"))],
+                "Appwrite Storage" => vec![format!("await AppwriteBackend.deleteFileByUrl({});", text("url"))],
+                _ => vec![format!("await FirebaseStorage.instance.refFromURL({}).delete();", text("url"))],
             }
         }
         "upload_signature" => {
@@ -429,14 +462,34 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 }
                 None => "toPngBytes()".into(),
             };
-            vec![
-                format!("final {out}Image = await _signatures['{id}']?.{png};"),
-                format!("if ({out}Image == null) {{ showUploadMessage(context, 'Signature is empty.'); return; }}"),
-                "showUploadMessage(context, 'Uploading signature...', showLoading: true);".into(),
-                format!("final {out} = await uploadData(getSignatureStoragePath(), {out}Image);"),
-                "ScaffoldMessenger.of(context).hideCurrentSnackBar();".into(),
-                format!("if ({out} != null) {{ showUploadMessage(context, 'Success!'); }} else {{ showUploadMessage(context, 'Failed to upload signature.'); return; }}"),
-            ]
+            match signature_backend(p) {
+                Some("Supabase") => vec![
+                    format!("final {out}Image = await _signatures['{id}']?.{png};"),
+                    format!("if ({out}Image == null) {{ showUploadMessage(context, 'Signature is empty.'); return; }}"),
+                    "showUploadMessage(context, 'Uploading signature...', showLoading: true);".into(),
+                    format!("final {out}Path = 'signatures/signature_${{DateTime.now().microsecondsSinceEpoch}}.png';"),
+                    format!("await SupaFlow.upload({out}Path, {out}Image);"),
+                    format!("final {out} = await SupaFlow.fileUrl({out}Path);"),
+                    "ScaffoldMessenger.of(context).hideCurrentSnackBar();".into(),
+                    format!("if ({out}.isNotEmpty) {{ showUploadMessage(context, 'Success!'); }} else {{ showUploadMessage(context, 'Failed to upload signature.'); return; }}"),
+                ],
+                Some("Appwrite") => vec![
+                    format!("final {out}Image = await _signatures['{id}']?.{png};"),
+                    format!("if ({out}Image == null) {{ showUploadMessage(context, 'Signature is empty.'); return; }}"),
+                    "showUploadMessage(context, 'Uploading signature...', showLoading: true);".into(),
+                    format!("final {out} = await AppwriteBackend.uploadBytes({out}Image, 'signature_${{DateTime.now().microsecondsSinceEpoch}}.png');"),
+                    "ScaffoldMessenger.of(context).hideCurrentSnackBar();".into(),
+                    format!("if ({out}.isNotEmpty) {{ showUploadMessage(context, 'Success!'); }} else {{ showUploadMessage(context, 'Failed to upload signature.'); return; }}"),
+                ],
+                _ => vec![
+                    format!("final {out}Image = await _signatures['{id}']?.{png};"),
+                    format!("if ({out}Image == null) {{ showUploadMessage(context, 'Signature is empty.'); return; }}"),
+                    "showUploadMessage(context, 'Uploading signature...', showLoading: true);".into(),
+                    format!("final {out} = await uploadData(getSignatureStoragePath(), {out}Image);"),
+                    "ScaffoldMessenger.of(context).hideCurrentSnackBar();".into(),
+                    format!("if ({out} != null) {{ showUploadMessage(context, 'Success!'); }} else {{ showUploadMessage(context, 'Failed to upload signature.'); return; }}"),
+                ],
+            }
         }
         "cancel_streaming_response" => {
             if c.get("key").trim().is_empty() {
@@ -547,6 +600,7 @@ pub struct Needs {
     pub firebase_storage: bool,
     pub supabase_storage: bool,
     pub signature_upload: bool,
+    pub signature_upload_other: bool,
     pub chat: bool,
     pub api_calls: bool,
     pub streaming: bool,
@@ -558,13 +612,25 @@ pub fn needs(p: &Project) -> Needs {
     for c in calls(p) {
         match c.kind.as_str() {
             "cloud_function_call" if firebase(p) && cloud_function(p, c.get("name")).is_some() => n.cloud_functions = true,
-            "delete_data" if !c.get("url").trim().is_empty() => {
-                if c.get("destination") != "Supabase Storage" { if firebase(p) { n.firebase_storage = true } } else if supabase(p) { n.supabase_storage = true }
-            }
-            "upload_signature" if firebase(p) && firebase_auth(p) && signature_target(&c, p) => {
-                n.firebase_storage = true;
-                n.signature_upload = true;
-            }
+            "delete_data" if !c.get("url").trim().is_empty() => match c.get("destination") {
+                "Supabase Storage" => if supabase(p) { n.supabase_storage = true },
+                "Appwrite Storage" => {}
+                _ => if firebase(p) { n.firebase_storage = true },
+            },
+            "upload_signature" if signature_target(&c, p) => match signature_backend(p) {
+                Some("Firebase") => {
+                    n.firebase_storage = true;
+                    n.signature_upload = true;
+                }
+                Some("Supabase") => {
+                    n.supabase_client = true;
+                    n.signature_upload_other = true;
+                }
+                Some("Appwrite") => {
+                    n.signature_upload_other = true;
+                }
+                _ => {}
+            },
             "group_chat" if firebase(p) && firebase_auth(p) && !c.get("users").trim().is_empty() => n.chat = true,
             "api_call" if api_call(p, c.get("call")).is_some() => {
                 n.api_calls = true;
@@ -574,7 +640,7 @@ pub fn needs(p: &Project) -> Needs {
                 n.api_calls = true;
                 n.streaming = true;
             }
-            "supabase_edge_function_call" | "supabase_rpc_call" if supabase(p) => n.supabase_client = true,
+            "supabase_edge_function_call" | "supabase_rpc_call" | "supabase_signed_url" if supabase(p) => n.supabase_client = true,
             _ => {}
         }
     }
@@ -631,7 +697,7 @@ pub fn widget_exports(p: &Project) -> String {
     if n.firebase_storage {
         s.push_str("export 'package:firebase_storage/firebase_storage.dart' show FirebaseStorage;\nexport '/backend/firebase_storage/storage.dart';\n");
     }
-    if n.signature_upload || (crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p) || crate::action::export::uploads_to_appwrite(p))) {
+    if n.signature_upload || n.signature_upload_other || (crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p) || crate::action::export::uploads_to_appwrite(p))) {
         s.push_str(&names.apply("export '/«support_dir»/upload_data.dart';\n"));
     }
     if n.supabase_client {
@@ -678,14 +744,16 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     }
     let appwrite_media = crate::action::export::uploads_to_appwrite(p);
     let media = crate::action::export::uses_media(p) && (crate::action::export::media_to_firebase(p) || supabase(p) || appwrite_media);
-    if n.signature_upload || media {
+    if n.signature_upload || n.signature_upload_other || media {
         let firebase_media = crate::action::export::media_to_firebase(p);
-        let mut text = if n.signature_upload || firebase_media { UPLOAD_DATA.to_string() } else if appwrite_media {
-            // Appwrite: the files go to the bucket (`AppwriteBackend.uploadBytes`), no Firebase or Supabase import.
-            UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "", 1).replacen(UPLOAD_SIGNATURE_PATH, "", 1)
-        } else {
+        let mut text = if n.signature_upload || firebase_media {
+            UPLOAD_DATA.to_string()
+        } else if media && !appwrite_media {
             UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "import 'package:supabase_flutter/supabase_flutter.dart';\n", 1)
                 .replacen(UPLOAD_SIGNATURE_PATH, "", 1)
+        } else {
+            // Appwrite or non-Firebase signature upload: no Firebase or Supabase import needed in upload_data.dart.
+            UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "", 1).replacen(UPLOAD_SIGNATURE_PATH, "", 1)
         };
         if media {
             text = text.replacen("import 'package:flutter/material.dart';\n", "import 'dart:typed_data';\n\nimport 'package:flutter/material.dart';\nimport 'package:image_picker/image_picker.dart';\n", 1);
@@ -744,8 +812,10 @@ String? _contentType(String path) {
     'jpeg': 'image/jpeg',
     'gif': 'image/gif',
     'webp': 'image/webp',
+    'heic': 'image/heic',
     'mp4': 'video/mp4',
     'mov': 'video/quicktime',
+    'm4v': 'video/x-m4v',
     'mp3': 'audio/mpeg',
     'm4a': 'audio/mp4',
     'pdf': 'application/pdf',
@@ -824,12 +894,19 @@ Future deleteSupabaseFileFromPublicUrl(String publicUrl) async {
 
 extension _SupabaseBucketExtensions on SupabaseStorageClient {
   String? pathFromPublicUrl(String publicUrl) {
-    final publicUrlPrefix = '$url/object/public/';
-    final urlParts = publicUrl.split(publicUrlPrefix);
-    if (urlParts.length != 2) {
+    final cleanUrl = publicUrl.split('?').first.split('#').first;
+    String? fullStoragePath;
+    for (final segment in ['/object/public/', '/object/sign/', '/object/authenticated/']) {
+      final prefix = '$url$segment';
+      final urlParts = cleanUrl.split(prefix);
+      if (urlParts.length == 2) {
+        fullStoragePath = urlParts.last;
+        break;
+      }
+    }
+    if (fullStoragePath == null) {
       return null;
     }
-    final fullStoragePath = urlParts.last;
     final storagePathParts = fullStoragePath.split('/');
     if (storagePathParts.length <= 1) {
       return null;
@@ -1238,12 +1315,14 @@ pub fn add_all_actions(p: &mut Project) {
             call("delete_document", &[("document", "items/old")], None),
             call("read_document", &[("document", "items/old"), ("collection", "items")], Some("readItem")),
             call("query_collection", &[("collection", "items"), ("filter", "count > 2"), ("limit", "5")], Some("bigItems")),
+            call("firebase_remote_config_fetch", &[], Some("remoteConfigUpdated")),
         ]),
         button(9502, "Supabase", vec![
             call("insert_row", &[("table", "notes"), ("fields", "title: Hello")], Some("insertedRow")),
             call("update_row", &[("table", "notes"), ("filter", "id = 1"), ("fields", "title: Hi")], None),
             call("delete_row", &[("table", "notes"), ("filter", "id = 2")], None),
             call("query_rows", &[("table", "notes"), ("filter", "id > 0"), ("limit", "5")], Some("rows")),
+            call("supabase_signed_url", &[("bucket", "media"), ("path", "avatars/ada.png")], Some("signedUrl")),
         ]),
         button(9503, "Search", vec![
             call("sqlite_query", &[("query", "SELECT * FROM items")], None),
@@ -1308,6 +1387,8 @@ pub fn add_all_actions(p: &mut Project) {
             call("appwrite_delete_document", &[("collection", "appwrite_notes"), ("document", "2")], None),
             call("appwrite_query_collection", &[("collection", "appwrite_notes"), ("filter", "done = true"), ("limit", "5")], Some("appwriteRows")),
             call("appwrite_upload_file", &[("path", "/tmp/avatar.png")], Some("appwriteFileUrl")),
+            call("appwrite_delete_file", &[("file_id", "file-1")], None),
+            call("appwrite_function_call", &[("function_id", "hello")], Some("fnResult")),
         ]),
     ];
     page.state.push(Variable::new("currentOwner", VarType::DocumentReference, ""));

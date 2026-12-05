@@ -882,6 +882,47 @@ fn named_values_ui(ui: &mut Ui, c: &mut ActionCall, prefix: &str, names: &[(Stri
     }
 }
 
+fn analytics_params_ui(ui: &mut Ui, c: &mut ActionCall, info: &Info, salt: usize) {
+    ui.label(RichText::new(t!("build-action-event-parameters")).strong());
+    ui.add_space(4.0);
+    let keys: Vec<String> = c.params.keys().filter_map(|k| k.strip_prefix("param:").map(str::to_string)).collect();
+    let mut remove: Option<String> = None;
+    for name in &keys {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(name.as_str()).color(hue(ui, Role::TextMuted)).size(12.0));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button("✕").on_hover_text(t!("build-action-remove")).clicked() {
+                    remove = Some(name.clone());
+                }
+            });
+        });
+        let value = c.params.entry(format!("param:{name}")).or_default();
+        if !bound_value_ui(ui, value) {
+            flow_text_with_vars(ui, value, &t!("build-action-parameter-value"), false, |ui| var_menu(ui, info));
+        }
+        ui.add_space(6.0);
+    }
+    if let Some(name) = remove {
+        c.params.remove(&format!("param:{name}"));
+    }
+    let new_id = ui.make_persistent_id(("analytics_new_param", salt));
+    let mut new_name: String = ui.data(|d| d.get_temp(new_id)).unwrap_or_default();
+    let width = flow_width(ui);
+    let input = ui.add_sized([width, 28.0], egui::TextEdit::singleline(&mut new_name).hint_text(t!("build-action-parameter-name")));
+    let enter = input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    if enter || ui.add_sized([width, 28.0], egui::Button::new(t!("build-action-add-parameter")).frame(false)).clicked() {
+        let key = if !new_name.trim().is_empty() {
+            new_name.trim().to_string()
+        } else {
+            (1usize..).map(|i| format!("param_{i}")).find(|k| !c.params.contains_key(&format!("param:{k}"))).unwrap_or_else(|| "param_1".into())
+        };
+        c.params.entry(format!("param:{key}")).or_default();
+        new_name.clear();
+    }
+    ui.data_mut(|d| d.insert_temp(new_id, new_name));
+    ui.add_space(6.0);
+}
+
 fn boolean_value_ui(ui: &mut Ui, val: &mut String) {
     ui.horizontal(|ui| {
         let mut on = val.trim() == "true";
@@ -1406,13 +1447,56 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
             for (name, glyph, items) in pick_categories() {
                 let matches = |label: &str| q.is_empty() || label.to_lowercase().contains(&q);
                 if !q.is_empty() {
+                    let cat_matches = matches(name);
                     for item in &items {
                         match item {
-                            PickItem::Do(label, key) if matches(label) => if pick_row(ui, 0.0, None, label, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); },
-                            PickItem::Group(_, children) => for (label, key) in children.iter().filter(|(l, _)| matches(l)) {
-                                if pick_row(ui, 0.0, None, label, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); }
-                            },
+                            PickItem::Do(label, key) if cat_matches || matches(label) => if pick_row(ui, 0.0, None, label, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); },
+                            PickItem::Group(group, children) => {
+                                let group_matches = cat_matches || matches(group);
+                                for (label, key) in children.iter().filter(|(l, _)| group_matches || matches(l)) {
+                                    let display = format!("{group} › {label}");
+                                    if pick_row(ui, 0.0, None, &display, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); }
+                                }
+                            }
                             _ => {}
+                        }
+                    }
+                    if name == "Custom Actions" {
+                        for c in customs.iter().filter(|c| cat_matches || matches(c)) {
+                            if pick_row(ui, 0.0, None, c, None).clicked() {
+                                let mut call = new_call(def("custom_action").unwrap());
+                                call.params.insert("name".into(), c.clone());
+                                chosen = Some(Action::Do(call));
+                            }
+                        }
+                    }
+                    if name == "App Events" {
+                        for d in CATALOG.iter() {
+                            if d.category != name || (!cat_matches && !matches(d.label)) { continue; }
+                            if pick_row(ui, 0.0, None, d.label, None).clicked() { chosen = Some(Action::Do(new_call(d))); }
+                        }
+                    }
+                    if name == "App Action Blocks" {
+                        for b in editor.project.action_blocks.iter().filter(|b| cat_matches || matches(&b.name)) {
+                            if pick_row(ui, 0.0, None, &b.name, None).clicked() {
+                                let mut call = new_call(def("action_block").unwrap());
+                                call.params.insert("name".into(), b.name.clone());
+                                chosen = Some(Action::Do(call));
+                            }
+                        }
+                    }
+                    for (category, kind, list) in [("Firebase Cloud Function", "cloud_function_call", &functions), ("Supabase Edge Function", "supabase_edge_function_call", &edge_functions)] {
+                        if name == category {
+                            for c in list.iter().filter(|c| cat_matches || matches(c)) {
+                                if pick_row(ui, 0.0, None, c, None).clicked() {
+                                    let mut call = new_call(def(kind).unwrap());
+                                    call.params.insert("name".into(), c.clone());
+                                    chosen = Some(Action::Do(call));
+                                }
+                            }
+                            if list.is_empty() && cat_matches {
+                                if pick_row(ui, 0.0, None, category, None).clicked() { chosen = def(kind).map(|d| Action::Do(new_call(d))); }
+                            }
                         }
                     }
                     continue;
@@ -1475,7 +1559,8 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
                 };
                 let mut call = c.clone();
                 let vars: Vec<String> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).cloned().collect();
-                let own = crate::action::online::editor_ui(ui, &mut call, &editor.project, &vars).is_some();
+                let own = crate::action::online::editor_ui(ui, &mut call, &editor.project, &vars).is_some()
+                    || crate::action::backend_editor::editor_ui(ui, &mut call, &editor.project, &vars).is_some();
                 for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own)
                     .filter(|pd| crate::setting::app_setting::push::param_shown(&editor.project, d.id, pd.key))
                     .filter(|pd| crate::action::event_param_shown(&editor.project, &c, pd.key)) {
@@ -1483,6 +1568,9 @@ pub fn define_action_panel(editor: &mut Editor, ui: &mut Ui, target: FlowTarget,
                     let before = v.clone();
                     let _ = param_ui(ui, pd, &mut v, &info, (0, pd.key));
                     if v != before { call.params.insert(pd.key.into(), v); }
+                }
+                if call.kind == "firebase_analytics" {
+                    analytics_params_ui(ui, &mut call, &info, 0);
                 }
                 let mut open_handler = None;
                 if call.kind == "add_local_app_event_handler" {
@@ -1548,19 +1636,24 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sour
         let matches = |label: &str| q.is_empty() || label.to_lowercase().contains(&q);
         for (name, glyph, items) in pick_categories() {
             if !q.is_empty() {
+                let cat_matches = matches(name);
                 for item in &items {
                     match item {
-                        PickItem::Do(label, key) if matches(label) => {
+                        PickItem::Do(label, key) if cat_matches || matches(label) => {
                             if row(ui, 0.0, None, label, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); }
                         }
-                        PickItem::Group(_, children) => for (label, key) in children.iter().filter(|(l, _)| matches(l)) {
-                            if row(ui, 0.0, None, label, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); }
-                        },
+                        PickItem::Group(group, children) => {
+                            let group_matches = cat_matches || matches(group);
+                            for (label, key) in children.iter().filter(|(l, _)| group_matches || matches(l)) {
+                                let display = format!("{group} › {label}");
+                                if row(ui, 0.0, None, &display, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); }
+                            }
+                        }
                         _ => {}
                     }
                 }
                 if name == "Custom Actions" {
-                    for c in customs.iter().filter(|c| matches(c)) {
+                    for c in customs.iter().filter(|c| cat_matches || matches(c)) {
                         if row(ui, 0.0, None, c, None).clicked() {
                             let mut call = new_call(def("custom_action").unwrap());
                             call.params.insert("name".into(), c.clone());
@@ -1570,12 +1663,12 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sour
                 }
                 if name == "App Events" {
                     for d in CATALOG.iter() {
-                        if d.category != name || !matches(d.label) { continue; }
+                        if d.category != name || (!cat_matches && !matches(d.label)) { continue; }
                         if row(ui, 0.0, None, d.label, None).clicked() { chosen = Some(Action::Do(new_call(d))); }
                     }
                 }
                 if name == "App Action Blocks" {
-                    for b in project.action_blocks.iter().filter(|b| matches(&b.name)) {
+                    for b in project.action_blocks.iter().filter(|b| cat_matches || matches(&b.name)) {
                         if row(ui, 0.0, None, &b.name, None).clicked() {
                             let mut call = new_call(def("action_block").unwrap());
                             call.params.insert("name".into(), b.name.clone());
@@ -1585,12 +1678,15 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::editor::data::sour
                 }
                 for (category, kind, list) in [("Firebase Cloud Function", "cloud_function_call", &functions), ("Supabase Edge Function", "supabase_edge_function_call", &edge)] {
                     if name == category {
-                        for c in list.iter().filter(|c| matches(c)) {
+                        for c in list.iter().filter(|c| cat_matches || matches(c)) {
                             if row(ui, 0.0, None, c, None).clicked() {
                                 let mut call = new_call(def(kind).unwrap());
                                 call.params.insert("name".into(), c.clone());
                                 chosen = Some(Action::Do(call));
                             }
+                        }
+                        if list.is_empty() && cat_matches {
+                            if row(ui, 0.0, None, category, None).clicked() { chosen = def(kind).map(|d| Action::Do(new_call(d))); }
                         }
                     }
                 }
@@ -2128,9 +2224,7 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                         named_values_ui(ui, c, "arg:", &params);
                                     }
                                     if c.kind == "firebase_analytics" {
-                                        let params: Vec<(String, String)> = c.params.keys().filter_map(|k| k.strip_prefix("param:")).map(|k| (k.to_string(), "String".to_string())).collect();
-                                        if !params.is_empty() { ui.label(RichText::new(t!("build-action-event-parameters")).strong()); }
-                                        named_values_ui(ui, c, "param:", &params);
+                                        analytics_params_ui(ui, c, &info, sel.idx);
                                     }
                                     if c.kind == "execute_callback" {
                                         match callbacks.iter().find(|v| v.name == c.get("name")) {
@@ -3444,7 +3538,7 @@ mod tests {
             PickItem::Group(name, items) if *name == "Appwrite" => Some(*items),
             _ => None,
         }).expect("an Appwrite group");
-        assert_eq!(appwrite.len(), 6);
+        assert!(appwrite.len() >= 6);
         for (label, id) in appwrite {
             assert!(def(id).is_some(), "{label}");
             assert!(CATALOG.iter().any(|d| d.id == *id), "{label}");

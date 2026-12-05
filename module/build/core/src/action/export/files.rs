@@ -705,8 +705,11 @@ class SupabaseAuthManager {
     }
   }
 
-  // Supabase confirms the address with the link of its sign-up email: nothing more to send from the app.
-  Future sendEmailVerification() async {}
+  Future sendEmailVerification() async {
+    final email = _auth.currentUser?.email;
+    if (email == null || email.isEmpty) return;
+    await _auth.resend(type: OtpType.signup, email: email, emailRedirectTo: SupaFlow.authRedirect);
+  }
 
   Future updatePassword({required String newPassword, required BuildContext context}) async {
     try {
@@ -826,6 +829,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+export 'package:cloud_firestore/cloud_firestore.dart' show DocumentReference, FirebaseFirestore;
 
 const kUserPushNotificationsCollectionName = 'ff_push_notifications';
 

@@ -6,14 +6,14 @@ use crate::core::project_setting as setting;
 use std::collections::BTreeSet;
 
 pub const KINDS: &[&str] = &[
-    "create_document", "update_document", "delete_document", "read_document", "query_collection", "insert_row", "update_row", "delete_row", "query_rows", "sqlite_query", "sqlite_run_query",
+    "create_document", "update_document", "delete_document", "read_document", "query_collection", "firebase_remote_config_fetch", "insert_row", "update_row", "delete_row", "query_rows", "supabase_signed_url", "sqlite_query", "sqlite_run_query",
     "refresh_database_request", "algolia_search", "simple_search", "login", "logout", "create_account", "reset_password", "phone_sign_in",
     "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification", "expand_image", "map_launcher", "tab_bar", "clear_text_fields",
     "set_form_field", "reset_form_fields", "multiselect", "color_picker", "walkthrough", "google_map", "update_text_scaling",
     "update_app_badge_count", "download_file", "firebase_analytics", "upload_save_media", "clear_uploaded_data", "start_audio_recording",
     "stop_audio_recording", "trigger_push_notification", "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
     "gemini", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text",
-    "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file",
+    "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call",
 ];
 
 const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "phone_sign_in", "verify_sms_code", "update_email", "update_password", "delete_user", "send_email_verification"];
@@ -83,25 +83,94 @@ pub fn table<'a>(p: &'a Project, name: &str) -> Option<&'a DataType> {
     p.data_types.iter().find(|t| t.folder == "Supabase" && t.name == name.trim() && !name.trim().is_empty())
 }
 
+/// Parses `field [asc|desc]` entries separated by newlines or commas.
+pub fn parse_order(spec: &str) -> Vec<(String, bool)> {
+    spec.split(|c| c == '\n' || c == ',')
+        .filter_map(|part| {
+            let mut words = part.trim().split_whitespace();
+            let field = words.next()?;
+            let desc = words.next().is_some_and(|dir| dir.eq_ignore_ascii_case("desc") || dir.eq_ignore_ascii_case("descending"));
+            Some((field.to_string(), desc))
+        })
+        .collect()
+}
+
+pub fn list_filter_value(value: &str, ty: VarType, p: &Project) -> String {
+    let v = value.trim();
+    if (v.starts_with("{{") && v.ends_with("}}")) || crate::editor::code::custom::decode(v).is_some() {
+        return format!("(({}) as List? ?? const [])", field_value(v, ty, false, p));
+    }
+    let inner = v.strip_prefix('[').and_then(|s| s.strip_suffix(']')).unwrap_or(v);
+    let items: Vec<String> = inner
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|item| {
+            let unquoted = if item.len() >= 2 && ((item.starts_with('\'') && item.ends_with('\'')) || (item.starts_with('"') && item.ends_with('"'))) {
+                &item[1..item.len() - 1]
+            } else {
+                item
+            };
+            field_value(unquoted, ty, false, p)
+        })
+        .collect();
+    format!("[{}]", items.join(", "))
+}
+
+fn strip_quotes(s: &str) -> &str {
+    let s = s.trim();
+    if s.len() >= 2 && ((s.starts_with('\'') && s.ends_with('\'')) || (s.starts_with('"') && s.ends_with('"'))) {
+        &s[1..s.len() - 1]
+    } else {
+        s
+    }
+}
+
 fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
     let lines: Vec<&str> = filter.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if lines.is_empty() {
+        return None;
+    }
     if lines.len() > 1 {
         return lines.iter().map(|l| filter_dart(l, t, p)).collect::<Option<Vec<_>>>().map(|parts| parts.join("."));
     }
-    let f = filter.trim();
-    let ops = [("!=", "neqOrNull"), (">=", "gteOrNull"), ("<=", "lteOrNull"), ("==", "eqOrNull"), ("=", "eqOrNull"), (">", "gtOrNull"), ("<", "ltOrNull")];
-    let mut words = f.splitn(3, ' ');
-    if let (Some(col), Some(op), Some(value)) = (words.next(), words.next(), words.next()) {
-        if let Some((_, method)) = ops.iter().find(|(o, _)| *o == op) {
-            let field = t.fields.iter().find(|x| x.name == col)?;
+    let f = lines[0];
+    let end = f.find(|c: char| c.is_whitespace() || "=!<>".contains(c)).unwrap_or(f.len());
+    let col = f[..end].trim();
+    let field = t.fields.iter().find(|x| x.name == col)?;
+    let rest = f[end..].trim_start();
+    let lower = rest.to_ascii_lowercase();
+    if lower == "is not null" {
+        return Some(format!("not({}, 'is', null)", dart_str(col)));
+    }
+    if lower == "is null" {
+        return Some(format!("isFilter({}, null)", dart_str(col)));
+    }
+    for (op, method) in [("!=", "neqOrNull"), (">=", "gteOrNull"), ("<=", "lteOrNull"), ("==", "eqOrNull"), ("=", "eqOrNull"), (">", "gtOrNull"), ("<", "ltOrNull")] {
+        if let Some(after) = rest.strip_prefix(op) {
+            let value = strip_quotes(after);
+            if value.is_empty() {
+                return None;
+            }
             return Some(format!("{method}({}, {})", dart_str(col), field_value(value, field.ty, false, p)));
         }
     }
-    for (op, method) in [("!=", "neqOrNull"), (">=", "gteOrNull"), ("<=", "lteOrNull"), ("==", "eqOrNull"), ("=", "eqOrNull"), (">", "gtOrNull"), ("<", "ltOrNull")] {
-        if let Some((col, value)) = f.split_once(op) {
-            let col = col.trim();
-            let field = t.fields.iter().find(|x| x.name == col)?;
-            return Some(format!("{method}({}, {})", dart_str(col), field_value(value, field.ty, false, p)));
+    for op in ["ilike", "like", "contains", "in"] {
+        if lower.starts_with(op) && rest[op.len()..].chars().next().is_some_and(char::is_whitespace) {
+            let after = rest[op.len()..].trim();
+            if after.is_empty() {
+                return None;
+            }
+            return Some(match op {
+                "like" => format!("like({}, {})", dart_str(col), field_value(strip_quotes(after), VarType::String, false, p)),
+                "ilike" => format!("ilike({}, {})", dart_str(col), field_value(strip_quotes(after), VarType::String, false, p)),
+                "contains" => {
+                    let val = if field.is_list { list_filter_value(after, field.ty, p) } else { field_value(strip_quotes(after), field.ty, false, p) };
+                    format!("contains({}, {val})", dart_str(col))
+                }
+                "in" => format!("inFilter({}, {})", dart_str(col), list_filter_value(after, field.ty, p)),
+                _ => unreachable!(),
+            });
         }
     }
     None
@@ -366,7 +435,7 @@ abstract class SupabaseTable {
   }
 
   Future<List<Map<String, dynamic>>> queryRows({
-    required PostgrestFilterBuilder Function(PostgrestFilterBuilder) queryFn,
+    required PostgrestTransformBuilder Function(PostgrestFilterBuilder) queryFn,
     int? limit,
   }) async {
     final query = queryFn(SupaFlow.client.from(tableName).select());
@@ -492,11 +561,223 @@ mod tests {
             key.clear(&mut p);
         }
         let calls = page_calls(&p);
-        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file"].contains(&c.kind.as_str())) {
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "firebase_remote_config_fetch", "supabase_signed_url", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call"].contains(&c.kind.as_str())) {
             assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
             assert!(crate::action::dart_lines(c, &crate::export::codegen::Gen::new(&p)).is_empty(), "{} writes code", c.kind);
         }
         let login = calls.iter().find(|(c, _)| c.kind == "login").unwrap();
         assert_eq!(problems(&login.0, &p), vec!["Login cannot be used because authentication is not enabled.".to_string()]);
+    }
+
+    #[test]
+    fn appwrite_auth_does_not_pull_supabase_flutter() {
+        let mut p = Project::blank("Appwrite auth");
+        setting::appwrite::ENABLED.set(&mut p, true);
+        setting::appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        setting::appwrite::PROJECT_ID.set(&mut p, "demo");
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Appwrite");
+        let pkgs = packages(&p);
+        assert!(!pkgs.iter().any(|(name, _, _)| *name == "supabase_flutter"), "{pkgs:?}");
+        let deps = crate::setting::project_setup::dependency::model::detected_dependencies(&p);
+        assert!(!deps.iter().any(|d| d.name == "supabase_flutter"), "{deps:?}");
+        assert!(deps.iter().any(|d| d.name == "appwrite"), "{deps:?}");
+    }
+
+    #[test]
+    fn appwrite_functions_delete_file_and_order_export_valid_dart() {
+        let mut p = Project::blank("Appwrite extras");
+        setting::appwrite::ENABLED.set(&mut p, true);
+        setting::appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        setting::appwrite::PROJECT_ID.set(&mut p, "demo");
+        setting::appwrite::BUCKET.set(&mut p, "media");
+        p.data_types.push(DataType { name: "todos".into(), fields: vec![Variable::new("title", VarType::String, ""), Variable::new("priority", VarType::Integer, "0")], folder: "Appwrite".into() });
+        let g = crate::export::codegen::Gen::new(&p);
+
+        let mut func = crate::action::new_call(crate::action::def("appwrite_function_call").unwrap());
+        func.params.insert("function_id".into(), "send-email".into());
+        func.params.insert("body".into(), r#"{"to":"a@b.com"}"#.into());
+        func.params.insert("async".into(), "true".into());
+        func.output = "res".into();
+        assert_eq!(crate::action::dart_lines(&func, &g).join("\n"), "final res = await AppwriteBackend.executeFunction('send-email', body: '{\"to\":\"a@b.com\"}', xasync: true);");
+
+        let mut del_id = crate::action::new_call(crate::action::def("appwrite_delete_file").unwrap());
+        del_id.params.insert("file_id".into(), "file-42".into());
+        del_id.params.insert("bucket".into(), "avatars".into());
+        assert_eq!(crate::action::dart_lines(&del_id, &g).join("\n"), "await AppwriteBackend.deleteFile('file-42', bucketId: 'avatars');");
+
+        let mut del_url = crate::action::new_call(crate::action::def("appwrite_delete_file").unwrap());
+        del_url.params.insert("file_id".into(), "https://appwrite.example.com/v1/storage/buckets/media/files/f1/view?project=demo".into());
+        assert_eq!(crate::action::dart_lines(&del_url, &g).join("\n"), "await AppwriteBackend.deleteFileByUrl('https://appwrite.example.com/v1/storage/buckets/media/files/f1/view?project=demo');");
+
+        let mut del_data = crate::action::new_call(crate::action::def("delete_data").unwrap());
+        del_data.params.insert("destination".into(), "Appwrite Storage".into());
+        del_data.params.insert("url".into(), "{{fileUrl}}".into());
+        assert_eq!(crate::action::dart_lines(&del_data, &g).join("\n"), "await AppwriteBackend.deleteFileByUrl(fileUrl);");
+
+        let mut query = crate::action::new_call(crate::action::def("appwrite_query_collection").unwrap());
+        query.params.insert("collection".into(), "todos".into());
+        query.params.insert("order".into(), "priority desc, title asc".into());
+        query.output = "rows".into();
+        assert_eq!(crate::action::dart_lines(&query, &g).join("\n"), "final rows = await TodosTable().queryRows(queries: [AppwriteFilters.orderDesc('priority'), AppwriteFilters.orderAsc('title')]);");
+
+        p.pages[0].on_load.push(Action::Do(del_data));
+        assert!(crate::setting::integration::appwrite::uses(&p));
+        let backend = crate::export::codegen::all_files(&p).into_iter().find(|f| f.path == crate::setting::integration::appwrite::BACKEND_FILE).unwrap();
+        for want in ["static Functions get functions => Functions(client);", "static Future<String> executeFunction(", "static Future<void> deleteFile(", "static Future<void> deleteFileByUrl("] {
+            assert!(backend.text.contains(want), "{want} missing");
+        }
+    }
+
+    #[test]
+    fn supabase_auth_resend_storage_sign_url_and_query_enhancements() {
+        let mut p = Project::blank("Supabase extras");
+        setting::supabase::ENABLED.set(&mut p, true);
+        setting::supabase::URL.set(&mut p, "https://example.supabase.co");
+        setting::supabase::ANON_KEY.set(&mut p, "anon");
+        setting::supabase::BUCKET.set(&mut p, "docs");
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Supabase");
+        p.data_types.push(DataType {
+            name: "items".into(),
+            fields: vec![
+                Variable::new("id", VarType::Integer, ""),
+                Variable::new("title", VarType::String, ""),
+                Variable::new("deleted_at", VarType::String, ""),
+                Variable { is_list: true, ..Variable::new("tags", VarType::String, "") },
+            ],
+            folder: "Supabase".into(),
+        });
+        // Auth verification email calls _auth.resend
+        let verify = crate::action::new_call(crate::action::def("send_email_verification").unwrap());
+        p.pages[0].on_load.push(Action::Do(verify));
+        let auth_file = export_files(&p).into_iter().find(|f| f.path == "lib/auth/auth_util.dart").unwrap();
+        assert!(auth_file.text.contains("await _auth.resend(type: OtpType.signup, email: email, emailRedirectTo: SupaFlow.authRedirect);"), "{}", auth_file.text);
+
+        let g = crate::export::codegen::Gen::new(&p);
+
+        // pathFromPublicUrl handles /object/sign/ and /object/authenticated/ and strips query strings
+        assert!(crate::action::online::SUPABASE_STORAGE.contains("'/object/sign/'") && crate::action::online::SUPABASE_STORAGE.contains("'/object/authenticated/'") && crate::action::online::SUPABASE_STORAGE.contains("split('?').first"));
+
+        // supabase_signed_url
+        let mut signed = crate::action::new_call(crate::action::def("supabase_signed_url").unwrap());
+        signed.params.insert("bucket".into(), "private".into());
+        signed.params.insert("path".into(), "a/b.pdf".into());
+        signed.params.insert("expires_in".into(), "120".into());
+        signed.output = "url".into();
+        assert_eq!(crate::action::dart_lines(&signed, &g).join("\n"), "final url = await SupaFlow.signedUrl('a/b.pdf', expiresIn: 120, bucket: 'private');");
+
+        // query_rows with operators, order, and single
+        let mut q = crate::action::new_call(crate::action::def("query_rows").unwrap());
+        q.params.insert("table".into(), "items".into());
+        q.params.insert("filter".into(), "title ilike %milk%\nid in 1, 2\ntags contains dairy\ndeleted_at is null".into());
+        q.params.insert("order".into(), "id desc".into());
+        q.params.insert("single".into(), "true".into());
+        q.output = "row".into();
+        let code = crate::action::dart_lines(&q, &g).join("\n");
+        assert!(code.contains(".ilike('title', '%milk%').inFilter('id', [1, 2]).contains('tags', ['dairy']).isFilter('deleted_at', null).order('id', ascending: false)"), "{code}");
+        assert!(code.contains("final row = rowList.isEmpty ? null : rowList.first;"), "{code}");
+
+        // update_row & delete_row with output bind returnRows: true
+        let mut upd = crate::action::new_call(crate::action::def("update_row").unwrap());
+        upd.params.insert("table".into(), "items".into());
+        upd.params.insert("filter".into(), "deleted_at is not null".into());
+        upd.params.insert("fields".into(), "title: Restored".into());
+        upd.output = "updated".into();
+        assert_eq!(crate::action::dart_lines(&upd, &g).join("\n"), "final updated = await ItemsTable().update(data: {'title': 'Restored'}, matchingRows: (rows) => rows.not('deleted_at', 'is', null), returnRows: true,);");
+
+        let mut del = crate::action::new_call(crate::action::def("delete_row").unwrap());
+        del.params.insert("table".into(), "items".into());
+        del.params.insert("filter".into(), "id = 7".into());
+        del.output = "deleted".into();
+        assert_eq!(crate::action::dart_lines(&del, &g).join("\n"), "final deleted = await ItemsTable().delete(matchingRows: (rows) => rows.eqOrNull('id', 7), returnRows: true,);");
+
+        // Providers include GitHub, Phone, Anonymous
+        let names: Vec<&str> = crate::setting::app_setting::auth::SUPABASE_PROVIDERS.iter().map(|x| x.name).collect();
+        for want in ["GitHub", "Phone", "Anonymous"] {
+            assert!(names.contains(&want), "{names:?}");
+        }
+    }
+
+    #[test]
+    fn firebase_remote_config_query_operators_push_and_sqlite_bindings() {
+        let mut p = Project::blank("Firebase and SQLite");
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut p, "demo-proj");
+        setting::auth::ENABLED.set(&mut p, true);
+        setting::auth::TYPE.set(&mut p, "Firebase Auth");
+        setting::auth::USERS_COLLECTION.set(&mut p, "users");
+        setting::push::ENABLED.set(&mut p, true);
+        setting::sqlite::ENABLED.set(&mut p, true);
+        p.collections.push(DataType {
+            name: "posts".into(),
+            fields: vec![
+                Variable::new("status", VarType::String, ""),
+                Variable::new("score", VarType::Integer, "0"),
+                Variable::new("archived_at", VarType::String, ""),
+                Variable { is_list: true, ..Variable::new("tags", VarType::String, "") },
+            ],
+            folder: String::new(),
+        });
+        p.app_state.push(Variable::new("minScore", VarType::Integer, "5"));
+
+        // firebase_remote_config_fetch
+        let mut rc = crate::action::new_call(crate::action::def("firebase_remote_config_fetch").unwrap());
+        rc.output = "updated".into();
+        p.pages[0].on_load.push(Action::Do(rc.clone()));
+        let g = crate::export::codegen::Gen::new(&p);
+        assert_eq!(crate::action::dart_lines(&rc, &g).join("\n"), "final updated = await FirebaseRemoteConfig.instance.fetchAndActivate();");
+        assert!(packages(&p).iter().any(|(name, _, _)| *name == "firebase_remote_config"));
+        assert!(widget_exports(&p).contains("package:firebase_remote_config/firebase_remote_config.dart"));
+
+        // query_collection with new operators and order
+        let mut qc = crate::action::new_call(crate::action::def("query_collection").unwrap());
+        qc.params.insert("collection".into(), "posts".into());
+        qc.params.insert("filter".into(), "tags array-contains news\nstatus in published, featured\narchived_at is null".into());
+        qc.params.insert("order".into(), "score desc".into());
+        qc.output = "posts".into();
+        let qc_code = crate::action::dart_lines(&qc, &g).join("\n");
+        assert!(qc_code.contains(".where('tags', arrayContains: 'news').where('status', whereIn: ['published', 'featured']).where('archived_at', isNull: true).orderBy('score', descending: true)"), "{qc_code}");
+
+        // trigger_push_notification with users & image_url
+        let mut push = crate::action::new_call(crate::action::def("trigger_push_notification").unwrap());
+        push.params.insert("title".into(), "Hi".into());
+        push.params.insert("message".into(), "Body".into());
+        push.params.insert("users".into(), "users/u1, users/u2".into());
+        push.params.insert("image_url".into(), "https://example.com/pic.png".into());
+        let push_code = crate::action::dart_lines(&push, &g).join("\n");
+        assert!(push_code.contains("notificationImageUrl: 'https://example.com/pic.png',") && push_code.contains("userRefs: [FirebaseFirestore.instance.doc('users/u1'), FirebaseFirestore.instance.doc('users/u2')],"), "{push_code}");
+
+        // sqlite_query with {{var}} bindings vs plain SQL
+        let mut sq = crate::action::new_call(crate::action::def("sqlite_query").unwrap());
+        sq.params.insert("query".into(), "SELECT * FROM items WHERE score >= {{minScore}} AND name = '{{title}}'".into());
+        sq.output = "rows".into();
+        assert_eq!(crate::action::dart_lines(&sq, &g).join("\n"), "final rows = await SQLiteManager.instance.read('SELECT * FROM items WHERE score >= ? AND name = ?', [AppState.instance.minScore, title]);");
+
+        let mut plain = crate::action::new_call(crate::action::def("sqlite_query").unwrap());
+        plain.params.insert("query".into(), "SELECT * FROM items".into());
+        plain.output = "rows".into();
+        assert_eq!(crate::action::dart_lines(&plain, &g).join("\n"), "final rows = await SQLiteManager.instance.read('SELECT * FROM items');");
+
+        // upload_signature on Supabase & Appwrite when Firebase is off
+        let mut supa = Project::blank("Supabase sig");
+        setting::supabase::ENABLED.set(&mut supa, true);
+        setting::supabase::URL.set(&mut supa, "https://example.supabase.co");
+        setting::supabase::ANON_KEY.set(&mut supa, "anon");
+        setting::supabase::BUCKET.set(&mut supa, "media");
+        let mut sig_node = Node::new(Kind::Signature);
+        sig_node.id = 8801;
+        supa.pages[0].root.children.push(sig_node.clone());
+        let mut sig_call = crate::action::new_call(crate::action::def("upload_signature").unwrap());
+        sig_call.params.insert("widget".into(), "8801".into());
+        let supa_sig = crate::action::dart_lines(&sig_call, &crate::export::codegen::Gen::new(&supa)).join("\n");
+        assert!(supa_sig.contains("await SupaFlow.upload(") && supa_sig.contains("await SupaFlow.fileUrl("), "{supa_sig}");
+
+        let mut aw = Project::blank("Appwrite sig");
+        setting::appwrite::ENABLED.set(&mut aw, true);
+        setting::appwrite::ENDPOINT.set(&mut aw, "https://appwrite.example.com/v1");
+        setting::appwrite::PROJECT_ID.set(&mut aw, "demo");
+        aw.pages[0].root.children.push(sig_node);
+        let aw_sig = crate::action::dart_lines(&sig_call, &crate::export::codegen::Gen::new(&aw)).join("\n");
+        assert!(aw_sig.contains("await AppwriteBackend.uploadBytes("), "{aw_sig}");
     }
 }
