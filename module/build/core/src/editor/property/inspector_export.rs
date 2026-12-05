@@ -6,8 +6,9 @@ pub fn nodes(project: &Project) -> Vec<&Node> {
     for root in project.roots() { collect(root, &mut result); }
     result
 }
+/// SQLite widget queries and actions run on the app's one database (`SQLiteManager`), only when SQLite is switched on.
 pub fn uses_sqlite(project: &Project) -> bool {
-    uses_query(project, QueryKind::Sqlite) || crate::action::export::uses_sqlite(project)
+    crate::setting::integration::sqlite::exported(project) && (uses_query(project, QueryKind::Sqlite) || crate::action::export::uses_sqlite(project))
 }
 
 pub fn uses_query(project: &Project, kind: QueryKind) -> bool { nodes(project).iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| q.kind == kind)) }
@@ -60,7 +61,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     text.push_str(&format!("\nfinal Map<String, dynamic> {backend_configurations} = (jsonDecode({}) as Map).cast<String, dynamic>();\n", state_literal(VarType::String,&serde_json::to_string(&config).unwrap()), backend_configurations = names.backend_configurations));
     let firestore = uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document);
     let supabase = uses_query(project, QueryKind::Supabase);
-    let appwrite = uses_query(project, QueryKind::Appwrite) && crate::setting::integration::appwrite::enabled(project) && crate::setting::integration::appwrite::configured(project);
+    let appwrite = uses_query(project, QueryKind::Appwrite) && crate::setting::integration::appwrite::active(project);
     let algolia = uses_query(project, QueryKind::Algolia);
     let sqlite = uses_sqlite(project);
     if firestore { text.insert_str(0,"import 'dart:collection';\nimport 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(&names.apply(FIRESTORE)); }
@@ -76,6 +77,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     }
     let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Appwrite | QueryKind::Algolia)));
     text.push_str(&format!("\nStream<dynamic> {backend_stream}(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { names.apply("  final q = «backend_configurations»[id] as Map<String, dynamic>;\n") } else { String::new() }, backend_stream = names.backend_stream));
+    let names_of = names;
     for node in &queries {
         let query = node.inspector.backend.as_ref().unwrap();
         text.push_str(&format!("    case '{}':\n",node.id));
@@ -87,18 +89,11 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
             QueryKind::Algolia => format!("Stream.fromFuture({algolia_query}(q, values, {}, {}))",state_literal(VarType::String,&crate::core::project_setting::algolia::APP_ID.get(project)),state_literal(VarType::String,&crate::core::project_setting::algolia::SEARCH_KEY.get(project)), algolia_query = names.algolia_query),
             QueryKind::Sqlite => {
                 let sql: Vec<crate::setting::integration::sqlite::SqlQuery> = crate::core::project_setting::sqlite::READ_QUERIES.load(project);
-                if let Some(sql) = sql.iter().find(|s| s.name == query.source) {
-                    let mut statement = String::new(); let mut values = vec![]; let mut rest=sql.sql.as_str();
-                    while let Some(start)=rest.find('['){
-                        statement.push_str(&rest[..start]);
-                        let Some(end)=rest[start..].find(']') else{statement.push_str(&rest[start..]);rest="";break};
-                        let name=&rest[start+1..start+end];
-                        if sql.variables.iter().any(|v|v.first().is_some_and(|v|v==name)) {statement.push('?');values.push(format!("values[{}]",state_literal(VarType::String,&format!("arg.{name}"))));}
-                        else{statement.push_str(&rest[start..=start+end]);}
-                        rest=&rest[start+end+1..];
-                    }
-                    statement.push_str(rest);
-                    format!("Stream.fromFuture({sqlite_read}({}, [{}]))",state_literal(VarType::String,&statement),values.join(", "), sqlite_read = names.sqlite_read)
+                if !sqlite { "Stream.error(StateError('Turn on SQLite in Settings › Backend.'))".into() }
+                else if let Some(sql) = sql.iter().find(|s| s.name == query.source) {
+                    let (statement, names) = crate::setting::integration::sqlite::bound_query(sql);
+                    let values: Vec<String> = names.iter().map(|name| format!("values[{}]", state_literal(VarType::String, &format!("arg.{name}")))).collect();
+                    format!("Stream.fromFuture({sqlite_read}({}, [{}]))",state_literal(VarType::String,&statement),values.join(", "), sqlite_read = names_of.sqlite_read)
                 } else { "Stream.error(StateError('Select an existing SQLite read query.'))".into() }
             }
             QueryKind::Api => {
@@ -278,24 +273,9 @@ Future<dynamic> «algolia_query»(Map<String, dynamic> q, Map<String, dynamic> v
 }
 "#;
 
-const SQLITE: &str = r#"import 'dart:io';
-import 'package:flutter/services.dart';
-import 'package:sqflite/sqflite.dart';
-Future<Database>? _database;
-Future<Database> _open() async {
-  final root = await getDatabasesPath();
-  final file = File('$root/app.db');
-  if (!await file.exists()) {
-    await file.parent.create(recursive: true);
-    final bytes = await rootBundle.load('assets/database.db');
-    await file.writeAsBytes(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes));
-  }
-  return openDatabase(file.path, readOnly: true);
-}
-Future<List<Map<String,Object?>>> «sqlite_read»(String sql, List<Object?> args) async {
-  final database = await (_database ??= _open());
-  return database.rawQuery(sql,args);
-}
+/// The widget queries read the app's one SQLite database, the one `SQLiteManager` opens in read-write mode.
+const SQLITE: &str = r#"import '/backend/sqlite/sqlite_manager.dart';
+Future<List<Map<String,Object?>>> «sqlite_read»(String sql, List<Object?> args) => SQLiteManager.instance.read(sql, args);
 "#;
 
 #[cfg(test)]

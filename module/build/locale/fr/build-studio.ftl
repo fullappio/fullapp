@@ -1166,3 +1166,21 @@ build-action-title = Titre
 build-action-message = Message
 build-action-dismiss-text = Texte de fermeture
 build-action-no-custom-actions-yet = Aucune action personnalisée pour l’instant
+build-action-not-found = { $name } (introuvable)
+build-action-appwrite-collection = Collection
+build-action-appwrite-no-collections = Importez d’abord les collections Appwrite : Réglages › Backend › Appwrite.
+build-action-appwrite-fields = Champs
+build-action-appwrite-filters = Filtres
+build-action-appwrite-add-filter = + Ajouter un filtre
+build-action-appwrite-filter-unread = Ce filtre est illisible : écrivez champ, opérateur, valeur (par ex. title = Lait).
+build-action-appwrite-new-id = ID du document (vide pour un nouveau)
+build-action-appwrite-document-id = ID du document
+build-action-appwrite-limit = Limite (0 = tout)
+build-action-appwrite-single = Un seul document
+build-action-appwrite-bucket = Bucket
+build-action-appwrite-default-bucket = Bucket par défaut ({ $bucket })
+build-action-appwrite-path = Chemin du fichier
+build-action-sqlite-query = Requête
+build-action-sqlite-no-queries = Ajoutez d’abord une requête de lecture ou de mise à jour : Réglages › Backend › SQLite.
+build-action-sqlite-read = Requête de lecture : la sortie de l’action est la liste des lignes.
+build-action-sqlite-update = Requête de mise à jour : elle modifie la base et n’a pas de sortie.

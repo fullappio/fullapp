@@ -2051,7 +2051,7 @@ fn editor_now(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context) {
                                         crate::editor::data::custom_classes::editor_ui(ui, c, &info.sources, &vars);
                                     } else if {
                                         let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
-                                        crate::action::online::editor_ui(ui, c, &project, &vars).is_some()
+                                        crate::action::online::editor_ui(ui, c, &project, &vars).is_some() || crate::action::backend_editor::editor_ui(ui, c, &project, &vars).is_some()
                                     } {
                                     } else {
                                         let animate = c.params.get("animate").map(String::as_str).unwrap_or("true") == "true";
@@ -3480,6 +3480,7 @@ mod tests {
     }
 }
 
+pub mod backend_editor;
 pub mod code_expr;
 pub mod online;
 pub mod shortcuts;

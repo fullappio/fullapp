@@ -229,7 +229,19 @@ Le Mac ne peut pas joindre `127.0.0.1:4200` de mabzawork : lancer le script E2E 
 
 ## Appwrite (authentification des apps créées)
 
-Réglages › Backend › Appwrite (adresse de l'API, ID du projet, URL de redirection facultative ; jamais de clé API dans l'app : la clé admin de l'onglet Backend reste dans le trousseau) et le type
+**Connexion** (Réglages › Backend › Appwrite) : allumer l'interrupteur (l'adresse de l'API se remplit avec
+`https://cloud.appwrite.io/v1`), puis une seule carte, dans cet ordre : adresse de l'API, ID du projet, clé API (gardée
+dans le trousseau par l'Accès admin, jamais dans le projet ni dans le code exporté). Dès que les trois sont là, FullApp
+vérifie la connexion seul (`appwrite::discover`, hors du fil de l'interface) et lit **toutes** les bases avec leurs
+collections et tous les buckets : une seule base ou un seul bucket est choisi d'office, sinon une liste propose de choisir
+(`appwrite.databases`, `appwrite.buckets`, `appwrite.database_id`, `appwrite.bucket`). Une phrase dit l'état : connecté
+(base, nombre de collections) ou ce qui manque. « Réimporter le schéma » relit tout. Les collections supprimées côté
+Appwrite disparaissent des Data Types ; un nom déjà pris par un autre Data Type est signalé et laissé de côté ; une base
+sans collection est une erreur dite. Changer l'adresse ou le projet garde la clé (`admin_access::follow_identity`).
+Le code Appwrite (paquet, client, auth, actions) n'est exporté que si Appwrite est **allumé et configuré**
+(`appwrite::active` : interrupteur, adresse, ID du projet).
+
+Authentification : le type
 « Appwrite » de Réglages › Authentication : email et mot de passe, Google, Apple (`createOAuth2Session`) et anonyme
 (`createAnonymousSession` ; Create Account change un invité en compte email par `updateEmail`). GitHub, JWT et
 téléphone restent refusés (`APPWRITE_UNSUPPORTED`). Les identifiants OAuth se règlent dans la console Appwrite, jamais
@@ -242,14 +254,25 @@ dans `main`, `lib/backend/appwrite/appwrite.dart`, `lib/auth/appwrite_auth/appwr
 Projets de test : `golden/project/appwrite_auth.json` (email) et `appwrite_oauth.json` (email, Google, Apple, invité ;
 même identifiant `com.mycompany.appwriteauth`), valeurs factices, dans la porte T5.
 
-Appwrite agit aussi comme backend de données : « Récupérer le schéma » lit les collections de la base
-(`appwrite.database_id`, défaut `main`) avec la clé admin du trousseau, les garde dans les Data Types du dossier
-`Appwrite`, et remplit le panneau des requêtes (`Appwrite Query`, filtres et tri). Les actions de documents
-(`appwrite_create_document`, `appwrite_read_document`, `appwrite_update_document`, `appwrite_delete_document`,
-`appwrite_query_collection`) s'exportent avec `lib/backend/appwrite/appwrite.dart` (`AppwriteTable`, une classe par
-collection utilisée) ; `appwrite_upload_file` et « Upload/Save Media » envoient les fichiers dans le bucket
-(`appwrite.bucket`, défaut `media`) et rendent l'URL publique. Le panneau latéral montre le groupe Appwrite dans la
-catégorie Backend/Database ; aucun code n'est exporté tant que l'endpoint et l'ID du projet ne sont pas réglés.
+Données : le schéma importé va dans les Data Types du dossier `Appwrite` et remplit le panneau des requêtes
+(`Appwrite Query`, filtres et tri). Les actions s'exportent avec `lib/backend/appwrite/appwrite.dart` (`AppwriteTable`,
+une classe par collection utilisée) ; leur éditeur (`module/build/src/action/backend_editor.rs`) choisit la collection
+et le bucket dans des listes, donne une ligne par champ et par filtre, et écrit les mêmes paramètres texte :
+
+- `appwrite_create_document`, `appwrite_update_document` : champs typés d'après les attributs ; l'ID du document est
+  une valeur liée (variable, état, widget) ou un texte, `ID.unique()` s'il est vide à la création ;
+- `appwrite_read_document`, `appwrite_delete_document` : ID lié ou texte ;
+- `appwrite_query_collection` et la requête de widget `Appwrite Query` : une ligne par filtre `champ opérateur valeur`,
+  opérateurs `=` (ou `==`), `!=`, `>`, `>=`, `<`, `<=`, `contains`, `not contains`, `starts with`, `ends with`,
+  `search`, `is null`, `is not null` (valeurs entre guillemets acceptées, dates envoyées en ISO), tri, limite,
+  document unique (`limit: 1`) ;
+- `appwrite_upload_file` et « Upload/Save Media » : fichier envoyé dans le bucket choisi, URL publique rendue.
+
+Problèmes signalés au lieu d'exporter du code faux : collection absente du schéma importé, champ inconnu, ligne de filtre
+illisible (« Line N of the filter… »), et permissions : une collection utilisée qui ne donne pas la lecture ou
+l'écriture aux utilisateurs (`read("users")`, `any`…) sans sécurité par document est un avertissement dans le panneau et
+dans la liste des problèmes. Projet de test : `golden/project/appwrite_actions.json` (base `shop`, collection `todos`,
+chaque action, les 13 opérateurs, une liste avec requête) ; son export passe `dart analyze` sans erreur.
 
 ```sh
 # test de bout en bout, ignoré par défaut : exporte le projet de test avec les valeurs de
@@ -257,6 +280,9 @@ catégorie Backend/Database ; aucun code n'est exporté tant que l'endpoint et l
 # `flutter test` crée fullapp-test-<horodatage>@example.com, se déconnecte, se reconnecte, lit l'utilisateur ; puis
 # une session anonyme (lecture, déconnexion) et un second invité changé en compte email ; les comptes sont supprimés
 # par l'API Users avec la clé (Rust). Google et Apple sont couverts par les tests du code généré.
+# Documents : la clé crée une base et la collection `todos` (attributs texte, booléen, entier, réel, date, liste),
+# FullApp la découvre, l'app générée crée, lit, modifie, cherche (filtres) et supprime des documents (APPWRITE_DOCS_OK),
+# puis la base et les comptes sont supprimés.
 cargo test -p fullapp-build-core appwrite_end_to_end -- --ignored --nocapture
 ```
 
@@ -324,11 +350,44 @@ l'interface ; « Refresh » relit tout.
 cargo test -p fullapp-build-core admin::tests -- --include-ignored
 ```
 
+**Fraîcheur de l'onglet Backend** (`editor/data/backend.rs`) : la clé du cache des lectures contient une empreinte
+(`backend::fingerprint(p, kind)` : réglages `<backend>.*` et `local.*`, identité, secrets d'Accès admin chargés) ; changer
+un réglage, une connexion ou une clé relit donc le backend tout seul. `backend::refresh()` force une relecture (appelé
+par `admin_access::store`/`clear`). **Les secrets suivent leur backend** (`setting/app_setting/admin_access.rs`) :
+`keeping_secrets(p, |p| …)` enveloppe un changement d'adresse ou de projet ; `follow_identity(p, kind, ancienne)` déplace
+le secret de `backend:<emplacement>:<ancienne identité>` vers la nouvelle ; `track(scope, p)` (appelé à chaque image par
+Réglages › Backend et l'onglet Backend) le fait pour toute modification, même en passant par un champ vide.
+
 **Limites connues** : les requêtes du panneau latéral couvrent Firestore (`Query Collection`, `Document from
 Reference`), Supabase (tables importées), Appwrite (collections importées), SQLite, l'API et Algolia. Appwrite suit les
 documents et les fichiers, pas encore le temps réel (`listen_for_changes`) ni les Cloud Functions du projet ; ses
 actions demandent l'endpoint, l'ID du projet et, pour les fichiers, un bucket. Les problèmes d'action le disent au lieu
 d'exporter du code vide.
+
+## SQLite (base locale des apps créées)
+
+Réglages › Backend › SQLite : allumer l'interrupteur suffit. Le nom de la base est pris du projet (au moins 4
+caractères) ; le fichier `.db` est facultatif (« No file : empty database ») : sans lui, une base vide est créée au
+premier lancement, avec un fichier elle est copiée depuis `assets/database.db`. Puis les requêtes de lecture (colonnes)
+et de mise à jour, variables écrites `${nom}` (l'ancienne forme `[nom]` est lue et réécrite ; `'${nom}'` entre
+guillemets est accepté). Tout passe par un seul runtime en lecture-écriture sur un seul fichier,
+`lib/backend/sqlite/sqlite_manager.dart` (`SQLiteManager.instance`) : requêtes de widget, actions et aperçu de
+l'inspecteur. Booléens en 0/1, dates en millisecondes, listes et maps en JSON. Code exporté seulement si SQLite est
+allumé (`sqlite::exported`).
+
+- `sqlite_run_query` (« SQLite Run Query ») : exécute une requête nommée (lecture ou mise à jour) avec ses variables
+  liées ; une variable sans valeur est un problème. Sortie `sqliteRows` pour une lecture.
+- `sqlite_query` : SQL brut, sur le même runtime (`read` ou `write`).
+- Requête de widget SQLite : requête nommée, arguments liés.
+
+Projet de test : `golden/project/sqlite_actions.json` (création de table, ajout, mise à jour, lecture, liste). SQLite n'a
+pas d'onglet dans l'onglet Backend : FullApp n'a pas de lecteur SQLite (aucune dépendance), et un nouveau type de
+backend toucherait l'Accès admin, l'ordre et les appels admin partagés.
+
+```sh
+# écrit puis relit dans la même base, par le code exporté (flutter test, sqflite_common_ffi)
+FLUTTER=~/flutter/bin/flutter cargo test -p fullapp-build-core sqlite_end_to_end -- --ignored --nocapture
+```
 
 ## Providers IA du panneau AI Builder
 

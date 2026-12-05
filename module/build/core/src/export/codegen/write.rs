@@ -96,7 +96,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let mut images = crate::render::media::export_files(project)?;
     images.extend(crate::setting::general::app_assets::icon_files(project));
     images.extend(crate::setting::app_setting::live_activity::export::binary_files(project));
-    if crate::editor::property::inspector_export::uses_sqlite(project) || crate::setting::integration::sqlite::exported(project) {
+    if crate::setting::integration::sqlite::exported(project) && crate::setting::integration::sqlite::has_file(project) {
         images.push(("assets/database.db".into(),std::fs::read(crate::render::media::local_path(&crate::core::project_setting::sqlite::DATABASE.str(project)))?));
     }
     let export_files = crate::editor::code::file_editor::for_export(project, dir, &files);

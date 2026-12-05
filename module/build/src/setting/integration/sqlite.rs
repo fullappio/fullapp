@@ -54,7 +54,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, _card: Rect, x: f32) {
     let p = app.project.scope();
     let on = setting::sqlite::ENABLED.on(p);
     if let (_, Some(nv)) = kit::switch_label(ui, x, origin + 101.5, Id::new("sqlite-enable"), &t!("build-setting-sqlite-enable-sqlite"), on, 42.0) {
-        setting::sqlite::ENABLED.set(p, nv);
+        turn_on(p, nv);
     }
     if !on { kit::goto(ui, origin + 130.0); return; }
     body_at(app, ui, v, x, origin);
@@ -123,7 +123,7 @@ fn upload(app: &mut FlowApp) {
 
 fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect) {
     let files = db_assets(&app.project);
-    let h = if files.is_empty() { 166.0 } else { files.len().min(8) as f32 * 32.0 + 10.0 };
+    let h = if files.is_empty() { 166.0 } else { (files.len() + 1).min(9) as f32 * 32.0 + 10.0 };
     let rect = Rect::from_min_size(pos2(anchor.left(), anchor.bottom() + 4.5), vec2(anchor.width(), h));
     let current = setting::sqlite::DATABASE.get(&app.project);
     let mut pick = None;
@@ -139,8 +139,13 @@ fn asset_list(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, anchor: Rect
             let b = Rect::from_center_size(pos2(cx, rect.top() + 121.5), vec2(118.0, 26.0));
             if kit::button(ui, b, icon::UPLOAD, &t!("build-setting-sqlite-upload-asset"), Id::new("sqlite-list-upload")) { up = true; }
         } else {
+            let none = Rect::from_min_size(pos2(rect.left() + 5.0, rect.top() + 5.0), vec2(rect.width() - 10.0, 32.0));
+            let resp = ui.interact(none, Id::new("sqlite-asset-none"), Sense::click());
+            if resp.hovered() || current.is_empty() { ui.painter().rect_filled(none.shrink2(vec2(0.0, 1.0)), 4, color(ui, Role::FormHover)); }
+            text(ui, pos2(none.left() + 26.0, none.center().y), Align2::LEFT_CENTER, &t!("build-setting-sqlite-no-file"), regular(BODY), color(ui, Role::FormTextMuted));
+            if resp.clicked() { pick = Some(String::new()); }
             for (i, f) in files.iter().enumerate() {
-                let r = Rect::from_min_size(pos2(rect.left() + 5.0, rect.top() + 5.0 + i as f32 * 32.0), vec2(rect.width() - 10.0, 32.0));
+                let r = Rect::from_min_size(pos2(rect.left() + 5.0, rect.top() + 5.0 + (i + 1) as f32 * 32.0), vec2(rect.width() - 10.0, 32.0));
                 let resp = ui.interact(r, Id::new(("sqlite-asset", i)), Sense::click());
                 if resp.hovered() || *f == current { ui.painter().rect_filled(r.shrink2(vec2(0.0, 1.0)), 4, color(ui, Role::FormHover)); }
                 text(ui, pos2(r.left() + 12.0, r.center().y), Align2::CENTER_CENTER, &icon::DATABASE.to_string(), lucide(12.5), color(ui, Role::FormTextMuted));

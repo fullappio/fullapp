@@ -23,10 +23,23 @@ pub const ERROR_ENDPOINT_URL: &str = "Appwrite Setup: The Appwrite API endpoint 
 pub const ERROR_PROJECT_ID: &str = "Appwrite Setup: Project uses Appwrite but the Project ID is not specified";
 pub const ERROR_REDIRECT_URL: &str = "Appwrite Setup: The redirect URL must be an http(s) address";
 
+pub const DEFAULT_ENDPOINT: &str = "https://cloud.appwrite.io/v1";
+pub const ERROR_NO_DATABASE: &str = "This Appwrite project has no database yet: create one in the Appwrite console (Databases), then reimport the schema.";
+
 pub fn enabled(p: &Project) -> bool { appwrite::ENABLED.on(p) }
 
+/// The single condition of everything Appwrite exports (files, package, client in `main`, auth, actions, queries):
+/// Appwrite is switched on and its endpoint and project ID are set.
+pub fn active(p: &Project) -> bool { enabled(p) && configured(p) }
+
+/// Switches Appwrite on or off; switching it on fills the endpoint of Appwrite Cloud when none is set yet.
+pub fn turn_on(p: &mut Project, on: bool) {
+    appwrite::ENABLED.set(p, on);
+    if on && appwrite::ENDPOINT.is_blank(p) { appwrite::ENDPOINT.set(p, DEFAULT_ENDPOINT); }
+}
+
 pub fn auth(p: &Project) -> bool {
-    setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Appwrite" && enabled(p)
+    setting::auth::ENABLED.on(p) && setting::auth::TYPE.str(p) == "Appwrite" && active(p)
 }
 
 pub fn endpoint(p: &Project) -> String { appwrite::ENDPOINT.str(p).trim().trim_end_matches('/').to_string() }
@@ -44,6 +57,17 @@ pub fn collections<'a>(p: &'a Project) -> impl Iterator<Item = &'a DataType> {
     p.data_types.iter().filter(|t| t.folder == "Appwrite")
 }
 
+/// The databases of the project as the last connection read them: `(id, name)`.
+pub fn databases(p: &Project) -> Vec<(String, String)> {
+    appwrite::DATABASES_JSON.parse::<Value>(p).and_then(|v| v.as_array().cloned()).unwrap_or_default().iter()
+        .filter_map(|d| Some((d.get("$id")?.as_str()?.to_string(), d.get("name").and_then(Value::as_str).unwrap_or("").to_string()))).collect()
+}
+
+/// The storage buckets as the last connection read them (`$id`, `name`, `$permissions`, `fileSecurity`).
+pub fn buckets(p: &Project) -> Vec<Value> {
+    appwrite::BUCKETS_JSON.parse::<Value>(p).and_then(|v| v.as_array().cloned()).unwrap_or_default()
+}
+
 fn http_url(value: &str) -> bool {
     let rest = value.strip_prefix("https://").or_else(|| value.strip_prefix("http://"));
     rest.is_some_and(|r| !r.is_empty() && !r.starts_with('/') && !r.contains(char::is_whitespace))
@@ -53,6 +77,17 @@ pub fn endpoint_valid(value: &str) -> bool { http_url(value) && value.trim_end_m
 
 pub fn configured(p: &Project) -> bool {
     endpoint_valid(&endpoint(p)) && !project_id(p).is_empty()
+}
+
+/// What the connection still needs, as a short code (`endpoint`, `endpoint-url`, `project`, `key`), or `None` when the
+/// endpoint, the project ID and the key are set. Settings › Backend says it in one sentence.
+pub fn missing(p: &Project, has_key: bool) -> Option<&'static str> {
+    let url = endpoint(p);
+    if url.is_empty() { return Some("endpoint"); }
+    if !endpoint_valid(&url) { return Some("endpoint-url"); }
+    if project_id(p).is_empty() { return Some("project"); }
+    if !has_key { return Some("key"); }
+    None
 }
 
 pub fn supports(kind: &str, provider: &str) -> bool {
@@ -104,41 +139,197 @@ pub fn schema_tables(schema: &Value) -> Vec<DataType> {
     }).collect()
 }
 
-pub fn apply_tables(p: &mut Project, tables: Vec<DataType>) -> usize {
-    let count = tables.len();
+/// What importing a schema changed: collections added or updated, collections gone from Appwrite and removed,
+/// collections skipped because a data type outside the Appwrite folder already has their name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Applied { pub count: usize, pub removed: Vec<String>, pub skipped: Vec<String> }
+
+pub fn apply_tables(p: &mut Project, tables: Vec<DataType>) -> Applied {
+    let mut applied = Applied::default();
+    let names: Vec<String> = tables.iter().map(|t| t.name.clone()).collect();
+    p.data_types.retain(|t| {
+        let gone = t.folder == "Appwrite" && !names.contains(&t.name);
+        if gone { applied.removed.push(t.name.clone()); }
+        !gone
+    });
     for table in tables {
         if let Some(existing) = p.data_types.iter_mut().find(|t| t.folder == "Appwrite" && t.name == table.name) {
             *existing = table;
-        } else if !p.data_types.iter().any(|t| t.name == table.name) {
+            applied.count += 1;
+        } else if p.data_types.iter().any(|t| t.name == table.name) {
+            applied.skipped.push(table.name);
+        } else {
             p.data_types.push(table);
+            applied.count += 1;
         }
     }
-    count
+    applied
 }
 
-pub fn apply_schema(p: &mut Project, schema: &Value) -> Result<usize, String> {
+pub fn apply_schema(p: &mut Project, schema: &Value) -> Result<Applied, String> {
     let tables = schema_tables(schema);
     if tables.is_empty() {
-        return Err("No collection was found. Check the Appwrite database ID and the API key's access to the database.".into());
+        let database = schema.get("database").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| database_id(p));
+        return Err(format!("The Appwrite database \"{database}\" has no collection: create one in the Appwrite console, then reimport the schema."));
     }
-    let count = apply_tables(p, tables);
+    let applied = apply_tables(p, tables);
     appwrite::COLLECTIONS_JSON.set(p, schema.to_string());
-    Ok(count)
+    Ok(applied)
 }
 
+/// Every database of the project with its collections, and every storage bucket, as the API key reads them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Discovery { pub databases: Vec<Database>, pub buckets: Vec<Value> }
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Database { pub id: String, pub name: String, pub collections: Vec<Value> }
+
+fn list_all(base: &str, path: &str, field: &str, headers: &[(&str, String)]) -> Result<Vec<Value>, String> {
+    let mut out: Vec<Value> = vec![];
+    loop {
+        let limit = format!("{{\"method\":\"limit\",\"values\":[100]}}");
+        let offset = format!("{{\"method\":\"offset\",\"values\":[{}]}}", out.len());
+        let url = format!("{base}{path}?queries[]={}&queries[]={}", encode(&limit), encode(&offset));
+        let reply = crate::setting::integration::admin::call("GET", &url, headers, None)?;
+        let v: Value = serde_json::from_str(&reply.body).map_err(|e| format!("Unexpected answer from Appwrite: {e}"))?;
+        let page = v.get(field).and_then(Value::as_array).cloned().unwrap_or_default();
+        let total = v.get("total").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let n = page.len();
+        out.extend(page);
+        if n == 0 || n < 100 || out.len() >= total { break; }
+    }
+    Ok(out)
+}
+
+fn encode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+pub fn discover(endpoint: &str, project: &str, key: &str) -> Result<Discovery, String> {
+    if !endpoint_valid(endpoint) { return Err(ERROR_ENDPOINT_URL.into()); }
+    if project.trim().is_empty() { return Err(ERROR_PROJECT_ID.into()); }
+    if key.trim().is_empty() { return Err("Add the Appwrite API key in Project Settings › Backend to read the collections.".into()); }
+    let base = endpoint.trim().trim_end_matches('/');
+    let headers = [("X-Appwrite-Key", key.trim().to_string()), ("X-Appwrite-Project", project.trim().to_string()), ("X-Appwrite-Response-Format", "1.6.0".to_string())];
+    let databases = list_all(base, "/databases", "databases", &headers).map_err(|e| format!("Could not read the Appwrite databases. {e}"))?;
+    let mut out = Discovery::default();
+    for db in databases {
+        let id = db.get("$id").and_then(Value::as_str).unwrap_or("").to_string();
+        if id.is_empty() { continue; }
+        let collections = list_all(base, &format!("/databases/{}/collections", encode(&id)), "collections", &headers)?;
+        out.databases.push(Database { name: db.get("name").and_then(Value::as_str).unwrap_or(&id).to_string(), id, collections });
+    }
+    out.buckets = list_all(base, "/storage/buckets", "buckets", &headers).unwrap_or_default().into_iter()
+        .map(|b| serde_json::json!({"$id": b["$id"], "name": b["name"], "$permissions": b["$permissions"], "fileSecurity": b["fileSecurity"]})).collect();
+    Ok(out)
+}
+
+/// Kept for the callers that read one database only.
 pub fn fetch_schema(endpoint: &str, project: &str, key: &str, database: &str) -> Result<Value, String> {
-    if !endpoint_valid(endpoint) {
-        return Err(ERROR_ENDPOINT_URL.into());
+    let found = discover(endpoint, project, key)?;
+    let db = found.databases.into_iter().find(|d| d.id == database.trim()).ok_or_else(|| format!("No Appwrite database has the ID \"{}\".", database.trim()))?;
+    Ok(serde_json::json!({"database": db.id, "total": db.collections.len(), "collections": db.collections}))
+}
+
+/// Stores what the connection read and imports the collections of the chosen database: the only one, or the one
+/// already chosen. `Ok(None)` means several databases and none chosen yet.
+pub fn apply_discovery(p: &mut Project, found: &Discovery) -> Result<Option<Applied>, String> {
+    let list: Vec<Value> = found.databases.iter().map(|d| serde_json::json!({"$id": d.id, "name": d.name})).collect();
+    appwrite::DATABASES_JSON.set(p, Value::Array(list).to_string());
+    appwrite::BUCKETS_JSON.set(p, Value::Array(found.buckets.clone()).to_string());
+    let chosen = appwrite::DATABASE_ID.raw(p).map(|s| s.trim().to_string()).filter(|id| found.databases.iter().any(|d| d.id == *id));
+    let bucket_ok = appwrite::BUCKET.raw(p).is_some_and(|b| found.buckets.iter().any(|x| x["$id"] == b.trim()));
+    if !bucket_ok {
+        if let [only] = found.buckets.as_slice() { appwrite::BUCKET.set(p, only["$id"].as_str().unwrap_or("")); }
     }
-    if project.trim().is_empty() {
-        return Err(ERROR_PROJECT_ID.into());
+    if found.databases.is_empty() { return Err(ERROR_NO_DATABASE.into()); }
+    let id = match chosen {
+        Some(id) => id,
+        None if found.databases.len() == 1 => found.databases[0].id.clone(),
+        None => return Ok(None),
+    };
+    choose_database(p, found, &id).map(Some)
+}
+
+pub fn choose_database(p: &mut Project, found: &Discovery, id: &str) -> Result<Applied, String> {
+    let db = found.databases.iter().find(|d| d.id == id).ok_or_else(|| format!("No Appwrite database has the ID \"{id}\"."))?;
+    appwrite::DATABASE_ID.set(p, db.id.clone());
+    apply_schema(p, &serde_json::json!({"database": db.id, "total": db.collections.len(), "collections": db.collections}))
+}
+
+/// Does a permission list (`read("any")`, `create("users")`, `write("team:x")`…) grant `op` to some role?
+pub fn grants(permissions: &[String], op: &str) -> bool {
+    permissions.iter().any(|p| p.starts_with(&format!("{op}(")) || (op != "read" && p.starts_with("write(")))
+}
+
+fn permissions_of(v: &Value) -> Option<Vec<String>> {
+    v.get("$permissions")?.as_array().map(|a| a.iter().filter_map(|p| p.as_str().map(str::to_string)).collect())
+}
+
+/// The operations (`read`, `create`, `update`, `delete`) the app can't do on a collection with its permissions, as the
+/// app uses the client SDK without a key. Documents with their own permissions (`documentSecurity`) may still allow
+/// reading, updating and deleting them.
+pub fn denied(collection: &Value, ops: &[&str]) -> Vec<String> {
+    let Some(perms) = permissions_of(collection) else { return vec![] };
+    let own = collection.get("documentSecurity").or_else(|| collection.get("fileSecurity")).and_then(Value::as_bool).unwrap_or(false);
+    ops.iter().filter(|op| !grants(&perms, op) && !(own && **op != "create")).map(|op| op.to_string()).collect()
+}
+
+pub fn schema_collection(p: &Project, name: &str) -> Option<Value> {
+    appwrite::COLLECTIONS_JSON.parse::<Value>(p)?.get("collections")?.as_array()?.iter()
+        .find(|c| c.get("$id").and_then(Value::as_str) == Some(name) || c.get("name").and_then(Value::as_str) == Some(name)).cloned()
+}
+
+pub fn permission_message(what: &str, name: &str, ops: &[String]) -> String {
+    let ops: Vec<String> = ops.iter().map(|o| { let mut c = o.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }).collect();
+    format!("Appwrite: the app can't {} the {what} \"{name}\": give the {} permission to Any or Users in the Appwrite console.", ops.join("/").to_lowercase(), ops.join(", "))
+}
+
+/// Problems the permissions of the used collections and bucket cause for the exported app.
+pub fn permission_issues(p: &Project) -> Vec<(u8, String)> {
+    let mut v = vec![];
+    if !active(p) { return v; }
+    let mut needed: std::collections::BTreeMap<String, Vec<&str>> = Default::default();
+    let mut bucket_ops: std::collections::BTreeMap<String, Vec<&str>> = Default::default();
+    for c in crate::action::export::calls(p) {
+        let ops: &[&str] = match c.kind.as_str() {
+            "appwrite_create_document" => &["create"],
+            "appwrite_read_document" | "appwrite_query_collection" => &["read"],
+            "appwrite_update_document" => &["update"],
+            "appwrite_delete_document" => &["delete"],
+            "appwrite_upload_file" | "upload_save_media" => {
+                if c.kind == "upload_save_media" && !(crate::action::export::uploads_to_appwrite(p)) { continue; }
+                let b = c.get("bucket").trim();
+                let b = if b.is_empty() { bucket(p) } else { b.to_string() };
+                bucket_ops.entry(b).or_default().extend(["create", "read"]);
+                continue;
+            }
+            _ => continue,
+        };
+        let name = c.get("collection").trim();
+        if !name.is_empty() { needed.entry(name.to_string()).or_default().extend(ops); }
     }
-    if key.trim().is_empty() {
-        return Err("Add the Appwrite API key in Project Settings › Backend to read the collections.".into());
+    for n in crate::editor::property::inspector_export::nodes(p) {
+        if let Some(q) = n.inspector.backend.as_ref().filter(|q| q.kind == crate::editor::property::inspector::QueryKind::Appwrite) {
+            if !q.source.trim().is_empty() { needed.entry(q.source.trim().to_string()).or_default().push("read"); }
+        }
     }
-    let url = format!("{}/databases/{}/collections?limit=100", endpoint.trim_end_matches('/'), if database.trim().is_empty() { "main" } else { database.trim() });
-    let reply = crate::setting::integration::admin::call("GET", &url, &[("X-Appwrite-Key", key.trim().to_string()), ("X-Appwrite-Project", project.trim().to_string())], None)?;
-    serde_json::from_str(&reply.body).map_err(|e| format!("Unexpected answer: {e}"))
+    for (name, mut ops) in needed {
+        ops.sort(); ops.dedup();
+        if let Some(col) = schema_collection(p, &name) {
+            let denied = denied(&col, &ops);
+            if !denied.is_empty() { v.push((1, permission_message("collection", &name, &denied))); }
+        }
+    }
+    let known = buckets(p);
+    for (name, mut ops) in bucket_ops {
+        ops.sort(); ops.dedup();
+        if let Some(b) = known.iter().find(|b| b["$id"] == name.as_str()) {
+            let denied = denied(b, &ops);
+            if !denied.is_empty() { v.push((1, permission_message("bucket", &name, &denied))); }
+        }
+    }
+    v
 }
 
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
@@ -149,16 +340,17 @@ pub fn issues(p: &Project) -> Vec<(u8, String)> {
     if project_id(p).is_empty() { v.push((2, ERROR_PROJECT_ID.into())); }
     let redirect = redirect_url(p);
     if !redirect.is_empty() && !http_url(&redirect) { v.push((1, ERROR_REDIRECT_URL.into())); }
+    v.extend(permission_issues(p));
     v
 }
 
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
-    if enabled(p) { vec![(PACKAGE, VERSION, "Appwrite")] } else { vec![] }
+    if active(p) { vec![(PACKAGE, VERSION, "Appwrite")] } else { vec![] }
 }
 
 pub fn main_init(p: &Project) -> Vec<(String, String)> {
     let mut v = vec![];
-    if !enabled(p) { return v; }
+    if !active(p) { return v; }
     v.push(("import 'backend/appwrite/appwrite.dart' show AppwriteBackend;".to_string(), "await AppwriteBackend.initialize();".to_string()));
     if auth(p) {
         v.push(("import 'auth/appwrite_auth/appwrite_auth.dart' show restoreAppwriteSession;".to_string(), "await restoreAppwriteSession();".to_string()));
@@ -168,7 +360,7 @@ pub fn main_init(p: &Project) -> Vec<(String, String)> {
 
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let mut v = vec![];
-    if !enabled(p) { return v; }
+    if !active(p) { return v; }
     let q = crate::localization::dart_string;
     let mut code = BACKEND
         .replace("__ENDPOINT__", &q(&endpoint(p)))
@@ -234,7 +426,7 @@ fn with_callback_activity(p: &Project, source: String) -> String {
 }
 
 fn desugared(p: &Project, source: String) -> String {
-    if !enabled(p) || source.contains("coreLibraryDesugaringEnabled") { return source; }
+    if !active(p) || source.contains("coreLibraryDesugaringEnabled") { return source; }
     let mut s = source.replacen("    compileOptions {\n", "    compileOptions {\n        coreLibraryDesugaringEnabled true\n", 1);
     if !s.contains("coreLibraryDesugaringEnabled") { return source; }
     s.push_str(&format!("dependencies {{ coreLibraryDesugaring '{DESUGAR}' }}\n"));
@@ -293,22 +485,28 @@ class AppwriteBackend {
 
 /// Query strings without exposing Appwrite's Query class to generated pages (Firestore has one too).
 class AppwriteFilters {
-  static String equal(String field, dynamic value) => Query.equal(field, value);
-  static String notEqual(String field, dynamic value) => Query.notEqual(field, value);
-  static String greaterThan(String field, dynamic value) => Query.greaterThan(field, value);
-  static String greaterThanEqual(String field, dynamic value) => Query.greaterThanEqual(field, value);
-  static String lessThan(String field, dynamic value) => Query.lessThan(field, value);
-  static String lessThanEqual(String field, dynamic value) => Query.lessThanEqual(field, value);
-  static String contains(String field, dynamic value) => Query.contains(field, value);
-  static String containsAny(String field, List<dynamic> values) => Query.containsAny(field, values);
-  static String notContains(String field, dynamic value) => Query.notContains(field, value);
-  static String search(String field, String value) => Query.search(field, value);
-  static String startsWith(String field, String value) => Query.startsWith(field, value);
-  static String endsWith(String field, String value) => Query.endsWith(field, value);
+  static dynamic value(dynamic v) => v is DateTime ? v.toUtc().toIso8601String() : v is List ? v.map(value).toList() : v;
+  static String equal(String field, dynamic v) => Query.equal(field, value(v));
+  static String notEqual(String field, dynamic v) => Query.notEqual(field, value(v));
+  static String greaterThan(String field, dynamic v) => Query.greaterThan(field, value(v));
+  static String greaterThanEqual(String field, dynamic v) => Query.greaterThanEqual(field, value(v));
+  static String lessThan(String field, dynamic v) => Query.lessThan(field, value(v));
+  static String lessThanEqual(String field, dynamic v) => Query.lessThanEqual(field, value(v));
+  static String contains(String field, dynamic v) => Query.contains(field, value(v));
+  static String containsAny(String field, List<dynamic> values) => Query.containsAny(field, value(values) as List);
+  static String notContains(String field, dynamic v) => Query.notContains(field, value(v));
+  static String search(String field, dynamic v) => Query.search(field, '${v ?? ''}');
+  static String startsWith(String field, dynamic v) => Query.startsWith(field, '${v ?? ''}');
+  static String endsWith(String field, dynamic v) => Query.endsWith(field, '${v ?? ''}');
   static String isNull(String field) => Query.isNull(field);
+  static String isNotNull(String field) => Query.isNotNull(field);
   static String orderAsc(String field) => Query.orderAsc(field);
   static String orderDesc(String field) => Query.orderDesc(field);
 }
+
+/// JSON values for Appwrite: dates become ISO 8601 strings, the way datetime attributes keep them.
+Map<String, dynamic> appwriteData(Map<String, dynamic> data) =>
+    data.map((key, v) => MapEntry(key, AppwriteFilters.value(v)));
 
 abstract class AppwriteTable {
   AppwriteTable(this.collectionId);
@@ -320,7 +518,7 @@ abstract class AppwriteTable {
         databaseId: databaseId,
         collectionId: collectionId,
         documentId: documentId.isEmpty ? ID.unique() : documentId,
-        data: data,
+        data: appwriteData(data),
       )).data;
 
   Future<Map<String, dynamic>?> read(String documentId) async {
@@ -341,7 +539,7 @@ abstract class AppwriteTable {
         databaseId: databaseId,
         collectionId: collectionId,
         documentId: documentId,
-        data: data,
+        data: appwriteData(data),
       )).data;
 
   Future<void> delete(String documentId) async {
@@ -692,7 +890,7 @@ mod tests {
             {"key": "due", "type": "datetime", "array": false, "required": false},
             {"key": "tags", "type": "string", "array": true, "required": false}
         ]}]});
-        assert_eq!(apply_schema(&mut p, &schema).unwrap(), 1);
+        assert_eq!(apply_schema(&mut p, &schema).unwrap().count, 1);
         let table = p.data_types.iter().find(|t| t.folder == "Appwrite").expect("the collection is stored as an Appwrite data type");
         assert_eq!((table.name.as_str(), table.fields.len()), ("todos", 4));
         assert_eq!((table.fields[0].name.as_str(), table.fields[0].ty), ("title", VarType::String));
@@ -708,6 +906,148 @@ mod tests {
             assert!(backend.contains(expected), "{expected} missing: {backend}");
         }
         assert!(backend.contains("queryRows({List<String> queries = const [], int? limit})"), "{backend}");
+    }
+
+    type Seen = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+    fn server(answers: Vec<(&'static str, String)>) -> (String, Seen) {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let seen: Seen = Default::default();
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut first = String::new();
+                if reader.read_line(&mut first).is_err() { continue; }
+                loop { let mut l = String::new(); reader.read_line(&mut l).unwrap(); if l.trim().is_empty() { break; } }
+                let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
+                log.lock().unwrap().push(path.clone());
+                let route = path.split('?').next().unwrap_or("").to_string();
+                let answer = answers.iter().find(|(p, _)| route == *p).map(|a| a.1.clone()).unwrap_or_else(|| "{}".into());
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len());
+            }
+        });
+        (base, seen)
+    }
+
+    fn collection(id: &str, perms: &[&str]) -> serde_json::Value {
+        serde_json::json!({"$id": id, "name": id, "documentSecurity": false, "$permissions": perms, "attributes": [{"key": "title", "type": "string"}, {"key": "done", "type": "boolean"}]})
+    }
+
+    #[test]
+    fn the_connection_reads_every_database_not_only_main() {
+        let (base, seen) = server(vec![
+            ("/v1/databases", serde_json::json!({"total": 2, "databases": [{"$id": "6750a1b2c3", "name": "Shop"}, {"$id": "crm", "name": "CRM"}]}).to_string()),
+            ("/v1/databases/6750a1b2c3/collections", serde_json::json!({"total": 2, "collections": [collection("todos", &["read(\"users\")"]), collection("orders", &["read(\"any\")", "write(\"users\")"])]}).to_string()),
+            ("/v1/databases/crm/collections", serde_json::json!({"total": 1, "collections": [collection("leads", &[])]}).to_string()),
+            ("/v1/storage/buckets", serde_json::json!({"total": 1, "buckets": [{"$id": "avatars", "name": "Avatars", "$permissions": ["read(\"any\")"], "fileSecurity": false}]}).to_string()),
+        ]);
+        let found = discover(&base, "demo", "standard_key").unwrap();
+        assert_eq!(found.databases.iter().map(|d| (d.id.as_str(), d.collections.len())).collect::<Vec<_>>(), vec![("6750a1b2c3", 2), ("crm", 1)]);
+        assert!(seen.lock().unwrap().iter().all(|path| path.contains("queries%5B%5D=") || path.contains("queries[]=")), "every list asks for its pages");
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, base.clone());
+        appwrite::PROJECT_ID.set(&mut p, "demo");
+        assert_eq!(apply_discovery(&mut p, &found).unwrap(), None, "two databases: the user chooses");
+        assert_eq!(databases(&p), vec![("6750a1b2c3".to_string(), "Shop".to_string()), ("crm".to_string(), "CRM".to_string())]);
+        assert_eq!(appwrite::BUCKET.raw(&p).map(String::as_str), Some("avatars"), "the only bucket is chosen");
+        let applied = choose_database(&mut p, &found, "6750a1b2c3").unwrap();
+        assert_eq!((applied.count, database_id(&p).as_str()), (2, "6750a1b2c3"));
+        assert_eq!(collections(&p).map(|t| t.name.as_str()).collect::<Vec<_>>(), vec!["todos", "orders"]);
+        assert_eq!(apply_discovery(&mut p, &found).unwrap().map(|a| a.count), Some(2), "the chosen database is kept");
+        assert_eq!(denied(&schema_collection(&p, "todos").unwrap(), &["read", "create"]), vec!["create".to_string()]);
+        assert!(denied(&schema_collection(&p, "orders").unwrap(), &["read", "create", "update", "delete"]).is_empty());
+        let only = Discovery { databases: vec![found.databases[1].clone()], buckets: vec![] };
+        let mut q = sample();
+        assert_eq!(apply_discovery(&mut q, &only).unwrap().map(|a| a.count), Some(1), "a single database is chosen on its own");
+        assert_eq!(database_id(&q), "crm");
+    }
+
+    #[test]
+    fn an_empty_database_or_project_says_so_and_deleted_collections_go_away() {
+        let mut p = sample();
+        let err = apply_schema(&mut p, &serde_json::json!({"database": "shop", "collections": []})).unwrap_err();
+        assert!(err.contains("\"shop\" has no collection"), "{err}");
+        assert_eq!(apply_discovery(&mut p, &Discovery::default()).unwrap_err(), ERROR_NO_DATABASE);
+        p.data_types.push(DataType { name: "orders".into(), fields: vec![], folder: String::new() });
+        let both = serde_json::json!({"collections": [collection("todos", &[]), collection("notes", &[]), collection("orders", &[])]});
+        let applied = apply_schema(&mut p, &both).unwrap();
+        assert_eq!((applied.count, applied.skipped.clone()), (2, vec!["orders".to_string()]), "a data type outside Appwrite keeps its name and the collection is reported");
+        let applied = apply_schema(&mut p, &serde_json::json!({"collections": [collection("todos", &[])]})).unwrap();
+        assert_eq!(applied.removed, vec!["notes".to_string()]);
+        assert_eq!(collections(&p).map(|t| t.name.as_str()).collect::<Vec<_>>(), vec!["todos"]);
+        assert!(p.data_types.iter().any(|t| t.name == "orders" && t.folder.is_empty()));
+    }
+
+    #[test]
+    fn every_filter_operator_is_read_and_a_bad_line_is_a_problem() {
+        use crate::action::export::{parse_appwrite_filter as parse, APPWRITE_OPERATORS};
+        for (op, method) in APPWRITE_OPERATORS {
+            let line = if op.starts_with("is ") { format!("title {op}") } else { format!("title {op} Milk") };
+            let f = parse(&line).unwrap_or_else(|| panic!("{line}"));
+            assert_eq!((f.field.as_str(), f.op, f.method()), ("title", op, method), "{line}");
+        }
+        assert_eq!(parse("done=true").map(|f| (f.op, f.value)), Some(("=", "true".to_string())));
+        assert_eq!(parse("done == true").map(|f| f.op), Some("="));
+        assert_eq!(parse("title STARTS WITH \"Mi lk\"").map(|f| (f.op, f.value)), Some(("starts with", "Mi lk".to_string())));
+        assert_eq!(parse("title startswith Mi"), None);
+        assert_eq!(parse("title"), None);
+        assert_eq!(parse("due is null now"), None);
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "demo");
+        apply_schema(&mut p, &serde_json::json!({"collections": [collection("todos", &[])]})).unwrap();
+        let mut c = crate::action::new_call(crate::action::def("appwrite_query_collection").unwrap());
+        c.params.insert("collection".into(), "todos".into());
+        c.params.insert("filter".into(), "title = Milk\nnonsense\nmissing > 2".into());
+        let problems = crate::action::export::problems(&c, &p);
+        assert!(problems.iter().any(|m| m.starts_with("Line 2 of the filter")), "{problems:?}");
+        assert!(problems.iter().any(|m| m.contains("\"missing\", which isn't a field of todos")), "{problems:?}");
+        c.params.insert("collection".into(), "ghosts".into());
+        assert!(crate::action::export::problems(&c, &p).iter().any(|m| m.contains("\"ghosts\" isn't in the imported Appwrite schema")));
+    }
+
+    #[test]
+    fn a_bound_document_id_is_read_at_run_time() {
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "demo");
+        apply_schema(&mut p, &serde_json::json!({"collections": [collection("todos", &[])]})).unwrap();
+        p.app_state.push(Variable::new("currentTodo", VarType::String, ""));
+        let mut b = crate::core::bindings::Binding::new(crate::core::bindings::Source::AppState, "currentTodo");
+        b.ty = Some(VarType::String);
+        let bound = crate::core::bindings::bound_value(&b);
+        let g = crate::export::codegen::Gen::new(&p);
+        for (kind, key) in [("appwrite_read_document", "document"), ("appwrite_delete_document", "document"), ("appwrite_create_document", "document_id")] {
+            let mut c = crate::action::new_call(crate::action::def(kind).unwrap());
+            c.params.insert("collection".into(), "todos".into());
+            c.params.insert(key.into(), bound.clone());
+            c.params.insert("fields".into(), "title: x".into());
+            let code = crate::action::dart_lines(&c, &g).join("\n");
+            assert!(code.contains("currentTodo") && !code.contains("{{var:"), "{kind}: {code}");
+        }
+    }
+
+    #[test]
+    fn the_permissions_of_the_used_collections_are_problems() {
+        let mut p = sample();
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://appwrite.example.com/v1");
+        appwrite::PROJECT_ID.set(&mut p, "demo");
+        apply_schema(&mut p, &serde_json::json!({"collections": [collection("todos", &[])]})).unwrap();
+        let mut c = crate::action::new_call(crate::action::def("appwrite_query_collection").unwrap());
+        c.params.insert("collection".into(), "todos".into());
+        p.pages[0].on_load.push(Action::Do(c));
+        let found = issues(&p);
+        assert!(found.iter().any(|(level, m)| *level == 1 && m.contains("can't read the collection \"todos\"") && m.contains("Read permission")), "{found:?}");
+        apply_schema(&mut p, &serde_json::json!({"collections": [collection("todos", &["read(\"any\")"])]})).unwrap();
+        assert!(permission_issues(&p).is_empty());
     }
 
     #[test]
@@ -950,6 +1290,80 @@ fn build_test_project(name: &str, oauth: bool) -> Project {
     p
 }
 
+#[cfg(any(test, feature = "test-support"))]
+pub const TEST_ACTIONS_FILE: &str = "golden/project/appwrite_actions.json";
+
+/// Every Appwrite action and the Appwrite Query of a list on one page, with fake values: create, read, update and delete
+/// a document (IDs typed and bound), query with every filter operator, upload a file, Upload/Save Media, and the
+/// email sign in of `test_project`.
+#[cfg(any(test, feature = "test-support"))]
+pub fn test_actions_project() -> Project {
+    use crate::core::bindings::{bound_value, Binding, Input, Source};
+    use crate::core::model::*;
+    let mut p = build_test_project("appwrite_actions", false);
+    appwrite::DATABASE_ID.set(&mut p, "shop");
+    appwrite::BUCKET.set(&mut p, "media");
+    let users = |ops: &[&str]| serde_json::Value::Array(ops.iter().map(|o| serde_json::Value::String(format!("{o}(\"users\")"))).collect());
+    let schema = serde_json::json!({"database": "shop", "collections": [{"$id": "todos", "name": "Todos", "documentSecurity": false,
+        "$permissions": users(&["read", "create", "update", "delete"]), "attributes": [
+        {"key": "title", "type": "string"}, {"key": "done", "type": "boolean"}, {"key": "priority", "type": "integer"},
+        {"key": "score", "type": "double"}, {"key": "due", "type": "datetime"}, {"key": "tags", "type": "string", "array": true}]}]});
+    apply_schema(&mut p, &schema).unwrap();
+    appwrite::DATABASES_JSON.set(&mut p, serde_json::json!([{"$id": "shop", "name": "Shop"}]).to_string());
+    appwrite::BUCKETS_JSON.set(&mut p, serde_json::json!([{"$id": "media", "name": "Media", "$permissions": ["create(\"users\")", "read(\"any\")"], "fileSecurity": false}]).to_string());
+    let call = |kind: &str, params: &[(&str, &str)], out: &str| {
+        let mut c = crate::action::new_call(crate::action::def(kind).unwrap());
+        for (k, v) in params { c.params.insert((*k).into(), (*v).into()); }
+        if !out.is_empty() { c.output = out.into(); }
+        Action::Do(c)
+    };
+    let button = |id: u64, label: &str, actions: Vec<Action>| {
+        let mut b = Node::new(Kind::Button);
+        b.id = id;
+        *b.props.text_mut() = label.into();
+        b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions });
+        b
+    };
+    let mut page = Page::new("TodosPage");
+    page.id = 9700;
+    page.state.push(Variable::new("todoId", VarType::String, ""));
+    let mut todo = Binding::new(Source::PageState, "todoId");
+    todo.ty = Some(VarType::String);
+    todo.page = Some(page.id);
+    let todo = bound_value(&todo);
+    let mut title = Node::new(Kind::TextField);
+    title.id = 9701;
+    *title.props.label_mut() = "Title".into();
+    let typed = format!("{{{{{}9701}}}}", crate::editor::data::variable_sources::WIDGET_REF);
+    let create_fields = format!("title: {typed}\ndone: false\npriority: 2\nscore: 1.5");
+    let update_fields = format!("done: true\ntitle: {typed}");
+    let filters = "title = Milk\ndone != true\npriority > 1\npriority >= 2\npriority < 9\npriority <= 8\ntitle contains il\ntags not contains x\ntitle starts with Mi\ntitle ends with lk\ntitle search milk\ndue is null\nscore is not null";
+    let mut list = Node::new(Kind::ListView);
+    list.id = 9710;
+    list.inspector.backend = Some(crate::core::model::inspector::BackendQuery {
+        kind: crate::core::model::inspector::QueryKind::Appwrite, source: "todos".into(), limit: 20,
+        filters: vec![crate::core::model::inspector::QueryFilter { field: "done".into(), relation: "Equal To".into(), value: Input::literal(VarType::Boolean, "false"), ..Default::default() }],
+        orders: vec![crate::core::model::inspector::QueryOrder { field: "priority".into(), descending: true }],
+        ..Default::default()
+    });
+    page.root.children = vec![
+        title,
+        button(9702, "Create", vec![call("appwrite_create_document", &[("collection", "todos"), ("fields", &create_fields)], "createdTodo")]),
+        button(9703, "Create with ID", vec![call("appwrite_create_document", &[("collection", "todos"), ("document_id", &todo), ("fields", "title: Named")], "")]),
+        button(9704, "Read", vec![call("appwrite_read_document", &[("collection", "todos"), ("document", &todo)], "readTodo")]),
+        button(9705, "Update", vec![call("appwrite_update_document", &[("collection", "todos"), ("document", &todo), ("fields", &update_fields)], "")]),
+        button(9706, "Delete", vec![call("appwrite_delete_document", &[("collection", "todos"), ("document", "todo-1")], "")]),
+        button(9707, "Query", vec![call("appwrite_query_collection", &[("collection", "todos"), ("filter", filters), ("limit", "10")], "todos")]),
+        button(9708, "First", vec![call("appwrite_query_collection", &[("collection", "todos"), ("filter", "done=false"), ("single", "true")], "firstTodo")]),
+        button(9709, "Upload", vec![call("appwrite_upload_file", &[("path", "/tmp/avatar.png")], "fileUrl")]),
+        button(9711, "Upload media", vec![call("upload_save_media", &[], "mediaUrl")]),
+        list,
+    ];
+    p.pages.push(page);
+    crate::core::project_setting::app::PACKAGE_ID.set(&mut p, TEST_PACKAGE);
+    p
+}
+
 #[cfg(test)]
 mod project_tests {
     use super::*;
@@ -1034,6 +1448,48 @@ mod project_tests {
     }
 
     #[test]
+    #[ignore = "writes golden/project/appwrite_actions.json from test_actions_project()"]
+    fn write_the_actions_test_project() {
+        std::fs::write(crate::repo::root().join(TEST_ACTIONS_FILE), crate::core::model::project_to_json(&test_actions_project())).unwrap();
+    }
+
+    #[test]
+    fn the_actions_test_project_exports_every_appwrite_action_without_a_problem() {
+        let p = read(TEST_ACTIONS_FILE);
+        assert!(active(&p) && issues(&p).is_empty(), "{:?}", issues(&p));
+        let calls = crate::action::export::calls(&p);
+        for c in &calls { assert!(crate::action::export::problems(c, &p).is_empty(), "{}: {:?}", c.kind, crate::action::export::problems(c, &p)); }
+        for kind in ["appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "upload_save_media"] {
+            assert!(calls.iter().any(|c| c.kind == kind), "{kind}");
+        }
+        let files = crate::export::codegen::all_files(&p);
+        let all: String = files.iter().map(|f| f.text.as_str()).collect();
+        for want in ["await TodosTable().insert({'title': ", "'done': false, 'priority': 2, 'score': 1.5}", "await TodosTable().read(todoId)", "await TodosTable().update(todoId, {'done': true",
+            "await TodosTable().delete('todo-1')", "AppwriteFilters.equal('title', 'Milk')", "AppwriteFilters.notEqual('done', true)", "AppwriteFilters.greaterThan('priority', 1)",
+            "AppwriteFilters.greaterThanEqual('priority', 2)", "AppwriteFilters.lessThan('priority', 9)", "AppwriteFilters.lessThanEqual('priority', 8)", "AppwriteFilters.contains('title', 'il')",
+            "AppwriteFilters.notContains('tags', 'x')", "AppwriteFilters.startsWith('title', 'Mi')", "AppwriteFilters.endsWith('title', 'lk')", "AppwriteFilters.search('title', 'milk')",
+            "AppwriteFilters.isNull('due')", "AppwriteFilters.isNotNull('score')", "AppwriteFilters.equal('done', false)], limit: 1)", "AppwriteBackend.uploadFile('/tmp/avatar.png')",
+            "AppwriteBackend.uploadBytes(", "databaseId: AppwriteBackend.databaseId", "defaultValue: 'shop'"] {
+            assert!(all.contains(want), "{want}");
+        }
+        assert!(!all.contains("'{{var:") && !all.contains("read('{{"), "a bound document ID is a Dart value, not a text");
+    }
+
+    #[test]
+    fn appwrite_exports_nothing_until_it_is_on_and_configured() {
+        let mut p = read(TEST_ACTIONS_FILE);
+        appwrite::PROJECT_ID.set(&mut p, "");
+        assert!(enabled(&p) && !active(&p));
+        let files = crate::export::codegen::all_files(&p);
+        assert!(!files.iter().any(|f| f.path == BACKEND_FILE));
+        let all: String = files.iter().map(|f| f.text.as_str()).collect();
+        assert!(!all.contains("AppwriteBackend") && !all.contains("TodosTable") && !all.contains("package:appwrite"), "one condition for files, packages, actions and queries");
+        let c = crate::action::export::calls(&p).into_iter().find(|c| c.kind == "appwrite_read_document").unwrap();
+        assert!(crate::action::export::problems(&c, &p).iter().any(|m| m.contains("needs Appwrite")));
+        assert!(issues(&p).contains(&(2, ERROR_PROJECT_ID.to_string())));
+    }
+
+    #[test]
     fn the_email_test_project_has_no_oauth_code() {
         let p = golden();
         assert!(!oauth(&p) && !anonymous(&p));
@@ -1089,6 +1545,35 @@ mod end_to_end {
             users_api(endpoint, project, key, true, &format!("/users/{id}")).unwrap_or_else(|e| panic!("delete {id}: {e}"));
         }
         ids
+    }
+
+    fn api(endpoint: &str, project: &str, key: &str, method: &str, path: &str, body: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+        let headers = [("X-Appwrite-Project", project.to_string()), ("X-Appwrite-Key", key.to_string())];
+        let reply = crate::setting::integration::admin::call(method, &format!("{endpoint}{path}"), &headers, body.map(|b| b.to_string()))?;
+        Ok(serde_json::from_str(&reply.body).unwrap_or(serde_json::Value::Null))
+    }
+
+    /// A database with the collection `todos` of `test_actions_project` (title, done, priority, score, due, tags), signed in
+    /// users allowed to read and write it; returns once Appwrite made every attribute available.
+    fn create_database(endpoint: &str, project: &str, key: &str, database: &str) -> Result<(), String> {
+        api(endpoint, project, key, "POST", "/databases", Some(serde_json::json!({"databaseId": database, "name": "FullApp end to end"})))?;
+        let perms = ["read(\"users\")", "create(\"users\")", "update(\"users\")", "delete(\"users\")"];
+        let base = format!("/databases/{database}/collections");
+        api(endpoint, project, key, "POST", &base, Some(serde_json::json!({"collectionId": "todos", "name": "Todos", "permissions": perms, "documentSecurity": false})))?;
+        let attributes = format!("{base}/todos/attributes");
+        api(endpoint, project, key, "POST", &format!("{attributes}/string"), Some(serde_json::json!({"key": "title", "size": 255, "required": false})))?;
+        api(endpoint, project, key, "POST", &format!("{attributes}/boolean"), Some(serde_json::json!({"key": "done", "required": false})))?;
+        api(endpoint, project, key, "POST", &format!("{attributes}/integer"), Some(serde_json::json!({"key": "priority", "required": false})))?;
+        api(endpoint, project, key, "POST", &format!("{attributes}/float"), Some(serde_json::json!({"key": "score", "required": false})))?;
+        api(endpoint, project, key, "POST", &format!("{attributes}/datetime"), Some(serde_json::json!({"key": "due", "required": false})))?;
+        api(endpoint, project, key, "POST", &format!("{attributes}/string"), Some(serde_json::json!({"key": "tags", "size": 64, "required": false, "array": true})))?;
+        for _ in 0..60 {
+            let list = api(endpoint, project, key, "GET", &attributes, None)?;
+            let all = list["attributes"].as_array().cloned().unwrap_or_default();
+            if all.len() == 6 && all.iter().all(|a| a["status"] == "available") { return Ok(()); }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        Err("the attributes are still being made after 30 s".into())
     }
 
     const DART_TEST: &str = r#"import 'dart:io';
@@ -1174,6 +1659,35 @@ void main() {
     stdout.writeln('APPWRITE_ANONYMOUS_OK ${guest.$id} ${second.$id}');
     await appwriteSignOut();
   });
+
+  test('Appwrite: create, read, update, query and delete documents through the generated tables', () async {
+    final email = Platform.environment['FULLAPP_APPWRITE_DOCS_EMAIL']!;
+    final password = Platform.environment['FULLAPP_APPWRITE_PASSWORD']!;
+    final user = await appwriteCreateAccount(email, password);
+    stdout.writeln('APPWRITE_DOCS_USER ${user.$id}');
+    final created = await TodosTable().insert({'title': 'Milk', 'done': false, 'priority': 2, 'score': 1.5, 'due': DateTime.utc(2026, 12, 4, 10), 'tags': ['food']});
+    final id = created['\$id'] as String;
+    expect((await TodosTable().read(id))?['title'], 'Milk');
+    await TodosTable().update(id, {'done': true, 'title': 'Oat milk'});
+    final found = await TodosTable().queryRows(queries: [
+      AppwriteFilters.equal('done', true),
+      AppwriteFilters.startsWith('title', 'Oat'),
+      AppwriteFilters.endsWith('title', 'milk'),
+      AppwriteFilters.greaterThanEqual('priority', 2),
+      AppwriteFilters.lessThan('score', 2),
+      AppwriteFilters.isNotNull('due'),
+      AppwriteFilters.contains('tags', 'food'),
+    ], limit: 5);
+    expect(found.map((row) => row['\$id']), [id]);
+    expect(await TodosTable().queryRows(queries: [AppwriteFilters.notEqual('done', true)]), isEmpty);
+    await TodosTable().delete(id);
+    expect(await TodosTable().read(id), isNull);
+    final named = await TodosTable().insert({'title': 'Named'}, documentId: 'fullapp-named');
+    expect(named['\$id'], 'fullapp-named');
+    await TodosTable().delete('fullapp-named');
+    stdout.writeln('APPWRITE_DOCS_OK $id');
+    await appwriteSignOut();
+  });
 }
 "#;
 
@@ -1188,6 +1702,19 @@ void main() {
         appwrite::ENDPOINT.set(&mut p, url.clone());
         appwrite::PROJECT_ID.set(&mut p, project.clone());
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+        let database = format!("fullapp-e2e-{stamp}");
+        let made = create_database(&url, &project, &key, &database);
+        let documents = made.and_then(|()| {
+            let found = discover(&url, &project, &key)?;
+            choose_database(&mut p, &found, &database)?;
+            let actions = crate::core::model::project_from_json(&std::fs::read_to_string(crate::repo::root().join(TEST_ACTIONS_FILE)).unwrap()).unwrap();
+            p.pages.extend(actions.pages.into_iter().filter(|page| page.name == "TodosPage"));
+            Ok(())
+        });
+        if let Err(e) = documents {
+            api(&url, &project, &key, "DELETE", &format!("/databases/{database}"), None).ok();
+            panic!("the test database could not be made: {e}");
+        }
         let dir = std::env::temp_dir().join(format!("fullapp-appwrite-e2e-{stamp}"));
         std::fs::create_dir_all(&dir).unwrap();
         crate::export::codegen::export_report(&p, &dir).unwrap_or_else(|e| panic!("export: {e}"));
@@ -1206,9 +1733,12 @@ void main() {
         let email = format!("fullapp-test-{stamp}@example.com");
         let guest_email = format!("fullapp-test-{stamp}-guest@example.com");
         let password = format!("Fa-{stamp}-pw");
+        let docs_email = format!("fullapp-test-{stamp}-docs@example.com");
         let run = Command::new(&flutter).args(["test", "--suppress-analytics", "test/appwrite_e2e_test.dart"]).current_dir(&dir)
-            .env("FULLAPP_APPWRITE_EMAIL", &email).env("FULLAPP_APPWRITE_GUEST_EMAIL", &guest_email).env("FULLAPP_APPWRITE_PASSWORD", &password).output().unwrap();
+            .env("FULLAPP_APPWRITE_EMAIL", &email).env("FULLAPP_APPWRITE_GUEST_EMAIL", &guest_email).env("FULLAPP_APPWRITE_DOCS_EMAIL", &docs_email).env("FULLAPP_APPWRITE_PASSWORD", &password).output().unwrap();
         let out = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+        let database_deleted = api(&url, &project, &key, "DELETE", &format!("/databases/{database}"), None).is_ok();
+        let docs_deleted = delete_users(&url, &project, &key, &docs_email);
         let deleted = delete_users(&url, &project, &key, &email);
         let mut guests: Vec<String> = out.match_indices("APPWRITE_ANONYMOUS_USER ")
             .map(|(i, m)| out[i + m.len()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>())
@@ -1225,6 +1755,9 @@ void main() {
         assert_eq!(deleted.len(), 1, "the test account {email} is deleted through the Users API");
         assert!(out.contains("APPWRITE_ANONYMOUS_OK"), "the anonymous test did not finish:\n{shown}");
         assert_eq!((guests.len(), guests_deleted), (2, 2), "both anonymous accounts are deleted through the Users API: {guests:?}");
+        assert!(out.contains("APPWRITE_DOCS_OK"), "the documents test did not finish:\n{shown}");
+        assert!(database_deleted && docs_deleted.len() == 1, "the test database {database} and the account {docs_email} are deleted");
+        println!("Appwrite documents end to end: database {database} made with the key, read by the connection, documents created, read, updated, queried and deleted by the exported app, then the database and {docs_email} deleted");
         println!("Appwrite end to end: account created, signed out, signed in, user read, then deleted ({email}); anonymous session created, user read, signed out, a second guest turned into {guest_email}, then both deleted ({})", guests.join(", "));
     }
 }

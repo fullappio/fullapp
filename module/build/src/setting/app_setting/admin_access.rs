@@ -101,11 +101,65 @@ pub fn store(p: &Project, slot: Slot, value: &str) -> Result<(), String> {
     let value = value.trim();
     if value.is_empty() { return Err(t!("build-backend-admin-empty")); }
     if slot == Slot::FirebaseServiceAccount { ServiceAccount::parse(value)?; }
-    keep(&name, value)
+    keep(&name, value)?;
+    crate::editor::data::backend::refresh();
+    Ok(())
 }
 
 pub fn clear(p: &Project, slot: Slot) {
     if let Some(name) = name(p, slot) { forget(&name); }
+    crate::editor::data::backend::refresh();
+}
+
+// Secrets follow their backend. They are kept under the backend's identity (endpoint and project of Appwrite, URL of
+// Supabase, project ID of Firebase): when that identity changes, the secrets move to the new one instead of being lost.
+// - `follow_identity(p, kind, from)` moves the secrets kept under the identity `from` to the project's current one;
+// - `keeping_secrets(p, |p| …)` runs a change of the settings and moves the secrets of every backend it re-identified
+//   (for code that sets an endpoint, a URL or a project ID, e.g. after an OAuth connection);
+// - `track(scope, p)`, called once per frame by Settings › Backend and the Backend tab, does the same for what is typed in
+//   the fields, even when a field is emptied then filled again.
+
+/// Moves the admin secrets of `kind` kept under the identity `from` to the current identity of `p`. Nothing moves when
+/// the identity didn't change, has no secret, or the new identity already has its own. Returns whether one moved.
+pub fn follow_identity(p: &Project, kind: Kind, from: &str) -> bool {
+    let Some(to) = admin::identity(p, kind) else { return false };
+    if to == from || from.trim().is_empty() { return false; }
+    let mut moved = false;
+    for slot in Slot::of(kind) {
+        let (old, new) = (format!("backend:{}:{from}", slot.tag()), format!("backend:{}:{to}", slot.tag()));
+        let Some(value) = kept(&old) else { continue };
+        if kept(&new).is_some() { continue; }
+        if keep(&new, &value).is_ok() {
+            forget(&old);
+            moved = true;
+        }
+    }
+    if moved { crate::editor::data::backend::refresh(); }
+    moved
+}
+
+/// Runs `change` on the project, then moves the secrets of every backend whose identity it changed.
+pub fn keeping_secrets<R>(p: &mut Project, change: impl FnOnce(&mut Project) -> R) -> R {
+    let before: Vec<(Kind, Option<String>)> = Kind::ALL.iter().map(|k| (*k, admin::identity(p, *k))).collect();
+    let result = change(p);
+    for (kind, from) in before {
+        if let Some(from) = from { follow_identity(p, kind, &from); }
+    }
+    result
+}
+
+static LAST: Mutex<BTreeMap<(String, &'static str), String>> = Mutex::new(BTreeMap::new());
+
+/// Remembers the identity of each backend of the project `scope` (its file, or its name) and moves the secrets when the
+/// identity changed since the last call, even through an empty field.
+pub fn track(scope: &str, p: &Project) {
+    for kind in Kind::ALL {
+        let Some(now) = admin::identity(p, kind) else { continue };
+        let key = (scope.to_string(), kind.name());
+        let last = LAST.lock().unwrap().get(&key).cloned();
+        if let Some(last) = last.filter(|l| *l != now) { follow_identity(p, kind, &last); }
+        LAST.lock().unwrap().insert(key, now);
+    }
 }
 
 static TOKENS: Mutex<BTreeMap<String, (String, std::time::Instant)>> = Mutex::new(BTreeMap::new());
@@ -148,6 +202,12 @@ pub fn ready(p: &Project, kind: Kind) -> bool {
 
 fn draft_id(slot: Slot) -> Id { Id::new(("backend-admin-draft", slot.tag())) }
 
+/// The fields of the secrets of one backend without the title and the note: Appwrite shows its API key this way, in
+/// its connection card.
+pub fn fields(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
+    slots(ui, p, x, width, kind);
+}
+
 pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
     let r = kit::row(ui, 20.0);
     kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::LOCK, 13.0, color(ui, Role::FormText));
@@ -161,6 +221,10 @@ pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
         kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 13.0, color(ui, Role::SuccessMuted));
         kit::text_at(ui, x + 22.0, r.center().y, &t!("build-backend-admin-emulators"), kit::regular(kit::BODY), color(ui, Role::FormText));
     }
+    slots(ui, p, x, width, kind);
+}
+
+fn slots(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
     let ctx = ui.ctx().clone();
     let message_id = Id::new(("backend-admin-message", kind.name()));
     for slot in Slot::of(kind) {
@@ -198,7 +262,8 @@ pub fn block(ui: &mut Ui, p: &mut Project, x: f32, width: f32, kind: Kind) {
         kit::field_frame(ui, field, ui.memory(|m| m.has_focus(id)), kit::Border::Normal);
         kit::line_edit(ui, field, id, &mut draft, Some(slot.hint()), (10, 10), true);
         let save = Rect::from_min_size(pos2(field.right() + 10.0, field.top()), vec2(80.0, 32.0));
-        if kit::secondary(ui, save, &t!("build-backend-admin-save"), ("backend-admin-save", slot.tag())).clicked() {
+        let enter = ui.memory(|m| m.has_focus(id)) && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if kit::secondary(ui, save, &t!("build-backend-admin-save"), ("backend-admin-save", slot.tag())).clicked() || (enter && !draft.trim().is_empty()) {
             match store(p, *slot, &draft) {
                 Ok(()) => { draft.clear(); ctx.data_mut(|d| d.insert_temp(message_id, String::new())); }
                 Err(e) => ctx.data_mut(|d| d.insert_temp(message_id, e)),
@@ -234,5 +299,40 @@ mod tests {
         assert!(store(&p, Slot::FirebaseServiceAccount, "{}").is_err());
         clear(&p, Slot::AppwriteApiKey);
         assert!(load(&p, Slot::AppwriteApiKey).is_none() && !ready(&p, Kind::Appwrite));
+    }
+
+    #[test]
+    fn a_secret_follows_its_backend_when_the_identity_changes() {
+        use crate::core::project_setting::{appwrite, supabase};
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://cloud.appwrite.io/v1");
+        appwrite::PROJECT_ID.set(&mut p, "follow-old");
+        store(&p, Slot::AppwriteApiKey, "standard_follow").unwrap();
+        let old = admin::identity(&p, Kind::Appwrite).unwrap();
+        appwrite::PROJECT_ID.set(&mut p, "follow-new");
+        assert!(load(&p, Slot::AppwriteApiKey).is_none(), "a new identity has no secret of its own");
+        assert!(follow_identity(&p, Kind::Appwrite, &old));
+        assert_eq!(load(&p, Slot::AppwriteApiKey).as_deref(), Some("standard_follow"));
+        assert!(kept(&format!("backend:appwrite-api-key:{old}")).is_none(), "nothing stays under the old identity");
+        assert!(!follow_identity(&p, Kind::Appwrite, &old), "nothing left to move");
+        keeping_secrets(&mut p, |p| appwrite::ENDPOINT.set(p, "https://eu.appwrite.example/v1"));
+        assert_eq!(load(&p, Slot::AppwriteApiKey).as_deref(), Some("standard_follow"));
+        crate::setting::integration::supabase::page::set_conn(&mut p, &supabase::URL, "https://track-old.supabase.co");
+        store(&p, Slot::SupabaseSecretKey, "sb_secret_track").unwrap();
+        track("follow-test", &p);
+        crate::setting::integration::supabase::page::set_conn(&mut p, &supabase::URL, "");
+        track("follow-test", &p);
+        crate::setting::integration::supabase::page::set_conn(&mut p, &supabase::URL, "https://track-new.supabase.co");
+        track("follow-test", &p);
+        assert_eq!(load(&p, Slot::SupabaseSecretKey).as_deref(), Some("sb_secret_track"), "the key follows through an emptied field");
+        let mut other = p.clone();
+        crate::setting::integration::supabase::page::set_conn(&mut other, &supabase::URL, "https://track-own.supabase.co");
+        store(&other, Slot::SupabaseSecretKey, "sb_secret_own").unwrap();
+        assert!(!follow_identity(&other, Kind::Supabase, "https://track-new.supabase.co"), "an identity with its own secret keeps it");
+        assert_eq!(load(&other, Slot::SupabaseSecretKey).as_deref(), Some("sb_secret_own"));
+        clear(&other, Slot::SupabaseSecretKey);
+        clear(&p, Slot::SupabaseSecretKey);
+        clear(&p, Slot::AppwriteApiKey);
     }
 }

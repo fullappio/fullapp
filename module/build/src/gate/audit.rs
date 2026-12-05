@@ -1268,7 +1268,7 @@ pub(crate) fn object_project() -> crate::core::model::Project {
     project.data_types.push(DataType{name:"products".into(),folder:"Supabase".into(),fields:project.collections[0].fields.clone()});
     setting::supabase::ENABLED.set(&mut project, true);
     setting::algolia::INDEXES.set(&mut project, serde_json::to_string(&vec![vec!["products"]]).unwrap());
-    setting::sqlite::READ_QUERIES.set(&mut project, serde_json::to_string(&vec![crate::setting::integration::sqlite::SqlQuery{name:"GetProducts".into(),sql:"SELECT * FROM products WHERE price > [minPrice]".into(),variables:vec![vec!["minPrice".into(),"Double".into()]],columns:vec![]}]).unwrap());
+    setting::sqlite::READ_QUERIES.set(&mut project, serde_json::to_string(&vec![crate::setting::integration::sqlite::SqlQuery{name:"GetProducts".into(),sql:"SELECT * FROM products WHERE price > ${minPrice}".into(),variables:vec![vec!["minPrice".into(),"Double".into()]],columns:vec![]}]).unwrap());
     project.api_calls.push(crate::editor::data::schema::ApiCall{name:"GetProducts".into(),url:"https://example.com/products".into(),variables:vec![crate::editor::data::schema::ApiVariable{name:"category".into(),default:"Design".into(),..Default::default()}],..Default::default()});
     let mut categories=Variable::new("categories",VarType::String,"[\"Design\",\"Build\",\"Ship\"]");categories.is_list=true;project.app_state.push(categories);
     project.pages[0].state.push(Variable::new("selectedCategory",VarType::String,"Design"));

@@ -81,6 +81,15 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                     && field_lines(c.get("fields")).iter().any(|(f, _)| !table.fields.iter().any(|x| x.name == *f)) {
                     v.push(format!("{label} action data for {} contains a non-existent field.", table.name));
                 }
+                if c.kind == "appwrite_query_collection" {
+                    for f in c.get("filter").lines().filter_map(parse_appwrite_filter) {
+                        if !table.fields.iter().any(|x| x.name == f.field) && !f.field.starts_with('$') {
+                            v.push(format!("The filter of {label} uses \"{}\", which isn't a field of {}.", f.field, table.name));
+                        }
+                    }
+                }
+            } else if appwrite(p) {
+                v.push(format!("{label}: the collection \"{}\" isn't in the imported Appwrite schema. Reimport it in Settings › Backend › Appwrite.", c.get("collection").trim()));
             }
             if matches!(c.kind.as_str(), "appwrite_read_document" | "appwrite_update_document" | "appwrite_delete_document") && empty("document") {
                 v.push(format!("{label} needs the document ID."));
@@ -88,8 +97,10 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             if c.kind == "appwrite_update_document" && field_lines(c.get("fields")).is_empty() {
                 v.push(format!("{label} action data must contain at least one field."));
             }
-            if c.kind == "appwrite_query_collection" && !c.get("filter").trim().is_empty() && appwrite_queries(c, p).is_empty() {
-                v.push(format!("The filter of {label} must be \"field = value\" on one of its fields."));
+            if c.kind == "appwrite_query_collection" {
+                for line in appwrite_unreadable_filters(c) {
+                    v.push(format!("Line {line} of the filter of {label} can't be read: write \"field operator value\" with =, !=, >, >=, <, <=, contains, not contains, starts with, ends with, search, is null or is not null."));
+                }
             }
         }
         "appwrite_upload_file" => {
@@ -99,11 +110,28 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "sqlite_query" => {
-            if setting::sqlite::DATABASE.is_blank(p) {
-                v.push("Upload the SQLite database in Settings before running this query.".into());
+            if !crate::setting::integration::sqlite::exported(p) {
+                v.push(crate::setting::integration::sqlite::ERROR_OFF.into());
             }
             if empty("query") {
                 v.push("SQLite Query has no query.".into());
+            }
+        }
+        "sqlite_run_query" => {
+            if !crate::setting::integration::sqlite::exported(p) {
+                v.push(crate::setting::integration::sqlite::ERROR_OFF.into());
+            }
+            match crate::setting::integration::sqlite::named_query(p, c.get("query")) {
+                None if empty("query") => v.push(format!("{label} needs one of the SQLite queries of Settings › Backend › SQLite.")),
+                None => v.push(format!("{label}: there is no SQLite query named \"{}\".", c.get("query").trim())),
+                Some((q, _)) => {
+                    for r in &q.variables {
+                        let (name, _, list, nullable) = crate::setting::integration::sqlite::row_of(r);
+                        if !name.trim().is_empty() && !(nullable && !list) && c.get(&format!("arg:{name}")).trim().is_empty() {
+                            v.push(format!("{label}: give a value to the variable \"{name}\" of {}.", q.name));
+                        }
+                    }
+                }
             }
         }
         "refresh_database_request" => {
@@ -334,10 +362,33 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             }
         }
         "sqlite_query" => {
-            if setting::sqlite::DATABASE.is_blank(p) || c.get("query").trim().is_empty() {
+            if !crate::setting::integration::sqlite::exported(p) || c.get("query").trim().is_empty() {
                 return Some(vec![]);
             }
-            vec![format!("final {out} = await {sqlite_read}({}, []);", dart_str(c.get("query").trim()), sqlite_read = g.names.sqlite_read)]
+            let sql = c.get("query").trim();
+            let method = if crate::setting::integration::sqlite::reads(sql) { "read" } else { "write" };
+            if method == "read" || has_out {
+                let call = format!("await SQLiteManager.instance.{method}({})", dart_str(sql));
+                if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
+            } else {
+                vec![format!("await SQLiteManager.instance.write({});", dart_str(sql))]
+            }
+        }
+        "sqlite_run_query" => {
+            if !crate::setting::integration::sqlite::exported(p) {
+                return Some(vec![]);
+            }
+            let Some((q, read)) = crate::setting::integration::sqlite::named_query(p, c.get("query")) else { return Some(vec![]) };
+            let args: Vec<String> = q.variables.iter().filter_map(|r| {
+                let (name, ty, list, nullable) = crate::setting::integration::sqlite::row_of(r);
+                if name.trim().is_empty() { return None; }
+                let value = c.get(&format!("arg:{name}")).trim();
+                if value.is_empty() && nullable && !list { return None; }
+                let parameter = crate::editor::code::custom::Parameter { name: name.clone(), ty: crate::setting::integration::sqlite::dart_type(&ty).to_string(), is_list: list, nullable };
+                Some(format!("{}: {}", crate::action::ident(&name), crate::editor::code::custom::value_dart(value, &parameter, p)))
+            }).collect();
+            let call = format!("await SQLiteManager.instance.{}({})", crate::action::ident(&q.name), args.join(", "));
+            if read && has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
         }
         "refresh_database_request" => {
             let Some(n) = node(p, c.get("widget")).filter(|n| n.inspector.backend.is_some()) else { return Some(vec![]) };
@@ -529,7 +580,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let call = if c.get("document_id").trim().is_empty() {
                 format!("await {class}().insert({data})")
             } else {
-                format!("await {class}().insert({data}, documentId: {})", dart_str(c.get("document_id").trim()))
+                format!("await {class}().insert({data}, documentId: {})", appwrite_id(c, "document_id", p))
             };
             if has_out { vec![format!("final {out} = {call};")] } else { vec![format!("{call};")] }
         }
@@ -539,7 +590,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let class = format!("{}Table", pascal(collection));
-            vec![format!("final {out} = await {class}().read({});", dart_str(c.get("document").trim()))]
+            vec![format!("final {out} = await {class}().read({});", appwrite_id(c, "document", p))]
         }
         "appwrite_update_document" => {
             let collection = c.get("collection").trim();
@@ -547,7 +598,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let class = format!("{}Table", pascal(collection));
-            vec![format!("await {class}().update({}, {});", dart_str(c.get("document").trim()), appwrite_data(c, p))]
+            vec![format!("await {class}().update({}, {});", appwrite_id(c, "document", p), appwrite_data(c, p))]
         }
         "appwrite_delete_document" => {
             let collection = c.get("collection").trim();
@@ -555,7 +606,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let class = format!("{}Table", pascal(collection));
-            vec![format!("await {class}().delete({});", dart_str(c.get("document").trim()))]
+            vec![format!("await {class}().delete({});", appwrite_id(c, "document", p))]
         }
         "appwrite_query_collection" => {
             let collection = c.get("collection").trim();
@@ -565,8 +616,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             let class = format!("{}Table", pascal(collection));
             let queries = appwrite_queries(c, p);
             let limit = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0).map(|n| format!(", limit: {n}")).unwrap_or_default();
+            let single = c.get("single") == "true";
+            let limit = if single && limit.is_empty() { ", limit: 1".to_string() } else { limit };
             let rows = format!("await {class}().queryRows(queries: [{}]{limit})", queries.join(", "));
-            if c.get("single") == "true" {
+            if single {
                 vec![format!("final {out}List = {rows};"), format!("final {out} = {out}List.isEmpty ? null : {out}List.first;")]
             } else {
                 vec![format!("final {out} = {rows};")]
@@ -577,7 +630,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 return Some(vec![]);
             }
             let bucket = c.get("bucket").trim();
-            let bucket = if bucket.is_empty() { String::new() } else { format!(", bucketId: {}", dart_str(bucket)) };
+            let bucket = if bucket.is_empty() { String::new() } else { format!(", bucketId: {}", text(c, "bucket", p)) };
             vec![format!("final {out} = await AppwriteBackend.uploadFile({}{bucket});", t("path"))]
         }
         "upload_save_media" => {
@@ -593,7 +646,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
             };
             let upload = if media_to_firebase(p) {
                 "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
-            } else if supabase(p) && !crate::setting::integration::appwrite::auth(p) {
+            } else if !uploads_to_appwrite(p) {
                 format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&setting::supabase::BUCKET.get(p)))
             } else {
                 "(await Future.wait(selectedMedia.map((m) async => await AppwriteBackend.uploadBytes(m.bytes, m.storagePath.split('/').last),),)).toList()".to_string()

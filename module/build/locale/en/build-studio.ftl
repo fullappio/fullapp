@@ -1129,3 +1129,21 @@ build-action-title = Title
 build-action-message = Message
 build-action-dismiss-text = Dismiss Text
 build-action-no-custom-actions-yet = No custom actions yet
+build-action-not-found = { $name } (not found)
+build-action-appwrite-collection = Collection
+build-action-appwrite-no-collections = Import the Appwrite collections first: Settings › Backend › Appwrite.
+build-action-appwrite-fields = Fields
+build-action-appwrite-filters = Filters
+build-action-appwrite-add-filter = + Add Filter
+build-action-appwrite-filter-unread = This filter can't be read: write field, operator, value (e.g. title = Milk).
+build-action-appwrite-new-id = Document ID (blank for a new one)
+build-action-appwrite-document-id = Document ID
+build-action-appwrite-limit = Limit (0 = all)
+build-action-appwrite-single = Single document
+build-action-appwrite-bucket = Bucket
+build-action-appwrite-default-bucket = Default bucket ({ $bucket })
+build-action-appwrite-path = File path
+build-action-sqlite-query = Query
+build-action-sqlite-no-queries = Add a read or update query first: Settings › Backend › SQLite.
+build-action-sqlite-read = Read query: the action output is the list of rows.
+build-action-sqlite-update = Update query: it changes the database and has no output.

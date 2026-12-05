@@ -330,7 +330,7 @@ pub const CATEGORIES: &[&str] = &[
     "Custom Class Actions",
 ];
 
-pub const ACTION_COUNT: usize = 139;
+pub const ACTION_COUNT: usize = 140;
 
 pub const CATALOG: &[ActionDef] = &[
     a("api_call", "API Call", "Backend/Database", "⇄", &[p("method", "Method", P::Choice(METHODS), "GET"), p("url", "URL", P::Text, "https://"), p("headers", "Headers (one per line)", P::Multiline, ""), p("body", "Body", P::Multiline, "")], Some("apiResult")),
@@ -338,12 +338,13 @@ pub const CATALOG: &[ActionDef] = &[
     a("update_document", "Update Document", "Backend/Database", "🗋", &[p("document", "Document reference", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, ""), p("collection", "Collection (typed fields)", P::Text, "")], None),
     a("delete_document", "Delete Document", "Backend/Database", "🗑", &[p("document", "Document reference", P::Text, "")], None),
     a("read_document", "Read Document", "Backend/Database", "🗋", &[p("document", "Document reference", P::Text, ""), p("collection", "Collection", P::Text, "")], Some("readDocument")),
-    a("query_collection", "Query Collection", "Backend/Database", "🔍", &[p("collection", "Collection", P::Text, "items"), p("filter", "Filters (field = value, one per line)", P::Multiline, ""), p("limit", "Limit (0 = all)", P::Number, "0"), p("single", "Single document", P::Bool, "false")], Some("queryResult")),
+    a("query_collection", "Query Collection", "Backend/Database", "🔍", &[p("collection", "Collection", P::Text, "items"), p("filter", "Filters (field operator value, one per line)", P::Multiline, ""), p("limit", "Limit (0 = all)", P::Number, "0"), p("single", "Single document", P::Bool, "false")], Some("queryResult")),
     a("insert_row", "Insert Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("fields", "Fields (name: value)", P::Multiline, "")], Some("insertedRow")),
     a("update_row", "Update Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("filter", "Matching rows (filter)", P::Text, "id = 1"), p("fields", "Fields (name: value)", P::Multiline, "")], None),
     a("delete_row", "Delete Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("filter", "Matching rows (filter)", P::Text, "id = 1")], None),
     a("query_rows", "Query Rows", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("filter", "Filter", P::Text, ""), p("limit", "Limit", P::Number, "10")], Some("rows")),
     a("sqlite_query", "SQLite Query", "Backend/Database", "▤", &[p("query", "Query", P::Multiline, "SELECT * FROM items")], Some("sqliteResult")),
+    a("sqlite_run_query", "SQLite Run Query", "Backend/Database", "▤", &[p("query", "Query (Settings › Backend › SQLite)", P::Text, "")], Some("sqliteRows")),
     a("clear_query_cache", "Clear Query Cache", "Backend/Database", "⟲", &[p("query", "Query Name", P::Text, ""), p("key", "Unique Key", P::Text, "")], None),
     a("refresh_database_request", "Refresh Database Request", "Backend/Database", "⟳", &[p("widget", "Widget with the request", P::Widget(LISTS), "")], None),
     a("cloud_function_call", "Cloud Function", "Backend/Database", "☁", &[p("name", "Cloud Function Name", P::Text, "")], Some("cloudFunction")),
@@ -353,7 +354,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("appwrite_read_document", "Appwrite Read Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "todos"), p("document", "Document ID", P::Text, "")], Some("readDocument")),
     a("appwrite_update_document", "Appwrite Update Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "todos"), p("document", "Document ID", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, "")], None),
     a("appwrite_delete_document", "Appwrite Delete Document", "Backend/Database", "🗑", &[p("collection", "Collection", P::Text, "todos"), p("document", "Document ID", P::Text, "")], None),
-    a("appwrite_query_collection", "Appwrite Query Collection", "Backend/Database", "🔍", &[p("collection", "Collection", P::Text, "todos"), p("filter", "Filters (field = value, one per line)", P::Multiline, ""), p("limit", "Limit (0 = all)", P::Number, "0"), p("single", "Single document", P::Bool, "false")], Some("queryResult")),
+    a("appwrite_query_collection", "Appwrite Query Collection", "Backend/Database", "🔍", &[p("collection", "Collection", P::Text, "todos"), p("filter", "Filters (field operator value, one per line)", P::Multiline, ""), p("limit", "Limit (0 = all)", P::Number, "0"), p("single", "Single document", P::Bool, "false")], Some("queryResult")),
     a("appwrite_upload_file", "Appwrite Upload File", "Backend/Database", "⤒", &[p("bucket", "Bucket (blank = the default one)", P::Text, ""), p("path", "File path", P::Text, "")], Some("uploadedFileUrl")),
     a("cancel_streaming_response", "Cancel Streaming Response Subscription", "Backend/Database", "⨯", &[p("key", "Stream Subscription Key", P::Text, "")], None),
     a("algolia_search", "Algolia Search", "Backend/Database", "🔍", &[p("index", "Index", P::Text, "items"), p("term", "Search term", P::Text, ""), p("max", "Max results", P::Number, "20")], Some("algoliaResults")),
@@ -554,6 +555,7 @@ pub fn new_output_name(c: &ActionCall) -> Option<String> {
         "appwrite_read_document" => "readDocument",
         "appwrite_query_collection" => "queryResult",
         "appwrite_upload_file" => "uploadedFileUrl",
+        "sqlite_run_query" => "sqliteRows",
         _ => return None,
     };
     Some(format!("{base}{}", random_alphanumeric(3)))
@@ -1838,7 +1840,7 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
         ("Navigation", '\u{e09b}', vec![Do("Navigate To", "navigate_to"), Do("Navigate Back", "navigate_back"), Do("Close Dialog, Drawer, etc. (pop)", "dismiss_dialog")]),
         ("Backend/Database", '\u{e0ad}', vec![
             Group("Firestore", &[("Create Document", "create_document"), ("Update Document", "update_document"), ("Delete Document", "delete_document")]),
-            Do("API Call", "api_call"), Do("Cancel Streaming Response Subscription", "cancel_streaming_response"), Do("SQLite Query", "sqlite_query"), Do("Refresh Database Request", "refresh_database_request"),
+            Do("API Call", "api_call"), Do("Cancel Streaming Response Subscription", "cancel_streaming_response"), Do("SQLite Query", "sqlite_query"), Do("SQLite Run Query", "sqlite_run_query"), Do("Refresh Database Request", "refresh_database_request"),
             Do("Simple Search (On Device)", "simple_search"), Do("Google Analytics Event", "firebase_analytics"),
             Group("Supabase", &[("Insert Row", "insert_row"), ("Update Row", "update_row"), ("Delete Row", "delete_row"), ("Query Rows", "query_rows"), ("Supabase RPC", "supabase_rpc_call")]),
             Group("Appwrite", &[("Create Document", "appwrite_create_document"), ("Read Document", "appwrite_read_document"), ("Update Document", "appwrite_update_document"), ("Delete Document", "appwrite_delete_document"), ("Query Collection", "appwrite_query_collection"), ("Upload File", "appwrite_upload_file")]),

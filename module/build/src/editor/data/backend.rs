@@ -34,11 +34,27 @@ type Pending<T> = Arc<Mutex<Option<Result<T, String>>>>;
 
 fn generation() -> u64 { GENERATION.load(Ordering::Relaxed) }
 
+/// Reads every backend again (the tab's Refresh, a saved or removed admin secret, a moved secret). Changes of a
+/// backend's settings, identity or admin access are also seen on their own: they change its `fingerprint`.
 pub fn refresh() { GENERATION.fetch_add(1, Ordering::Relaxed); }
+
+/// What the reads of a backend depend on: its settings (and the local backend's), its identity and its admin secrets.
+pub fn fingerprint(p: &crate::core::model::Project, kind: Kind) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let prefix = format!("{}.", kind.name().to_ascii_lowercase());
+    for (k, v) in p.settings.iter().filter(|(k, _)| k.starts_with(&prefix) || k.starts_with("local.")) { k.hash(&mut h); v.hash(&mut h); }
+    admin::identity(p, kind).hash(&mut h);
+    for slot in admin_access::Slot::of(kind) { admin_access::load(p, *slot).hash(&mut h); }
+    h.finish()
+}
+
+const STAMP: &str = "backend-tab-stamp";
 
 fn fetch<T, F, J>(ctx: &egui::Context, key: String, make: F) -> Option<Result<T, String>>
 where T: Clone + Send + Sync + 'static, F: FnOnce() -> J, J: FnOnce() -> Result<T, String> + Send + 'static {
-    let id = Id::new(("backend-data", key, generation()));
+    let stamp: u64 = ctx.data(|d| d.get_temp(Id::new(STAMP))).unwrap_or_default();
+    let id = Id::new(("backend-data", key, generation(), stamp));
     let pending = match ctx.data(|d| d.get_temp::<Pending<T>>(id)) {
         Some(p) => p,
         None => {
@@ -122,6 +138,10 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     }
     let kind = v.kind.filter(|k| kinds.contains(k)).unwrap_or(kinds[0]);
     if v.kind != Some(kind) { v = View { kind: Some(kind), ..View::default() }; }
+    let scope = app.path.as_ref().map_or_else(|| app.project.name.clone(), |p| p.display().to_string());
+    admin_access::track(&scope, &app.project);
+    let stamp = fingerprint(&app.project, kind);
+    ctx.data_mut(|d| d.insert_temp(Id::new(STAMP), stamp));
     let x = area.left() + 24.0;
     let right = area.right() - 24.0;
     let mut tx = x;
@@ -329,7 +349,10 @@ fn known_tables(app: &FlowApp, kind: Kind) -> Vec<String> {
         Kind::Firebase => app.project.collections.iter().map(|c| c.name.clone()).collect(),
         Kind::Supabase => crate::core::project_setting::supabase::SCHEMA_JSON.parse::<Value>(&app.project)
             .map(|s| crate::setting::integration::supabase::backend::schema_tables(&s).into_iter().map(|t| t.name).collect()).unwrap_or_default(),
-        Kind::Appwrite => vec![],
+        Kind::Appwrite => {
+            let db = crate::setting::integration::appwrite::database_id(&app.project);
+            crate::setting::integration::appwrite::collections(&app.project).map(|t| format!("{db}/{}", t.name)).collect()
+        }
     }
 }
 
@@ -703,6 +726,28 @@ mod tests {
         for flag in [crate::core::project_setting::firebase::ENABLED, crate::core::project_setting::supabase::ENABLED, crate::core::project_setting::appwrite::ENABLED] { flag.set(p, false); }
         crate::core::project_setting::local::SUPABASE.clear(p);
         app
+    }
+
+    #[test]
+    fn saving_a_key_or_changing_the_settings_reads_the_backend_again() {
+        use crate::core::project_setting::appwrite;
+        let mut p = crate::core::model::project_from_template("Blank", "mytesta");
+        appwrite::ENABLED.set(&mut p, true);
+        appwrite::ENDPOINT.set(&mut p, "https://cloud.appwrite.io/v1");
+        appwrite::PROJECT_ID.set(&mut p, "backend-tab-stamp");
+        let (before, generation_before) = (fingerprint(&p, Kind::Appwrite), generation());
+        admin_access::store(&p, admin_access::Slot::AppwriteApiKey, "standard_stamp").unwrap();
+        let saved = fingerprint(&p, Kind::Appwrite);
+        assert!(saved != before && generation() > generation_before, "a saved key reads the backend again");
+        appwrite::DATABASE_ID.set(&mut p, "shop");
+        assert_ne!(fingerprint(&p, Kind::Appwrite), saved, "a changed setting reads it again");
+        assert_eq!(fingerprint(&p, Kind::Supabase), fingerprint(&p, Kind::Supabase));
+        admin_access::clear(&p, admin_access::Slot::AppwriteApiKey);
+        p.data_types.push(crate::core::model::DataType { name: "todos".into(), fields: vec![], folder: "Appwrite".into() });
+        let ctx = egui::Context::default();
+        let mut app = backend_tab(&ctx);
+        *app.project.setup() = p;
+        assert_eq!(known_tables(&app, Kind::Appwrite), vec!["shop/todos".to_string()]);
     }
 
     #[test]

@@ -147,8 +147,8 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     if query.kind == QueryKind::Supabase && query.listen_for_changes && query.filters.len() > 1 { issues.push("Supabase real-time streaming supports only one filter.".into()); }
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
     if query.kind == QueryKind::Supabase && !setting::supabase::ENABLED.on(project) { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
-    if query.kind == QueryKind::Appwrite && !crate::setting::integration::appwrite::configured(project) { issues.push("Enable and connect Appwrite in Settings before running this query.".into()); }
-    if query.kind == QueryKind::Sqlite && setting::sqlite::DATABASE.str(project).is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
+    if query.kind == QueryKind::Appwrite && !crate::setting::integration::appwrite::active(project) { issues.push("Enable and connect Appwrite in Settings before running this query.".into()); }
+    if query.kind == QueryKind::Sqlite && !crate::setting::integration::sqlite::exported(project) { issues.push(crate::setting::integration::sqlite::ERROR_OFF.into()); }
     if query.kind == QueryKind::Api { if let Some(error) = crate::action::online::streaming_query_error(project, &query.source) { issues.push(error.into()); } }
     issues
 }
