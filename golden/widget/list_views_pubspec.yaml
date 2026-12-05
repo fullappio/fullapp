@@ -13,8 +13,6 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  cloud_firestore: any
-  firebase_core: 4.15.2
   google_fonts: 6.3.3
   intl: any
   provider: 6.1.5

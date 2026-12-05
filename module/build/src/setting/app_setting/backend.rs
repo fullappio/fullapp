@@ -357,8 +357,9 @@ mod tests {
         switch(&ctx, &mut app, "Firebase");
         assert!(setting::firebase::ENABLED.on(&app.project));
         let (texts, _) = shown(&ctx, &mut app);
-        for s in ["Firebase Project ID", "Android", "iOS", "Admin access"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
-        assert!(texts.iter().any(|(_, t)| t == "Sign in with Google"), "{texts:?}");
+        for s in ["Connect a Firebase project", "Manual configuration", "Admin access"] { assert!(texts.iter().any(|(_, t)| t == s), "{s}: {texts:?}"); }
+        let way = if crate::setting::project_setup::firebase::connect::client_configured() { "Sign in with Google" } else { "Use a service account key (JSON)" };
+        assert!(texts.iter().any(|(_, t)| t == way), "{texts:?}");
         assert!(!texts.iter().any(|(_, t)| t.contains("wizard")), "{texts:?}");
         switch(&ctx, &mut app, "Firebase");
         assert!(!setting::firebase::ENABLED.on(&app.project), "nothing to disconnect: off at once");

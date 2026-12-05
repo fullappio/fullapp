@@ -438,6 +438,7 @@ mod tests {
         let mut q = Project::blank("Map");
         q.collections = p.collections.clone();
         q.settings = p.settings.clone();
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut q, "map-demo");
         let mut spot = Variable::new("spot", VarType::Document, "");
         spot.data_type = "places".into();
         q.app_state.push(spot);

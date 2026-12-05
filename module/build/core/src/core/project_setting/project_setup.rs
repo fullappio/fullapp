@@ -58,6 +58,7 @@ pub mod firebase {
     pub const OPTIONS: Json = Json::new("firebase.options", "{}");
     pub const PERF: Flag = Flag::new("firebase.perf", false);
     pub const PROJECT_ID: Text = Text::new("firebase.project_id", "");
+    pub const PROJECT_NAME: Text = Text::new("firebase.project_name", "");
     pub const RECAPTCHA_ENTERPRISE: Text = Text::new("firebase.recaptcha_enterprise", "");
     pub const RECAPTCHA_V3: Text = Text::new("firebase.recaptcha_v3", "");
     pub const REGION: Text = Text::new("firebase.region", "");

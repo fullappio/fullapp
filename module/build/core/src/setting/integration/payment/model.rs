@@ -144,7 +144,7 @@ pub fn firebase_auth(p: &Project) -> bool { setting::auth::ENABLED.on(p) && sett
 
 pub fn issues(p: &Project) -> Vec<(&'static str, String)> {
     let mut v: Vec<(&'static str, String)> = vec![];
-    let firebase = crate::setting::project_setup::firebase::export::connected(p);
+    let firebase = crate::setting::project_setup::firebase::export::ready(p);
     let missing = |v: &mut Vec<(&'static str, String)>, group: &'static str, ok: bool, what: &str, service: &str| {
         if !ok { v.push((group, format!("Missing {what} for {service} Payments"))); }
     };

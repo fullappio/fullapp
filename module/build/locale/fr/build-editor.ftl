@@ -3328,6 +3328,7 @@ build-data-save-button = Enregistrer
 
 build-backend-admin-title = Accès admin
 build-backend-admin-note = Permet à FullApp de lire et de modifier ce backend depuis l'onglet Backend. Gardé dans le trousseau du système, jamais dans le projet ni dans le code exporté.
+build-backend-admin-google = Compte Google
 build-backend-admin-service-account = Clé de compte de service
 build-backend-admin-secret-key = Clé secrète
 build-backend-admin-access-token = Jeton d'accès

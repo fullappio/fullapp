@@ -778,23 +778,24 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     fn masked(n: &crate::core::model::Node) -> bool { crate::widget::field::of(&n).get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
     if p.pages.iter().any(|pg| masked(&pg.root)) || p.components.iter().any(|c| masked(&c.root)) { add("mask_text_input_formatter", "2.9.0", "TextField mask".into()); }
     if crate::editor::property::inspector_export::uses_animations(p) { add("flutter_animate", "4.5.0", "Widget animations".into()); }
-    if crate::editor::property::inspector_export::uses_query(p,crate::editor::property::inspector::QueryKind::Collection) || crate::editor::property::inspector_export::uses_query(p,crate::editor::property::inspector::QueryKind::Document) {
+    let firebase = crate::setting::project_setup::firebase::export::ready(p);
+    if firebase && (crate::editor::property::inspector_export::uses_query(p,crate::editor::property::inspector::QueryKind::Collection) || crate::editor::property::inspector_export::uses_query(p,crate::editor::property::inspector::QueryKind::Document)) {
         add("firebase_core", "4.15.2", "Backend Query".into()); add("cloud_firestore", "any", "Backend Query".into());
     }
-    if crate::widget::google_map::uses_firestore(p) {
+    if firebase && crate::widget::google_map::uses_firestore(p) {
         add("firebase_core", "4.15.2", "Google Map Document markers".into()); add("cloud_firestore", "any", "Google Map Document markers".into());
     }
     if crate::editor::property::inspector_export::uses_query(p,crate::editor::property::inspector::QueryKind::Supabase) { add("supabase_flutter", "^2.16.0", "Backend Query".into()); }
     if crate::editor::property::inspector_export::uses_query(p,crate::editor::property::inspector::QueryKind::Algolia) { add("http", "^1.2.2", "Algolia Backend Query".into()); }
     if crate::editor::property::inspector_export::uses_sqlite(p) { add("sqflite", "2.3.3+1", "SQLite Backend Query".into()); }
     if crate::editor::data::variable_sources::uses_global(p, "Current Device Location") { add("geolocator", "^14.1.2", "Current Device Location".into()); }
-    if crate::core::project_setting::firebase::REMOTE_CONFIG.on(p) || (crate::core::project_setting::auth::ENABLED.on(p) && crate::core::project_setting::auth::TYPE.get(p) == "Firebase Auth") {
+    if firebase && (crate::core::project_setting::firebase::REMOTE_CONFIG.on(p) || (crate::core::project_setting::auth::ENABLED.on(p) && crate::core::project_setting::auth::TYPE.get(p) == "Firebase Auth")) {
         add("firebase_core", "4.15.2", "Firebase variable sources".into());
     }
-    if crate::core::project_setting::firebase::REMOTE_CONFIG.on(p) { add("firebase_remote_config", "any", "Firebase Remote Config".into()); }
+    if firebase && crate::core::project_setting::firebase::REMOTE_CONFIG.on(p) { add("firebase_remote_config", "any", "Firebase Remote Config".into()); }
     for (name, version, reason) in crate::setting::project_setup::firebase::export::packages(p) { add(name, version, reason.into()); }
     for (name, version, reason) in crate::run::local_backend::packages(p) { add(name, version, reason.into()); }
-    if crate::core::project_setting::auth::ENABLED.on(p) && crate::core::project_setting::auth::TYPE.get(p) == "Firebase Auth" { add("firebase_auth", "any", "Global authentication properties".into()); }
+    if firebase && crate::core::project_setting::auth::ENABLED.on(p) && crate::core::project_setting::auth::TYPE.get(p) == "Firebase Auth" { add("firebase_auth", "any", "Global authentication properties".into()); }
     for (name, version, reason) in crate::setting::integration::payment::model::packages(p) { add(name, version, reason.into()); }
     if !p.enums.is_empty() {
         add("collection", "1.19.1", "Enums".into());

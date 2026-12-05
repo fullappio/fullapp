@@ -346,8 +346,7 @@ pub(crate) mod tests {
         set_entry_page(&mut p, PageRef::Page(home));
         setting::app::LOGGED_IN_PAGE.set(&mut p, home.to_string());
         assert_eq!(issues(&p), vec![(2, ERROR_FIREBASE.to_string()), (1, WARNING_SAME.to_string())]);
-        setting::firebase::PROJECT_ID.set(&mut p, "demo");
-        setting::firebase::ANDROID_CONFIG.set(&mut p, "/tmp/google-services.json");
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut p, "demo");
         assert_eq!(issues(&p), vec![(1, WARNING_SAME.to_string())]);
         setting::auth::TYPE.set(&mut p, "Supabase");
         assert!(issues(&p).contains(&(2, ERROR_SUPABASE.to_string())));

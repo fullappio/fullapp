@@ -255,15 +255,11 @@ dynamicPressureSupported: true,
 ),),
             ClipRect(child: Signature(controller: _signatures['9613'] ??= SignatureController(penStrokeWidth: 2.0, penColor: Colors.transparent, exportBackgroundColor: Colors.transparent,), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
             ClipRect(child: Signature(controller: _signatures['9614'] ??= SignatureController(penStrokeWidth: 2.0, penColor: tint, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: tint, height: (appValue).toDouble(), width: (appValue).toDouble(),),),
-            SizedBox(height: 40.0, child: FullButton(
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 safeSetState(() { _signatures['9611']?.clear(); });
-                final uploadedSignatureUrlImage = await _signatures['9612']?.toPngBytes(height: 200, width: 300);
-                if (uploadedSignatureUrlImage == null) { showUploadMessage(context, 'Signature is empty.'); return; }
-                showUploadMessage(context, 'Uploading signature...', showLoading: true);
-                final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                if (uploadedSignatureUrl != null) { showUploadMessage(context, 'Success!'); } else { showUploadMessage(context, 'Failed to upload signature.'); return; }
+                // ignore: unused_local_variable
+                dynamic uploadedSignatureUrl;
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: context.appColors.primary,
@@ -272,7 +268,6 @@ dynamicPressureSupported: true,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-              loadingColor: Color(0xFFFFFFFF),
               child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderRadius: 8.0, dense: false),

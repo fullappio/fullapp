@@ -9,15 +9,16 @@ pub const KINDS: &[&str] = &["cloud_function_call", "supabase_edge_function_call
 
 pub const EDGE: &str = "Edge Functions";
 
-pub const FIREBASE_SETUP: &str = "In order to use Firebase in your app, you will need to enable this and setup a Firebase project. You can also do this later in the Settings page.";
+pub const FIREBASE_SETUP: &str = "In order to use Firebase in your app, turn Firebase on and connect a Firebase project in Settings › Backend › Firebase (Sign in with Google).";
 
 pub const CHAT_TYPES: &[&str] = &["Create Group Chat", "Add Group Members", "Remove Group Members"];
 pub const DESTINATIONS: &[&str] = &["Firebase Storage", "Supabase Storage"];
 pub const API_CALL_EXTRA: &[&str] = &["call", "on_message", "on_error", "on_close", "key"];
 pub const CAMPAIGN: &[(&str, &str)] = &[("campaign_source", "Source"), ("campaign_medium", "Medium"), ("campaign_name", "Name"), ("campaign_term", "Term"), ("campaign_content", "Content")];
 
+/// Firebase allumé et relié à un projet : la condition de tout le code Firebase exporté.
 pub fn firebase(p: &Project) -> bool {
-    !setting::firebase::PROJECT_ID.is_blank(p)
+    crate::setting::project_setup::firebase::export::ready(p)
 }
 
 pub fn firebase_auth(p: &Project) -> bool {
@@ -207,8 +208,13 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 if !supabase(p) {
                     v.push("The destination in Delete Data Action by {owner} is set to Supabase, but Supabase is not enabled in the project.".into());
                 }
-            } else if !firebase_auth(p) {
-                v.push("The destination in Delete Data Action by {owner} is set to Firebase, but Firebase Auth is not enabled in the project.".into());
+            } else {
+                if !firebase(p) {
+                    v.push(FIREBASE_SETUP.into());
+                }
+                if !firebase_auth(p) {
+                    v.push("The destination in Delete Data Action by {owner} is set to Firebase, but Firebase Auth is not enabled in the project.".into());
+                }
             }
             if missing(c.get("url")) {
                 v.push("The URL specified in Delete Data Action by {owner} is not set properly.".into());
@@ -220,6 +226,9 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
                 v.push("{owner} has an Upload Signature action but no signature widgets have been selected.".into());
             } else if crate::studio::find_node(p, id.parse().unwrap_or(0)).is_none_or(|n| n.kind != Kind::Signature) {
                 v.push("Upload signature action for {owner} is trying to upload a signature widget that doesn't exist.".into());
+            }
+            if !firebase(p) {
+                v.push(FIREBASE_SETUP.into());
             }
             if !firebase_auth(p) {
                 v.push("Upload signature action for {owner} requires Firebase authentication to be enabled.".into());
@@ -345,6 +354,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
         if v.starts_with("{{") && v.ends_with("}}") && v.matches("{{").count() == 1 { value(c, key, &Parameter { name: key.into(), ty: "String".into(), is_list: false, nullable: false }, p) } else { crate::localization::expression(p, c.get(key)) }
     };
     Some(match c.kind.as_str() {
+        "cloud_function_call" if !firebase(p) => if has_out { vec![format!("dynamic {out};")] } else { vec![] },
+        "delete_data" if c.get("destination") != "Supabase Storage" && !firebase(p) => vec![],
+        "upload_signature" if !firebase(p) || !firebase_auth(p) => vec![format!("dynamic {out};")],
+        "group_chat" if !firebase(p) || !firebase_auth(p) => if has_out { vec![format!("dynamic {out};")] } else { vec![] },
         "cloud_function_call" => {
             let Some(f) = cloud_function(p, c.get("name")) else { return Some(vec![]) };
             let class = response_class(f);
@@ -544,15 +557,15 @@ pub fn needs(p: &Project) -> Needs {
     let mut n = Needs::default();
     for c in calls(p) {
         match c.kind.as_str() {
-            "cloud_function_call" if cloud_function(p, c.get("name")).is_some() => n.cloud_functions = true,
+            "cloud_function_call" if firebase(p) && cloud_function(p, c.get("name")).is_some() => n.cloud_functions = true,
             "delete_data" if !c.get("url").trim().is_empty() => {
-                if c.get("destination") != "Supabase Storage" { n.firebase_storage = true } else if supabase(p) { n.supabase_storage = true }
+                if c.get("destination") != "Supabase Storage" { if firebase(p) { n.firebase_storage = true } } else if supabase(p) { n.supabase_storage = true }
             }
-            "upload_signature" if signature_target(&c, p) => {
+            "upload_signature" if firebase(p) && firebase_auth(p) && signature_target(&c, p) => {
                 n.firebase_storage = true;
                 n.signature_upload = true;
             }
-            "group_chat" if !c.get("users").trim().is_empty() => n.chat = true,
+            "group_chat" if firebase(p) && firebase_auth(p) && !c.get("users").trim().is_empty() => n.chat = true,
             "api_call" if api_call(p, c.get("call")).is_some() => {
                 n.api_calls = true;
                 n.streaming |= api_call(p, c.get("call")).is_some_and(|x| x.streaming);
@@ -1053,8 +1066,8 @@ pub fn signature_target(c: &ActionCall, p: &Project) -> bool {
 #[cfg(any(test, feature = "test-support"))]
 pub fn sample_project() -> Project {
     let mut p = Project::blank("Online Actions");
+    crate::setting::project_setup::firebase::export::connect_for_tests(&mut p, "online-actions-demo");
     for (key, value) in [
-        (&setting::firebase::PROJECT_ID, "online-actions-demo"),
         (setting::auth::ENABLED.key(), "true"),
         (&setting::auth::TYPE, "Firebase Auth"),
         (&setting::auth::USERS_COLLECTION, "users"),

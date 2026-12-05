@@ -1,0 +1,1023 @@
+{
+  "ai_agents": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "app_state": [],
+  "assets": [],
+  "collections": [
+    {
+      "fields": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "display_name",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ],
+      "folder": "",
+      "name": "users"
+    },
+    {
+      "fields": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "name",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "0",
+          "is_list": false,
+          "name": "count",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "owner",
+          "persisted": false,
+          "required": true,
+          "ty": "DocumentReference"
+        }
+      ],
+      "folder": "",
+      "name": "items"
+    }
+  ],
+  "components": [],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [
+    {
+      "category": "Cloud Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "addNumbers",
+      "parameters": [
+        {
+          "is_list": false,
+          "name": "a",
+          "nullable": false,
+          "ty": "int"
+        },
+        {
+          "is_list": false,
+          "name": "b",
+          "nullable": false,
+          "ty": "int"
+        }
+      ],
+      "return_list": false,
+      "return_nullable": false,
+      "return_type": "int",
+      "source": "const functions = require('firebase-functions/v1');\n\nexports.addNumbers = functions.https.onCall(\n  (data, context) => {\n    const a = data.a;\n    const b = data.b;\n    // Write your code below!\n\n    // Write your code above!\n    return 0;\n  }\n);\n"
+    }
+  ],
+  "data_types": [],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 9,
+  "initial_page": 4294967296,
+  "name": "Firebase Actions",
+  "package_name": "firebase_actions",
+  "pages": [
+    {
+      "app_bar": {
+        "after_body": true,
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 4294967296,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9701,
+            "kind": "Signature"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 4294967299,
+                "kind": "Text"
+              }
+            ],
+            "id": 9705,
+            "inspector": {
+              "backend": {
+                "arguments": {},
+                "cache": {
+                  "enabled": false,
+                  "name": "",
+                  "override_cache": {
+                    "ty": "Boolean",
+                    "value": "false",
+                    "variable": null
+                  },
+                  "scope": "Page Level",
+                  "unique_key": {
+                    "ty": "String",
+                    "value": "",
+                    "variable": null
+                  }
+                },
+                "empty": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "filter_any": false,
+                "filter_null": false,
+                "filters": [],
+                "hide_if_empty": false,
+                "ignore_empty": false,
+                "infinite_scroll": false,
+                "kind": "Collection",
+                "limit": 20,
+                "listen_for_changes": false,
+                "loading": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "orders": [],
+                "page_size": 25,
+                "reference": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "search": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "show_empty": false,
+                "single": false,
+                "single_time": false,
+                "source": "items"
+              }
+            },
+            "kind": "ListView"
+          },
+          {
+            "children": [],
+            "id": 9706,
+            "inspector": {
+              "backend": {
+                "arguments": {},
+                "cache": {
+                  "enabled": false,
+                  "name": "",
+                  "override_cache": {
+                    "ty": "Boolean",
+                    "value": "false",
+                    "variable": null
+                  },
+                  "scope": "Page Level",
+                  "unique_key": {
+                    "ty": "String",
+                    "value": "",
+                    "variable": null
+                  }
+                },
+                "empty": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "filter_any": false,
+                "filter_null": false,
+                "filters": [],
+                "hide_if_empty": false,
+                "ignore_empty": false,
+                "infinite_scroll": false,
+                "kind": "Document",
+                "limit": 0,
+                "listen_for_changes": false,
+                "loading": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "orders": [],
+                "page_size": 25,
+                "reference": {
+                  "ty": "DocumentReference",
+                  "value": "",
+                  "variable": {
+                    "name": "selectedItem",
+                    "page": 4294967296,
+                    "source": "PageState"
+                  }
+                },
+                "search": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "show_empty": false,
+                "single": true,
+                "single_time": false,
+                "source": "items"
+              }
+            },
+            "kind": "Text"
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "create_document",
+                      "output": "createdItem",
+                      "params": {
+                        "collection": "items",
+                        "fields": "name: Apple\ncount: 3\nowner: {{selectedItem}}"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "read_document",
+                      "output": "readItem",
+                      "params": {
+                        "collection": "items",
+                        "document": "{{createdItem.reference}}"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "update_document",
+                      "output": "",
+                      "params": {
+                        "collection": "items",
+                        "document": "{{createdItem.reference}}",
+                        "fields": "count: 4"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "query_collection",
+                      "output": "bigItems",
+                      "params": {
+                        "collection": "items",
+                        "filter": "count > 2",
+                        "limit": "5",
+                        "single": "false"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "delete_document",
+                      "output": "",
+                      "params": {
+                        "document": "{{createdItem.reference}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9711,
+            "kind": "Button",
+            "props": {
+              "text": "Firestore"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "create_account",
+                      "output": "",
+                      "params": {
+                        "confirm": "secret12",
+                        "email": "ada@example.com",
+                        "password": "secret12",
+                        "then": ""
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "login",
+                      "output": "",
+                      "params": {
+                        "email": "ada@example.com",
+                        "password": "secret12",
+                        "provider": "Email",
+                        "then": "4294967296"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "send_email_verification",
+                      "output": "",
+                      "params": {}
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "update_email",
+                      "output": "",
+                      "params": {
+                        "email": "ada2@example.com"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "update_password",
+                      "output": "",
+                      "params": {
+                        "password": "secret34"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "reset_password",
+                      "output": "",
+                      "params": {
+                        "email": "ada2@example.com"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "logout",
+                      "output": "",
+                      "params": {
+                        "then": "4294967296"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9712,
+            "kind": "Button",
+            "props": {
+              "text": "Sign in"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "phone_sign_in",
+                      "output": "",
+                      "params": {
+                        "phone": "+33600000000",
+                        "verify_page": "4294967296"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "verify_sms_code",
+                      "output": "",
+                      "params": {
+                        "code": "123456",
+                        "then": "4294967296"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "delete_user",
+                      "output": "",
+                      "params": {}
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9713,
+            "kind": "Button",
+            "props": {
+              "text": "Phone"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "upload_save_media",
+                      "output": "uploadedFileUrl",
+                      "params": {
+                        "max_width": "0",
+                        "media": "Image",
+                        "source": "Camera or Gallery"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "upload_signature",
+                      "output": "uploadedSignatureUrl",
+                      "params": {
+                        "crop": "false",
+                        "widget": "9701"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "delete_data",
+                      "output": "",
+                      "params": {
+                        "destination": "Firebase Storage",
+                        "url": "{{fileUrl}}"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9714,
+            "kind": "Button",
+            "props": {
+              "text": "Storage"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "firebase_analytics",
+                      "output": "",
+                      "params": {
+                        "event": "button_clicked"
+                      }
+                    }
+                  },
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "trigger_push_notification",
+                      "output": "",
+                      "params": {
+                        "message": "World",
+                        "page": "4294967296",
+                        "scheduled_time": "",
+                        "title": "Hello"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9715,
+            "kind": "Button",
+            "props": {
+              "text": "Analytics and push"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Do": {
+                      "disabled": false,
+                      "kind": "cloud_function_call",
+                      "output": "sum",
+                      "params": {
+                        "arg:a": "1",
+                        "arg:b": "2",
+                        "name": "addNumbers"
+                      }
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 9716,
+            "kind": "Button",
+            "props": {
+              "text": "Functions"
+            }
+          }
+        ],
+        "id": 4294967297,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "selectedItem",
+          "persisted": false,
+          "required": true,
+          "ty": "DocumentReference"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "fileUrl",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "auth.enabled": "true",
+    "auth.type": "Firebase Auth",
+    "auth.users_collection": "users",
+    "firebase.enabled": "true",
+    "firebase.options": "{\"android\":{\"apiKey\":\"AIzaTestANDROID\",\"appId\":\"1:123456789012:android:1a2b\",\"messagingSenderId\":\"123456789012\",\"projectId\":\"fullapp-firebase-demo\",\"storageBucket\":\"fullapp-firebase-demo.firebasestorage.app\"},\"ios\":{\"apiKey\":\"AIzaTestIOS\",\"appId\":\"1:123456789012:ios:3c4d\",\"iosBundleId\":\"com.mycompany.firebaseactions\",\"messagingSenderId\":\"123456789012\",\"projectId\":\"fullapp-firebase-demo\",\"storageBucket\":\"fullapp-firebase-demo.firebasestorage.app\"},\"web\":{\"apiKey\":\"AIzaTestWEB\",\"appId\":\"1:123456789012:web:5e6f\",\"authDomain\":\"fullapp-firebase-demo.firebaseapp.com\",\"messagingSenderId\":\"123456789012\",\"projectId\":\"fullapp-firebase-demo\",\"storageBucket\":\"fullapp-firebase-demo.firebasestorage.app\"}}",
+    "firebase.project_id": "fullapp-firebase-demo",
+    "firebase.storage_bucket": "fullapp-firebase-demo.firebasestorage.app",
+    "push.enabled": "true"
+  },
+  "show_nav_bar": false,
+  "storyboard": {},
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 991.0,
+      "medium": 767.0,
+      "small": 479.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          179
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "light": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 0
+}

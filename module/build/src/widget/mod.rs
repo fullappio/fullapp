@@ -1614,6 +1614,7 @@ mod tests {
             "2 Dynamic children variable name is invalid on Column Some(9909)",
             "2 Dynamic children variable name is invalid on Row Some(9910)",
             "2 Dynamic children variable name is invalid on Flex Some(9911)",
+            "2 Firebase Setup — Project uses Firestore but Firebase config files are not uploaded. None",
             "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(9900)",
             "2 Reorderable List View cannot use Infinite Scrolling. Some(9901)",
             "2 Start at End isn't supported on infinite-scrolling lists. Some(9901)",

@@ -64,13 +64,14 @@ pub enum Conn {
 }
 
 pub const NO_ADMIN: &str = "Add the admin access in Project Settings › Backend to read and change this backend.";
+pub const NO_FIREBASE_ACCESS: &str = "Sign in with Google in Project Settings › Backend › Firebase (or add a service account key under Admin access) to read and change this backend.";
 const LIMIT: usize = 300;
 
 pub fn firebase(p: &Project, emulators: Emulators, token: String) -> Conn {
     let project = firebase::PROJECT_ID.or(p, "").trim().to_string();
     let database = firebase::DATABASE_ID.or(p, "").trim().to_string();
-    let bucket = firebase::STORAGE_BUCKET.or(p, "").trim().to_string();
-    Conn::Firebase { bucket: if bucket.is_empty() && !project.is_empty() { format!("{project}.appspot.com") } else { bucket }, project, database: if database.is_empty() { "(default)".into() } else { database }, emulators, token }
+    let bucket = crate::setting::project_setup::firebase::export::storage_bucket(p);
+    Conn::Firebase { bucket, project, database: if database.is_empty() { "(default)".into() } else { database }, emulators, token }
 }
 
 pub fn supabase(p: &Project, key: String, token: String) -> Conn {
@@ -102,7 +103,7 @@ pub fn identity(p: &Project, kind: Kind) -> Option<String> {
 
 pub fn enabled(p: &Project, kind: Kind) -> bool {
     match kind {
-        Kind::Firebase => firebase::ENABLED.on(p) || crate::setting::project_setup::firebase::export::connected(p),
+        Kind::Firebase => crate::setting::project_setup::firebase::export::enabled(p),
         Kind::Supabase => supabase::ENABLED.on(p),
         Kind::Appwrite => appwrite::ENABLED.on(p),
     }
@@ -209,7 +210,7 @@ impl Conn {
         match self {
             Conn::Firebase { project, emulators, token, .. } => {
                 if project.is_empty() { return Err("Set the Firebase project ID in Project Settings › Backend.".into()); }
-                if token.is_empty() && !emulators.any() { return Err(NO_ADMIN.into()); }
+                if token.is_empty() && !emulators.any() { return Err(NO_FIREBASE_ACCESS.into()); }
             }
             Conn::Supabase { url, key, .. } => {
                 if url.is_empty() { return Err("Set the Supabase API URL in Project Settings › Backend.".into()); }
@@ -237,7 +238,7 @@ impl Conn {
 
     fn google(&self) -> Result<Vec<(&'static str, String)>, String> {
         let Conn::Firebase { token, .. } = self else { unreachable!() };
-        if token.is_empty() { return Err("The local emulators don't run this service: add a service account key in Project Settings › Backend to use your Firebase project.".into()); }
+        if token.is_empty() { return Err("The local emulators don't run this service: sign in with Google in Project Settings › Backend › Firebase to use your Firebase project.".into()); }
         Ok(vec![("Authorization", format!("Bearer {token}"))])
     }
 
@@ -389,7 +390,13 @@ impl Conn {
     pub fn buckets(&self) -> Result<Vec<Item>, String> {
         self.ready()?;
         match self {
-            Conn::Firebase { bucket, .. } => Ok(vec![Item { id: bucket.clone(), name: bucket.clone(), detail: "Cloud Storage".into() }]),
+            Conn::Firebase { bucket, project, emulators, token, .. } => {
+                if !bucket.is_empty() || emulators.storage.is_some() || token.is_empty() {
+                    return Ok(if bucket.is_empty() { vec![] } else { vec![Item { id: bucket.clone(), name: bucket.clone(), detail: "Cloud Storage".into() }] });
+                }
+                let v = json_of(call("GET", &format!("https://storage.googleapis.com/storage/v1/b?project={}", encode(project)), &self.google()?, None)?)?;
+                Ok(v["items"].as_array().cloned().unwrap_or_default().iter().map(|b| Item { id: str_at(b, "/name").into(), name: str_at(b, "/name").into(), detail: format!("Cloud Storage · {}", str_at(b, "/location")) }).collect())
+            }
             Conn::Supabase { url, .. } => {
                 let v = json_of(call("GET", &format!("{url}/storage/v1/bucket"), &self.supa(), None)?)?;
                 Ok(v.as_array().cloned().unwrap_or_default().iter().map(|b| Item { id: str_at(b, "/id").into(), name: str_at(b, "/name").into(), detail: if b["public"].as_bool() == Some(true) { "Public".into() } else { "Private".into() } }).collect())
@@ -752,7 +759,12 @@ mod tests {
         assert_eq!(appwrite(&p, String::new()).tables(&[]).unwrap_err(), NO_ADMIN);
         assert_eq!(identity(&p, Kind::Appwrite).as_deref(), Some("https://cloud.appwrite.io/v1|fullapp"));
         firebase::PROJECT_ID.set(&mut p, "demo-x");
-        assert_eq!(firebase(&p, Emulators::default(), String::new()).rows("a").unwrap_err(), NO_ADMIN);
+        assert_eq!(firebase(&p, Emulators::default(), String::new()).rows("a").unwrap_err(), NO_FIREBASE_ACCESS);
+        let Conn::Firebase { bucket, .. } = firebase(&p, Emulators::default(), String::new()) else { unreachable!() };
+        assert!(bucket.is_empty(), "the bucket is read, never guessed: {bucket}");
+        firebase::OPTIONS.store(&mut p, &std::collections::BTreeMap::from([("web".to_string(), std::collections::BTreeMap::from([("storageBucket".to_string(), "demo-x.firebasestorage.app".to_string())]))]));
+        let Conn::Firebase { bucket, .. } = firebase(&p, Emulators::default(), String::new()) else { unreachable!() };
+        assert_eq!(bucket, "demo-x.firebasestorage.app");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use crate::core::model::Project;
 use crate::core::project_setting::{gemini, Key};
 
-pub fn firebase_configured(p: &Project) -> bool { crate::setting::project_setup::firebase::export::connected(p) }
+pub fn firebase_configured(p: &Project) -> bool { crate::setting::project_setup::firebase::export::ready(p) }
 
 pub fn issues(p: &Project) -> Vec<(u8, String)> {
     let mut v = vec![];

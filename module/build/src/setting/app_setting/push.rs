@@ -104,7 +104,7 @@ mod tests {
         let mut p = project_from_template("Blank", "t");
         setting::auth::ENABLED.set(&mut p, true);
         setting::auth::TYPE.set(&mut p, "Firebase Auth");
-        setting::firebase::PROJECT_ID.set(&mut p, "demo");
+        crate::setting::project_setup::firebase::export::connect_for_tests(&mut p, "demo");
         setting::push::ENABLED.set(&mut p, true);
         let mut c = crate::action::new_call(crate::action::def("trigger_push_notification").unwrap());
         c.params.insert("title".into(), "Hello".into());

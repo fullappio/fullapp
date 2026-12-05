@@ -2747,7 +2747,7 @@ mod tests {
         assert!(lines("play_sound", &[("audio", "ding.mp3"), ("volume", "0.5")]).contains("soundPlayer!.setVolume(0.5);\nsoundPlayer!.setAsset('assets/audios/ding.mp3')"));
         assert_eq!(lines("stop_sound", &[]), "soundPlayer?.stop();");
         assert_eq!(lines("clear_signatures", &[("widget", "7")]), "safeSetState(() { _signatures['7']?.clear(); });");
-        assert_eq!(lines("upload_signature", &[("widget", "7")]), "");
+        assert_eq!(lines("upload_signature", &[("widget", "7")]), "dynamic uploadedSignatureUrl;");
         let mut clear = new_call(def("clear_signatures").unwrap());
         assert_eq!(problems(&Action::Do(clear.clone()), &project), vec!["{owner} has a Clear Signatures action but no signature fields have been selected.".to_string()]);
         clear.params.insert("widget".into(), "424242".into());
