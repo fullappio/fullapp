@@ -211,6 +211,7 @@ fn scaffold_edge_masks_export_without_losing_independent_mode_or_old_projects() 
 #[test]
 fn edited_files_are_kept() {
     let dir = crate::repo::root().join("target/test-scratch/keep");
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let _ = std::fs::write(dir.join(".fullapp-reset"), "");
     std::fs::create_dir_all(dir.join(".fullapp")).unwrap();
