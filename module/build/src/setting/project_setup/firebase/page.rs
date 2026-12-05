@@ -80,10 +80,28 @@ pub fn page(app: &mut crate::studio::FlowApp, ui: &mut Ui) {
     k::toasts(&ctx);
 }
 
-pub fn body(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+pub fn body(app: &mut crate::studio::FlowApp, ui: &mut Ui, _card: Rect, x: f32) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "firebase-view");
-    content(app, ui, &mut v, card, x);
+    let top = ui.cursor().min.y;
+    let width = ui.available_width().min(1040.0);
+    let right = x + (width - 8.0).min(760.0);
+    let y = connection_only(app, ui, &mut v, x, right, top);
+    let link = k::text_at(ui, x, y + 10.0, &t!("build-setting-firebase-open-backend"), k::regular(k::BODY), color(ui, Role::FormLink));
+    let hit = ui.interact(link.expand(3.0), Id::new("firebase-open-backend"), Sense::click());
+    if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    k::goto(ui, link.bottom() + 20.0);
+    k::set(&ctx, "firebase-view", v);
+    if hit.clicked() {
+        crate::editor::data::backend::open(app, &ctx, crate::setting::integration::admin::Kind::Firebase, crate::setting::integration::admin::Section::Settings);
+    }
+}
+
+pub fn advanced_sections(app: &mut crate::studio::FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = k::get(&ctx, "firebase-view");
+    let y = ui.cursor().min.y;
+    advanced_sections_in(app, ui, &mut v, card, x, y);
     k::set(&ctx, "firebase-view", v);
 }
 
@@ -580,13 +598,10 @@ fn connection(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f3
     y + 8.0
 }
 
-fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
-    let top = ui.cursor().min.y;
+fn connection_only(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, top: f32) -> f32 {
     let ctx = ui.ctx().clone();
     poll_google(app, &ctx, v);
-    let width = (ui.available_width()).min(1040.0);
-    let connected = fx::ready(&app.project);
-    let right = x + (width - 8.0).min(760.0);
+    let width = ui.available_width().min(1040.0);
     let mut y = google_connect(app, ui, v, x, right, top);
     if v.manual {
         y = connection(app, ui, v, x, right, y);
@@ -600,7 +615,21 @@ fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Re
         y += used + 12.0;
     }
     k::goto(ui, y);
+    y
+}
 
+fn content(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
+    let top = ui.cursor().min.y;
+    let width = ui.available_width().min(1040.0);
+    let right = x + (width - 8.0).min(760.0);
+    let y = connection_only(app, ui, v, x, right, top);
+    advanced_sections_in(app, ui, v, card, x, y);
+}
+
+fn advanced_sections_in(app: &mut crate::studio::FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32, mut y: f32) {
+    let ctx = ui.ctx().clone();
+    let width = ui.available_width().min(1040.0);
+    let connected = fx::ready(&app.project);
     let p = app.project.scope();
     let mut open = v.open[0];
     let hc = section_header(ui, card, x, y, icon::SETTINGS, "build-setting-firebase-advanced-settings", &mut open, None);

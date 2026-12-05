@@ -10,6 +10,7 @@ static BUILD: ModuleInfo = ModuleInfo {
     label: "Build",
     mcp_tools: &[
         fullapp_build::ai::mcp_tools::TOOLS,
+        fullapp_build::ai::backend_mcp::TOOLS,
         fullapp_build::design::MCP_TOOLS,
     ],
     cli_commands: fullapp_build::cli::COMMANDS,

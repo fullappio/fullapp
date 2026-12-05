@@ -2025,3 +2025,7 @@ build-setting-firebase-error-project-name = Donnez au projet un nom de 4 à 30 l
 build-setting-firebase-error-other = { $error }
 build-setting-backend-advanced = Options avancées
 build-setting-supabase-tables-count = { $count } tables importées
+build-setting-firebase-open-backend = Gérer la base, les fonctions et les réglages avancés dans Backend ›
+build-setting-supabase-open-backend = Gérer le stockage, l’authentification et les tables dans Backend ›
+build-setting-appwrite-open-backend = Gérer le stockage, les collections et les réglages dans Backend ›
+build-setting-sqlite-open-backend = Gérer les tables, les lignes et les requêtes SQL dans Backend ›

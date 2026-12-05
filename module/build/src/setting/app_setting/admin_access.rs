@@ -34,6 +34,7 @@ impl Slot {
             Kind::Firebase => &[Slot::FirebaseGoogle, Slot::FirebaseServiceAccount],
             Kind::Supabase => &[Slot::SupabaseSecretKey, Slot::SupabaseAccessToken],
             Kind::Appwrite => &[Slot::AppwriteApiKey],
+            Kind::Sqlite => &[],
         }
     }
 
@@ -214,13 +215,22 @@ fn google_token(account: &ServiceAccount) -> Result<String, String> {
 }
 
 pub fn connector(p: &Project, kind: Kind) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
-    connector_with(p, kind, gc::Client::configured())
+    connector_in(p, kind, None)
+}
+
+pub fn connector_in(p: &Project, kind: Kind, base_dir: Option<&std::path::Path>) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
+    connector_with_in(p, kind, gc::Client::configured(), base_dir)
 }
 
 /// Firebase : la connexion Google gardée (jeton de rafraîchissement, avec le
 /// client OAuth) d'abord, sinon le compte de service ; rien avec les émulateurs.
 pub fn connector_with(p: &Project, kind: Kind, client: Option<gc::Client>) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
+    connector_with_in(p, kind, client, None)
+}
+
+pub fn connector_with_in(p: &Project, kind: Kind, client: Option<gc::Client>, base_dir: Option<&std::path::Path>) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
     let p = p.clone();
+    let base_dir = base_dir.map(std::path::Path::to_path_buf);
     let secrets: Vec<Option<String>> = Slot::of(kind).iter().map(|s| load(&p, *s)).collect();
     let oauth = if kind == Kind::Supabase { supabase_tokens(&p).zip(name(&p, Slot::SupabaseOAuth)) } else { None };
     let emulators = if kind == Kind::Firebase { Emulators::local(&p) } else { Emulators::default() };
@@ -252,6 +262,7 @@ pub fn connector_with(p: &Project, kind: Kind, client: Option<gc::Client>) -> im
                 admin::supabase(&p, secret(0), token)
             }
             Kind::Appwrite => admin::appwrite(&p, secret(0)),
+            Kind::Sqlite => admin::sqlite(&p, base_dir.as_deref()),
         })
     }
 }
@@ -264,6 +275,7 @@ pub fn failure_text(e: &gc::Failure) -> String {
 pub fn ready(p: &Project, kind: Kind) -> bool {
     match kind {
         Kind::Firebase => Emulators::local(p).any() || load(p, Slot::FirebaseServiceAccount).is_some() || (google(p).is_some() && gc::client_configured()),
+        Kind::Sqlite => true,
         _ => load(p, Slot::of(kind)[0]).is_some(),
     }
 }

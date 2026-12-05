@@ -19,8 +19,48 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 pub fn body(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let ctx = ui.ctx().clone();
     let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
-    let origin = ui.cursor().top() - 140.0;
-    body_at(app, ui, &mut v, x, origin);
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
+    kit::fold_card(ui, Id::new("sqlite-database"), x, right, &t!("build-setting-sqlite-database"), Some(t!("build-setting-sqlite-name-your-local-database").as_str()), |ui, top| {
+        database(app, ui, &mut v, x + 24.0, right - 40.0, top);
+    });
+    kit::space(ui, 14.0);
+    let r = kit::row(ui, 24.0);
+    let link = kit::text_at(ui, x, r.center().y, &t!("build-setting-sqlite-open-backend"), regular(BODY), color(ui, Role::FormLink));
+    let hit = ui.interact(link.expand(3.0), Id::new("sqlite-open-backend"), Sense::click());
+    if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    space(ui, 30.0);
+    fullapp_ui::control::set(&ctx, VIEW, v);
+    if hit.clicked() {
+        crate::editor::data::backend::open(app, &ctx, crate::setting::integration::admin::Kind::Sqlite, crate::setting::integration::admin::Section::Database);
+    }
+}
+
+pub fn settings_view(app: &mut FlowApp, ui: &mut Ui, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
+    kit::fold_card(ui, Id::new("sqlite-database"), x, right, &t!("build-setting-sqlite-database"), Some(t!("build-setting-sqlite-name-your-local-database").as_str()), |ui, top| {
+        database(app, ui, &mut v, x + 24.0, right - 40.0, top);
+    });
+    space(ui, 30.0);
+    fullapp_ui::control::set(&ctx, VIEW, v);
+}
+
+pub fn queries_view(app: &mut FlowApp, ui: &mut Ui, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v: View = fullapp_ui::control::get(&ctx, VIEW);
+    let top = ui.cursor().top();
+    let tabs = [t!("build-setting-sqlite-read-queries"), t!("build-setting-sqlite-update-queries")];
+    let w0 = ui.fonts_mut(|f| f.layout_no_wrap(tabs[0].clone(), semibold(BODY), color(ui, Role::FormText))).size().x;
+    let cy = top + 16.0;
+    let chosen = if v.tab == 2 { 1 } else { 0 };
+    if let Some(t) = kit::tabs(ui, cy, Id::new("sqlite-backend-tabs"), &[(x, tabs[0].as_str()), (x + w0 + 28.0, tabs[1].as_str())], chosen) {
+        v.tab = if t == 1 { 2 } else { 1 };
+    }
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
+    let read = v.tab != 2;
+    queries_tab(app.project.scope(), ui, &mut v, x, right, cy - 158.0, read);
+    space(ui, 30.0);
     fullapp_ui::control::set(&ctx, VIEW, v);
 }
 

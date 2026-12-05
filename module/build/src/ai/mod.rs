@@ -1,3 +1,4 @@
+pub mod backend_mcp;
 pub mod builder;
 pub mod dsl;
 pub mod home;

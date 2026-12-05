@@ -1,38 +1,136 @@
-use crate::studio::*;
+use crate::editor::data::backend_panels;
 use crate::setting::app_setting::admin_access;
-use crate::setting::integration::admin::{self, Conn, Item, Kind, Row, Section, Table};
+use crate::setting::integration::admin::{self, Conn, Item, Kind, Section};
+use crate::studio::*;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_i18n::t;
 use fullapp_theme::{color, Role};
 use fullapp_ui::control::{self as kit, icon};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 const NAV: f32 = 220.0;
 const BAR: f32 = 48.0;
 const KEY: &str = "backend-tab";
+const STAMP: &str = "backend-tab-stamp";
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+pub(crate) const COL_TYPES: [&str; 6] = ["string", "integer", "double", "boolean", "datetime", "json"];
+pub(crate) const APPWRITE_RUNTIMES: [&str; 3] = ["node-22", "python-3.11", "dart-3.5"];
+pub(crate) const FIREBASE_RUNTIMES: [&str; 2] = ["nodejs20", "nodejs18"];
+
 #[derive(Clone, Default)]
-struct View {
-    kind: Option<Kind>,
-    section: Section,
-    table: Option<(String, String)>,
-    edit: Option<Edit>,
-    bucket: Option<String>,
-    schema: bool,
-    user: Option<(String, String)>,
-    secret: Option<(String, String)>,
-    confirm: Option<(Section, String, String)>,
+pub(crate) struct View {
+    pub kind: Option<Kind>,
+    pub section: Section,
+    pub table: Option<(String, String)>,
+    pub edit: Option<Edit>,
+    pub bucket: Option<String>,
+    pub schema: bool,
+    pub user: Option<(String, String)>,
+    pub secret: Option<(String, String)>,
+    pub confirm: Option<ConfirmTarget>,
+    pub create_table: Option<CreateTableDraft>,
+    pub alter_col: ColumnDraft,
+    pub sql_open: bool,
+    pub sql_query: String,
+    pub rules_open: bool,
+    pub rules_draft: String,
+    pub rules_loaded_gen: u64,
+    pub new_bucket: Option<NewBucketDraft>,
+    pub live_functions: bool,
+    pub func_editor: Option<FuncEditorState>,
+    pub func_invoke: Option<FuncInvokeState>,
+    pub push_open: bool,
+    pub push_send: PushSendState,
 }
 
 #[derive(Clone, Default)]
-struct Edit { id: Option<String>, fields: Vec<(String, String, Option<Value>)>, extra: String }
+pub(crate) struct Edit {
+    pub id: Option<String>,
+    pub fields: Vec<(String, String, Option<Value>)>,
+    pub extra: String,
+}
 
-type Pending<T> = Arc<Mutex<Option<Result<T, String>>>>;
+#[derive(Clone, Debug)]
+pub(crate) enum ConfirmTarget {
+    Row { table: String, id: String },
+    Table { id: String, name: String },
+    Bucket { id: String, name: String },
+    File { bucket: String, id: String, name: String },
+    User { id: String, name: String },
+    Secret { id: String, name: String },
+    Function { id: String, name: String },
+}
 
-fn generation() -> u64 { GENERATION.load(Ordering::Relaxed) }
+impl ConfirmTarget {
+    fn label(&self) -> &str {
+        match self {
+            ConfirmTarget::Row { id, .. } => id,
+            ConfirmTarget::Table { id, name }
+            | ConfirmTarget::Bucket { id, name }
+            | ConfirmTarget::File { id, name, .. }
+            | ConfirmTarget::User { id, name }
+            | ConfirmTarget::Secret { id, name }
+            | ConfirmTarget::Function { id, name } => if name.is_empty() { id } else { name },
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct ColumnDraft {
+    pub name: String,
+    pub ty_idx: usize,
+    pub required: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct CreateTableDraft {
+    pub name: String,
+    pub columns: Vec<ColumnDraft>,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct NewBucketDraft {
+    pub name: String,
+    pub public: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct FuncEditorState {
+    pub editing: bool,
+    pub id: String,
+    pub name: String,
+    pub runtime_idx: usize,
+    pub verify_jwt: bool,
+    pub code: String,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct FuncInvokeState {
+    pub id: String,
+    pub name: String,
+    pub payload: String,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct PushSendState {
+    pub title: String,
+    pub body: String,
+    pub target: String,
+}
+
+pub(crate) type Pending<T> = Arc<Mutex<Option<Result<T, String>>>>;
+
+#[derive(Clone, Default)]
+pub(crate) struct AsyncJob<T> {
+    pub slot: Pending<T>,
+    pub running: bool,
+    pub output: Option<Result<T, String>>,
+}
+
+pub(crate) fn generation() -> u64 { GENERATION.load(Ordering::Relaxed) }
 
 /// Reads every backend again (the tab's Refresh, a saved or removed admin secret, a moved secret). Changes of a
 /// backend's settings, identity or admin access are also seen on their own: they change its `fingerprint`.
@@ -43,16 +141,27 @@ pub fn fingerprint(p: &crate::core::model::Project, kind: Kind) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     let prefix = format!("{}.", kind.name().to_ascii_lowercase());
-    for (k, v) in p.settings.iter().filter(|(k, _)| k.starts_with(&prefix) || k.starts_with("local.")) { k.hash(&mut h); v.hash(&mut h); }
+    for (k, v) in p.settings.iter().filter(|(k, _)| k.starts_with(&prefix) || k.starts_with("local.")) {
+        k.hash(&mut h);
+        v.hash(&mut h);
+    }
     admin::identity(p, kind).hash(&mut h);
-    for slot in admin_access::Slot::of(kind) { admin_access::load(p, *slot).hash(&mut h); }
+    for slot in admin_access::Slot::of(kind) {
+        admin_access::load(p, *slot).hash(&mut h);
+    }
     h.finish()
 }
 
-const STAMP: &str = "backend-tab-stamp";
+pub(crate) fn connect_of(app: &FlowApp, kind: Kind) -> impl FnOnce() -> Result<Conn, String> + Send + 'static {
+    admin_access::connector_in(&app.project, kind, app.path.as_deref().and_then(|p| p.parent()))
+}
 
-fn fetch<T, F, J>(ctx: &egui::Context, key: String, make: F) -> Option<Result<T, String>>
-where T: Clone + Send + Sync + 'static, F: FnOnce() -> J, J: FnOnce() -> Result<T, String> + Send + 'static {
+pub(crate) fn fetch<T, F, J>(ctx: &egui::Context, key: String, make: F) -> Option<Result<T, String>>
+where
+    T: Clone + Send + Sync + 'static,
+    F: FnOnce() -> J,
+    J: FnOnce() -> Result<T, String> + Send + 'static,
+{
     let stamp: u64 = ctx.data(|d| d.get_temp(Id::new(STAMP))).unwrap_or_default();
     let id = Id::new(("backend-data", key, generation(), stamp));
     let pending = match ctx.data(|d| d.get_temp::<Pending<T>>(id)) {
@@ -73,8 +182,14 @@ where T: Clone + Send + Sync + 'static, F: FnOnce() -> J, J: FnOnce() -> Result<
     r
 }
 
-fn act(app: &FlowApp, ctx: &egui::Context, kind: Kind, done: String, work: impl FnOnce(&Conn) -> Result<(), String> + Send + 'static) {
-    let connect = admin_access::connector(&app.project, kind);
+pub(crate) fn act(
+    app: &FlowApp,
+    ctx: &egui::Context,
+    kind: Kind,
+    done: String,
+    work: impl FnOnce(&Conn) -> Result<(), String> + Send + 'static,
+) {
+    let connect = connect_of(app, kind);
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         match connect().and_then(|c| work(&c)) {
@@ -84,6 +199,60 @@ fn act(app: &FlowApp, ctx: &egui::Context, kind: Kind, done: String, work: impl 
         refresh();
         ctx.request_repaint();
     });
+}
+
+pub(crate) fn act_msg(
+    app: &FlowApp,
+    ctx: &egui::Context,
+    kind: Kind,
+    fallback: String,
+    work: impl FnOnce(&Conn) -> Result<String, String> + Send + 'static,
+) {
+    let connect = connect_of(app, kind);
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        match connect().and_then(|c| work(&c)) {
+            Ok(msg) => {
+                let shown = if msg.trim().is_empty() { fallback } else { msg };
+                kit::show_toast(&ctx, &shown);
+            }
+            Err(e) => kit::show_toast_kind(&ctx, &e, true),
+        }
+        refresh();
+        ctx.request_repaint();
+    });
+}
+
+pub(crate) fn listed<T: Clone + Send + Sync + 'static>(
+    app: &mut FlowApp,
+    ui: &mut Ui,
+    kind: Kind,
+    key: String,
+    work: impl FnOnce(Conn) -> Result<T, String> + Send + 'static,
+) -> Option<T> {
+    let make = || connect_of(app, kind);
+    match fetch(ui.ctx(), format!("{}-{key}", kind.name()), move || {
+        let connect = make();
+        move || work(connect()?)
+    }) {
+        None => { loading(ui); None }
+        Some(Err(e)) => { notice(app, ui, kind, &e); None }
+        Some(Ok(t)) => Some(t),
+    }
+}
+
+pub(crate) fn db_scope(p: &crate::core::model::Project, kind: Kind) -> Option<String> {
+    match kind {
+        Kind::Appwrite => {
+            let db = crate::setting::integration::appwrite::database_id(p);
+            (!db.trim().is_empty()).then_some(db)
+        }
+        Kind::Supabase => {
+            let s = crate::core::project_setting::supabase::SCHEMA.or(p, "public");
+            (!s.trim().is_empty()).then_some(s)
+        }
+        Kind::Firebase | Kind::Sqlite => None,
+    }
 }
 
 pub fn enabled(app: &FlowApp) -> Vec<Kind> {
@@ -98,6 +267,7 @@ pub fn section_name(kind: Kind, s: Section) -> String {
         Section::Secrets => t!("build-backend-secrets"),
         Section::Push => t!("build-backend-push"),
         Section::Functions => kind.functions().to_string(),
+        Section::Settings => t!("build-backend-section-settings"),
     }
 }
 
@@ -109,12 +279,14 @@ fn section_glyph(s: Section) -> char {
         Section::Secrets => icon::LOCK,
         Section::Push => '\u{e1f1}',
         Section::Functions => icon::ZAP,
+        Section::Settings => icon::SETTINGS,
     }
 }
 
 pub fn open(app: &mut FlowApp, ctx: &egui::Context, kind: Kind, section: Section) {
     app.left = LeftTab::Backend;
     let mut v: View = kit::get(ctx, KEY);
+    let section = if kind.sections().contains(&section) { section } else { Section::Database };
     v = View { kind: Some(kind), section, ..v };
     v.table = None;
     v.edit = None;
@@ -122,7 +294,7 @@ pub fn open(app: &mut FlowApp, ctx: &egui::Context, kind: Kind, section: Section
     kit::set(ctx, KEY, v);
 }
 
-fn open_settings(app: &mut FlowApp, kind: Kind) {
+pub(crate) fn open_settings(app: &mut FlowApp, kind: Kind) {
     app.left = LeftTab::Settings;
     crate::setting::go_to(&mut app.schema, kind.name());
 }
@@ -181,6 +353,10 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     }
     ui.painter().hline(area.left()..=area.right(), area.top() + 44.0, Stroke::new(1.0, color(ui, Role::FormRule)));
     let kind = v.kind.unwrap_or(kind);
+    let sections = kind.sections();
+    if !sections.contains(&v.section) {
+        v.section = Section::Database;
+    }
     let hy = area.top() + 62.0;
     crate::setting::app_setting::backend::logo(ui, kind.name(), Rect::from_min_size(pos2(x, hy), vec2(28.0, 28.0)));
     let name = kit::text(ui, pos2(x + 38.0, hy + 14.0), Align2::LEFT_CENTER, kind.name(), kit::semibold(22.0), color(ui, Role::FormText));
@@ -192,7 +368,10 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         let val = kit::text(ui, pos2(l.right() + 8.0, cy), Align2::LEFT_CENTER, &shown, egui::FontId::monospace(12.0), color(ui, Role::FormText));
         if !value.is_empty() {
             let copy = kit::glyph(ui, pos2(val.right() + 10.0, cy), icon::COPY, 11.0, color(ui, Role::FormTextMuted));
-            if ui.interact(copy.expand(3.0), Id::new(("backend-copy", i)), Sense::click()).clicked() { ui.ctx().copy_text(value); kit::show_toast(&ctx, &t!("build-backend-copied")); }
+            if ui.interact(copy.expand(3.0), Id::new(("backend-copy", i)), Sense::click()).clicked() {
+                ui.ctx().copy_text(value);
+                kit::show_toast(&ctx, &t!("build-backend-copied"));
+            }
         }
     }
     let settings = Rect::from_min_size(pos2(right - 150.0, hy - 2.0), vec2(150.0, 32.0));
@@ -204,9 +383,9 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let card = Rect::from_min_max(pos2(x, hy + 48.0), pos2(right, area.bottom() - 16.0));
     ui.painter().rect(card, 8, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
     kit::text(ui, pos2(card.left() + 22.0, card.top() + 26.0), Align2::LEFT_CENTER, &t!("build-backend-manage"), kit::semibold(13.0), color(ui, Role::FormTextMuted));
-    for (i, s) in Section::ALL.into_iter().enumerate() {
+    for (i, s) in sections.iter().copied().enumerate() {
         let r = Rect::from_min_size(pos2(card.left() + 10.0, card.top() + 46.0 + 34.0 * i as f32), vec2(NAV - 20.0, 30.0));
-        let hit = ui.interact(r, Id::new(("backend-section", i)), Sense::click());
+        let hit = ui.interact(r, Id::new(("backend-section", kind.name(), i)), Sense::click());
         let on = v.section == s;
         if on { ui.painter().rect_filled(r, 6, color(ui, Role::Accent)); } else if hit.hovered() { ui.painter().rect_filled(r, 6, color(ui, Role::BuildLeftRowHovered)); }
         let ink = color(ui, if on { Role::AccentText } else { Role::FormText });
@@ -219,36 +398,84 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     ui.painter().hline(content.x_range(), content.top() + BAR, Stroke::new(1.0, color(ui, Role::FormFieldEdge)));
     let body = Rect::from_min_max(pos2(content.left() + 24.0, content.top() + BAR + 1.0), pos2(content.right() - 24.0, content.bottom()));
     bar(ui, &mut v, kind, content);
+
     if v.section == Section::Functions && kind == Kind::Firebase {
-        let saved = app.left;
-        app.left = LeftTab::CloudFunctions;
-        crate::editor::canvas::workspace::two_columns(app, ui, body.expand2(vec2(12.0, 0.0)).shrink2(vec2(0.0, 10.0)), 300.0, crate::editor::data::sources::list, |app, ui| crate::editor::data::sources::editor(&mut app.local, &mut app.schema, &mut app.dart_preview, &mut app.editor, ui));
-        app.left = saved;
+        let bar_rect = Rect::from_min_max(pos2(body.left(), body.top() + 8.0), pos2(body.right(), body.top() + 44.0));
+        let below = Rect::from_min_max(pos2(body.left(), bar_rect.bottom() + 4.0), body.max);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(bar_rect), |ui| {
+            backend_panels::firebase_functions_bar(app, ui, &mut v);
+        });
+        if v.live_functions {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(below), |ui| {
+                egui::ScrollArea::vertical().id_salt("backend-firebase-live-fn").auto_shrink([false, false]).show(ui, |ui| {
+                    ui.add_space(12.0);
+                    backend_panels::functions(app, ui, &mut v, kind);
+                    ui.add_space(24.0);
+                });
+            });
+        } else {
+            let saved = app.left;
+            app.left = LeftTab::CloudFunctions;
+            crate::editor::canvas::workspace::two_columns(
+                app,
+                ui,
+                below.expand2(vec2(12.0, 0.0)).shrink2(vec2(0.0, 6.0)),
+                300.0,
+                crate::editor::data::sources::list,
+                |app, ui| crate::editor::data::sources::editor(&mut app.local, &mut app.schema, &mut app.dart_preview, &mut app.editor, ui),
+            );
+            app.left = saved;
+        }
     } else if v.section == Section::Push && kind == Kind::Firebase {
-        ui.scope_builder(egui::UiBuilder::new().max_rect(body.expand2(vec2(24.0, 0.0))), |ui| crate::setting::app_setting::push::page(app, ui));
+        let top_h = if v.push_open { 164.0 } else { 68.0 };
+        let top_rect = Rect::from_min_max(pos2(body.left(), body.top() + 8.0), pos2(body.right(), (body.top() + 8.0 + top_h).min(body.bottom())));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(top_rect), |ui| {
+            backend_panels::send_push_bar(app, ui, &mut v, kind);
+        });
+        let bottom = Rect::from_min_max(pos2(body.left() - 24.0, top_rect.bottom() + 4.0), pos2(body.right() + 24.0, body.bottom()));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(bottom), |ui| crate::setting::app_setting::push::page(app, ui));
+    } else if v.section == Section::Settings {
+        let settings_rect = Rect::from_min_max(pos2(content.left(), content.top() + BAR + 1.0), content.max);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(settings_rect), |ui| {
+            egui::ScrollArea::vertical().id_salt(("backend-settings", kind.name())).auto_shrink([false, false]).show(ui, |ui| {
+                ui.add_space(20.0);
+                backend_panels::settings(app, ui, content, kind);
+                ui.add_space(24.0);
+            });
+        });
     } else {
         ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
             egui::ScrollArea::vertical().id_salt(("backend-body", kind.name(), v.section as u8)).auto_shrink([false, false]).show(ui, |ui| {
                 ui.add_space(20.0);
                 match v.section {
-                    Section::Database => database(app, ui, &mut v, kind),
-                    Section::Storage => storage(app, ui, &mut v, kind),
-                    Section::Users => users(app, ui, &mut v, kind),
-                    Section::Secrets => secrets(app, ui, &mut v, kind),
-                    Section::Push => push(app, ui, kind),
-                    Section::Functions => functions(app, ui, kind),
+                    Section::Database => backend_panels::database(app, ui, &mut v, kind),
+                    Section::Storage => backend_panels::storage(app, ui, &mut v, kind),
+                    Section::Users => backend_panels::users(app, ui, &mut v, kind),
+                    Section::Secrets => backend_panels::secrets(app, ui, &mut v, kind),
+                    Section::Push => backend_panels::push(app, ui, &mut v, kind),
+                    Section::Functions if kind == Kind::Sqlite => {
+                        crate::setting::integration::sqlite::queries_view(app, ui, body.left());
+                    }
+                    Section::Functions => backend_panels::functions(app, ui, &mut v, kind),
+                    Section::Settings => {}
                 }
                 ui.add_space(24.0);
             });
         });
     }
+
     confirm(app, &ctx, &mut v, kind);
-    if kind == Kind::Firebase { crate::editor::data::sources::create_collection_dialog(&mut app.schema, &mut app.editor, &ctx); }
+    if kind == Kind::Firebase {
+        crate::editor::data::sources::create_collection_dialog(&mut app.schema, &mut app.editor, &ctx);
+    }
+    crate::setting::project_setup::firebase::page::overlays(app, &ctx);
+    crate::setting::integration::supabase::page::overlays(app, &ctx);
+    crate::setting::integration::sqlite::overlays(app, &ctx);
     kit::set(&ctx, KEY, v);
 }
 
 fn identity_lines(app: &FlowApp, kind: Kind) -> Vec<(String, String)> {
-    use crate::core::project_setting::{appwrite, firebase};
+    use crate::core::project_setting::{appwrite, firebase, sqlite as sqlite_setting};
     let p = &app.project;
     match kind {
         Kind::Firebase => {
@@ -261,6 +488,11 @@ fn identity_lines(app: &FlowApp, kind: Kind) -> Vec<(String, String)> {
             vec![("API URL".into(), url), ("MODE".into(), mode.into())]
         }
         Kind::Appwrite => vec![("ENDPOINT".into(), appwrite::ENDPOINT.or(p, "")), ("PROJECT".into(), appwrite::PROJECT_ID.or(p, ""))],
+        Kind::Sqlite => {
+            let db = crate::setting::integration::sqlite::database_name(p);
+            let file = sqlite_setting::DATABASE.or(p, "Auto");
+            vec![("DATABASE".into(), db), ("FILE".into(), if file.trim().is_empty() { "Auto".into() } else { file })]
+        }
     }
 }
 
@@ -294,8 +526,10 @@ fn bar(ui: &mut Ui, v: &mut View, kind: Kind, content: Rect) {
 
 fn empty(app: &mut FlowApp, ui: &mut Ui, area: Rect) {
     let c = area.center();
+    let count = Kind::ALL.len() as f32;
+    let start = c.x - (count - 1.0) * 30.0;
     for (i, k) in Kind::ALL.into_iter().enumerate() {
-        crate::setting::app_setting::backend::logo(ui, k.name(), Rect::from_center_size(pos2(c.x - 60.0 + 60.0 * i as f32, c.y - 90.0), vec2(36.0, 36.0)));
+        crate::setting::app_setting::backend::logo(ui, k.name(), Rect::from_center_size(pos2(start + 60.0 * i as f32, c.y - 90.0), vec2(36.0, 36.0)));
     }
     kit::text(ui, pos2(c.x, c.y - 36.0), Align2::CENTER_CENTER, &t!("build-backend-empty-title"), kit::semibold(18.0), color(ui, Role::FormText));
     kit::text(ui, pos2(c.x, c.y - 10.0), Align2::CENTER_CENTER, &t!("build-backend-empty-text"), kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
@@ -306,7 +540,7 @@ fn empty(app: &mut FlowApp, ui: &mut Ui, area: Rect) {
     }
 }
 
-fn title(ui: &mut Ui, title: &str, subtitle: &str) -> Rect {
+pub(crate) fn title(ui: &mut Ui, title: &str, subtitle: &str) -> Rect {
     let r = kit::row(ui, 46.0);
     kit::text(ui, pos2(r.left(), r.top() + 11.0), Align2::LEFT_CENTER, title, kit::semibold(20.0), color(ui, Role::FormText));
     kit::text(ui, pos2(r.left(), r.top() + 36.0), Align2::LEFT_CENTER, subtitle, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
@@ -314,23 +548,53 @@ fn title(ui: &mut Ui, title: &str, subtitle: &str) -> Rect {
     r
 }
 
-fn tool(ui: &mut Ui, r: Rect, g: char, label: &str, id: &str) -> bool {
-    let w = ui.painter().layout_no_wrap(label.to_string(), kit::regular(kit::BODY), Color32::WHITE).size().x + 44.0;
-    let b = Rect::from_min_size(pos2(r.right() - w, r.top()), vec2(w, 32.0));
+pub(crate) fn tool_width(ui: &Ui, label: &str) -> f32 {
+    ui.painter().layout_no_wrap(label.to_string(), kit::regular(kit::BODY), Color32::WHITE).size().x + 44.0
+}
+
+pub(crate) fn tool_btn(ui: &mut Ui, right_x: &mut f32, top: f32, g: char, label: &str, id: &str, active: bool) -> bool {
+    let w = tool_width(ui, label);
+    let b = Rect::from_min_size(pos2(*right_x - w, top), vec2(w, 32.0));
+    *right_x = b.left() - 8.0;
     let hit = ui.interact(b, Id::new(("backend-button", id)), Sense::click());
-    kit::outlined(ui, b, hit.hovered(), color(ui, Role::FormFieldEdge));
-    kit::glyph(ui, pos2(b.left() + 17.0, b.center().y), g, 13.0, color(ui, Role::FormText));
-    kit::text(ui, pos2(b.left() + 31.0, b.center().y), Align2::LEFT_CENTER, label, kit::regular(kit::BODY), color(ui, Role::FormText));
+    if active {
+        ui.painter().rect(b, 6, color(ui, Role::Accent), Stroke::new(1.0, color(ui, Role::Accent)), StrokeKind::Inside);
+        let ink = color(ui, Role::AccentText);
+        kit::glyph(ui, pos2(b.left() + 17.0, b.center().y), g, 13.0, ink);
+        kit::text(ui, pos2(b.left() + 31.0, b.center().y), Align2::LEFT_CENTER, label, kit::regular(kit::BODY), ink);
+    } else {
+        kit::outlined(ui, b, hit.hovered(), color(ui, Role::FormFieldEdge));
+        kit::glyph(ui, pos2(b.left() + 17.0, b.center().y), g, 13.0, color(ui, Role::FormText));
+        kit::text(ui, pos2(b.left() + 31.0, b.center().y), Align2::LEFT_CENTER, label, kit::regular(kit::BODY), color(ui, Role::FormText));
+    }
     hit.clicked()
 }
 
-fn notice(app: &mut FlowApp, ui: &mut Ui, kind: Kind, message: &str) {
+pub(crate) fn danger_tool_btn(ui: &mut Ui, right_x: &mut f32, top: f32, g: char, label: &str, id: &str) -> bool {
+    let w = tool_width(ui, label);
+    let b = Rect::from_min_size(pos2(*right_x - w, top), vec2(w, 32.0));
+    *right_x = b.left() - 8.0;
+    let hit = ui.interact(b, Id::new(("backend-danger-btn", id)), Sense::click());
+    ui.painter().rect(
+        b,
+        6,
+        if hit.hovered() { color(ui, Role::DangerSurface) } else { Color32::TRANSPARENT },
+        Stroke::new(1.0, color(ui, Role::DangerEdge)),
+        StrokeKind::Inside,
+    );
+    let ink = color(ui, Role::ErrorText);
+    kit::glyph(ui, pos2(b.left() + 17.0, b.center().y), g, 13.0, ink);
+    kit::text(ui, pos2(b.left() + 31.0, b.center().y), Align2::LEFT_CENTER, label, kit::regular(kit::BODY), ink);
+    hit.clicked()
+}
+
+pub(crate) fn notice(app: &mut FlowApp, ui: &mut Ui, kind: Kind, message: &str) {
     let width = ui.available_width();
-    let h = kit::paragraph_height(ui, message, kit::regular(kit::BODY), width - 200.0, 19.0) + 20.0;
+    let h = kit::paragraph_height(ui, message, kit::regular(kit::BODY), (width - 200.0).max(160.0), 19.0) + 20.0;
     let r = kit::row(ui, h.max(44.0));
     ui.painter().rect(r, 6, color(ui, Role::WarningFill), Stroke::new(1.0, color(ui, Role::WarningEdge)), StrokeKind::Inside);
     kit::glyph(ui, pos2(r.left() + 18.0, r.top() + 21.0), icon::TRIANGLE_ALERT, 13.0, color(ui, Role::Warning));
-    kit::paragraph(ui, pos2(r.left() + 36.0, r.top() + 12.0), message, kit::regular(kit::BODY), color(ui, Role::FormText), width - 200.0, 19.0);
+    kit::paragraph(ui, pos2(r.left() + 36.0, r.top() + 12.0), message, kit::regular(kit::BODY), color(ui, Role::FormText), (width - 200.0).max(160.0), 19.0);
     if message == admin::NO_ADMIN || message.contains("Project Settings") {
         let b = Rect::from_min_size(pos2(r.right() - 150.0, r.top() + 6.0), vec2(140.0, 32.0));
         if kit::secondary(ui, b, &t!("build-backend-settings"), ("backend-notice-settings", kind.name())).clicked() { open_settings(app, kind); }
@@ -338,205 +602,29 @@ fn notice(app: &mut FlowApp, ui: &mut Ui, kind: Kind, message: &str) {
     kit::space(ui, 16.0);
 }
 
-fn loading(ui: &mut Ui) {
+pub(crate) fn error_box(ui: &mut Ui, message: &str) {
+    let width = ui.available_width();
+    let wrap = (width - 48.0).max(160.0);
+    let h = kit::paragraph_height(ui, message, kit::regular(kit::BODY), wrap, 19.0) + 20.0;
+    let r = kit::row(ui, h.max(40.0));
+    ui.painter().rect(r, 6, color(ui, Role::DangerSurface), Stroke::new(1.0, color(ui, Role::DangerEdge)), StrokeKind::Inside);
+    kit::glyph(ui, pos2(r.left() + 18.0, r.top() + 20.0), icon::TRIANGLE_ALERT, 13.0, color(ui, Role::ErrorText));
+    kit::paragraph(ui, pos2(r.left() + 36.0, r.top() + 11.0), message, kit::regular(kit::BODY), color(ui, Role::ErrorText), wrap, 19.0);
+    kit::space(ui, 12.0);
+}
+
+pub(crate) fn loading(ui: &mut Ui) {
     let r = kit::row(ui, 30.0);
     kit::text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, &t!("build-backend-loading"), kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
 }
 
-fn known_tables(app: &FlowApp, kind: Kind) -> Vec<String> {
-    match kind {
-        Kind::Firebase => app.project.collections.iter().map(|c| c.name.clone()).collect(),
-        Kind::Supabase => crate::core::project_setting::supabase::SCHEMA_JSON.parse::<Value>(&app.project)
-            .map(|s| crate::setting::integration::supabase::backend::schema_tables(&s).into_iter().map(|t| t.name).collect()).unwrap_or_default(),
-        Kind::Appwrite => {
-            let db = crate::setting::integration::appwrite::database_id(&app.project);
-            crate::setting::integration::appwrite::collections(&app.project).map(|t| format!("{db}/{}", t.name)).collect()
-        }
-    }
+pub(crate) fn empty_line(ui: &mut Ui, s: &str) {
+    let r = kit::row(ui, 36.0);
+    kit::text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, s, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
 }
 
-fn database(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
-    if let Some((id, name)) = v.table.clone() {
-        if v.edit.is_some() { return edit_row(app, ui, v, kind, &id, &name); }
-        return records(app, ui, v, kind, &id, &name);
-    }
-    let r = title(ui, &t!("build-backend-database"), &t!("build-backend-database-help"));
-    if kind == Kind::Firebase && tool(ui, Rect::from_min_size(pos2(r.right() - 200.0, r.top() + 4.0), vec2(200.0, 32.0)), icon::PLUS, &t!("build-data-create-collection"), "new-collection") {
-        crate::editor::data::sources::open_create_collection(ui.ctx());
-    }
-    let known = known_tables(app, kind);
-    let connect = || admin_access::connector(&app.project, kind);
-    let k2 = known.clone();
-    let result = fetch(ui.ctx(), format!("{}-tables", kind.name()), move || { let c = connect(); move || c()?.tables(&k2) });
-    let tables: Vec<Table> = match result {
-        None => { loading(ui); known.iter().map(|n| Table { id: n.clone(), name: n.clone(), count: None }).collect() }
-        Some(Ok(t)) => t,
-        Some(Err(e)) => { notice(app, ui, kind, &e); known.iter().map(|n| Table { id: n.clone(), name: n.clone(), count: None }).collect() }
-    };
-    if tables.is_empty() {
-        let r = kit::row(ui, 40.0);
-        kit::text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, &t!("build-backend-no-tables"), kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
-        return;
-    }
-    let width = ui.available_width();
-    let columns = if width > 900.0 { 3 } else if width > 560.0 { 2 } else { 1 };
-    let w = (width - 12.0 * (columns as f32 - 1.0)) / columns as f32;
-    for chunk in tables.chunks(columns) {
-        let r = kit::row(ui, 40.0);
-        for (i, t) in chunk.iter().enumerate() {
-            let c = Rect::from_min_size(pos2(r.left() + (w + 12.0) * i as f32, r.top()), vec2(w, 40.0));
-            let hit = ui.interact(c, Id::new(("backend-table", &t.id)), Sense::click());
-            ui.painter().rect(c, 6, if hit.hovered() { color(ui, Role::BuildLeftRowHovered) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
-            kit::glyph(ui, pos2(c.left() + 18.0, c.center().y), icon::DATABASE, 13.0, color(ui, Role::FormTextMuted));
-            kit::text(ui, pos2(c.left() + 36.0, c.center().y), Align2::LEFT_CENTER, &t.name, egui::FontId::monospace(12.5), color(ui, Role::FormText));
-            let count = t.count.map(|n| if n == 1 { t!("build-backend-row") } else { let n = n.to_string(); t!("build-backend-rows", count = n.as_str()) }).unwrap_or_else(|| "—".into());
-            kit::text(ui, pos2(c.right() - 14.0, c.center().y), Align2::RIGHT_CENTER, &count, egui::FontId::monospace(11.5), color(ui, Role::FormTextMuted));
-            if hit.clicked() { v.table = Some((t.id.clone(), t.name.clone())); v.schema = false; }
-        }
-        kit::space(ui, 10.0);
-    }
-}
-
-fn columns(app: &FlowApp, kind: Kind, table: &str, rows: &[Row]) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    if kind == Kind::Firebase || kind == Kind::Appwrite { out.push("id".into()); }
-    if kind == Kind::Firebase {
-        if let Some(c) = app.project.collections.iter().find(|c| c.name == table) { out.extend(c.fields.iter().map(|f| f.name.clone())); }
-    }
-    for r in rows { for k in r.values.keys() { if !out.contains(k) { out.push(k.clone()); } } }
-    out
-}
-
-fn cell(row: &Row, column: &str, kind: Kind) -> String {
-    if column == "id" && kind != Kind::Supabase { return row.id.clone(); }
-    row.values.get(column).map(admin::shown).unwrap_or_default()
-}
-
-fn records(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind, id: &str, name: &str) {
-    let r = title(ui, &t!("build-backend-records", table = name), &t!("build-backend-records-help"));
-    let add = Rect::from_min_size(pos2(r.right() - 120.0, r.top() + 4.0), vec2(120.0, 32.0));
-    let connect = || admin_access::connector(&app.project, kind);
-    let table = id.to_string();
-    let result = fetch(ui.ctx(), format!("{}-rows-{id}", kind.name()), move || { let c = connect(); move || c()?.rows(&table) });
-    let rows = match &result { Some(Ok(r)) => r.clone(), _ => vec![] };
-    let cols = columns(app, kind, name, &rows);
-    if tool(ui, add, icon::PLUS, &t!("build-backend-add-row"), "add-row") {
-        v.edit = Some(Edit { id: None, fields: cols.iter().filter(|c| *c != "id").map(|c| (c.clone(), String::new(), None)).collect(), extra: String::new() });
-    }
-    if kind == Kind::Firebase && app.project.collections.iter().any(|c| c.name == name) {
-        let label = if v.schema { t!("build-backend-hide-schema") } else { t!("build-backend-schema") };
-        if tool(ui, Rect::from_min_size(pos2(add.left() - 140.0, add.top()), vec2(130.0, 32.0)), icon::SLIDERS, &label, "schema") { v.schema = !v.schema; }
-        if v.schema {
-            let i = app.project.collections.iter().position(|c| c.name == name).unwrap_or(0);
-            let names = crate::editor::data::values::type_names(&app.project);
-            let collection = &mut app.project.setup().collections[i];
-            crate::editor::data::values::field_table(ui, &mut collection.fields, false, true, &names, &[], "");
-            ui.add_space(8.0);
-            if ui.button(t!("build-canvas-add-field")).clicked() {
-                let n = (1..).map(|n| format!("field{n}")).find(|n| !collection.fields.iter().any(|f| &f.name == n)).unwrap();
-                collection.fields.push(crate::core::model::Variable::new(&n, crate::core::model::VarType::String, ""));
-            }
-            kit::space(ui, 20.0);
-        }
-    }
-    match result {
-        None => return loading(ui),
-        Some(Err(e)) => return notice(app, ui, kind, &e),
-        Some(Ok(_)) => {}
-    }
-    if rows.is_empty() {
-        let r = kit::row(ui, 40.0);
-        kit::text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, &t!("build-backend-no-rows"), kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
-        return;
-    }
-    let cw = 170.0;
-    egui::ScrollArea::horizontal().id_salt(("backend-records", id)).show(ui, |ui| {
-        let width = (cols.len() as f32 * cw).max(ui.available_width());
-        let head = ui.allocate_exact_size(vec2(width, 36.0), Sense::hover()).0;
-        for (i, c) in cols.iter().enumerate() {
-            let x = head.left() + cw * i as f32;
-            let clip = ui.painter().with_clip_rect(Rect::from_min_size(pos2(x, head.top()), vec2(cw - 12.0, 36.0)));
-            clip.text(pos2(x, head.center().y), Align2::LEFT_CENTER, c, kit::semibold(12.5), color(ui, Role::FormTextMuted));
-        }
-        ui.painter().hline(head.left()..=head.left() + width, head.bottom(), Stroke::new(1.0, color(ui, Role::FormFieldEdge)));
-        for row in rows.iter() {
-            let (r, hit) = ui.allocate_exact_size(vec2(width, 34.0), Sense::click());
-            if hit.hovered() { ui.painter().rect_filled(r, 0, color(ui, Role::BuildLeftRowHovered)); }
-            for (i, c) in cols.iter().enumerate() {
-                let x = r.left() + cw * i as f32;
-                let clip = ui.painter().with_clip_rect(Rect::from_min_size(pos2(x, r.top()), vec2(cw - 12.0, 34.0)));
-                clip.text(pos2(x, r.center().y), Align2::LEFT_CENTER, cell(row, c, kind), egui::FontId::monospace(11.5), color(ui, Role::FormText));
-            }
-            if hit.clicked() {
-                let fields = cols.iter().filter(|c| !(*c == "id" && kind != Kind::Supabase)).map(|c| (c.clone(), row.values.get(c).map(admin::shown).unwrap_or_default(), row.values.get(c).cloned())).collect();
-                v.edit = Some(Edit { id: Some(row.id.clone()), fields, extra: String::new() });
-            }
-        }
-    });
-}
-
-fn type_of(v: Option<&Value>) -> &'static str {
-    match v { Some(Value::Bool(_)) => "boolean", Some(Value::Number(_)) => "number", Some(Value::String(_)) => "string", Some(Value::Array(_)) => "array", Some(Value::Object(_)) => "map", Some(Value::Null) => "null", None => "new" }
-}
-
-fn edit_row(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind, id: &str, name: &str) {
-    let Some(mut e) = v.edit.take() else { return };
-    let heading = if e.id.is_some() { t!("build-backend-editing-in", table = name) } else { t!("build-backend-new-in", table = name) };
-    title(ui, &heading, &e.id.clone().unwrap_or_default());
-    let width = ui.available_width();
-    let field_w = (width * 0.5).min(460.0);
-    for (i, (key, text, before)) in e.fields.iter_mut().enumerate() {
-        let r = kit::row(ui, 62.0);
-        kit::text(ui, pos2(r.left(), r.top() + 18.0), Align2::LEFT_CENTER, key, kit::semibold(kit::BODY), color(ui, Role::FormText));
-        kit::text(ui, pos2(r.left(), r.top() + 38.0), Align2::LEFT_CENTER, type_of(before.as_ref()), kit::regular(kit::NOTE), color(ui, Role::FormTextMuted));
-        let f = Rect::from_min_size(pos2(r.right() - field_w, r.top() + 14.0), vec2(field_w, 32.0));
-        let fid = Id::new(("backend-edit-field", i));
-        kit::field_frame(ui, f, ui.memory(|m| m.has_focus(fid)), kit::Border::Normal);
-        let readonly = kind == Kind::Supabase && key.as_str() == "id" && e.id.is_some();
-        if readonly {
-            kit::text(ui, pos2(f.left() + 10.0, f.center().y), Align2::LEFT_CENTER, text, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
-        } else {
-            kit::line_edit(ui, f, fid, text, Some(&t!("build-backend-enter-value", field = key.as_str())), (10, 10), false);
-        }
-        ui.painter().hline(r.left()..=r.right(), r.bottom(), Stroke::new(1.0, color(ui, Role::FormFieldEdge)));
-    }
-    if kind != Kind::Supabase {
-        let r = kit::row(ui, 56.0);
-        let f = Rect::from_min_size(pos2(r.left(), r.top() + 12.0), vec2(240.0, 32.0));
-        let fid = Id::new("backend-edit-new-field");
-        kit::field_frame(ui, f, ui.memory(|m| m.has_focus(fid)), kit::Border::Normal);
-        kit::line_edit(ui, f, fid, &mut e.extra, Some(&t!("build-backend-new-field")), (10, 10), false);
-        let add = Rect::from_min_size(pos2(f.right() + 10.0, f.top()), vec2(90.0, 32.0));
-        if kit::secondary(ui, add, &t!("build-backend-add-field"), "backend-add-field").clicked() && !e.extra.trim().is_empty() && !e.fields.iter().any(|f| f.0 == e.extra.trim()) {
-            e.fields.push((e.extra.trim().to_string(), String::new(), None));
-            e.extra.clear();
-        }
-    }
-    kit::space(ui, 18.0);
-    let r = kit::row(ui, 34.0);
-    let save = Rect::from_min_size(pos2(r.right() - 110.0, r.top()), vec2(110.0, 34.0));
-    let cancel = Rect::from_min_size(pos2(save.left() - 96.0, r.top()), vec2(86.0, 34.0));
-    if kit::primary(ui, save, None, &t!("build-backend-save"), true, "backend-save-row").clicked() {
-        let values: Map<String, Value> = e.fields.iter()
-            .filter(|(k, text, before)| !(kind == Kind::Supabase && k.as_str() == "id" && e.id.is_some()) && match before { Some(b) => admin::shown(b) != *text, None => !text.trim().is_empty() })
-            .map(|(k, text, before)| (k.clone(), admin::typed(text, before.as_ref()))).collect();
-        let (table, row) = (id.to_string(), e.id.clone());
-        act(app, ui.ctx(), kind, t!("build-backend-saved"), move |c| c.save_row(&table, row.as_deref(), &values));
-        return;
-    }
-    if kit::secondary(ui, cancel, &t!("cancel"), "backend-cancel-row").clicked() { return; }
-    if let Some(row) = e.id.clone() {
-        let delete = Rect::from_min_size(r.min, vec2(110.0, 34.0));
-        let hit = ui.interact(delete, Id::new("backend-delete-row"), Sense::click());
-        ui.painter().rect(delete, 6, if hit.hovered() { color(ui, Role::DangerSurface) } else { Color32::TRANSPARENT }, Stroke::new(1.0, color(ui, Role::DangerEdge)), StrokeKind::Inside);
-        kit::text(ui, delete.center(), Align2::CENTER_CENTER, &t!("build-backend-delete-row"), kit::regular(kit::BODY), color(ui, Role::ErrorText));
-        if hit.clicked() { v.confirm = Some((Section::Database, row, id.to_string())); }
-    }
-    v.edit = Some(e);
-}
-
-fn list(ui: &mut Ui, items: &[Item], id: &str, delete: bool) -> (Option<usize>, Option<usize>) {
+pub(crate) fn list(ui: &mut Ui, items: &[Item], id: &str, delete: bool) -> (Option<usize>, Option<usize>) {
     let (mut picked, mut removed) = (None, None);
     let width = ui.available_width();
     for (i, item) in items.iter().enumerate() {
@@ -558,38 +646,7 @@ fn list(ui: &mut Ui, items: &[Item], id: &str, delete: bool) -> (Option<usize>, 
     (picked, removed)
 }
 
-fn listed<T: Clone + Send + Sync + 'static>(app: &mut FlowApp, ui: &mut Ui, kind: Kind, key: String, work: impl FnOnce(Conn) -> Result<T, String> + Send + 'static) -> Option<T> {
-    let make = || admin_access::connector(&app.project, kind);
-    match fetch(ui.ctx(), format!("{}-{key}", kind.name()), move || { let connect = make(); move || work(connect()?) }) {
-        None => { loading(ui); None }
-        Some(Err(e)) => { notice(app, ui, kind, &e); None }
-        Some(Ok(t)) => Some(t),
-    }
-}
-
-fn storage(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
-    if let Some(bucket) = v.bucket.clone() {
-        title(ui, &bucket, &t!("build-backend-files-help"));
-        let b = bucket.clone();
-        if let Some(files) = listed(app, ui, kind, format!("files-{bucket}"), move |c| c.files(&b)) {
-            if files.is_empty() { empty_line(ui, &t!("build-backend-no-files")); }
-            list(ui, &files, "files", false);
-        }
-        return;
-    }
-    title(ui, &t!("build-backend-storage"), &t!("build-backend-storage-help"));
-    if let Some(buckets) = listed(app, ui, kind, "buckets".into(), |c| c.buckets()) {
-        if buckets.is_empty() { empty_line(ui, &t!("build-backend-no-buckets")); }
-        if let (Some(i), _) = list(ui, &buckets, "buckets", false) { v.bucket = Some(buckets[i].id.clone()); }
-    }
-}
-
-fn empty_line(ui: &mut Ui, s: &str) {
-    let r = kit::row(ui, 36.0);
-    kit::text(ui, pos2(r.left(), r.center().y), Align2::LEFT_CENTER, s, kit::regular(kit::BODY), color(ui, Role::FormTextMuted));
-}
-
-fn pair_form(ui: &mut Ui, v: &mut (String, String), labels: (&str, &str), password: bool, id: &str) -> Option<bool> {
+pub(crate) fn pair_form(ui: &mut Ui, v: &mut (String, String), labels: (&str, &str), password: bool, id: &str) -> Option<bool> {
     let r = kit::row(ui, 36.0);
     let w = ((r.width() - 220.0) / 2.0).min(280.0);
     let a = Rect::from_min_size(r.min, vec2(w, 32.0));
@@ -608,80 +665,124 @@ fn pair_form(ui: &mut Ui, v: &mut (String, String), labels: (&str, &str), passwo
     out
 }
 
-fn users(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
-    let r = title(ui, &t!("build-backend-users"), &t!("build-backend-users-help"));
-    if v.user.is_none() && tool(ui, Rect::from_min_size(pos2(r.right() - 140.0, r.top() + 4.0), vec2(140.0, 32.0)), icon::USER_PLUS, &t!("build-backend-add-user"), "add-user") { v.user = Some(Default::default()); }
-    let link = kit::row(ui, 20.0);
-    let l = kit::text(ui, pos2(link.left(), link.center().y), Align2::LEFT_CENTER, &t!("build-backend-sign-in-methods"), kit::regular(kit::BODY), color(ui, Role::FormLink));
-    if ui.interact(l.expand(2.0), Id::new("backend-auth-link"), Sense::click()).clicked() { app.left = LeftTab::Settings; crate::setting::go_to(&mut app.schema, "Authentication"); }
-    kit::space(ui, 12.0);
-    if let Some(mut form) = v.user.take() {
-        match pair_form(ui, &mut form, ("email@example.com", &t!("build-backend-password")), true, "user") {
-            Some(true) => { let (email, password) = form.clone(); act(app, ui.ctx(), kind, t!("build-backend-user-added"), move |c| c.add_user(email.trim(), &password)); }
-            Some(false) => {}
-            None => v.user = Some(form),
+pub(crate) fn code_box(ui: &mut Ui, id: Id, text: &mut String, hint: &str, height: f32) {
+    let width = ui.available_width();
+    let rect = kit::row(ui, height);
+    let focused = ui.memory(|m| m.has_focus(id));
+    kit::field_frame(ui, rect, focused, kit::Border::Normal);
+    let inner = rect.shrink2(vec2(8.0, 6.0));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+        egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(inner.height()).auto_shrink([false, false]).show(ui, |ui| {
+            ui.add_sized(
+                vec2((width - 20.0).max(120.0), inner.height()),
+                egui::TextEdit::multiline(text)
+                    .id(id)
+                    .frame(false)
+                    .code_editor()
+                    .font(egui::FontId::monospace(12.5))
+                    .text_color(color(ui, Role::FormText))
+                    .hint_text(egui::RichText::new(hint).color(color(ui, Role::FormTextMuted)).font(egui::FontId::monospace(12.5))),
+            );
+        });
+    });
+}
+
+pub(crate) fn json_output_box(ui: &mut Ui, id: Id, text: &str, height: f32) {
+    let width = ui.available_width();
+    let rect = kit::row(ui, height);
+    ui.painter().rect(rect, 6, color(ui, Role::FormCard), Stroke::new(1.0, color(ui, Role::FormFieldEdge)), StrokeKind::Inside);
+    let inner = rect.shrink2(vec2(10.0, 8.0));
+    let mut copy_text = text.to_string();
+    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+        egui::ScrollArea::both().id_salt(id.with("out-scroll")).max_height(inner.height()).auto_shrink([false, false]).show(ui, |ui| {
+            ui.add_sized(
+                vec2((width - 24.0).max(120.0), inner.height()),
+                egui::TextEdit::multiline(&mut copy_text)
+                    .id(id.with("out"))
+                    .frame(false)
+                    .interactive(true)
+                    .code_editor()
+                    .font(egui::FontId::monospace(12.0))
+                    .text_color(color(ui, Role::FormText)),
+            );
+        });
+    });
+}
+
+pub(crate) fn column_to_var(col: &admin::Column) -> crate::core::model::Variable {
+    use crate::core::model::{VarType, Variable};
+    let ty = match col.ty.to_ascii_lowercase().as_str() {
+        "integer" | "int" | "bigint" => VarType::Integer,
+        "double" | "float" | "real" | "numeric" | "number" => VarType::Double,
+        "boolean" | "bool" => VarType::Boolean,
+        "datetime" | "timestamp" | "timestamptz" | "date" => VarType::DateTime,
+        "json" | "jsonb" => VarType::Json,
+        _ => VarType::String,
+    };
+    let mut v = Variable::new(&col.name, ty, col.default.as_deref().unwrap_or(""));
+    v.required = col.required;
+    v.is_list = col.is_list;
+    v
+}
+
+pub(crate) fn infer_mime(path: &std::path::Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "ico" => "image/x-icon",
+        "pdf" => "application/pdf",
+        "json" => "application/json",
+        "txt" | "log" | "md" => "text/plain",
+        "csv" => "text/csv",
+        "html" | "htm" => "text/html",
+        "css" => "text/css",
+        "js" | "mjs" => "application/javascript",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "zip" => "application/zip",
+        "wasm" => "application/wasm",
+        "db" | "sqlite" | "sqlite3" => "application/x-sqlite3",
+        _ => "application/octet-stream",
+    }
+}
+
+pub(crate) fn known_tables(app: &FlowApp, kind: Kind) -> Vec<String> {
+    match kind {
+        Kind::Firebase => app.project.collections.iter().map(|c| c.name.clone()).collect(),
+        Kind::Supabase => {
+            let mut out: Vec<String> = crate::core::project_setting::supabase::SCHEMA_JSON.parse::<Value>(&app.project)
+                .map(|s| crate::setting::integration::supabase::backend::schema_tables(&s).into_iter().map(|t| t.name).collect())
+                .unwrap_or_default();
+            for dt in app.project.data_types.iter().filter(|d| d.folder == "Supabase") {
+                if !out.contains(&dt.name) { out.push(dt.name.clone()); }
+            }
+            out
         }
-    }
-    if let Some(users) = listed(app, ui, kind, "users".into(), |c| c.users()) {
-        if users.is_empty() { empty_line(ui, &t!("build-backend-no-users")); }
-        if let (_, Some(i)) = list(ui, &users, "users", true) { v.confirm = Some((Section::Users, users[i].id.clone(), users[i].name.clone())); }
-    }
-}
-
-fn secrets(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
-    let r = title(ui, &t!("build-backend-secrets"), &t!("build-backend-secrets-help"));
-    if v.secret.is_none() && tool(ui, Rect::from_min_size(pos2(r.right() - 140.0, r.top() + 4.0), vec2(140.0, 32.0)), icon::PLUS, &t!("build-backend-add-secret"), "add-secret") { v.secret = Some(Default::default()); }
-    if let Some(mut form) = v.secret.take() {
-        match pair_form(ui, &mut form, ("NAME", &t!("build-backend-value")), true, "secret") {
-            Some(true) => { let (name, value) = form.clone(); act(app, ui.ctx(), kind, t!("build-backend-secret-saved"), move |c| c.set_secret(name.trim(), &value)); }
-            Some(false) => {}
-            None => v.secret = Some(form),
+        Kind::Appwrite => {
+            let db = crate::setting::integration::appwrite::database_id(&app.project);
+            crate::setting::integration::appwrite::collections(&app.project)
+                .map(|t| if db.is_empty() { t.name.clone() } else { format!("{db}/{}", t.name) })
+                .collect()
         }
-    }
-    if let Some(items) = listed(app, ui, kind, "secrets".into(), |c| c.secrets()) {
-        if items.is_empty() { empty_line(ui, &t!("build-backend-no-secrets")); }
-        if let (_, Some(i)) = list(ui, &items, "secrets", true) { v.confirm = Some((Section::Secrets, items[i].id.clone(), items[i].name.clone())); }
-    }
-}
-
-fn push(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
-    title(ui, &t!("build-backend-push"), &t!("build-backend-push-help"));
-    if kind == Kind::Supabase {
-        let width = ui.available_width();
-        let text = t!("build-backend-push-supabase");
-        let h = kit::paragraph_height(ui, &text, kit::regular(kit::BODY), width, 19.0);
-        let r = kit::row(ui, h);
-        kit::paragraph(ui, r.min, &text, kit::regular(kit::BODY), color(ui, Role::FormText), width, 19.0);
-        kit::space(ui, 14.0);
-        let r = kit::row(ui, 32.0);
-        if kit::secondary(ui, Rect::from_min_size(r.min, vec2(170.0, 32.0)), &t!("build-backend-push-use-firebase"), "backend-push-firebase").clicked() { open_settings(app, Kind::Firebase); }
-        if kit::secondary(ui, Rect::from_min_size(pos2(r.left() + 180.0, r.top()), vec2(150.0, 32.0)), "OneSignal", "backend-push-onesignal").clicked() { app.left = LeftTab::Settings; crate::setting::go_to(&mut app.schema, "OneSignal"); }
-        return;
-    }
-    if let Some(items) = listed(app, ui, kind, "push".into(), |c| c.push()) {
-        if items.is_empty() { empty_line(ui, &t!("build-backend-no-push")); }
-        list(ui, &items, "push", false);
-    }
-}
-
-fn functions(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
-    title(ui, kind.functions(), &t!("build-backend-functions-help"));
-    if let Some(items) = listed(app, ui, kind, "functions".into(), |c| c.functions()) {
-        if items.is_empty() { empty_line(ui, &t!("build-backend-no-functions")); }
-        list(ui, &items, "functions", false);
+        Kind::Sqlite => vec![],
     }
 }
 
 fn confirm(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, kind: Kind) {
-    let Some((section, id, name)) = v.confirm.clone() else { return };
+    let Some(target) = v.confirm.clone() else { return };
     kit::dim_alpha(ctx, "backend-confirm-dim", 115);
     let rect = Rect::from_center_size(ctx.content_rect().center(), vec2(400.0, 130.0));
     let mut close = false;
     egui::Area::new(Id::new("backend-confirm")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
         ui.painter().rect(rect, 12, color(ui, Role::FormSurface), Stroke::new(1.0, color(ui, Role::FormChipEdge)), StrokeKind::Inside);
-        let shown = if name.is_empty() { id.clone() } else { name.clone() };
-        kit::paragraph(ui, pos2(rect.left() + 24.0, rect.top() + 22.0), &t!("build-backend-delete-question", name = shown.as_str()), kit::semibold(14.0), color(ui, Role::BuildSettingBright), 352.0, 21.0);
+        let shown = target.label();
+        kit::paragraph(ui, pos2(rect.left() + 24.0, rect.top() + 22.0), &t!("build-backend-delete-question", name = shown), kit::semibold(14.0), color(ui, Role::BuildSettingBright), 352.0, 21.0);
         let delete = Rect::from_min_size(pos2(rect.right() - 96.0, rect.bottom() - 46.0), vec2(72.0, 32.0));
         let cancel = Rect::from_min_size(pos2(delete.left() - 84.0, delete.top()), vec2(76.0, 32.0));
         if kit::secondary(ui, cancel, &t!("cancel"), "backend-confirm-cancel").clicked() { close = true; }
@@ -691,13 +792,42 @@ fn confirm(app: &mut FlowApp, ctx: &egui::Context, v: &mut View, kind: Kind) {
         if hit.clicked() {
             close = true;
             let done = t!("build-backend-deleted");
-            match section {
-                Section::Users => act(app, ctx, kind, done, move |c| c.delete_user(&id)),
-                Section::Secrets => act(app, ctx, kind, done, move |c| c.delete_secret(&id)),
-                _ => {
-                    let table = name.clone();
+            match target.clone() {
+                ConfirmTarget::Row { table, id } => {
                     v.edit = None;
-                    act(app, ctx, kind, done, move |c| c.delete_row(&table, &id));
+                    act(app, ctx, kind, done, move |c| c.delete_row(&table, &id).map(|_| ()));
+                }
+                ConfirmTarget::Table { id, name } => {
+                    match kind {
+                        Kind::Firebase => app.project.setup().collections.retain(|c| c.name != name && c.name != id),
+                        Kind::Supabase => app.project.setup().data_types.retain(|d| !(d.folder == "Supabase" && (d.name == name || d.name == id))),
+                        Kind::Appwrite => {
+                            let short = name.rsplit('/').next().unwrap_or(&name);
+                            app.project.setup().data_types.retain(|d| !(d.folder == "Appwrite" && (d.name == name || d.name == short)));
+                        }
+                        Kind::Sqlite => {}
+                    }
+                    v.table = None;
+                    v.edit = None;
+                    v.schema = false;
+                    act(app, ctx, kind, done, move |c| c.delete_table(&id).map(|_| ()));
+                }
+                ConfirmTarget::Bucket { id, .. } => {
+                    if v.bucket.as_deref() == Some(id.as_str()) { v.bucket = None; }
+                    act(app, ctx, kind, done, move |c| c.delete_bucket(&id).map(|_| ()));
+                }
+                ConfirmTarget::File { bucket, id, .. } => {
+                    act(app, ctx, kind, done, move |c| c.delete_file(&bucket, &id).map(|_| ()));
+                }
+                ConfirmTarget::User { id, .. } => {
+                    act(app, ctx, kind, done, move |c| c.delete_user(&id).map(|_| ()));
+                }
+                ConfirmTarget::Secret { id, .. } => {
+                    act(app, ctx, kind, done, move |c| c.delete_secret(&id).map(|_| ()));
+                }
+                ConfirmTarget::Function { id, .. } => {
+                    if v.func_invoke.as_ref().is_some_and(|f| f.id == id) { v.func_invoke = None; }
+                    act(app, ctx, kind, done, move |c| c.delete_function(&id).map(|_| ()));
                 }
             }
         }
@@ -723,7 +853,12 @@ mod tests {
         app.left = LeftTab::Backend;
         let p = app.project.setup();
         crate::setting::project_setup::firebase::export::disconnect(p);
-        for flag in [crate::core::project_setting::firebase::ENABLED, crate::core::project_setting::supabase::ENABLED, crate::core::project_setting::appwrite::ENABLED] { flag.set(p, false); }
+        for flag in [
+            crate::core::project_setting::firebase::ENABLED,
+            crate::core::project_setting::supabase::ENABLED,
+            crate::core::project_setting::appwrite::ENABLED,
+            crate::core::project_setting::sqlite::ENABLED,
+        ] { flag.set(p, false); }
         crate::core::project_setting::local::SUPABASE.clear(p);
         app
     }
@@ -769,7 +904,7 @@ mod tests {
         crate::core::project_setting::appwrite::ENABLED.set(app.project.scope(), true);
         crate::core::project_setting::firebase::ENABLED.set(app.project.scope(), true);
         let shown = texts(&ctx, &mut app);
-        for s in ["Firebase", "Supabase", "Appwrite", "Database", "Storage", "Users", "Secrets", "Push Notifications", "Cloud Functions"] {
+        for s in ["Firebase", "Supabase", "Appwrite", "Database", "Storage", "Users", "Secrets", "Push Notifications", "Cloud Functions", "Settings"] {
             assert!(shown.iter().any(|t| t == s), "{s}: {shown:?}");
         }
         click(&ctx, &mut app, SIZE, "Supabase");
@@ -784,6 +919,29 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
         panic!("without an endpoint the Database section says what to set");
+    }
+
+    #[test]
+    fn sqlite_tab_appears_when_enabled_with_its_sections() {
+        let ctx = egui::Context::default();
+        let mut app = backend_tab(&ctx);
+        crate::core::project_setting::sqlite::ENABLED.set(app.project.scope(), true);
+        assert_eq!(enabled(&app), [Kind::Sqlite]);
+        let shown = texts(&ctx, &mut app);
+        assert!(shown.iter().any(|t| t == "SQLite"), "{shown:?}");
+        assert!(shown.iter().any(|t| t == &t!("build-backend-database")), "{shown:?}");
+        assert!(shown.iter().any(|t| t == Kind::Sqlite.functions()), "{shown:?}");
+        assert!(shown.iter().any(|t| t == &t!("build-backend-section-settings")), "{shown:?}");
+        assert!(!shown.iter().any(|t| t == &t!("build-backend-storage")), "{shown:?}");
+    }
+
+    #[test]
+    fn all_four_backends_include_settings_section() {
+        for kind in Kind::ALL {
+            assert!(kind.sections().contains(&Section::Database), "{kind:?} missing Database");
+            assert!(kind.sections().contains(&Section::Settings), "{kind:?} missing Settings");
+            assert_eq!(section_name(kind, Section::Settings), t!("build-backend-section-settings"));
+        }
     }
 
     #[test]
@@ -819,4 +977,3 @@ mod tests {
         assert!(shown.iter().any(|t| *t == t!("build-data-create-collection")));
     }
 }
-

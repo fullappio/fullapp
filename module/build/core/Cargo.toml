@@ -29,3 +29,4 @@ yaml-rust2 = "0.10"
 regex = "1.13"
 miniz_oxide = "0.8"
 serde_ignored = "0.1.14"
+rusqlite = { version = "0.32", features = ["bundled"] }

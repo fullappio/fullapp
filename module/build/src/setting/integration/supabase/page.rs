@@ -38,7 +38,28 @@ fn view(app: &mut FlowApp, ctx: &egui::Context) -> View {
 pub fn section_body(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     let ctx = ui.ctx().clone();
     let mut v = view(app, &ctx);
-    body(app, ui, &mut v, card, x);
+    let open_backend = body(app, ui, &mut v, card, x, false);
+    fullapp_ui::control::set(&ctx, VIEW, v);
+    if open_backend {
+        crate::editor::data::backend::open(app, &ctx, crate::setting::integration::admin::Kind::Supabase, crate::setting::integration::admin::Section::Settings);
+    }
+}
+
+pub fn advanced_settings(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
+    let ctx = ui.ctx().clone();
+    let mut v = view(app, &ctx);
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
+    if connected(&app.project).is_some() {
+        let key = api_key(&app.project);
+        if !key.is_empty() {
+            let r = kit::row(ui, 20.0);
+            kit::text_at(ui, x, r.center().y, &t!("build-setting-supabase-public-key", key = masked(&key).as_str()), regular(NOTE), color(ui, Role::FormTextMuted));
+            kit::space(ui, 12.0);
+        }
+    }
+    options(app, ui, &mut v, x, right);
+    tables(app.project.scope(), ui, card, x);
+    space(ui, 30.0);
     fullapp_ui::control::set(&ctx, VIEW, v);
 }
 
@@ -277,10 +298,10 @@ fn content(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     let origin = ui.cursor().top();
     header(ui, x);
     kit::goto(ui, origin + 92.0);
-    body(app, ui, v, card, x);
+    let _ = body(app, ui, v, card, x, true);
 }
 
-fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
+fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32, show_advanced: bool) -> bool {
     if crate::run::local_backend::supabase(&app.project) {
         let top = ui.cursor().top();
         let area = Rect::from_min_size(egui::pos2(x, top), vec2(ui.max_rect().right().min(x + fullapp_ui::control::WIDE) - x, 600.0));
@@ -289,13 +310,14 @@ fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
     }
     let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     let is_self_hosted = connected(&app.project).is_none() && (v.manual || !api_url(&app.project).is_empty());
+    let mut open_backend = false;
     kit::fold_card(ui, Id::new("supabase-connection"), x, right, &t!("build-setting-supabase-connection"), None, |ui, top| {
         kit::goto(ui, top + 50.0);
         let (cx, cright) = (x + 24.0, right - 24.0);
         if let Some(project) = connected(&app.project) {
-            connected_view(app, ui, v, cx, cright, &project);
+            open_backend = connected_view(app, ui, v, cx, cright, &project, show_advanced);
         } else if is_self_hosted {
-            self_hosted(app, ui, v, cx, cright);
+            open_backend = self_hosted(app, ui, v, cx, cright, show_advanced);
         } else {
             sign_in(ui, v, cx, cright);
         }
@@ -306,10 +328,11 @@ fn body(app: &mut FlowApp, ui: &mut Ui, v: &mut View, card: Rect, x: f32) {
         kit::space(ui, 16.0);
         crate::setting::app_setting::admin_access::block(ui, app.project.scope(), x, (right - x).min(760.0), crate::setting::integration::admin::Kind::Supabase);
     }
-    if v.advanced {
+    if show_advanced && v.advanced {
         tables(app.project.scope(), ui, card, x);
     }
     space(ui, 30.0);
+    open_backend
 }
 
 fn note(ui: &mut Ui, x: f32, width: f32, s: &str, role: Role) {
@@ -366,8 +389,8 @@ fn advanced_toggle(ui: &mut Ui, x: f32, open: &mut bool, id: &str) {
     if hit.clicked() { *open = !*open; }
 }
 
-/// Branché par OAuth : le projet, ses actions, et les options avancées repliées par défaut.
-fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, project: &(String, String, String)) {
+/// Branché par OAuth : le projet et ses actions.
+fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, project: &(String, String, String), show_advanced: bool) -> bool {
     let (_, name, organization) = project;
     let r = kit::row(ui, 24.0);
     kit::glyph(ui, pos2(x + 7.0, r.center().y), icon::CIRCLE_CHECK, 14.0, color(ui, Role::SuccessMuted));
@@ -391,7 +414,12 @@ fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f
     let disconnect = Rect::from_min_size(pos2(reimport.right() + 10.0, r.top()), vec2(120.0, 32.0));
     if kit::secondary(ui, disconnect, &t!("build-setting-supabase-disconnect"), "supabase-disconnect").clicked() && idle {
         disconnect_project(app.project.scope(), v);
-        return;
+        return false;
+    }
+    if !show_advanced {
+        kit::space(ui, 14.0);
+        let r = kit::row(ui, 22.0);
+        return link_at(ui, x, r.center().y, &t!("build-setting-supabase-open-backend"), "supabase-open-backend").1;
     }
     if v.bucket_list.is_none() && v.buckets.is_none() && !refresh_buckets(app, v) {
         v.bucket_list = Some(vec![]);
@@ -422,6 +450,7 @@ fn connected_view(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f
         kit::space(ui, 10.0);
         options(app, ui, v, x, right);
     }
+    false
 }
 
 fn fallback_hint(p: &Project, key: &crate::core::project_setting::Key) -> String {
@@ -432,7 +461,7 @@ fn fallback_hint(p: &Project, key: &crate::core::project_setting::Key) -> String
 }
 
 /// La saisie manuelle : serveur auto-hébergé, émulateur, backend local.
-fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32) {
+fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32, show_advanced: bool) -> bool {
     let width = (right - x).min(640.0);
     note(ui, x, width, &t!("build-setting-supabase-self-hosted-text"), Role::BuildSettingSupabaseNote);
     if sc::client().is_some() && connected(&app.project).is_none() {
@@ -500,12 +529,18 @@ fn self_hosted(app: &mut FlowApp, ui: &mut Ui, v: &mut View, x: f32, right: f32)
     }
     kit::space(ui, 8.0);
     if !api_url(p).is_empty() {
-        advanced_toggle(ui, x, &mut v.advanced, "supabase-advanced-toggle");
-        if v.advanced {
-            kit::space(ui, 10.0);
-            options(app, ui, v, x, right);
+        if show_advanced {
+            advanced_toggle(ui, x, &mut v.advanced, "supabase-advanced-toggle");
+            if v.advanced {
+                kit::space(ui, 10.0);
+                options(app, ui, v, x, right);
+            }
+        } else {
+            let r = kit::row(ui, 22.0);
+            return link_at(ui, x, r.center().y, &t!("build-setting-supabase-open-backend"), "supabase-open-backend").1;
         }
     }
+    false
 }
 
 fn stored_key(ui: &mut Ui, key: &str, x: f32, right: f32, top: f32) {

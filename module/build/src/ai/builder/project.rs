@@ -202,11 +202,50 @@ pub fn load_agent_project_checked(text: &str, current: &crate::core::model::Proj
     if !p.pages.iter().any(|pg| pg.id == p.initial_page) {
         p.initial_page = if p.pages.iter().any(|pg| pg.id == current.initial_page) { current.initial_page } else { p.pages[0].id };
     }
+    let incoming_settings = p.settings;
     p.settings = current.settings.clone();
+    for (k, val) in incoming_settings {
+        if is_agent_safe_backend_setting(&k) {
+            p.settings.insert(k, val);
+        }
+    }
     p.package_name = current.package_name.clone();
     crate::export::codegen::custom_rewrite::upgrade_project(&mut p);
     let unknown = unknown.iter().map(|path| unknown_field_message(&p, path)).collect();
     Ok((p, unknown))
+}
+
+fn is_agent_safe_backend_setting(key: &str) -> bool {
+    key.starts_with("push.")
+        || matches!(
+            key,
+            "sqlite.enabled"
+                | "sqlite.name"
+                | "sqlite.database"
+                | "sqlite.read_queries"
+                | "sqlite.update_queries"
+                | "supabase.schema_json"
+                | "supabase.bucket"
+                | "supabase.private_bucket"
+                | "supabase.signed_expiry"
+                | "supabase.auth_redirect"
+                | "supabase.schema"
+                | "appwrite.collections"
+                | "appwrite.database_id"
+                | "appwrite.bucket"
+                | "appwrite.redirect_url"
+                | "firebase.region"
+                | "firebase.database_id"
+                | "firebase.remote_config"
+                | "firebase.crashlytics"
+                | "firebase.app_check"
+                | "firebase.perf"
+                | "firebase.recaptcha_v3"
+                | "firebase.recaptcha_enterprise"
+                | "firebase.app_check_debug_token"
+                | "firebase.android_provider"
+                | "firebase.ios_provider"
+        )
 }
 
 pub(crate) fn unknown_field_message(p: &crate::core::model::Project, path: &str) -> String {

@@ -64,6 +64,14 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
   create_data_type) or edit `{PROJECT_FILE}` (see fullapp/README.md). The JSON tools for pages ({deprecated})\n\
   are deprecated: use the Dart.\n\
+- **Backends (Firebase, Supabase, Appwrite, SQLite)**: use the `backend_*` MCP tools (or `\"{exe}\" --backend . <action> [json]`,\n\
+  `--backend list` for all actions) for end-to-end backend management: `backend_status`, `backend_list_tables`,\n\
+  `backend_get_table_schema`, `backend_create_table`, `backend_alter_table`, `backend_delete_table`, `backend_query_rows`,\n\
+  `backend_run_sql` (Supabase/SQLite DDL, migrations, RLS, RPCs), `backend_upsert_row`, `backend_delete_row`,\n\
+  `backend_list_functions`, `backend_deploy_function` (Cloud/Edge/Appwrite functions and named SQLite queries),\n\
+  `backend_delete_function`, `backend_invoke_function`, `backend_storage`, `backend_users`, `backend_secrets`,\n\
+  `backend_rules` (Firestore Security Rules), `backend_send_push`, and `backend_configure` (non-credential settings and\n\
+  Firebase Remote Config). Table/schema changes update both the live backend and `{PROJECT_FILE}`.\n\
 - Deleting a file doesn't delete its page: use delete_page. The files are written again from the builder before each\n\
   message: apply your edits before you finish.\n\
 - The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\

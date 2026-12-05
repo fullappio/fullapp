@@ -22,7 +22,6 @@ struct View {
     found: Option<(u64, Discovery)>,
     error: Option<(u64, String)>,
     note: Option<(String, bool)>,
-    advanced: bool,
 }
 
 const VIEW: &str = "appwrite-connection-view";
@@ -88,13 +87,14 @@ fn status_line(ui: &mut Ui, x: f32, width: f32, text: &str, state: Role) {
     kit::paragraph(ui, pos2(x + 22.0, r.top() + 2.0), text, regular(BODY), color(ui, if state == Role::SuccessMuted { Role::FormText } else { state }), width - 22.0, 18.0);
 }
 
-fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut View, compact: bool) {
+fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut View, compact: bool) -> bool {
     let ctx = ui.ctx().clone();
     let key = connect(p, &ctx, view);
     let left = x + 24.0;
     let width = right - 24.0 - left;
     let half = (width - 16.0) / 2.0;
     let help = (!compact).then(|| t!("build-setting-appwrite-connection-help"));
+    let mut open_backend = false;
     kit::fold_card(ui, Id::new("appwrite-connection"), x, right, &t!("build-setting-appwrite-connection"), help.as_deref(), |ui, top| {
         let field_top = if compact { top + 58.0 } else { top + 89.5 };
         let (tip_endpoint, tip_project) = (t!("build-setting-appwrite-tip-endpoint"), t!("build-setting-appwrite-tip-project"));
@@ -145,7 +145,7 @@ fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut 
             }
         }
         let known = buckets(p);
-        if !known.is_empty() && (!compact || known.len() > 1 || view.advanced) {
+        if !compact && !known.is_empty() {
             kit::space(ui, 10.0);
             let r = kit::row(ui, 16.0);
             kit::label(ui, left, r.center().y, &t!("build-setting-appwrite-bucket"), false);
@@ -169,17 +169,14 @@ fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut 
                 view.found = None;
                 view.error = None;
             }
-        }
-        if compact {
             kit::space(ui, 12.0);
             let r = kit::row(ui, 22.0);
-            let label = kit::text_at(ui, left, r.center().y, &t!("build-setting-backend-advanced"), regular(kit::NOTE), color(ui, Role::FormLink));
-            let chevron = kit::glyph(ui, pos2(label.right() + 9.0, label.center().y + 0.5), if view.advanced { icon::CHEVRON_DOWN } else { icon::CHEVRON_RIGHT }, 11.0, color(ui, Role::FormLink));
-            let hit = ui.interact(label.union(chevron).expand(3.0), Id::new("appwrite-advanced-toggle"), egui::Sense::click());
+            let link = kit::text_at(ui, left, r.center().y, &t!("build-setting-appwrite-open-backend"), regular(BODY), color(ui, Role::FormLink));
+            let hit = ui.interact(link.expand(3.0), Id::new("appwrite-open-backend"), egui::Sense::click());
             if hit.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-            if hit.clicked() { view.advanced = !view.advanced; }
+            if hit.clicked() { open_backend = true; }
         }
-        if !compact || view.advanced {
+        if !compact {
             kit::space(ui, 12.0);
             let y = ui.cursor().top();
             let tip_redirect = t!("build-setting-appwrite-tip-redirect");
@@ -192,6 +189,7 @@ fn connection_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut 
             kit::space(ui, 18.0);
         }
     });
+    open_backend
 }
 
 fn collections_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, view: &mut View) {
@@ -258,6 +256,88 @@ pub fn body(app: &mut FlowApp, ui: &mut Ui, x: f32) -> bool {
     body_at(app, ui, x, o, true)
 }
 
+pub fn advanced_settings(app: &mut FlowApp, ui: &mut Ui, x: f32) {
+    let ctx = ui.ctx().clone();
+    let p = app.project.scope();
+    let mut view: View = kit::get(&ctx, VIEW);
+    let key = connect(p, &ctx, &mut view);
+    let stamp = key.as_deref().map(|k| connection_stamp(p, k));
+    let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
+    let width = (right - x).max(200.0);
+    let half = ((width - 16.0) / 2.0).max(200.0);
+
+    if let Some((_, found)) = view.found.clone().filter(|f| Some(f.0) == stamp) {
+        if !found.databases.is_empty() {
+            let r = kit::row(ui, 16.0);
+            kit::label(ui, x, r.center().y, &t!("build-setting-appwrite-database"), false);
+            kit::space(ui, 4.0);
+            let r = kit::row(ui, 32.0);
+            let choices: Vec<String> = found.databases.iter().map(|d| if d.name.is_empty() || d.name == d.id { d.id.clone() } else { format!("{} ({})", d.name, d.id) }).collect();
+            let current = found.databases.iter().position(|d| appwrite::DATABASE_ID.raw(p).is_some_and(|id| *id == d.id)).map(|i| choices[i].clone()).unwrap_or_default();
+            if let Some(pick) = kit::dropdown(ui, Id::new("appwrite-adv-database"), Rect::from_min_size(pos2(x, r.top()), vec2(half, 32.0)), &current, &t!("build-setting-appwrite-choose"), &choices, Some((icon::DATABASE, color(ui, Role::FormTextMuted)))) {
+                if let Some(i) = choices.iter().position(|c| *c == pick) {
+                    view.note = Some(match choose_database(p, &found, &found.databases[i].id) {
+                        Ok(applied) => applied_note(&applied, &found.databases[i].id),
+                        Err(e) => (e, true),
+                    });
+                    crate::editor::data::backend::refresh();
+                }
+            }
+            kit::space(ui, 12.0);
+        }
+    } else {
+        let dbs = databases(p);
+        if !dbs.is_empty() {
+            let r = kit::row(ui, 16.0);
+            kit::label(ui, x, r.center().y, &t!("build-setting-appwrite-database"), false);
+            kit::space(ui, 4.0);
+            let r = kit::row(ui, 32.0);
+            let choices: Vec<String> = dbs.iter().map(|(id, name)| if name.is_empty() || name == id { id.clone() } else { format!("{name} ({id})") }).collect();
+            let current = dbs.iter().position(|(id, _)| appwrite::DATABASE_ID.raw(p).is_some_and(|v| v == id)).map(|i| choices[i].clone()).unwrap_or_default();
+            if let Some(pick) = kit::dropdown(ui, Id::new("appwrite-adv-database"), Rect::from_min_size(pos2(x, r.top()), vec2(half, 32.0)), &current, &t!("build-setting-appwrite-choose"), &choices, Some((icon::DATABASE, color(ui, Role::FormTextMuted)))) {
+                if let Some(i) = choices.iter().position(|c| *c == pick) {
+                    appwrite::DATABASE_ID.set(p, dbs[i].0.clone());
+                    view.found = None;
+                    view.error = None;
+                    crate::editor::data::backend::refresh();
+                }
+            }
+            kit::space(ui, 12.0);
+        }
+    }
+
+    let known = buckets(p);
+    if !known.is_empty() {
+        let r = kit::row(ui, 16.0);
+        kit::label(ui, x, r.center().y, &t!("build-setting-appwrite-bucket"), false);
+        kit::space(ui, 4.0);
+        let r = kit::row(ui, 32.0);
+        let choices: Vec<String> = known.iter().filter_map(|b| b["$id"].as_str().map(str::to_string)).collect();
+        let current = appwrite::BUCKET.raw(p).cloned().unwrap_or_default();
+        if let Some(pick) = kit::dropdown(ui, Id::new("appwrite-adv-bucket"), Rect::from_min_size(pos2(x, r.top()), vec2(half, 32.0)), &current, &t!("build-setting-appwrite-choose"), &choices, None) {
+            appwrite::BUCKET.set(p, pick);
+        }
+        kit::space(ui, 12.0);
+    }
+
+    if let Some((note, error)) = view.note.clone() {
+        status_line(ui, x, width, &note, if error { Role::Warning } else { Role::SuccessMuted });
+        kit::space(ui, 10.0);
+    }
+
+    let y = ui.cursor().top();
+    let tip_redirect = t!("build-setting-appwrite-tip-redirect");
+    labeled_field(p, ui, x, y + 8.0, y + 20.5, half, &appwrite::REDIRECT_URL, &t!("build-setting-appwrite-redirect"), Some(tip_redirect.as_str()), true, FieldOptions { clear: true, ..Default::default() });
+    let package = crate::setting::general::app_details::android_package(p);
+    let note = kit::paragraph(ui, pos2(x, y + 66.0), &t!("build-setting-appwrite-key-note"), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+    let platform = kit::paragraph(ui, pos2(x, note.bottom() + 8.0), &t!("build-setting-appwrite-platform", package = package), regular(BODY), color(ui, Role::FormTextMuted), width, 18.0);
+    kit::goto(ui, platform.bottom() + 20.0);
+
+    collections_card(p, ui, x, right, &mut view);
+    space(ui, 30.0);
+    kit::set(&ctx, VIEW, view);
+}
+
 fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32, compact: bool) -> bool {
     let mut open_auth = false;
     let p = app.project.scope();
@@ -272,13 +352,16 @@ fn body_at(app: &mut FlowApp, ui: &mut Ui, x: f32, o: f32, compact: bool) -> boo
     let right = ui.max_rect().right().min(x + fullapp_ui::control::WIDE);
     let ctx = ui.ctx().clone();
     let mut view: View = kit::get(&ctx, VIEW);
-    connection_card(p, ui, x, right, &mut view, compact);
-    if !compact || view.advanced {
+    let open_backend = connection_card(p, ui, x, right, &mut view, compact);
+    if !compact {
         space(ui, 20.0);
         collections_card(p, ui, x, right, &mut view);
     }
     space(ui, 30.0);
     kit::set(&ctx, VIEW, view);
+    if open_backend {
+        crate::editor::data::backend::open(app, &ctx, Kind::Appwrite, crate::setting::integration::admin::Section::Settings);
+    }
     open_auth
 }
 

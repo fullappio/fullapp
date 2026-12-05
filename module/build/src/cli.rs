@@ -61,6 +61,8 @@ pub const COMMANDS: &[Command] = &[
     flag("--cloud-migrate", "", "Migre les anciennes sauvegardes racine dans les dossiers par utilisateur (session du compte).", cloud_migrate),
     flag("--local-backend", "status|install|start|stop|export <template> <folder>",
         "The local Firebase's tools and emulators.", local_backend),
+    flag("--backend", "list | <project-dir|project.json> <action> [json-args]",
+        "Manage the project's Firebase, Supabase, Appwrite and SQLite backends (tables, SQL, rows, functions, storage, users, secrets, rules, push, settings).", backend),
     with_value("--marketplace-pages-bench", "<marketplace-local> [--assets <cache>] [--json <report>] [--only <id>]",
         "Every template's pages imported, and what they gave or missed.", marketplace_pages_bench),
     flag("--dump-flutterflow", "<archive> <page or component>", "Its imported widget tree, one widget a line.", dump_flutterflow),
@@ -276,6 +278,10 @@ fn export_yamls(args: &Args) -> i32 {
 
 fn local_backend(args: &Args) -> i32 {
     local_backend::cli(&after(args, "--local-backend")).map_or_else(|e| fail(1, e), |_| 0)
+}
+
+fn backend(args: &Args) -> i32 {
+    crate::ai::backend_mcp::cli(after(args, "--backend").words())
 }
 
 fn marketplace_pages_bench(args: &Args) -> i32 {

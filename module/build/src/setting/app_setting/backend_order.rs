@@ -2,8 +2,7 @@
 //!
 //! Sans choix de l'utilisateur, le backend d'authentification actif passe en
 //! premier ; dès qu'il réordonne les onglets, son ordre est gardé et prime sur
-//! la règle automatique. L'ordre est enregistré dans les préférences. SQLite
-//! n'a pas d'onglet mais garde sa place dans la liste des réglages.
+//! la règle automatique. L'ordre est enregistré dans les préférences.
 
 use crate::core::model::Project;
 use crate::setting::integration::admin::{self, Kind};
@@ -107,8 +106,8 @@ pub fn enabled_ordered(project: &Project, order: &BackendOrder) -> Vec<Kind> {
     order.ordered(project).into_iter().filter(|kind| admin::enabled(project, *kind)).collect()
 }
 
-/// Les entrées de la page Réglages › Backend : les backends dans le même ordre
-/// que l'onglet Backend, puis SQLite (qui n'a pas d'onglet).
+/// Les entrées de la page Réglages › Backend : les quatre backends dans le
+/// même ordre que l'onglet Backend.
 pub fn settings_order(project: &Project, order: &BackendOrder) -> Vec<&'static str> {
     order.settings_names(project)
 }
@@ -133,17 +132,17 @@ mod tests {
     fn the_authentication_backend_goes_first_until_the_user_reorders() {
         let mut p = project();
         let order = BackendOrder::default();
-        assert_eq!(order.ordered(&p), [Kind::Firebase, Kind::Supabase, Kind::Appwrite]);
+        assert_eq!(order.ordered(&p), [Kind::Firebase, Kind::Supabase, Kind::Appwrite, Kind::Sqlite]);
         crate::core::project_setting::appwrite::ENABLED.set(&mut p, true);
         crate::core::project_setting::auth::ENABLED.set(&mut p, true);
         crate::core::project_setting::auth::TYPE.set(&mut p, "Appwrite");
-        assert_eq!(order.ordered(&p), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
+        assert_eq!(order.ordered(&p), [Kind::Appwrite, Kind::Firebase, Kind::Supabase, Kind::Sqlite]);
 
         let mut chosen = BackendOrder::default();
         chosen.move_to(&p, Kind::Supabase, Kind::Firebase);
-        assert_eq!(chosen.ordered(&p), [Kind::Appwrite, Kind::Supabase, Kind::Firebase]);
+        assert_eq!(chosen.ordered(&p), [Kind::Appwrite, Kind::Supabase, Kind::Firebase, Kind::Sqlite]);
         chosen.reset_automatic();
-        assert_eq!(chosen.ordered(&p), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
+        assert_eq!(chosen.ordered(&p), [Kind::Appwrite, Kind::Firebase, Kind::Supabase, Kind::Sqlite]);
     }
 
     #[test]
@@ -154,9 +153,10 @@ mod tests {
         assert_eq!(settings_order(&p, &order), ["Appwrite", "Firebase", "Supabase", "SQLite"]);
         order.move_name(&p, "SQLite", "Firebase");
         assert_eq!(settings_order(&p, &order), ["Appwrite", "SQLite", "Firebase", "Supabase"]);
-        assert_eq!(order.ordered(&p), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
+        assert_eq!(order.ordered(&p), [Kind::Appwrite, Kind::Sqlite, Kind::Firebase, Kind::Supabase]);
         crate::core::project_setting::firebase::ENABLED.set(&mut p, true);
-        assert_eq!(enabled_ordered(&p, &order), [Kind::Firebase]);
+        crate::core::project_setting::sqlite::ENABLED.set(&mut p, true);
+        assert_eq!(enabled_ordered(&p, &order), [Kind::Sqlite, Kind::Firebase]);
     }
 
     #[test]
@@ -169,7 +169,7 @@ mod tests {
         let mut reopened = BackendOrder::default();
         reopened.restore(&storage);
         assert!(reopened.is_manual());
-        assert_eq!(reopened.ordered(&project()), [Kind::Appwrite, Kind::Firebase, Kind::Supabase]);
+        assert_eq!(reopened.ordered(&project()), [Kind::Appwrite, Kind::Firebase, Kind::Supabase, Kind::Sqlite]);
         assert_eq!(settings_order(&project(), &reopened), ["Appwrite", "Firebase", "Supabase", "SQLite"]);
     }
 }

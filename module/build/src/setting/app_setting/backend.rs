@@ -393,4 +393,37 @@ mod tests {
         // Appwrite asks for its key inside the connection card, not under a separate « Admin access » block.
         assert_eq!(texts.iter().filter(|(_, t)| t == "Admin access").count(), 0);
     }
+
+    #[test]
+    fn advanced_settings_stay_out_of_settings_backend() {
+        let ctx = egui::Context::default();
+        let mut app = backend_app(&ctx);
+
+        switch(&ctx, &mut app, "Firebase");
+        let (texts, _) = shown(&ctx, &mut app);
+        for s in ["Advanced Settings", "Remote Config", "Crashlytics", "App Check", "Performance Monitoring"] {
+            assert!(!texts.iter().any(|(_, t)| t == s), "Firebase should not show {s} in Settings › Backend: {texts:?}");
+        }
+
+        switch(&ctx, &mut app, "Supabase");
+        click(&ctx, &mut app, SIZE, "Self-hosted server");
+        setting::supabase::URL.set(app.project.scope(), "https://demo.supabase.co");
+        let (texts, _) = shown(&ctx, &mut app);
+        for s in ["Auth redirect URL", "Postgres schema", "Advanced options"] {
+            assert!(!texts.iter().any(|(_, t)| t == s), "Supabase should not show {s} in Settings › Backend: {texts:?}");
+        }
+
+        switch(&ctx, &mut app, "Appwrite");
+        let (texts, _) = shown(&ctx, &mut app);
+        for s in ["Redirect URL", "Collections", "Advanced options"] {
+            assert!(!texts.iter().any(|(_, t)| t == s), "Appwrite should not show {s} in Settings › Backend: {texts:?}");
+        }
+
+        switch(&ctx, &mut app, "SQLite");
+        let (texts, _) = shown(&ctx, &mut app);
+        assert!(texts.iter().any(|(_, t)| t == "Database Name"), "SQLite keeps its database setup: {texts:?}");
+        for s in ["Read Queries", "Update Queries"] {
+            assert!(!texts.iter().any(|(_, t)| t == s), "SQLite should not show {s} in Settings › Backend: {texts:?}");
+        }
+    }
 }
