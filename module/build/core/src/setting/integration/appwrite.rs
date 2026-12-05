@@ -389,6 +389,19 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         .replace("__DATABASE__", &q(&database_id(p)))
         .replace("__BUCKET__", &q(&bucket(p)))
         .replace("__REDIRECT__", &q(&redirect_url(p)));
+    if crate::setting::app_setting::push::appwrite_push_active(p) && crate::setting::project_setup::firebase::export::ready(p) {
+        code = code
+            .replacen(
+                "import 'package:appwrite/appwrite.dart';\n",
+                "import 'package:appwrite/appwrite.dart';\nimport 'package:firebase_messaging/firebase_messaging.dart';\n",
+                1,
+            )
+            .replacen(
+                "  static Future<void> deleteFileByUrl(String url) async {\n    final m = RegExp(r'/storage/buckets/([^/]+)/files/([^/?]+)').firstMatch(url);\n    if (m == null) return;\n    await storage.deleteFile(bucketId: Uri.decodeComponent(m.group(1)!), fileId: Uri.decodeComponent(m.group(2)!));\n  }\n}\n",
+                "  static Future<void> deleteFileByUrl(String url) async {\n    final m = RegExp(r'/storage/buckets/([^/]+)/files/([^/?]+)').firstMatch(url);\n    if (m == null) return;\n    await storage.deleteFile(bucketId: Uri.decodeComponent(m.group(1)!), fileId: Uri.decodeComponent(m.group(2)!));\n  }\n\n  static Future<NotificationSettings> requestPushPermission() => FirebaseMessaging.instance.requestPermission();\n\n  static Future<String?> getFcmToken() async {\n    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {\n      await FirebaseMessaging.instance.getAPNSToken();\n    }\n    return FirebaseMessaging.instance.getToken();\n  }\n}\n",
+                1,
+            );
+    }
     for table in crate::action::export::appwrite_tables(p) {
         let class = crate::export::codegen::pascal(&table);
         code.push_str(&format!("\nclass {class}Table extends AppwriteTable {{\n  {class}Table() : super({});\n}}\n", q(&table)));

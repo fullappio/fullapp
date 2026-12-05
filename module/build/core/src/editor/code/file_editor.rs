@@ -648,7 +648,8 @@ pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String 
     }
     let source = crate::setting::app_setting::auth::platform_file(project, path, substitute(apply_sections(path,source,settings),path,settings));
     let source = crate::setting::integration::appwrite::platform_file(project, path, source);
-    crate::setting::integration::supabase::backend::platform_file(project, path, source)
+    let source = crate::setting::integration::supabase::backend::platform_file(project, path, source);
+    crate::setting::app_setting::push::platform_file(project, path, source)
 }
 pub fn xml_errors(path: &str, source: &str) -> Vec<String> {
     let mut errors=vec![];
@@ -803,7 +804,8 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
             if let Some(i)=source.rfind(anchor){source.insert_str(i,&format!("<!-- FULLAPP FILE SETTINGS {block} -->\n{entries}<!-- END FULLAPP FILE SETTINGS {block} -->"));}
         }
         let source=apply_sections(path,source,&settings);
-        Some(CodeFile{path:file.path.clone(),text:substitute(source,path,&settings)})
+        let source=crate::setting::app_setting::push::platform_file(project,path,substitute(source,path,&settings));
+        Some(CodeFile{path:file.path.clone(),text:source})
     }).collect()
 }
 

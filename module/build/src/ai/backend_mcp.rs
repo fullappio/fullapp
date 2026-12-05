@@ -849,11 +849,13 @@ fn backend_settings_json(p: &Project, kind: Kind) -> Value {
             "signed_expiry": sb_set::SIGNED_EXPIRY.get(p),
             "auth_redirect": sb_set::AUTH_REDIRECT.get(p),
             "schema": sb_set::SCHEMA.get(p),
+            "push": sb_set::PUSH.on(p),
         }),
         Kind::Appwrite => json!({
             "database_id": aw_set::DATABASE_ID.get(p),
             "bucket": aw_set::BUCKET.get(p),
             "redirect_url": aw_set::REDIRECT_URL.get(p),
+            "push": aw_set::PUSH.on(p),
         }),
         Kind::Sqlite => json!({
             "enabled": sq_set::ENABLED.on(p),
@@ -1775,6 +1777,7 @@ fn tool_configure(p: &mut Project, args: &Value) -> Result<Value, String> {
                     "signed_expiry" => sb_set::SIGNED_EXPIRY.set(p, val_str(val, k)?),
                     "auth_redirect" => sb_set::AUTH_REDIRECT.set(p, val_str(val, k)?),
                     "schema" => sb_set::SCHEMA.set(p, val_str(val, k)?),
+                    "push" | "push.enabled" => sb_set::PUSH.set(p, val_bool(val, k)?),
                     other => {
                         return Err(format!(
                             "setting \"{other}\" cannot be modified via backend_configure for Supabase (credentials and connection settings are managed in Project Settings › Backend)"
@@ -1785,6 +1788,7 @@ fn tool_configure(p: &mut Project, args: &Value) -> Result<Value, String> {
                     "database_id" => aw_set::DATABASE_ID.set(p, val_str(val, k)?),
                     "bucket" => aw_set::BUCKET.set(p, val_str(val, k)?),
                     "redirect_url" => aw_set::REDIRECT_URL.set(p, val_str(val, k)?),
+                    "push" | "push.enabled" => aw_set::PUSH.set(p, val_bool(val, k)?),
                     other => {
                         return Err(format!(
                             "setting \"{other}\" cannot be modified via backend_configure for Appwrite (credentials and connection settings are managed in Project Settings › Backend)"

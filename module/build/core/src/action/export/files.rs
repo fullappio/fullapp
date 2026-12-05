@@ -867,6 +867,10 @@ void registerPushNotificationToken(String usersCollection) {
   FirebaseAuth.instance.authStateChanges().listen((user) async {
     if (user == null || kIsWeb) return;
     await FirebaseMessaging.instance.requestPermission();
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final apns = await FirebaseMessaging.instance.getAPNSToken();
+      if (apns == null) return;
+    }
     final token = await FirebaseMessaging.instance.getToken();
     if (token == null) return;
     await FirebaseFirestore.instance.collection(usersCollection).doc(user.uid).collection('fcm_tokens').doc(token).set({

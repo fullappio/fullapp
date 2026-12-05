@@ -80,14 +80,7 @@ pub fn ios_entitlements(p: &Project) -> String {
 }
 
 pub fn xcode_entitlements(p: &Project, pbxproj: &str) -> String {
-    if ios_entitlements(p).is_empty() || pbxproj.contains("CODE_SIGN_ENTITLEMENTS") { return pbxproj.to_string(); }
-    pbxproj.split_inclusive('\n').map(|line| {
-        let t = line.trim_start();
-        if t.starts_with("PRODUCT_BUNDLE_IDENTIFIER") && !t.contains("RunnerTests") {
-            let indent = &line[..line.len() - t.len()];
-            format!("{indent}CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;\n{line}")
-        } else { line.to_string() }
-    }).collect()
+    crate::setting::platform_settings::xcode_entitlements(p, pbxproj)
 }
 
 pub fn files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {

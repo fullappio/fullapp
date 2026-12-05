@@ -62,7 +62,11 @@ pub struct Permission {
 pub fn required_permissions(p: &Project) -> Vec<&'static str> {
     let mut required = std::collections::BTreeSet::new();
     if crate::editor::data::variable_sources::uses_global(p, "Current Device Location") { required.insert("Location"); }
-    if !crate::setting::app_setting::live_activity::activities(p).is_empty() { required.insert("Notifications"); }
+    if !crate::setting::app_setting::live_activity::activities(p).is_empty()
+        || crate::setting::app_setting::push::ios_push_active(p)
+    {
+        required.insert("Notifications");
+    }
     let mut visit = |actions: &[Action]| {
         crate::action::walk(actions, &mut |action| {
             if let Action::Do(call) = action {

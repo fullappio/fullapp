@@ -29,6 +29,7 @@ pub mod appwrite {
     pub const COLLECTIONS_JSON: Json = Json::new("appwrite.collections", "{}");
     pub const DATABASES_JSON: Json = Json::new("appwrite.databases", "[]");
     pub const BUCKETS_JSON: Json = Json::new("appwrite.buckets", "[]");
+    pub const PUSH: Flag = Flag::new("appwrite.push", false);
 }
 
 pub mod ga {
@@ -92,6 +93,7 @@ pub mod supabase {
     pub const ENABLED: Flag = Flag::new("supabase.enabled", false);
     pub const ORGANIZATION: Text = Text::new("supabase.organization", "");
     pub const PRIVATE_BUCKET: Flag = Flag::new("supabase.private_bucket", true);
+    pub const PUSH: Flag = Flag::new("supabase.push", false);
     pub const PROJECT_NAME: Text = Text::new("supabase.project_name", "");
     pub const PROJECT_REF: Text = Text::new("supabase.project_ref", "");
     pub const SCHEMA: Text = Text::new("supabase.schema", "public");

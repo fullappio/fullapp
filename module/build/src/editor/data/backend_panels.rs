@@ -952,9 +952,57 @@ pub(crate) fn send_push_bar(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: 
     card_frame_end(ui, bg, left, width, top);
 }
 
+fn push_ios_toggle_card(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
+    let (flag, label) = match kind {
+        Kind::Supabase => (crate::core::project_setting::supabase::PUSH, t!("build-backend-push-supabase-enable")),
+        Kind::Appwrite => (crate::core::project_setting::appwrite::PUSH, t!("build-backend-push-appwrite-enable")),
+        _ => return,
+    };
+    let on = flag.on(&app.project);
+    let fb_ready = crate::setting::project_setup::firebase::export::ready(&app.project);
+    let (bg, left, width, top) = card_frame_start(ui);
+    let pad = 14.0;
+    let r = kit::row(ui, 26.0);
+    let (_, toggled) = kit::switch_label(
+        ui,
+        r.left() + pad,
+        r.center().y,
+        Id::new(("backend-push-ios-enable", kind.name())),
+        &label,
+        on,
+        38.0,
+    );
+    if let Some(val) = toggled {
+        flag.set(app.project.setup(), val);
+    }
+    kit::space(ui, 6.0);
+    let info = if on && fb_ready {
+        t!("build-backend-push-ios-on-fcm")
+    } else if on {
+        t!("build-backend-push-ios-on")
+    } else {
+        t!("build-backend-push-ios-off")
+    };
+    let text_w = (width - pad * 2.0).max(160.0);
+    let h = kit::paragraph_height(ui, &info, kit::regular(kit::NOTE), text_w, 17.0);
+    let r = kit::row(ui, h);
+    kit::paragraph(
+        ui,
+        pos2(r.left() + pad, r.top()),
+        &info,
+        kit::regular(kit::NOTE),
+        color(ui, if on { Role::FormText } else { Role::FormTextMuted }),
+        text_w,
+        17.0,
+    );
+    card_frame_end(ui, bg, left, width, top);
+    kit::space(ui, 12.0);
+}
+
 pub(crate) fn push(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
     title(ui, &t!("build-backend-push"), &t!("build-backend-push-help"));
     if kind == Kind::Supabase {
+        push_ios_toggle_card(app, ui, kind);
         let width = ui.available_width();
         let text = t!("build-backend-push-supabase");
         let h = kit::paragraph_height(ui, &text, kit::regular(kit::BODY), width, 19.0);
@@ -970,6 +1018,9 @@ pub(crate) fn push(app: &mut FlowApp, ui: &mut Ui, v: &mut View, kind: Kind) {
             crate::setting::go_to(&mut app.schema, "OneSignal");
         }
         return;
+    }
+    if kind == Kind::Appwrite {
+        push_ios_toggle_card(app, ui, kind);
     }
     send_push_bar(app, ui, v, kind);
     if let Some(items) = listed(app, ui, kind, "push".into(), |c| c.push()) {

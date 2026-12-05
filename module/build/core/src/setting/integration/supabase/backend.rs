@@ -83,6 +83,19 @@ pub fn export_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
             code.push_str(&format!("\n// Table: {}\nclass {}Table {{\n  static SupabaseQueryBuilder get query => SupaFlow.client.from({});\n}}\n",table.name,crate::export::codegen::pascal(&table.name),q(&table.name)));
         }
     }
+    if crate::setting::app_setting::push::supabase_push_active(p) && crate::setting::project_setup::firebase::export::ready(p) {
+        code = code
+            .replacen(
+                "import 'package:supabase_flutter/supabase_flutter.dart';\n",
+                "import 'package:firebase_messaging/firebase_messaging.dart';\nimport 'package:supabase_flutter/supabase_flutter.dart';\n",
+                1,
+            )
+            .replacen(
+                "  static Future<String> signedUrl(String path, {int expiresIn = signedUrlExpiry, String? bucket}) => client.storage.from(bucket ?? defaultBucket).createSignedUrl(path, expiresIn);\n}\n",
+                "  static Future<String> signedUrl(String path, {int expiresIn = signedUrlExpiry, String? bucket}) => client.storage.from(bucket ?? defaultBucket).createSignedUrl(path, expiresIn);\n  static Future<NotificationSettings> requestPushPermission() => FirebaseMessaging.instance.requestPermission();\n  static Future<String?> getFcmToken() async {\n    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {\n      await FirebaseMessaging.instance.getAPNSToken();\n    }\n    return FirebaseMessaging.instance.getToken();\n  }\n}\n",
+                1,
+            );
+    }
     if crate::run::local_backend::supabase(p) {
         code = code
             .replacen("import 'package:supabase_flutter/supabase_flutter.dart';\n", "import 'package:supabase_flutter/supabase_flutter.dart';\nimport '/backend/local_backend.dart';\n", 1)

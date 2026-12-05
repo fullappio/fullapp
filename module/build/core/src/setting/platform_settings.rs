@@ -267,6 +267,49 @@ pub fn gradle_properties(source: &str) -> String {
     out
 }
 
+pub fn has_ios_entitlements(p: &Project) -> bool {
+    if !crate::setting::project_setup::dynamic_links::ios_entitlements(p).is_empty()
+        || crate::setting::app_setting::push::ios_push_active(p)
+    {
+        return true;
+    }
+    let c = crate::editor::code::file_editor::configuration(p);
+    c.files.get("ios/Runner/Runner.entitlements").is_some_and(|s| {
+        !s.entries.is_empty()
+            || s.source
+                .as_deref()
+                .is_some_and(|src| src.contains("<key>"))
+    })
+}
+
+pub fn xcode_entitlements(p: &Project, pbxproj: &str) -> String {
+    const LINE: &str = "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;";
+    if !has_ios_entitlements(p) {
+        return pbxproj
+            .split_inclusive('\n')
+            .filter(|line| line.trim() != LINE)
+            .collect();
+    }
+    if pbxproj.contains("CODE_SIGN_ENTITLEMENTS") {
+        return pbxproj.to_string();
+    }
+    pbxproj
+        .split_inclusive('\n')
+        .map(|line| {
+            let t = line.trim_start();
+            if t.starts_with("PRODUCT_BUNDLE_IDENTIFIER")
+                && !t.contains("RunnerTests")
+                && !t.contains("LiveActivitiesWidget")
+            {
+                let indent = &line[..line.len() - t.len()];
+                format!("{indent}{LINE}\n{line}")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect()
+}
+
 pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
     let mut files = Vec::<(String, Vec<u8>)>::new();
     for relative in ["android/app/build.gradle", "android/app/build.gradle.kts"] {
@@ -329,7 +372,7 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
         let updated = assignment(&source, &["IPHONEOS_DEPLOYMENT_TARGET"], &ios);
         let devices = if setting::ios::IPAD.on(p) { "\"1,2\"" } else { "1" };
         let updated = assignment(&updated, &["TARGETED_DEVICE_FAMILY"], devices);
-        let updated = crate::setting::project_setup::dynamic_links::xcode_entitlements(p, &updated);
+        let updated = xcode_entitlements(p, &updated);
         files.push(("ios/Runner.xcodeproj/project.pbxproj".into(), updated.into_bytes()));
     }
     if let Ok(source) = std::fs::read_to_string(dir.join("ios/Flutter/AppFrameworkInfo.plist")) {

@@ -200,6 +200,9 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     if firebase::APP_CHECK.on(p) { v.push(("firebase_app_check", "0.4.9", "Firebase App Check")); }
     if firebase::CRASHLYTICS.on(p) { v.push(("firebase_crashlytics", "5.4.1", "Firebase Crashlytics")); }
     if firebase::PERF.on(p) { v.push(("firebase_performance", "0.11.7", "Firebase Performance Monitoring")); }
+    if crate::setting::app_setting::push::enabled(p) || crate::setting::app_setting::push::fcm_bridge_active(p) {
+        v.push(("firebase_messaging", "16.7.1", "Push Notifications"));
+    }
     v
 }
 
