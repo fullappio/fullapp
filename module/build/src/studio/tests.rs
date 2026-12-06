@@ -232,7 +232,8 @@ fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() 
     let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
     let size = [1440.0, 900.0];
     app.layout.set_open(Pane::Provider, &mut app.ai.open, true, size[0]);
-    // Simulate Gemini (index 2) unconfigured with empty chat (exact Mac scenario).
+    // Simulate Gemini (index 2) enabled but unconfigured with empty chat.
+    app.ai.config.set_enabled(fullapp_agent::provider::ProviderId::Gemini, true);
     app.ai.sel = 2;
     app.ai.checked = true;
     {
@@ -315,4 +316,31 @@ fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() 
         let _ = frame(&ctx, &mut app, [1600.0, 960.0], vec![]);
         let _ = frame(&ctx, &mut app, [1100.0, 720.0], vec![]);
     }
+
+    // Disabled providers must NEVER stay selected in the chat dock or show up in the chat model picker!
+    use fullapp_agent::provider::ProviderId;
+    app.ai.config.set_enabled(ProviderId::Claude, true);
+    app.ai.config.set_enabled(ProviderId::Codex, false);
+    app.ai.config.set_enabled(ProviderId::Gemini, false);
+    app.ai.config.set_enabled(ProviderId::Antigravity, false);
+    app.ai.sel = ProviderId::Gemini.index();
+    let _ = frame(&ctx, &mut app, size, vec![]);
+    assert_eq!(
+        app.ai.sel,
+        ProviderId::Claude.index(),
+        "disabled active provider must automatically fall back to an enabled provider"
+    );
+    let pill = ctx
+        .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("ai_model_pill_rect")))
+        .expect("model pill rect");
+    click_at(&ctx, &mut app, size, pill.center());
+    let pop_out = frame(&ctx, &mut app, size, vec![]);
+    let mut pop_texts = vec![];
+    for shape in &pop_out.shapes {
+        collect(&shape.shape, &mut pop_texts);
+    }
+    assert!(
+        !pop_texts.iter().any(|t| t.contains("gemini")),
+        "disabled Gemini models must NOT appear in chat model picker: {pop_texts:?}"
+    );
 }

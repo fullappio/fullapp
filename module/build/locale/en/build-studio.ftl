@@ -1515,3 +1515,4 @@ build-ai-sound = Sound
 build-ai-model-active = Active: { $model }
 build-ai-provider-needs-setup = { $provider } is not configured yet
 build-ai-open-provider-settings = Configure in Settings
+build-ai-no-providers-yet = No provider is enabled yet. Enable one in Settings.

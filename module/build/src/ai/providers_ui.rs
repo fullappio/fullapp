@@ -509,8 +509,23 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
         let switch = ui.interact(track.expand(3.0), Id::new(("ai-provider-enable", provider.key())), Sense::click());
 
         if switch.clicked() {
-            ai.config.set_enabled(provider, !enabled);
-            ai.save_config();
+            let next = !enabled;
+            ai.config.set_enabled(provider, next);
+            if !next && ai.sel == i {
+                if let Some(other) = ALL_PROVIDERS
+                    .iter()
+                    .copied()
+                    .find(|&p| p != provider && ai.config.provider(p).enabled)
+                {
+                    ai.select_provider(other);
+                } else {
+                    ai.save_config();
+                }
+            } else if next && !ALL_PROVIDERS.iter().any(|&p| p != provider && ai.config.provider(p).enabled) {
+                ai.select_provider(provider);
+            } else {
+                ai.save_config();
+            }
             ai.inspect_provider = i;
         } else if row.clicked() {
             ai.inspect_provider = i;

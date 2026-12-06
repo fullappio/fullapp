@@ -1552,3 +1552,4 @@ build-ai-sound = Son
 build-ai-model-active = Actif : { $model }
 build-ai-provider-needs-setup = { $provider } n’est pas encore configuré
 build-ai-open-provider-settings = Configurer dans Réglages
+build-ai-no-providers-yet = Aucun fournisseur n’est activé. Activez-en un dans les réglages.

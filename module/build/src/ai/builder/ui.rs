@@ -812,6 +812,27 @@ fn t3_model_picker_popover(
     let statuses = ai.status.lock().unwrap().clone();
     let mut close = false;
 
+    let enabled_providers: Vec<ProviderId> = ALL_PROVIDERS
+        .iter()
+        .copied()
+        .filter(|&p| ai.config.provider(p).enabled)
+        .collect();
+    if rail_tab != 0 {
+        let selected_enabled = ALL_PROVIDERS
+            .get(rail_tab - 1)
+            .is_some_and(|p| enabled_providers.contains(p));
+        if !selected_enabled {
+            let active_p = ProviderId::from_index(ai.sel);
+            rail_tab = if enabled_providers.contains(&active_p) {
+                active_p.index() + 1
+            } else if let Some(&first) = enabled_providers.first() {
+                first.index() + 1
+            } else {
+                0
+            };
+        }
+    }
+
     let area = egui::Area::new(egui::Id::new("t3_model_picker_area"))
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(x, y))
@@ -860,10 +881,41 @@ fn t3_model_picker_popover(
                 ui.painter().vline(rail_rect.right(), body_rect.y_range(), Stroke::new(1.0, border));
                 ui.painter().vline(mid_rect.right(), body_rect.y_range(), Stroke::new(1.0, border));
 
-                // 1. Left icon rail (★ Favorites + 4 Provider SVG logos)
+                // 1. Left icon rail (★ Favorites + enabled providers only + Settings shortcut)
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rail_rect), |ui| {
                     ui.add_space(6.0);
-                    for slot in 0..=ALL_PROVIDERS.len() {
+                    // Slot 0: Favorites
+                    {
+                        let active = rail_tab == 0;
+                        let (r, resp) = ui.allocate_exact_size(vec2(rail_w, 34.0), egui::Sense::click());
+                        if resp.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            if !active {
+                                ui.painter().rect_filled(r.shrink(4.0), 6, hover_bg.gamma_multiply(0.6));
+                            }
+                        }
+                        if active {
+                            ui.painter().rect_filled(r.shrink(4.0), 6, hover_bg);
+                            ui.painter().rect_filled(
+                                egui::Rect::from_min_size(egui::pos2(r.left() + 1.0, r.top() + 7.0), vec2(2.5, 20.0)),
+                                1.5,
+                                accent,
+                            );
+                        }
+                        ui.painter().text(
+                            r.center(),
+                            egui::Align2::CENTER_CENTER,
+                            "★",
+                            egui::FontId::proportional(14.5),
+                            if active { text } else { muted },
+                        );
+                        if resp.on_hover_text(t!("build-ai-picker-favorites")).clicked() {
+                            rail_tab = 0;
+                        }
+                    }
+                    // Enabled providers only (disabled providers are hidden from the chat picker)
+                    for &p in &enabled_providers {
+                        let slot = p.index() + 1;
                         let active = rail_tab == slot;
                         let (r, resp) = ui.allocate_exact_size(vec2(rail_w, 34.0), egui::Sense::click());
                         if resp.hovered() {
@@ -880,25 +932,34 @@ fn t3_model_picker_popover(
                                 accent,
                             );
                         }
-                        if slot == 0 {
-                            ui.painter().text(
-                                r.center(),
-                                egui::Align2::CENTER_CENTER,
-                                "★",
-                                egui::FontId::proportional(14.5),
-                                if active { text } else { muted },
-                            );
-                            if resp.on_hover_text(t!("build-ai-picker-favorites")).clicked() {
-                                rail_tab = 0;
-                            }
-                        } else {
-                            let p = ALL_PROVIDERS[slot - 1];
-                            let icon_r = egui::Rect::from_center_size(r.center(), vec2(17.0, 17.0));
-                            crate::ai::providers_ui::logo(ui, p, icon_r);
-                            if resp.on_hover_text(ai.config.provider(p).resolved_short_name(p)).clicked() {
-                                rail_tab = slot;
-                            }
+                        let icon_r = egui::Rect::from_center_size(r.center(), vec2(17.0, 17.0));
+                        crate::ai::providers_ui::logo(ui, p, icon_r);
+                        if resp.on_hover_text(ai.config.provider(p).resolved_short_name(p)).clicked() {
+                            rail_tab = slot;
                         }
+                    }
+                    // Bottom shortcut to Settings › AGENTS › Providers (to enable/configure providers)
+                    let gear_r = egui::Rect::from_center_size(
+                        egui::pos2(rail_rect.center().x, rail_rect.bottom() - 20.0),
+                        vec2(28.0, 28.0),
+                    );
+                    let gear_resp = ui.interact(gear_r, ui.id().with("t3_picker_open_settings"), egui::Sense::click());
+                    if gear_resp.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        ui.painter().rect_filled(gear_r, 6, hover_bg.gamma_multiply(0.6));
+                    }
+                    ui.painter().text(
+                        gear_r.center(),
+                        egui::Align2::CENTER_CENTER,
+                        '\u{e154}'.to_string(),
+                        egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())),
+                        if gear_resp.hovered() { text } else { muted },
+                    );
+                    if gear_resp.on_hover_text(t!("build-ai-open-provider-settings")).clicked() {
+                        ai.inspect_provider = ai.sel;
+                        ai.settings_tab = 0;
+                        ai.open_rules = true;
+                        close = true;
                     }
                 });
 
@@ -923,8 +984,27 @@ fn t3_model_picker_popover(
                         egui::ScrollArea::vertical().id_salt("t3_picker_models_scroll").auto_shrink([false, false]).show(ui, |ui| {
                             let q = query.trim().to_ascii_lowercase();
                             let mut entries: Vec<(ProviderId, String, bool)> = Vec::new();
-                            if rail_tab == 0 {
-                                for p in ALL_PROVIDERS {
+                            if enabled_providers.is_empty() {
+                                egui::Frame::new().inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+                                    ui.add(egui::Label::new(RichText::new(t!("build-ai-no-providers-yet")).size(11.0).color(muted)).wrap());
+                                    ui.add_space(6.0);
+                                    if ui
+                                        .add(
+                                            egui::Button::new(RichText::new(t!("build-ai-open-provider-settings")).size(11.0).color(text))
+                                                .fill(surface_bg)
+                                                .stroke(Stroke::new(1.0, border))
+                                                .corner_radius(6),
+                                        )
+                                        .clicked()
+                                    {
+                                        ai.inspect_provider = ai.sel;
+                                        ai.settings_tab = 0;
+                                        ai.open_rules = true;
+                                        close = true;
+                                    }
+                                });
+                            } else if rail_tab == 0 {
+                                for &p in &enabled_providers {
                                     let pcfg = ai.config.provider(p);
                                     for m in &pcfg.favorite_models {
                                         if q.is_empty() || m.to_ascii_lowercase().contains(&q) || p.short_label().to_ascii_lowercase().contains(&q) {
@@ -932,8 +1012,7 @@ fn t3_model_picker_popover(
                                         }
                                     }
                                 }
-                            } else {
-                                let p = ALL_PROVIDERS[(rail_tab - 1).min(ALL_PROVIDERS.len() - 1)];
+                            } else if let Some(&p) = ALL_PROVIDERS.get(rail_tab - 1).filter(|p| enabled_providers.contains(p)) {
                                 let pcfg = ai.config.provider(p);
                                 if q.is_empty() || "default".contains(&q) {
                                     entries.push((p, String::new(), false));
@@ -945,7 +1024,7 @@ fn t3_model_picker_popover(
                                     }
                                 }
                             }
-                            if entries.is_empty() && rail_tab == 0 {
+                            if entries.is_empty() && !enabled_providers.is_empty() && rail_tab == 0 {
                                 egui::Frame::new().inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                                     ui.add(egui::Label::new(RichText::new(t!("build-ai-picker-no-favorites")).size(11.0).color(muted)).wrap());
                                 });
@@ -1416,6 +1495,16 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
         ),
         _ => (StudioTarget::Build, None, false),
     };
+    let cur_provider = fullapp_agent::provider::ProviderId::from_index(app.ai.sel);
+    if !app.ai.config.provider(cur_provider).enabled {
+        if let Some(first_enabled) = fullapp_agent::provider::ALL_PROVIDERS
+            .iter()
+            .copied()
+            .find(|&p| app.ai.config.provider(p).enabled)
+        {
+            app.ai.select_provider(first_enabled);
+        }
+    }
     app.ai.ensure_api_key_loaded(fullapp_agent::provider::ProviderId::from_index(app.ai.sel));
     if std::mem::take(&mut app.ai.setup) {
         app.ai.inspect_provider = app.ai.sel;
