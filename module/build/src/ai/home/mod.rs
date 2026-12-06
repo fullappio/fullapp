@@ -237,7 +237,14 @@ fn request(kind: Generation, prompt: &str, images: &[PathBuf]) -> String {
 fn start(app: &mut FlowApp, ctx: &egui::Context) {
     app.home_ai.error = None;
     if app.home_ai.prompt.trim().is_empty() || *app.ai.running.lock().unwrap() { return; }
-    let status = app.ai.status.lock().unwrap()[app.ai.sel].clone();
+    let mut status = app.ai.status.lock().unwrap()[app.ai.sel].clone();
+    if !status.looked && status.path.is_none() {
+        let cli = ai_builder::AGENTS[app.ai.sel];
+        if let Some(found) = cli.locate() {
+            status.path = Some(found.clone());
+            app.ai.status.lock().unwrap()[app.ai.sel].path = Some(found);
+        }
+    }
     if status.path.is_none() || status.signed_in == Some(false) {
         app.home_ai.error = Some("Connect your AI agent, then select Generate with AI. Your description has been kept.".into());
         app.home_ai.setup = true;
@@ -272,13 +279,20 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
             return;
         }
     }
+    let user_summary = app.home_ai.prompt.trim().to_string();
     let creation = crate::ai::home::progress::Creation::new(app.home_ai.kind, project.name.clone(), app.home_ai.prompt.clone(), app.home_ai.images.clone());
     let prompt = request(app.home_ai.kind, &app.home_ai.prompt, &app.home_ai.images);
     app.open_project(project, Some(path.clone()));
     crate::run::localrun::ensure_folder(&mut app.local, &mut app.editor);
     app.ai.for_project = path.display().to_string();
-    app.ai.chat.lock().unwrap().clear();
-    app.ai.turns = 0;
+    app.ai.reset_threads();
+    if let Some(th) = app.ai.threads.get_mut(0) {
+        let mut title: String = user_summary.chars().take(38).collect();
+        if user_summary.chars().count() > 38 {
+            title.push('…');
+        }
+        th.title = title;
+    }
     app.ai.kept.clear();
     *app.ai.pending_project.lock().unwrap() = None;
     app.ai.open = true;
@@ -286,6 +300,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     app.ai.setup = false;
     app.ai.prompt = prompt;
     ai_builder::send_generation(&mut app.local, &mut app.ai, &mut app.editor, ctx);
+    app.ai.sync_active_thread();
     if *app.ai.running.lock().unwrap() || app.ai.prompt.is_empty() {
         app.home_ai.creation = Some(creation);
         app.dashboard.ai_open = false;

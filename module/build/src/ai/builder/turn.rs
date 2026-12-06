@@ -103,7 +103,15 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         return;
     }
     let a = AGENTS[ai.sel];
-    let Some(bin) = ai.status.lock().unwrap()[ai.sel].path.clone() else {
+    let bin = {
+        let mut guard = ai.status.lock().unwrap();
+        let st = &mut guard[ai.sel];
+        if st.path.is_none() && !st.looked {
+            st.path = a.locate();
+        }
+        st.path.clone()
+    };
+    let Some(bin) = bin else {
         ai.chat.lock().unwrap().push(line(Role::Error, format!("{} isn't installed. Install it first: {}", a.name(), a.install())));
         return;
     };
@@ -139,7 +147,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         }
         Err(e) => chat.push(line(Role::Info, format!("The code in {} wasn't updated, the project can't be exported yet: {e}\nThe agent works on the builder's project.", dir.display()))),
     }
-    if ai.turns == 0 {
+    if ai.turns == 0 && a != Agent::Antigravity {
         chat.push(line(Role::Info, format!("Registering the MCP server ({})", crate::ai::mcp_tools::SERVER)));
     }
     *ai.project_hash.lock().unwrap() = prepared.project_hash;

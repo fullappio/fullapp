@@ -15,6 +15,7 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
     }
     *ai.checking.lock().unwrap() = true;
     ai.checked = true;
+    let load_vault = ai.config_loaded;
     let (status, checking, ctx) = (ai.status.clone(), ai.checking.clone(), ctx.clone());
     std::thread::spawn(move || {
         let handles: Vec<_> = AGENTS.iter().enumerate().map(|(i, a)| {
@@ -22,6 +23,11 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
             let a = *a;
             std::thread::spawn(move || {
                 let found = fullapp_agent::status::check(a);
+                let api_key = if load_vault {
+                    fullapp_agent::provider::load_api_key(fullapp_agent::provider::ProviderId::from_cli(a))
+                } else {
+                    None
+                };
                 let s = Status {
                     looked: true,
                     path: found.path,
@@ -30,6 +36,7 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
                     models: found.models.into_iter().map(|m| m.id).collect(),
                     test: status.lock().unwrap()[i].test.clone(),
                     testing: false,
+                    api_key,
                 };
                 status.lock().unwrap()[i] = s;
                 ctx.request_repaint();

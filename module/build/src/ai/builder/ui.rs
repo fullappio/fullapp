@@ -170,7 +170,8 @@ fn chat_panel_with_context(
     let dir = project_dir(local, editor);
     let build_running = *ai.running.lock().unwrap();
     let running = build_running || external_running;
-    let installed = ai.status.lock().unwrap()[ai.sel].path.is_some();
+    let status_snap = ai.status.lock().unwrap()[ai.sel].clone();
+    let installed = status_snap.path.is_some() || !status_snap.looked;
     let can_send_env = target != StudioTarget::Build || installed;
     let chat = ai.chat.lock().unwrap().clone();
     let [bg, surface, raised, border, text, muted, faint, ok] = fullapp_theme::colors(ui, [
@@ -321,7 +322,7 @@ fn chat_panel_with_context(
                             ui.label(RichText::new(t!("build-ai-working", agent = a.name(), time = format!("{}:{:02}", secs / 60, secs % 60))).size(11.5).color(muted));
                             ui.ctx().request_repaint_after(Duration::from_secs(1));
                         } else {
-                            ui.label(RichText::new(format!("{} is working…", active_provider.short_label())).size(11.5).color(muted));
+                            ui.label(RichText::new(t!("build-ai-provider-working", agent = active_provider.short_label())).size(11.5).color(muted));
                             ui.ctx().request_repaint_after(Duration::from_millis(200));
                         }
                     });
@@ -431,8 +432,8 @@ fn chat_panel_with_context(
     }
 
     let hint_text = match target {
-        StudioTarget::Design => "Describe a design or edit to apply…".to_string(),
-        StudioTarget::Screens => "Describe a screenshot or caption update…".to_string(),
+        StudioTarget::Design => t!("build-ai-design-composer-hint"),
+        StudioTarget::Screens => t!("build-ai-screens-composer-hint"),
         StudioTarget::Build => {
             if installed {
                 t!("build-ai-composer-hint")
@@ -917,6 +918,7 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
                     app.ai.sync_active_thread();
                 }
                 StudioTarget::Design => {
+                    app.sync_ai_config();
                     app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
                     let status = app.design.submit_external_prompt(&ctx, &prompt);
                     if !status.trim().is_empty() {
@@ -926,6 +928,7 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
                     app.ai.sync_active_thread();
                 }
                 StudioTarget::Screens => {
+                    app.sync_ai_config();
                     app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
                     match app.screens.submit_external_prompt(&ctx, &prompt) {
                         Ok(status) => {

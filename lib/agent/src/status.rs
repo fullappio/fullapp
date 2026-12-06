@@ -146,10 +146,17 @@ pub fn login(cli: Cli, bin: &Path) -> Login {
             not_signed_in(key || google, if key { "API key".into() } else if google { "Google".into() } else { String::new() })
         }
         Cli::Antigravity => {
-            if home().join(".gemini/jetski-standalone-oauth-token").exists() {
+            if home().join(".gemini/jetski-standalone-oauth-token").exists()
+                || home().join(".gemini/antigravity-cli/jetski_state.pbtxt").exists()
+            {
                 not_signed_in(true, "Google".into())
             } else {
-                Login::default()
+                let mut c = Command::new(bin);
+                c.arg("usage");
+                match run(c, Options::timeout(Duration::from_secs(10))) {
+                    Ok(o) if o.success() && !o.stdout.trim().is_empty() => not_signed_in(true, "Google".into()),
+                    _ => Login::default(),
+                }
             }
         }
     }

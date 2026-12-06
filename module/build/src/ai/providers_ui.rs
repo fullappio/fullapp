@@ -421,6 +421,7 @@ fn provider_detail(
             match save_api_key(provider, &trimmed) {
                 Ok(()) => {
                     ai.api_key_stored[i] = !trimmed.is_empty();
+                    ai.status.lock().unwrap()[i].api_key = (!trimmed.is_empty()).then_some(trimmed.clone());
                     ai.api_key_feedback[i] = Some((
                         true,
                         if trimmed.is_empty() {
@@ -437,6 +438,7 @@ fn provider_detail(
             }
         } else {
             ai.api_key_stored[i] = !trimmed.is_empty();
+            ai.status.lock().unwrap()[i].api_key = (!trimmed.is_empty()).then_some(trimmed.clone());
             ai.api_key_feedback[i] = Some((true, t!("build-ai-key-saved-session")));
         }
     } else if trigger_clear {
@@ -445,6 +447,7 @@ fn provider_detail(
         }
         ai.api_key_drafts[i].clear();
         ai.api_key_stored[i] = false;
+        ai.status.lock().unwrap()[i].api_key = None;
         ai.api_key_feedback[i] = None;
         ai.status.lock().unwrap()[i].test = None;
     }

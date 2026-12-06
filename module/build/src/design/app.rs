@@ -163,6 +163,7 @@ pub struct App {
     pub generation_theme: usize,
     pub settings: Settings,
     pub ai_config: fullapp_agent::provider::AiConfig,
+    pub ai_probes: [fullapp_agent::complete::ProviderProbe; 4],
     provider_log: Vec<(bool, String)>,
     pub(crate) request_focus_provider: bool,
     request_preferences: bool,
@@ -241,6 +242,7 @@ impl App {
             generation_theme: 0,
             settings: Settings::default(),
             ai_config: fullapp_agent::provider::AiConfig::default(),
+            ai_probes: std::array::from_fn(|_| fullapp_agent::complete::ProviderProbe::default()),
             provider_log: Vec::new(),
             request_focus_provider: false,
             request_preferences: false,
@@ -348,6 +350,10 @@ impl App {
 
     pub fn set_ai_config(&mut self, cfg: fullapp_agent::provider::AiConfig) {
         self.ai_config = cfg;
+    }
+
+    pub fn set_ai_probes(&mut self, probes: [fullapp_agent::complete::ProviderProbe; 4]) {
+        self.ai_probes = probes;
     }
 
     pub fn is_ai_running(&self) -> bool {
@@ -480,7 +486,9 @@ impl App {
     }
 
     pub fn engine(&self) -> Option<ai::Engine> {
-        fullapp_agent::complete::resolve(&self.ai_config, false)
+        let active = self.ai_config.active;
+        let probe = &self.ai_probes[active.index()];
+        fullapp_agent::complete::resolve_route_cached(&self.ai_config, active, probe)
     }
 
     pub fn ai_parallel(&self) -> usize {
@@ -1816,8 +1824,10 @@ impl App {
 
     pub(crate) fn reset(&mut self, name: &str) {
         let ai_config = self.ai_config.clone();
+        let ai_probes = self.ai_probes.clone();
         *self = Self::new();
         self.ai_config = ai_config;
+        self.ai_probes = ai_probes;
         self.design.name = name.to_string();
     }
 
@@ -1995,8 +2005,10 @@ impl App {
     pub(crate) fn close(&mut self) {
         self.stop_ai();
         let ai_config = self.ai_config.clone();
+        let ai_probes = self.ai_probes.clone();
         *self = Self::new();
         self.ai_config = ai_config;
+        self.ai_probes = ai_probes;
     }
 }
 

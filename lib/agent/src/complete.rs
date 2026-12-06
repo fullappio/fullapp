@@ -64,7 +64,52 @@ impl ResolvedRoute {
     }
 }
 
-/// Resolves whether a provider can answer a completion request right now, without network I/O.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProviderProbe {
+    pub looked: bool,
+    pub cli_path: Option<PathBuf>,
+    pub cli_signed_in: Option<bool>,
+    pub api_key: Option<String>,
+}
+
+/// Non-blocking route resolution using pre-probed CLI/API status (safe to call on the UI thread).
+pub fn resolve_route_cached(
+    cfg: &AiConfig,
+    provider: ProviderId,
+    probe: &ProviderProbe,
+) -> Option<ResolvedRoute> {
+    let model = cfg.model_for(provider);
+    let transport = cfg.transport_for(provider);
+    let cli_route = || {
+        let path = probe.cli_path.clone().or_else(|| {
+            (!probe.looked).then(|| provider.cli().locate()).flatten()
+        })?;
+        (probe.cli_signed_in != Some(false)).then(|| ResolvedRoute::Cli {
+            provider,
+            path,
+            model: model.clone(),
+        })
+    };
+    let api_route = || {
+        probe
+            .api_key
+            .clone()
+            .filter(|k| !k.trim().is_empty())
+            .or_else(|| crate::provider::env_api_key(provider))
+            .map(|key| ResolvedRoute::Api {
+                provider,
+                key,
+                model: model.clone(),
+            })
+    };
+    match transport {
+        Transport::Cli => cli_route(),
+        Transport::Api => api_route(),
+        Transport::Auto => api_route().or_else(cli_route),
+    }
+}
+
+/// Resolves whether a provider can answer a completion request right now (runs CLI login check; call off the UI thread).
 pub fn resolve_route(cfg: &AiConfig, provider: ProviderId) -> Option<ResolvedRoute> {
     let model = cfg.model_for(provider);
     let transport = cfg.transport_for(provider);

@@ -1284,5 +1284,9 @@ build-ai-key-stored = ✔ Enregistrée dans le trousseau
 build-ai-env-var-set = La variable d’environnement { $var } est définie.
 build-ai-transport = Mode d’accès
 build-ai-project-permissions = Autorisations du projet Build
+build-ai-provider-working = { $agent } travaille…
+build-ai-design-composer-hint = Décris un design ou une modification à appliquer…
+build-ai-screens-composer-hint = Décris une mise à jour de captures ou de titres…
+
 
 

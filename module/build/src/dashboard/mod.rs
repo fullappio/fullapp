@@ -1019,9 +1019,14 @@ fn new_page(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialo
     let composer = Rect::from_min_size(pos2(cx - width / 2.0, top + 30.0), vec2(width, 104.0));
     ui.painter().rect(composer, 8, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
     let edit_rect = Rect::from_min_max(composer.min + vec2(12.0, 10.0), pos2(composer.right() - 12.0, composer.top() + 62.0));
-    ui.put(edit_rect, egui::TextEdit::multiline(&mut home_ai.prompt).id_salt("dashboard_prompt")
+    let edit_resp = ui.put(edit_rect, egui::TextEdit::multiline(&mut home_ai.prompt).id_salt("dashboard_prompt")
         .hint_text(RichText::new(t!("build-dashboard-describe-app")).color(p.muted).size(12.0))
         .font(FontId::proportional(12.0)).frame(false).desired_rows(2));
+    let enter_submit = edit_resp.has_focus()
+        && ui.input(|i| i.key_pressed(egui::Key::Enter) && (i.modifiers.command || !i.modifiers.shift));
+    if enter_submit && !home_ai.prompt.trim().is_empty() {
+        home_ai.prompt = home_ai.prompt.trim_end_matches(['\r', '\n']).to_string();
+    }
     let chip = Rect::from_min_size(pos2(composer.left() + 10.0, composer.bottom() - 32.0), vec2(148.0, 24.0));
     let chip_resp = ui.interact(chip, egui::Id::new("dashboard_examples"), Sense::click());
     ui.painter().rect(chip, 5, if chip_resp.hovered() { p.selected } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
@@ -1040,7 +1045,7 @@ fn new_page(home_ai: &mut HomeAi, dashboard: &mut Dashboard, dialogs: &mut Dialo
     ui.painter().rect(send, 5, if ready { p.text } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
     paint_glyph(ui, send.center(), glyph::SEND, 12.5, if ready { p.background } else { p.muted });
     send_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t!("build-dashboard-start-from-prompt")));
-    if send_resp.clicked() && ready { dashboard.ai_open = true; }
+    if (send_resp.clicked() || enter_submit) && ready { dashboard.ai_open = true; }
     let (a, b) = (t!("build-dashboard-start-from-template"), t!("build-dashboard-start-blank"));
     let (wa, wb) = (pill_width(ui, &a), pill_width(ui, &b));
     let left = cx - (wa + 10.0 + wb) / 2.0;

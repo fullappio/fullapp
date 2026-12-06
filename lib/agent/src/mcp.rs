@@ -14,8 +14,32 @@ pub struct Tool {
 }
 
 impl Tool {
+    pub fn is_read_only(&self) -> bool {
+        let name = self.name.as_str();
+        let short = name.split_once('_').map(|(_, rest)| rest).unwrap_or(name);
+        name.starts_with("get_")
+            || name.starts_with("list_")
+            || name.starts_with("check_")
+            || name == "status"
+            || short.starts_with("get_")
+            || short.starts_with("list_")
+            || short.starts_with("check_")
+            || short == "status"
+            || short == "query_rows"
+            || short.ends_with("_status")
+    }
+
     pub fn to_json(&self) -> Value {
-        json!({ "name": self.name, "description": self.description, "inputSchema": self.input_schema })
+        if self.is_read_only() {
+            json!({
+                "name": self.name,
+                "description": self.description,
+                "inputSchema": self.input_schema,
+                "annotations": { "readOnlyHint": true, "destructiveHint": false }
+            })
+        } else {
+            json!({ "name": self.name, "description": self.description, "inputSchema": self.input_schema })
+        }
     }
 }
 

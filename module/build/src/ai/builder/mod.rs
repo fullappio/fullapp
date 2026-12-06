@@ -96,6 +96,7 @@ pub struct Status {
     pub testing: bool,
     pub models: Vec<String>,
     pub looked: bool,
+    pub api_key: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -238,15 +239,37 @@ impl AiBuilder {
         if self.api_key_loaded[i] {
             return;
         }
-        self.api_key_loaded[i] = true;
-        if self.config_loaded {
-            if let Some(key) = fullapp_agent::provider::load_api_key(id) {
-                self.api_key_drafts[i] = key;
-                self.api_key_stored[i] = true;
-            } else {
-                self.api_key_stored[i] = false;
-            }
+        let status = self.status.lock().unwrap()[i].clone();
+        if !status.looked {
+            return;
         }
+        self.api_key_loaded[i] = true;
+        if let Some(key) = status.api_key.filter(|k| !k.trim().is_empty()) {
+            self.api_key_drafts[i] = key;
+            self.api_key_stored[i] = true;
+        } else {
+            self.api_key_stored[i] = false;
+        }
+    }
+
+    pub fn probes(&self) -> [fullapp_agent::complete::ProviderProbe; 4] {
+        let statuses = self.status.lock().unwrap();
+        std::array::from_fn(|i| {
+            let s = &statuses[i];
+            let api_key = if self.api_key_loaded[i] {
+                self.api_key_stored[i]
+                    .then(|| self.api_key_drafts[i].trim().to_string())
+                    .filter(|k| !k.is_empty())
+            } else {
+                s.api_key.clone()
+            };
+            fullapp_agent::complete::ProviderProbe {
+                looked: s.looked,
+                cli_path: s.path.clone(),
+                cli_signed_in: s.signed_in,
+                api_key,
+            }
+        })
     }
 
     pub fn stop(&mut self) {

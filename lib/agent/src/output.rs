@@ -222,8 +222,14 @@ pub fn parse(cli: Cli, raw: &str, project_tool: ProjectTool) -> Vec<Line> {
                 Some("mcp_tool_call") => {
                     let server = item.get("server").and_then(|x| x.as_str()).unwrap_or("MCP");
                     let tool = item.get("tool").and_then(|x| x.as_str()).unwrap_or("tool");
+                    let detail = item
+                        .get("error")
+                        .filter(|v| !v.is_null())
+                        .or_else(|| item.get("result").filter(|v| !v.is_null()))
+                        .map(value_text)
+                        .unwrap_or_default();
                     out.push(tool_line(item.get("id").and_then(|x| x.as_str()).unwrap_or(""), &format!("mcp__{server}__{tool}"),
-                        item.get("arguments").unwrap_or(&serde_json::Value::Null), item.get("result").or_else(|| item.get("error")).map(value_text).unwrap_or_default(),
+                        item.get("arguments").unwrap_or(&serde_json::Value::Null), detail,
                         if item.get("status").and_then(|x| x.as_str()) == Some("failed") || item.get("error").is_some_and(|v| !v.is_null()) { ToolState::Failed }
                         else if done { ToolState::Complete } else { ToolState::Running }));
                 }

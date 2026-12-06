@@ -2367,6 +2367,7 @@ impl FlowApp {
             self.screens.set_ai_config(self.ai.config.clone());
             self.last_synced_ai_config = Some(self.ai.config.clone());
         }
+        self.design.set_ai_probes(self.ai.probes());
     }
 
     fn drain_external_provider_logs(&mut self) {
@@ -2391,6 +2392,9 @@ impl FlowApp {
     pub fn draw_ui(&mut self, ctx: &egui::Context) {
         if !self.begin_frame(ctx) {
             return;
+        }
+        if !self.ai.checked && !self.offline {
+            crate::ai::builder::check_all(&mut self.ai, ctx);
         }
         self.sync_ai_config();
         let mut shell = Shell::new(self.dashboard.light);

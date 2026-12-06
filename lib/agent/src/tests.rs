@@ -147,6 +147,9 @@ fn each_agents_events_are_read_as_chat_lines() {
     assert_eq!(g[0].tool.as_ref().unwrap().state, ToolState::Failed);
     assert_eq!(parse(Cli::Antigravity, r#"{"event":"step_update","step_update":{"step_type":"agent_response","state":"ACTIVE","text_delta":"OK"}}"#, &no_tools)[0].role, Role::Delta);
     assert_eq!(parse(Cli::Gemini, "plain words", &no_tools)[0].role, Role::Agent);
+    let cx_err = parse(Cli::Codex, r#"{"type":"item.completed","item":{"id":"m1","type":"mcp_tool_call","server":"fullapp","tool":"build_get_schema","arguments":{"kind":"Container"},"result":null,"error":{"message":"approval denied"},"status":"failed"}}"#, &project);
+    assert_eq!(cx_err[0].tool.as_ref().unwrap().state, ToolState::Failed);
+    assert!(cx_err[0].tool.as_ref().unwrap().output.contains("approval denied"));
     assert!(crate::output::needs_sign_in("Error: Not logged in. Please run /login"));
     assert!(crate::output::model_refused("The 'gpt-6' model is not supported when using Codex with a ChatGPT account."));
 }
@@ -168,6 +171,8 @@ fn rules_and_command_lines_follow_each_agent() {
     let x = args(Cli::Codex, &turn(Mode::Plan));
     assert!(x.contains(&"read-only".into()) && x.last() == Some(&"hi".to_string()) && !x.contains(&"--continue".into()));
     assert!(x.contains(&r#"mcp_servers.fullapp.command="/bin/fullapp""#.to_string()));
+    assert!(x.contains(&r#"mcp_servers.fullapp.default_tools_approval_mode="auto""#.to_string()));
+    assert!(args(Cli::Codex, &turn(Mode::Edit)).contains(&r#"mcp_servers.fullapp.default_tools_approval_mode="approve""#.to_string()));
     assert!(args(Cli::Gemini, &turn(Mode::Full)).contains(&"yolo".into()));
     assert!(args(Cli::Gemini, &turn(Mode::Edit)).contains(&"--allowed-tools=run_shell_command(flutter)".into()));
     assert!(args(Cli::Antigravity, &turn(Mode::Edit)).contains(&"auto".into()));
@@ -222,4 +227,26 @@ fn the_mcp_server_answers_json_rpc_line_by_line() {
     assert_eq!(replies[2]["result"]["content"][0]["text"], "hi");
     assert_eq!(replies[3]["result"]["isError"], true);
     assert_eq!(replies[4]["error"]["code"], -32601);
+}
+
+#[test]
+fn resolve_route_cached_respects_transport_and_probe() {
+    use crate::complete::{resolve_route_cached, ProviderProbe, ResolvedRoute};
+    use crate::provider::{AiConfig, ProviderId, Transport};
+    let mut cfg = AiConfig::default();
+    let probe = ProviderProbe {
+        looked: true,
+        cli_path: Some(PathBuf::from("/usr/local/bin/codex")),
+        cli_signed_in: Some(true),
+        api_key: Some("sk-test".into()),
+    };
+    cfg.set_transport(ProviderId::Codex, Transport::Auto);
+    assert!(matches!(resolve_route_cached(&cfg, ProviderId::Codex, &probe), Some(ResolvedRoute::Api { .. })));
+    cfg.set_transport(ProviderId::Codex, Transport::Cli);
+    assert!(matches!(resolve_route_cached(&cfg, ProviderId::Codex, &probe), Some(ResolvedRoute::Cli { .. })));
+    cfg.set_transport(ProviderId::Codex, Transport::Api);
+    assert!(matches!(resolve_route_cached(&cfg, ProviderId::Codex, &probe), Some(ResolvedRoute::Api { .. })));
+    let signed_out = ProviderProbe { cli_signed_in: Some(false), api_key: None, ..probe };
+    cfg.set_transport(ProviderId::Codex, Transport::Cli);
+    assert!(resolve_route_cached(&cfg, ProviderId::Codex, &signed_out).is_none());
 }

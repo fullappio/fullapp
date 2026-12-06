@@ -1247,5 +1247,9 @@ build-ai-key-stored = ✔ Stored in keychain
 build-ai-env-var-set = Environment variable { $var } is set.
 build-ai-transport = Transport
 build-ai-project-permissions = Build project permissions
+build-ai-provider-working = { $agent } is working…
+build-ai-design-composer-hint = Describe a design or edit to apply…
+build-ai-screens-composer-hint = Describe a screenshot or caption update…
+
 
 

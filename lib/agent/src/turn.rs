@@ -94,6 +94,8 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if let Some(server) = turn.mcp {
                 v.extend([s("-c"), format!("mcp_servers.{}.command={}", server.name, serde_json::json!(server.command))]);
                 v.extend([s("-c"), format!("mcp_servers.{}.args={}", server.name, serde_json::json!(server.args))]);
+                let approval = if edit { "approve" } else { "auto" };
+                v.extend([s("-c"), format!("mcp_servers.{}.default_tools_approval_mode={}", server.name, serde_json::json!(approval))]);
             }
             if !model.is_empty() {
                 v.extend([s("-m"), s(model)]);
