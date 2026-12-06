@@ -53,16 +53,36 @@ pub fn send_generation(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Ed
     send_turn(local, ai, editor, ctx, &[], true);
 }
 
+pub const DEFAULT_BUILD_PLAN_PROMPT: &str = "Inspect the editable builder project with read-only tools (prefer fullapp MCP get_page_dart/get_project directly when available) and explain your proposed changes concisely. Keep the project unchanged during this planning turn.";
+
+pub const DEFAULT_BUILD_EDIT_PROMPT: &str = "Apply requested changes directly and concisely to the editable builder project. When fullapp MCP tools are available, prefer get_page_dart and apply_page_dart directly (apply_page_dart validates and applies atomically in one step without shell commands); otherwise edit fullapp/dsl/ and run --apply-dart (see AGENTS.md) or edit fullapp/project.json. Match the requested scope without over-engineering unrequested pages, avoid redundant check/read calls once apply succeeds, and finish promptly as soon as changes are applied and clean. Keep UI in the builder project. For builder-only edits, skip Flutter dependency installs, analysis and builds. Never start flutter run, a server, a watcher or another persistent command during this turn.";
+
 pub fn turn_prompt(project: &crate::core::model::Project, prompt: &str, mode: &str, export_note: Option<&str>) -> Result<String, String> {
+    turn_prompt_with(project, prompt, mode, export_note, &fullapp_agent::provider::PromptsConfig::default())
+}
+
+pub fn turn_prompt_with(
+    project: &crate::core::model::Project,
+    prompt: &str,
+    mode: &str,
+    export_note: Option<&str>,
+    prompts: &fullapp_agent::provider::PromptsConfig,
+) -> Result<String, String> {
     let contract = if mode == "plan" {
-        "Inspect the editable builder project with read-only tools (prefer fullapp MCP get_page_dart/get_project directly when available) and explain your proposed changes concisely. Keep the project unchanged during this planning turn."
+        fullapp_agent::provider::PromptsConfig::resolve(&prompts.build_plan_prompt, DEFAULT_BUILD_PLAN_PROMPT)
     } else {
-        "Apply requested changes directly and concisely to the editable builder project. When fullapp MCP tools are available, prefer get_page_dart and apply_page_dart directly (apply_page_dart validates and applies atomically in one step without shell commands); otherwise edit fullapp/dsl/ and run --apply-dart (see AGENTS.md) or edit fullapp/project.json. Match the requested scope without over-engineering unrequested pages, avoid redundant check/read calls once apply succeeds, and finish promptly as soon as changes are applied and clean. Keep UI in the builder project. For builder-only edits, skip Flutter dependency installs, analysis and builds. Never start flutter run, a server, a watcher or another persistent command during this turn."
+        fullapp_agent::provider::PromptsConfig::resolve(&prompts.build_edit_prompt, DEFAULT_BUILD_EDIT_PROMPT)
+    };
+    let global = prompts.global_instructions.trim();
+    let global_block = if global.is_empty() {
+        String::new()
+    } else {
+        format!("\nGlobal instructions:\n{global}\n")
     };
     let skill_context = crate::ai::skills::agent_context(project)?;
     let practices = crate::setting::project_setup::best_practice::rules::agent_context(project, &crate::setting::project_setup::best_practice::rules::personal());
     let note = export_note.map(|n| format!("{n}\n")).unwrap_or_default();
-    Ok(format!("{contract}\n{note}{skill_context}{practices}\nUser request\n\n{prompt}"))
+    Ok(format!("{contract}{global_block}\n{note}{skill_context}{practices}\nUser request\n\n{prompt}"))
 }
 
 pub fn export_note(export: &Result<TurnExport, String>) -> Option<String> {
@@ -187,13 +207,17 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         None => path_env(),
     };
     let flutter_root = flutter.as_ref().map(|(r, _)| r.display().to_string()).unwrap_or_default();
-    let context_prompt = match turn_prompt(&editor.project, &prompt, &mode, export_note(&prepared.export).as_deref()) {
+    let context_prompt = match turn_prompt_with(&editor.project, &prompt, &mode, export_note(&prepared.export).as_deref(), &ai.config.prompts) {
         Ok(text) => text,
         Err(error) => { ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
     let effort = ai.config.chat.default_effort.as_cli_value();
     let extra_args = provider_cfg.parsed_launch_args();
     let extra_env = provider_cfg.extra_env(provider);
+    let runtime = ai.config.runtime.clone();
+    let idle_timeout = runtime.effective_idle_timeout();
+    let max_turn_timeout = runtime.effective_max_turn_timeout();
+    let live_scan = runtime.effective_live_scan();
     let argv = agents::args_rules_with(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny, effort, &extra_args);
     let chime = crate::core::project_setting::ai::CHIME.on(&editor.project);
     let chime_name = crate::core::project_setting::ai::CHIME_NAME.raw(&editor.project).cloned();
@@ -209,10 +233,12 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     let activity = ai.activity.clone();
     let base_project = editor.project.clone();
     ai.agent_base = Some(base_project.clone());
-    if let Some(path) = &editor.path {
-        let label = format!("Before AI: {}", prompt.chars().take(60).collect::<String>());
-        if let Err(e) = crate::editor::versions::capture(path, &base_project, &label, true) {
-            chat.lock().unwrap().push(line(Role::Error, format!("Couldn't save a version before the agent's turn: {e}")));
+    if runtime.auto_checkpoint {
+        if let Some(path) = &editor.path {
+            let label = format!("Before AI: {}", prompt.chars().take(60).collect::<String>());
+            if let Err(e) = crate::editor::versions::capture(path, &base_project, &label, true) {
+                chat.lock().unwrap().push(line(Role::Error, format!("Couldn't save a version before the agent's turn: {e}")));
+            }
         }
     }
     std::thread::spawn(move || {
@@ -258,7 +284,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         let mut cancelled = false;
         let mut timeout = false;
         let code = streaming.wait(|| {
-            if last_scan.elapsed() >= Duration::from_millis(300) {
+            if last_scan.elapsed() >= live_scan {
                 if publish_project(&dir, &base_project, &mut observed_hash, &pending, false) {
                     *activity.lock().unwrap() = Some(Instant::now());
                     ctx.request_repaint();
@@ -267,7 +293,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
             }
             cancelled |= *stop_requested.lock().unwrap();
             let idle = activity.lock().unwrap().map(|t| t.elapsed()).unwrap_or_default();
-            timeout |= idle >= Duration::from_secs(180) || start.elapsed() >= Duration::from_secs(900);
+            timeout |= idle >= idle_timeout || start.elapsed() >= max_turn_timeout;
             !(cancelled || timeout)
         });
         publish_project(&dir, &base_project, &mut observed_hash, &pending, true);
@@ -281,7 +307,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
             c.push(line(Role::Info, format!("{} refused the model: choose another one in ⚙ Set up your AI agent (its own list is there).", a.name())));
         }
         if timeout {
-            c.push(line(Role::Error, "Generation timed out. The agent stopped responding or exceeded 15 minutes. Changes already applied in the builder are kept; you can retry from the description."));
+            c.push(line(Role::Error, format!("Generation timed out (idle {}s / max {}s). Changes already applied in the builder are kept; you can retry from the description.", idle_timeout.as_secs(), max_turn_timeout.as_secs())));
         } else if cancelled {
             c.push(line(Role::Info, "Stopped."));
         } else { match code {

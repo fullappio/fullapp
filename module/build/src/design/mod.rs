@@ -1,8 +1,8 @@
-mod ai;
+pub(crate) mod ai;
 mod app;
 mod generator;
 mod gfonts;
-mod prompts;
+pub(crate) mod prompts;
 mod icons;
 mod images;
 pub mod layout;

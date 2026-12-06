@@ -121,3 +121,27 @@ fn a_missing_project_file_is_said_missing() {
     let (ok, report) = check_report(&file);
     assert!(!ok && report.starts_with("ERROR: can't read ") && report.contains("nope.json"), "{report}");
 }
+
+#[test]
+fn custom_system_prompts_and_global_instructions_override_defaults() {
+    let p = crate::core::model::Project::blank("PromptTest");
+    let mut prompts = fullapp_agent::provider::PromptsConfig::default();
+    prompts.global_instructions = "Always start with [CUSTOM-GLOBAL].".into();
+    prompts.build_plan_prompt = "CUSTOM-PLAN-CONTRACT".into();
+    prompts.build_edit_prompt = "CUSTOM-EDIT-CONTRACT".into();
+    prompts.design_screen_prompt = "CUSTOM-DESIGN-SCREEN".into();
+
+    let plan = turn_prompt_with(&p, "Inspect", "plan", None, &prompts).unwrap();
+    assert!(plan.contains("CUSTOM-PLAN-CONTRACT"), "{plan}");
+    assert!(plan.contains("[CUSTOM-GLOBAL]"), "{plan}");
+
+    let edit = turn_prompt_with(&p, "Edit", "edit", None, &prompts).unwrap();
+    assert!(edit.contains("CUSTOM-EDIT-CONTRACT"), "{edit}");
+    assert!(edit.contains("[CUSTOM-GLOBAL]"), "{edit}");
+
+    let req = crate::design::ai::Request::NewScreens { prompt: "Home".into(), desktop: false };
+    let sys = crate::design::ai::system_for_with(&req, &prompts);
+    assert!(sys.starts_with("CUSTOM-DESIGN-SCREEN"), "{sys}");
+    assert!(sys.contains("NODE FORMAT"), "{sys}");
+    assert!(sys.contains("[CUSTOM-GLOBAL]"), "{sys}");
+}

@@ -1,7 +1,7 @@
 use std::sync::mpsc::{channel, Receiver};
-use std::time::Duration;
 
 use fullapp_agent::complete::{complete_with, CompletionRequest, ImageInput, ResolvedRoute};
+use fullapp_agent::provider::{AiConfig, PromptsConfig, RuntimeConfig};
 use fullapp_agent::run::ChildSlot;
 
 use crate::design::model::{Component, Design, Kind, Node};
@@ -44,13 +44,24 @@ impl Job {
     }
 }
 
+#[cfg(test)]
 pub fn system_for(req: &Request) -> String {
-    match req {
-        Request::Plan { .. } => crate::design::prompts::PLAN.to_string(),
-        Request::Variant { .. } => crate::design::prompts::variant(),
-        Request::EditNode { .. } => crate::design::prompts::node_edit(),
-        _ => crate::design::prompts::screen(),
+    system_for_with(req, &PromptsConfig::default())
+}
+
+pub fn system_for_with(req: &Request, prompts: &PromptsConfig) -> String {
+    let mut base = match req {
+        Request::Plan { .. } => crate::design::prompts::plan_with(&prompts.design_plan_prompt),
+        Request::Variant { .. } => crate::design::prompts::variant_with(&prompts.design_variant_prompt),
+        Request::EditNode { .. } => crate::design::prompts::node_edit_with(&prompts.design_node_edit_prompt),
+        _ => crate::design::prompts::screen_with(&prompts.design_screen_prompt),
+    };
+    let global = prompts.global_instructions.trim();
+    if !global.is_empty() {
+        base.push_str("\n\n");
+        base.push_str(global);
     }
+    base
 }
 
 pub fn theme_context(th: &crate::design::theme::Theme) -> String {
@@ -89,13 +100,13 @@ fn component_line(c: &Component) -> String {
     format!("\"{}\" params({}) variants({})", c.name, params.join(","), axes.join(","))
 }
 
-pub fn start(engine: Engine, req: Request, context: String, components: Vec<Component>, label: String) -> Job {
+pub fn start(engine: Engine, req: Request, context: String, components: Vec<Component>, label: String, ai_config: AiConfig) -> Job {
     let (tx, rx) = channel();
     let child = ChildSlot::default();
     let slot = child.clone();
     let engine_label = engine.label();
     std::thread::spawn(move || {
-        let r = run(&engine, &req, &context, &components, &slot).and_then(|text| parse(&req, &text, &components));
+        let r = run(&engine, &req, &context, &components, &ai_config, &slot).and_then(|text| parse(&req, &text, &components));
         let _ = tx.send(r);
     });
     Job { rx, started: std::time::Instant::now(), label, engine: engine_label, child }
@@ -222,15 +233,20 @@ pub fn media_type(p: &std::path::Path) -> Option<&'static str> {
     }
 }
 
-fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot: &ChildSlot) -> Result<String, String> {
+fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], ai_config: &AiConfig, slot: &ChildSlot) -> Result<String, String> {
     let user = user_message(req, context, comps);
-    let system = system_for(req);
-    let effort = Some("low".to_string());
+    let system = system_for_with(req, &ai_config.prompts);
+    let effort = Some(ai_config.chat.default_effort.as_cli_value().unwrap_or("low").to_string());
     let images: Vec<ImageInput> = match req {
         Request::Plan { refs, .. } | Request::Page { refs, .. } | Request::Variant { refs, .. } => {
             refs.iter().filter(|p| p.exists()).cloned().map(ImageInput::Path).collect()
         }
         _ => Vec::new(),
+    };
+    let max_tokens = if ai_config.runtime.max_tokens == RuntimeConfig::default().max_tokens {
+        16000
+    } else {
+        ai_config.runtime.effective_max_tokens()
     };
     let request = CompletionRequest {
         system,
@@ -239,8 +255,8 @@ fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot:
         images_note: PICTURES.to_string(),
         json_only: true,
         effort,
-        max_tokens: 16000,
-        timeout: Duration::from_secs(600),
+        max_tokens,
+        timeout: ai_config.runtime.effective_completion_timeout(),
     };
     complete_with(engine, &request, Some(slot))
 }

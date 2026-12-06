@@ -322,7 +322,12 @@ fn chat_panel_with_context(
                             }
                         }
                         Role::Info => {
-                            ui.label(RichText::new(&l.text).size(11.0).color(faint));
+                            let is_redundant_done = (l.text == "Done" || l.text.starts_with("Done · "))
+                                && index > 0
+                                && chat[index - 1].role == Role::Agent;
+                            if !is_redundant_done {
+                                ui.label(RichText::new(&l.text).size(11.0).color(faint));
+                            }
                         }
                         Role::Error => {
                             egui::Frame::new().fill(hue(ui, Tone::BuildAiError)).corner_radius(7).inner_margin(egui::Margin::symmetric(9, 6)).show(ui, |ui| {
@@ -782,7 +787,8 @@ fn t3_model_picker_popover(
                 let right_w = 112.0;
                 let mid_w = pop_w - rail_w - right_w;
 
-                let (body_rect, _) = ui.allocate_exact_size(vec2(pop_w, body_h), egui::Sense::hover());
+                let (full_rect, _) = ui.allocate_exact_size(vec2(pop_w, pop_h), egui::Sense::hover());
+                let body_rect = egui::Rect::from_min_size(full_rect.left_top(), vec2(pop_w, body_h));
                 let rail_rect = egui::Rect::from_min_size(body_rect.left_top(), vec2(rail_w, body_h));
                 let mid_rect = egui::Rect::from_min_size(egui::pos2(rail_rect.right(), body_rect.top()), vec2(mid_w, body_h));
                 let right_rect = egui::Rect::from_min_size(egui::pos2(mid_rect.right(), body_rect.top()), vec2(right_w, body_h));
@@ -984,15 +990,18 @@ fn t3_model_picker_popover(
                     }
                 });
 
-                // 4. Bottom permissions bar (T3 Code `Full access ^` footer bar)
+                // 4. Bottom permissions bar (explicitly placed at bottom of full_rect — zero collision with body!)
                 if show_permissions {
-                    let (foot_r, _) = ui.allocate_exact_size(vec2(pop_w, 36.0), egui::Sense::hover());
+                    let foot_r = egui::Rect::from_min_max(
+                        egui::pos2(full_rect.left(), body_rect.bottom()),
+                        full_rect.right_bottom(),
+                    );
                     ui.painter().hline(foot_r.x_range(), foot_r.top(), Stroke::new(1.0, border));
                     let cur_mode = crate::core::project_setting::ai::MODE.get(&editor.project);
                     let modes = [
-                        ("plan", "Plan"),
-                        ("edit", "Accept edits"),
-                        ("full", "Full access"),
+                        ("plan", t!("build-ai-mode-plan")),
+                        ("edit", t!("build-ai-mode-edit")),
+                        ("full", t!("build-ai-mode-full")),
                     ];
                     let seg_w = (pop_w - 20.0) / 3.0;
                     for (idx, (val, lbl)) in modes.into_iter().enumerate() {
@@ -1016,7 +1025,7 @@ fn t3_model_picker_popover(
                         ui.painter().text(
                             sr.center(),
                             egui::Align2::CENTER_CENTER,
-                            lbl,
+                            short(&lbl, 15),
                             egui::FontId::proportional(11.0),
                             col,
                         );

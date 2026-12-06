@@ -6,8 +6,8 @@ use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_agent::provider::{
-    clear_api_key, env_api_key, save_api_key, FollowUpMode, ProviderId, ReasoningEffort,
-    SendShortcut, ToolCallsDisplay, Transport, ALL_PROVIDERS,
+    clear_api_key, env_api_key, save_api_key, FollowUpMode, PromptsConfig, ProviderId,
+    ReasoningEffort, RuntimeConfig, SendShortcut, ToolCallsDisplay, Transport, ALL_PROVIDERS,
 };
 use fullapp_i18n::t;
 use fullapp_theme::{color, Role as Tone};
@@ -91,11 +91,9 @@ fn has_fast_mode_badge(slug: &str) -> bool {
     let lower = slug.to_ascii_lowercase();
     lower.contains("opus-5-5")
         || lower.contains("fable-5-2")
-        || lower.contains("sol")
-        || lower.contains("flash")
-        || lower.contains("-mini")
-        || lower.contains("mini-")
-        || lower.contains("haiku")
+        || lower
+            .split(['-', '_', '/', '.', ' '])
+            .any(|tok| matches!(tok, "mini" | "flash" | "haiku" | "sol" | "fast"))
 }
 
 fn provider_status_subtitle(ai: &AiBuilder, provider: ProviderId, status: &Status, ui: &Ui) -> (String, Color32) {
@@ -157,6 +155,12 @@ pub fn settings_page(
         1 => scroll_card_area(ui, block, "agents-chat-scroll", |ui, cx, cw| {
             chat_settings_body(ai, ui, cx, cw);
         }),
+        2 => scroll_card_area(ui, block, "agents-prompts-scroll", |ui, cx, cw| {
+            prompts_settings_body(ai, ui, cx, cw);
+        }),
+        3 => scroll_card_area(ui, block, "agents-advanced-scroll", |ui, cx, cw| {
+            advanced_settings_body(ai, ui, cx, cw);
+        }),
         _ => scroll_card_area(ui, block, "agents-perms-scroll", |ui, cx, cw| {
             permissions_body(ai, editor, ui, cx, cw);
         }),
@@ -198,6 +202,12 @@ pub fn panel(
         1 => {
             chat_settings_body(ai, ui, left, width);
         }
+        2 => {
+            prompts_settings_body(ai, ui, left, width);
+        }
+        3 => {
+            advanced_settings_body(ai, ui, left, width);
+        }
         _ => {
             permissions_body(ai, editor, ui, left, width);
         }
@@ -217,7 +227,7 @@ fn ensure_ready(ai: &mut AiBuilder, ui: &Ui, project_context: bool) {
     if ai.inspect_provider >= ALL_PROVIDERS.len() {
         ai.inspect_provider = ai.sel.min(ALL_PROVIDERS.len() - 1);
     }
-    if !project_context && ai.settings_tab > 1 {
+    if !project_context && ai.settings_tab > 3 {
         ai.settings_tab = 0;
     }
 }
@@ -229,10 +239,17 @@ fn draw_tab_bar(ai: &mut AiBuilder, ui: &mut Ui, x: f32, right: f32, project_con
         &[
             ("build-ai-tab-providers", 0),
             ("build-ai-tab-chat", 1),
-            ("build-ai-tab-permissions", 2),
+            ("build-ai-tab-prompts", 2),
+            ("build-ai-tab-advanced", 3),
+            ("build-ai-tab-permissions", 4),
         ]
     } else {
-        &[("build-ai-tab-providers", 0), ("build-ai-tab-chat", 1)]
+        &[
+            ("build-ai-tab-providers", 0),
+            ("build-ai-tab-chat", 1),
+            ("build-ai-tab-prompts", 2),
+            ("build-ai-tab-advanced", 3),
+        ]
     };
 
     // Segmented pill strip in FullApp FormSurface / FormFieldEdge tokens
@@ -598,8 +615,8 @@ fn setting_select_row(
     options: &[&str],
 ) -> Option<usize> {
     let total_w = (right - x).max(260.0);
-    let field_w = (total_w * 0.36).clamp(150.0, 220.0);
-    let left_w = (total_w - field_w - 18.0).max(120.0);
+    let field_w = (total_w * 0.44).clamp(160.0, 260.0);
+    let left_w = (total_w - field_w - 18.0).max(110.0);
     let desc_h = kit::paragraph_height(ui, desc, kit::regular(11.0), left_w, 15.0).max(15.0);
     let row_h = (18.0 + 3.0 + desc_h).max(kit::FIELD + 4.0);
     let r = kit::row(ui, row_h);
@@ -1413,6 +1430,683 @@ fn chat_settings_body(ai: &mut AiBuilder, ui: &mut Ui, x: f32, width: f32) {
     }
 }
 
+fn form_card(ui: &mut Ui, x: f32, width: f32, body: impl FnOnce(&mut Ui, f32, f32, f32)) {
+    let right = x + width;
+    let card_top = ui.cursor().top();
+    let card_shape = ui.painter().add(egui::Shape::Noop);
+    kit::space(ui, 18.0);
+    let ix = x + 20.0;
+    let iright = right - 20.0;
+    let iw = (iright - ix).max(220.0);
+    body(ui, ix, iright, iw);
+    kit::space(ui, 14.0);
+    let card_rect = Rect::from_min_max(pos2(x, card_top), pos2(right, ui.cursor().top()));
+    ui.painter().set(
+        card_shape,
+        egui::epaint::RectShape::new(
+            card_rect,
+            CornerRadius::same(10),
+            color(ui, Tone::FormCard),
+            Stroke::new(1.0, color(ui, Tone::FormChipEdge)),
+            StrokeKind::Inside,
+        ),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prompt_editor_row(
+    ui: &mut Ui,
+    x: f32,
+    right: f32,
+    id: Id,
+    title: &str,
+    desc: &str,
+    value: &mut String,
+    default_text: &str,
+    hint: &str,
+    box_h: f32,
+) -> bool {
+    let w = (right - x).max(220.0);
+    let is_modified = !value.trim().is_empty();
+    let mut changed = false;
+
+    let hr = kit::row(ui, 24.0);
+    let tr = kit::text_at(ui, x, hr.center().y, title, kit::semibold(12.5), color(ui, Tone::FormText));
+    if is_modified {
+        let m_lbl = t!("build-ai-prompt-modified");
+        let mw = kit::width(ui, &m_lbl, kit::semibold(10.0)) + 14.0;
+        let mr = Rect::from_min_size(pos2(tr.right() + 8.0, hr.center().y - 9.0), vec2(mw, 18.0));
+        let acc = color(ui, Tone::FormAccent);
+        ui.painter().rect_filled(mr, 9, acc.gamma_multiply(0.14));
+        kit::text(ui, mr.center(), Align2::CENTER_CENTER, &m_lbl, kit::semibold(10.0), acc);
+
+        let r_lbl = t!("build-ai-prompt-reset");
+        let rw = kit::width(ui, &r_lbl, kit::regular(11.0)) + 18.0;
+        let rr = Rect::from_min_size(pos2(right - rw, hr.center().y - 11.0), vec2(rw, 22.0));
+        if kit::button_look(
+            ui,
+            rr,
+            '\0',
+            &r_lbl,
+            id.with("reset"),
+            true,
+            kit::regular(11.0),
+            kit::ButtonLook::outlined(),
+        )
+        .clicked()
+        {
+            value.clear();
+            changed = true;
+        }
+    }
+
+    kit::space(ui, 2.0);
+    let dh = kit::paragraph_height(ui, desc, kit::regular(11.0), w, 15.0).max(15.0);
+    let dr = kit::row(ui, dh);
+    kit::paragraph(ui, pos2(x, dr.top()), desc, kit::regular(11.0), color(ui, Tone::FormTextMuted), w, 15.0);
+    kit::space(ui, 6.0);
+
+    let br = kit::row(ui, box_h);
+    let box_rect = Rect::from_min_size(pos2(x, br.top()), vec2(w, box_h));
+    let focused = ui.memory(|m| m.has_focus(id));
+    kit::field_frame(ui, box_rect, focused, kit::Border::Normal);
+
+    let inner = box_rect.shrink2(vec2(8.0, 6.0));
+    let mut buf = if default_text.is_empty() {
+        value.clone()
+    } else if value.trim().is_empty() {
+        default_text.to_string()
+    } else {
+        value.clone()
+    };
+
+    let ink = color(ui, Tone::FormText);
+    let muted = color(ui, Tone::FormTextMuted);
+    let mut edited = false;
+    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+        ui.set_clip_rect(inner);
+        egui::ScrollArea::vertical()
+            .id_salt((id, "scroll"))
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let mut te = egui::TextEdit::multiline(&mut buf)
+                    .id(id)
+                    .frame(false)
+                    .font(kit::regular(11.5))
+                    .text_color(ink)
+                    .desired_width((inner.width() - 8.0).max(120.0));
+                if !hint.is_empty() {
+                    te = te.hint_text(egui::RichText::new(hint).color(muted).font(kit::regular(11.5)));
+                }
+                if ui.add(te).changed() {
+                    edited = true;
+                }
+            });
+    });
+
+    if edited {
+        if default_text.is_empty() {
+            *value = buf;
+        } else if buf.trim().is_empty() || buf.trim() == default_text.trim() {
+            value.clear();
+        } else {
+            *value = buf;
+        }
+        changed = true;
+    }
+
+    kit::space(ui, 10.0);
+    changed
+}
+
+fn prompts_settings_body(ai: &mut AiBuilder, ui: &mut Ui, x: f32, width: f32) {
+    let right = x + width;
+    let mut changed = false;
+
+    // Header bar with summary + Reset all button
+    let customized = ai.config.prompts.customized_count();
+    let top_row = kit::row(ui, 30.0);
+    let summary = if customized == 0 {
+        t!("build-ai-prompts-summary-default")
+    } else {
+        t!("build-ai-prompts-summary-custom", count = customized)
+    };
+    kit::text_at(ui, x, top_row.center().y, &summary, kit::regular(12.0), color(ui, Tone::FormTextMuted));
+    let reset_lbl = t!("build-ai-prompts-reset-all");
+    let rw = kit::width(ui, &reset_lbl, kit::regular(12.0)) + 24.0;
+    let rr = Rect::from_min_size(pos2(right - rw, top_row.top() + 1.0), vec2(rw, 28.0));
+    if kit::button_look(
+        ui,
+        rr,
+        '\0',
+        &reset_lbl,
+        Id::new("ai-prompts-reset-all"),
+        customized > 0,
+        kit::regular(12.0),
+        kit::ButtonLook::outlined(),
+    )
+    .clicked()
+    {
+        ai.config.prompts = PromptsConfig::default();
+        changed = true;
+    }
+    kit::space(ui, 10.0);
+
+    // 1. Global Instructions card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-prompts-global-heading"), Some(&t!("build-ai-prompts-global-desc")), iw);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-global"),
+            &t!("build-ai-prompt-global-label"),
+            &t!("build-ai-prompt-global-help"),
+            &mut ai.config.prompts.global_instructions,
+            "",
+            &t!("build-ai-prompt-global-hint"),
+            82.0,
+        ) {
+            changed = true;
+        }
+    });
+    kit::space(ui, 14.0);
+
+    // 2. Build Agent Prompts card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-prompts-build-heading"), None, iw);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-build-edit"),
+            &t!("build-ai-prompt-build-edit"),
+            &t!("build-ai-prompt-build-edit-desc"),
+            &mut ai.config.prompts.build_edit_prompt,
+            crate::ai::builder::DEFAULT_BUILD_EDIT_PROMPT,
+            "",
+            116.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-build-plan"),
+            &t!("build-ai-prompt-build-plan"),
+            &t!("build-ai-prompt-build-plan-desc"),
+            &mut ai.config.prompts.build_plan_prompt,
+            crate::ai::builder::DEFAULT_BUILD_PLAN_PROMPT,
+            "",
+            82.0,
+        ) {
+            changed = true;
+        }
+    });
+    kit::space(ui, 14.0);
+
+    // 3. Home AI Generation Prompts card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-prompts-home-heading"), None, iw);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-home-app"),
+            &t!("build-ai-prompt-home-app"),
+            &t!("build-ai-prompt-home-app-desc"),
+            &mut ai.config.prompts.home_app_prompt,
+            crate::ai::home::DEFAULT_HOME_APP_PROMPT,
+            "",
+            86.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-home-page"),
+            &t!("build-ai-prompt-home-page"),
+            &t!("build-ai-prompt-home-page-desc"),
+            &mut ai.config.prompts.home_page_prompt,
+            crate::ai::home::DEFAULT_HOME_PAGE_PROMPT,
+            "",
+            76.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-home-component"),
+            &t!("build-ai-prompt-home-component"),
+            &t!("build-ai-prompt-home-component-desc"),
+            &mut ai.config.prompts.home_component_prompt,
+            crate::ai::home::DEFAULT_HOME_COMPONENT_PROMPT,
+            "",
+            76.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-home-content"),
+            &t!("build-ai-prompt-home-content"),
+            &t!("build-ai-prompt-home-content-desc"),
+            &mut ai.config.prompts.home_content_prompt,
+            crate::ai::home::DEFAULT_HOME_CONTENT_PROMPT,
+            "",
+            76.0,
+        ) {
+            changed = true;
+        }
+    });
+    kit::space(ui, 14.0);
+
+    // 4. Design Studio Prompts card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-prompts-design-heading"), Some(&t!("build-ai-prompts-design-desc")), iw);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-design-plan"),
+            &t!("build-ai-prompt-design-plan"),
+            &t!("build-ai-prompt-design-plan-desc"),
+            &mut ai.config.prompts.design_plan_prompt,
+            crate::design::prompts::PLAN,
+            "",
+            116.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-design-screen"),
+            &t!("build-ai-prompt-design-screen"),
+            &t!("build-ai-prompt-design-screen-desc"),
+            &mut ai.config.prompts.design_screen_prompt,
+            crate::design::prompts::DEFAULT_SCREEN_PROMPT,
+            "",
+            78.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-design-variant"),
+            &t!("build-ai-prompt-design-variant"),
+            &t!("build-ai-prompt-design-variant-desc"),
+            &mut ai.config.prompts.design_variant_prompt,
+            crate::design::prompts::DEFAULT_VARIANT_PROMPT,
+            "",
+            86.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-design-node"),
+            &t!("build-ai-prompt-design-node"),
+            &t!("build-ai-prompt-design-node-desc"),
+            &mut ai.config.prompts.design_node_edit_prompt,
+            crate::design::prompts::DEFAULT_NODE_EDIT_PROMPT,
+            "",
+            78.0,
+        ) {
+            changed = true;
+        }
+    });
+    kit::space(ui, 14.0);
+
+    // 5. Screens Studio Prompts card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-prompts-screens-heading"), None, iw);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-screens-titles"),
+            &t!("build-ai-prompt-screens-titles"),
+            &t!("build-ai-prompt-screens-titles-desc"),
+            &mut ai.config.prompts.screens_titles_prompt,
+            crate::screen::services::DEFAULT_SCREENS_TITLES_PROMPT,
+            "",
+            86.0,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if prompt_editor_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-prompt-screens-translate"),
+            &t!("build-ai-prompt-screens-translate"),
+            &t!("build-ai-prompt-screens-translate-desc"),
+            &mut ai.config.prompts.screens_translate_prompt,
+            crate::screen::services::DEFAULT_SCREENS_TRANSLATE_PROMPT,
+            "",
+            86.0,
+        ) {
+            changed = true;
+        }
+    });
+
+    if changed {
+        ai.save_config();
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn setting_number_row(
+    ui: &mut Ui,
+    x: f32,
+    right: f32,
+    id: Id,
+    label: &str,
+    desc: &str,
+    value: &mut u64,
+    min: u64,
+    max: u64,
+    default_val: u64,
+) -> bool {
+    let total_w = (right - x).max(260.0);
+    let field_w = (total_w * 0.44).clamp(160.0, 260.0);
+    let left_w = (total_w - field_w - 18.0).max(110.0);
+    let desc_h = kit::paragraph_height(ui, desc, kit::regular(11.0), left_w, 15.0).max(15.0);
+    let row_h = (18.0 + 3.0 + desc_h).max(kit::FIELD + 4.0);
+    let r = kit::row(ui, row_h);
+    kit::text_at(ui, x, r.top() + 9.0, label, kit::semibold(12.0), color(ui, Tone::FormText));
+    kit::paragraph(
+        ui,
+        pos2(x, r.top() + 20.0),
+        desc,
+        kit::regular(11.0),
+        color(ui, Tone::FormTextMuted),
+        left_w,
+        15.0,
+    );
+    let field_rect = Rect::from_min_size(pos2(right - field_w, r.center().y - kit::FIELD / 2.0), vec2(field_w, kit::FIELD));
+    let draft_id = id.with("num-draft");
+    let focused_before = ui.memory(|m| m.has_focus(id));
+    let mut draft = if focused_before {
+        ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| value.to_string())
+    } else {
+        value.to_string()
+    };
+    kit::field_frame(ui, field_rect, focused_before, kit::Border::Normal);
+    let hint = default_val.to_string();
+    let resp = kit::line_edit(ui, field_rect, id, &mut draft, Some(&hint), (10, 10), false);
+    let mut changed = false;
+    if resp.changed() {
+        draft.retain(|c| c.is_ascii_digit());
+        if let Ok(parsed) = draft.parse::<u64>() {
+            if parsed >= min && parsed <= max && *value != parsed {
+                *value = parsed;
+                changed = true;
+            }
+        }
+    }
+    let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    if resp.lost_focus() || enter {
+        if let Ok(parsed) = draft.parse::<u64>() {
+            let clamped = parsed.clamp(min, max);
+            if *value != clamped {
+                *value = clamped;
+                changed = true;
+            }
+        }
+        ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
+    } else if resp.has_focus() {
+        ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+    }
+    kit::space(ui, 10.0);
+    changed
+}
+
+fn setting_switch_row(
+    ui: &mut Ui,
+    x: f32,
+    right: f32,
+    id: Id,
+    label: &str,
+    desc: &str,
+    value: &mut bool,
+) -> bool {
+    let total_w = (right - x).max(260.0);
+    let left_w = (total_w - 48.0).max(140.0);
+    let desc_h = kit::paragraph_height(ui, desc, kit::regular(11.0), left_w, 15.0).max(15.0);
+    let row_h = (18.0 + 3.0 + desc_h).max(36.0);
+    let r = kit::row(ui, row_h);
+    kit::text_at(ui, x, r.top() + 9.0, label, kit::semibold(12.0), color(ui, Tone::FormText));
+    kit::paragraph(
+        ui,
+        pos2(x, r.top() + 20.0),
+        desc,
+        kit::regular(11.0),
+        color(ui, Tone::FormTextMuted),
+        left_w,
+        15.0,
+    );
+    let track = Rect::from_min_size(pos2(right - 30.0, r.center().y - 8.5), vec2(30.0, 17.0));
+    let sw = ui.interact(track.expand(3.0), id, Sense::click());
+    if sw.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    kit::switch(ui, track, *value);
+    kit::space(ui, 8.0);
+    if sw.clicked() {
+        *value = !*value;
+        true
+    } else {
+        false
+    }
+}
+
+fn advanced_settings_body(ai: &mut AiBuilder, ui: &mut Ui, x: f32, width: f32) {
+    let right = x + width;
+    let mut changed = false;
+    let defaults = RuntimeConfig::default();
+    let is_custom = ai.config.runtime != defaults;
+
+    let top_row = kit::row(ui, 30.0);
+    kit::text_at(
+        ui,
+        x,
+        top_row.center().y,
+        &t!("build-ai-advanced-summary"),
+        kit::regular(12.0),
+        color(ui, Tone::FormTextMuted),
+    );
+    let reset_lbl = t!("build-ai-advanced-reset");
+    let rw = kit::width(ui, &reset_lbl, kit::regular(12.0)) + 24.0;
+    let rr = Rect::from_min_size(pos2(right - rw, top_row.top() + 1.0), vec2(rw, 28.0));
+    if kit::button_look(
+        ui,
+        rr,
+        '\0',
+        &reset_lbl,
+        Id::new("ai-advanced-reset"),
+        is_custom,
+        kit::regular(12.0),
+        kit::ButtonLook::outlined(),
+    )
+    .clicked()
+    {
+        ai.config.runtime = RuntimeConfig::default();
+        changed = true;
+    }
+    kit::space(ui, 10.0);
+
+    // 1. Timeouts & Output Limits card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-advanced-timeouts-heading"), None, iw);
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-idle-timeout"),
+            &t!("build-ai-adv-idle-timeout"),
+            &t!("build-ai-adv-idle-timeout-desc"),
+            &mut ai.config.runtime.idle_timeout_secs,
+            30,
+            3600,
+            defaults.idle_timeout_secs,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-max-turn"),
+            &t!("build-ai-adv-max-turn"),
+            &t!("build-ai-adv-max-turn-desc"),
+            &mut ai.config.runtime.max_turn_timeout_secs,
+            60,
+            7200,
+            defaults.max_turn_timeout_secs,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-completion-timeout"),
+            &t!("build-ai-adv-completion-timeout"),
+            &t!("build-ai-adv-completion-timeout-desc"),
+            &mut ai.config.runtime.completion_timeout_secs,
+            15,
+            3600,
+            defaults.completion_timeout_secs,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-test-timeout"),
+            &t!("build-ai-adv-test-timeout"),
+            &t!("build-ai-adv-test-timeout-desc"),
+            &mut ai.config.runtime.test_timeout_secs,
+            5,
+            300,
+            defaults.test_timeout_secs,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        let mut max_tokens = ai.config.runtime.max_tokens as u64;
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-max-tokens"),
+            &t!("build-ai-adv-max-tokens"),
+            &t!("build-ai-adv-max-tokens-desc"),
+            &mut max_tokens,
+            512,
+            65536,
+            defaults.max_tokens as u64,
+        ) {
+            ai.config.runtime.max_tokens = max_tokens as u32;
+            changed = true;
+        }
+    });
+    kit::space(ui, 14.0);
+
+    // 2. Studio Runtime & Sync card
+    form_card(ui, x, width, |ui, ix, iright, iw| {
+        section_title(ui, ix, &t!("build-ai-advanced-runtime-heading"), None, iw);
+        let mut parallel = ai.config.runtime.design_parallel as u64;
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-design-parallel"),
+            &t!("build-ai-adv-design-parallel"),
+            &t!("build-ai-adv-design-parallel-desc"),
+            &mut parallel,
+            1,
+            16,
+            defaults.design_parallel as u64,
+        ) {
+            ai.config.runtime.design_parallel = parallel as usize;
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-live-scan"),
+            &t!("build-ai-adv-live-scan"),
+            &t!("build-ai-adv-live-scan-desc"),
+            &mut ai.config.runtime.live_scan_ms,
+            100,
+            5000,
+            defaults.live_scan_ms,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if setting_number_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-health-interval"),
+            &t!("build-ai-adv-health-interval"),
+            &t!("build-ai-adv-health-interval-desc"),
+            &mut ai.config.runtime.health_check_interval_secs,
+            0,
+            86400,
+            defaults.health_check_interval_secs,
+        ) {
+            changed = true;
+        }
+        section_rule(ui, ix, iright);
+        if setting_switch_row(
+            ui,
+            ix,
+            iright,
+            Id::new("ai-adv-auto-checkpoint"),
+            &t!("build-ai-adv-auto-checkpoint"),
+            &t!("build-ai-adv-auto-checkpoint-desc"),
+            &mut ai.config.runtime.auto_checkpoint,
+        ) {
+            changed = true;
+        }
+    });
+
+    if changed {
+        ai.save_config();
+    }
+}
+
 fn permissions_body(ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui, x: f32, width: f32) {
     let right = x + width;
     let a = Agent::from(ProviderId::from_index(ai.sel).cli());
@@ -1657,7 +2351,7 @@ fn add_provider_wizard_modal(ai: &mut AiBuilder, ctx: &egui::Context) {
             let close_r = Rect::from_center_size(pos2(right - 12.0, hr.center().y), vec2(24.0, 24.0));
             let close = ui.interact(close_r, Id::new("ai-wiz-close"), Sense::click());
             kit::text(ui, close_r.center(), Align2::CENTER_CENTER, "×", kit::regular(16.0), color(ui, if close.hovered() { Tone::FormText } else { Tone::FormTextMuted }));
-            if close.clicked() {
+            if close.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 keep_open = false;
             }
             kit::space(ui, 4.0);

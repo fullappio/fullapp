@@ -16,6 +16,11 @@ pub enum Generation {
     Content,
 }
 
+pub const DEFAULT_HOME_APP_PROMPT: &str = "Build the requested application directly in the builder using the initial blank HomePage first. Keep the scope focused on what the person asked for (add extra pages or reusable components only when requested or clearly needed), prefer direct fullapp MCP tools when available, and finish promptly once applied and clean.";
+pub const DEFAULT_HOME_PAGE_PROMPT: &str = "Create a new page with complete layout, useful content and working interactions. Preserve existing pages and components; connect the new page where appropriate.";
+pub const DEFAULT_HOME_COMPONENT_PROMPT: &str = "Create a reusable component in the project's components collection with a complete widget tree and meaningful content. Place an instance on the initial page so the person can preview it. Preserve existing content.";
+pub const DEFAULT_HOME_CONTENT_PROMPT: &str = "Generate and apply the requested copy, sample data or visual theme in the builder project. Preserve its existing structure and interactions. Use the language requested by the person; do not only return suggestions in chat.";
+
 impl Generation {
     const ALL: [Self; 4] = [Self::App, Self::Page, Self::Component, Self::Content];
     fn label(self) -> String {
@@ -43,12 +48,13 @@ impl Generation {
         };
         keys.map(|key| fullapp_i18n::tr(&crate::LOCALE, key))
     }
-    fn instruction(self) -> &'static str {
+    fn instruction<'a>(self, prompts: &'a fullapp_agent::provider::PromptsConfig) -> &'a str {
+        use fullapp_agent::provider::PromptsConfig;
         match self {
-            Self::App => "Build the requested application directly in the builder using the initial blank HomePage first. Keep the scope focused on what the person asked for (add extra pages or reusable components only when requested or clearly needed), prefer direct fullapp MCP tools when available, and finish promptly once applied and clean.",
-            Self::Page => "Create a new page with complete layout, useful content and working interactions. Preserve existing pages and components; connect the new page where appropriate.",
-            Self::Component => "Create a reusable component in the project's components collection with a complete widget tree and meaningful content. Place an instance on the initial page so the person can preview it. Preserve existing content.",
-            Self::Content => "Generate and apply the requested copy, sample data or visual theme in the builder project. Preserve its existing structure and interactions. Use the language requested by the person; do not only return suggestions in chat.",
+            Self::App => PromptsConfig::resolve(&prompts.home_app_prompt, DEFAULT_HOME_APP_PROMPT),
+            Self::Page => PromptsConfig::resolve(&prompts.home_page_prompt, DEFAULT_HOME_PAGE_PROMPT),
+            Self::Component => PromptsConfig::resolve(&prompts.home_component_prompt, DEFAULT_HOME_COMPONENT_PROMPT),
+            Self::Content => PromptsConfig::resolve(&prompts.home_content_prompt, DEFAULT_HOME_CONTENT_PROMPT),
         }
     }
 }
@@ -229,9 +235,14 @@ fn setup_window_now(local: &mut LocalRun, ai: &mut AiBuilder, home_ai: &mut Home
     home_ai.setup &= open;
 }
 
+#[allow(dead_code)]
 fn request(kind: Generation, prompt: &str, images: &[PathBuf]) -> String {
+    request_with(kind, prompt, images, &fullapp_agent::provider::PromptsConfig::default())
+}
+
+fn request_with(kind: Generation, prompt: &str, images: &[PathBuf], prompts: &fullapp_agent::provider::PromptsConfig) -> String {
     let images = images.iter().map(|path| format!("\n[Attached image at {}]", serde_json::json!(path.to_string_lossy()))).collect::<String>();
-    format!("{}\n\nPerson's request:\n{}{images}\n\nApply the result to the editable builder project using the fullapp tools or fullapp/project.json. Check the project before finishing and summarize what you created.", kind.instruction(), prompt.trim())
+    format!("{}\n\nPerson's request:\n{}{images}\n\nApply the result to the editable builder project using the fullapp tools or fullapp/project.json. Check the project before finishing and summarize what you created.", kind.instruction(prompts), prompt.trim())
 }
 
 fn start(app: &mut FlowApp, ctx: &egui::Context) {
@@ -281,7 +292,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     }
     let user_summary = app.home_ai.prompt.trim().to_string();
     let creation = crate::ai::home::progress::Creation::new(app.home_ai.kind, project.name.clone(), app.home_ai.prompt.clone(), app.home_ai.images.clone());
-    let prompt = request(app.home_ai.kind, &app.home_ai.prompt, &app.home_ai.images);
+    let prompt = request_with(app.home_ai.kind, &app.home_ai.prompt, &app.home_ai.images, &app.ai.config.prompts);
     app.open_project(project, Some(path.clone()));
     crate::run::localrun::ensure_folder(&mut app.local, &mut app.editor);
     app.ai.for_project = path.display().to_string();

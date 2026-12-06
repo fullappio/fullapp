@@ -538,12 +538,159 @@ fn split_launch_args(raw: &str) -> Vec<String> {
     args
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PromptsConfig {
+    /// Optional instructions appended to Build, Home AI, Design, and Screens system prompts.
+    pub global_instructions: String,
+    pub build_edit_prompt: String,
+    pub build_plan_prompt: String,
+    pub home_app_prompt: String,
+    pub home_page_prompt: String,
+    pub home_component_prompt: String,
+    pub home_content_prompt: String,
+    pub design_plan_prompt: String,
+    pub design_screen_prompt: String,
+    pub design_variant_prompt: String,
+    pub design_node_edit_prompt: String,
+    pub screens_titles_prompt: String,
+    pub screens_translate_prompt: String,
+}
+
+impl PromptsConfig {
+    pub fn resolve<'a>(custom: &'a str, default: &'a str) -> &'a str {
+        let trimmed = custom.trim();
+        if trimmed.is_empty() {
+            default
+        } else {
+            trimmed
+        }
+    }
+
+    pub fn customized_count(&self) -> usize {
+        [
+            &self.global_instructions,
+            &self.build_edit_prompt,
+            &self.build_plan_prompt,
+            &self.home_app_prompt,
+            &self.home_page_prompt,
+            &self.home_component_prompt,
+            &self.home_content_prompt,
+            &self.design_plan_prompt,
+            &self.design_screen_prompt,
+            &self.design_variant_prompt,
+            &self.design_node_edit_prompt,
+            &self.screens_titles_prompt,
+            &self.screens_translate_prompt,
+        ]
+        .iter()
+        .filter(|s| !s.trim().is_empty())
+        .count()
+    }
+}
+
+fn default_idle_timeout_secs() -> u64 {
+    180
+}
+fn default_max_turn_timeout_secs() -> u64 {
+    900
+}
+fn default_completion_timeout_secs() -> u64 {
+    600
+}
+fn default_test_timeout_secs() -> u64 {
+    30
+}
+fn default_max_tokens() -> u32 {
+    8192
+}
+fn default_design_parallel() -> usize {
+    8
+}
+fn default_live_scan_ms() -> u64 {
+    300
+}
+fn default_health_check_interval_secs() -> u64 {
+    300
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RuntimeConfig {
+    #[serde(default = "default_idle_timeout_secs")]
+    pub idle_timeout_secs: u64,
+    #[serde(default = "default_max_turn_timeout_secs")]
+    pub max_turn_timeout_secs: u64,
+    #[serde(default = "default_completion_timeout_secs")]
+    pub completion_timeout_secs: u64,
+    #[serde(default = "default_test_timeout_secs")]
+    pub test_timeout_secs: u64,
+    #[serde(default = "default_max_tokens")]
+    pub max_tokens: u32,
+    #[serde(default = "default_design_parallel")]
+    pub design_parallel: usize,
+    #[serde(default = "default_live_scan_ms")]
+    pub live_scan_ms: u64,
+    #[serde(default = "default_health_check_interval_secs")]
+    pub health_check_interval_secs: u64,
+    #[serde(default = "default_true")]
+    pub auto_checkpoint: bool,
+}
+
+impl Default for RuntimeConfig {
+    fn default() -> Self {
+        Self {
+            idle_timeout_secs: default_idle_timeout_secs(),
+            max_turn_timeout_secs: default_max_turn_timeout_secs(),
+            completion_timeout_secs: default_completion_timeout_secs(),
+            test_timeout_secs: default_test_timeout_secs(),
+            max_tokens: default_max_tokens(),
+            design_parallel: default_design_parallel(),
+            live_scan_ms: default_live_scan_ms(),
+            health_check_interval_secs: default_health_check_interval_secs(),
+            auto_checkpoint: true,
+        }
+    }
+}
+
+impl RuntimeConfig {
+    pub fn effective_idle_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.idle_timeout_secs.clamp(30, 3600))
+    }
+
+    pub fn effective_max_turn_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.max_turn_timeout_secs.clamp(60, 7200))
+    }
+
+    pub fn effective_completion_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.completion_timeout_secs.clamp(15, 3600))
+    }
+
+    pub fn effective_test_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.test_timeout_secs.clamp(5, 300))
+    }
+
+    pub fn effective_max_tokens(&self) -> u32 {
+        self.max_tokens.clamp(512, 65536)
+    }
+
+    pub fn effective_design_parallel(&self) -> usize {
+        self.design_parallel.clamp(1, 16)
+    }
+
+    pub fn effective_live_scan(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(self.live_scan_ms.clamp(100, 5000))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AiConfig {
     pub active: ProviderId,
     pub providers: BTreeMap<String, ProviderConfig>,
     pub chat: ChatConfig,
+    pub prompts: PromptsConfig,
+    pub runtime: RuntimeConfig,
     pub chime: bool,
     pub chime_name: String,
 }
@@ -554,6 +701,8 @@ impl Default for AiConfig {
             active: ProviderId::Claude,
             providers: BTreeMap::new(),
             chat: ChatConfig::default(),
+            prompts: PromptsConfig::default(),
+            runtime: RuntimeConfig::default(),
             chime: false,
             chime_name: String::new(),
         }
@@ -794,6 +943,38 @@ mod tests {
         let back: AiConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(back, cfg);
         assert_eq!(back.active_label(), "Gemini · gemini-2.5-pro");
+    }
+
+    #[test]
+    fn prompts_and_runtime_config_round_trip_with_defaults_and_clamps() {
+        let mut cfg = AiConfig::default();
+        assert_eq!(cfg.prompts.customized_count(), 0);
+        assert_eq!(cfg.runtime.idle_timeout_secs, 180);
+        assert_eq!(cfg.runtime.design_parallel, 8);
+        assert!(cfg.runtime.auto_checkpoint);
+
+        cfg.prompts.global_instructions = "Always reply concisely.".into();
+        cfg.prompts.build_plan_prompt = "Custom plan prompt".into();
+        cfg.runtime.idle_timeout_secs = 240;
+        cfg.runtime.design_parallel = 4;
+        cfg.runtime.auto_checkpoint = false;
+
+        let json = serde_json::to_string(&cfg).unwrap();
+        let back: AiConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.prompts, cfg.prompts);
+        assert_eq!(back.runtime, cfg.runtime);
+        assert_eq!(back.prompts.customized_count(), 2);
+        assert_eq!(PromptsConfig::resolve("", "fallback"), "fallback");
+        assert_eq!(PromptsConfig::resolve("custom", "fallback"), "custom");
+
+        // Clamping safety
+        let mut extreme = RuntimeConfig::default();
+        extreme.idle_timeout_secs = 1;
+        extreme.design_parallel = 99;
+        extreme.max_tokens = 10;
+        assert_eq!(extreme.effective_idle_timeout(), std::time::Duration::from_secs(30));
+        assert_eq!(extreme.effective_design_parallel(), 16);
+        assert_eq!(extreme.effective_max_tokens(), 512);
     }
 
     #[test]

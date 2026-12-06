@@ -2399,6 +2399,14 @@ impl FlowApp {
         }
         if !self.ai.checked && !self.offline {
             crate::ai::builder::check_all(&mut self.ai, ctx);
+        } else if !self.offline {
+            let interval = self.ai.config.runtime.health_check_interval_secs;
+            if interval > 0 && !*self.ai.checking.lock().unwrap() {
+                let due = self.ai.checked_at.lock().unwrap().is_some_and(|at| at.elapsed().as_secs() >= interval);
+                if due {
+                    crate::ai::builder::check_all(&mut self.ai, ctx);
+                }
+            }
         }
         self.sync_ai_config();
         let mut shell = Shell::new(self.dashboard.light);

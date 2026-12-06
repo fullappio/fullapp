@@ -492,7 +492,7 @@ impl App {
     }
 
     pub fn ai_parallel(&self) -> usize {
-        8
+        self.ai_config.runtime.effective_design_parallel()
     }
 
     pub fn start_ai(&mut self, req: ai::Request, target: AiTarget, label: String) {
@@ -511,7 +511,7 @@ impl App {
         };
         let d = self.design();
         let (context, comps) = d.map(|d| (ai::design_context(d, skip), d.components.clone())).unwrap_or_default();
-        let job = ai::start(engine, req, context, comps, label);
+        let job = ai::start(engine, req, context, comps, label, self.ai_config.clone());
         self.ai_jobs.push((job, target));
     }
 

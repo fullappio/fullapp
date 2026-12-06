@@ -2,11 +2,15 @@ use crate::screen::{model::*, storage};
 use anyhow::{Context, Result, ensure};
 use fullapp_agent::{
     complete::{self, CompletionRequest, ImageInput},
-    provider::AiConfig,
+    provider::{AiConfig, PromptsConfig},
 };
 use fullapp_platform::http::client;
 use serde_json::{Value, json};
 use std::io::Cursor;
+
+pub const DEFAULT_SCREENS_TRANSLATE_PROMPT: &str = "Translate this screenshot marketing text from {source} to these language codes: {targets}. Preserve IDs, meaning, line breaks and concise copy. Return ONLY JSON: {\"translations\":{\"language-code\":[{\"id\":\"screenshot-id\",\"headline\":\"...\",\"subheadline\":\"...\",\"elements\":[{\"id\":\"element-id\",\"text\":\"...\"}]}]}}.";
+
+pub const DEFAULT_SCREENS_TITLES_PROMPT: &str = "Analyze these {count} app screenshots, in order. Generate unique, benefit-driven App Store titles in {language}. First headline: main value proposition. Headlines 2–4 words, subheadlines 4–8 words. Context: {context}. Return ONLY JSON {\"titles\":[{\"headline\":\"...\",\"subheadline\":\"...\"}]} with exactly one entry per input image.";
 
 #[cfg(test)]
 mod tests {
@@ -59,9 +63,13 @@ pub fn translate(project: &Project, settings: &Settings, ai: &AiConfig) -> Resul
             })
         })
         .collect();
+    let template = PromptsConfig::resolve(&ai.prompts.screens_translate_prompt, DEFAULT_SCREENS_TRANSLATE_PROMPT);
+    let targets_json = serde_json::to_string(&targets)?;
     let prompt = format!(
-        "Translate this screenshot marketing text from {source} to these language codes: {}. Preserve IDs, meaning, line breaks and concise copy. Return ONLY JSON: {{\"translations\":{{\"language-code\":[{{\"id\":\"screenshot-id\",\"headline\":\"...\",\"subheadline\":\"...\",\"elements\":[{{\"id\":\"element-id\",\"text\":\"...\"}}]}}]}}}}. Input: {}",
-        serde_json::to_string(&targets)?,
+        "{} Input: {}",
+        template
+            .replace("{source}", source)
+            .replace("{targets}", &targets_json),
         serde_json::to_string(&entries)?
     );
     let result = complete::complete_json(
@@ -70,7 +78,9 @@ pub fn translate(project: &Project, settings: &Settings, ai: &AiConfig) -> Resul
             user: prompt,
             images: Vec::new(),
             json_only: true,
-            effort: Some("low".into()),
+            effort: Some(ai.chat.default_effort.as_cli_value().unwrap_or("low").into()),
+            max_tokens: ai.runtime.effective_max_tokens(),
+            timeout: ai.runtime.effective_completion_timeout(),
             ..Default::default()
         },
         None,
@@ -144,19 +154,20 @@ pub fn generate_titles(project: &Project, settings: &Settings, ai: &AiConfig) ->
         }
     }
     ensure!(!images.is_empty(), "Import screenshot images first");
-    let prompt = format!(
-        "Analyze these {} app screenshots, in order. Generate unique, benefit-driven App Store titles in {}. First headline: main value proposition. Headlines 2–4 words, subheadlines 4–8 words. Context: {}. Return ONLY JSON {{\"titles\":[{{\"headline\":\"...\",\"subheadline\":\"...\"}}]}} with exactly one entry per input image.",
-        images.len(),
-        settings.source_language,
-        settings.title_context
-    );
+    let template = PromptsConfig::resolve(&ai.prompts.screens_titles_prompt, DEFAULT_SCREENS_TITLES_PROMPT);
+    let prompt = template
+        .replace("{count}", &images.len().to_string())
+        .replace("{language}", &settings.source_language)
+        .replace("{context}", &settings.title_context);
     let result = complete::complete_json(
         ai,
         &CompletionRequest {
             user: prompt,
             images,
             json_only: true,
-            effort: Some("low".into()),
+            effort: Some(ai.chat.default_effort.as_cli_value().unwrap_or("low").into()),
+            max_tokens: ai.runtime.effective_max_tokens(),
+            timeout: ai.runtime.effective_completion_timeout(),
             ..Default::default()
         },
         None,

@@ -44,11 +44,16 @@ DESIGN RULES
 - Keep a screen between 25 and 60 nodes.
 - Write the JSON minified on one line (no indentation, no line breaks): a program reads it."##;
 
+pub const DEFAULT_SCREEN_PROMPT: &str = "You are a senior product designer. You design one app screen at a time for a design tool and answer with JSON only: no prose, no comments, no code fences.";
+
+#[allow(dead_code)]
 pub fn screen() -> String {
-    format!(
-        "You are a senior product designer. You design one app screen at a time for a design tool and answer with JSON only: \
-no prose, no comments, no code fences.\n\n{NODES}"
-    )
+    screen_with("")
+}
+
+pub fn screen_with(custom: &str) -> String {
+    let intro = fullapp_agent::provider::PromptsConfig::resolve(custom, DEFAULT_SCREEN_PROMPT);
+    format!("{intro}\n\n{NODES}")
 }
 
 pub const PLAN: &str = r##"You are a senior product designer planning a new app for a design tool. Answer with JSON only.
@@ -60,19 +65,32 @@ Given the app idea, decide:
   "name" (2 to 3 words, in the language of the idea) and a "brief": one sentence saying what it shows and its main action.
 Reply {"name": "...", "style": "...", "navigation": [{"label": "...", "icon": "..."}], "screens": [{"name": "...", "brief": "..."}]}"##;
 
-pub fn variant() -> String {
-    format!(
-        "You are an art director exploring style directions for a new app. You design the app's main screen in the style \
-direction you are given, so different directions look clearly different (layout, type, shapes, density, imagery), while \
-the screen stays useful and realistic. Keep it to about 30 to 45 nodes: it is a proposal. Answer with JSON only: {{\"name\": \"<2 to 3 words naming this style>\", \"root\": <node>}}.\n\n{NODES}"
-    )
+pub fn plan_with(custom: &str) -> String {
+    fullapp_agent::provider::PromptsConfig::resolve(custom, PLAN).to_string()
 }
 
+pub const DEFAULT_VARIANT_PROMPT: &str = "You are an art director exploring style directions for a new app. You design the app's main screen in the style direction you are given, so different directions look clearly different (layout, type, shapes, density, imagery), while the screen stays useful and realistic. Keep it to about 30 to 45 nodes: it is a proposal. Answer with JSON only: {\"name\": \"<2 to 3 words naming this style>\", \"root\": <node>}.";
+
+#[allow(dead_code)]
+pub fn variant() -> String {
+    variant_with("")
+}
+
+pub fn variant_with(custom: &str) -> String {
+    let intro = fullapp_agent::provider::PromptsConfig::resolve(custom, DEFAULT_VARIANT_PROMPT);
+    format!("{intro}\n\n{NODES}")
+}
+
+pub const DEFAULT_NODE_EDIT_PROMPT: &str = "You are a senior product designer editing one layer of an app screen in a design tool. Change only what is asked, keep everything else (names, content, structure) as it is, and answer with JSON only: {\"node\": <node>}.";
+
+#[allow(dead_code)]
 pub fn node_edit() -> String {
-    format!(
-        "You are a senior product designer editing one layer of an app screen in a design tool. Change only what is asked, \
-keep everything else (names, content, structure) as it is, and answer with JSON only: {{\"node\": <node>}}.\n\n{NODES}"
-    )
+    node_edit_with("")
+}
+
+pub fn node_edit_with(custom: &str) -> String {
+    let intro = fullapp_agent::provider::PromptsConfig::resolve(custom, DEFAULT_NODE_EDIT_PROMPT);
+    format!("{intro}\n\n{NODES}")
 }
 
 pub const DIRECTIONS: [(&str, &str, &str); 16] = [

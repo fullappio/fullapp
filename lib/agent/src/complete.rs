@@ -172,7 +172,23 @@ pub fn complete(
             cfg.active.api_env_var()
         )
     })?;
-    complete_with(&route, req, slot)
+    let mut effective = req.clone();
+    let global = cfg.prompts.global_instructions.trim();
+    if !global.is_empty() {
+        if effective.system.trim().is_empty() {
+            effective.system = global.to_string();
+        } else {
+            effective.system = format!("{}\n\n{global}", effective.system);
+        }
+    }
+    let defaults = CompletionRequest::default();
+    if effective.max_tokens == defaults.max_tokens {
+        effective.max_tokens = cfg.runtime.effective_max_tokens();
+    }
+    if effective.timeout == defaults.timeout {
+        effective.timeout = cfg.runtime.effective_completion_timeout();
+    }
+    complete_with(&route, &effective, slot)
 }
 
 pub fn complete_with(
@@ -215,7 +231,7 @@ pub fn test_provider(provider: ProviderId, cfg: &AiConfig) -> Result<String, Str
         user: "Reply with the single word OK.".into(),
         effort: Some("low".into()),
         max_tokens: 32,
-        timeout: Duration::from_secs(30),
+        timeout: cfg.runtime.effective_test_timeout(),
         ..Default::default()
     };
     let reply = complete_with(&route, &req, None)?;
