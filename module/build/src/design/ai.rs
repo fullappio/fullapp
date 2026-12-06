@@ -225,8 +225,7 @@ pub fn media_type(p: &std::path::Path) -> Option<&'static str> {
 fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot: &ChildSlot) -> Result<String, String> {
     let user = user_message(req, context, comps);
     let system = system_for(req);
-    let effort = matches!(req, Request::Variant { .. } | Request::Plan { .. } | Request::Page { .. })
-        .then(|| "low".to_string());
+    let effort = Some("low".to_string());
     let images: Vec<ImageInput> = match req {
         Request::Plan { refs, .. } | Request::Page { refs, .. } | Request::Variant { refs, .. } => {
             refs.iter().filter(|p| p.exists()).cloned().map(ImageInput::Path).collect()

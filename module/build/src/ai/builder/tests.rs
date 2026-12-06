@@ -308,3 +308,29 @@ fn agent_files_written_once() {
     let settings = std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap();
     assert!(settings == "kept" || serde_json::from_str::<serde_json::Value>(&settings).is_ok());
 }
+
+#[test]
+fn speed_prepare_turn_and_mcp_page_roundtrip_stay_fast() {
+    let dir = std::env::temp_dir().join(format!("fullapp-speed-turn-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let project = crate::core::model::Project::blank("Speed Test");
+
+    let t0 = std::time::Instant::now();
+    let prepared = prepare_turn(&dir, &project, None).expect("prepare_turn");
+    let prepare_elapsed = t0.elapsed();
+    assert!(prepared.export.is_ok(), "export failed: {:?}", prepared.export.err());
+    assert!(prepare_elapsed < std::time::Duration::from_millis(1500), "prepare_turn too slow: {prepare_elapsed:?}");
+
+    let t1 = std::time::Instant::now();
+    let info = crate::ai::mcp_tools::call(&dir, "get_project", &serde_json::json!({})).expect("get_project");
+    let dart = crate::ai::mcp_tools::call(&dir, "get_page_dart", &serde_json::json!({"page": "HomePage"})).expect("get_page_dart");
+    let diag = crate::ai::mcp_tools::call(&dir, "get_diagnostics", &serde_json::json!({})).expect("get_diagnostics");
+    let mcp_elapsed = t1.elapsed();
+    assert!(info.contains("Speed Test"), "{info}");
+    assert!(dart.contains("HomePage"), "{dart}");
+    assert!(!diag.is_empty());
+    assert!(mcp_elapsed < std::time::Duration::from_millis(500), "MCP project/page/diagnostics roundtrip too slow: {mcp_elapsed:?}");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

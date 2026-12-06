@@ -105,10 +105,16 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             Ok(text)
         }
         Cli::Gemini => {
-            let prompt = if q.system.trim().is_empty() {
-                q.user.to_string()
+            let pictures = if q.refs.is_empty() {
+                String::new()
             } else {
-                format!("{}\n\n{}", q.system, q.user)
+                let list = q.refs.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
+                format!("\n\nReference image files: {list}. {}", q.refs_note)
+            };
+            let prompt = if q.system.trim().is_empty() {
+                format!("{}{pictures}", q.user)
+            } else {
+                format!("{}\n\n{}{pictures}", q.system, q.user)
             };
             let mut c = Command::new(bin);
             apply_env(&mut c);
@@ -128,16 +134,25 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             }).ok_or_else(|| "Gemini gave no text".to_string())
         }
         Cli::Antigravity => {
-            let prompt = if q.system.trim().is_empty() {
-                q.user.to_string()
+            let pictures = if q.refs.is_empty() {
+                String::new()
             } else {
-                format!("{}\n\n{}", q.system, q.user)
+                let list = q.refs.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
+                format!("\n\nReference image files: {list}. {}", q.refs_note)
+            };
+            let prompt = if q.system.trim().is_empty() {
+                format!("{}{pictures}", q.user)
+            } else {
+                format!("{}\n\n{}{pictures}", q.system, q.user)
             };
             let mut c = Command::new(bin);
             apply_env(&mut c);
-            c.current_dir(q.dir).args(["-p", &prompt, "--mode", "plan", "--output-format", "json"]);
+            c.current_dir(q.dir).args(["-p", &prompt, "--mode", "plan", "--output-format", "json", "--disable-slash-commands"]);
             if !q.model.is_empty() {
                 c.args(["--model", q.model]);
+            }
+            if let Some(e) = q.effort {
+                c.args(["--effort", e]);
             }
             let o = run(c, Options { stdin: None, timeout: q.timeout, slot: Some(q.slot) })?;
             let v: serde_json::Value = o.stdout.find('{').and_then(|i| serde_json::from_str(&o.stdout[i..]).ok()).unwrap_or_default();

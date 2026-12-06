@@ -70,6 +70,7 @@ pub fn translate(project: &Project, settings: &Settings, ai: &AiConfig) -> Resul
             user: prompt,
             images: Vec::new(),
             json_only: true,
+            effort: Some("low".into()),
             ..Default::default()
         },
         None,
@@ -155,6 +156,7 @@ pub fn generate_titles(project: &Project, settings: &Settings, ai: &AiConfig) ->
             user: prompt,
             images,
             json_only: true,
+            effort: Some("low".into()),
             ..Default::default()
         },
         None,

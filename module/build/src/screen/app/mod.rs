@@ -280,7 +280,9 @@ impl Studio {
     }
 
     pub fn provider_context_label(&self) -> String {
-        format!("Screens · {} screenshots", self.project().screenshots.len())
+        let count = self.project().screenshots.len();
+        let noun = if count == 1 { "screenshot" } else { "screenshots" };
+        format!("Screens · {count} {noun}")
     }
 
     pub fn submit_external_prompt(

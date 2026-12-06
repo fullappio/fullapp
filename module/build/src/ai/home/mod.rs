@@ -45,7 +45,7 @@ impl Generation {
     }
     fn instruction(self) -> &'static str {
         match self {
-            Self::App => "Build a complete application with coherent pages, navigation, reusable components and useful content. Use the initial blank HomePage as the app's home page.",
+            Self::App => "Build the requested application directly in the builder using the initial blank HomePage first. Keep the scope focused on what the person asked for (add extra pages or reusable components only when requested or clearly needed), prefer direct fullapp MCP tools when available, and finish promptly once applied and clean.",
             Self::Page => "Create a new page with complete layout, useful content and working interactions. Preserve existing pages and components; connect the new page where appropriate.",
             Self::Component => "Create a reusable component in the project's components collection with a complete widget tree and meaningful content. Place an instance on the initial page so the person can preview it. Preserve existing content.",
             Self::Content => "Generate and apply the requested copy, sample data or visual theme in the builder project. Preserve its existing structure and interactions. Use the language requested by the person; do not only return suggestions in chat.",

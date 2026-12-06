@@ -172,10 +172,17 @@ fn rules_and_command_lines_follow_each_agent() {
     assert!(x.contains(&"read-only".into()) && x.last() == Some(&"hi".to_string()) && !x.contains(&"--continue".into()));
     assert!(x.contains(&r#"mcp_servers.fullapp.command="/bin/fullapp""#.to_string()));
     assert!(x.contains(&r#"mcp_servers.fullapp.default_tools_approval_mode="auto""#.to_string()));
-    assert!(args(Cli::Codex, &turn(Mode::Edit)).contains(&r#"mcp_servers.fullapp.default_tools_approval_mode="approve""#.to_string()));
+    assert!(x.contains(&r#"model_reasoning_effort="low""#.to_string()));
+    let xe = args(Cli::Codex, &turn(Mode::Edit));
+    assert!(xe.contains(&r#"mcp_servers.fullapp.default_tools_approval_mode="approve""#.to_string()));
+    assert!(xe.contains(&r#"model_reasoning_effort="medium""#.to_string()));
+    assert!(c.windows(2).any(|w| w == ["--effort", "medium"]));
+    assert!(args(Cli::Claude, &turn(Mode::Plan)).windows(2).any(|w| w == ["--effort", "low"]));
     assert!(args(Cli::Gemini, &turn(Mode::Full)).contains(&"yolo".into()));
     assert!(args(Cli::Gemini, &turn(Mode::Edit)).contains(&"--allowed-tools=run_shell_command(flutter)".into()));
-    assert!(args(Cli::Antigravity, &turn(Mode::Edit)).contains(&"auto".into()));
+    let ae = args(Cli::Antigravity, &turn(Mode::Edit));
+    assert!(ae.contains(&"auto".into()) && ae.windows(2).any(|w| w == ["--effort", "medium"]));
+    assert!(args(Cli::Antigravity, &turn(Mode::Plan)).windows(2).any(|w| w == ["--effort", "low"]));
 }
 
 #[test]
@@ -249,4 +256,58 @@ fn resolve_route_cached_respects_transport_and_probe() {
     let signed_out = ProviderProbe { cli_signed_in: Some(false), api_key: None, ..probe };
     cfg.set_transport(ProviderId::Codex, Transport::Cli);
     assert!(resolve_route_cached(&cfg, ProviderId::Codex, &signed_out).is_none());
+}
+
+#[test]
+fn speed_mcp_roundtrip_and_cached_route_stay_within_budget() {
+    use crate::complete::{resolve_route_cached, ProviderProbe};
+    use crate::mcp::{serve, ServerInfo, Tool, Tools};
+    use crate::provider::{AiConfig, ProviderId, Transport};
+
+    struct FastTools;
+    impl Tools for FastTools {
+        fn list(&self) -> Vec<Tool> {
+            vec![Tool { name: "build_get_project".into(), description: "Read project".into(), input_schema: serde_json::json!({ "type": "object" }) }]
+        }
+        fn call(&self, name: &str, _a: &serde_json::Value) -> Result<String, String> {
+            Ok(format!(r#"{{"tool":"{name}","ok":true}}"#))
+        }
+    }
+
+    let req = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"build_get_project","arguments":{}}}"#,
+    ].join("\n");
+    let t0 = Instant::now();
+    let mut out = Vec::new();
+    serve(&ServerInfo { name: "fullapp".into(), version: "0.0.10".into() }, &FastTools, req.as_bytes(), &mut out);
+    let mcp_elapsed = t0.elapsed();
+    assert!(mcp_elapsed < Duration::from_millis(50), "MCP roundtrip too slow: {mcp_elapsed:?}");
+    let replies: Vec<serde_json::Value> = String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(replies.len(), 3);
+    assert_eq!(replies[1]["result"]["tools"][0]["annotations"]["readOnlyHint"], true);
+
+    let mut cfg = AiConfig::default();
+    cfg.set_transport(ProviderId::Codex, Transport::Auto);
+    let probe = ProviderProbe {
+        looked: true,
+        cli_path: Some(PathBuf::from("/usr/local/bin/codex")),
+        cli_signed_in: Some(true),
+        api_key: None,
+    };
+    let t1 = Instant::now();
+    for _ in 0..1000 {
+        assert!(resolve_route_cached(&cfg, ProviderId::Codex, &probe).is_some());
+    }
+    let route_elapsed = t1.elapsed();
+    assert!(route_elapsed < Duration::from_millis(50), "1000 cached route lookups too slow: {route_elapsed:?}");
+
+    let dir = scratch("ask-agy-effort");
+    let agy = script(&dir, "agy", r#"printf '{"status":"SUCCESS","response":"%s"}' "$*""#);
+    let slot: ChildSlot = Default::default();
+    let q = crate::ask::Question { model: "", effort: Some("low"), system: "s", user: "u", refs: &[], refs_note: "", dir: &dir, timeout: Duration::from_secs(10), slot: &slot };
+    let resp = crate::ask::ask(Cli::Antigravity, &agy, &q).unwrap();
+    assert!(resp.contains("--effort low") && resp.contains("--disable-slash-commands"), "got {resp}");
+    let _ = std::fs::remove_dir_all(dir);
 }

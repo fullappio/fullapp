@@ -208,6 +208,7 @@ pub fn test_provider(provider: ProviderId, cfg: &AiConfig) -> Result<String, Str
     let req = CompletionRequest {
         system: "Reply with OK only.".into(),
         user: "Reply with the single word OK.".into(),
+        effort: Some("low".into()),
         max_tokens: 32,
         timeout: Duration::from_secs(30),
         ..Default::default()

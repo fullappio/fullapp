@@ -79,6 +79,7 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("--model"), s(model)]);
             }
+            v.extend([s("--effort"), s(if edit { "medium" } else { "low" })]);
         }
         Cli::Codex => {
             v.extend([s("exec"), s("--json"), s("--skip-git-repo-check")]);
@@ -100,6 +101,8 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("-m"), s(model)]);
             }
+            let effort = if edit { "medium" } else { "low" };
+            v.extend([s("-c"), format!("model_reasoning_effort={}", serde_json::json!(effort))]);
             v.push(s(prompt));
         }
         Cli::Gemini => {
@@ -130,6 +133,7 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("--model"), s(model)]);
             }
+            v.extend([s("--effort"), s(if edit { "medium" } else { "low" })]);
         }
     }
     v

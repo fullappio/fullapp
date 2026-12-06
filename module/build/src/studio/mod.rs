@@ -336,6 +336,10 @@ impl FlowApp {
 
     pub fn scene(ctx: &egui::Context, args: &crate::cli::Args) -> Self {
         let mut app = Self::launched(ctx, Launch::Scene { screenshot: None }, false, args);
+        if !cfg!(test) {
+            app.ai.load_config();
+            app.sync_ai_config();
+        }
         app.layout.workspace_open = false;
         if args.value("--left") != Some("ai") {
             app.ai.open = false;

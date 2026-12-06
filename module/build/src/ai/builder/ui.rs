@@ -288,6 +288,7 @@ fn chat_panel_with_context(
                                     .show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 5.0;
                                             ui.label(RichText::new('\u{e06c}'.to_string()).font(egui::FontId::new(11.5, egui::FontFamily::Name("lucide-light".into()))).color(ok));
                                             ui.label(RichText::new(t!("build-ai-completed")).size(11.0).color(muted));
                                             ui.label(RichText::new(a.name()).size(10.5).color(faint));
