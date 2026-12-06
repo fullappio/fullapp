@@ -404,7 +404,7 @@ fn providers_split_card(
 
     let list_rect = Rect::from_min_max(pos2(block.left() + 1.0, block.top() + 1.0), pos2(divider - 1.0, block.bottom() - 1.0));
     ui.scope_builder(egui::UiBuilder::new().max_rect(list_rect), |ui| {
-        ui.set_clip_rect(list_rect);
+        ui.set_clip_rect(ui.clip_rect().intersect(list_rect));
         egui::ScrollArea::vertical()
             .id_salt("ai-provider-list-scroll")
             .auto_shrink([false, false])
@@ -420,7 +420,7 @@ fn providers_split_card(
     let detail_rect = Rect::from_min_max(pos2(detail_x, block.top() + 1.0), pos2(detail_right, block.bottom() - 1.0));
     let inspected = ProviderId::from_index(ai.inspect_provider);
     ui.scope_builder(egui::UiBuilder::new().max_rect(detail_rect), |ui| {
-        ui.set_clip_rect(detail_rect);
+        ui.set_clip_rect(ui.clip_rect().intersect(detail_rect));
         egui::ScrollArea::vertical()
             .id_salt(("ai-provider-detail", inspected.key()))
             .auto_shrink([false, false])
@@ -468,7 +468,7 @@ fn providers_stacked(
     let list_rect = Rect::from_min_size(pos2(x, list_r.top()), vec2(width, list_h));
     kit::filled_card(ui, list_rect);
     ui.scope_builder(egui::UiBuilder::new().max_rect(list_rect), |ui| {
-        ui.set_clip_rect(list_rect);
+        ui.set_clip_rect(ui.clip_rect().intersect(list_rect));
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         provider_list(ai, &statuses, ui, list_rect.left(), list_rect.width());
     });

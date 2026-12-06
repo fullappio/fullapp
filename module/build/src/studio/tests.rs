@@ -224,27 +224,30 @@ fn provider_threads_switch_create_and_delete_cleanly() {
 
 #[test]
 fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() {
-    use crate::gate::audit::ui_test::frame;
+    use crate::gate::audit::ui_test::{click, click_at, frame};
     use crate::studio::layout::Pane;
     use crate::studio::LeftTab;
 
     let ctx = egui::Context::default();
     let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
-    let size = [1600.0, 960.0];
+    let size = [1440.0, 900.0];
     app.layout.set_open(Pane::Provider, &mut app.ai.open, true, size[0]);
-    // Simulate an unconfigured provider with empty chat — previously this replaced the chat dock with agents_panel.
-    app.ai.sel = 1;
+    // Simulate Gemini (index 2) unconfigured with empty chat (exact Mac scenario).
+    app.ai.sel = 2;
     app.ai.checked = true;
     {
         let mut st = app.ai.status.lock().unwrap();
-        st[1].looked = true;
-        st[1].path = None;
-        st[1].signed_in = Some(false);
-        st[1].api_key = None;
+        st[2].looked = true;
+        st[2].path = None;
+        st[2].signed_in = Some(false);
+        st[2].api_key = None;
     }
-    app.ai.api_key_stored[1] = false;
+    app.ai.api_key_stored[2] = false;
     app.ai.chat.lock().unwrap().clear();
 
+    for _ in 0..3 {
+        let _ = frame(&ctx, &mut app, size, vec![]);
+    }
     let output = frame(&ctx, &mut app, size, vec![]);
     fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
         match shape {
@@ -266,16 +269,45 @@ fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() 
         "chat dock must never be replaced by the blocking full-page agents_panel setup view"
     );
 
-    // Requesting setup (or clicking an unconfigured model) routes to Settings › AGENTS › Providers in the main Settings panel.
-    app.ai.setup = true;
+    // Crucial geometry check: the warning banner must NOT push the composer or model picker off-screen!
+    let composer_rect = ctx
+        .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("ai_composer_rect")))
+        .expect("composer rect must be recorded");
+    let pill_rect = ctx
+        .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("ai_model_pill_rect")))
+        .expect("model picker pill rect must be recorded");
+    assert!(
+        composer_rect.bottom() <= size[1] && composer_rect.top() >= 0.0,
+        "composer must stay completely visible inside viewport: {composer_rect:?} vs height {}",
+        size[1]
+    );
+    assert!(
+        pill_rect.bottom() <= size[1] && pill_rect.height() >= 20.0,
+        "model picker pill must stay visible & clickable inside viewport: {pill_rect:?}"
+    );
+
+    // Clicking the model picker pill opens the floating popover cleanly inside the viewport.
+    click_at(&ctx, &mut app, size, pill_rect.center());
+    let pop_out = frame(&ctx, &mut app, size, vec![]);
+    let mut pop_texts = vec![];
+    for shape in &pop_out.shapes {
+        collect(&shape.shape, &mut pop_texts);
+    }
+    assert!(
+        pop_texts.iter().any(|t| t.contains("Thinking")),
+        "model picker popover must open when clicking pill: {pop_texts:?}"
+    );
+    // Close popover by clicking outside, then click "Configure in Settings".
+    click_at(&ctx, &mut app, size, egui::pos2(size[0] - 40.0, 120.0));
     let _ = frame(&ctx, &mut app, size, vec![]);
-    assert!(!app.ai.setup, "setup flag must be consumed and redirected");
+    click(&ctx, &mut app, size, "Configure in Settings");
+    let _ = frame(&ctx, &mut app, size, vec![]);
     assert_eq!(app.editor.left, LeftTab::Settings, "Settings lateral panel must open");
     assert_eq!(
         crate::setting::SECTIONS[app.schema.settings_sel].name,
         crate::setting::app_setting::agents_providers::NAME
     );
-    assert_eq!(app.ai.inspect_provider, 1);
+    assert_eq!(app.ai.inspect_provider, 2);
 
     // Render every tab of Settings › AGENTS › Providers (both wide and narrow) cleanly without panics.
     for tab in 0..=4 {

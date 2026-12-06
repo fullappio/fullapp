@@ -182,7 +182,8 @@ fn chat_panel_with_context(
     let build_running = *ai.running.lock().unwrap();
     let running = build_running || external_running;
     let status_snap = ai.status.lock().unwrap()[ai.sel].clone();
-    let installed = status_snap.path.is_some() || !status_snap.looked;
+    let is_ready = ready(ai);
+    let installed = status_snap.path.is_some() || !status_snap.looked || is_ready;
     let can_send_env = target != StudioTarget::Build || installed;
     let chat = ai.chat.lock().unwrap().clone();
     let [bg, surface, raised, border, text, muted, faint, ok] = fullapp_theme::colors(ui, [
@@ -190,12 +191,12 @@ fn chat_panel_with_context(
     ]);
     let has_badge = context_label.is_some_and(|s| !s.trim().is_empty());
     let has_queue = !ai.queued_prompts.is_empty() || ai.pending_steer.is_some();
-    let needs_provider_setup = target == StudioTarget::Build && status_snap.looked && !ready(ai);
-    let composer_reserve = 108.0
+    let needs_provider_setup = target == StudioTarget::Build && status_snap.looked && !is_ready;
+    let composer_reserve = 116.0
         + if has_badge { 26.0 } else { 0.0 }
         + if has_queue { 28.0 } else { 0.0 }
-        + if needs_provider_setup { 34.0 } else { 0.0 };
-    let h = (ui.available_height() - composer_reserve).max(140.0);
+        + if needs_provider_setup { 40.0 } else { 0.0 };
+    let h = (ui.available_height() - composer_reserve).max(120.0);
     let mut action = ComposerAction::None;
     let tool_visibility = ai.config.chat.tool_calls;
 
@@ -533,38 +534,56 @@ fn chat_panel_with_context(
         if needs_provider_setup {
             let warn = hue(ui, Tone::BuildStudioYellow);
             let prov_name = ai.config.provider(active_provider).resolved_short_name(active_provider);
+            let msg = t!("build-ai-provider-needs-setup", provider = prov_name.as_str());
+            let btn_lbl = t!("build-ai-open-provider-settings");
             egui::Frame::new()
                 .fill(warn.gamma_multiply(0.10))
                 .stroke(Stroke::new(1.0, warn.gamma_multiply(0.45)))
                 .corner_radius(6)
                 .inner_margin(egui::Margin::symmetric(8, 4))
                 .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add(
-                                egui::Button::new(RichText::new(t!("build-ai-open-provider-settings")).size(10.5).color(text))
-                                    .fill(raised)
-                                    .stroke(Stroke::new(1.0, border))
-                                    .corner_radius(5),
-                            )
-                            .clicked()
-                        {
-                            ai.inspect_provider = ai.sel;
-                            ai.settings_tab = 0;
-                            ai.open_rules = true;
-                        }
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(t!("build-ai-provider-needs-setup", provider = prov_name.as_str()))
-                                        .size(11.0)
-                                        .color(warn),
-                                )
-                                .truncate(),
-                            );
-                        });
-                    });
+                    let row_w = ui.available_width().max(120.0);
+                    let (row_r, _) = ui.allocate_exact_size(vec2(row_w, 22.0), egui::Sense::hover());
+                    let btn_font = egui::FontId::proportional(10.5);
+                    let btn_tw = ui.painter().layout_no_wrap(btn_lbl.clone(), btn_font.clone(), text).size().x;
+                    let btn_w = (btn_tw + 14.0).min((row_w * 0.55).max(80.0));
+                    let btn_r = egui::Rect::from_min_size(
+                        egui::pos2(row_r.right() - btn_w, row_r.center().y - 10.0),
+                        vec2(btn_w, 20.0),
+                    );
+                    let btn_resp = ui.interact(btn_r, ui.id().with("ai_open_provider_settings_btn"), egui::Sense::click());
+                    if btn_resp.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    ui.painter().rect(
+                        btn_r,
+                        5,
+                        if btn_resp.hovered() { bg } else { raised },
+                        Stroke::new(1.0, border),
+                        egui::StrokeKind::Inside,
+                    );
+                    let btn_clip = ui.clip_rect().intersect(btn_r.shrink2(vec2(4.0, 0.0)));
+                    if btn_clip.is_positive() {
+                        let g = ui.painter().layout_no_wrap(btn_lbl, btn_font, text);
+                        let pos = egui::pos2(
+                            (btn_r.center().x - g.size().x / 2.0).max(btn_r.left() + 4.0),
+                            btn_r.center().y - g.size().y / 2.0,
+                        );
+                        ui.painter().with_clip_rect(btn_clip).galley(pos, g, text);
+                    }
+                    if btn_resp.clicked() {
+                        ai.inspect_provider = ai.sel;
+                        ai.settings_tab = 0;
+                        ai.open_rules = true;
+                    }
+                    let text_right = (btn_r.left() - 6.0).max(row_r.left() + 40.0);
+                    let text_clip = ui.clip_rect().intersect(egui::Rect::from_min_max(row_r.left_top(), egui::pos2(text_right, row_r.bottom())));
+                    if text_clip.is_positive() {
+                        let g = ui.painter().layout_no_wrap(msg, egui::FontId::proportional(11.0), warn);
+                        ui.painter()
+                            .with_clip_rect(text_clip)
+                            .galley(egui::pos2(row_r.left(), row_r.center().y - g.size().y / 2.0), g, warn);
+                    }
                 });
             ui.add_space(4.0);
         }
@@ -713,6 +732,7 @@ fn chat_panel_with_context(
                         let pill_w = (26.0 + pill_text_w + 8.0 + eff_w + 10.0).min(max_pill_w);
                         let (pr, presp) = ui.allocate_exact_size(vec2(pill_w, 26.0), if running { egui::Sense::hover() } else { egui::Sense::click() });
                         pill_rect = pr;
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ai_model_pill_rect"), pr));
                         let p_fill = if picker_open || (!running && presp.hovered()) { bg } else { raised };
                         ui.painter().rect(
                             pr,
@@ -761,7 +781,7 @@ fn chat_panel_with_context(
                 }
                 ui.ctx().data_mut(|d| d.insert_temp(picker_open_id, picker_open));
             });
-        let _ = composer_frame;
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ai_composer_rect"), composer_frame.response.rect));
     });
     let _ = mode_label;
     action
@@ -788,7 +808,7 @@ fn t3_model_picker_popover(
     let pop_h = if show_permissions { 286.0 } else { 252.0 };
     let vp = ctx.content_rect();
     let x = anchor.left().min(vp.right() - pop_w - 8.0).max(vp.left() + 8.0);
-    let y = (anchor.top() - pop_h - 8.0).max(vp.top() + 8.0);
+    let y = (anchor.top() - pop_h - 8.0).clamp(vp.top() + 8.0, (vp.bottom() - pop_h - 8.0).max(vp.top() + 8.0));
     let statuses = ai.status.lock().unwrap().clone();
     let mut close = false;
 
@@ -1160,7 +1180,7 @@ pub(crate) fn ready(ai: &AiBuilder) -> bool {
     let provider = fullapp_agent::provider::ProviderId::from_index(ai.sel);
     let has_key = ai.api_key_stored[ai.sel]
         || (ai.config_loaded && fullapp_agent::provider::env_api_key(provider).is_some());
-    s.path.is_some() && (s.signed_in != Some(false) || has_key)
+    (s.path.is_some() && s.signed_in != Some(false)) || has_key
 }
 
 pub(crate) fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
