@@ -190,7 +190,11 @@ fn chat_panel_with_context(
     ]);
     let has_badge = context_label.is_some_and(|s| !s.trim().is_empty());
     let has_queue = !ai.queued_prompts.is_empty() || ai.pending_steer.is_some();
-    let composer_reserve = 108.0 + if has_badge { 26.0 } else { 0.0 } + if has_queue { 28.0 } else { 0.0 };
+    let needs_provider_setup = target == StudioTarget::Build && status_snap.looked && !ready(ai);
+    let composer_reserve = 108.0
+        + if has_badge { 26.0 } else { 0.0 }
+        + if has_queue { 28.0 } else { 0.0 }
+        + if needs_provider_setup { 34.0 } else { 0.0 };
     let h = (ui.available_height() - composer_reserve).max(140.0);
     let mut action = ComposerAction::None;
     let tool_visibility = ai.config.chat.tool_calls;
@@ -526,6 +530,44 @@ fn chat_panel_with_context(
                 });
             ui.add_space(4.0);
         }
+        if needs_provider_setup {
+            let warn = hue(ui, Tone::BuildStudioYellow);
+            let prov_name = ai.config.provider(active_provider).resolved_short_name(active_provider);
+            egui::Frame::new()
+                .fill(warn.gamma_multiply(0.10))
+                .stroke(Stroke::new(1.0, warn.gamma_multiply(0.45)))
+                .corner_radius(6)
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(RichText::new(t!("build-ai-open-provider-settings")).size(10.5).color(text))
+                                    .fill(raised)
+                                    .stroke(Stroke::new(1.0, border))
+                                    .corner_radius(5),
+                            )
+                            .clicked()
+                        {
+                            ai.inspect_provider = ai.sel;
+                            ai.settings_tab = 0;
+                            ai.open_rules = true;
+                        }
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(t!("build-ai-provider-needs-setup", provider = prov_name.as_str()))
+                                        .size(11.0)
+                                        .color(warn),
+                                )
+                                .truncate(),
+                            );
+                        });
+                    });
+                });
+            ui.add_space(4.0);
+        }
         let composer_frame = egui::Frame::new()
             .fill(raised)
             .stroke(Stroke::new(1.0, if has_focus { hue(ui, Tone::Accent).gamma_multiply(0.8) } else { border }))
@@ -583,6 +625,8 @@ fn chat_panel_with_context(
                         if set_resp.hovered() { text } else { muted },
                     );
                     if set_resp.on_hover_text(t!("build-ai-composer-settings-tip")).clicked() {
+                        ai.inspect_provider = ai.sel;
+                        ai.settings_tab = 0;
                         ai.open_rules = true;
                     }
 
@@ -743,7 +787,7 @@ fn t3_model_picker_popover(
     let pop_w = 348.0;
     let pop_h = if show_permissions { 286.0 } else { 252.0 };
     let vp = ctx.content_rect();
-    let x = (anchor.right() - pop_w).clamp(vp.left() + 8.0, (vp.right() - pop_w - 8.0).max(vp.left() + 8.0));
+    let x = anchor.left().min(vp.right() - pop_w - 8.0).max(vp.left() + 8.0);
     let y = (anchor.top() - pop_h - 8.0).max(vp.top() + 8.0);
     let statuses = ai.status.lock().unwrap().clone();
     let mut close = false;
@@ -888,11 +932,20 @@ fn t3_model_picker_popover(
                             }
                             for (p, slug, is_fav) in entries {
                                 let is_cur = ai.sel == p.index() && ai.config.model_for(p) == slug;
-                                let (rr, rresp) = ui.allocate_exact_size(vec2(list_rect.width() - 4.0, 28.0), egui::Sense::click());
-                                if is_cur || rresp.hovered() {
+                                let (rr, _) = ui.allocate_exact_size(vec2(list_rect.width() - 4.0, 28.0), egui::Sense::hover());
+                                let star_r = egui::Rect::from_center_size(egui::pos2(rr.right() - 12.0, rr.center().y), vec2(18.0, 18.0));
+                                let click_r = if slug.is_empty() {
+                                    rr
+                                } else {
+                                    egui::Rect::from_min_max(rr.left_top(), egui::pos2(star_r.left() - 2.0, rr.bottom()))
+                                };
+                                let rresp = ui.interact(click_r, ui.id().with(("t3_model_row", p.key(), &slug)), egui::Sense::click());
+                                let star_resp = (!slug.is_empty()).then(|| ui.interact(star_r, ui.id().with(("t3_star", p.key(), &slug)), egui::Sense::click()));
+                                let row_hovered = rresp.hovered() || star_resp.as_ref().is_some_and(|s| s.hovered());
+                                if is_cur || row_hovered {
                                     ui.painter().rect_filled(rr, 6, if is_cur { hover_bg } else { hover_bg.gamma_multiply(0.55) });
                                 }
-                                if rresp.hovered() {
+                                if row_hovered {
                                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                                 }
                                 let ir = egui::Rect::from_center_size(egui::pos2(rr.left() + 13.0, rr.center().y), vec2(13.0, 13.0));
@@ -909,10 +962,8 @@ fn t3_model_picker_popover(
                                     egui::FontId::proportional(11.5),
                                     if is_cur { accent } else { text },
                                 );
-                                if !slug.is_empty() {
-                                    let star_r = egui::Rect::from_center_size(egui::pos2(rr.right() - 12.0, rr.center().y), vec2(18.0, 18.0));
-                                    let star_resp = ui.interact(star_r, ui.id().with(("t3_star", p.key(), &slug)), egui::Sense::click());
-                                    if is_fav || rresp.hovered() || star_resp.hovered() {
+                                if let Some(star_resp) = star_resp {
+                                    if is_fav || row_hovered {
                                         ui.painter().text(
                                             star_r.center(),
                                             egui::Align2::CENTER_CENTER,
@@ -931,6 +982,11 @@ fn t3_model_picker_popover(
                                     ai.select_provider(p);
                                     ai.config.set_model(p, &slug);
                                     ai.save_config();
+                                    ai.inspect_provider = p.index();
+                                    if !ready(ai) {
+                                        ai.settings_tab = 0;
+                                        ai.open_rules = true;
+                                    }
                                     close = true;
                                 }
                             }
@@ -1340,92 +1396,75 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
         ),
         _ => (StudioTarget::Build, None, false),
     };
-    let looked = app.ai.status.lock().unwrap()[app.ai.sel].looked;
     app.ai.ensure_api_key_loaded(fullapp_agent::provider::ProviderId::from_index(app.ai.sel));
-    let show_setup = app.ai.setup
-        || (target == StudioTarget::Build
-            && looked
-            && !ready(&app.ai)
-            && app.ai.chat.lock().unwrap().is_empty());
-    if show_setup {
-        egui::ScrollArea::vertical().id_salt("ai_setup").auto_shrink([false, false]).show(ui, |ui| {
-            egui::Frame::new().inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-                agents_panel(&mut app.local, &mut app.ai, &mut app.editor, ui);
-                if !app.ai.setup && ready(&app.ai) {
-                    app.ai.setup = false;
-                }
-                ui.add_space(8.0);
-                let can_chat = ready(&app.ai) || target != StudioTarget::Build;
-                if ui.add_enabled(can_chat, egui::Button::new(t!("build-ai-start-chatting"))).clicked() {
-                    app.ai.setup = false;
-                }
-            });
-        });
-    } else {
-        let action = chat_panel_with_context(
-            &mut app.local,
-            &mut app.ai,
-            &mut app.editor,
-            ui,
-            target,
-            context_label.as_deref(),
-            external_running,
-        );
-        match action {
-            ComposerAction::None => {}
-            ComposerAction::Stop => {
-                app.ai.pending_steer = None;
-                if *app.ai.running.lock().unwrap() {
-                    app.ai.stop();
-                }
-                if target == StudioTarget::Design && app.design.is_ai_running() {
-                    app.design.stop_ai();
-                }
+    if std::mem::take(&mut app.ai.setup) {
+        app.ai.inspect_provider = app.ai.sel;
+        app.ai.settings_tab = 0;
+        app.ai.open_rules = true;
+    }
+    let action = chat_panel_with_context(
+        &mut app.local,
+        &mut app.ai,
+        &mut app.editor,
+        ui,
+        target,
+        context_label.as_deref(),
+        external_running,
+    );
+    match action {
+        ComposerAction::None => {}
+        ComposerAction::Stop => {
+            app.ai.pending_steer = None;
+            if *app.ai.running.lock().unwrap() {
+                app.ai.stop();
             }
-            ComposerAction::Queue(prompt) => {
-                app.ai.queued_prompts.push(prompt);
-                app.ai.prompt.clear();
+            if target == StudioTarget::Design && app.design.is_ai_running() {
+                app.design.stop_ai();
             }
-            ComposerAction::Steer(prompt) => {
-                app.ai.pending_steer = Some(prompt);
-                app.ai.prompt.clear();
-                if *app.ai.running.lock().unwrap() {
-                    app.ai.stop();
-                }
-            }
-            ComposerAction::Send(prompt) => match target {
-                StudioTarget::Build => {
-                    send(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
-                    app.ai.sync_active_thread();
-                }
-                StudioTarget::Design => {
-                    app.sync_ai_config();
-                    app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
-                    let status = app.design.submit_external_prompt(&ctx, &prompt);
-                    if !status.trim().is_empty() {
-                        app.ai.chat.lock().unwrap().push(line(Role::Info, status));
-                    }
-                    app.ai.prompt.clear();
-                    app.ai.sync_active_thread();
-                }
-                StudioTarget::Screens => {
-                    app.sync_ai_config();
-                    app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
-                    match app.screens.submit_external_prompt(&ctx, &prompt) {
-                        Ok(status) => {
-                            if !status.trim().is_empty() {
-                                app.ai.chat.lock().unwrap().push(line(Role::Info, status));
-                            }
-                        }
-                        Err(err) => {
-                            app.ai.chat.lock().unwrap().push(line(Role::Error, err));
-                        }
-                    }
-                    app.ai.prompt.clear();
-                    app.ai.sync_active_thread();
-                }
-            },
         }
+        ComposerAction::Queue(prompt) => {
+            app.ai.queued_prompts.push(prompt);
+            app.ai.prompt.clear();
+        }
+        ComposerAction::Steer(prompt) => {
+            app.ai.pending_steer = Some(prompt);
+            app.ai.prompt.clear();
+            if *app.ai.running.lock().unwrap() {
+                app.ai.stop();
+            }
+        }
+        ComposerAction::Send(prompt) => match target {
+            StudioTarget::Build => {
+                send(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
+                app.ai.sync_active_thread();
+            }
+            StudioTarget::Design => {
+                app.sync_ai_config();
+                app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
+                let status = app.design.submit_external_prompt(&ctx, &prompt);
+                if !status.trim().is_empty() {
+                    app.ai.chat.lock().unwrap().push(line(Role::Info, status));
+                }
+                app.ai.prompt.clear();
+                app.ai.sync_active_thread();
+            }
+            StudioTarget::Screens => {
+                app.sync_ai_config();
+                app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
+                match app.screens.submit_external_prompt(&ctx, &prompt) {
+                    Ok(status) => {
+                        if !status.trim().is_empty() {
+                            app.ai.chat.lock().unwrap().push(line(Role::Info, status));
+                        }
+                    }
+                    Err(err) => {
+                        app.ai.chat.lock().unwrap().push(line(Role::Error, err));
+                    }
+                }
+                app.ai.prompt.clear();
+                app.ai.sync_active_thread();
+            }
+        },
     }
     // Auto-dispatch pending steer or queued follow-up once Build turn finishes
     if !*app.ai.running.lock().unwrap() {

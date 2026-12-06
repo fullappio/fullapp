@@ -221,3 +221,66 @@ fn provider_threads_switch_create_and_delete_cleanly() {
     assert_eq!(ai.threads.len(), 1);
     assert_eq!(ai.threads[0].title, "Second task");
 }
+
+#[test]
+fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() {
+    use crate::gate::audit::ui_test::frame;
+    use crate::studio::layout::Pane;
+    use crate::studio::LeftTab;
+
+    let ctx = egui::Context::default();
+    let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
+    let size = [1600.0, 960.0];
+    app.layout.set_open(Pane::Provider, &mut app.ai.open, true, size[0]);
+    // Simulate an unconfigured provider with empty chat — previously this replaced the chat dock with agents_panel.
+    app.ai.sel = 1;
+    app.ai.checked = true;
+    {
+        let mut st = app.ai.status.lock().unwrap();
+        st[1].looked = true;
+        st[1].path = None;
+        st[1].signed_in = Some(false);
+        st[1].api_key = None;
+    }
+    app.ai.api_key_stored[1] = false;
+    app.ai.chat.lock().unwrap().clear();
+
+    let output = frame(&ctx, &mut app, size, vec![]);
+    fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.job.text.clone()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, out)),
+            _ => {}
+        }
+    }
+    let mut texts = vec![];
+    for shape in &output.shapes {
+        collect(&shape.shape, &mut texts);
+    }
+    assert!(
+        texts.iter().any(|t| t.contains("Configure in Settings")),
+        "chat dock should show non-blocking Configure in Settings banner instead of hijacking the pane: {texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|t| t.contains("Start chatting")),
+        "chat dock must never be replaced by the blocking full-page agents_panel setup view"
+    );
+
+    // Requesting setup (or clicking an unconfigured model) routes to Settings › AGENTS › Providers in the main Settings panel.
+    app.ai.setup = true;
+    let _ = frame(&ctx, &mut app, size, vec![]);
+    assert!(!app.ai.setup, "setup flag must be consumed and redirected");
+    assert_eq!(app.editor.left, LeftTab::Settings, "Settings lateral panel must open");
+    assert_eq!(
+        crate::setting::SECTIONS[app.schema.settings_sel].name,
+        crate::setting::app_setting::agents_providers::NAME
+    );
+    assert_eq!(app.ai.inspect_provider, 1);
+
+    // Render every tab of Settings › AGENTS › Providers (both wide and narrow) cleanly without panics.
+    for tab in 0..=4 {
+        app.ai.settings_tab = tab;
+        let _ = frame(&ctx, &mut app, [1600.0, 960.0], vec![]);
+        let _ = frame(&ctx, &mut app, [1100.0, 720.0], vec![]);
+    }
+}
