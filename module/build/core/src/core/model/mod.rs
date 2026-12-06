@@ -145,6 +145,7 @@ pub enum Kind {
     ChatPage,
     ChatPreview,
     GenUIChat,
+    NativePaywall,
 }
 
 pub struct Category {
@@ -229,6 +230,7 @@ pub const PALETTE: &[Category] = &[
             Kind::Draggable,
             Kind::DragTarget,
             Kind::GenUIChat,
+            Kind::NativePaywall,
         ],
     },
     Category {
@@ -263,6 +265,7 @@ pub fn palette_label(kind: Kind) -> &'static str {
         Kind::CountController => "Counter Button",
         Kind::Form => "Form Validation",
         Kind::GenUIChat => "GenUI Chat",
+        Kind::NativePaywall => "Native Paywall",
         _ => kind.label(),
     }
 }
@@ -287,6 +290,7 @@ pub const PALETTE_ALIASES: &[(&str, &[&str])] = &[
     ("StaticMap", &["image"]),
     ("CheckboxGroup", &["list", "multi select"]),
     ("ChoiceChips", &["multi select"]),
+    ("Native Paywall", &["paywall", "fullrevenue", "revenuecat", "subscription", "iap", "purchase"]),
 ];
 
 pub fn palette_widget_count(query: &str) -> usize {

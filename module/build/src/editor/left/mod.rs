@@ -285,7 +285,7 @@ mod rail_tests {
             for list in [false, true] {
                 app.palette.list = list;
                 for (query, summary, tile, absent) in [
-                    ("", "79 widgets · 4 page elements", "Text", ""),
+                    ("", "80 widgets · 4 page elements", "Text", ""),
                     (" datatable ", "2 widgets · 0 page elements", "DataTable", "PaginatedDataTable"),
                     ("Form Validation", "1 widget · 0 page elements", "Form Validation", ""),
                     ("drawer", "4 widgets · 2 page elements", "EndDrawer", "☰ Nav Bar Item"),
@@ -294,7 +294,7 @@ mod rail_tests {
                     ("ChatPage", "2 widgets · 0 page elements", "Chart", "ChatPage"),
                     ("ChatPreview", "1 widget · 0 page elements", "Chart", "ChatPreview"),
                     ("Placeholder", "1 widget · 0 page elements", "PlacePicker", "Placeholder"),
-                    ("Flex", "6 widgets · 1 page element", "Flex", ""),
+                    ("Flex", "7 widgets · 1 page element", "Flex", ""),
                     ("Shader", "9 widgets · 0 page elements", "ShaderWrapper", ""),
                 ] {
                     app.palette.query = query.into();

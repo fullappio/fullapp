@@ -22,9 +22,20 @@ pub fn pubspec(project: &Project) -> CodeFile {
     for dependency in crate::setting::project_setup::dependency::model::detected_dependencies(project) {
         if matches!(dependency.name.as_str(), "flutter" | "flutter_localizations") {continue;}
         if let Some(spec) = dependency.version.strip_prefix("git ") {
-            let (url, git_ref) = spec.split_once(' ').unwrap_or((spec, ""));
+            let mut parts = spec.split_whitespace();
+            let url = parts.next().unwrap_or("");
+            let mut git_ref = "";
+            let mut git_path = "";
+            for token in parts {
+                if let Some(p) = token.strip_prefix("path=") {
+                    git_path = p;
+                } else if git_ref.is_empty() {
+                    git_ref = token;
+                }
+            }
             deps.push_str(&format!("  {}:\n    git:\n      url: {url}\n", dependency.name));
             if !git_ref.is_empty() { deps.push_str(&format!("      ref: {git_ref}\n")); }
+            if !git_path.is_empty() { deps.push_str(&format!("      path: {git_path}\n")); }
             continue;
         }
         deps.push_str(&format!("  {}: {}\n",dependency.name,yaml_version(&dependency.version)));
@@ -128,6 +139,7 @@ pub const PACKAGES: &[Pkg] = &[
     Pkg { name: "badges", version: "2.0.2", export: "", actions: &[] },
     Pkg { name: "dropdown_button2", version: "2.3.9", export: "", actions: &[] },
     Pkg { name: "aligned_tooltip", version: "0.0.1", export: "export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;", actions: &[] },
+    Pkg { name: "purchases_ui_flutter", version: crate::setting::integration::payment::fullrevenue::PURCHASES_UI_FLUTTER_SPEC, export: "export 'package:purchases_ui_flutter/purchases_ui_flutter.dart' show PaywallView, RevenueCatUI, PaywallResult, CustomVariableValue;", actions: &[] },
 ];
 
 pub fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std::collections::HashSet<String>) {

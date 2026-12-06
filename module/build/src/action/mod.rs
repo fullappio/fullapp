@@ -300,6 +300,24 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         "unsubscribe_push_topic" => pv.snack = Some((format!("🔕 Unsubscribed from topic \"{}\"", c.get("topic").trim()), time + 3.0)),
         "cancel_scheduled_push" => pv.snack = Some((format!("🔕 Cancelled scheduled push \"{}\"", c.get("notification_id").trim()), time + 3.0)),
         "onesignal" => pv.snack = Some(("OneSignal Actions doesn't work in Preview Mode.".into(), time + 3.0)),
+        "fullrevenue_present_paywall" | "fullrevenue_present_paywall_if_needed" => {
+            out = Some("PaywallResult.purchased".into());
+            note = format!("paywall \"{}\" (simulated)", if c.get("offering").trim().is_empty() { "current" } else { c.get("offering").trim() });
+        }
+        "fullrevenue_present_onboarding" => {
+            note = format!("onboarding \"{}\" (simulated)", c.get("placement").trim());
+        }
+        "fullrevenue_resolve_deep_link" => {
+            out = Some(r#"{"matched":true,"routePath":"/home"}"#.into());
+            note = "deep link resolved (simulated)".into();
+        }
+        "fullrevenue_create_deep_link" => {
+            let domain = crate::setting::integration::payment::fullrevenue::deep_link_domain(project)
+                .unwrap_or_else(|| "links.fullrevenue.app".into());
+            let slug = if c.get("slug").trim().is_empty() { "link" } else { c.get("slug").trim() };
+            out = Some(format!("https://{domain}/{slug}"));
+            note = "deep link created (simulated)".into();
+        }
         "shader_animation" => {
             if let Ok(id) = c.get("widget").parse::<u64>() {
                 if c.get("action") == "Start Shader Animation" { pv.rt.animation_starts.insert(id, time); } else { pv.rt.animation_starts.remove(&id); }

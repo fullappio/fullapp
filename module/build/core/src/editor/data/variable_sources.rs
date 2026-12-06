@@ -688,6 +688,9 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     if supabase { text.insert_str(0, "import 'package:supabase_flutter/supabase_flutter.dart';\n"); }
     if appwrite { text.insert_str(0, "import '/auth/appwrite_auth/appwrite_auth.dart';\n"); }
     if revenue { text.insert_str(0, "import 'package:purchases_flutter/purchases_flutter.dart';\n"); }
+    if revenue && crate::setting::integration::payment::fullrevenue::active(p) {
+        text.insert_str(0, "import '/backend/fullrevenue/fullrevenue_service.dart';\n");
+    }
     if revenue && !text.contains("import 'dart:async';") { text.insert_str(0, "import 'dart:async';\n"); }
     if location { text.insert_str(0, "import 'package:geolocator/geolocator.dart';\n"); }
     text.insert_str(0, "import 'package:flutter/foundation.dart';\n");

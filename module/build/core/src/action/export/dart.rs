@@ -63,6 +63,64 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 _ => vec![format!("final {out} = await revenue_cat.purchasePackage({});", t("package"))],
             }
         }
+        "fullrevenue_present_paywall" => {
+            if !setting::revenuecat::ENABLED.on(p) && !setting::fullrevenue::ENABLED.on(p) {
+                return Some(vec![]);
+            }
+            let offering = if c.get("offering").trim().is_empty() { "null".into() } else { t("offering") };
+            let vars = if c.get("custom_variables").trim().is_empty() { "''".into() } else { t("custom_variables") };
+            vec![format!(
+                "final {out} = await FullRevenueService.presentPaywall(offeringId: {offering}, customVariablesRaw: {vars},);"
+            )]
+        }
+        "fullrevenue_present_paywall_if_needed" => {
+            if (!setting::revenuecat::ENABLED.on(p) && !setting::fullrevenue::ENABLED.on(p)) || c.get("entitlement").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let offering = if c.get("offering").trim().is_empty() { "null".into() } else { t("offering") };
+            let vars = if c.get("custom_variables").trim().is_empty() { "''".into() } else { t("custom_variables") };
+            vec![format!(
+                "final {out} = await FullRevenueService.presentPaywallIfNeeded({}, offeringId: {offering}, customVariablesRaw: {vars},);",
+                t("entitlement")
+            )]
+        }
+        "fullrevenue_present_onboarding" => {
+            if (!setting::revenuecat::ENABLED.on(p) && !setting::fullrevenue::ENABLED.on(p)) || c.get("placement").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let uid = if c.get("app_user_id").trim().is_empty() { "null".into() } else { t("app_user_id") };
+            let locale = if c.get("locale").trim().is_empty() { "null".into() } else { t("locale") };
+            let auto_pw = c.get("auto_present_paywall") != "false";
+            vec![format!(
+                "await FullRevenueService.presentOnboarding(context, placement: {}, appUserId: {uid}, locale: {locale}, autoPresentPaywall: {auto_pw},);",
+                t("placement")
+            )]
+        }
+        "fullrevenue_resolve_deep_link" => {
+            if !setting::revenuecat::ENABLED.on(p) && !setting::fullrevenue::ENABLED.on(p) {
+                return Some(vec![]);
+            }
+            let url = if c.get("url").trim().is_empty() { "null".into() } else { t("url") };
+            let referrer = if c.get("play_install_referrer").trim().is_empty() { "null".into() } else { t("play_install_referrer") };
+            let uid = if c.get("app_user_id").trim().is_empty() { "null".into() } else { t("app_user_id") };
+            let first = c.get("is_first_launch") == "true";
+            vec![format!(
+                "final {out} = await FullRevenueService.resolveDeepLink(url: {url}, playInstallReferrer: {referrer}, appUserId: {uid}, isFirstLaunch: {first},);"
+            )]
+        }
+        "fullrevenue_create_deep_link" => {
+            if (!setting::revenuecat::ENABLED.on(p) && !setting::fullrevenue::ENABLED.on(p)) || c.get("route_path").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let slug = if c.get("slug").trim().is_empty() { "null".into() } else { t("slug") };
+            let payload = if c.get("payload").trim().is_empty() { "''".into() } else { t("payload") };
+            let utm_src = if c.get("utm_source").trim().is_empty() { "null".into() } else { t("utm_source") };
+            let utm_camp = if c.get("utm_campaign").trim().is_empty() { "null".into() } else { t("utm_campaign") };
+            vec![format!(
+                "final {out} = await FullRevenueService.createDeepLink(routePath: {}, slug: {slug}, payloadRaw: {payload}, utmSource: {utm_src}, utmCampaign: {utm_camp},);",
+                t("route_path")
+            )]
+        }
         "admob" => {
             if !setting::admob::ENABLED.on(p) || c.get("ad_unit").trim().is_empty() {
                 return Some(vec![]);
@@ -168,7 +226,25 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
         add(&["braintree"], "flutter_braintree", "git https://github.com/adlyyy4/flutter-braintree.git e7a543415b100be98b4ac19c964e6d29b69e5464", "Braintree Payment");
     }
     add(&["razorpay"], "razorpay_flutter", "1.4.0", "Razorpay Payment");
-    add(&["revenuecat"], "purchases_flutter", "10.2.3", "RevenueCat");
+    let fr = crate::setting::integration::payment::fullrevenue::uses_fork(p);
+    add(
+        &["revenuecat"],
+        "purchases_flutter",
+        if fr { crate::setting::integration::payment::fullrevenue::PURCHASES_FLUTTER_SPEC } else { "10.2.3" },
+        if fr { "FullRevenue" } else { "RevenueCat" },
+    );
+    add(
+        crate::setting::integration::payment::fullrevenue::FULLREVENUE_ACTIONS,
+        "purchases_flutter",
+        crate::setting::integration::payment::fullrevenue::PURCHASES_FLUTTER_SPEC,
+        "FullRevenue",
+    );
+    add(
+        crate::setting::integration::payment::fullrevenue::FULLREVENUE_ACTIONS,
+        "purchases_ui_flutter",
+        crate::setting::integration::payment::fullrevenue::PURCHASES_UI_FLUTTER_SPEC,
+        "FullRevenue",
+    );
     add(&["admob"], "google_mobile_ads", "8.0.0", "AdMob");
     add(&["gemini"], "google_generative_ai", "0.4.7", "Gemini");
     if uses_cloud_calls(p) {
@@ -239,6 +315,7 @@ pub fn widget_exports(p: &Project) -> String {
     add(uses(p, &["stripe_payment"]) && firebase(p), "export '/backend/stripe/payment_manager.dart';");
     add(uses(p, &["braintree"]) && firebase(p), "export '/backend/braintree/payment_manager.dart';\nexport 'package:flutter_braintree/flutter_braintree.dart' show BraintreeDropIn, BraintreeDropInRequest, BraintreePayPalRequest;");
     add(uses(p, &["razorpay"]), "export '/backend/razorpay/razorpay_payment.dart';");
+    add(crate::setting::integration::payment::fullrevenue::exports_service(p), "export '/backend/fullrevenue/fullrevenue_service.dart';");
     add(uses(p, &["gemini"]), "export '/backend/gemini/gemini.dart';");
     add(uses(p, &["ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"]) && firebase(p), "export '/backend/ai_agents/ai_agent.dart';");
     s

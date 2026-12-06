@@ -185,6 +185,12 @@ pub fn issues(p: &Project) -> Vec<(&'static str, String)> {
         }
         let link = revenuecat::WEB_PAYWALL.get(p);
         if !link.trim().is_empty() && !paywall_valid(&link) { v.push((g, "Invalid web paywall link for RevenueCat: paste the link or its id.".into())); }
+        let fr_url = crate::core::project_setting::fullrevenue::INSTANCE_URL.get(p);
+        if !fr_url.trim().is_empty() {
+            if let Err(err) = super::fullrevenue::normalize_base_url(&fr_url) {
+                v.push((g, err));
+            }
+        }
     }
     if enabled(p, Provider::Razorpay) {
         let prod = production(p, Provider::Razorpay);
@@ -216,7 +222,12 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     if enabled(p, Provider::Stripe) { v.push(("flutter_stripe", "11.5.0", "Stripe")); }
     if enabled(p, Provider::Braintree) { v.push(("flutter_braintree", "git https://github.com/adlyyy4/flutter-braintree.git e7a543415b100be98b4ac19c964e6d29b69e5464", "Braintree")); }
     if enabled(p, Provider::Razorpay) { v.push(("razorpay_flutter", "1.4.0", "Razorpay")); }
-    if enabled(p, Provider::RevenueCat) { v.push(("purchases_flutter", "10.2.3", "RevenueCat")); }
+    if super::fullrevenue::uses_fork(p) {
+        v.push(("purchases_flutter", super::fullrevenue::PURCHASES_FLUTTER_SPEC, "FullRevenue"));
+        v.push(("purchases_ui_flutter", super::fullrevenue::PURCHASES_UI_FLUTTER_SPEC, "FullRevenue"));
+    } else if enabled(p, Provider::RevenueCat) {
+        v.push(("purchases_flutter", "10.2.3", "RevenueCat"));
+    }
     v
 }
 
@@ -368,6 +379,20 @@ pub fn revenuecat_init(p: &Project) -> String {
     let key = |k: &Key| dart(k.str(p).trim());
     let debug = revenuecat::DEBUG.on(p);
     let on_launch = revenuecat::LOAD_ON_LAUNCH.on(p);
+    if super::fullrevenue::active(p) {
+        let mut t = String::new();
+        t.push_str("    try {\n");
+        t.push_str("      await FullRevenueService.initialize();\n");
+        t.push_str("      if (FullRevenueService.platformApiKey.isNotEmpty) {\n");
+        t.push_str("        Purchases.addCustomerInfoUpdateListener(_customer);\n");
+        t.push_str(if on_launch {
+            "        unawaited(refreshRevenue().catchError((Object error) => debugPrint('FullRevenue data unavailable: $error')));\n"
+        } else {
+            "        await refreshRevenue();\n"
+        });
+        t.push_str("      }\n    } catch (error) { debugPrint('FullRevenue initialization failed: $error'); }\n");
+        return t;
+    }
     let mut t = String::new();
     t.push_str("    try {\n");
     t.push_str(&format!("      final apiKey = kIsWeb ? {} : (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS) ? {} : defaultTargetPlatform == TargetPlatform.android ? {} : '';\n",

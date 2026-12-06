@@ -193,6 +193,10 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     if kinds.contains(&Kind::GenUIChat) {
         body.push_str(&n.apply(super::genui_chat::HELPER));
     }
+    if kinds.contains(&Kind::NativePaywall) {
+        head.push_str("import 'package:purchases_flutter/purchases_flutter.dart';\nimport 'package:purchases_ui_flutter/purchases_ui_flutter.dart';\nimport '/backend/fullrevenue/fullrevenue_service.dart';\n");
+        body.push_str(&n.apply(super::native_paywall::HELPER));
+    }
     if kinds.contains(&Kind::MuxBroadcast) {
         body.push_str(&n.apply(super::mux_panel::HELPER));
     }

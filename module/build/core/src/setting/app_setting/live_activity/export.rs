@@ -512,9 +512,20 @@ object LiveActivityNotifications {{
 "#)
 }
 
-fn main_activity(package_line: &str) -> String {
-    let imports: String = KOTLIN_IMPORTS.iter().map(|i| format!("import {i}\n")).collect();
-    format!("{package_line}\n\n{imports}\nclass MainActivity : FlutterActivity() {{\n    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{\n        super.configureFlutterEngine(flutterEngine)\n{}    }}\n}}\n\n{}", kotlin_register(), kotlin_object())
+fn main_activity(package_line: &str, fragment: bool) -> String {
+    let base = if fragment { "FlutterFragmentActivity" } else { "FlutterActivity" };
+    let imports: String = KOTLIN_IMPORTS
+        .iter()
+        .map(|i| {
+            let i = if fragment && *i == "io.flutter.embedding.android.FlutterActivity" {
+                "io.flutter.embedding.android.FlutterFragmentActivity"
+            } else {
+                i
+            };
+            format!("import {i}\n")
+        })
+        .collect();
+    format!("{package_line}\n\n{imports}\nclass MainActivity : {base}() {{\n    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{\n        super.configureFlutterEngine(flutterEngine)\n{}    }}\n}}\n\n{}", kotlin_register(), kotlin_object())
 }
 
 pub fn activity_with_channel(text: &str) -> String {
@@ -522,15 +533,33 @@ pub fn activity_with_channel(text: &str) -> String {
     let package = text.lines().find(|l| l.trim_start().starts_with("package ")).unwrap_or("").trim().to_string();
     let plain = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("package ") && !l.starts_with("import ") && !l.starts_with("//"))
         .collect::<Vec<_>>().join(" ");
-    if matches!(plain.as_str(), "class MainActivity : FlutterActivity()" | "class MainActivity: FlutterActivity()" | "class MainActivity : FlutterActivity() { }" | "class MainActivity : FlutterActivity() {}") {
-        return main_activity(&package);
+    let fragment = plain.contains("FlutterFragmentActivity");
+    if matches!(
+        plain.as_str(),
+        "class MainActivity : FlutterActivity()"
+            | "class MainActivity: FlutterActivity()"
+            | "class MainActivity : FlutterActivity() { }"
+            | "class MainActivity : FlutterActivity() {}"
+            | "class MainActivity : FlutterFragmentActivity()"
+            | "class MainActivity: FlutterFragmentActivity()"
+            | "class MainActivity : FlutterFragmentActivity() { }"
+            | "class MainActivity : FlutterFragmentActivity() {}"
+    ) {
+        return main_activity(&package, fragment);
     }
     let sup = "super.configureFlutterEngine(flutterEngine)\n";
     let mut out = text.to_string();
     if let Some(i) = out.find(sup) {
         out.insert_str(i + sup.len(), &kotlin_register());
-    } else if let Some(i) = out.find("class MainActivity : FlutterActivity() {\n") {
-        let at = i + "class MainActivity : FlutterActivity() {\n".len();
+    } else if let Some((i, len)) = out
+        .find("class MainActivity : FlutterActivity() {\n")
+        .map(|i| (i, "class MainActivity : FlutterActivity() {\n".len()))
+        .or_else(|| {
+            out.find("class MainActivity : FlutterFragmentActivity() {\n")
+                .map(|i| (i, "class MainActivity : FlutterFragmentActivity() {\n".len()))
+        })
+    {
+        let at = i + len;
         out.insert_str(at, &format!("    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{\n        super.configureFlutterEngine(flutterEngine)\n{}    }}\n\n", kotlin_register()));
     } else {
         return out;

@@ -405,6 +405,8 @@ mod tests {
         assert!(crate::export::codegen::app_state_file(&project).text.contains("Color get brandTint => Color(0xFF112233)"));
     }
 
+    const FULLAPP_NATIVE_WIDGETS: &[Kind] = &[Kind::NativePaywall];
+
     #[test]
     fn palette_matches_original_constructor_lists() {
         let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../evidence/widget-catalog-alignment/catalog-reference.json")).unwrap();
@@ -421,10 +423,14 @@ mod tests {
                     }).collect();
                 (section["name"].as_str().unwrap(), kinds)
             }).collect();
-        let actual: Vec<_> = PALETTE.iter().map(|section|
-            (section.name, section.kinds.to_vec())).collect();
+        let actual: Vec<_> = PALETTE.iter().map(|section| {
+            let kinds: Vec<Kind> = section.kinds.iter().copied()
+                .filter(|k| !FULLAPP_NATIVE_WIDGETS.contains(k))
+                .collect();
+            (section.name, kinds)
+        }).collect();
         assert_eq!(actual, expected,
-            "Only implemented widgets from the original palette belong in each section");
+            "Only implemented widgets from the original palette (plus FULLAPP_NATIVE_WIDGETS) belong in each section");
     }
 
     #[test]
@@ -436,7 +442,8 @@ mod tests {
         assert_eq!(kinds.len(), palette_widget_count(""));
         let reference: serde_json::Value = serde_json::from_str(include_str!("../../../../evidence/widget-catalog-alignment/catalog-reference.json")).unwrap();
         assert_eq!(kinds.len(), reference["original_unique_widget_count"].as_u64().unwrap() as usize
-            - reference["unavailable"].as_array().unwrap().len());
+            - reference["unavailable"].as_array().unwrap().len()
+            + FULLAPP_NATIVE_WIDGETS.len());
         assert_eq!(palette_widget_count(" datatable "), 2);
         assert_eq!(palette_widget_count("Form Validation"), 1);
         assert_eq!(palette_widget_count("text"), 15);

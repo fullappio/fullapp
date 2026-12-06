@@ -1629,7 +1629,7 @@ fn widget_props(schema: &mut SchemaUi, canvas: &mut CanvasView, editor: &mut Edi
         | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation
         | Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::WebView | Kind::PdfViewer
         | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart
-        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill
+        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::NativePaywall | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill
         | Kind::CustomWidget | Kind::ComponentRef | Kind::PlaceholderWidget => {
             if let Some(spec) = crate::widget::spec(k).map(|s| crate::widget::ui::ui(s.kind)) {
                 let mut ctx = crate::widget::ui::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,

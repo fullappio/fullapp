@@ -308,6 +308,20 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "revenuecat" if !setting::revenuecat::ENABLED.on(p) && !crate::run::local_backend::services(p) => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
+        "fullrevenue_present_paywall" | "fullrevenue_present_paywall_if_needed" | "fullrevenue_present_onboarding" | "fullrevenue_resolve_deep_link" | "fullrevenue_create_deep_link" => {
+            if !setting::revenuecat::ENABLED.on(p) && !setting::fullrevenue::ENABLED.on(p) {
+                v.push("FullRevenue action for {owner} cannot be used if RevenueCat / FullRevenue integration is not enabled.".into());
+            }
+            if c.kind == "fullrevenue_present_paywall_if_needed" && empty("entitlement") {
+                v.push("Entitlement ID of Present Paywall If Needed action for {owner} is not set.".into());
+            }
+            if c.kind == "fullrevenue_present_onboarding" && empty("placement") {
+                v.push("Placement / Onboarding ID of Present Onboarding action for {owner} is not set.".into());
+            }
+            if c.kind == "fullrevenue_create_deep_link" && empty("route_path") {
+                v.push("Route Path of Create Deep Link action for {owner} is not set.".into());
+            }
+        }
         "admob" => {
             if !setting::admob::ENABLED.on(p) {
                 v.push("AdMob action for {owner} cannot be used if AdMob integration is not enabled.".into());

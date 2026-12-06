@@ -3468,3 +3468,8 @@ build-canvas-hot-restart = Redémarrer
 build-canvas-maximize-preview = Agrandir l’aperçu
 build-canvas-restore-panels = Restaurer les panneaux
 
+
+ff-native-paywall = Paywall natif
+ff-offering-id = Identifiant de l’offre
+ff-display-close-button = Afficher le bouton de fermeture
+ff-custom-variables = Variables personnalisées

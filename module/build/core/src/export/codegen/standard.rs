@@ -202,6 +202,7 @@ const WIDGET_FILES: &[&[&str]] = &[
     &["pdf_viewer"],
     &["chat"],
     &["genui_chat"],
+    &["native_paywall"],
     &["mux_broadcast"],
     &["ad_banner", "ad_mob_supported", "ad_mob_initialize"],
     &["google_map", "move_google_map", "google_map_controllers"],

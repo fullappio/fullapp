@@ -163,6 +163,7 @@ fn configuration(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider,
                 let paywall = FieldSpec { tip: Some(t!("build-setting-payment-opened-by-open-web-paywall")), ..spec(revenuecat::WEB_PAYWALL, t!("build-setting-payment-web-paywall-link"), Kind::Copy) };
                 fields_row(p, ui, v, &form, next_label(r1), &[spec(revenuecat::WEB_BILLING, t!("build-setting-payment-web-billing-key"), Kind::Copy), paywall])
             }) + 17.0;
+            y = super::fullrevenue::draw_cards(p, ui, form.x, form.right, y);
         }
         Provider::Razorpay => {
             let help = if pay::production(p, provider) { t!("build-setting-payment-production-keys-are-used") } else { t!("build-setting-payment-test-keys-are-used") };

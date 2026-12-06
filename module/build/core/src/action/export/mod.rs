@@ -21,7 +21,9 @@ pub const KINDS: &[&str] = &[
     "set_form_field", "reset_form_fields", "multiselect", "color_picker", "walkthrough", "google_map", "update_text_scaling",
     "update_app_badge_count", "download_file", "firebase_analytics", "upload_save_media", "clear_uploaded_data", "start_audio_recording",
     "stop_audio_recording", "trigger_push_notification", "register_push_token", "unregister_push_token", "subscribe_push_topic", "unsubscribe_push_topic", "cancel_scheduled_push",
-    "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
+    "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat",
+    "fullrevenue_present_paywall", "fullrevenue_present_paywall_if_needed", "fullrevenue_present_onboarding", "fullrevenue_resolve_deep_link", "fullrevenue_create_deep_link",
+    "admob",
     "gemini", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text",
     "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call",
 ];
@@ -666,7 +668,7 @@ mod tests {
             key.clear(&mut p);
         }
         let calls = page_calls(&p);
-        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "register_push_token", "unregister_push_token", "subscribe_push_topic", "unsubscribe_push_topic", "cancel_scheduled_push", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "firebase_remote_config_fetch", "supabase_signed_url", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call"].contains(&c.kind.as_str())) {
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "fullrevenue_present_paywall", "fullrevenue_present_paywall_if_needed", "fullrevenue_present_onboarding", "fullrevenue_resolve_deep_link", "fullrevenue_create_deep_link", "admob", "gemini", "trigger_push_notification", "register_push_token", "unregister_push_token", "subscribe_push_topic", "unsubscribe_push_topic", "cancel_scheduled_push", "sqlite_query", "sqlite_run_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics", "firebase_remote_config_fetch", "supabase_signed_url", "appwrite_create_document", "appwrite_read_document", "appwrite_update_document", "appwrite_delete_document", "appwrite_query_collection", "appwrite_upload_file", "appwrite_delete_file", "appwrite_function_call"].contains(&c.kind.as_str())) {
             assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
             assert!(crate::action::dart_lines(c, &crate::export::codegen::Gen::new(&p)).is_empty(), "{} writes code", c.kind);
         }

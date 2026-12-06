@@ -30,6 +30,7 @@ pub fn export_files(p: &Project) -> Vec<crate::export::codegen::CodeFile> {
     v.extend(crate::setting::integration::sqlite::export_files(p));
     v.extend(crate::setting::integration::analytics::export_file(p));
     v.extend(crate::setting::integration::appwrite::export_files(p));
+    v.extend(crate::setting::integration::payment::fullrevenue::export_files(p));
     v
 }
 
@@ -39,6 +40,9 @@ pub fn main_init(p: &Project) -> Vec<(String, String)> {
         v.push(("import 'backend/sqlite/sqlite_manager.dart';".to_string(), "await SQLiteManager.initialize();".to_string()));
     }
     v.extend(crate::setting::integration::appwrite::main_init(p));
+    if let Some(init) = crate::setting::integration::payment::fullrevenue::main_init(p) {
+        v.push(init);
+    }
     v
 }
 

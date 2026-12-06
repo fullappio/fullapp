@@ -330,7 +330,7 @@ pub const CATEGORIES: &[&str] = &[
     "Custom Class Actions",
 ];
 
-pub const ACTION_COUNT: usize = 149;
+pub const ACTION_COUNT: usize = 154;
 
 pub const CATALOG: &[ActionDef] = &[
     a("api_call", "API Call", "Backend/Database", "⇄", &[p("method", "Method", P::Choice(METHODS), "GET"), p("url", "URL", P::Text, "https://"), p("headers", "Headers (one per line)", P::Multiline, ""), p("body", "Body", P::Multiline, "")], Some("apiResult")),
@@ -513,6 +513,34 @@ pub const CATALOG: &[ActionDef] = &[
     a("braintree", "Braintree Payment", "Integrations", "💳", &[p("amount", "Amount", P::Number, "10"), p("currency", "Currency", P::Text, "USD")], Some("transactionId")),
     a("razorpay", "Razorpay Payment", "Integrations", "💳", &[p("amount", "Amount (paise)", P::Number, "1000"), p("currency", "Currency", P::Text, "INR")], Some("razorpayPaymentId")),
     a("revenuecat", "RevenueCat", "Integrations", "💰", &[p("action", "Action", P::Choice(&["Purchase", "Restore Purchases", "Get Offerings"]), "Purchase"), p("package", "Package id", P::Text, "")], Some("didPurchase")),
+    a("fullrevenue_present_paywall", "Present Paywall", "Integrations", "💎", &[
+        p("offering", "Offering ID (blank = current)", P::Text, ""),
+        p("custom_variables", "Custom Variables (key=value per line)", P::Multiline, ""),
+    ], Some("paywallResult")),
+    a("fullrevenue_present_paywall_if_needed", "Present Paywall If Needed", "Integrations", "💎", &[
+        p("entitlement", "Entitlement ID", P::Text, "pro"),
+        p("offering", "Offering ID (blank = current)", P::Text, ""),
+        p("custom_variables", "Custom Variables (key=value per line)", P::Multiline, ""),
+    ], Some("paywallResult")),
+    a("fullrevenue_present_onboarding", "Present Onboarding", "Integrations", "🧭", &[
+        p("placement", "Placement / Onboarding ID", P::Text, "onboarding"),
+        p("app_user_id", "App User ID (optional)", P::Text, ""),
+        p("locale", "Locale (optional)", P::Text, ""),
+        p("auto_present_paywall", "Auto-present Paywall", P::Bool, "true"),
+    ], None),
+    a("fullrevenue_resolve_deep_link", "Resolve Deep Link", "Integrations", "🔗", &[
+        p("url", "Deep Link URL (optional)", P::Text, ""),
+        p("play_install_referrer", "Play Install Referrer (optional)", P::Text, ""),
+        p("app_user_id", "App User ID (optional)", P::Text, ""),
+        p("is_first_launch", "Is First Launch", P::Bool, "false"),
+    ], Some("deepLinkResult")),
+    a("fullrevenue_create_deep_link", "Create Deep Link", "Integrations", "🔗", &[
+        p("route_path", "Route Path", P::Text, "/home"),
+        p("slug", "Slug (optional)", P::Text, ""),
+        p("payload", "Payload (JSON or key=value)", P::Multiline, ""),
+        p("utm_source", "UTM Source (optional)", P::Text, ""),
+        p("utm_campaign", "UTM Campaign (optional)", P::Text, ""),
+    ], Some("createdDeepLink")),
     a("admob", "AdMob Interstitial", "Integrations", "Ad", &[p("ad_unit", "Ad unit id", P::Text, "")], None),
     a("gemini", "Gemini", "AI", "✦", &[p("prompt", "Prompt", P::Multiline, "")], Some("geminiResponse")),
     a("ai_agent", "AI Agent", "AI", "✦", &[p("agent", "Agent", P::Text, "assistant"), p("message", "Message", P::Text, "")], Some("agentResponse")),
@@ -1882,7 +1910,16 @@ pub fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
             Do("Execute Custom Code", "custom_function"), Do("Debug Log", "debug_log"), Do("Clear Uploaded Data", "clear_uploaded_data"), Do("Execute Callback", "execute_callback")]),
         ("Share", '\u{e156}', vec![Do("Share", "share"), Do("Launch URL", "launch_url"), Do("Send Email", "send_email"), Do("Call Number", "call_number"), Do("Send SMS", "send_sms")]),
         ("Animation", '\u{e13c}', vec![Do("Widget Animation", "widget_animation"), Do("Lottie Animation", "lottie_animation"), Do("Rive Animation", "rive_animation"), Do("Shader Animation", "shader_animation")]),
-        ("Integrations", '\u{e37f}', vec![Group("RevenueCat", &[("RevenueCat", "revenuecat")]), Do("Stripe Payment", "stripe_payment"), Do("Braintree Payment", "braintree"),
+        ("Integrations", '\u{e37f}', vec![
+            Group("RevenueCat", &[("RevenueCat", "revenuecat")]),
+            Group("FullRevenue", &[
+                ("Present Paywall", "fullrevenue_present_paywall"),
+                ("Present Paywall If Needed", "fullrevenue_present_paywall_if_needed"),
+                ("Present Onboarding", "fullrevenue_present_onboarding"),
+                ("Resolve Deep Link", "fullrevenue_resolve_deep_link"),
+                ("Create Deep Link", "fullrevenue_create_deep_link"),
+            ]),
+            Do("Stripe Payment", "stripe_payment"), Do("Braintree Payment", "braintree"),
             Do("Razorpay Payment", "razorpay"), Group("OneSignal", &[("OneSignal Notification", "onesignal")]), Group("AdMob", &[("AdMob Interstitial", "admob")]),
             Group("AI Agent", &[("AI Agent", "ai_agent"), ("Gemini", "gemini")]), Group("TTS Agent", &[("Text to Speech", "text_to_speech")]),
             Group("STT Agent", &[("Speech to Text", "speech_to_text")]), Group("Image Generation Agent", &[("Generate Image", "image_gen")]), Group("Video Generation Agent", &[("Generate Video", "video_gen")])]),

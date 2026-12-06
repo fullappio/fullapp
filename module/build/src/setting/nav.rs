@@ -29,7 +29,7 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("PROJECT SETUP", "Authentication", '\u{e19f}', &["login", "sign in"]),
     ("PROJECT SETUP", "Push Notifications", '\u{e1f1}', &["push", "notifications", "fcm", "apns"]),
     ("PROJECT SETUP", "Languages", '\u{e0fe}', &["translation"]),
-    ("PROJECT SETUP", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "razorpay", "in app purchase", "subscription"]),
+    ("PROJECT SETUP", "In App Purchases", '\u{e0aa}', &["payment", "stripe", "braintree", "revenuecat", "fullrevenue", "razorpay", "in app purchase", "subscription", "paywall", "onboarding"]),
     ("PROJECT SETUP", "Dynamic Links", '\u{e102}', &["setup", "links", "analytics", "deep link", "ios team id"]),
     ("PROJECT SETUP", "Integrations", '\u{e29a}', &["github", "algolia", "google analytics", "google maps", "admob", "onesignal", "ads", "search", "maps"]),
     ("PROJECT SETUP", "Permissions", '\u{e10b}', &[]),

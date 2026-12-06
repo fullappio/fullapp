@@ -3422,3 +3422,8 @@ build-canvas-hot-restart = Restart
 build-canvas-maximize-preview = Maximize preview
 build-canvas-restore-panels = Restore panels
 
+
+ff-native-paywall = Native Paywall
+ff-offering-id = Offering ID
+ff-display-close-button = Display Close Button
+ff-custom-variables = Custom Variables

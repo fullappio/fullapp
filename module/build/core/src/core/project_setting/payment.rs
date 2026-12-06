@@ -51,6 +51,30 @@ pub mod revenuecat {
     pub const WEB_PAYWALL: Text = Text::new("revenuecat.web_paywall", "");
 }
 
+pub mod fullrevenue {
+    use crate::core::project_setting::{Flag, Json, Text};
+    pub const ENABLED: Flag = Flag::new("fullrevenue.enabled", false);
+    pub const INSTANCE_URL: Text = Text::new("fullrevenue.instance_url", "");
+    pub const SDK_PROXY_URL: Text = Text::new("fullrevenue.sdk_proxy_url", "");
+    pub const SIGNING_KEY_PUBLIC: Text = Text::new("fullrevenue.signing_key_public", "");
+    pub const PROJECT_ID: Text = Text::new("fullrevenue.project_id", "");
+    pub const PROJECT_NAME: Text = Text::new("fullrevenue.project_name", "");
+    pub const FEATURES_JSON: Json = Json::new("fullrevenue.features_json", "");
+    pub const ENTITLEMENTS_JSON: Json = Json::new("fullrevenue.entitlements_json", "");
+    pub const OFFERINGS_JSON: Json = Json::new("fullrevenue.offerings_json", "");
+    pub const ONBOARDINGS_JSON: Json = Json::new("fullrevenue.onboardings_json", "");
+    pub const DEEP_LINK_DOMAIN: Text = Text::new("fullrevenue.deep_link_domain", "");
+    pub const DEEP_LINK_BASE_URL: Text = Text::new("fullrevenue.deep_link_base_url", "");
+    pub const DEEP_LINK_SCHEME: Text = Text::new("fullrevenue.deep_link_scheme", "");
+    pub const DEEP_LINK_FALLBACK_URL: Text = Text::new("fullrevenue.deep_link_fallback_url", "");
+    pub const DEEP_LINK_APPLE_TEAM_ID: Text = Text::new("fullrevenue.deep_link_apple_team_id", "");
+    pub const DEEP_LINK_ANDROID_SHA256: Text = Text::new("fullrevenue.deep_link_android_sha256", "");
+    pub const DEEP_LINK_PROBABILISTIC: Flag = Flag::new("fullrevenue.deep_link_probabilistic", false);
+    pub const DEEP_LINK_WINDOW_MINUTES: Text = Text::new("fullrevenue.deep_link_window_minutes", "");
+    pub const NATIVE_PAYWALLS: Flag = Flag::new("fullrevenue.native_paywalls", false);
+    pub const CONSENT_DEFAULT: Flag = Flag::new("fullrevenue.consent_default", true);
+}
+
 pub mod stripe {
     use crate::core::project_setting::{Flag, Text};
     pub const APPLE_MERCHANT_ID: Text = Text::new("stripe.apple_merchant_id", "");
