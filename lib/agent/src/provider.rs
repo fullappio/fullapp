@@ -27,6 +27,28 @@ pub enum ProviderId {
     Antigravity,
 }
 
+/// Strips redundant reasoning-effort suffixes (`-low`, `-medium`, `-high`, `-xhigh`, `-max`,
+/// `-minimal`, `-ultrathink`) so every CLI exposes one clean base model and lets the shared
+/// Effort / Thinking Level selector control `--effort`.
+pub fn strip_effort_suffix(model: &str) -> &str {
+    let trimmed = model.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    for suffix in [
+        "-ultrathink",
+        "-minimal",
+        "-medium",
+        "-xhigh",
+        "-high",
+        "-low",
+        "-max",
+    ] {
+        if lower.ends_with(suffix) && trimmed.len() > suffix.len() {
+            return &trimmed[..trimmed.len() - suffix.len()];
+        }
+    }
+    trimmed
+}
+
 pub const ALL_PROVIDERS: [ProviderId; 4] = [
     ProviderId::Claude,
     ProviderId::Codex,
@@ -147,28 +169,26 @@ impl ProviderId {
                 "claude-sonnet-5-5",
                 "claude-haiku-5-5",
                 "claude-fable-5-2",
-                "claude-sonnet-4-5-20250929",
-                "claude-opus-4-5-20251101",
-                "claude-haiku-4-5-20251001",
             ],
             ProviderId::Codex => &[
-                "gpt-5.4",
-                "gpt-5-mini",
-                "gpt-5-nano",
-                "gpt-5.1-2025-11-13",
+                "gpt-6.2-sol",
+                "gpt-6.2-astra",
+                "gpt-6.1-terra",
+                "gpt-6.1-sol",
             ],
             ProviderId::Gemini => &[
                 "gemini-2.5-pro",
                 "gemini-2.5-flash",
                 "gemini-2.5-flash-lite",
-                "gemini-3-flash-preview",
                 "gemini-3-pro-preview",
+                "gemini-3-flash-preview",
             ],
             ProviderId::Antigravity => &[
-                "gemini-3.8-flash-high",
-                "gemini-3.8-flash",
-                "gemini-2.5-pro",
-                "gemini-2.5-flash",
+                "gemini-4-neon",
+                "gemini-4-carbon",
+                "gemini-4-hydrogen",
+                "claude-opus-5-5",
+                "claude-sonnet-5-5",
             ],
         }
     }
@@ -394,24 +414,34 @@ impl ProviderConfig {
         out
     }
 
-    /// Returns all known models (discovered + catalog + custom) in T3 Code display order:
+    /// Returns all known models in T3 Code display order:
     /// favorites first, then visible enabled models (honoring `model_order`), then hidden models.
+    /// Uses live CLI-discovered models when available (falling back to catalog only when empty),
+    /// stripping redundant effort suffixes (`-low`/`-medium`/`-high`/`-xhigh`) so there are no duplicates.
     pub fn ordered_models(&self, id: ProviderId, discovered: &[String]) -> Vec<String> {
         let mut pool: Vec<String> = Vec::new();
-        for m in discovered
-            .iter()
-            .map(String::as_str)
-            .chain(id.catalog_models().iter().copied())
-            .chain(self.custom_models.iter().map(String::as_str))
-        {
-            let trimmed = m.trim();
-            if !trimmed.is_empty() && !pool.iter().any(|x| x == trimmed) {
+        let push_unique = |pool: &mut Vec<String>, slug: &str| {
+            let trimmed = slug.trim();
+            if !trimmed.is_empty() && !pool.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) {
                 pool.push(trimmed.to_string());
             }
+        };
+        if !discovered.is_empty() {
+            for m in discovered {
+                push_unique(&mut pool, strip_effort_suffix(m));
+            }
+        } else {
+            for &m in id.catalog_models() {
+                push_unique(&mut pool, strip_effort_suffix(m));
+            }
+        }
+        for m in &self.custom_models {
+            push_unique(&mut pool, m);
         }
         let mut ordered = Vec::with_capacity(pool.len());
         for m in &self.model_order {
-            if let Some(pos) = pool.iter().position(|x| x == m) {
+            let norm = if self.is_custom(m) { m.as_str() } else { strip_effort_suffix(m) };
+            if let Some(pos) = pool.iter().position(|x| x.eq_ignore_ascii_case(norm)) {
                 ordered.push(pool.remove(pos));
             }
         }
@@ -722,11 +752,24 @@ impl AiConfig {
     }
 
     pub fn model_for(&self, id: ProviderId) -> String {
-        self.provider(id).model.trim().to_string()
+        let p = self.provider(id);
+        let trimmed = p.model.trim();
+        if trimmed.is_empty() || p.is_custom(trimmed) {
+            trimmed.to_string()
+        } else {
+            strip_effort_suffix(trimmed).to_string()
+        }
     }
 
     pub fn set_model(&mut self, id: ProviderId, model: impl Into<String>) {
-        self.provider_mut(id).model = model.into().trim().to_string();
+        let raw = model.into();
+        let trimmed = raw.trim();
+        let p = self.provider_mut(id);
+        p.model = if trimmed.is_empty() || p.is_custom(trimmed) {
+            trimmed.to_string()
+        } else {
+            strip_effort_suffix(trimmed).to_string()
+        };
     }
 
     pub fn transport_for(&self, id: ProviderId) -> Transport {
@@ -1052,10 +1095,12 @@ mod tests {
         p.env_vars = vec![("OPENAI_BASE_URL".into(), "https://api.example.com/v1".into())];
         p.add_custom_model("gpt-6.2-sol");
         p.toggle_favorite("gpt-6.2-sol");
-        p.set_hidden("gpt-5-nano", true);
-        let picker = p.picker_models(ProviderId::Codex, &["gpt-6.1-sol".into()]);
-        assert_eq!(picker.first().map(String::as_str), Some("gpt-6.2-sol"));
-        assert!(!picker.contains(&"gpt-5-nano".to_string()));
+        p.set_hidden("gpt-6.1-sol", true);
+        let picker = p.picker_models(
+            ProviderId::Codex,
+            &["gpt-6.1-sol".into(), "gpt-6.2-sol-high".into(), "gpt-6.2-sol-low".into()],
+        );
+        assert_eq!(picker, vec!["gpt-6.2-sol".to_string()]);
         assert_eq!(p.parsed_launch_args(), vec!["--flag", "quoted arg"]);
 
         let json = serde_json::to_string(&cfg).unwrap();

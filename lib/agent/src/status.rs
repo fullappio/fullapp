@@ -183,13 +183,33 @@ pub fn models(cli: Cli, bin: &Path) -> Vec<Model> {
     }
 }
 
+fn push_dedup_model(out: &mut Vec<Model>, raw_id: &str, raw_label: &str) {
+    let base_id = crate::provider::strip_effort_suffix(raw_id);
+    if base_id.is_empty() || out.iter().any(|m| m.id.eq_ignore_ascii_case(base_id)) {
+        return;
+    }
+    let label = if base_id.eq_ignore_ascii_case(raw_id.trim()) {
+        raw_label.trim()
+    } else {
+        base_id
+    };
+    out.push(Model::new(base_id, if label.is_empty() { base_id } else { label }));
+}
+
 pub fn codex_models(text: &str) -> Vec<Model> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text.trim()) else { return vec![] };
     let list = v.as_array().cloned().or_else(|| v["models"].as_array().cloned()).unwrap_or_default();
-    list.iter()
+    let mut out = Vec::new();
+    for m in list
+        .iter()
         .filter(|m| m["visibility"].as_str().map(|x| x == "list").unwrap_or(true))
-        .filter_map(|m| m["slug"].as_str().map(|slug| Model::new(slug, m["display_name"].as_str().unwrap_or(slug))))
-        .collect()
+    {
+        if let Some(slug) = m["slug"].as_str() {
+            let label = m["display_name"].as_str().unwrap_or(slug);
+            push_dedup_model(&mut out, slug, label);
+        }
+    }
+    out
 }
 
 pub fn codex_cache_models(text: &str) -> Vec<Model> {
@@ -197,8 +217,8 @@ pub fn codex_cache_models(text: &str) -> Vec<Model> {
         match v {
             serde_json::Value::Object(m) => {
                 if let Some(s) = m.get("slug").and_then(|x| x.as_str()) {
-                    if s.starts_with("gpt") && !out.iter().any(|o| o.id == s) {
-                        out.push(Model::new(s, s));
+                    if s.starts_with("gpt") {
+                        push_dedup_model(out, s, s);
                     }
                 }
                 m.values().for_each(|x| walk(x, out));
@@ -215,7 +235,16 @@ pub fn codex_cache_models(text: &str) -> Vec<Model> {
 }
 
 pub fn agy_models(text: &str) -> Vec<Model> {
-    text.lines().filter(|l| l.contains('\t')).filter_map(|l| l.split('\t').next().map(str::trim)).filter(|x| !x.is_empty()).map(|x| Model::new(x, x)).collect()
+    let mut out = Vec::new();
+    for id in text
+        .lines()
+        .filter(|l| l.contains('\t'))
+        .filter_map(|l| l.split('\t').next().map(str::trim))
+        .filter(|x| !x.is_empty())
+    {
+        push_dedup_model(&mut out, id, id);
+    }
+    out
 }
 
 fn shell_quote(s: &str) -> String {

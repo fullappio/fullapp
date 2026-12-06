@@ -185,10 +185,20 @@ fn rules_and_command_lines_follow_each_agent() {
     assert!(args(Cli::Antigravity, &turn(Mode::Plan)).windows(2).any(|w| w == ["--effort", "low"]));
     let agy_with_effort_model = Turn { model: "gemini-4-neon-high", ..turn(Mode::Edit) };
     let agy_args = args(Cli::Antigravity, &agy_with_effort_model);
-    assert!(agy_args.windows(2).any(|w| w == ["--model", "gemini-4-neon-high"]));
     assert!(
-        !agy_args.contains(&"--effort".into()),
-        "Antigravity must not pass --effort when model already encodes effort suffix: {agy_args:?}"
+        agy_args.windows(2).any(|w| w == ["--model", "gemini-4-neon"]),
+        "Antigravity must normalize model to base slug without effort suffix: {agy_args:?}"
+    );
+    assert!(
+        agy_args.windows(2).any(|w| w == ["--effort", "medium"]),
+        "Antigravity must pass chosen --effort alongside base model: {agy_args:?}"
+    );
+    let agy_list = crate::status::agy_models(
+        "gemini-4-neon-low\tGemini 4 Neon Low\ngemini-4-neon-medium\tGemini 4 Neon Med\ngemini-4-neon-high\tGemini 4 Neon High\ngemini-4-neon-xhigh\tGemini 4 Neon XHigh\nclaude-opus-5-5-high\tClaude Opus 5.5\n",
+    );
+    assert_eq!(
+        agy_list.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+        vec!["gemini-4-neon", "claude-opus-5-5"]
     );
     let custom_extra = vec!["--verbose-flag".to_string()];
     let custom_turn = Turn { effort: Some("high"), extra_args: &custom_extra, ..turn(Mode::Edit) };

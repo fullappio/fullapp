@@ -53,13 +53,12 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             if !copies.is_empty() {
                 c.args(["--allowedTools", "Read"]);
             }
-            if !q.model.is_empty() {
-                c.args(["--model", q.model]);
+            let base_model = crate::provider::strip_effort_suffix(q.model);
+            if !base_model.is_empty() {
+                c.args(["--model", base_model]);
             }
             if let Some(e) = q.effort {
-                if !crate::turn::model_embeds_effort(q.model) {
-                    c.args(["--effort", e]);
-                }
+                c.args(["--effort", e]);
             }
             let user = if copies.is_empty() {
                 q.user.to_string()
@@ -151,13 +150,12 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             let mut c = Command::new(bin);
             apply_env(&mut c);
             c.current_dir(q.dir).args(["-p", &prompt, "--mode", "plan", "--output-format", "json", "--disable-slash-commands"]);
-            if !q.model.is_empty() {
-                c.args(["--model", q.model]);
+            let base_model = crate::provider::strip_effort_suffix(q.model);
+            if !base_model.is_empty() {
+                c.args(["--model", base_model]);
             }
             if let Some(e) = q.effort {
-                if !crate::turn::model_embeds_effort(q.model) {
-                    c.args(["--effort", e]);
-                }
+                c.args(["--effort", e]);
             }
             let o = run(c, Options { stdin: None, timeout: q.timeout, slot: Some(q.slot) })?;
             let v: serde_json::Value = o.stdout.find('{').and_then(|i| serde_json::from_str(&o.stdout[i..]).ok()).unwrap_or_default();
