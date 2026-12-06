@@ -14,19 +14,17 @@ const CATEGORIES: [&str; 9] = [
     "Calendar",
     "Education",
 ];
-const FACETS: [(&str, &str); 6] = [
+const FACETS: [(&str, &str); 5] = [
     ("build-marketplace-facet-pub-package", "PUB_PACKAGE"),
     ("build-marketplace-facet-animation", "ANIMATION"),
     ("build-marketplace-facet-firestore", "FIRESTORE"),
     ("build-marketplace-facet-auth", "AUTH"),
     ("build-marketplace-facet-api", "API"),
-    ("build-marketplace-free", "FREE"),
 ];
 
 fn section_title(section: &str) -> String {
     match section {
         "Starter apps" => t!("build-marketplace-starter-apps"),
-        "Premium templates" => t!("build-marketplace-premium-templates"),
         "Free templates" => t!("build-marketplace-free-templates"),
         "Featured" => t!("build-marketplace-featured"),
         other => other.to_owned(),
@@ -41,7 +39,6 @@ pub(super) enum Destination {
 
 fn has_feature(item: &Listing, feature: &str) -> bool {
     feature.is_empty()
-        || (feature == "FREE" && item.available)
         || item
             .features
             .iter()
@@ -54,7 +51,6 @@ fn in_section(item: &Listing, section: &str) -> bool {
         "" | "All" => true,
         "Featured" => item.featured,
         "Starter apps" => item.starter,
-        "Premium templates" => item.kind == "SAMPLE_APP" && !item.available,
         "Free templates" => item.available,
         category => category == item.category,
     }
@@ -88,46 +84,50 @@ fn rail(state: &mut State, ui: &mut Ui, catalog: &Catalog, p: Palette) -> Destin
             crate::render::nav_icons::font(13.5),
             p.muted,
         );
-        ui.painter().text(
-            rect.left_center() + vec2(28.0, 0.0),
-            Align2::LEFT_CENTER,
-            title,
-            FontId::proportional(12.5),
-            if state.section == key {
-                p.text
-            } else {
-                p.muted
-            },
+        let badge_g = ui.painter().layout_no_wrap(badge, FontId::proportional(11.0), p.muted);
+        let badge_w = badge_g.size().x;
+        let title_color = if state.section == key { p.text } else { p.muted };
+        let title_max = (rect.width() - 28.0 - if badge_w > 0.0 { badge_w + 16.0 } else { 8.0 }).max(24.0);
+        let mut title_job = egui::text::LayoutJob::simple(title.to_string(), FontId::proportional(12.0), title_color, title_max);
+        title_job.wrap.max_rows = 1;
+        title_job.wrap.break_anywhere = true;
+        let title_g = ui.painter().layout_job(title_job);
+        ui.painter().galley(
+            pos2(rect.left() + 28.0, rect.center().y - title_g.size().y / 2.0),
+            title_g,
+            title_color,
         );
-        ui.painter().text(
-            rect.right_center() - vec2(8.0, 0.0),
-            Align2::RIGHT_CENTER,
-            badge,
-            FontId::proportional(11.0),
-            p.muted,
-        );
+        if badge_w > 0.0 {
+            ui.painter().galley(
+                pos2(rect.right() - 8.0 - badge_w, rect.center().y - badge_g.size().y / 2.0),
+                badge_g,
+                p.muted,
+            );
+        }
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
         if response.clicked() {
             state.section = key.into();
             state.page = 0;
         }
     };
-    ui.spacing_mut().item_spacing.y = 5.0;
+    ui.spacing_mut().item_spacing.y = 4.0;
     row(ui, &t!("build-marketplace-for-you"), "", t!("build-marketplace-picked"));
-    row(ui, &t!("build-marketplace-featured"), "Featured", String::new());
-    ui.add_space(19.0);
-    ui.label(RichText::new(t!("build-marketplace-categories-caps")).small().strong().color(p.muted));
+    let featured_count = catalog.listings.iter().filter(|i| i.featured).count();
+    row(ui, &t!("build-marketplace-featured"), "Featured", featured_count.to_string());
+    ui.add_space(16.0);
+    ui.label(RichText::new(t!("build-marketplace-categories-caps")).font(crate::dashboard::bold(10.0)).color(p.muted));
     ui.add_space(4.0);
     for category in CATEGORIES {
         let count = catalog
             .listings
             .iter()
-            .filter(|i| i.category == category && i.kind == "SAMPLE_APP")
+            .filter(|i| i.category == category)
             .count();
         row(ui, category, category, count.to_string());
     }
-    ui.add_space(17.0);
-    row(ui, &t!("build-marketplace-browse-full"), "All", "›".into());
+    ui.add_space(14.0);
+    row(ui, &t!("build-marketplace-browse-full"), "All", catalog.listings.len().to_string());
+    ui.add_space(6.0);
     if ui.small_button(t!("build-marketplace-my-templates")).clicked() {
         Destination::Personal
     } else {
@@ -148,9 +148,9 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             let width=(ui.available_width()-176.0).clamp(110.0,380.0);
-            let response=ui.add_sized([width,32.0], egui::TextEdit::singleline(&mut state.query)
-                .margin(egui::Margin{left:34,right:6,top:6,bottom:6}).hint_text(t!("build-marketplace-search-templates")));
-            crate::dashboard::paint_glyph(ui,response.rect.left_center()+vec2(18.0,0.0),crate::dashboard::glyph::SEARCH,14.0,p.muted);
+            let response=ui.add_sized([width,28.0], egui::TextEdit::singleline(&mut state.query)
+                .margin(egui::Margin{left:30,right:6,top:5,bottom:5}).hint_text(t!("build-marketplace-search-templates")));
+            crate::dashboard::paint_glyph(ui,response.rect.left_center()+vec2(16.0,0.0),crate::dashboard::glyph::SEARCH,13.0,p.muted);
             if response.changed(){state.page=0;}
             ui.with_layout(Layout::right_to_left(egui::Align::Center),|ui|{
                 for platform in ["Web","Mobile"] {
@@ -165,7 +165,7 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
         if compact { ui.collapsing(t!("build-marketplace-categories-and-collections"),|ui| { dest=rail(state,ui,catalog,p); }); }
         ui.horizontal_top(|ui| {
             if !compact {
-                ui.allocate_ui_with_layout(vec2(200.0,0.0),Layout::top_down(egui::Align::Min),|ui|{ui.set_width(200.0);dest=rail(state,ui,catalog,p);});
+                ui.allocate_ui_with_layout(vec2(216.0,0.0),Layout::top_down(egui::Align::Min),|ui|{ui.set_width(216.0);dest=rail(state,ui,catalog,p);});
                 ui.add_space(22.0);
             }
             ui.vertical(|ui| {
@@ -189,9 +189,10 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                 let hits:Vec<_>=base.into_iter().filter(|(_,i)|has_feature(i,&state.feature)).collect();
                 let home=state.section.is_empty() && state.feature.is_empty() && state.query.trim().is_empty() && state.kind.is_empty() && state.platform.is_empty();
                 if home {
-                    for (section,caption,limit) in [("Starter apps",Some("build-marketplace-free-starter-projects"),5),("Premium templates",Some("build-marketplace-from-the-community"),6),("Free templates",Some("build-marketplace-from-the-community"),6),("Featured",None,8)] {
+                    for (section,caption,limit) in [("Starter apps",Some("build-marketplace-free-starter-projects"),5),("Featured",None,8),("Free templates",Some("build-marketplace-from-the-community"),12)] {
                         let caption=caption.map(tr).unwrap_or_default();
                         let mut items:Vec<_>=hits.iter().copied().filter(|(_,i)|in_section(i,section)).collect();
+                        if items.is_empty() { continue; }
                         if section=="Starter apps"{
                             let order=["Meal Planner","Treads.io","FinWallet","FlutterMet","UpHomes"];
                             items.sort_by_key(|(_,i)|order.iter().position(|name|i.name.starts_with(name)).unwrap_or(order.len()));
@@ -217,8 +218,9 @@ pub(super) fn draw(state: &mut State, ui: &mut Ui, p: Palette, catalog: &Catalog
                         });
                         if ui.small_button(t!("build-marketplace-clear-filters")).clicked(){state.query.clear();state.feature.clear();state.kind.clear();state.platform.clear();state.section="All".into();state.page=0;}
                         let pages=hits.len().div_ceil(PAGE_SIZE);
+                        if pages > 0 && state.page >= pages { state.page = pages - 1; }
                         if ui.add_enabled(state.page>0,egui::Button::new("‹")).clicked(){state.page-=1;}
-                        ui.label(format!("{} / {}",(state.page+1).min(pages),pages));
+                        ui.label(format!("{} / {}",if pages == 0 { 0 } else { (state.page+1).min(pages) },pages));
                         if ui.add_enabled(state.page+1<pages,egui::Button::new("›")).clicked(){state.page+=1;}
                     });
                     if let Some(i)=cards(ui,p,catalog,hits.into_iter().skip(state.page*PAGE_SIZE).take(PAGE_SIZE)){dest=Destination::Item(i);}

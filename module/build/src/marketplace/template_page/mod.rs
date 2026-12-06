@@ -89,7 +89,7 @@ struct Catalog {
 
 impl Catalog {
     fn read(root: &Path) -> Result<Self, String> {
-        let listings = crate::marketplace::import::catalog::listings(root)?
+        let mut listings = crate::marketplace::import::catalog::listings(root)?
             .into_iter()
             .map(serde_json::from_value::<Listing>)
             .collect::<Result<Vec<_>, _>>()
@@ -100,6 +100,7 @@ impl Catalog {
         {
             return Err(t!("build-marketplace-invalid-id"));
         }
+        listings.retain(|l| l.available);
         Ok(Self {
             root: root.to_owned(),
             listings,

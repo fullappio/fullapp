@@ -114,7 +114,7 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
             ui.spacing_mut().item_spacing.x = 20.0;
             let projects = egui::Button::new(
                 RichText::new(t!("build-marketplace-my-projects"))
-                    .size(12.5)
+                    .size(12.0)
                     .color(p.get(Role::AccentText)),
             )
             .fill(p.get(Role::Accent))
@@ -129,7 +129,7 @@ fn header(ui: &mut Ui, p: Palette, nav: &mut Nav) {
                 ("build-marketplace-home", Nav::Home),
             ] {
                 let link =
-                    egui::Button::new(RichText::new(tr(label)).size(12.5).color(p.text)).frame(false);
+                    egui::Button::new(RichText::new(tr(label)).size(12.0).color(p.text)).frame(false);
                 if ui
                     .add(link)
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -184,7 +184,7 @@ fn bordered(p: Palette) -> egui::Frame {
 }
 
 fn section_title(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).strong().size(14.5));
+    ui.label(RichText::new(text).strong().size(12.5));
 }
 
 fn media(ui: &mut Ui, catalog: &Catalog, item: &Listing, p: Palette, nav: &mut Nav) {
@@ -305,18 +305,18 @@ fn reviews_line(item: &Listing) -> String {
 }
 
 fn primary(text: &str, p: Palette) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(text).size(12.5).color(p.get(Role::AccentText)))
+    egui::Button::new(RichText::new(text).size(12.0).color(p.get(Role::AccentText)))
         .fill(p.get(Role::Accent))
         .corner_radius(6)
-        .min_size(vec2(156.0, 32.0))
+        .min_size(vec2(148.0, 30.0))
 }
 
 fn outlined(text: &str, p: Palette) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(text).size(12.5).color(p.text))
+    egui::Button::new(RichText::new(text).size(12.0).color(p.text))
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(6)
-        .min_size(vec2(124.0, 32.0))
+        .min_size(vec2(120.0, 30.0))
 }
 
 fn listing_url(item: &Listing) -> String {
@@ -331,25 +331,25 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
             .size(12.0)
             .color(p.muted),
     );
-    ui.add(egui::Label::new(RichText::new(&item.name).font(crate::dashboard::bold(16.0)).color(p.text)).wrap());
-    ui.add_space(12.0);
+    ui.add(egui::Label::new(RichText::new(&item.name).font(crate::dashboard::bold(15.0)).color(p.text)).wrap());
+    ui.add_space(10.0);
     ui.horizontal(|ui| {
-        stars(ui, item.ratings.avg_rating, 14.5, p.text);
+        stars(ui, item.ratings.avg_rating, 14.0, p.text);
         ui.add_space(6.0);
         ui.label(RichText::new(reviews_line(item)).size(11.5).color(p.muted));
     });
-    ui.add_space(22.0);
+    ui.add_space(18.0);
     prose(ui, &item.description, p);
-    ui.add_space(20.0);
+    ui.add_space(16.0);
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 12.0;
-        let clone = ui
-            .add_enabled(state.importing.is_none(), primary(&t!("build-marketplace-clone-for-free"), p))
-            .on_hover_text(t!("build-marketplace-clone-tip"));
-        if clone.clicked() {
-            start_import(state, catalog, item);
-        }
+        ui.spacing_mut().item_spacing.x = 10.0;
         if item.available {
+            let clone = ui
+                .add_enabled(state.importing.is_none(), primary(&t!("build-marketplace-clone-for-free"), p))
+                .on_hover_text(t!("build-marketplace-clone-tip"));
+            if clone.clicked() {
+                start_import(state, catalog, item);
+            }
             let running = test_live_running(state, item);
             let test = ui
                 .add_enabled(!running, outlined(&t!("build-marketplace-test-live"), p))
@@ -358,20 +358,29 @@ fn info(ui: &mut Ui, state: &mut State, catalog: &Catalog, item: &Listing, p: Pa
             if test.clicked() {
                 start_test_live(state, catalog, item);
             }
-        } else if item.demo.starts_with("https://")
-            && ui
-                .add(outlined(&t!("build-marketplace-test-live"), p))
-                .on_hover_text(t!("build-marketplace-live-demo-tip"))
+        } else {
+            if ui
+                .add(primary(&t!("build-marketplace-original-listing"), p))
+                .on_hover_text(t!("build-marketplace-not-free-tip"))
                 .clicked()
-        {
-            ui.ctx().open_url(egui::OpenUrl::new_tab(&item.demo));
+            {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(listing_url(item)));
+            }
+            if item.demo.starts_with("https://")
+                && ui
+                    .add(outlined(&t!("build-marketplace-test-live"), p))
+                    .on_hover_text(t!("build-marketplace-live-demo-tip"))
+                    .clicked()
+            {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(&item.demo));
+            }
         }
     });
     if test_live_running(state, item) {
         ui.add_space(8.0);
         ui.label(
             RichText::new(t!("build-marketplace-test-live-running"))
-                .size(13.0)
+                .size(12.0)
                 .color(p.muted),
         );
         ui.ctx().request_repaint_after(Duration::from_millis(500));
@@ -443,7 +452,7 @@ fn tabs(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
             let name = tr(key);
             let text = ui.painter().layout_no_wrap(
                 name.clone(),
-                FontId::proportional(13.5),
+                FontId::proportional(12.0),
                 if state.detail_tab == i {
                     p.text
                 } else {
@@ -454,7 +463,7 @@ fn tabs(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                 .then(|| item.ratings.total_count.to_string());
             let extra = if badge.is_some() { 26.0 } else { 0.0 };
             let (rect, response) =
-                ui.allocate_exact_size(vec2(text.size().x + extra, 34.0), Sense::click());
+                ui.allocate_exact_size(vec2(text.size().x + extra, 30.0), Sense::click());
             let underline = text.size().x;
             ui.painter().galley(
                 pos2(rect.left(), rect.center().y - text.size().y / 2.0),
@@ -695,7 +704,7 @@ fn row(ui: &mut Ui, p: Palette, icon: Option<&str>, label: &str, value: impl FnO
             );
             ui.add_space(6.0);
         }
-        ui.label(RichText::new(label).size(12.5).color(p.text));
+        ui.label(RichText::new(label).size(12.0).color(p.text));
         ui.with_layout(Layout::right_to_left(Align::Center), value);
     });
 }
@@ -715,7 +724,7 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                 row(ui, p, Some(icon), &label, |ui| {
                     ui.label(
                         RichText::new(count.to_string())
-                            .size(12.5)
+                            .size(12.0)
                             .color(p.text),
                     );
                 });
@@ -746,7 +755,7 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
         t!("build-marketplace-template-details")
     };
     card(ui, p, &title, "", |ui| {
-        let small = |text: String| RichText::new(text).size(12.5).color(p.text);
+        let small = |text: String| RichText::new(text).size(12.0).color(p.text);
         row(ui, p, None, &t!("build-marketplace-downloads"), |ui| {
             ui.label(small(compact(item.downloads)));
         });
@@ -789,7 +798,7 @@ fn details_tab(ui: &mut Ui, state: &mut State, item: &Listing, p: Palette) {
                 };
                 let link = egui::Button::new(
                     RichText::new(text)
-                    .size(12.5)
+                    .size(12.0)
                     .color(p.get(Role::Accent)),
                 )
                 .frame(false);
@@ -837,7 +846,7 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                 } else {
                     t!("build-marketplace-n-stars", stars = format!("{:.1}", r.avg_rating))
                 })
-                .size(16.0)
+                .size(14.0)
                 .color(p.text),
             );
             ui.label(
@@ -846,12 +855,12 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                 } else {
                     t!("build-marketplace-n-reviews", count = r.total_count.to_string())
                 })
-                .size(14.0)
+                .size(12.0)
                 .color(p.muted),
             );
         });
     });
-    ui.add_space(18.0);
+    ui.add_space(16.0);
     card(ui, p, &t!("build-marketplace-ratings"), "", |ui| {
         for (n, count) in [
             (5, r.five_count),
@@ -861,8 +870,8 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
             (1, r.one_count),
         ] {
             ui.horizontal(|ui| {
-                ui.set_min_height(26.0);
-                ui.label(RichText::new(format!("{n} ★")).size(14.0).color(p.text));
+                ui.set_min_height(24.0);
+                ui.label(RichText::new(format!("{n} ★")).size(12.0).color(p.text));
                 ui.add_space(10.0);
                 let width = ui.available_width() - 40.0;
                 let (bar, _) = ui.allocate_exact_size(vec2(width.max(40.0), 8.0), Sense::hover());
@@ -876,14 +885,14 @@ fn reviews_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                     );
                 }
                 ui.add_space(10.0);
-                ui.label(RichText::new(count.to_string()).size(13.0).color(p.muted));
+                ui.label(RichText::new(count.to_string()).size(12.0).color(p.muted));
             });
         }
     });
     if r.total_count > 0 {
         ui.hyperlink_to(
             RichText::new(t!("build-marketplace-read-reviews"))
-                .size(14.0)
+                .size(12.0)
                 .color(p.get(Role::Accent)),
             listing_url(item),
         );
@@ -902,12 +911,12 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("build-marketplace-tab-instructions")).size(15.0).color(p.text));
+                ui.label(RichText::new(t!("build-marketplace-tab-instructions")).strong().size(12.5).color(p.text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let glyph = crate::render::nav_icons::glyph("content_copy");
                     let copy = egui::Button::new(
                         RichText::new(glyph.to_string())
-                            .font(crate::render::nav_icons::font(15.0))
+                            .font(crate::render::nav_icons::font(14.0))
                             .color(p.muted),
                     )
                     .frame(false);
@@ -921,11 +930,11 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                     }
                 });
             });
-            ui.add_space(22.0);
+            ui.add_space(14.0);
             if item.instructions.trim().is_empty() {
                 ui.label(
                     RichText::new(t!("build-marketplace-no-instructions"))
-                        .size(15.0)
+                        .size(12.0)
                         .color(p.muted),
                 );
             } else {
@@ -935,7 +944,7 @@ fn instructions_tab(ui: &mut Ui, item: &Listing, p: Palette) {
                 ui.add_space(8.0);
                 ui.hyperlink_to(
                     RichText::new(t!("build-marketplace-documentation-link"))
-                        .size(15.0)
+                        .size(12.0)
                         .color(p.get(Role::Accent)),
                     &item.documentation,
                 );
@@ -948,13 +957,13 @@ fn license_tab(ui: &mut Ui, item: &Listing, p: Palette) {
     card(ui, p, &t!("build-marketplace-tab-license"), "", |ui| {
         ui.label(
             RichText::new(t!("build-marketplace-license-text"))
-            .size(15.0)
+            .size(12.0)
             .color(p.text),
         );
         ui.add_space(8.0);
         ui.hyperlink_to(
             RichText::new(t!("build-marketplace-original-listing"))
-                .size(14.0)
+                .size(12.0)
                 .color(p.get(Role::Accent)),
             listing_url(item),
         );
@@ -1042,7 +1051,7 @@ fn prose(ui: &mut Ui, source: &str, p: Palette) {
         }
     };
     let style = |text: &str, strong: u32, italic: u32, heading: bool, code: bool| {
-        let size = if heading { 17.0 } else { 15.0 };
+        let size = if heading { 13.5 } else { 12.0 };
         let mut rich = RichText::new(text).color(p.text);
         rich = if strong > 0 {
             rich.font(crate::dashboard::bold(size))
@@ -1177,7 +1186,7 @@ fn prose(ui: &mut Ui, source: &str, p: Palette) {
                         pos2(rect.left(), rect.center().y),
                         Align2::LEFT_CENTER,
                         bullet,
-                        FontId::proportional(15.0),
+                        FontId::proportional(12.0),
                         p.text,
                     );
                     ui.vertical(|ui| spans(ui, block));
