@@ -140,6 +140,8 @@ enum StudioTarget {
 enum ComposerAction {
     None,
     Send(String),
+    Queue(String),
+    Steer(String),
     Stop,
 }
 
@@ -148,6 +150,15 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
     match chat_panel_with_context(local, ai, editor, ui, StudioTarget::Build, None, false) {
         ComposerAction::None => {}
         ComposerAction::Stop => ai.stop(),
+        ComposerAction::Queue(prompt) => {
+            ai.queued_prompts.push(prompt);
+            ai.prompt.clear();
+        }
+        ComposerAction::Steer(prompt) => {
+            ai.pending_steer = Some(prompt);
+            ai.prompt.clear();
+            ai.stop();
+        }
         ComposerAction::Send(_) => {
             send(local, ai, editor, &ctx);
             ai.sync_active_thread();
@@ -178,9 +189,11 @@ fn chat_panel_with_context(
         Tone::BgWindow, Tone::SurfacePanel, Tone::SurfaceRaised, Tone::Line, Tone::Text, Tone::TextMuted, Tone::TextFaint, Tone::Success,
     ]);
     let has_badge = context_label.is_some_and(|s| !s.trim().is_empty());
-    let composer_reserve = if has_badge { 128.0 } else { 104.0 };
+    let has_queue = !ai.queued_prompts.is_empty() || ai.pending_steer.is_some();
+    let composer_reserve = 108.0 + if has_badge { 26.0 } else { 0.0 } + if has_queue { 28.0 } else { 0.0 };
     let h = (ui.available_height() - composer_reserve).max(140.0);
     let mut action = ComposerAction::None;
+    let tool_visibility = ai.config.chat.tool_calls;
 
     egui::ScrollArea::vertical()
         .id_salt("ai_chat")
@@ -221,6 +234,20 @@ fn chat_panel_with_context(
                     if l.role == Role::Tool {
                         let end = index + chat[index..].iter().take_while(|l| l.role == Role::Tool).count();
                         for group in crate::ai::tool_groups::group_burst(&chat, index, end) {
+                            let show_group = match tool_visibility {
+                                fullapp_agent::provider::ToolCallsDisplay::ShowAll => true,
+                                fullapp_agent::provider::ToolCallsDisplay::HideSuccessful => group
+                                    .indices
+                                    .iter()
+                                    .any(|&idx| chat[idx].tool.as_ref().is_some_and(|t| t.state != ToolState::Complete)),
+                                fullapp_agent::provider::ToolCallsDisplay::Zen => group
+                                    .indices
+                                    .iter()
+                                    .any(|&idx| chat[idx].tool.as_ref().is_some_and(|t| t.state == ToolState::Failed)),
+                            };
+                            if !show_group {
+                                continue;
+                            }
                             let grouped = group.indices.len() >= 2;
                             let rules = crate::ai::tool_groups::rules();
                             egui::Frame::new().inner_margin(egui::Margin {
@@ -275,7 +302,7 @@ fn chat_panel_with_context(
                         Role::Agent | Role::Delta => {
                             egui::Frame::new().inner_margin(egui::Margin::symmetric(3, 2)).show(ui, |ui| {
                                 ui.set_max_width(ui.available_width());
-                                ui.label(RichText::new(&l.text).size(11.5).color(text));
+                                crate::ai::builder::markdown::render(ui, &l.text, ("ai_md", index));
                             });
                             let turn_done = !running
                                 && chat.get(index + 1).is_none_or(|next| next.role == Role::User);
@@ -291,7 +318,7 @@ fn chat_panel_with_context(
                                             ui.spacing_mut().item_spacing.x = 5.0;
                                             ui.label(RichText::new('\u{e06c}'.to_string()).font(egui::FontId::new(11.5, egui::FontFamily::Name("lucide-light".into()))).color(ok));
                                             ui.label(RichText::new(t!("build-ai-completed")).size(11.0).color(muted));
-                                            ui.label(RichText::new(a.name()).size(10.5).color(faint));
+                                            ui.label(RichText::new(ai.config.provider(active_provider).resolved_short_name(active_provider)).size(10.5).color(faint));
                                         });
                                     });
                             }
@@ -426,9 +453,18 @@ fn chat_panel_with_context(
         }
     }
     let has_focus = ui.memory(|m| m.has_focus(composer_id));
+    let send_shortcut = ai.config.chat.send_shortcut;
+    let (enter_plain, enter_cmd) = ui.input(|i| {
+        let enter = i.key_pressed(egui::Key::Enter);
+        (enter && !i.modifiers.shift && !i.modifiers.command, enter && i.modifiers.command)
+    });
     let send_now = has_focus
-        && ui.input(|i| i.key_pressed(egui::Key::Enter) && (i.modifiers.command || !i.modifiers.shift));
-    if send_now && can_send_env && !running && !ai.prompt.trim().is_empty() {
+        && match send_shortcut {
+            fullapp_agent::provider::SendShortcut::Enter => enter_plain || enter_cmd,
+            fullapp_agent::provider::SendShortcut::CmdEnter => enter_cmd,
+        };
+    let flip_followup = has_focus && enter_cmd && send_shortcut == fullapp_agent::provider::SendShortcut::Enter;
+    if send_now && can_send_env && !ai.prompt.trim().is_empty() {
         ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(t) if t == "\n" || t == "\r")));
     }
 
@@ -463,10 +499,34 @@ fn chat_panel_with_context(
                 });
             ui.add_space(4.0);
         }
+        if !ai.queued_prompts.is_empty() || ai.pending_steer.is_some() {
+            let accent = hue(ui, Tone::Accent);
+            egui::Frame::new()
+                .fill(accent.gamma_multiply(0.10))
+                .stroke(Stroke::new(1.0, accent.gamma_multiply(0.45)))
+                .corner_radius(6)
+                .inner_margin(egui::Margin::symmetric(8, 3))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        if let Some(steer) = &ai.pending_steer {
+                            ui.add(egui::Label::new(RichText::new(format!("{} {}", t!("build-ai-steering-status"), short(steer, 36))).size(10.5).color(text)).truncate());
+                        } else if let Some(first) = ai.queued_prompts.first() {
+                            ui.add(egui::Label::new(RichText::new(t!("build-ai-queued-banner", count = ai.queued_prompts.len(), text = short(first, 32))).size(10.5).color(text)).truncate());
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.add(egui::Button::new(RichText::new("×").size(11.0).color(muted)).frame(false)).clicked() {
+                                    ai.queued_prompts.remove(0);
+                                }
+                            });
+                        }
+                    });
+                });
+            ui.add_space(4.0);
+        }
         egui::Frame::new()
             .fill(raised)
-            .stroke(Stroke::new(1.0, if has_focus { muted } else { border }))
-            .corner_radius(8)
+            .stroke(Stroke::new(1.0, if has_focus { hue(ui, Tone::Accent).gamma_multiply(0.75) } else { border }))
+            .corner_radius(9)
             .inner_margin(egui::Margin { left: 8, right: 8, top: 7, bottom: 6 })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -483,13 +543,13 @@ fn chat_panel_with_context(
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     // Attach image button
-                    let (img_r, img_resp) = ui.allocate_exact_size(vec2(24.0, 22.0), egui::Sense::click());
+                    let (img_r, img_resp) = ui.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::click());
                     ui.painter().rect(img_r, egui::CornerRadius::same(5), bg, Stroke::new(1.0, border), egui::StrokeKind::Inside);
                     ui.painter().text(
                         img_r.center(),
                         egui::Align2::CENTER_CENTER,
                         '\u{e0f6}'.to_string(),
-                        egui::FontId::new(12.5, egui::FontFamily::Name("lucide-light".into())),
+                        egui::FontId::new(12.0, egui::FontFamily::Name("lucide-light".into())),
                         if img_resp.hovered() { text } else { muted },
                     );
                     if img_resp.on_hover_text(t!("build-ai-attach-image")).clicked() {
@@ -499,13 +559,26 @@ fn chat_panel_with_context(
                         }
                     }
 
-                    // Provider switcher pill
+                    // Unified T3 Code-style Provider + Model Picker pill
                     let statuses = ai.status.lock().unwrap().clone();
+                    let active_cfg = ai.config.provider(active_provider);
+                    let active_accent = crate::ai::providers_ui::parse_hex_color(
+                        active_cfg.resolved_accent_hex(active_provider),
+                        hue(ui, Tone::Accent),
+                    );
+                    let active_name = active_cfg.resolved_short_name(active_provider);
+                    let active_model = ai.config.model_for(active_provider);
+                    let pill_label = if active_model.is_empty() {
+                        active_name
+                    } else {
+                        format!("{active_name} · {}", short(&active_model, 16))
+                    };
                     let prov_resp = ui.add_enabled(
                         !running,
                         egui::Button::new((
-                            RichText::new(active_provider.short_label()).size(11.0).color(muted),
-                            crate::studio::lucide(crate::studio::LUCIDE_CHEVRON_DOWN, 11.0).color(faint),
+                            RichText::new("●").size(8.5).color(active_accent),
+                            RichText::new(pill_label).size(11.0).color(text),
+                            crate::studio::lucide(crate::studio::LUCIDE_CHEVRON_DOWN, 10.5).color(faint),
                         ))
                         .fill(bg)
                         .stroke(Stroke::new(1.0, border))
@@ -513,45 +586,153 @@ fn chat_panel_with_context(
                         .min_size(vec2(0.0, 22.0)),
                     ).on_hover_text(t!("build-ai-switch-provider"));
                     egui::Popup::menu(&prov_resp).show(|ui| {
-                        for provider in fullapp_agent::provider::ALL_PROVIDERS {
-                            ai.ensure_api_key_loaded(provider);
-                            let i = provider.index();
-                            let s = &statuses[i];
-                            let has_key = ai.api_key_stored[i]
-                                || (ai.config_loaded && fullapp_agent::provider::env_api_key(provider).is_some());
-                            let tag = match (&s.path, s.signed_in) {
-                                (None, _) if has_key => " (API key)".to_string(),
-                                (None, _) if !s.looked => String::new(),
-                                (None, _) => fullapp_i18n::tr(&crate::LOCALE, "build-ai-tag-not-installed"),
-                                (_, Some(false)) if has_key => " (API key)".to_string(),
-                                (_, Some(false)) => fullapp_i18n::tr(&crate::LOCALE, "build-ai-tag-not-signed-in"),
-                                _ => String::new(),
-                            };
-                            if ui.add_enabled(!running, egui::Button::selectable(ai.sel == i, format!("{}{tag}", provider.label()))).clicked() {
-                                ai.select_provider(provider);
+                        ui.set_min_width(210.0);
+                        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                            for provider in fullapp_agent::provider::ALL_PROVIDERS {
+                                ai.ensure_api_key_loaded(provider);
+                                let i = provider.index();
+                                let pcfg = ai.config.provider(provider);
+                                if !pcfg.enabled && ai.sel != i {
+                                    continue;
+                                }
+                                let s = &statuses[i];
+                                let has_key = ai.api_key_stored[i]
+                                    || (ai.config_loaded && fullapp_agent::provider::env_api_key(provider).is_some());
+                                let tag = match (&s.path, s.signed_in) {
+                                    (None, _) if has_key => " (API)".to_string(),
+                                    (None, _) if !s.looked => String::new(),
+                                    (None, _) => fullapp_i18n::tr(&crate::LOCALE, "build-ai-tag-not-installed"),
+                                    (_, Some(false)) if has_key => " (API)".to_string(),
+                                    (_, Some(false)) => fullapp_i18n::tr(&crate::LOCALE, "build-ai-tag-not-signed-in"),
+                                    _ => String::new(),
+                                };
+                                let p_accent = crate::ai::providers_ui::parse_hex_color(
+                                    pcfg.resolved_accent_hex(provider),
+                                    hue(ui, Tone::Accent),
+                                );
+                                let pname = pcfg.resolved_short_name(provider);
+                                if ui
+                                    .add_enabled(
+                                        !running,
+                                        egui::Button::selectable(
+                                            ai.sel == i && ai.config.model_for(provider).is_empty(),
+                                            RichText::new(format!("● {pname}{tag}")).strong().size(11.5).color(p_accent),
+                                        ),
+                                    )
+                                    .clicked()
+                                {
+                                    ai.select_provider(provider);
+                                    ai.config.set_model(provider, "");
+                                    ai.save_config();
+                                    ui.close();
+                                }
+                                let models = pcfg.picker_models(provider, &s.models);
+                                for slug in models.iter().take(6) {
+                                    let is_cur = ai.sel == i && ai.config.model_for(provider) == *slug;
+                                    let star = if pcfg.is_favorite(slug) { "★ " } else { "   " };
+                                    if ui
+                                        .add_enabled(
+                                            !running,
+                                            egui::Button::selectable(
+                                                is_cur,
+                                                RichText::new(format!("{star}{slug}")).size(11.0),
+                                            ),
+                                        )
+                                        .clicked()
+                                    {
+                                        ai.select_provider(provider);
+                                        ai.config.set_model(provider, slug);
+                                        ai.save_config();
+                                        ui.close();
+                                    }
+                                }
+                                ui.separator();
+                            }
+                        });
+                    });
+
+                    // T3 Code-style Reasoning Effort pill
+                    let cur_effort = ai.config.chat.default_effort;
+                    let effort_resp = ui.add_enabled(
+                        !running,
+                        egui::Button::new(RichText::new(cur_effort.short_label()).size(10.5).color(muted))
+                            .fill(bg)
+                            .stroke(Stroke::new(1.0, border))
+                            .corner_radius(5)
+                            .min_size(vec2(0.0, 22.0)),
+                    ).on_hover_text(t!("build-ai-composer-effort-tip"));
+                    egui::Popup::menu(&effort_resp).show(|ui| {
+                        for (val, key) in [
+                            (fullapp_agent::provider::ReasoningEffort::Auto, "build-ai-effort-auto"),
+                            (fullapp_agent::provider::ReasoningEffort::Low, "build-ai-effort-low"),
+                            (fullapp_agent::provider::ReasoningEffort::Medium, "build-ai-effort-medium"),
+                            (fullapp_agent::provider::ReasoningEffort::High, "build-ai-effort-high"),
+                        ] {
+                            if ui
+                                .selectable_label(cur_effort == val, fullapp_i18n::tr(&crate::LOCALE, key))
+                                .clicked()
+                            {
+                                ai.config.chat.default_effort = val;
+                                ai.save_config();
                                 ui.close();
                             }
                         }
                     });
 
-                    // Rules pill
+                    // T3 Code-style Permission Mode pill (Build target)
+                    if target == StudioTarget::Build {
+                        let cur_mode = crate::core::project_setting::ai::MODE.get(&editor.project);
+                        let short_mode = match cur_mode.as_str() {
+                            "plan" => "Plan",
+                            "full" => "Full",
+                            _ => "Edit",
+                        };
+                        let mode_col = match cur_mode.as_str() {
+                            "plan" => hue(ui, Tone::Accent),
+                            "full" => hue(ui, Tone::BuildStudioYellow),
+                            _ => muted,
+                        };
+                        let mode_resp = ui.add_enabled(
+                            !running,
+                            egui::Button::new(RichText::new(short_mode).size(10.5).color(mode_col))
+                                .fill(bg)
+                                .stroke(Stroke::new(1.0, border))
+                                .corner_radius(5)
+                                .min_size(vec2(0.0, 22.0)),
+                        ).on_hover_text(t!("build-ai-composer-mode-tip"));
+                        egui::Popup::menu(&mode_resp).show(|ui| {
+                            for (val, key) in [
+                                ("plan", "build-ai-mode-plan"),
+                                ("edit", "build-ai-mode-edit"),
+                                ("full", "build-ai-mode-full"),
+                            ] {
+                                if ui
+                                    .selectable_label(cur_mode == val, fullapp_i18n::tr(&crate::LOCALE, key))
+                                    .clicked()
+                                {
+                                    crate::core::project_setting::ai::MODE.set(editor.project.scope(), val.to_string());
+                                    ui.close();
+                                }
+                            }
+                        });
+                    }
+
+                    // Settings / Agents Providers pill
                     let rules_btn = ui.add(
-                        egui::Button::new((
-                            crate::studio::lucide('\u{e05f}', 11.5).color(muted),
-                            RichText::new(t!("build-ai-rules")).size(11.0).color(muted),
-                        ))
-                        .fill(bg)
-                        .stroke(Stroke::new(1.0, border))
-                        .corner_radius(5)
-                        .min_size(vec2(0.0, 22.0)),
-                    ).on_hover_text(t!("build-ai-set-up-your-ai-agent"));
+                        egui::Button::new(crate::studio::lucide('\u{e154}', 11.5).color(muted))
+                            .fill(bg)
+                            .stroke(Stroke::new(1.0, border))
+                            .corner_radius(5)
+                            .min_size(vec2(22.0, 22.0)),
+                    ).on_hover_text(t!("build-ai-composer-settings-tip"));
                     if rules_btn.clicked() {
                         ai.open_rules = true;
                     }
 
-                    // Right-aligned send / stop button
+                    // Right-aligned send / queue / steer / stop buttons
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let _ = surface;
+                        let has_text = !ai.prompt.trim().is_empty();
                         if running {
                             let (sr, stop) = ui.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::click());
                             ui.painter().rect_filled(sr, egui::CornerRadius::same(5), hue(ui, Tone::BuildStudioRed));
@@ -559,17 +740,48 @@ fn chat_panel_with_context(
                             if stop.on_hover_text(t!("build-ai-stop")).clicked() {
                                 action = ComposerAction::Stop;
                             }
+                            if target == StudioTarget::Build && has_text && can_send_env {
+                                let base_followup = ai.config.chat.follow_up;
+                                let effective = if flip_followup {
+                                    match base_followup {
+                                        fullapp_agent::provider::FollowUpMode::Steer => fullapp_agent::provider::FollowUpMode::Queue,
+                                        fullapp_agent::provider::FollowUpMode::Queue => fullapp_agent::provider::FollowUpMode::Steer,
+                                    }
+                                } else {
+                                    base_followup
+                                };
+                                let tip = match effective {
+                                    fullapp_agent::provider::FollowUpMode::Queue => t!("build-ai-composer-queue-tip"),
+                                    fullapp_agent::provider::FollowUpMode::Steer => t!("build-ai-composer-steer-tip"),
+                                };
+                                let (qr, q_resp) = ui.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::click());
+                                ui.painter().rect(
+                                    qr,
+                                    egui::CornerRadius::same(5),
+                                    hue(ui, Tone::Accent),
+                                    Stroke::NONE,
+                                    egui::StrokeKind::Inside,
+                                );
+                                paint_up_arrow(ui.painter(), qr.center(), hue(ui, Tone::AccentText));
+                                if q_resp.on_hover_text(tip).clicked() || send_now {
+                                    let txt = ai.prompt.trim().to_string();
+                                    action = match effective {
+                                        fullapp_agent::provider::FollowUpMode::Queue => ComposerAction::Queue(txt),
+                                        fullapp_agent::provider::FollowUpMode::Steer => ComposerAction::Steer(txt),
+                                    };
+                                }
+                            }
                         } else {
-                            let can_send = can_send_env && !ai.prompt.trim().is_empty();
+                            let can_send = can_send_env && has_text;
                             let (sr, send_resp) = ui.allocate_exact_size(vec2(22.0, 22.0), if can_send { egui::Sense::click() } else { egui::Sense::hover() });
                             ui.painter().rect(
                                 sr,
                                 egui::CornerRadius::same(5),
-                                bg,
-                                Stroke::new(1.0, if can_send && send_resp.hovered() { muted } else { border }),
+                                if can_send { hue(ui, Tone::Accent) } else { bg },
+                                Stroke::new(1.0, if can_send { hue(ui, Tone::Accent) } else { border }),
                                 egui::StrokeKind::Inside,
                             );
-                            paint_up_arrow(ui.painter(), sr.center(), if can_send { text } else { faint });
+                            paint_up_arrow(ui.painter(), sr.center(), if can_send { hue(ui, Tone::AccentText) } else { faint });
                             if (can_send && send_resp.on_hover_text(t!("build-ai-send-tip")).clicked()) || (send_now && can_send) {
                                 action = ComposerAction::Send(ai.prompt.trim().to_string());
                             }
@@ -906,11 +1118,23 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
         match action {
             ComposerAction::None => {}
             ComposerAction::Stop => {
+                app.ai.pending_steer = None;
                 if *app.ai.running.lock().unwrap() {
                     app.ai.stop();
                 }
                 if target == StudioTarget::Design && app.design.is_ai_running() {
                     app.design.stop_ai();
+                }
+            }
+            ComposerAction::Queue(prompt) => {
+                app.ai.queued_prompts.push(prompt);
+                app.ai.prompt.clear();
+            }
+            ComposerAction::Steer(prompt) => {
+                app.ai.pending_steer = Some(prompt);
+                app.ai.prompt.clear();
+                if *app.ai.running.lock().unwrap() {
+                    app.ai.stop();
                 }
             }
             ComposerAction::Send(prompt) => match target {
@@ -947,8 +1171,22 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
             },
         }
     }
+    // Auto-dispatch pending steer or queued follow-up once Build turn finishes
+    if !*app.ai.running.lock().unwrap() {
+        let next = app
+            .ai
+            .pending_steer
+            .take()
+            .or_else(|| (!app.ai.queued_prompts.is_empty()).then(|| app.ai.queued_prompts.remove(0)));
+        if let Some(next_prompt) = next {
+            app.ai.prompt = next_prompt;
+            send(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
+            app.ai.sync_active_thread();
+        }
+    }
     if std::mem::take(&mut app.ai.open_rules) {
-        app.agent_preferences = Some(fullapp_module::ModuleId::Build);
+        app.editor.left = LeftTab::Settings;
+        crate::setting::go_to(&mut app.schema, crate::setting::app_setting::agents_providers::NAME);
     }
 }
 

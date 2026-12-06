@@ -27,7 +27,8 @@ fn last_line(s: &str) -> &str {
 
 pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
     let _ = std::fs::create_dir_all(q.dir);
-    let extra_env = crate::provider::cli_env_for(crate::provider::ProviderId::from_cli(cli));
+    let provider = crate::provider::ProviderId::from_cli(cli);
+    let extra_env = crate::provider::load_config().provider(provider).extra_env(provider);
     let apply_env = |cmd: &mut Command| {
         for (k, v) in &extra_env {
             cmd.env(k, v);

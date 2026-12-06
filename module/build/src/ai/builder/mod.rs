@@ -5,6 +5,7 @@ use std::time::Instant;
 
 mod agents;
 mod instructions;
+pub(crate) mod markdown;
 mod merge;
 mod project;
 mod turn;
@@ -92,11 +93,38 @@ pub struct Status {
     pub path: Option<PathBuf>,
     pub version: String,
     pub signed_in: Option<bool>,
+    pub plan: String,
     pub test: Option<(bool, String)>,
     pub testing: bool,
     pub models: Vec<String>,
     pub looked: bool,
     pub api_key: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AddProviderWizard {
+    pub step: u8,
+    pub provider: fullapp_agent::provider::ProviderId,
+    pub display_name: String,
+    pub accent_color: Option<String>,
+    pub transport: fullapp_agent::provider::Transport,
+    pub binary_path: String,
+    pub api_key: String,
+}
+
+impl AddProviderWizard {
+    pub fn open_for(provider: fullapp_agent::provider::ProviderId, cfg: &fullapp_agent::provider::AiConfig) -> Self {
+        let p = cfg.provider(provider);
+        Self {
+            step: 1,
+            provider,
+            display_name: p.resolved_display_name(provider),
+            accent_color: p.accent_color,
+            transport: p.transport,
+            binary_path: p.binary_path,
+            api_key: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -129,11 +157,18 @@ pub struct AiBuilder {
     pub api_key_stored: [bool; 4],
     pub api_key_feedback: [Option<(bool, String)>; 4],
     pub inspect_provider: usize,
+    pub settings_tab: usize,
+    pub model_filter: String,
+    pub custom_model_draft: String,
+    pub add_wizard: Option<AddProviderWizard>,
     pub focus_composer: bool,
     pub status: Shared<Vec<Status>>,
     pub checking: Shared<bool>,
+    pub checked_at: Shared<Option<Instant>>,
     pub checked: bool,
     pub prompt: String,
+    pub queued_prompts: Vec<String>,
+    pub pending_steer: Option<String>,
     #[cfg(target_os = "macos")]
     last_synthetic_paste: Option<Instant>,
     pub chat: Shared<Vec<Line>>,
@@ -174,11 +209,18 @@ impl Default for AiBuilder {
             api_key_stored: [false; 4],
             api_key_feedback: std::array::from_fn(|_| None),
             inspect_provider: 0,
+            settings_tab: 0,
+            model_filter: String::new(),
+            custom_model_draft: String::new(),
+            add_wizard: None,
             focus_composer: false,
             status: Arc::new(Mutex::new(vec![Status::default(); AGENTS.len()])),
             checking: Default::default(),
+            checked_at: Default::default(),
             checked: false,
             prompt: String::new(),
+            queued_prompts: Vec::new(),
+            pending_steer: None,
             #[cfg(target_os = "macos")]
             last_synthetic_paste: None,
             open: true,

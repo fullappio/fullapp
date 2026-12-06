@@ -164,7 +164,7 @@ fn rules_and_command_lines_follow_each_agent() {
     let server = McpServer { name: "fullapp".into(), command: "/bin/fullapp".into(), args: vec!["--mcp-server".into(), "/p".into()] };
     assert_eq!(server.claude_config(), r#"{"mcpServers":{"fullapp":{"args":["--mcp-server","/p"],"command":"/bin/fullapp"}}}"#);
     let allow = vec!["command(flutter)".to_string()];
-    let turn = |mode| Turn { prompt: "hi", dir: Path::new("/p"), model: "", mode, cont: true, allow: &allow, deny: &[], claude_tools: &["Read"], mcp: Some(&server) };
+    let turn = |mode| Turn { prompt: "hi", dir: Path::new("/p"), model: "", mode, cont: true, allow: &allow, deny: &[], claude_tools: &["Read"], mcp: Some(&server), effort: None, extra_args: &[] };
     let c = args(Cli::Claude, &turn(Mode::Edit));
     assert_eq!(c[..2], ["-p", "hi"]);
     assert!(c.contains(&"Bash(flutter:*)".into()) && c.contains(&"Read".into()) && c.contains(&"--continue".into()) && c.contains(&"--mcp-config".into()));
@@ -183,6 +183,11 @@ fn rules_and_command_lines_follow_each_agent() {
     let ae = args(Cli::Antigravity, &turn(Mode::Edit));
     assert!(ae.contains(&"auto".into()) && ae.windows(2).any(|w| w == ["--effort", "medium"]));
     assert!(args(Cli::Antigravity, &turn(Mode::Plan)).windows(2).any(|w| w == ["--effort", "low"]));
+    let custom_extra = vec!["--verbose-flag".to_string()];
+    let custom_turn = Turn { effort: Some("high"), extra_args: &custom_extra, ..turn(Mode::Edit) };
+    let cx_custom = args(Cli::Codex, &custom_turn);
+    assert!(cx_custom.contains(&r#"model_reasoning_effort="high""#.to_string()));
+    assert!(cx_custom.contains(&"--verbose-flag".to_string()));
 }
 
 #[test]

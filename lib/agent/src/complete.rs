@@ -81,9 +81,14 @@ pub fn resolve_route_cached(
     let model = cfg.model_for(provider);
     let transport = cfg.transport_for(provider);
     let cli_route = || {
-        let path = probe.cli_path.clone().or_else(|| {
-            (!probe.looked).then(|| provider.cli().locate()).flatten()
-        })?;
+        let pcfg = cfg.provider(provider);
+        let path = if !pcfg.binary_path.trim().is_empty() {
+            pcfg.resolved_binary(provider)?
+        } else {
+            probe.cli_path.clone().or_else(|| {
+                (!probe.looked).then(|| provider.cli().locate()).flatten()
+            })?
+        };
         (probe.cli_signed_in != Some(false)).then(|| ResolvedRoute::Cli {
             provider,
             path,
@@ -115,7 +120,7 @@ pub fn resolve_route(cfg: &AiConfig, provider: ProviderId) -> Option<ResolvedRou
     let transport = cfg.transport_for(provider);
     let cli_route = || {
         let cli = provider.cli();
-        let path = cli.locate()?;
+        let path = cfg.provider(provider).resolved_binary(provider)?;
         let login = status::login(cli, &path);
         (login.signed_in != Some(false)).then(|| ResolvedRoute::Cli {
             provider,

@@ -114,6 +114,24 @@ impl ProviderId {
         }
     }
 
+    pub fn config_dir_env(self) -> (&'static str, &'static str) {
+        match self {
+            ProviderId::Claude => ("CLAUDE_CONFIG_DIR", "~/.claude"),
+            ProviderId::Codex => ("CODEX_HOME", "~/.codex"),
+            ProviderId::Gemini => ("GEMINI_CLI_HOME", "~/.gemini"),
+            ProviderId::Antigravity => ("ANTIGRAVITY_HOME", "~/.gemini/antigravity-cli"),
+        }
+    }
+
+    pub fn default_accent_hex(self) -> &'static str {
+        match self {
+            ProviderId::Claude => "#D97706",
+            ProviderId::Codex => "#10A37F",
+            ProviderId::Gemini => "#3B82F6",
+            ProviderId::Antigravity => "#8B5CF6",
+        }
+    }
+
     pub fn default_api_model(self) -> &'static str {
         match self {
             ProviderId::Claude => "claude-sonnet-4-5-20250929",
@@ -178,11 +196,346 @@ impl Transport {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SendShortcut {
+    #[default]
+    Enter,
+    CmdEnter,
+}
+
+impl SendShortcut {
+    pub const ALL: [SendShortcut; 2] = [SendShortcut::Enter, SendShortcut::CmdEnter];
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FollowUpMode {
+    #[default]
+    Steer,
+    Queue,
+}
+
+impl FollowUpMode {
+    pub const ALL: [FollowUpMode; 2] = [FollowUpMode::Steer, FollowUpMode::Queue];
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolCallsDisplay {
+    #[default]
+    ShowAll,
+    HideSuccessful,
+    Zen,
+}
+
+impl ToolCallsDisplay {
+    pub const ALL: [ToolCallsDisplay; 3] = [
+        ToolCallsDisplay::ShowAll,
+        ToolCallsDisplay::HideSuccessful,
+        ToolCallsDisplay::Zen,
+    ];
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReasoningEffort {
+    #[default]
+    Auto,
+    Low,
+    Medium,
+    High,
+}
+
+impl ReasoningEffort {
+    pub const ALL: [ReasoningEffort; 4] = [
+        ReasoningEffort::Auto,
+        ReasoningEffort::Low,
+        ReasoningEffort::Medium,
+        ReasoningEffort::High,
+    ];
+
+    pub fn as_cli_value(self) -> Option<&'static str> {
+        match self {
+            ReasoningEffort::Auto => None,
+            ReasoningEffort::Low => Some("low"),
+            ReasoningEffort::Medium => Some("medium"),
+            ReasoningEffort::High => Some("high"),
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            ReasoningEffort::Auto => "Auto",
+            ReasoningEffort::Low => "Low",
+            ReasoningEffort::Medium => "Med",
+            ReasoningEffort::High => "High",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct ChatConfig {
+    pub send_shortcut: SendShortcut,
+    pub follow_up: FollowUpMode,
+    pub tool_calls: ToolCallsDisplay,
+    pub default_effort: ReasoningEffort,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ProviderConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    pub display_name: String,
+    pub accent_color: Option<String>,
     pub model: String,
     pub transport: Transport,
+    pub binary_path: String,
+    pub config_dir: String,
+    pub launch_args: String,
+    pub env_vars: Vec<(String, String)>,
+    pub favorite_models: Vec<String>,
+    pub hidden_models: Vec<String>,
+    pub custom_models: Vec<String>,
+    pub model_order: Vec<String>,
+}
+
+impl Default for ProviderConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            display_name: String::new(),
+            accent_color: None,
+            model: String::new(),
+            transport: Transport::Auto,
+            binary_path: String::new(),
+            config_dir: String::new(),
+            launch_args: String::new(),
+            env_vars: Vec::new(),
+            favorite_models: Vec::new(),
+            hidden_models: Vec::new(),
+            custom_models: Vec::new(),
+            model_order: Vec::new(),
+        }
+    }
+}
+
+impl ProviderConfig {
+    pub fn resolved_display_name(&self, id: ProviderId) -> String {
+        let trimmed = self.display_name.trim();
+        if trimmed.is_empty() {
+            id.label().to_string()
+        } else {
+            trimmed.to_string()
+        }
+    }
+
+    pub fn resolved_short_name(&self, id: ProviderId) -> String {
+        let trimmed = self.display_name.trim();
+        if trimmed.is_empty() {
+            id.short_label().to_string()
+        } else {
+            trimmed.to_string()
+        }
+    }
+
+    pub fn resolved_accent_hex(&self, id: ProviderId) -> &str {
+        self.accent_color
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| id.default_accent_hex())
+    }
+
+    pub fn resolved_binary(&self, id: ProviderId) -> Option<PathBuf> {
+        let custom = self.binary_path.trim();
+        if !custom.is_empty() {
+            let expanded = expand_tilde(custom);
+            if expanded.is_file() {
+                return Some(expanded);
+            }
+            if let Some(found) = fullapp_platform::tools::find_tool(custom) {
+                return Some(found);
+            }
+            return Some(expanded);
+        }
+        id.cli().locate()
+    }
+
+    pub fn parsed_launch_args(&self) -> Vec<String> {
+        split_launch_args(&self.launch_args)
+    }
+
+    pub fn extra_env(&self, id: ProviderId) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = cli_env_for(id)
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect();
+        let dir = self.config_dir.trim();
+        if !dir.is_empty() {
+            let (var, _) = id.config_dir_env();
+            out.push((var.to_string(), expand_tilde(dir).display().to_string()));
+        }
+        for (k, v) in &self.env_vars {
+            let key = k.trim();
+            if !key.is_empty() {
+                out.retain(|(ek, _)| ek != key);
+                out.push((key.to_string(), v.clone()));
+            }
+        }
+        out
+    }
+
+    /// Returns all known models (discovered + catalog + custom) in T3 Code display order:
+    /// favorites first, then visible enabled models (honoring `model_order`), then hidden models.
+    pub fn ordered_models(&self, id: ProviderId, discovered: &[String]) -> Vec<String> {
+        let mut pool: Vec<String> = Vec::new();
+        for m in discovered
+            .iter()
+            .map(String::as_str)
+            .chain(id.catalog_models().iter().copied())
+            .chain(self.custom_models.iter().map(String::as_str))
+        {
+            let trimmed = m.trim();
+            if !trimmed.is_empty() && !pool.iter().any(|x| x == trimmed) {
+                pool.push(trimmed.to_string());
+            }
+        }
+        let mut ordered = Vec::with_capacity(pool.len());
+        for m in &self.model_order {
+            if let Some(pos) = pool.iter().position(|x| x == m) {
+                ordered.push(pool.remove(pos));
+            }
+        }
+        ordered.extend(pool);
+        let mut favs = Vec::new();
+        let mut visible = Vec::new();
+        let mut hidden = Vec::new();
+        for m in ordered {
+            if self.is_favorite(&m) {
+                favs.push(m);
+            } else if self.is_hidden(&m) {
+                hidden.push(m);
+            } else {
+                visible.push(m);
+            }
+        }
+        favs.extend(visible);
+        favs.extend(hidden);
+        favs
+    }
+
+    /// Models shown in the chat composer picker (favorites + visible, excluding hidden).
+    pub fn picker_models(&self, id: ProviderId, discovered: &[String]) -> Vec<String> {
+        self.ordered_models(id, discovered)
+            .into_iter()
+            .filter(|m| self.is_favorite(m) || !self.is_hidden(m))
+            .collect()
+    }
+
+    pub fn is_favorite(&self, slug: &str) -> bool {
+        self.favorite_models.iter().any(|m| m == slug)
+    }
+
+    pub fn is_hidden(&self, slug: &str) -> bool {
+        self.hidden_models.iter().any(|m| m == slug)
+    }
+
+    pub fn is_custom(&self, slug: &str) -> bool {
+        self.custom_models.iter().any(|m| m == slug)
+    }
+
+    pub fn toggle_favorite(&mut self, slug: &str) {
+        if let Some(pos) = self.favorite_models.iter().position(|m| m == slug) {
+            self.favorite_models.remove(pos);
+        } else {
+            self.favorite_models.push(slug.to_string());
+            self.hidden_models.retain(|m| m != slug);
+        }
+    }
+
+    pub fn set_hidden(&mut self, slug: &str, hidden: bool) {
+        if hidden {
+            if !self.is_hidden(slug) {
+                self.hidden_models.push(slug.to_string());
+            }
+            self.favorite_models.retain(|m| m != slug);
+        } else {
+            self.hidden_models.retain(|m| m != slug);
+        }
+    }
+
+    pub fn add_custom_model(&mut self, slug: &str) -> bool {
+        let trimmed = slug.trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        if !self.custom_models.iter().any(|m| m == trimmed) {
+            self.custom_models.push(trimmed.to_string());
+        }
+        self.hidden_models.retain(|m| m != trimmed);
+        true
+    }
+
+    pub fn remove_custom_model(&mut self, slug: &str) {
+        self.custom_models.retain(|m| m != slug);
+        self.favorite_models.retain(|m| m != slug);
+        self.hidden_models.retain(|m| m != slug);
+        self.model_order.retain(|m| m != slug);
+    }
+
+    pub fn move_model(&mut self, id: ProviderId, discovered: &[String], slug: &str, up: bool) {
+        let mut visible: Vec<String> = self.picker_models(id, discovered);
+        let Some(pos) = visible.iter().position(|m| m == slug) else {
+            return;
+        };
+        if up && pos > 0 {
+            visible.swap(pos, pos - 1);
+        } else if !up && pos + 1 < visible.len() {
+            visible.swap(pos, pos + 1);
+        } else {
+            return;
+        }
+        self.model_order = visible;
+    }
+}
+
+fn expand_tilde(raw: &str) -> PathBuf {
+    if let Some(rest) = raw.strip_prefix("~/") {
+        fullapp_platform::tools::home().join(rest)
+    } else if raw == "~" {
+        fullapp_platform::tools::home()
+    } else {
+        PathBuf::from(raw)
+    }
+}
+
+fn split_launch_args(raw: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    for ch in raw.chars() {
+        match quote {
+            Some(q) if ch == q => quote = None,
+            Some(_) => cur.push(ch),
+            None if ch == '\'' || ch == '"' => quote = Some(ch),
+            None if ch.is_whitespace() => {
+                if !cur.is_empty() {
+                    args.push(std::mem::take(&mut cur));
+                }
+            }
+            None => cur.push(ch),
+        }
+    }
+    if !cur.is_empty() {
+        args.push(cur);
+    }
+    args
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,6 +543,7 @@ pub struct ProviderConfig {
 pub struct AiConfig {
     pub active: ProviderId,
     pub providers: BTreeMap<String, ProviderConfig>,
+    pub chat: ChatConfig,
     pub chime: bool,
     pub chime_name: String,
 }
@@ -199,6 +553,7 @@ impl Default for AiConfig {
         Self {
             active: ProviderId::Claude,
             providers: BTreeMap::new(),
+            chat: ChatConfig::default(),
             chime: false,
             chime_name: String::new(),
         }
@@ -230,16 +585,25 @@ impl AiConfig {
         self.provider_mut(id).transport = transport;
     }
 
+    pub fn is_enabled(&self, id: ProviderId) -> bool {
+        self.provider(id).enabled
+    }
+
+    pub fn set_enabled(&mut self, id: ProviderId, enabled: bool) {
+        self.provider_mut(id).enabled = enabled;
+    }
+
     pub fn active_model(&self) -> String {
         self.model_for(self.active)
     }
 
     pub fn active_label(&self) -> String {
+        let name = self.provider(self.active).resolved_short_name(self.active);
         let model = self.active_model();
         if model.is_empty() {
-            self.active.short_label().to_string()
+            name
         } else {
-            format!("{} · {model}", self.active.short_label())
+            format!("{name} · {model}")
         }
     }
 }
@@ -443,5 +807,33 @@ mod tests {
         save_api_key_at(ProviderId::Claude, "", &dir).unwrap();
         assert_eq!(load_api_key_at(ProviderId::Claude, &dir), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn t3_style_provider_and_chat_settings_round_trip() {
+        let mut cfg = AiConfig::default();
+        cfg.chat.send_shortcut = SendShortcut::CmdEnter;
+        cfg.chat.follow_up = FollowUpMode::Queue;
+        cfg.chat.tool_calls = ToolCallsDisplay::HideSuccessful;
+        cfg.chat.default_effort = ReasoningEffort::Low;
+        let p = cfg.provider_mut(ProviderId::Codex);
+        p.enabled = true;
+        p.display_name = "Work Codex".into();
+        p.accent_color = Some("#10A37F".into());
+        p.binary_path = "/usr/local/bin/codex".into();
+        p.config_dir = "~/.codex-work".into();
+        p.launch_args = "--flag 'quoted arg'".into();
+        p.env_vars = vec![("OPENAI_BASE_URL".into(), "https://api.example.com/v1".into())];
+        p.add_custom_model("gpt-6.2-sol");
+        p.toggle_favorite("gpt-6.2-sol");
+        p.set_hidden("gpt-5-nano", true);
+        let picker = p.picker_models(ProviderId::Codex, &["gpt-6.1-sol".into()]);
+        assert_eq!(picker.first().map(String::as_str), Some("gpt-6.2-sol"));
+        assert!(!picker.contains(&"gpt-5-nano".to_string()));
+        assert_eq!(p.parsed_launch_args(), vec!["--flag", "quoted arg"]);
+
+        let json = serde_json::to_string(&cfg).unwrap();
+        let back: AiConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, cfg);
     }
 }

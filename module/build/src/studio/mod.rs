@@ -2451,7 +2451,7 @@ impl FlowApp {
     fn draw_agent_preferences(&mut self, ctx: &egui::Context, _shell: &mut Shell) {
         let Some(studio) = self.agent_preferences else { return };
         let response = crate::studio::look::over(ctx, || egui::Modal::new(egui::Id::new("fullapp-agent-preferences")).show(ctx, |ui| {
-            ui.set_width(640.0);
+            ui.set_width(760.0);
             ui.heading(t!("build-studio-agents-and-api-keys"));
             ui.separator();
             egui::ScrollArea::vertical().id_salt("fullapp-unified-ai-providers")

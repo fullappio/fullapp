@@ -55,6 +55,7 @@ pub const SECTIONS: &[Section] = &[
     entry("APP SETTINGS", "Backend", None, crate::setting::app_setting::backend::page),
     entry("PROJECT SETUP", "Dynamic Links", Some(setting::dl::ENABLED), crate::setting::project_setup::dynamic_links::unified_page),
     entry("PROJECT SETUP", "Integrations", None, crate::setting::app_setting::integrations::page),
+    entry("PROJECT SETUP", "Agents Providers", None, crate::setting::app_setting::agents_providers::page),
 ];
 
 pub fn index_of(name: &str) -> Option<usize> {
@@ -99,8 +100,9 @@ mod tests {
     #[test]
     fn sections_are_the_originals_with_their_switches() {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-        assert_eq!(names.len(), 38);
+        assert_eq!(names.len(), 39);
         assert_eq!(SECTIONS[index_of("AI Skills").unwrap()].group, "PROJECT SETUP");
+        assert_eq!(SECTIONS[index_of("Agents Providers").unwrap()].group, "PROJECT SETUP");
         assert_eq!(SECTIONS[index_of("In App Purchases").unwrap()].group, "APP SETTINGS");
         assert_eq!(SECTIONS[index_of("Dynamic Links").unwrap()].group, "PROJECT SETUP");
         assert_eq!(SECTIONS[index_of("Integrations").unwrap()].group, "PROJECT SETUP");

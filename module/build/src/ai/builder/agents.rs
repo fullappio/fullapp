@@ -16,13 +16,22 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
     *ai.checking.lock().unwrap() = true;
     ai.checked = true;
     let load_vault = ai.config_loaded;
-    let (status, checking, ctx) = (ai.status.clone(), ai.checking.clone(), ctx.clone());
+    let custom_bins: [Option<PathBuf>; 4] = std::array::from_fn(|i| {
+        let id = fullapp_agent::provider::ProviderId::from_index(i);
+        let pcfg = ai.config.provider(id);
+        (!pcfg.binary_path.trim().is_empty()).then(|| pcfg.resolved_binary(id)).flatten()
+    });
+    let (status, checking, checked_at, ctx) = (ai.status.clone(), ai.checking.clone(), ai.checked_at.clone(), ctx.clone());
     std::thread::spawn(move || {
         let handles: Vec<_> = AGENTS.iter().enumerate().map(|(i, a)| {
             let (status, ctx) = (status.clone(), ctx.clone());
             let a = *a;
+            let custom_bin = custom_bins[i].clone();
             std::thread::spawn(move || {
-                let found = fullapp_agent::status::check(a);
+                let found = match custom_bin.as_deref() {
+                    Some(bin) if bin.is_file() => fullapp_agent::status::check_at(a, bin),
+                    _ => fullapp_agent::status::check(a),
+                };
                 let api_key = if load_vault {
                     fullapp_agent::provider::load_api_key(fullapp_agent::provider::ProviderId::from_cli(a))
                 } else {
@@ -33,6 +42,7 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
                     path: found.path,
                     version: found.version,
                     signed_in: found.signed_in,
+                    plan: found.plan,
                     models: found.models.into_iter().map(|m| m.id).collect(),
                     test: status.lock().unwrap()[i].test.clone(),
                     testing: false,
@@ -45,6 +55,7 @@ pub fn check_all(ai: &mut AiBuilder, ctx: &egui::Context) {
         for h in handles {
             let _ = h.join();
         }
+        *checked_at.lock().unwrap() = Some(std::time::Instant::now());
         *checking.lock().unwrap() = false;
         ctx.request_repaint();
     });
@@ -131,9 +142,40 @@ pub fn args_for(a: Agent, prompt: &str, dir: &Path, model: &str, mode: &str, con
 
 #[allow(clippy::too_many_arguments)]
 pub fn args_rules(a: Agent, prompt: &str, dir: &Path, model: &str, mode: &str, cont: bool, allow: &[String], deny: &[String]) -> Vec<String> {
+    args_rules_with(a, prompt, dir, model, mode, cont, allow, deny, None, &[])
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn args_rules_with(
+    a: Agent,
+    prompt: &str,
+    dir: &Path,
+    model: &str,
+    mode: &str,
+    cont: bool,
+    allow: &[String],
+    deny: &[String],
+    effort: Option<&str>,
+    extra_args: &[String],
+) -> Vec<String> {
     let claude_tools: Vec<&str> = DEV_TOOLS.iter().copied().filter(|t| !t.starts_with("Bash(")).collect();
     let server = mcp_server(dir);
-    fullapp_agent::turn::args(a, &Turn { prompt, dir, model, mode: Mode::from_setting(mode), cont, allow, deny, claude_tools: &claude_tools, mcp: server.as_ref() })
+    fullapp_agent::turn::args(
+        a,
+        &Turn {
+            prompt,
+            dir,
+            model,
+            mode: Mode::from_setting(mode),
+            cont,
+            allow,
+            deny,
+            claude_tools: &claude_tools,
+            mcp: server.as_ref(),
+            effort,
+            extra_args,
+        },
+    )
 }
 
 pub fn parse(a: Agent, raw: &str) -> Vec<Line> {

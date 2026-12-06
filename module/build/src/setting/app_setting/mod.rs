@@ -8,6 +8,7 @@ pub fn issues(p: &crate::core::model::Project) -> Vec<(u8, String)> {
 }
 
 pub mod admin_access;
+pub mod agents_providers;
 pub mod auth;
 pub mod backend;
 pub mod backend_order;

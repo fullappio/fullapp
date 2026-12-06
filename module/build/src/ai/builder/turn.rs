@@ -103,7 +103,11 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         return;
     }
     let a = AGENTS[ai.sel];
-    let bin = {
+    let provider = fullapp_agent::provider::ProviderId::from_cli(a);
+    let provider_cfg = ai.config.provider(provider);
+    let bin = if !provider_cfg.binary_path.trim().is_empty() {
+        provider_cfg.resolved_binary(provider)
+    } else {
         let mut guard = ai.status.lock().unwrap();
         let st = &mut guard[ai.sel];
         if st.path.is_none() && !st.looked {
@@ -158,7 +162,6 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
-    let provider = fullapp_agent::provider::ProviderId::from_cli(a);
     let model = {
         let unified = ai.config.model_for(provider);
         if unified.is_empty() {
@@ -188,7 +191,10 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         Ok(text) => text,
         Err(error) => { ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
-    let argv = args_rules(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny);
+    let effort = ai.config.chat.default_effort.as_cli_value();
+    let extra_args = provider_cfg.parsed_launch_args();
+    let extra_env = provider_cfg.extra_env(provider);
+    let argv = agents::args_rules_with(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny, effort, &extra_args);
     let chime = crate::core::project_setting::ai::CHIME.on(&editor.project);
     let chime_name = crate::core::project_setting::ai::CHIME_NAME.raw(&editor.project).cloned();
     ai.prompt.clear();
@@ -214,7 +220,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         let before = snapshot(&dir);
         let mut cmd = Command::new(&bin);
         cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1");
-        for (k, v) in fullapp_agent::provider::cli_env_for(provider) {
+        for (k, v) in &extra_env {
             cmd.env(k, v);
         }
         if !flutter_root.is_empty() {

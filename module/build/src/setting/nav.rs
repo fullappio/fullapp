@@ -35,6 +35,7 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("PROJECT SETUP", "Project Dependencies", '\u{e0ff}', &["dependency"]),
     ("PROJECT SETUP", "Collaboration", '\u{e1a4}', &["team", "invite"]),
     ("PROJECT SETUP", "Dev Environments", '\u{e1b1}', &["environment"]),
+    ("PROJECT SETUP", "Agents Providers", '\u{e164}', &["ai", "agent", "providers", "claude", "codex", "antigravity", "chat", "composer", "models", "api key"]),
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
     ("PROJECT SETUP", "Live Activities", '\u{e038}', &[]),
     ("PROJECT SETUP", "Publish as Library", '\u{e0e8}', &["dependency"]),
@@ -271,11 +272,12 @@ mod tests {
             "Project Dependencies",
             "Collaboration",
             "Dev Environments",
+            "Agents Providers",
             "Best practices",
             "Live Activities",
             "Publish as Library",
         ];
-        assert_eq!(shown.len(), 20);
+        assert_eq!(shown.len(), 21);
         assert_eq!(shown, expected);
         assert!(all[..4].iter().all(|(_, g)| *g == "GENERAL"));
         assert!(all[4..].iter().all(|(_, g)| *g == "PROJECT SETUP"));
@@ -322,7 +324,10 @@ mod tests {
         }
         assert_eq!(names("dependency"), ["Project Dependencies", "Publish as Library"]);
         assert_eq!(names("live"), ["Live Activities"]);
-        assert_eq!(names("agent"), ["Best practices"]);
+        assert_eq!(names("agent"), ["Agents Providers", "Best practices"]);
+        for q in ["providers", "claude", "codex", "antigravity", "composer"] {
+            assert_eq!(names(q), ["Agents Providers"], "{q}");
+        }
         for q in ["mux", "web deployment", "gemini", "openai", "llm", "mapbox", "custom code", "zzz", &"a".repeat(110)] {
             assert!(names(q).is_empty(), "{q}: {:?}", names(q));
         }

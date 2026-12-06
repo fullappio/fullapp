@@ -44,12 +44,18 @@ pub struct Turn<'a> {
     pub deny: &'a [String],
     pub claude_tools: &'a [&'a str],
     pub mcp: Option<&'a McpServer>,
+    pub effort: Option<&'a str>,
+    pub extra_args: &'a [String],
 }
 
 pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
     let edit = turn.mode != Mode::Plan;
     let full = turn.mode == Mode::Full;
     let (prompt, model) = (turn.prompt, turn.model);
+    let resolved_effort = turn
+        .effort
+        .filter(|e| !e.trim().is_empty())
+        .unwrap_or(if edit { "medium" } else { "low" });
     let mut v: Vec<String> = vec![];
     let s = |x: &str| x.to_string();
     match cli {
@@ -79,7 +85,8 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("--model"), s(model)]);
             }
-            v.extend([s("--effort"), s(if edit { "medium" } else { "low" })]);
+            v.extend([s("--effort"), s(resolved_effort)]);
+            v.extend(turn.extra_args.iter().cloned());
         }
         Cli::Codex => {
             v.extend([s("exec"), s("--json"), s("--skip-git-repo-check")]);
@@ -101,8 +108,8 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("-m"), s(model)]);
             }
-            let effort = if edit { "medium" } else { "low" };
-            v.extend([s("-c"), format!("model_reasoning_effort={}", serde_json::json!(effort))]);
+            v.extend([s("-c"), format!("model_reasoning_effort={}", serde_json::json!(resolved_effort))]);
+            v.extend(turn.extra_args.iter().cloned());
             v.push(s(prompt));
         }
         Cli::Gemini => {
@@ -119,6 +126,7 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("-m"), s(model)]);
             }
+            v.extend(turn.extra_args.iter().cloned());
         }
         Cli::Antigravity => {
             v.extend([s("-p"), s(prompt), s("--output-format"), s("stream-json")]);
@@ -133,7 +141,8 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("--model"), s(model)]);
             }
-            v.extend([s("--effort"), s(if edit { "medium" } else { "low" })]);
+            v.extend([s("--effort"), s(resolved_effort)]);
+            v.extend(turn.extra_args.iter().cloned());
         }
     }
     v
