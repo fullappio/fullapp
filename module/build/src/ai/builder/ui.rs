@@ -534,7 +534,11 @@ fn chat_panel_with_context(
         if needs_provider_setup {
             let warn = hue(ui, Tone::BuildStudioYellow);
             let prov_name = ai.config.provider(active_provider).resolved_short_name(active_provider);
-            let msg = t!("build-ai-provider-needs-setup", provider = prov_name.as_str());
+            let msg = if status_snap.path.is_some() && status_snap.signed_in == Some(false) {
+                t!("build-ai-provider-sign-in-needed", provider = prov_name.as_str())
+            } else {
+                t!("build-ai-provider-needs-setup", provider = prov_name.as_str())
+            };
             let btn_lbl = t!("build-ai-open-provider-settings");
             egui::Frame::new()
                 .fill(warn.gamma_multiply(0.10))
@@ -598,7 +602,7 @@ fn chat_panel_with_context(
                     egui::TextEdit::multiline(&mut ai.prompt)
                         .id(composer_id)
                         .frame(false)
-                        .hint_text(hint_text)
+                        .hint_text(RichText::new(hint_text).color(faint))
                         .font(egui::FontId::proportional(12.0))
                         .desired_rows(2)
                         .desired_width(f32::INFINITY),
@@ -1318,7 +1322,14 @@ fn thread_bar(app: &mut FlowApp, ui: &mut Ui) {
 
     let controls_w = 136.0;
     let title_w = (inner.width() - controls_w).max(40.0);
-    row.add_sized([title_w, 24.0], egui::Label::new(RichText::new(display_title).size(12.0).color(muted)).truncate());
+    let (title_r, _) = row.allocate_exact_size(vec2(title_w, 24.0), egui::Sense::hover());
+    let title_clip = row.clip_rect().intersect(title_r);
+    if title_clip.is_positive() {
+        let g = row.painter().layout_no_wrap(display_title, egui::FontId::proportional(12.0), muted);
+        row.painter()
+            .with_clip_rect(title_clip)
+            .galley(egui::pos2(title_r.left(), title_r.center().y - g.size().y / 2.0), g, muted);
+    }
     row.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         if small_icon_btn(ui, "th_new", !running, &t!("build-ai-new-thread"), |p, c, col| {

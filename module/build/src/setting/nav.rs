@@ -39,7 +39,7 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
     ("PROJECT SETUP", "Live Activities", '\u{e038}', &[]),
     ("PROJECT SETUP", "Publish as Library", '\u{e0e8}', &["dependency"]),
-    ("AGENTS", "Providers", '\u{e164}', &["ai", "agent", "providers", "claude", "codex", "antigravity", "chat", "composer", "models", "api key"]),
+    ("AGENTS", "Providers", '\u{e357}', &["ai", "agent", "providers", "claude", "codex", "antigravity", "chat", "composer", "models", "api key"]),
 ];
 
 const LUCIDE_SEARCH: char = '\u{e151}';

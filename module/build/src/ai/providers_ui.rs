@@ -96,6 +96,21 @@ fn has_fast_mode_badge(slug: &str) -> bool {
             .any(|tok| matches!(tok, "mini" | "flash" | "haiku" | "sol" | "fast"))
 }
 
+fn custom_model_example(provider: ProviderId) -> &'static str {
+    match provider {
+        ProviderId::Claude => "claude-opus-5-5",
+        ProviderId::Codex => "gpt-6.2-sol",
+        ProviderId::Gemini => "gemini-2.5-pro",
+        ProviderId::Antigravity => "gemini-4-neon",
+    }
+}
+
+fn provider_is_ready(ai: &AiBuilder, provider: ProviderId, status: &Status) -> bool {
+    let i = provider.index();
+    let has_key = ai.api_key_stored[i] || (ai.config_loaded && env_api_key(provider).is_some());
+    (status.path.is_some() && status.signed_in != Some(false)) || has_key
+}
+
 fn provider_status_subtitle(ai: &AiBuilder, provider: ProviderId, status: &Status, ui: &Ui) -> (String, Color32) {
     let i = provider.index();
     let has_key = ai.api_key_stored[i] || (ai.config_loaded && env_api_key(provider).is_some());
@@ -371,6 +386,7 @@ fn scroll_card_area(ui: &mut Ui, area: Rect, salt: &str, body: impl FnOnce(&mut 
         ui.set_clip_rect(clip);
         egui::ScrollArea::vertical()
             .id_salt(salt)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -407,6 +423,7 @@ fn providers_split_card(
         ui.set_clip_rect(ui.clip_rect().intersect(list_rect));
         egui::ScrollArea::vertical()
             .id_salt("ai-provider-list-scroll")
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -423,6 +440,7 @@ fn providers_split_card(
         ui.set_clip_rect(ui.clip_rect().intersect(detail_rect));
         egui::ScrollArea::vertical()
             .id_salt(("ai-provider-detail", inspected.key()))
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -440,7 +458,7 @@ fn providers_split_card(
                     &mut do_test,
                     ui,
                 );
-                kit::space(ui, 24.0);
+                kit::space(ui, 36.0);
             });
     });
 
@@ -501,8 +519,8 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
         let ver = compact_version(&statuses[i].version);
 
         let slot = kit::row(ui, LIST_ROW);
-        let rect = Rect::from_min_size(pos2(left + 8.0, slot.top()), vec2((width - 16.0).max(120.0), LIST_ROW));
-        let track = Rect::from_min_size(pos2(rect.right() - 12.0 - 30.0, rect.center().y - 8.5), vec2(30.0, 17.0));
+        let rect = Rect::from_min_size(pos2(left + 10.0, slot.top()), vec2((width - 20.0).max(120.0), LIST_ROW));
+        let track = Rect::from_min_size(pos2(rect.right() - 10.0 - 30.0, rect.center().y - 8.5), vec2(30.0, 17.0));
         // Non-overlapping hit rects: row click never intercepts the enable switch.
         let row_hit = Rect::from_min_max(rect.left_top(), pos2((track.left() - 6.0).max(rect.left() + 40.0), rect.bottom()));
         let row = ui.interact(row_hit, Id::new(("ai-provider-row", provider.key())), Sense::click());
@@ -555,10 +573,11 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
         let logo_rect = Rect::from_center_size(pos2(rect.left() + 18.0 + LOGO / 2.0, rect.top() + 21.0), vec2(LOGO, LOGO));
         logo(ui, provider, logo_rect);
         if is_active {
+            let dot_col = parse_hex_color(&pcfg.resolved_accent_hex(provider), color(ui, Tone::FormAccent));
             ui.painter().circle_filled(
                 pos2(rect.left() + 9.0, rect.top() + 21.0),
                 3.0,
-                color(ui, Tone::FormAccent),
+                dot_col,
             );
         }
 
@@ -590,17 +609,17 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
         kit::switch(ui, track, enabled);
     }
 
-    // "+ Add provider" button below the 4 rows (T3 Code placement, FullApp outlined kit button)
+    // "+ Add provider" button below the 4 rows (exact same horizontal bounds as provider rows)
     kit::space(ui, 6.0);
     let rule_r = kit::row(ui, 1.0);
     ui.painter().hline(
-        (left + 16.0)..=(left + width - 16.0),
+        (left + 18.0)..=(left + width - 18.0),
         rule_r.center().y,
         Stroke::new(1.0, color(ui, Tone::FormRule)),
     );
     kit::space(ui, 8.0);
     let add_slot = kit::row(ui, 32.0);
-    let add_rect = Rect::from_min_size(pos2(left + 12.0, add_slot.top()), vec2((width - 24.0).max(100.0), 32.0));
+    let add_rect = Rect::from_min_size(pos2(left + 10.0, add_slot.top()), vec2((width - 20.0).max(100.0), 32.0));
     if kit::button_look(
         ui,
         add_rect,
@@ -772,15 +791,22 @@ fn provider_detail(
     if is_active {
         let lbl = t!("build-ai-active");
         let pr = Rect::from_min_size(pos2(right - action_w, head.center().y - 12.0), vec2(action_w, 24.0));
-        let ok = color(ui, Tone::Success);
+        let pill_col = color(
+            ui,
+            if provider_is_ready(ai, provider, status) {
+                Tone::Success
+            } else {
+                Tone::BuildStudioYellow
+            },
+        );
         ui.painter().rect(
             pr,
             12,
-            ok.gamma_multiply(0.14),
-            Stroke::new(1.0, ok.gamma_multiply(0.45)),
+            pill_col.gamma_multiply(0.14),
+            Stroke::new(1.0, pill_col.gamma_multiply(0.45)),
             StrokeKind::Inside,
         );
-        kit::text(ui, pr.center(), Align2::CENTER_CENTER, &lbl, kit::semibold(11.0), ok);
+        kit::text(ui, pr.center(), Align2::CENTER_CENTER, &lbl, kit::semibold(11.0), pill_col);
     } else {
         let lbl = t!("build-ai-set-active-provider");
         let br = Rect::from_min_size(pos2(right - action_w, head.center().y - 15.0), vec2(action_w, 30.0));
@@ -794,9 +820,9 @@ fn provider_detail(
 
     // Status line (wraps cleanly if long)
     let (status_line, status_col) = provider_status_subtitle(ai, provider, status, ui);
-    let st_lbl = t!("build-ai-status-heading");
+    let st_lbl = format!("{}:", t!("build-ai-status-heading"));
     let st_w = kit::width(ui, &st_lbl, kit::semibold(11.5));
-    let val_x = x + st_w + 10.0;
+    let val_x = x + st_w + 6.0;
     let val_w = (right - val_x).max(110.0);
     let st_h = kit::paragraph_height(ui, &status_line, kit::regular(12.0), val_w, 16.0).max(18.0);
     let sr = kit::row(ui, st_h);
@@ -816,12 +842,12 @@ fn provider_detail(
             *bx = x;
         }
         let r = Rect::from_min_size(pos2(*bx, act_row.top()), vec2(bw, 30.0));
-        *bx = r.right() + 8.0;
+        *bx = r.right() + 6.0;
         r
     };
 
     let test_lbl = if status.testing { t!("build-ai-testing") } else { t!("build-ai-test-connection") };
-    let test_w = kit::width(ui, &test_lbl, kit::regular(12.0)) + 26.0;
+    let test_w = kit::width(ui, &test_lbl, kit::regular(12.0)) + 20.0;
     let test_r = place_btn(ui, &mut act_row, &mut bx, test_w);
     if kit::button_look(
         ui,
@@ -840,7 +866,7 @@ fn provider_detail(
 
     if status.path.is_none() {
         let inst_lbl = t!("build-ai-install-cli", agent = cli.name());
-        let iw = kit::width(ui, &inst_lbl, kit::regular(12.0)) + 24.0;
+        let iw = kit::width(ui, &inst_lbl, kit::regular(12.0)) + 18.0;
         let ir = place_btn(ui, &mut act_row, &mut bx, iw);
         if kit::button_look(ui, ir, '\0', &inst_lbl, Id::new(("ai-install", i)), true, kit::regular(12.0), kit::ButtonLook::outlined()).clicked() {
             in_terminal(dir, cli.install());
@@ -848,7 +874,7 @@ fn provider_detail(
     } else {
         let (cmd, _) = cli.sign_in();
         let sign_lbl = t!("build-ai-sign-in-to", agent = cli.name());
-        let sw = kit::width(ui, &sign_lbl, kit::regular(12.0)) + 24.0;
+        let sw = kit::width(ui, &sign_lbl, kit::regular(12.0)) + 18.0;
         let sr_btn = place_btn(ui, &mut act_row, &mut bx, sw);
         if kit::button_look(ui, sr_btn, '\0', &sign_lbl, Id::new(("ai-signin", i)), true, kit::regular(12.0), kit::ButtonLook::outlined()).clicked() {
             in_terminal(dir, cmd);
@@ -856,7 +882,7 @@ fn provider_detail(
     }
 
     let web_lbl = t!("build-ai-open-website");
-    let ww = kit::width(ui, &web_lbl, kit::regular(12.0)) + 22.0;
+    let ww = kit::width(ui, &web_lbl, kit::regular(12.0)) + 18.0;
     let wr = place_btn(ui, &mut act_row, &mut bx, ww);
     if kit::button_look(ui, wr, '\0', &web_lbl, Id::new(("ai-web", i)), true, kit::regular(12.0), kit::ButtonLook::outlined()).clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(cli.docs()));
@@ -870,7 +896,7 @@ fn provider_detail(
             kit::text_at(ui, tr.left() + 4.0, tr.center().y, &lbl, kit::regular(11.5), color(ui, Tone::Success));
         } else {
             let tr_lbl = t!("build-ai-trust-this-folder");
-            let tw = kit::width(ui, &tr_lbl, kit::regular(12.0)) + 22.0;
+            let tw = kit::width(ui, &tr_lbl, kit::regular(12.0)) + 18.0;
             let tr = place_btn(ui, &mut act_row, &mut bx, tw);
             if kit::button_look(ui, tr, '\0', &tr_lbl, Id::new("ai-trust-gemini"), true, kit::regular(12.0), kit::ButtonLook::outlined()).clicked() {
                 let msg = match trust_for_gemini(dir) {
@@ -1011,6 +1037,10 @@ fn provider_detail(
     let env_sub = t!("build-ai-api-key-help", env = provider.api_env_var());
     section_title(ui, x, &t!("build-ai-environment-heading"), Some(&env_sub), w);
 
+    let key_lbl_row = kit::row(ui, 18.0);
+    kit::text_at(ui, x, key_lbl_row.center().y, &t!("build-ai-api-key"), kit::semibold(12.0), color(ui, Tone::FormText));
+    kit::space(ui, 5.0);
+
     let show_id = Id::new(("ai-api-key-show", i));
     let mut show_key = ui.ctx().data(|d| d.get_temp::<bool>(show_id)).unwrap_or(false);
     let show_lbl = if show_key { t!("build-ai-hide") } else { t!("build-ai-show") };
@@ -1043,8 +1073,9 @@ fn provider_detail(
         ui.ctx().data_mut(|d| d.insert_temp(show_id, show_key));
     }
 
+    let can_save_key = !ai.api_key_drafts[i].trim().is_empty();
     let save_rect = Rect::from_min_size(pos2(show_rect.right() + 6.0, btn_y), vec2(save_w, kit::FIELD));
-    if kit::primary_button(ui, save_rect, '\0', &save_lbl, Id::new(("ai-key-save", i)), true).clicked() {
+    if kit::primary_button(ui, save_rect, '\0', &save_lbl, Id::new(("ai-key-save", i)), can_save_key).clicked() {
         let draft = ai.api_key_drafts[i].trim().to_string();
         match save_api_key(provider, &draft) {
             Ok(()) => {
@@ -1101,14 +1132,14 @@ fn provider_detail(
     {
         let pcfg = ai.config.provider_mut(provider);
         let add_lbl = t!("build-ai-add-variable");
-        let aw = kit::width(ui, &add_lbl, kit::regular(11.5)) + 34.0;
+        let aw = kit::width(ui, &add_lbl, kit::regular(11.5)) + 42.0;
         let desc = t!("build-ai-variables-desc");
         let left_w = (w - aw - 12.0).max(110.0);
         let desc_h = kit::paragraph_height(ui, &desc, kit::regular(11.0), left_w, 15.0).max(15.0);
         let vr = kit::row(ui, (18.0 + 3.0 + desc_h).max(30.0));
         kit::text_at(ui, x, vr.top() + 8.0, &t!("build-ai-variables"), kit::semibold(12.0), color(ui, Tone::FormText));
         kit::paragraph(ui, pos2(x, vr.top() + 20.0), &desc, kit::regular(11.0), color(ui, Tone::FormTextMuted), left_w, 15.0);
-        let ar = Rect::from_min_size(pos2(right - aw, vr.top()), vec2(aw, 28.0));
+        let ar = Rect::from_min_size(pos2(right - aw, vr.center().y - 14.0), vec2(aw, 28.0));
         if kit::button_look(ui, ar, kit::icon::PLUS, &add_lbl, Id::new(("ai-add-var", i)), true, kit::regular(11.5), kit::ButtonLook::outlined()).clicked() {
             pcfg.env_vars.push((String::new(), String::new()));
             cfg_changed = true;
@@ -1199,14 +1230,15 @@ fn provider_detail(
     kit::space(ui, 8.0);
     // Add custom model row
     let add_cm_lbl = t!("build-ai-add-custom-model");
-    let add_cm_w = kit::width(ui, &add_cm_lbl, kit::regular(12.0)) + 34.0;
+    let add_cm_w = kit::width(ui, &add_cm_lbl, kit::regular(12.0)) + 44.0;
     let single_line_cm = w - add_cm_w - 8.0 >= 120.0;
     let cm_row = kit::row(ui, kit::FIELD);
     let cm_field_w = if single_line_cm { w - add_cm_w - 8.0 } else { w };
     let cm_rect = Rect::from_min_size(pos2(x, cm_row.top()), vec2(cm_field_w, kit::FIELD));
     let cm_id = Id::new(("ai-custom-model", i));
     kit::field_frame(ui, cm_rect, ui.memory(|m| m.has_focus(cm_id)), kit::Border::Normal);
-    let cm_resp = kit::line_edit(ui, cm_rect, cm_id, &mut ai.custom_model_draft, Some(&t!("build-ai-custom-model-hint")), (10, 10), false);
+    let cm_hint = t!("build-ai-custom-model-placeholder", example = custom_model_example(provider));
+    let cm_resp = kit::line_edit(ui, cm_rect, cm_id, &mut ai.custom_model_draft, Some(&cm_hint), (10, 10), false);
     let cm_enter = cm_resp.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter));
     let add_cm_rect = if single_line_cm {
         Rect::from_min_size(pos2(right - add_cm_w, cm_row.top()), vec2(add_cm_w, kit::FIELD))
@@ -1340,13 +1372,13 @@ fn provider_detail(
 
         if is_selected || row_resp.hovered() {
             ui.painter().rect_filled(
-                row_rect.shrink2(vec2(0.0, 2.0)),
+                row_rect.shrink2(vec2(2.0, 2.0)),
                 6,
                 if is_selected { color(ui, Tone::FormHover) } else { color(ui, Tone::FormHover).gamma_multiply(0.55) },
             );
         }
         if idx > 0 {
-            ui.painter().hline((x + 4.0)..=(right - 4.0), mr.top(), Stroke::new(1.0, color(ui, Tone::FormRule)));
+            ui.painter().hline((x + 6.0)..=(right - 6.0), mr.top(), Stroke::new(1.0, color(ui, Tone::FormRule)));
         }
 
         // Star button
@@ -1437,6 +1469,7 @@ fn provider_detail(
         }
     }
 
+    kit::space(ui, 12.0);
     if cfg_changed {
         ai.save_config();
     }
