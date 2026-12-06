@@ -41,21 +41,6 @@ fn renderer_page_zoom(requested: f64) -> f64 {
     }
 }
 
-#[cfg(target_os = "macos")]
-fn zoom_control(ui: &mut egui::Ui, zoom: &mut f64) -> bool {
-    let before = *zoom;
-    ui.horizontal_wrapped(|ui| {
-        ui.label(t!("build-run-zoom"));
-        ui.add(egui::DragValue::new(zoom)
-            .speed(0.01).max_decimals(3).suffix("×"));
-        if ui.button("100%").clicked() {
-            *zoom = DEFAULT_PAGE_ZOOM;
-        }
-    });
-    *zoom = renderer_page_zoom(*zoom);
-    before != *zoom
-}
-
 #[derive(Default)]
 struct BuildState {
     running: bool,
@@ -202,6 +187,16 @@ impl DartPreview {
     }
 
     pub fn building(&self) -> bool { self.state.lock().unwrap().running }
+
+    pub fn build_lines(&self) -> Vec<String> { self.state.lock().unwrap().lines.clone() }
+
+    pub fn clear_logs(&mut self) { self.state.lock().unwrap().lines.clear(); }
+
+    pub fn error_text(&self) -> Option<String> { self.error.clone() }
+
+    pub fn cancel_build(&self) { self.cancel.store(true, Ordering::Relaxed); }
+
+    pub fn open_browser(&self) { self.open_in_browser(); }
 
     pub fn open_floating(&mut self) { self.open_native(); }
 
@@ -937,107 +932,14 @@ pub fn window(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut
     crate::studio::look::over(ctx, || window_now(local, dart_preview, editor, ctx));
 }
 
-fn window_now(local: &mut LocalRun, dart_preview: &mut DartPreview, editor: &mut Editor, ctx: &egui::Context) {
+fn window_now(local: &mut LocalRun, dart_preview: &mut DartPreview, _editor: &mut Editor, ctx: &egui::Context) {
     dart_preview.tick();
-    if !dart_preview.open {
-        return;
+    if dart_preview.open {
+        dart_preview.open = false;
+        local.panel = true;
+        local.tab = 0;
     }
-    let mut open = true;
-    let mut build_now = false;
-    let mut setup = false;
-    let p = &mut *dart_preview;
-    let running = p.state.lock().unwrap().running;
-    egui::Window::new(t!("build-run-dart-preview"))
-        .open(&mut open)
-        .default_width(700.0)
-        .show(ctx, |ui| {
-            ui.label(t!("build-run-run-your-app-with-its"));
-            if p.sdks.is_empty() {
-                ui.colored_label(hue(ui, Role::BuildStudioYellow), t!("build-run-a-flutter-sdk-is-needed"));
-                setup = ui.button(t!("build-run-set-up-flutter-in-local")).clicked();
-            } else {
-                egui::ComboBox::from_id_salt("dart_preview_sdk")
-                    .selected_text(format!("Flutter {}", p.sdks[p.sdk].version))
-                    .show_ui(ui, |ui| {
-                        for (i, sdk) in p.sdks.iter().enumerate() {
-                            ui.selectable_value(
-                                &mut p.sdk,
-                                i,
-                                format!("{} · {}", sdk.version, sdk.path.display()),
-                            );
-                        }
-                    });
-            }
-            ui.horizontal_wrapped(|ui| {
-                build_now = ui
-                    .add_enabled(
-                        !running && !p.sdks.is_empty(),
-                        egui::Button::new(t!("build-run-build-open-preview")),
-                    )
-                    .clicked();
-                if running {
-                    ui.spinner();
-                    if ui.button(t!("build-run-cancel-build")).clicked() {
-                        p.cancel.store(true, Ordering::Relaxed);
-                    }
-                }
-                if let Some(url) = p.url.clone() {
-                    #[cfg(target_os = "macos")]
-                    if ui.button(t!("build-run-open-native-window")).clicked() {
-                        p.open_native();
-                    }
-                    if ui.button(t!("build-run-open-in-browser")).clicked() {
-                        ctx.open_url(egui::OpenUrl::new_tab(&url));
-                    }
-                    if ui.button(t!("build-run-stop-preview")).clicked() {
-                        p.stop();
-                    }
-                }
-            });
-            if p.url.is_some() {
-                if p.snapshot != serde_json::to_string(&editor.project).unwrap_or_default() {
-                    ui.colored_label(
-                        hue(ui, Role::BuildStudioYellow),
-                        t!("build-run-the-project-has-changed-build"),
-                    );
-                } else if !running && p.error.is_none() {
-                    ui.colored_label(hue(ui, Role::Success), t!("build-run-build-succeeded-the-preview-is"));
-                }
-            }
-            #[cfg(target_os = "macos")]
-            if zoom_control(ui, &mut p.zoom) {
-                if let Some(window) = &p.native {
-                    window.set_zoom(p.zoom);
-                }
-            }
-            if let Some(error) = &p.error {
-                ui.colored_label(hue(ui, Role::BuildStudioRed), error);
-                if p.url.is_some() {
-                    ui.label(t!("build-run-the-last-successful-build-remains"));
-                }
-            }
-            egui::CollapsingHeader::new(t!("build-run-build-output-2"))
-                .default_open(true)
-                .show(ui, |ui| {
-                    egui::ScrollArea::vertical()
-                        .max_height(300.0)
-                        .stick_to_bottom(true)
-                        .show(ui, |ui| {
-                            for line in &p.state.lock().unwrap().lines {
-                                ui.monospace(line);
-                            }
-                        });
-                });
-        });
-    dart_preview.open = open;
-    if setup {
-        local.open = true;
-        local.step = 0;
-    }
-    if build_now {
-        dart_preview.start(&editor.project, ctx);
-    }
-    if running {
+    if dart_preview.building() {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
 }

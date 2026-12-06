@@ -52,7 +52,7 @@ fn no_hardcoded_label_and_no_interface_colour_literal_in_the_studio_zone() {
 }
 
 #[test]
-fn the_run_bar_keeps_a_single_menu_with_one_copy_of_each_action() {
+fn the_run_bar_opens_a_single_unified_window_with_all_settings() {
     use crate::gate::audit::ui_test::{click, click_at, frame};
     let ctx = egui::Context::default();
     let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
@@ -70,23 +70,32 @@ fn the_run_bar_keeps_a_single_menu_with_one_copy_of_each_action() {
     }
     let mut texts = vec![];
     for shape in &output.shapes { collect(&shape.shape, &mut texts); }
-    for label in ["Test, Run & Publish", "Start iOS Simulator", "Start Android Emulator", "Local run settings"] {
-        assert_eq!(texts.iter().filter(|text| *text == label).count(), 1, "{label}: {texts:?}");
+    assert!(app.local.panel && app.local.embed && !app.local.logs_popped, "a single embedded Run window");
+    for label in ["Run & Devices", "Settings & Setup", "Run settings", "Project & Build Actions", "Build APK"] {
+        assert!(texts.iter().any(|text| text.contains(label)), "missing {label}: {texts:?}");
     }
-    assert!(app.local.embed, "Local Run stays in the app instead of opening a second window");
-    click(&ctx, &mut app, [1600.0, 1000.0], "Local run settings");
-    assert!(app.local.panel && app.local.tab == 1, "one settings panel, on its setup tab");
+    click(&ctx, &mut app, [1600.0, 1000.0], "Settings & Setup");
+    assert!(app.local.panel && app.local.tab == 1, "switches to settings inside the same single window");
+    let settings_output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+    let mut settings_texts = vec![];
+    for shape in &settings_output.shapes { collect(&shape.shape, &mut settings_texts); }
+    for label in ["Flutter SDK & Prerequisites", "Flutter Doctor", "Export & Build Folder", "IDE Configuration", "Test Mode & Local Backend"] {
+        assert!(settings_texts.iter().any(|text| text.contains(label)), "missing {label} in settings tab: {settings_texts:?}");
+    }
+    click(&ctx, &mut app, [1600.0, 1000.0], "Logs (2)");
+    assert!(app.local.panel && app.local.tab == 2 && !app.local.logs_popped, "logs stay inside the same single window");
 }
 
 #[test]
-fn the_android_emulator_choice_stays_inside_the_run_menu() {
+fn the_android_emulator_choice_stays_inside_the_run_window() {
     use crate::gate::audit::ui_test::{click, click_at, frame};
     let ctx = egui::Context::default();
     let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
     for _ in 0..4 { frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
     let button = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("run-menu-button"))).expect("the run button");
     click_at(&ctx, &mut app, [1600.0, 1000.0], button.center());
-    click(&ctx, &mut app, [1600.0, 1000.0], "Start Android Emulator");
+    let _ = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+    click(&ctx, &mut app, [1600.0, 1000.0], "Start Android Emulator ⏵");
     let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
     fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
         match shape {
@@ -97,8 +106,8 @@ fn the_android_emulator_choice_stays_inside_the_run_menu() {
     }
     let mut texts = vec![];
     for shape in &output.shapes { collect(&shape.shape, &mut texts); }
-    assert_eq!(texts.iter().filter(|text| *text == "Test, Run & Publish").count(), 1, "the first menu must stay open: {texts:?}");
-    assert_eq!(texts.iter().filter(|text| *text == "Start Android Emulator").count(), 1, "one bar, one action: {texts:?}");
+    assert!(app.local.panel && app.local.android_emulators_open, "emulator list expands inline inside the single Run window");
+    assert!(texts.iter().any(|text| text.contains("Run & Devices")), "the single Run window must stay open: {texts:?}");
 }
 
 #[test]
