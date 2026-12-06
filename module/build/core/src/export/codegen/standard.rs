@@ -285,6 +285,9 @@ const HELPER_PACKAGES: &[(&str, &[&str])] = &[
     ("package:url_launcher/", &["launchUrl", "canLaunchUrl", "LaunchMode"]),
     ("package:intl/", &["DateFormat", "NumberFormat", "Intl"]),
     ("package:cloud_firestore/", &["FirebaseFirestore", "DocumentReference", "DocumentSnapshot", "Query", "QuerySnapshot", "CollectionReference", "FieldPath", "FieldValue", "Timestamp", "GeoPoint", "SetOptions"]),
+    ("package:purchases_flutter/", &["Purchases", "Offering", "CustomerInfo", "StoreTransaction", "FullRevenueConnect", "FullRevenueClient"]),
+    ("package:purchases_ui_flutter/", &["PaywallView", "RevenueCatUI", "PaywallResult", "CustomVariableValue", "FullRevenueOnboardingView"]),
+    ("/backend/fullrevenue/fullrevenue_service.dart", &["FullRevenueService"]),
     ("package:firebase_core/", &["Firebase", "FirebaseApp", "FirebaseOptions", "FirebaseException"]),
     ("package:flutter_animate/", &["Animate", "animate", "BlurEffect", "CustomEffect", "FadeEffect", "FlipEffect", "MoveEffect", "RotateEffect", "SaturateEffect", "ScaleEffect", "ShakeEffect", "ShimmerEffect", "TintEffect", "Effect"]),
 ];

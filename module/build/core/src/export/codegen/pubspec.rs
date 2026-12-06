@@ -55,6 +55,13 @@ pub fn pubspec(project: &Project) -> CodeFile {
         if deps.contains(&format!("\n  {when}:")) && !overrides.contains(&format!("  {package}:")) { overrides.push_str(&format!("  {package}: {version}\n")); }
     }
     if deps.contains("\n  geocoding: any\n") && !overrides.contains("  geocoding:") { overrides.push_str("  geocoding: ^4.0.0\n"); }
+    if deps.contains("\n  purchases_ui_flutter:\n") && deps.contains(crate::setting::integration::payment::fullrevenue::FORK_URL) && !overrides.contains("  purchases_flutter:") {
+        overrides.push_str(&format!(
+            "  purchases_flutter:\n    git:\n      url: {}\n      ref: {}\n",
+            crate::setting::integration::payment::fullrevenue::FORK_URL,
+            crate::setting::integration::payment::fullrevenue::FORK_REF
+        ));
+    }
     let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::setting::app_setting::mobile_deployment::pubspec_version(project),serde_json::to_string(&setting::dev::DART_SDK.or(project, ">=3.0.0 <4.0.0")).unwrap());
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}

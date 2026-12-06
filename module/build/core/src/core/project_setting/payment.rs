@@ -73,6 +73,7 @@ pub mod fullrevenue {
     pub const DEEP_LINK_WINDOW_MINUTES: Text = Text::new("fullrevenue.deep_link_window_minutes", "");
     pub const NATIVE_PAYWALLS: Flag = Flag::new("fullrevenue.native_paywalls", false);
     pub const CONSENT_DEFAULT: Flag = Flag::new("fullrevenue.consent_default", true);
+    pub const TEST_STORE_KEY: Text = Text::new("fullrevenue.test_store_key", "");
 }
 
 pub mod stripe {

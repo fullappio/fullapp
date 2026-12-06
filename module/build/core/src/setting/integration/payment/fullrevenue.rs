@@ -251,8 +251,28 @@ pub fn deep_link_scheme(p: &Project) -> Option<String> {
     crate::setting::general::app_details::scheme_valid(&clean).then_some(clean)
 }
 
+pub fn deep_link_host_and_prefix(p: &Project) -> Option<(String, Option<String>)> {
+    if let Some(d) = deep_link_domain(p) {
+        return Some((d, None));
+    }
+    let base = fullrevenue::DEEP_LINK_BASE_URL.str(p).trim();
+    let rest = base
+        .strip_prefix("https://")
+        .or_else(|| base.strip_prefix("http://"))?;
+    let (host_port, path) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], rest[idx..].trim_end_matches('/')),
+        None => (rest, ""),
+    };
+    let host = host_port.split(':').next().unwrap_or("").trim().to_lowercase();
+    if !crate::setting::general::app_details::host_valid(&host) || !host.contains('.') {
+        return None;
+    }
+    let prefix = (!path.is_empty() && path != "/").then(|| path.to_string());
+    Some((host, prefix))
+}
+
 pub fn has_ios_entitlements(p: &Project) -> bool {
-    active(p) && deep_link_domain(p).is_some()
+    active(p) && deep_link_host_and_prefix(p).is_some()
 }
 
 pub fn parse_discovery(body: &str) -> Result<InstanceDiscovery, String> {
@@ -433,6 +453,8 @@ pub fn apply_manifest(p: &mut Project, manifest: &ProjectManifest) -> SyncSummar
             || matches!(ty.as_str(), "rc_billing" | "web" | "web_billing" | "stripe" | "paddle")
         {
             revenuecat::WEB_BILLING.set(p, key);
+        } else if key.starts_with("test_") || ty == "test_store" {
+            fullrevenue::TEST_STORE_KEY.set(p, key);
         }
     }
 
@@ -518,6 +540,7 @@ pub fn service_dart(p: &Project) -> String {
     let apple = revenuecat::APPLE.str(p).trim();
     let google = revenuecat::GOOGLE.str(p).trim();
     let web = revenuecat::WEB_BILLING.str(p).trim();
+    let test_store = fullrevenue::TEST_STORE_KEY.str(p).trim();
     let debug = revenuecat::DEBUG.on(p);
     let consent = fullrevenue::CONSENT_DEFAULT.on(p);
 
@@ -536,6 +559,7 @@ const String kFullRevenueProjectId = {project_id};
 const String kFullRevenueAppleKey = {apple};
 const String kFullRevenueGoogleKey = {google};
 const String kFullRevenueWebKey = {web};
+const String kFullRevenueTestStoreKey = {test_store};
 const bool kFullRevenueDebug = {debug};
 const bool kFullRevenueConsentDefault = {consent};
 
@@ -545,14 +569,17 @@ class FullRevenueService {{
   static FullRevenueClient? client;
   static bool _initialized = false;
 
-  static String get platformApiKey => kIsWeb
-      ? kFullRevenueWebKey
-      : (defaultTargetPlatform == TargetPlatform.iOS ||
-              defaultTargetPlatform == TargetPlatform.macOS)
-          ? kFullRevenueAppleKey
-          : defaultTargetPlatform == TargetPlatform.android
-              ? kFullRevenueGoogleKey
-              : '';
+  static String get platformApiKey {{
+    final key = kIsWeb
+        ? kFullRevenueWebKey
+        : (defaultTargetPlatform == TargetPlatform.iOS ||
+                defaultTargetPlatform == TargetPlatform.macOS)
+            ? kFullRevenueAppleKey
+            : defaultTargetPlatform == TargetPlatform.android
+                ? kFullRevenueGoogleKey
+                : '';
+    return key.isNotEmpty ? key : kFullRevenueTestStoreKey;
+  }}
 
   static Future<void> initialize({{String? appUserId}}) async {{
     if (_initialized) return;
@@ -713,7 +740,7 @@ class FullRevenueService {{
       placement: placement,
       locale: (locale != null && locale.trim().isNotEmpty) ? locale.trim() : null,
     );
-    if (!context.mounted) return;
+    if (onb == null || !context.mounted) return;
     await FullRevenueOnboardingView.present(
       context,
       onboarding: onb,
@@ -781,6 +808,7 @@ class FullRevenueService {{
         apple = dart_str(apple),
         google = dart_str(google),
         web = dart_str(web),
+        test_store = dart_str(test_store),
         debug = debug,
         consent = consent,
     )
@@ -835,8 +863,15 @@ pub fn platform_file(p: &Project, path: &str, mut source: String) -> String {
 
     match path {
         "android/app/src/main/AndroidManifest.xml" => {
-            if let Some(domain) = deep_link_domain(p) {
-                let data = format!("<data android:scheme=\"https\" android:host=\"{}\" />", xml(&domain));
+            if let Some((host, prefix)) = deep_link_host_and_prefix(p) {
+                let data = match prefix {
+                    Some(pref) => format!(
+                        "<data android:scheme=\"https\" android:host=\"{}\" android:pathPrefix=\"{}\" />",
+                        xml(&host),
+                        xml(&pref)
+                    ),
+                    None => format!("<data android:scheme=\"https\" android:host=\"{}\" />", xml(&host)),
+                };
                 if !source.contains(&data) {
                     if let Some(at) = source.find("        </activity>") {
                         let filter = format!(
@@ -861,10 +896,10 @@ pub fn platform_file(p: &Project, path: &str, mut source: String) -> String {
             source
         }
         "ios/Runner/Runner.entitlements" => {
-            let Some(domain) = deep_link_domain(p) else {
+            let Some((host, _)) = deep_link_host_and_prefix(p) else {
                 return source;
             };
-            let entry = format!("<string>applinks:{}</string>", xml(&domain));
+            let entry = format!("<string>applinks:{}</string>", xml(&host));
             if source.contains(&entry) {
                 return source;
             }
@@ -1082,10 +1117,11 @@ mod tests {
                 .clone()
         };
 
-        // 1. pubspec.yaml has fork purchases_flutter + purchases_ui_flutter with path:
+        // 1. pubspec.yaml has fork purchases_flutter + purchases_ui_flutter with path: and dependency_overrides
         let pubspec = file("pubspec.yaml");
         assert!(pubspec.contains("purchases_flutter:\n    git:\n      url: https://github.com/fullappio/purchases-flutter.git\n      ref: fullrevenue/main-patches\n"), "{pubspec}");
         assert!(pubspec.contains("purchases_ui_flutter:\n    git:\n      url: https://github.com/fullappio/purchases-flutter.git\n      ref: fullrevenue/main-patches\n      path: purchases_ui_flutter\n"), "{pubspec}");
+        assert!(pubspec.contains("dependency_overrides:\n  purchases_flutter:\n    git:\n      url: https://github.com/fullappio/purchases-flutter.git\n      ref: fullrevenue/main-patches\n"), "{pubspec}");
 
         // 2. main.dart initializes FullRevenueService
         let main = file("lib/main.dart");

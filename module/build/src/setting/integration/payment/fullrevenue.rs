@@ -155,6 +155,7 @@ fn poll_job(p: &mut Project, ctx: &egui::Context, st: &mut UiState) {
                 edition = edition
             ));
             st.discovery = Some(discovery);
+            ctx.request_repaint();
         }
         Some(Ok(JobOutcome::Projects(list))) => {
             st.job = None;
@@ -168,6 +169,7 @@ fn poll_job(p: &mut Project, ctx: &egui::Context, st: &mut UiState) {
             }
             st.projects = list;
             st.status_ok = Some(t!("build-setting-fullrevenue-projects-loaded", count = count));
+            ctx.request_repaint();
         }
         Some(Ok(JobOutcome::Manifest { manifest, bootstrapped })) => {
             st.job = None;
@@ -191,11 +193,13 @@ fn poll_job(p: &mut Project, ctx: &egui::Context, st: &mut UiState) {
                     onboardings = summary.onboardings
                 )
             });
+            ctx.request_repaint();
         }
         Some(Err(err)) => {
             st.job = None;
             st.status_ok = None;
             st.status_err = Some(err);
+            ctx.request_repaint();
         }
         None => {
             ctx.request_repaint_after(std::time::Duration::from_millis(120));
@@ -787,5 +791,281 @@ mod tests {
 
         clear_secret(&p);
         assert!(load_secret(&p).is_none());
+    }
+
+    #[test]
+    #[ignore = "live FullRevenue UI, screenshot, and Flutter export E2E against https://up.mabza.dev"]
+    fn fullrevenue_live_ui_and_export_e2e() {
+        use crate::core::model::{Action, ActionFlow, Kind, Node, Trigger};
+        use crate::core::project_setting::{fullrevenue, revenuecat};
+        use crate::gate::audit::ui_test::{click, frame};
+        use crate::studio::{FlowApp, LeftTab, View};
+        use std::collections::HashMap;
+        use std::path::Path;
+        use std::time::{Duration, Instant};
+
+        let secret = std::fs::read_to_string("/tmp/fullrevenue-e2e-dev-key.txt")
+            .expect("missing /tmp/fullrevenue-e2e-dev-key.txt")
+            .trim()
+            .to_string();
+        assert!(!secret.is_empty());
+
+        let shot_dir = Path::new("/tmp/fullapp-ui-e2e");
+        std::fs::create_dir_all(shot_dir).unwrap();
+
+        struct Harness {
+            ctx: egui::Context,
+            textures: HashMap<egui::TextureId, egui::ColorImage>,
+            size: [f32; 2],
+            shot_dir: std::path::PathBuf,
+        }
+        impl Harness {
+            fn run_frame(&mut self, app: &mut FlowApp, events: Vec<egui::Event>) -> egui::FullOutput {
+                let out = frame(&self.ctx, app, self.size, events);
+                for (id, delta) in &out.textures_delta.set {
+                    let egui::ImageData::Color(src) = &delta.image;
+                    if let Some([x, y]) = delta.pos {
+                        if let Some(dst) = self.textures.get_mut(id) {
+                            for row in 0..src.size[1] {
+                                let start = (y + row) * dst.size[0] + x;
+                                dst.pixels[start..start + src.size[0]]
+                                    .copy_from_slice(&src.pixels[row * src.size[0]..(row + 1) * src.size[0]]);
+                            }
+                        }
+                    } else {
+                        self.textures.insert(*id, (**src).clone());
+                    }
+                }
+                out
+            }
+
+            fn save_shot(&self, out: &egui::FullOutput, name: &str) {
+                let jobs = self.ctx.tessellate(out.shapes.clone(), out.pixels_per_point);
+                let img = crate::gate::audit::rasterize(&jobs, &self.textures, self.size[0] as u32, self.size[1] as u32)
+                    .expect("rasterize");
+                let path = self.shot_dir.join(name);
+                img.save(&path).expect("save png");
+                println!("SCREENSHOT_SAVED: {}", path.display());
+            }
+
+            fn wait_until(
+                &mut self,
+                app: &mut FlowApp,
+                pred: impl Fn(&FlowApp, &[String]) -> bool,
+                label: &str,
+            ) -> (egui::FullOutput, Vec<String>) {
+                let deadline = Instant::now() + Duration::from_secs(20);
+                loop {
+                    let out = self.run_frame(app, vec![]);
+                    let texts: Vec<String> = crate::gate::settings_parity::texts(&out.shapes)
+                        .into_iter()
+                        .map(|(_, t)| t)
+                        .collect();
+                    if pred(app, &texts) {
+                        return (out, texts);
+                    }
+                    if Instant::now() > deadline {
+                        panic!("Timed out waiting for {label}. Visible texts: {:?}", &texts[..texts.len().min(60)]);
+                    }
+                    std::thread::sleep(Duration::from_millis(80));
+                }
+            }
+        }
+
+        let mut h = Harness {
+            ctx: egui::Context::default(),
+            textures: HashMap::new(),
+            size: [1600.0_f32, 1100.0_f32],
+            shot_dir: shot_dir.to_path_buf(),
+        };
+        let size = h.size;
+
+        // 1. Open Project Settings -> In App Purchases -> RevenueCat
+        let mut app = FlowApp::for_test_sample(&h.ctx);
+        app.view = View::Editor;
+        app.left = LeftTab::Settings;
+        app.schema.settings_sel = crate::setting::index_of("In App Purchases").unwrap();
+        app.schema.settings_focus = Some("RevenueCat".into());
+        revenuecat::ENABLED.set(app.project.setup(), true);
+        for _ in 0..4 {
+            h.run_frame(&mut app, vec![]);
+        }
+
+        // Click preset up.mabza.dev (dev)
+        click(&h.ctx, &mut app, size, "up.mabza.dev (dev)");
+        h.run_frame(&mut app, vec![]);
+        assert_eq!(fullrevenue::INSTANCE_URL.get(&app.project), "https://up.mabza.dev");
+
+        // 1a. Live Discover instance
+        click(&h.ctx, &mut app, size, "Discover instance");
+        let (_, texts) = h.wait_until(
+            &mut app,
+            |p_app, txts| {
+                fullrevenue::SDK_PROXY_URL.get(&p_app.project) == "https://up.mabza.dev"
+                    && txts.iter().any(|t| t.contains("Connected ("))
+            },
+            "Discover instance",
+        );
+        assert!(texts.iter().any(|t| t.contains("https://up.mabza.dev")), "{texts:?}");
+        println!("LIVE_DISCOVER: OK (proxy={})", fullrevenue::SDK_PROXY_URL.get(&app.project));
+
+        // Store secret key in local vault (NEVER logged / NEVER in project JSON)
+        store_secret(&app.project, &secret).unwrap();
+        h.run_frame(&mut app, vec![]);
+
+        // 1b. Live Load projects
+        click(&h.ctx, &mut app, size, "Load projects");
+        let (_, texts) = h.wait_until(
+            &mut app,
+            |_, txts| txts.iter().any(|t| t.contains("projrvzp42od")),
+            "Load projects",
+        );
+        assert!(texts.iter().any(|t| t.contains("FullApp UI E2E (projrvzp42od)")), "{texts:?}");
+        println!("LIVE_LOAD_PROJECTS: OK (found projrvzp42od)");
+
+        // Select project chip & Sync manifest
+        click(&h.ctx, &mut app, size, "FullApp UI E2E (projrvzp42od)");
+        h.run_frame(&mut app, vec![]);
+        assert_eq!(fullrevenue::PROJECT_ID.get(&app.project), "projrvzp42od");
+
+        // 1c. Live Sync manifest
+        click(&h.ctx, &mut app, size, "Sync manifest");
+        let (out_settings, texts) = h.wait_until(
+            &mut app,
+            |p_app, txts| {
+                !revenuecat::APPLE.is_blank(&p_app.project)
+                    && !revenuecat::GOOGLE.is_blank(&p_app.project)
+                    && txts.iter().any(|t| t.contains("Synced \"FullApp UI E2E\""))
+            },
+            "Sync manifest",
+        );
+        assert!(revenuecat::APPLE.get(&app.project).starts_with("appl_"));
+        assert!(revenuecat::GOOGLE.get(&app.project).starts_with("goog_"));
+        assert!(fullrevenue::TEST_STORE_KEY.get(&app.project).starts_with("test_"));
+        assert_eq!(fullrevenue::DEEP_LINK_SCHEME.get(&app.project), "fullappe2e");
+        assert_eq!(fullrevenue::DEEP_LINK_APPLE_TEAM_ID.get(&app.project), "TEAM123456");
+        assert_eq!(fullrevenue::DEEP_LINK_BASE_URL.get(&app.project), "https://up.mabza.dev/l/projrvzp42od");
+        assert_eq!(stored_entitlements(&app.project).len(), 1);
+        assert_eq!(stored_entitlements(&app.project)[0].lookup_key, "pro");
+        assert_eq!(stored_offerings(&app.project).len(), 1);
+        assert_eq!(stored_offerings(&app.project)[0].lookup_key, "default");
+        assert_eq!(stored_onboardings(&app.project).len(), 1);
+        assert_eq!(stored_onboardings(&app.project)[0].identifier, "launch_quiz_e2e");
+        assert_eq!(stored_onboardings(&app.project)[0].placement.as_deref(), Some("app_launch"));
+        assert!(texts.iter().any(|t| t.contains("1 entitlement(s)")), "{texts:?}");
+        // Render 2 settle frames so RevenueCat keys card above also paints the synced appl_/goog_ keys
+        let _ = out_settings;
+        let _ = h.run_frame(&mut app, vec![]);
+        let out_settings = h.run_frame(&mut app, vec![]);
+        let settled_texts: Vec<String> = crate::gate::settings_parity::texts(&out_settings.shapes)
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect();
+        assert!(settled_texts.iter().any(|t| t.starts_with("appl_")), "App Store key not rendered in UI: {settled_texts:?}");
+        assert!(settled_texts.iter().any(|t| t.starts_with("goog_")), "Play Store key not rendered in UI: {settled_texts:?}");
+        h.save_shot(&out_settings, "01-settings-fullrevenue.png");
+        println!("LIVE_SYNC_MANIFEST: OK (iOS/Android/Test keys, pro, default, launch_quiz_e2e, fullappe2e, TEAM123456)");
+
+        // Ensure secret never leaked into project JSON
+        let saved_json = crate::core::model::project_to_json(&app.project);
+        assert!(!saved_json.contains(&secret), "secret leaked into project JSON!");
+
+        // 2. Palette + Canvas + Inspector with NativePaywall
+        app.left = LeftTab::Palette;
+        app.palette.query = "Native Paywall".into();
+        let mut out_pal = h.run_frame(&mut app, vec![]);
+        for _ in 0..3 {
+            out_pal = h.run_frame(&mut app, vec![]);
+        }
+        let pal_texts: Vec<String> = crate::gate::settings_parity::texts(&out_pal.shapes)
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect();
+        assert!(pal_texts.iter().any(|t| t == "Native Paywall"), "Palette missing Native Paywall: {pal_texts:?}");
+        app.palette.query.clear();
+
+        let mut pw = Node::new(Kind::NativePaywall);
+        pw.props.spec.insert("offering".into(), "default".into());
+        pw.props.spec.insert("display_close_button".into(), "true".into());
+        pw.props.spec.insert("custom_variables".into(), "tier=pro".into());
+        let pw_id = pw.id;
+        app.project.setup().pages[0].root.children.insert(0, pw);
+        app.editor.selected = Some(pw_id);
+        let mut out_canvas = h.run_frame(&mut app, vec![]);
+        for _ in 0..4 {
+            out_canvas = h.run_frame(&mut app, vec![]);
+        }
+        let canvas_texts: Vec<String> = crate::gate::settings_parity::texts(&out_canvas.shapes)
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect();
+        assert!(canvas_texts.iter().any(|t| t == "Native Paywall"), "Inspector missing Native Paywall section: {canvas_texts:?}");
+        assert!(canvas_texts.iter().any(|t| t == "Offering ID"), "Inspector missing Offering ID: {canvas_texts:?}");
+        assert!(canvas_texts.iter().any(|t| t == "NativePaywall"), "Canvas missing NativePaywall selection badge: {canvas_texts:?}");
+        h.save_shot(&out_canvas, "02-canvas-native-paywall.png");
+        println!("UI_CANVAS_INSPECTOR_NATIVE_PAYWALL: OK");
+
+        // 3. Action Editor UI with all 5 FullRevenue actions
+        let make_call = |kind: &str, params: &[(&str, &str)]| {
+            let mut c = crate::action::new_call(crate::action::def(kind).unwrap());
+            for (k, v) in params {
+                c.params.insert((*k).into(), (*v).into());
+            }
+            Action::Do(c)
+        };
+        let mut btn = Node::new(Kind::Button);
+        *btn.props.text_mut() = "Run FullRevenue Flows".into();
+        let btn_id = btn.id;
+        btn.flows.push(ActionFlow {
+            trigger: Trigger::OnTap,
+            actions: vec![
+                make_call("fullrevenue_present_paywall", &[("offering", "default"), ("custom_variables", "plan=annual")]),
+                make_call("fullrevenue_present_paywall_if_needed", &[("entitlement", "pro"), ("offering", "default")]),
+                make_call("fullrevenue_present_onboarding", &[("placement", "app_launch"), ("auto_present_paywall", "true")]),
+                make_call("fullrevenue_resolve_deep_link", &[("url", "https://up.mabza.dev/l/projrvzp42od/promo"), ("is_first_launch", "true")]),
+                make_call("fullrevenue_create_deep_link", &[("route_path", "/promo"), ("slug", "e2e"), ("utm_source", "fullapp"), ("utm_campaign", "ui_e2e")]),
+            ],
+        });
+        app.project.setup().pages[0].root.children.push(btn);
+        app.editor.selected = Some(btn_id);
+        app.editor.flow_editor = Some(crate::action::FlowEditor::new(
+            crate::action::FlowTarget::Widget(btn_id),
+            Trigger::OnTap,
+        ));
+        let mut out_act = h.run_frame(&mut app, vec![]);
+        for _ in 0..4 {
+            out_act = h.run_frame(&mut app, vec![]);
+        }
+        let act_texts: Vec<String> = crate::gate::settings_parity::texts(&out_act.shapes)
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect();
+        for expected in [
+            "Present Paywall",
+            "Present Paywall If Needed",
+            "Present Onboarding",
+            "Resolve Deep Link",
+            "Create Deep Link",
+        ] {
+            assert!(act_texts.iter().any(|t| t == expected), "Action editor missing {expected}: {act_texts:?}");
+        }
+        h.save_shot(&out_act, "03-action-editor-fullrevenue.png");
+
+        // Verify JSON serialization round-trip preserves everything cleanly
+        let roundtrip_json = crate::core::model::project_to_json(&app.project);
+        let roundtrip_proj = crate::core::model::project_from_json(&roundtrip_json).expect("project roundtrip");
+        assert_eq!(roundtrip_proj, *app.project);
+        println!("UI_ACTION_EDITOR_5_ACTIONS: OK");
+
+        // 4. Full Flutter export to /tmp/fullapp-e2e-flutter-export
+        let export_dir = Path::new("/tmp/fullapp-e2e-flutter-export");
+        if export_dir.exists() {
+            std::fs::remove_dir_all(export_dir).unwrap();
+        }
+        let (written, warnings) = crate::export::codegen::export_report(&app.project, export_dir)
+            .expect("export_report failed");
+        println!("FLUTTER_EXPORT: OK ({written} files, warnings={warnings:?})");
+
+        clear_secret(&app.project);
     }
 }
