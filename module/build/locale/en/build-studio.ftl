@@ -1424,3 +1424,6 @@ build-ai-adv-auto-checkpoint-desc = Automatically capture a project version snap
 
 
 
+
+build-studio-tab-onboarding = Onboarding
+build-studio-tab-paywall = Paywall

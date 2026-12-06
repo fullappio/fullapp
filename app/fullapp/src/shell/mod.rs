@@ -67,6 +67,8 @@ impl App {
         match args.value("--studio") {
             Some("design") => app.build.editor.left = LeftTab::Design,
             Some("screen" | "screens") => app.build.editor.left = LeftTab::Screens,
+            Some("onboarding") => app.build.editor.left = LeftTab::Onboarding,
+            Some("paywall" | "paywalls") => app.build.editor.left = LeftTab::Paywall,
             _ => {}
         }
         if let Some(section) = args.value("--preferences").map(|key| Section::from_key(key).unwrap_or_default()).or_else(|| args.has("--preferences").then_some(Section::Appearance)) {

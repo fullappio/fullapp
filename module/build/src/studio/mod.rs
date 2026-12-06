@@ -91,6 +91,8 @@ pub enum LeftTab {
     TestPilot,
     Design,
     Screens,
+    Onboarding,
+    Paywall,
 }
 
 impl LeftTab {
@@ -116,6 +118,8 @@ impl LeftTab {
             Self::TestPilot => "test-pilot",
             Self::Design => "design",
             Self::Screens => "screens",
+            Self::Onboarding => "onboarding",
+            Self::Paywall => "paywall",
         }
     }
 
@@ -123,7 +127,8 @@ impl LeftTab {
         [
             Self::Palette, Self::Pages, Self::Search, Self::Components, Self::Storyboard, Self::TestMode, Self::DataTypes,
             Self::Backend, Self::CloudFunctions, Self::CustomCode, Self::AppState, Self::Media, Self::Theme, Self::Settings,
-            Self::ApiCalls, Self::AppEvents, Self::AiAgents, Self::TestPilot, Self::Design, Self::Screens,
+            Self::ApiCalls, Self::AppEvents, Self::AiAgents, Self::TestPilot, Self::Design, Self::Screens, Self::Onboarding,
+            Self::Paywall,
         ].into_iter().find(|tab| tab.key() == key)
     }
 }
@@ -503,6 +508,8 @@ impl FlowApp {
                     "tests" => LeftTab::TestPilot,
                     "design" => LeftTab::Design,
                     "screens" | "screen" => LeftTab::Screens,
+                    "onboarding" => LeftTab::Onboarding,
+                    "paywall" | "paywalls" => LeftTab::Paywall,
                     "ai" => {
                         app.ai.open = true;
                         app.editor.left

@@ -3473,3 +3473,6 @@ ff-native-paywall = Paywall natif
 ff-offering-id = Identifiant de l’offre
 ff-display-close-button = Afficher le bouton de fermeture
 ff-custom-variables = Variables personnalisées
+
+build-left-rail-onboarding = Onboarding
+build-left-rail-paywall = Paywall

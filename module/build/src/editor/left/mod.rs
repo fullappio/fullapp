@@ -38,6 +38,8 @@ const RAIL: &[(LeftTab, &str, char, &str)] = &[
     (LeftTab::AppEvents, "flutterflow-icons", '\u{e9aa}', "App Events"),
     (LeftTab::Design, "material", '\u{f24f}', "Design"),
     (LeftTab::Screens, "material", '\u{f345}', "App Store Screens"),
+    (LeftTab::Onboarding, "material", '\u{e653}', "Onboarding"),
+    (LeftTab::Paywall, "material", '\u{e8a1}', "Paywall"),
 ];
 
 fn display_label(label: &str) -> String {
@@ -57,6 +59,8 @@ fn display_label(label: &str) -> String {
         "App Events" => t!("build-left-rail-app-events"),
         "Design" => t!("build-left-rail-design"),
         "App Store Screens" => t!("build-left-rail-screens"),
+        "Onboarding" => t!("build-left-rail-onboarding"),
+        "Paywall" => t!("build-left-rail-paywall"),
         "File Explorer (Tab+2)" => t!("build-left-rail-explorer"),
         "Widget Tree (Tab+3)" => t!("build-left-rail-tree"),
         "Theme Settings" => t!("build-left-rail-theme"),
@@ -590,7 +594,7 @@ fn panel_body(app: &mut FlowApp, ui: &mut Ui) {
             LeftTab::Media => media(&mut app.left_panel, &mut app.editor, ui),
             LeftTab::Theme => theme(&mut app.schema, &mut app.canvas, &mut app.editor, ui),
             LeftTab::Settings => settings(app, ui),
-            LeftTab::Backend | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode | LeftTab::Design | LeftTab::Screens => {},
+            LeftTab::Backend | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode | LeftTab::Design | LeftTab::Screens | LeftTab::Onboarding | LeftTab::Paywall => {},
         }
     });
 }

@@ -145,6 +145,7 @@ pub mod dashboard;
 pub mod design;
 pub mod editor;
 pub mod export;
+pub mod fullrevenue;
 pub mod gate;
 pub mod import;
 pub mod localization;

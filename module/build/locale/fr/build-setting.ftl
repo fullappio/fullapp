@@ -2021,3 +2021,11 @@ build-setting-fullrevenue-dl-fallback = URL de secours
 build-setting-fullrevenue-dl-fallback-hint = https://example.com
 build-setting-fullrevenue-dl-window = Fenêtre d’attribution (minutes)
 build-setting-fullrevenue-dl-window-hint = 1440
+
+build-setting-page-fullrevenue = FullRevenue
+build-setting-purchase-fullrevenue = Abonnements auto-hébergés, paywalls natifs, onboardings et deep links.
+build-setting-payment-fullrevenue-subtitle = Connectez votre instance Cloudflare FullRevenue pour les abonnements, paywalls natifs, onboardings et deep links.
+build-setting-payment-enable-fullrevenue = Activer FullRevenue
+build-setting-payment-fullrevenue-keys = Clés SDK FullRevenue
+build-setting-payment-fullrevenue-sdk-keys = Clés SDK publiques synchronisées depuis votre projet FullRevenue (ou saisies manuellement).
+build-setting-payment-test-store-key = Clé Test Store

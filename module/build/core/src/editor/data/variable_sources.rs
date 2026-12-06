@@ -674,7 +674,8 @@ pub fn export_file(p: &Project) -> crate::export::codegen::CodeFile {
     }
     let firebase = crate::setting::project_setup::firebase::export::ready(p);
     let remote = firebase && crate::core::project_setting::firebase::REMOTE_CONFIG.on(p);
-    let revenue = crate::core::project_setting::revenuecat::ENABLED.on(p);
+    let revenue = crate::core::project_setting::revenuecat::ENABLED.on(p)
+        || crate::setting::integration::payment::fullrevenue::active(p);
     let auth = crate::core::project_setting::auth::ENABLED.on(p);
     let firebase_auth = firebase && auth && crate::core::project_setting::auth::TYPE.str(p) == "Firebase Auth";
     let firestore_query = firebase && crate::editor::property::inspector_export::uses_firestore(p);

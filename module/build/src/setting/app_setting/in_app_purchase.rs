@@ -6,7 +6,7 @@ use fullapp_theme::{color, Role};
 use fullapp_ui::control as kit;
 
 pub const NAME: &str = "In App Purchases";
-const PROVIDERS: [Provider; 4] = [Provider::Stripe, Provider::Braintree, Provider::RevenueCat, Provider::Razorpay];
+const PROVIDERS: [Provider; 5] = [Provider::Stripe, Provider::Braintree, Provider::RevenueCat, Provider::FullRevenue, Provider::Razorpay];
 const LOGO: f32 = 18.0;
 const LIST_WIDTH: f32 = 276.0;
 const LIST_ROW: f32 = 68.0;
@@ -39,6 +39,7 @@ fn subtitle(provider: Provider) -> String {
         Provider::Stripe => t!("build-setting-purchase-stripe"),
         Provider::Braintree => t!("build-setting-purchase-braintree"),
         Provider::RevenueCat => t!("build-setting-purchase-revenuecat"),
+        Provider::FullRevenue => t!("build-setting-purchase-fullrevenue"),
         Provider::Razorpay => t!("build-setting-purchase-razorpay"),
     }
 }
@@ -48,6 +49,7 @@ fn logo_svg(provider: Provider) -> &'static [u8] {
         Provider::Stripe => include_bytes!("../../../../../asset/payment/stripe.svg"),
         Provider::Braintree => include_bytes!("../../../../../asset/payment/braintree.svg"),
         Provider::RevenueCat => include_bytes!("../../../../../asset/payment/revenuecat.svg"),
+        Provider::FullRevenue => include_bytes!("../../../../../asset/payment/fullrevenue.svg"),
         Provider::Razorpay => include_bytes!("../../../../../asset/payment/razorpay.svg"),
     }
 }

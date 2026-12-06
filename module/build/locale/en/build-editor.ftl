@@ -3427,3 +3427,6 @@ ff-native-paywall = Native Paywall
 ff-offering-id = Offering ID
 ff-display-close-button = Display Close Button
 ff-custom-variables = Custom Variables
+
+build-left-rail-onboarding = Onboarding
+build-left-rail-paywall = Paywall

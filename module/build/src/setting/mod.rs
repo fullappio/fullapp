@@ -46,6 +46,7 @@ pub const SECTIONS: &[Section] = &[
     entry("INTEGRATIONS", "Appwrite", Some(setting::appwrite::ENABLED), crate::setting::integration::appwrite::page),
     entry("IN APP PURCHASE", "Braintree", Some(setting::braintree::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Braintree)),
     entry("IN APP PURCHASE", "RevenueCat", Some(setting::revenuecat::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::RevenueCat)),
+    entry("IN APP PURCHASE", "FullRevenue", Some(setting::fullrevenue::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::FullRevenue)),
     entry("IN APP PURCHASE", "Razorpay", Some(setting::razorpay::ENABLED), |app, ui| crate::setting::integration::payment::page::page(app, ui, Provider::Razorpay)),
     entry("INTEGRATIONS", "Algolia", Some(setting::algolia::ENABLED), crate::setting::integration::algolia::page),
     entry("INTEGRATIONS", "OneSignal", Some(setting::onesignal::ENABLED), crate::setting::integration::onesignal::page),
@@ -100,13 +101,13 @@ mod tests {
     #[test]
     fn sections_are_the_originals_with_their_switches() {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-        assert_eq!(names.len(), 39);
+        assert_eq!(names.len(), 40);
         assert_eq!(SECTIONS[index_of("AI Skills").unwrap()].group, "PROJECT SETUP");
         assert_eq!(SECTIONS[index_of("Providers").unwrap()].group, "AGENTS");
         assert_eq!(SECTIONS[index_of("In App Purchases").unwrap()].group, "APP SETTINGS");
         assert_eq!(SECTIONS[index_of("Dynamic Links").unwrap()].group, "PROJECT SETUP");
         assert_eq!(SECTIONS[index_of("Integrations").unwrap()].group, "PROJECT SETUP");
-        for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
+        for want in ["Braintree", "RevenueCat", "FullRevenue", "Razorpay", "Algolia", "OneSignal", "SQLite", "App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {
             assert!(names.contains(&want), "{want}");
         }
         assert!(!names.contains(&"Gemini") && !names.contains(&"Web Deployment") && !names.contains(&"Mux Livestream"));

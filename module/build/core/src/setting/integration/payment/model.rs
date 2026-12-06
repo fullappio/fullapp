@@ -1,21 +1,45 @@
 use crate::core::model::Project;
-use crate::core::project_setting::{self as setting, braintree, razorpay, revenuecat, stripe, Flag, Key};
+use crate::core::project_setting::{self as setting, braintree, fullrevenue, razorpay, revenuecat, stripe, Flag, Key};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Provider { Stripe, Braintree, RevenueCat, Razorpay }
+pub enum Provider { Stripe, Braintree, RevenueCat, FullRevenue, Razorpay }
 
 impl Provider {
     pub fn prefix(self) -> &'static str {
-        match self { Provider::Stripe => "stripe", Provider::Braintree => "braintree", Provider::RevenueCat => "revenuecat", Provider::Razorpay => "razorpay" }
+        match self {
+            Provider::Stripe => "stripe",
+            Provider::Braintree => "braintree",
+            Provider::RevenueCat => "revenuecat",
+            Provider::FullRevenue => "fullrevenue",
+            Provider::Razorpay => "razorpay",
+        }
     }
     pub fn name(self) -> &'static str {
-        match self { Provider::Stripe => "Stripe", Provider::Braintree => "Braintree", Provider::RevenueCat => "RevenueCat", Provider::Razorpay => "Razorpay" }
+        match self {
+            Provider::Stripe => "Stripe",
+            Provider::Braintree => "Braintree",
+            Provider::RevenueCat => "RevenueCat",
+            Provider::FullRevenue => "FullRevenue",
+            Provider::Razorpay => "Razorpay",
+        }
     }
     pub fn enabled_key(self) -> Flag {
-        match self { Provider::Stripe => stripe::ENABLED, Provider::Braintree => braintree::ENABLED, Provider::RevenueCat => revenuecat::ENABLED, Provider::Razorpay => razorpay::ENABLED }
+        match self {
+            Provider::Stripe => stripe::ENABLED,
+            Provider::Braintree => braintree::ENABLED,
+            Provider::RevenueCat => revenuecat::ENABLED,
+            Provider::FullRevenue => fullrevenue::ENABLED,
+            Provider::Razorpay => razorpay::ENABLED,
+        }
     }
     pub fn deployed_hash_key(self) -> Key {
-        match self { Provider::Stripe => stripe::DEPLOYED_HASH, Provider::Braintree => braintree::DEPLOYED_HASH, Provider::RevenueCat => revenuecat::DEPLOYED_HASH, Provider::Razorpay => razorpay::DEPLOYED_HASH }
+        match self {
+            Provider::Stripe => stripe::DEPLOYED_HASH,
+            Provider::Braintree => braintree::DEPLOYED_HASH,
+            Provider::RevenueCat => revenuecat::DEPLOYED_HASH,
+            Provider::FullRevenue => fullrevenue::DEPLOYED_HASH,
+            Provider::Razorpay => razorpay::DEPLOYED_HASH,
+        }
     }
 }
 
@@ -32,7 +56,7 @@ pub fn production(p: &Project, provider: Provider) -> bool {
             None => braintree::SANDBOX.raw(p).is_some_and(|v| v == "false"),
         },
         Provider::Razorpay => razorpay::PRODUCTION.on(p),
-        Provider::RevenueCat => true,
+        Provider::RevenueCat | Provider::FullRevenue => true,
     }
 }
 
@@ -41,7 +65,7 @@ pub fn set_production(p: &mut Project, provider: Provider, on: bool) {
         Provider::Stripe => stripe::TEST_MODE.set(p, !on),
         Provider::Braintree => braintree::PRODUCTION.set(p, on),
         Provider::Razorpay => razorpay::PRODUCTION.set(p, on),
-        Provider::RevenueCat => {}
+        Provider::RevenueCat | Provider::FullRevenue => {}
     }
 }
 
@@ -116,7 +140,7 @@ pub fn field_error(key: &Key, value: &str) -> Option<&'static str> {
     if name == stripe::COUNTRY.name() && !country_valid(v) { return Some("Use the two-letter ISO code of the country, such as US."); }
     if name.ends_with("apple_merchant_id") && !apple_merchant_valid(v) { return Some("An Apple merchant ID starts with merchant. (merchant.com.example)."); }
     if name.ends_with("google_merchant_id") && !google_merchant_valid(v) { return Some("A Google merchant ID has only letters and digits."); }
-    if name == revenuecat::WEB_PAYWALL.name() && !paywall_valid(v) { return Some("Paste the paywall's link (https://…) or its id."); }
+    if (name == revenuecat::WEB_PAYWALL.name() || name == fullrevenue::WEB_PAYWALL.name()) && !paywall_valid(v) { return Some("Paste the paywall's link (https://…) or its id."); }
     None
 }
 
@@ -125,7 +149,7 @@ pub fn deployed_keys(provider: Provider) -> Vec<Key> {
         Provider::Stripe => vec![stripe::TEST_SECRET, stripe::PRODUCTION_SECRET],
         Provider::Braintree => vec![braintree::SANDBOX_MERCHANT, braintree::SANDBOX_PUBLIC_KEY, braintree::SANDBOX_PRIVATE_KEY, braintree::PRODUCTION_MERCHANT, braintree::PRODUCTION_PUBLIC_KEY, braintree::PRODUCTION_PRIVATE_KEY],
         Provider::Razorpay => vec![razorpay::TEST_KEY, razorpay::TEST_SECRET, razorpay::PRODUCTION_KEY, razorpay::PRODUCTION_SECRET],
-        Provider::RevenueCat => vec![],
+        Provider::RevenueCat | Provider::FullRevenue => vec![],
     }
 }
 
@@ -185,7 +209,18 @@ pub fn issues(p: &Project) -> Vec<(&'static str, String)> {
         }
         let link = revenuecat::WEB_PAYWALL.get(p);
         if !link.trim().is_empty() && !paywall_valid(&link) { v.push((g, "Invalid web paywall link for RevenueCat: paste the link or its id.".into())); }
-        let fr_url = crate::core::project_setting::fullrevenue::INSTANCE_URL.get(p);
+    }
+    if enabled(p, Provider::FullRevenue) {
+        let g = "FullRevenue Config";
+        if [super::fullrevenue::apple_key(p), super::fullrevenue::google_key(p), super::fullrevenue::web_billing_key(p), fullrevenue::TEST_STORE_KEY.get(p)]
+            .iter()
+            .all(|s| s.trim().is_empty())
+        {
+            v.push((g, "At least one FullRevenue SDK key must be set (sync a FullRevenue project manifest or enter App Store, Play Store, Web Billing, or Test Store key).".into()));
+        }
+        let link = fullrevenue::WEB_PAYWALL.get(p);
+        if !link.trim().is_empty() && !paywall_valid(&link) { v.push((g, "Invalid web paywall link for FullRevenue: paste the link or its id.".into())); }
+        let fr_url = fullrevenue::INSTANCE_URL.get(p);
         if !fr_url.trim().is_empty() {
             if let Err(err) = super::fullrevenue::normalize_base_url(&fr_url) {
                 v.push((g, err));
@@ -380,12 +415,13 @@ pub fn revenuecat_init(p: &Project) -> String {
     let debug = revenuecat::DEBUG.on(p);
     let on_launch = revenuecat::LOAD_ON_LAUNCH.on(p);
     if super::fullrevenue::active(p) {
+        let fr_on_launch = super::fullrevenue::load_on_launch(p);
         let mut t = String::new();
         t.push_str("    try {\n");
         t.push_str("      await FullRevenueService.initialize();\n");
         t.push_str("      if (FullRevenueService.platformApiKey.isNotEmpty) {\n");
         t.push_str("        Purchases.addCustomerInfoUpdateListener(_customer);\n");
-        t.push_str(if on_launch {
+        t.push_str(if fr_on_launch {
             "        unawaited(refreshRevenue().catchError((Object error) => debugPrint('FullRevenue data unavailable: $error')));\n"
         } else {
             "        await refreshRevenue();\n"
@@ -406,7 +442,11 @@ pub fn revenuecat_init(p: &Project) -> String {
 }
 
 pub fn revenuecat_paywall(p: &Project) -> Option<String> {
-    let link = revenuecat::WEB_PAYWALL.get(p);
+    let link = if super::fullrevenue::active(p) && !fullrevenue::WEB_PAYWALL.is_blank(p) {
+        fullrevenue::WEB_PAYWALL.get(p)
+    } else {
+        revenuecat::WEB_PAYWALL.get(p)
+    };
     paywall_valid(&link).then(|| paywall_url(&link))
 }
 

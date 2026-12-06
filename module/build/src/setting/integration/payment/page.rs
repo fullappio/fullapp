@@ -1,6 +1,6 @@
 use crate::core::model::Project;
 use crate::setting::integration::payment::model::{self as pay, Provider};
-use crate::core::project_setting::{braintree, razorpay, revenuecat, stripe, Flag, Key};
+use crate::core::project_setting::{braintree, fullrevenue, razorpay, revenuecat, stripe, Flag, Key};
 use fullapp_ui::control::{self as k, icon};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_i18n::t;
@@ -45,6 +45,7 @@ fn docs(provider: Provider) -> (String, &'static str, &'static str) {
         Provider::Stripe => (t!("build-setting-payment-stripe-subtitle"), "https://docs.flutterflow.io/integrations/payments/stripe/", "https://www.youtube.com/watch?v=Zmh4mq6l1pc"),
         Provider::Braintree => (t!("build-setting-payment-braintree-subtitle"), "https://docs.flutterflow.io/integrations/payments/braintree/", "https://www.youtube.com/watch?v=7qTj7cWw7oA"),
         Provider::RevenueCat => (t!("build-setting-payment-revenuecat-subtitle"), "https://docs.flutterflow.io/integrations/payments/revenuecat/", "https://www.youtube.com/watch?v=8TXFV3WAYbU"),
+        Provider::FullRevenue => (t!("build-setting-payment-fullrevenue-subtitle"), "https://up.fullapp.io", ""),
         Provider::Razorpay => (t!("build-setting-payment-razorpay-subtitle"), "https://docs.flutterflow.io/integrations/payments/razorpay/", ""),
     }
 }
@@ -83,6 +84,7 @@ fn content(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider, _card
         Provider::Stripe => t!("build-setting-payment-enable-stripe-payments"),
         Provider::Braintree => t!("build-setting-payment-enable-braintree-paypal"),
         Provider::RevenueCat => t!("build-setting-payment-enable-revenuecat"),
+        Provider::FullRevenue => t!("build-setting-payment-enable-fullrevenue"),
         Provider::Razorpay => t!("build-setting-payment-enable-razorpay-payments"),
     };
     let mut on = pay::enabled(p, provider);
@@ -117,6 +119,10 @@ fn configuration(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider,
         switch_info(p, ui, x, cy, &revenuecat::DEBUG, &t!("build-setting-payment-enable-debug-logging"), &t!("build-setting-payment-detailed-revenuecat-logs"));
         cy += 31.0;
         switch_info(p, ui, x, cy, &revenuecat::LOAD_ON_LAUNCH, &t!("build-setting-payment-load-data-after-app-launch"), &t!("build-setting-payment-loads-plans-purchases"));
+    } else if provider == Provider::FullRevenue {
+        switch_info(p, ui, x, cy, &fullrevenue::DEBUG, &t!("build-setting-payment-enable-debug-logging"), &t!("build-setting-payment-detailed-revenuecat-logs"));
+        cy += 31.0;
+        switch_info(p, ui, x, cy, &fullrevenue::LOAD_ON_LAUNCH, &t!("build-setting-payment-load-data-after-app-launch"), &t!("build-setting-payment-loads-plans-purchases"));
     } else {
         let mut prod = pay::production(p, provider);
         let tip = if provider == Provider::Braintree { t!("build-setting-payment-off-uses-your-sandbox") } else { t!("build-setting-payment-stay-in-test-mode") };
@@ -163,7 +169,16 @@ fn configuration(p: &mut Project, ui: &mut Ui, v: &mut View, provider: Provider,
                 let paywall = FieldSpec { tip: Some(t!("build-setting-payment-opened-by-open-web-paywall")), ..spec(revenuecat::WEB_PAYWALL, t!("build-setting-payment-web-paywall-link"), Kind::Copy) };
                 fields_row(p, ui, v, &form, next_label(r1), &[spec(revenuecat::WEB_BILLING, t!("build-setting-payment-web-billing-key"), Kind::Copy), paywall])
             }) + 17.0;
-            y = super::fullrevenue::draw_cards(p, ui, form.x, form.right, y);
+        }
+        Provider::FullRevenue => {
+            y = super::fullrevenue::draw_connect_card(p, ui, form.x, form.right, y);
+            y = card(p, ui, v, &form, y, &t!("build-setting-payment-fullrevenue-keys"), Some(t!("build-setting-payment-fullrevenue-sdk-keys").as_str()), |p, ui, v, top| {
+                let r1 = fields_row(p, ui, v, &form, top, &[spec(fullrevenue::APPLE, t!("build-setting-payment-app-store-key"), Kind::Copy), spec(fullrevenue::GOOGLE, t!("build-setting-payment-play-store-key"), Kind::Copy)]);
+                let r2 = fields_row(p, ui, v, &form, next_label(r1), &[spec(fullrevenue::WEB_BILLING, t!("build-setting-payment-web-billing-key"), Kind::Copy), spec(fullrevenue::TEST_STORE_KEY, t!("build-setting-payment-test-store-key"), Kind::Copy)]);
+                let paywall = FieldSpec { tip: Some(t!("build-setting-payment-opened-by-open-web-paywall")), ..spec(fullrevenue::WEB_PAYWALL, t!("build-setting-payment-web-paywall-link"), Kind::Copy) };
+                fields_row(p, ui, v, &form, next_label(r2), &[paywall])
+            }) + 17.0;
+            y = super::fullrevenue::draw_paywalls_links_card(p, ui, form.x, form.right, y);
         }
         Provider::Razorpay => {
             let help = if pay::production(p, provider) { t!("build-setting-payment-production-keys-are-used") } else { t!("build-setting-payment-test-keys-are-used") };

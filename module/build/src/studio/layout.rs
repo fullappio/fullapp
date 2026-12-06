@@ -151,6 +151,8 @@ pub fn left_tab_title(tab: LeftTab) -> String {
         LeftTab::TestPilot | LeftTab::TestMode => t!("build-left-rail-tests"),
         LeftTab::Design => t!("build-left-rail-design"),
         LeftTab::Screens => t!("build-left-rail-screens"),
+        LeftTab::Onboarding => t!("build-left-rail-onboarding"),
+        LeftTab::Paywall => t!("build-left-rail-paywall"),
         LeftTab::Settings => t!("build-left-rail-settings"),
         LeftTab::CloudFunctions | LeftTab::CustomCode => t!("build-left-rail-cloud-functions"),
     };

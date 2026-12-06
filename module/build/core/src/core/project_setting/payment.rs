@@ -54,6 +54,13 @@ pub mod revenuecat {
 pub mod fullrevenue {
     use crate::core::project_setting::{Flag, Json, Text};
     pub const ENABLED: Flag = Flag::new("fullrevenue.enabled", false);
+    pub const APPLE: Text = Text::new("fullrevenue.apple", "");
+    pub const GOOGLE: Text = Text::new("fullrevenue.google", "");
+    pub const WEB_BILLING: Text = Text::new("fullrevenue.web_billing", "");
+    pub const WEB_PAYWALL: Text = Text::new("fullrevenue.web_paywall", "");
+    pub const DEBUG: Flag = Flag::new("fullrevenue.debug", false);
+    pub const LOAD_ON_LAUNCH: Flag = Flag::new("fullrevenue.load_on_launch", true);
+    pub const DEPLOYED_HASH: Text = Text::new("fullrevenue.deployed_hash", "");
     pub const INSTANCE_URL: Text = Text::new("fullrevenue.instance_url", "");
     pub const SDK_PROXY_URL: Text = Text::new("fullrevenue.sdk_proxy_url", "");
     pub const SIGNING_KEY_PUBLIC: Text = Text::new("fullrevenue.signing_key_public", "");
@@ -63,6 +70,9 @@ pub mod fullrevenue {
     pub const ENTITLEMENTS_JSON: Json = Json::new("fullrevenue.entitlements_json", "");
     pub const OFFERINGS_JSON: Json = Json::new("fullrevenue.offerings_json", "");
     pub const ONBOARDINGS_JSON: Json = Json::new("fullrevenue.onboardings_json", "");
+    pub const PAYWALLS_JSON: Json = Json::new("fullrevenue.paywalls_json", "");
+    pub const PAYWALL_TEMPLATES_JSON: Json = Json::new("fullrevenue.paywall_templates_json", "");
+    pub const ONBOARDING_TEMPLATES_JSON: Json = Json::new("fullrevenue.onboarding_templates_json", "");
     pub const DEEP_LINK_DOMAIN: Text = Text::new("fullrevenue.deep_link_domain", "");
     pub const DEEP_LINK_BASE_URL: Text = Text::new("fullrevenue.deep_link_base_url", "");
     pub const DEEP_LINK_SCHEME: Text = Text::new("fullrevenue.deep_link_scheme", "");

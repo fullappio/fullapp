@@ -641,6 +641,8 @@ fn command_palette_now(app: &mut FlowApp, ctx: &egui::Context) {
             (LeftTab::TestPilot, "build-studio-tab-test-pilot"),
             (LeftTab::Design, "build-studio-tab-design"),
             (LeftTab::Screens, "build-studio-tab-screens"),
+            (LeftTab::Onboarding, "build-studio-tab-onboarding"),
+            (LeftTab::Paywall, "build-studio-tab-paywall"),
             (LeftTab::Storyboard, "build-studio-tab-storyboard"),
             (LeftTab::TestMode, "build-studio-tab-test-mode-tab"),
             (LeftTab::Settings, "build-studio-tab-settings-and-integrations"),

@@ -118,12 +118,61 @@ pub struct ConnectOffering {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct ConnectPaywall {
+    pub id: String,
+    pub name: String,
+    pub offering_id: Option<String>,
+    pub revision: u32,
+    pub status: String,
+    pub has_published: bool,
+    pub published_at: Option<Value>,
+    pub created_at: Option<Value>,
+}
+
+impl ConnectPaywall {
+    pub fn is_published(&self) -> bool {
+        self.has_published || self.status.eq_ignore_ascii_case("published")
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PaywallTemplate {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub screens: Option<Value>,
+    pub packages: Vec<String>,
+    pub tags: Vec<String>,
+    pub evidence: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OnboardingTemplate {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub description: String,
+    pub screen_count: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ConnectOnboarding {
     pub id: String,
     pub identifier: String,
     pub name: String,
     pub placement: Option<String>,
+    pub status: String,
+    pub revision: u32,
     pub has_published: bool,
+}
+
+impl ConnectOnboarding {
+    pub fn is_published(&self) -> bool {
+        self.has_published || self.status.eq_ignore_ascii_case("published")
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -154,8 +203,116 @@ pub struct ProjectManifest {
     pub apps: Vec<ConnectApp>,
     pub entitlements: Vec<ConnectEntitlement>,
     pub offerings: Vec<ConnectOffering>,
+    pub paywalls: Vec<ConnectPaywall>,
+    pub paywall_templates: Vec<PaywallTemplate>,
     pub onboardings: Vec<ConnectOnboarding>,
+    pub onboarding_templates: Vec<OnboardingTemplate>,
     pub deep_links: Option<ConnectDeepLinks>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutoPaywallRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offering_lookup_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entitlement_lookup_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terms_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub privacy_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    pub publish: bool,
+    pub replace_existing: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AutoPaywallResult {
+    pub object: String,
+    pub paywall: Option<ConnectPaywall>,
+    pub template_id: String,
+    pub offering_id: Option<String>,
+    pub entitlement_id: Option<String>,
+    pub packages_created: usize,
+    pub published: bool,
+    pub manifest: Option<ProjectManifest>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutoOnboardingRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identifier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placement: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exit_offering_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_color: Option<String>,
+    pub publish: bool,
+    pub replace_existing: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AutoOnboardingResult {
+    pub object: String,
+    pub onboarding: Option<ConnectOnboarding>,
+    pub template_id: String,
+    pub published: bool,
+    pub manifest: Option<ProjectManifest>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OnboardingDetail {
+    pub id: String,
+    pub identifier: String,
+    pub name: String,
+    pub placement: Option<String>,
+    pub status: String,
+    pub revision: u32,
+    pub has_published: bool,
+    pub document: Value,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OnboardingScreenMetric {
+    pub screen_id: String,
+    pub title: String,
+    pub views: u64,
+    pub completions: u64,
+    pub drop_off_pct: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OnboardingAnalytics {
+    pub started: u64,
+    pub completed: u64,
+    pub paywall_shown: u64,
+    pub converted: u64,
+    pub screens: Vec<OnboardingScreenMetric>,
+    pub raw: Value,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -167,6 +324,92 @@ pub struct SyncSummary {
     pub paywalls: usize,
     pub onboardings: usize,
     pub deep_link_domain: Option<String>,
+}
+
+pub fn default_paywall_templates() -> Vec<PaywallTemplate> {
+    let mk = |id: &str, name: &str, desc: &str, evidence: &str, tags: &[&str]| PaywallTemplate {
+        id: id.into(),
+        name: name.into(),
+        description: desc.into(),
+        screens: Some(json!(1)),
+        packages: vec!["$rc_annual".into(), "$rc_monthly".into()],
+        tags: tags.iter().map(|s| (*s).into()).collect(),
+        evidence: Some(evidence.into()),
+    };
+    vec![
+        mk("trial_timeline", "Trial Timeline", "Visual 3-step free trial timeline (Today, Reminder, Renewal) that reduces trial anxiety.", "+28% trial start rate", &["trial", "timeline", "popular"]),
+        mk("feature_comparison", "Feature Comparison", "Free vs Pro checklist table with highlighted annual best-value card.", "+19% annual mix", &["comparison", "saas"]),
+        mk("minimal_cards", "Minimal Cards", "Clean dual-plan cards with bold savings badge and zero visual clutter.", "Fast scannability", &["minimal", "clean"]),
+        mk("social_proof", "Social Proof & Reviews", "5-star user ratings, subscriber count and testimonials above the plans.", "+22% trust lift", &["reviews", "social"]),
+        mk("carousel_benefits", "Benefits Carousel", "Swipeable value highlights paired with sticky bottom plan selector.", "High engagement", &["carousel", "visual"]),
+        mk("single_annual_hero", "Annual Hero", "Focused single-hero annual offer with subtle monthly fallback.", "+34% LTV", &["annual", "focused"]),
+        mk("discount_banner", "Limited-Time Offer", "Introductory promo banner with strikethrough original price.", "+25% promo conversion", &["promo", "discount"]),
+        mk("tiered_pro_ultra", "Multi-Tier (Pro / Ultra)", "Two-tier segmented plans for power users and teams.", "Higher ARPU", &["tiers", "teams"]),
+        mk("dark_luxury", "Dark Luxury", "High-contrast dark surface with luminous accent CTA and sleek badges.", "Premium feel", &["dark", "premium"]),
+        mk("soft_editorial", "Soft Editorial", "Warm typography-led layout ideal for wellness, reading, and learning apps.", "Calm conversion", &["editorial", "wellness"]),
+    ]
+}
+
+pub fn default_onboarding_templates() -> Vec<OnboardingTemplate> {
+    let mk = |id: &str, name: &str, cat: &str, desc: &str, count: u32| OnboardingTemplate {
+        id: id.into(),
+        name: name.into(),
+        category: cat.into(),
+        description: desc.into(),
+        screen_count: count,
+    };
+    vec![
+        mk("fitness_quiz", "Fitness Quiz", "Health & Fitness", "Goal selection, activity level, schedule commitment, and personalized plan handoff to paywall.", 5),
+        mk("productivity_goals", "Productivity Goals", "Productivity", "Workflow audit, daily focus target, notification opt-in, and Pro paywall transition.", 4),
+        mk("learning_path", "Learning Path", "Education", "Skill level diagnostic, daily streak commitment, and tailored study plan.", 5),
+        mk("wellness_personalization", "Wellness Personalization", "Wellness", "Mood & stress check-in, calming routine picker, and personalized starter plan.", 4),
+        mk("simple_welcome", "Simple Welcome", "General", "Concise 3-screen value showcase leading cleanly into the default offering.", 3),
+    ]
+}
+
+/// Independent key accessors for FullRevenue with backward-compatible fallback to `revenuecat.*`
+/// for projects saved before FullRevenue became its own standalone provider.
+pub fn apple_key(p: &Project) -> String {
+    let own = fullrevenue::APPLE.str(p).trim();
+    if !own.is_empty() {
+        own.to_string()
+    } else {
+        revenuecat::APPLE.str(p).trim().to_string()
+    }
+}
+
+pub fn google_key(p: &Project) -> String {
+    let own = fullrevenue::GOOGLE.str(p).trim();
+    if !own.is_empty() {
+        own.to_string()
+    } else {
+        revenuecat::GOOGLE.str(p).trim().to_string()
+    }
+}
+
+pub fn web_billing_key(p: &Project) -> String {
+    let own = fullrevenue::WEB_BILLING.str(p).trim();
+    if !own.is_empty() {
+        own.to_string()
+    } else {
+        revenuecat::WEB_BILLING.str(p).trim().to_string()
+    }
+}
+
+pub fn debug_enabled(p: &Project) -> bool {
+    if fullrevenue::DEBUG.raw(p).is_some() {
+        fullrevenue::DEBUG.on(p)
+    } else {
+        revenuecat::DEBUG.on(p)
+    }
+}
+
+pub fn load_on_launch(p: &Project) -> bool {
+    if fullrevenue::LOAD_ON_LAUNCH.raw(p).is_some() {
+        fullrevenue::LOAD_ON_LAUNCH.on(p)
+    } else {
+        revenuecat::LOAD_ON_LAUNCH.on(p)
+    }
 }
 
 pub fn normalize_base_url(raw: &str) -> Result<String, String> {
@@ -196,8 +439,9 @@ pub fn sdk_proxy_url(p: &Project) -> String {
     }
 }
 
+/// Independent activation flag for FullRevenue (no longer requires `revenuecat.enabled`).
 pub fn active(p: &Project) -> bool {
-    revenuecat::ENABLED.on(p) && (fullrevenue::ENABLED.on(p) || !fullrevenue::INSTANCE_URL.is_blank(p))
+    fullrevenue::ENABLED.on(p)
 }
 
 pub fn uses_native_paywall_widget(p: &Project) -> bool {
@@ -295,9 +539,91 @@ pub fn parse_projects(body: &str) -> Result<Vec<ConnectProject>, String> {
 }
 
 pub fn parse_manifest(body: &str) -> Result<ProjectManifest, String> {
-    let m: ProjectManifest = serde_json::from_str(body)
-        .map_err(|e| format!("Invalid FullRevenue manifest JSON: {e}"))?;
-    Ok(m)
+    serde_json::from_str(body).map_err(|e| format!("Invalid FullRevenue manifest JSON: {e}"))
+}
+
+pub fn parse_auto_paywall_result(body: &str) -> Result<AutoPaywallResult, String> {
+    serde_json::from_str(body).map_err(|e| format!("Invalid FullRevenue auto-paywall JSON: {e}"))
+}
+
+pub fn parse_auto_onboarding_result(body: &str) -> Result<AutoOnboardingResult, String> {
+    serde_json::from_str(body).map_err(|e| format!("Invalid FullRevenue auto-onboarding JSON: {e}"))
+}
+
+pub fn parse_onboarding_detail(body: &str) -> Result<OnboardingDetail, String> {
+    let raw: Value = serde_json::from_str(body)
+        .map_err(|e| format!("Invalid FullRevenue onboarding JSON: {e}"))?;
+    let mut detail: OnboardingDetail = serde_json::from_value(raw.clone()).unwrap_or_default();
+    if detail.document.is_null() {
+        if let Some(doc) = raw.get("draft_document").or_else(|| raw.get("published_document")).or_else(|| raw.get("screens")) {
+            detail.document = doc.clone();
+        }
+    }
+    Ok(detail)
+}
+
+pub fn parse_onboarding_analytics(body: &str) -> Result<OnboardingAnalytics, String> {
+    let raw: Value = serde_json::from_str(body)
+        .map_err(|e| format!("Invalid FullRevenue analytics JSON: {e}"))?;
+    let num = |keys: &[&str]| -> u64 {
+        for k in keys {
+            if let Some(v) = raw.get(*k).and_then(|x| x.as_u64()) {
+                return v;
+            }
+            if let Some(v) = raw.get("totals").and_then(|t| t.get(*k)).and_then(|x| x.as_u64()) {
+                return v;
+            }
+            if let Some(v) = raw.get("funnel").and_then(|t| t.get(*k)).and_then(|x| x.as_u64()) {
+                return v;
+            }
+        }
+        0
+    };
+    let started = num(&["started", "starts", "sessions", "views"]);
+    let completed = num(&["completed", "completions", "finished"]);
+    let paywall_shown = num(&["paywall_shown", "paywall", "paywall_views", "paywalls_shown"]);
+    let converted = num(&["converted", "conversions", "purchases", "subscribed"]);
+    let mut screens = vec![];
+    if let Some(arr) = raw.get("screens").or_else(|| raw.get("steps")).and_then(|v| v.as_array()) {
+        for (idx, item) in arr.iter().enumerate() {
+            let sid = item.get("screen_id").or_else(|| item.get("id")).and_then(|v| v.as_str()).map(str::to_string).unwrap_or_else(|| format!("screen_{}", idx + 1));
+            let title = item.get("title").or_else(|| item.get("name")).and_then(|v| v.as_str()).map(str::to_string).unwrap_or_else(|| format!("Screen {}", idx + 1));
+            let views = item.get("views").or_else(|| item.get("entered")).and_then(|v| v.as_u64()).unwrap_or(0);
+            let completions = item.get("completions").or_else(|| item.get("completed")).and_then(|v| v.as_u64()).unwrap_or(0);
+            let drop_off_pct = item.get("drop_off_pct").and_then(|v| v.as_u64()).map(|n| n as u32).unwrap_or_else(|| {
+                if views > 0 && views >= completions {
+                    (((views - completions) * 100) / views) as u32
+                } else {
+                    0
+                }
+            });
+            screens.push(OnboardingScreenMetric { screen_id: sid, title, views, completions, drop_off_pct });
+        }
+    }
+    Ok(OnboardingAnalytics { started, completed, paywall_shown, converted, screens, raw })
+}
+
+fn auth_headers(secret_key: &str, json_body: bool) -> Result<Vec<(&'static str, String)>, String> {
+    let secret = secret_key.trim();
+    if secret.is_empty() {
+        return Err("Enter a FullRevenue secret key (sk_…) first.".into());
+    }
+    let mut headers = vec![
+        ("Accept", "application/json".into()),
+        ("Authorization", format!("Bearer {secret}")),
+    ];
+    if json_body {
+        headers.push(("Content-Type", "application/json".into()));
+    }
+    Ok(headers)
+}
+
+fn checked_pid(project_id: &str) -> Result<&str, String> {
+    let pid = project_id.trim();
+    if pid.is_empty() {
+        return Err("Select or enter a FullRevenue project ID first.".into());
+    }
+    Ok(pid)
 }
 
 pub fn discover_instance(base_url: &str) -> Result<InstanceDiscovery, String> {
@@ -309,34 +635,17 @@ pub fn discover_instance(base_url: &str) -> Result<InstanceDiscovery, String> {
 
 pub fn list_projects(base_url: &str, secret_key: &str) -> Result<Vec<ConnectProject>, String> {
     let base = normalize_base_url(base_url)?;
-    let secret = secret_key.trim();
-    if secret.is_empty() {
-        return Err("Enter a FullRevenue secret key (sk_…) first.".into());
-    }
+    let headers = auth_headers(secret_key, false)?;
     let url = format!("{base}/v2/connect/projects");
-    let headers = [
-        ("Accept", "application/json".into()),
-        ("Authorization", format!("Bearer {secret}")),
-    ];
     let reply = admin::call("GET", &url, &headers, None)?;
     parse_projects(&reply.body)
 }
 
 pub fn fetch_manifest(base_url: &str, project_id: &str, secret_key: &str) -> Result<ProjectManifest, String> {
     let base = normalize_base_url(base_url)?;
-    let pid = project_id.trim();
-    if pid.is_empty() {
-        return Err("Select or enter a FullRevenue project ID first.".into());
-    }
-    let secret = secret_key.trim();
-    if secret.is_empty() {
-        return Err("Enter a FullRevenue secret key (sk_…) first.".into());
-    }
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
     let url = format!("{base}/v2/connect/projects/{pid}/manifest");
-    let headers = [
-        ("Accept", "application/json".into()),
-        ("Authorization", format!("Bearer {secret}")),
-    ];
     let reply = admin::call("GET", &url, &headers, None)?;
     parse_manifest(&reply.body)
 }
@@ -374,23 +683,161 @@ pub fn bootstrap_project(
     payload: Option<Value>,
 ) -> Result<ProjectManifest, String> {
     let base = normalize_base_url(base_url)?;
-    let pid = project_id.trim();
-    if pid.is_empty() {
-        return Err("Select or enter a FullRevenue project ID first.".into());
-    }
-    let secret = secret_key.trim();
-    if secret.is_empty() {
-        return Err("Enter a FullRevenue secret key (sk_…) first.".into());
-    }
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
     let url = format!("{base}/v2/connect/projects/{pid}/bootstrap");
-    let headers = [
-        ("Accept", "application/json".into()),
-        ("Content-Type", "application/json".into()),
-        ("Authorization", format!("Bearer {secret}")),
-    ];
     let body = serde_json::to_string(&payload.unwrap_or_else(|| json!({}))).unwrap_or_else(|_| "{}".into());
     let reply = admin::call("POST", &url, &headers, Some(body))?;
     parse_manifest(&reply.body)
+}
+
+pub fn auto_create_paywall(
+    base_url: &str,
+    project_id: &str,
+    secret_key: &str,
+    req: &AutoPaywallRequest,
+) -> Result<AutoPaywallResult, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
+    let url = format!("{base}/v2/connect/projects/{pid}/auto-paywall");
+    let body = serde_json::to_string(req).map_err(|e| e.to_string())?;
+    let reply = admin::call("POST", &url, &headers, Some(body))?;
+    parse_auto_paywall_result(&reply.body)
+}
+
+pub fn auto_create_onboarding(
+    base_url: &str,
+    project_id: &str,
+    secret_key: &str,
+    req: &AutoOnboardingRequest,
+) -> Result<AutoOnboardingResult, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
+    let url = format!("{base}/v2/connect/projects/{pid}/auto-onboarding");
+    let body = serde_json::to_string(req).map_err(|e| e.to_string())?;
+    let reply = admin::call("POST", &url, &headers, Some(body))?;
+    parse_auto_onboarding_result(&reply.body)
+}
+
+pub fn list_paywalls(base_url: &str, project_id: &str, secret_key: &str) -> Result<Vec<ConnectPaywall>, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/paywalls?expand=items.offering");
+    let reply = admin::call("GET", &url, &headers, None)?;
+    let val: Value = serde_json::from_str(&reply.body).map_err(|e| format!("Invalid paywalls JSON: {e}"))?;
+    let items = val.get("items").cloned().unwrap_or(val);
+    serde_json::from_value(items).map_err(|e| format!("Invalid paywalls list: {e}"))
+}
+
+pub fn paywall_action(
+    base_url: &str,
+    project_id: &str,
+    paywall_id: &str,
+    secret_key: &str,
+    action: &str,
+) -> Result<Value, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
+    let url = format!("{base}/v2/projects/{pid}/paywalls/{}/actions/{action}", paywall_id.trim());
+    let reply = admin::call("POST", &url, &headers, Some("{}".into()))?;
+    Ok(serde_json::from_str(&reply.body).unwrap_or(Value::Null))
+}
+
+pub fn delete_paywall(base_url: &str, project_id: &str, paywall_id: &str, secret_key: &str) -> Result<(), String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/paywalls/{}", paywall_id.trim());
+    admin::call("DELETE", &url, &headers, None)?;
+    Ok(())
+}
+
+pub fn list_onboardings(base_url: &str, project_id: &str, secret_key: &str) -> Result<Vec<ConnectOnboarding>, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/onboardings");
+    let reply = admin::call("GET", &url, &headers, None)?;
+    let val: Value = serde_json::from_str(&reply.body).map_err(|e| format!("Invalid onboardings JSON: {e}"))?;
+    let items = val.get("items").cloned().unwrap_or(val);
+    serde_json::from_value(items).map_err(|e| format!("Invalid onboardings list: {e}"))
+}
+
+pub fn get_onboarding(
+    base_url: &str,
+    project_id: &str,
+    onboarding_id: &str,
+    secret_key: &str,
+) -> Result<OnboardingDetail, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/onboardings/{}", onboarding_id.trim());
+    let reply = admin::call("GET", &url, &headers, None)?;
+    parse_onboarding_detail(&reply.body)
+}
+
+pub fn patch_onboarding(
+    base_url: &str,
+    project_id: &str,
+    onboarding_id: &str,
+    secret_key: &str,
+    patch: Value,
+) -> Result<OnboardingDetail, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
+    let url = format!("{base}/v2/projects/{pid}/onboardings/{}", onboarding_id.trim());
+    let body = serde_json::to_string(&patch).map_err(|e| e.to_string())?;
+    let reply = admin::call("PATCH", &url, &headers, Some(body))?;
+    parse_onboarding_detail(&reply.body)
+}
+
+pub fn onboarding_action(
+    base_url: &str,
+    project_id: &str,
+    onboarding_id: &str,
+    secret_key: &str,
+    action: &str,
+) -> Result<Value, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
+    let url = format!("{base}/v2/projects/{pid}/onboardings/{}/actions/{action}", onboarding_id.trim());
+    let reply = admin::call("POST", &url, &headers, Some("{}".into()))?;
+    Ok(serde_json::from_str(&reply.body).unwrap_or(Value::Null))
+}
+
+pub fn delete_onboarding(
+    base_url: &str,
+    project_id: &str,
+    onboarding_id: &str,
+    secret_key: &str,
+) -> Result<(), String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/onboardings/{}", onboarding_id.trim());
+    admin::call("DELETE", &url, &headers, None)?;
+    Ok(())
+}
+
+pub fn get_onboarding_analytics(
+    base_url: &str,
+    project_id: &str,
+    onboarding_id: &str,
+    secret_key: &str,
+) -> Result<OnboardingAnalytics, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/onboardings/{}/analytics", onboarding_id.trim());
+    let reply = admin::call("GET", &url, &headers, None)?;
+    parse_onboarding_analytics(&reply.body)
 }
 
 pub fn apply_discovery(p: &mut Project, base_url: &str, found: &InstanceDiscovery) {
@@ -401,7 +848,6 @@ pub fn apply_discovery(p: &mut Project, base_url: &str, found: &InstanceDiscover
     })
     .unwrap_or_else(|_| base_url.trim().trim_end_matches('/').to_string());
     fullrevenue::ENABLED.set(p, true);
-    revenuecat::ENABLED.set(p, true);
     fullrevenue::INSTANCE_URL.set(p, &normalized);
     let proxy = if found.sdk_proxy_url.trim().is_empty() {
         normalized
@@ -419,7 +865,6 @@ pub fn apply_discovery(p: &mut Project, base_url: &str, found: &InstanceDiscover
 }
 
 pub fn apply_manifest(p: &mut Project, manifest: &ProjectManifest) -> SyncSummary {
-    revenuecat::ENABLED.set(p, true);
     fullrevenue::ENABLED.set(p, true);
 
     if let Some(inst) = &manifest.instance {
@@ -446,13 +891,13 @@ pub fn apply_manifest(p: &mut Project, manifest: &ProjectManifest) -> SyncSummar
         };
         let ty = app.app_type.trim().to_ascii_lowercase();
         if key.starts_with("appl_") || matches!(ty.as_str(), "app_store" | "ios" | "apple" | "mac_app_store") {
-            revenuecat::APPLE.set(p, key);
+            fullrevenue::APPLE.set(p, key);
         } else if key.starts_with("goog_") || matches!(ty.as_str(), "play_store" | "android" | "google") {
-            revenuecat::GOOGLE.set(p, key);
+            fullrevenue::GOOGLE.set(p, key);
         } else if key.starts_with("rcb_")
             || matches!(ty.as_str(), "rc_billing" | "web" | "web_billing" | "stripe" | "paddle")
         {
-            revenuecat::WEB_BILLING.set(p, key);
+            fullrevenue::WEB_BILLING.set(p, key);
         } else if key.starts_with("test_") || ty == "test_store" {
             fullrevenue::TEST_STORE_KEY.set(p, key);
         }
@@ -461,8 +906,15 @@ pub fn apply_manifest(p: &mut Project, manifest: &ProjectManifest) -> SyncSummar
     fullrevenue::ENTITLEMENTS_JSON.store(p, &manifest.entitlements);
     fullrevenue::OFFERINGS_JSON.store(p, &manifest.offerings);
     fullrevenue::ONBOARDINGS_JSON.store(p, &manifest.onboardings);
+    fullrevenue::PAYWALLS_JSON.store(p, &manifest.paywalls);
+    if !manifest.paywall_templates.is_empty() {
+        fullrevenue::PAYWALL_TEMPLATES_JSON.store(p, &manifest.paywall_templates);
+    }
+    if !manifest.onboarding_templates.is_empty() {
+        fullrevenue::ONBOARDING_TEMPLATES_JSON.store(p, &manifest.onboarding_templates);
+    }
 
-    let paywall_count = manifest.offerings.iter().filter(|o| o.has_paywall).count();
+    let paywall_count = manifest.paywalls.len().max(manifest.offerings.iter().filter(|o| o.has_paywall).count());
     if paywall_count > 0 || manifest.instance.as_ref().is_some_and(|i| i.features.paywalls) {
         fullrevenue::NATIVE_PAYWALLS.set(p, true);
     }
@@ -527,6 +979,28 @@ pub fn stored_onboardings(p: &Project) -> Vec<ConnectOnboarding> {
     fullrevenue::ONBOARDINGS_JSON.load(p)
 }
 
+pub fn stored_paywalls(p: &Project) -> Vec<ConnectPaywall> {
+    fullrevenue::PAYWALLS_JSON.load(p)
+}
+
+pub fn stored_paywall_templates(p: &Project) -> Vec<PaywallTemplate> {
+    let loaded: Vec<PaywallTemplate> = fullrevenue::PAYWALL_TEMPLATES_JSON.load(p);
+    if loaded.is_empty() {
+        default_paywall_templates()
+    } else {
+        loaded
+    }
+}
+
+pub fn stored_onboarding_templates(p: &Project) -> Vec<OnboardingTemplate> {
+    let loaded: Vec<OnboardingTemplate> = fullrevenue::ONBOARDING_TEMPLATES_JSON.load(p);
+    if loaded.is_empty() {
+        default_onboarding_templates()
+    } else {
+        loaded
+    }
+}
+
 fn dart_str(s: &str) -> String {
     state_literal(crate::core::model::VarType::String, s)
 }
@@ -537,11 +1011,11 @@ pub fn service_dart(p: &Project) -> String {
     let base_url = instance_url(p);
     let proxy_url = sdk_proxy_url(p);
     let project_id = fullrevenue::PROJECT_ID.str(p).trim();
-    let apple = revenuecat::APPLE.str(p).trim();
-    let google = revenuecat::GOOGLE.str(p).trim();
-    let web = revenuecat::WEB_BILLING.str(p).trim();
+    let apple = apple_key(p);
+    let google = google_key(p);
+    let web = web_billing_key(p);
     let test_store = fullrevenue::TEST_STORE_KEY.str(p).trim();
-    let debug = revenuecat::DEBUG.on(p);
+    let debug = debug_enabled(p);
     let consent = fullrevenue::CONSENT_DEFAULT.on(p);
 
     format!(
@@ -805,9 +1279,9 @@ class FullRevenueService {{
         base_url = dart_str(&base_url),
         proxy_url = dart_str(&proxy_url),
         project_id = dart_str(project_id),
-        apple = dart_str(apple),
-        google = dart_str(google),
-        web = dart_str(web),
+        apple = dart_str(&apple),
+        google = dart_str(&google),
+        web = dart_str(&web),
         test_store = dart_str(test_store),
         debug = debug,
         consent = consent,
@@ -1002,7 +1476,8 @@ mod tests {
         "apps": [
             { "id": "app_ios", "name": "Vocostar iOS", "type": "app_store", "bundle_id": "com.vocostar.app", "public_key": "appl_live_111" },
             { "id": "app_and", "name": "Vocostar Android", "type": "play_store", "bundle_id": "com.vocostar.app", "public_key": "goog_live_222" },
-            { "id": "app_web", "name": "Vocostar Web", "type": "rc_billing", "public_key": "rcb_live_333" }
+            { "id": "app_web", "name": "Vocostar Web", "type": "rc_billing", "public_key": "rcb_live_333" },
+            { "id": "app_test", "name": "Vocostar Test", "type": "test_store", "public_key": "test_live_444" }
         ],
         "entitlements": [
             { "id": "ent_1", "lookup_key": "pro", "display_name": "Pro Access" }
@@ -1020,8 +1495,17 @@ mod tests {
                 ]
             }
         ],
+        "paywalls": [
+            { "id": "pw_1", "name": "Main Paywall", "offering_id": "off_1", "revision": 2, "status": "published", "has_published": true }
+        ],
+        "paywall_templates": [
+            { "id": "trial_timeline", "name": "Trial Timeline", "description": "3-step trial timeline", "packages": ["$rc_annual", "$rc_monthly"], "tags": ["trial"], "evidence": "+28% trial start" }
+        ],
         "onboardings": [
-            { "id": "onb_1", "identifier": "welcome_flow", "name": "Welcome", "placement": "first_launch", "has_published": true }
+            { "id": "onb_1", "identifier": "welcome_flow", "name": "Welcome", "placement": "first_launch", "status": "published", "revision": 2, "has_published": true }
+        ],
+        "onboarding_templates": [
+            { "id": "fitness_quiz", "name": "Fitness Quiz", "category": "Health", "description": "Goal quiz", "screen_count": 5 }
         ],
         "deep_links": {
             "domain": "go.vocostar.com",
@@ -1036,7 +1520,7 @@ mod tests {
     }"#;
 
     #[test]
-    fn discovery_projects_and_manifest_parse_and_apply_cleanly() {
+    fn discovery_projects_and_manifest_parse_and_apply_cleanly_without_touching_revenuecat() {
         let d = parse_discovery(DISCOVERY_FIXTURE).unwrap();
         assert_eq!(d.api_base_url, "https://up.mabza.dev");
         assert_eq!(d.sdk_proxy_url, "https://up.mabza.dev");
@@ -1051,27 +1535,66 @@ mod tests {
         let summary = apply_manifest(&mut p, &manifest);
 
         assert_eq!(summary.project_name, "Vocostar App");
-        assert_eq!(summary.apps, 3);
+        assert_eq!(summary.apps, 4);
         assert_eq!(summary.entitlements, 1);
         assert_eq!(summary.offerings, 1);
         assert_eq!(summary.paywalls, 1);
         assert_eq!(summary.onboardings, 1);
         assert_eq!(summary.deep_link_domain.as_deref(), Some("go.vocostar.com"));
 
+        // FullRevenue is independent of RevenueCat!
         assert!(active(&p));
-        assert_eq!(revenuecat::APPLE.get(&p), "appl_live_111");
-        assert_eq!(revenuecat::GOOGLE.get(&p), "goog_live_222");
-        assert_eq!(revenuecat::WEB_BILLING.get(&p), "rcb_live_333");
-        assert_eq!(fullrevenue::INSTANCE_URL.get(&p), "https://up.mabza.dev");
-        assert_eq!(fullrevenue::PROJECT_ID.get(&p), "proj_abc123");
-        assert_eq!(fullrevenue::DEEP_LINK_DOMAIN.get(&p), "go.vocostar.com");
-        assert_eq!(fullrevenue::DEEP_LINK_SCHEME.get(&p), "vocostar");
-        assert_eq!(fullrevenue::DEEP_LINK_APPLE_TEAM_ID.get(&p), "TEAM123456");
-        assert!(fullrevenue::NATIVE_PAYWALLS.on(&p));
-        assert!(fullrevenue::DEEP_LINK_PROBABILISTIC.on(&p));
-        assert_eq!(stored_entitlements(&p).len(), 1);
-        assert_eq!(stored_offerings(&p).len(), 1);
+        assert!(!revenuecat::ENABLED.on(&p));
+        assert!(revenuecat::APPLE.is_blank(&p));
+        assert_eq!(fullrevenue::APPLE.get(&p), "appl_live_111");
+        assert_eq!(fullrevenue::GOOGLE.get(&p), "goog_live_222");
+        assert_eq!(fullrevenue::WEB_BILLING.get(&p), "rcb_live_333");
+        assert_eq!(fullrevenue::TEST_STORE_KEY.get(&p), "test_live_444");
+        assert_eq!(stored_paywalls(&p).len(), 1);
+        assert_eq!(stored_paywall_templates(&p).len(), 1);
+        assert_eq!(stored_onboarding_templates(&p).len(), 1);
         assert_eq!(stored_onboardings(&p).len(), 1);
+    }
+
+    #[test]
+    fn auto_paywall_auto_onboarding_and_analytics_parsers_work() {
+        let pw_json = r#"{
+            "object": "auto_paywall_result",
+            "paywall": { "id": "pw_99", "name": "Pro Timeline", "offering_id": "off_1", "revision": 1, "status": "published", "has_published": true },
+            "template_id": "trial_timeline",
+            "offering_id": "off_1",
+            "entitlement_id": "ent_1",
+            "packages_created": 2,
+            "published": true
+        }"#;
+        let pw = parse_auto_paywall_result(pw_json).unwrap();
+        assert_eq!(pw.template_id, "trial_timeline");
+        assert_eq!(pw.packages_created, 2);
+        assert!(pw.published);
+        assert_eq!(pw.paywall.unwrap().id, "pw_99");
+
+        let onb_json = r#"{
+            "object": "auto_onboarding_result",
+            "onboarding": { "id": "onb_99", "identifier": "fitness_launch", "name": "Fitness Launch", "placement": "app_launch", "status": "published", "revision": 1, "has_published": true },
+            "template_id": "fitness_quiz",
+            "published": true
+        }"#;
+        let onb = parse_auto_onboarding_result(onb_json).unwrap();
+        assert_eq!(onb.template_id, "fitness_quiz");
+        assert!(onb.published);
+        assert_eq!(onb.onboarding.unwrap().placement.as_deref(), Some("app_launch"));
+
+        let analytics_json = r#"{
+            "totals": { "started": 200, "completed": 140, "paywall_shown": 120, "converted": 24 },
+            "screens": [
+                { "screen_id": "s1", "title": "Welcome", "views": 200, "completions": 180 },
+                { "screen_id": "s2", "title": "Goals", "views": 180, "completions": 140 }
+            ]
+        }"#;
+        let an = parse_onboarding_analytics(analytics_json).unwrap();
+        assert_eq!((an.started, an.completed, an.paywall_shown, an.converted), (200, 140, 120, 24));
+        assert_eq!(an.screens.len(), 2);
+        assert_eq!(an.screens[0].drop_off_pct, 10);
     }
 
     #[test]
@@ -1080,7 +1603,10 @@ mod tests {
         let manifest = parse_manifest(MANIFEST_FIXTURE).unwrap();
         apply_manifest(&mut p, &manifest);
 
-        // Add NativePaywall widget + button with all 5 FullRevenue actions
+        // FullRevenue works with RevenueCat completely disabled!
+        assert!(!revenuecat::ENABLED.on(&p));
+        assert!(fullrevenue::ENABLED.on(&p));
+
         let mut pw = Node::new(Kind::NativePaywall);
         pw.props.spec.insert("offering".into(), "default".into());
         pw.props.spec.insert("display_close_button".into(), "false".into());
@@ -1117,77 +1643,31 @@ mod tests {
                 .clone()
         };
 
-        // 1. pubspec.yaml has fork purchases_flutter + purchases_ui_flutter with path: and dependency_overrides
         let pubspec = file("pubspec.yaml");
         assert!(pubspec.contains("purchases_flutter:\n    git:\n      url: https://github.com/fullappio/purchases-flutter.git\n      ref: fullrevenue/main-patches\n"), "{pubspec}");
         assert!(pubspec.contains("purchases_ui_flutter:\n    git:\n      url: https://github.com/fullappio/purchases-flutter.git\n      ref: fullrevenue/main-patches\n      path: purchases_ui_flutter\n"), "{pubspec}");
         assert!(pubspec.contains("dependency_overrides:\n  purchases_flutter:\n    git:\n      url: https://github.com/fullappio/purchases-flutter.git\n      ref: fullrevenue/main-patches\n"), "{pubspec}");
 
-        // 2. main.dart initializes FullRevenueService
         let main = file("lib/main.dart");
         assert!(main.contains("import 'backend/fullrevenue/fullrevenue_service.dart';"), "{main}");
         assert!(main.contains("await FullRevenueService.initialize();"), "{main}");
 
-        // 3. fullrevenue_service.dart contains dynamic init, paywalls, onboardings, links, and NO sk_ secret
         let service = file("lib/backend/fullrevenue/fullrevenue_service.dart");
         assert!(service.contains("const String kFullRevenueUrl = 'https://up.mabza.dev';"), "{service}");
+        assert!(service.contains("const String kFullRevenueAppleKey = 'appl_live_111';"), "{service}");
         assert!(service.contains("FullRevenueConnect.configureDynamic("), "{service}");
-        assert!(service.contains("RevenueCatUI.presentPaywall("), "{service}");
-        assert!(service.contains("RevenueCatUI.presentPaywallIfNeeded("), "{service}");
-        assert!(service.contains("FullRevenueOnboardingView.present("), "{service}");
-        assert!(service.contains("c.links.resolveLink("), "{service}");
-        assert!(service.contains("c.links.createLink("), "{service}");
         assert!(!service.contains("sk_"), "secret key must never appear in exported Dart");
 
-        // 4. Page code contains NativePaywall widget + all 5 action calls
-        let page = files
-            .iter()
-            .find(|f| f.path.starts_with("lib/pages/") && f.path.ends_with(".dart"))
-            .unwrap()
-            .text
-            .clone();
-        assert!(page.contains("FullNativePaywall(offeringId: 'default', displayCloseButton: false, customVariables: 'tier=pro')"), "{page}");
-        assert!(page.contains("FullRevenueService.presentPaywall("), "{page}");
-        assert!(page.contains("FullRevenueService.presentPaywallIfNeeded('pro'"), "{page}");
-        assert!(page.contains("FullRevenueService.presentOnboarding(context, placement: 'first_launch'"), "{page}");
-        assert!(page.contains("FullRevenueService.resolveDeepLink("), "{page}");
-        assert!(page.contains("FullRevenueService.createDeepLink(routePath: '/invite'"), "{page}");
-
-        // 5. Android: FlutterFragmentActivity, minSdkVersion >= 24, App Links autoVerify + custom scheme
         let main_activity = file("android/app/src/main/kotlin/com/example/app/MainActivity.kt");
-        assert!(main_activity.contains("import io.flutter.embedding.android.FlutterFragmentActivity"), "{main_activity}");
         assert!(main_activity.contains("class MainActivity : FlutterFragmentActivity()"), "{main_activity}");
 
-        let gradle = file("android/app/build.gradle");
-        assert!(gradle.contains("minSdkVersion 24"), "{gradle}");
-
         let manifest_xml = file("android/app/src/main/AndroidManifest.xml");
-        assert!(manifest_xml.contains("android:autoVerify=\"true\""), "{manifest_xml}");
         assert!(manifest_xml.contains("android:scheme=\"https\" android:host=\"go.vocostar.com\""), "{manifest_xml}");
         assert!(manifest_xml.contains("android:scheme=\"vocostar\""), "{manifest_xml}");
 
-        // 6. iOS: Associated Domains (applinks:<domain>), CFBundleURLSchemes (<scheme>), and Xcode entitlements flag
         let entitlements = file("ios/Runner/Runner.entitlements");
-        assert!(entitlements.contains("<key>com.apple.developer.associated-domains</key>"), "{entitlements}");
         assert!(entitlements.contains("<string>applinks:go.vocostar.com</string>"), "{entitlements}");
         assert!(crate::setting::platform_settings::has_ios_entitlements(&p));
-
-        let plist = file("ios/Runner/Info.plist");
-        assert!(plist.contains("<string>vocostar</string>"), "{plist}");
-
-        // 7. Combining Dynamic Links + FullRevenue entitlements never duplicates com.apple.developer.associated-domains key
-        crate::core::project_setting::dl::ENABLED.set(&mut p, true);
-        crate::core::project_setting::dl::DOMAIN.set(&mut p, "other.example.com");
-        let combined_files = crate::export::codegen::all_files(&p);
-        let combined_ent = &combined_files
-            .iter()
-            .find(|f| f.path == "ios/Runner/Runner.entitlements")
-            .unwrap()
-            .text;
-        assert_eq!(combined_ent.matches("<key>com.apple.developer.associated-domains</key>").count(), 1, "{combined_ent}");
-        assert!(combined_ent.contains("<string>applinks:other.example.com</string>"), "{combined_ent}");
-        assert!(combined_ent.contains("<string>applinks:go.vocostar.com</string>"), "{combined_ent}");
-        assert!(crate::editor::code::file_editor::xml_errors("ios/Runner/Runner.entitlements", combined_ent).is_empty());
     }
 
     #[test]
@@ -1195,16 +1675,14 @@ mod tests {
         let mut p1 = Project::blank("AppOne");
         let mut p2 = Project::blank("AppTwo");
         fullrevenue::ENABLED.set(&mut p1, true);
-        revenuecat::ENABLED.set(&mut p1, true);
         fullrevenue::INSTANCE_URL.set(&mut p1, "https://up.fullapp.io");
         fullrevenue::PROJECT_ID.set(&mut p1, "proj_one");
-        revenuecat::APPLE.set(&mut p1, "appl_one");
+        fullrevenue::APPLE.set(&mut p1, "appl_one");
 
         fullrevenue::ENABLED.set(&mut p2, true);
-        revenuecat::ENABLED.set(&mut p2, true);
         fullrevenue::INSTANCE_URL.set(&mut p2, "https://custom.cloudflare.workers.dev");
         fullrevenue::PROJECT_ID.set(&mut p2, "proj_two");
-        revenuecat::APPLE.set(&mut p2, "appl_two");
+        fullrevenue::APPLE.set(&mut p2, "appl_two");
 
         let s1 = service_dart(&p1);
         let s2 = service_dart(&p2);

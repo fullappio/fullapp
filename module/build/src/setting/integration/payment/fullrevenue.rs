@@ -323,9 +323,8 @@ fn action_button(ui: &mut Ui, x: f32, y: f32, text: &str, id: &str, primary: boo
     (x + w + 10.0, clicked)
 }
 
-/// Renders the FullRevenue Dynamic Connect and Paywalls & Deep Links cards inside RevenueCat settings.
-/// Returns the bottom y coordinate.
-pub fn draw_cards(p: &mut Project, ui: &mut Ui, x: f32, right: f32, top: f32) -> f32 {
+/// Renders the FullRevenue Dynamic Connect card inside Settings › FullRevenue.
+pub fn draw_connect_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, top: f32) -> f32 {
     let ctx = ui.ctx().clone();
     let mut st: UiState = k::get(&ctx, VIEW_KEY);
     poll_job(p, &ctx, &mut st);
@@ -344,22 +343,6 @@ pub fn draw_cards(p: &mut Project, ui: &mut Ui, x: f32, right: f32, top: f32) ->
         &t!("build-setting-fullrevenue-title"),
         Some(t!("build-setting-fullrevenue-subtitle").as_str()),
         |ui, st, mut y| {
-            // Enable switch
-            let mut fr_on = fullrevenue::ENABLED.on(p);
-            if k::switch_row_gap(
-                ui,
-                left,
-                y,
-                &mut fr_on,
-                &t!("build-setting-fullrevenue-enable"),
-                k::BODY,
-                color(ui, Role::FormText),
-                42.0,
-            ) {
-                fullrevenue::ENABLED.set(p, fr_on);
-            }
-            y += 28.0;
-
             // Instance URL + Preset chips
             k::label(ui, left, y, &t!("build-setting-fullrevenue-instance-url"), false);
             let url_rect = Rect::from_min_size(pos2(left, y + LABEL_TO_FIELD), vec2(width, FIELD_H));
@@ -652,12 +635,25 @@ pub fn draw_cards(p: &mut Project, ui: &mut Ui, x: f32, right: f32, top: f32) ->
         },
     ) + 17.0;
 
+    k::set(&ctx, VIEW_KEY, st);
+    y
+}
+
+/// Renders the FullRevenue Paywalls & Deep Links card inside Settings › FullRevenue.
+pub fn draw_paywalls_links_card(p: &mut Project, ui: &mut Ui, x: f32, right: f32, top: f32) -> f32 {
+    let ctx = ui.ctx().clone();
+    let mut st: UiState = k::get(&ctx, VIEW_KEY);
+
+    let left = x + PAD;
+    let width = (right - x - 2.0 * PAD).max(260.0);
+    let col = ((width - GAP) / 2.0).max(160.0);
+
     let y = card(
         ui,
         &mut st,
         x,
         right,
-        y,
+        top,
         "paywalls-links",
         &t!("build-setting-fullrevenue-paywalls-links-title"),
         Some(t!("build-setting-fullrevenue-paywalls-links-subtitle").as_str()),
@@ -880,13 +876,13 @@ mod tests {
         };
         let size = h.size;
 
-        // 1. Open Project Settings -> In App Purchases -> RevenueCat
+        // 1. Open Project Settings -> In App Purchases -> FullRevenue (independent provider!)
         let mut app = FlowApp::for_test_sample(&h.ctx);
         app.view = View::Editor;
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::setting::index_of("In App Purchases").unwrap();
-        app.schema.settings_focus = Some("RevenueCat".into());
-        revenuecat::ENABLED.set(app.project.setup(), true);
+        app.schema.settings_focus = Some("FullRevenue".into());
+        fullrevenue::ENABLED.set(app.project.setup(), true);
         for _ in 0..4 {
             h.run_frame(&mut app, vec![]);
         }
@@ -933,14 +929,15 @@ mod tests {
         let (out_settings, texts) = h.wait_until(
             &mut app,
             |p_app, txts| {
-                !revenuecat::APPLE.is_blank(&p_app.project)
-                    && !revenuecat::GOOGLE.is_blank(&p_app.project)
+                !fullrevenue::APPLE.is_blank(&p_app.project)
+                    && !fullrevenue::GOOGLE.is_blank(&p_app.project)
                     && txts.iter().any(|t| t.contains("Synced \"FullApp UI E2E\""))
             },
             "Sync manifest",
         );
-        assert!(revenuecat::APPLE.get(&app.project).starts_with("appl_"));
-        assert!(revenuecat::GOOGLE.get(&app.project).starts_with("goog_"));
+        assert!(fullrevenue::APPLE.get(&app.project).starts_with("appl_"));
+        assert!(fullrevenue::GOOGLE.get(&app.project).starts_with("goog_"));
+        assert!(!revenuecat::ENABLED.on(&app.project));
         assert!(fullrevenue::TEST_STORE_KEY.get(&app.project).starts_with("test_"));
         assert_eq!(fullrevenue::DEEP_LINK_SCHEME.get(&app.project), "fullappe2e");
         assert_eq!(fullrevenue::DEEP_LINK_APPLE_TEAM_ID.get(&app.project), "TEAM123456");

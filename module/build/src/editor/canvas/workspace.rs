@@ -26,6 +26,14 @@ fn page_body(app: &mut FlowApp, ui: &mut Ui, shell: &mut fullapp_module::Shell) 
         app.screens.embed_ui(ui, shell);
         return;
     }
+    if app.left == LeftTab::Onboarding {
+        crate::fullrevenue::onboarding_page(app, ui);
+        return;
+    }
+    if app.left == LeftTab::Paywall {
+        crate::fullrevenue::paywall_page(app, ui);
+        return;
+    }
     if app.left == LeftTab::Storyboard {
         crate::editor::canvas::storyboard::board(&mut app.story, &mut app.canvas, &mut app.editor, ui);
         return;

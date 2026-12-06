@@ -1461,3 +1461,6 @@ build-ai-adv-auto-checkpoint-desc = Enregistre automatiquement une version du pr
 
 
 
+
+build-studio-tab-onboarding = Onboarding
+build-studio-tab-paywall = Paywall
