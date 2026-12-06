@@ -327,14 +327,18 @@ fn draw_tab_bar(ai: &mut AiBuilder, ui: &mut Ui, x: f32, right: f32, project_con
 }
 
 fn scroll_card_area(ui: &mut Ui, area: Rect, salt: &str, body: impl FnOnce(&mut Ui, f32, f32)) {
+    let clip = ui.clip_rect().intersect(area);
+    if !clip.is_positive() {
+        return;
+    }
     ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-        ui.set_clip_rect(area);
+        ui.set_clip_rect(clip);
         egui::ScrollArea::vertical()
             .id_salt(salt)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                let w = (area.width() - 10.0).max(280.0);
+                let w = (area.width() - 16.0).max(280.0);
                 ui.set_width(w);
                 body(ui, area.left(), w);
                 kit::space(ui, 20.0);
@@ -1523,26 +1527,30 @@ fn prompt_editor_row(
     let ink = color(ui, Tone::FormText);
     let muted = color(ui, Tone::FormTextMuted);
     let mut edited = false;
-    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-        ui.set_clip_rect(inner);
-        egui::ScrollArea::vertical()
-            .id_salt((id, "scroll"))
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let mut te = egui::TextEdit::multiline(&mut buf)
-                    .id(id)
-                    .frame(false)
-                    .font(kit::regular(11.5))
-                    .text_color(ink)
-                    .desired_width((inner.width() - 8.0).max(120.0));
-                if !hint.is_empty() {
-                    te = te.hint_text(egui::RichText::new(hint).color(muted).font(kit::regular(11.5)));
-                }
-                if ui.add(te).changed() {
-                    edited = true;
-                }
-            });
-    });
+    let clip = ui.clip_rect().intersect(inner);
+    if clip.is_positive() {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+            ui.set_clip_rect(clip);
+            egui::ScrollArea::vertical()
+                .id_salt((id, "scroll"))
+                .enable_scrolling(focused)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let mut te = egui::TextEdit::multiline(&mut buf)
+                        .id(id)
+                        .frame(false)
+                        .font(kit::regular(11.5))
+                        .text_color(ink)
+                        .desired_width((inner.width() - 8.0).max(120.0));
+                    if !hint.is_empty() {
+                        te = te.hint_text(egui::RichText::new(hint).color(muted).font(kit::regular(11.5)));
+                    }
+                    if ui.add(te).changed() {
+                        edited = true;
+                    }
+                });
+        });
+    }
 
     if edited {
         if default_text.is_empty() {
