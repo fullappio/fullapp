@@ -36,6 +36,7 @@ pub fn active(p: &Project) -> bool { enabled(p) && configured(p) }
 pub fn turn_on(p: &mut Project, on: bool) {
     appwrite::ENABLED.set(p, on);
     if on && appwrite::ENDPOINT.is_blank(p) { appwrite::ENDPOINT.set(p, DEFAULT_ENDPOINT); }
+    if !on { appwrite::PUSH.set(p, false); }
 }
 
 pub fn auth(p: &Project) -> bool {

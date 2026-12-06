@@ -497,9 +497,12 @@ impl ProviderConfig {
             if !self.is_hidden(slug) {
                 self.hidden_models.push(slug.to_string());
             }
-            self.favorite_models.retain(|m| m != slug);
+            self.favorite_models.retain(|m| !m.eq_ignore_ascii_case(slug));
+            if self.model.trim().eq_ignore_ascii_case(slug.trim()) {
+                self.model.clear();
+            }
         } else {
-            self.hidden_models.retain(|m| m != slug);
+            self.hidden_models.retain(|m| !m.eq_ignore_ascii_case(slug));
         }
     }
 
@@ -516,10 +519,13 @@ impl ProviderConfig {
     }
 
     pub fn remove_custom_model(&mut self, slug: &str) {
-        self.custom_models.retain(|m| m != slug);
-        self.favorite_models.retain(|m| m != slug);
-        self.hidden_models.retain(|m| m != slug);
-        self.model_order.retain(|m| m != slug);
+        self.custom_models.retain(|m| !m.eq_ignore_ascii_case(slug));
+        self.favorite_models.retain(|m| !m.eq_ignore_ascii_case(slug));
+        self.hidden_models.retain(|m| !m.eq_ignore_ascii_case(slug));
+        self.model_order.retain(|m| !m.eq_ignore_ascii_case(slug));
+        if self.model.trim().eq_ignore_ascii_case(slug.trim()) {
+            self.model.clear();
+        }
     }
 
     pub fn move_model(&mut self, id: ProviderId, discovered: &[String], slug: &str, up: bool) {
@@ -790,6 +796,10 @@ impl AiConfig {
         p.enabled = enabled;
         if enabled {
             p.removed = false;
+        } else if self.active == id {
+            if let Some(next) = self.enabled_providers().into_iter().next() {
+                self.active = next;
+            }
         }
     }
 

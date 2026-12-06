@@ -83,10 +83,15 @@ fn list(app: &mut FlowApp, ui: &mut Ui, names: &[&'static str], selected: &mut S
     let pointer = ui.input(|i| i.pointer.interact_pos());
     for (i, name) in names.iter().enumerate() {
         let rect = Rect::from_min_size(pos2(ui.cursor().left() + 8.0, top + i as f32 * LIST_ROW), vec2(width - 16.0, LIST_ROW));
-        let row = ui.interact(rect, ui.id().with(("backend-row", *name)), Sense::click());
         let track = Rect::from_min_size(pos2(rect.right() - 12.0 - 30.0, rect.center().y - 8.5), vec2(30.0, 17.0));
-        let switch = ui.interact(track.expand(3.0), Id::new(("backend-enable", *name)), Sense::click());
         let grip = Rect::from_center_size(pos2(rect.left() + 14.0, rect.top() + 19.0), vec2(16.0, 22.0));
+        // Strictly disjoint hit rects so row clicks never steal switch toggles or drag grips.
+        let row_hit = Rect::from_min_max(
+            pos2(grip.right() + 2.0, rect.top()),
+            pos2((track.left() - 6.0).max(grip.right() + 40.0), rect.bottom()),
+        );
+        let row = ui.interact(row_hit, ui.id().with(("backend-row", *name)), Sense::click());
+        let switch = ui.interact(track.expand(3.0), Id::new(("backend-enable", *name)), Sense::click());
         let drag = ui.interact(grip, Id::new(("backend-drag", *name)), Sense::click_and_drag());
         let on = enabled(app, name);
         if switch.clicked() {

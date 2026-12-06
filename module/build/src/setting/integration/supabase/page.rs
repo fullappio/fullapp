@@ -67,6 +67,8 @@ pub fn advanced_settings(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
 /// rallumer la retrouve. Seul « Déconnecter » l'oublie.
 pub fn turn_off(p: &mut Project, ctx: &egui::Context) {
     supabase::ENABLED.set(p, false);
+    supabase::PUSH.set(p, false);
+    crate::core::project_setting::local::SUPABASE.clear(p);
     let mut v: View = fullapp_ui::control::get(ctx, VIEW);
     if let Some(pending) = v.oauth.take() { pending.cancel(); }
     v.panel = None;

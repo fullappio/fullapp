@@ -109,6 +109,10 @@ pub fn switch_to(app: &mut crate::studio::FlowApp, ctx: &egui::Context, on: bool
     let p = app.project.scope();
     if on || !fx::connected(p) {
         firebase::ENABLED.set(p, on);
+        if !on {
+            crate::core::project_setting::local::FIREBASE.clear(p);
+            crate::core::project_setting::local::FIREBASE_REFS.clear(p);
+        }
         return;
     }
     let mut v: View = k::get(ctx, "firebase-view");

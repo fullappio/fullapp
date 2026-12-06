@@ -487,11 +487,11 @@ pub fn uses_fullrevenue_actions(p: &Project) -> bool {
 /// True when the project should pull the `fullappio/purchases-flutter` fork (`fullrevenue/main-patches`)
 /// and `purchases_ui_flutter` instead of the stock pub.dev `purchases_flutter: 10.2.3`.
 pub fn uses_fork(p: &Project) -> bool {
-    active(p) || fullrevenue::NATIVE_PAYWALLS.on(p) || uses_native_paywall_widget(p)
+    active(p) || uses_native_paywall_widget(p)
 }
 
 pub fn exports_service(p: &Project) -> bool {
-    active(p) || fullrevenue::NATIVE_PAYWALLS.on(p) || uses_native_paywall_widget(p) || uses_fullrevenue_actions(p)
+    active(p) || uses_native_paywall_widget(p) || uses_fullrevenue_actions(p)
 }
 
 pub fn needs_fragment_activity(p: &Project) -> bool {

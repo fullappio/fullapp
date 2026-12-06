@@ -233,8 +233,7 @@ fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() 
     let size = [1440.0, 900.0];
     app.layout.set_open(Pane::Provider, &mut app.ai.open, true, size[0]);
     // Simulate Gemini (index 2) enabled but unconfigured with empty chat.
-    app.ai.config.set_enabled(fullapp_agent::provider::ProviderId::Gemini, true);
-    app.ai.sel = 2;
+    app.ai.select_provider(fullapp_agent::provider::ProviderId::Gemini);
     app.ai.checked = true;
     {
         let mut st = app.ai.status.lock().unwrap();
@@ -353,4 +352,209 @@ fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() 
     app.ai.config.set_enabled(ProviderId::Gemini, true);
     assert!(!app.ai.config.is_removed(ProviderId::Gemini));
     assert!(app.ai.config.visible_providers().contains(&ProviderId::Gemini));
+
+    // Chat panel width must not be capped at 480px: dragging its right border widens it freely past 800px.
+    assert!(
+        crate::studio::layout::provider_max_width(1440.0) >= 1200.0,
+        "provider_max_width should allow widening freely"
+    );
+    app.ai.chat.lock().unwrap().extend([
+        crate::ai::builder::line(crate::ai::builder::Role::User, "Explain the layout"),
+        crate::ai::builder::line(
+            crate::ai::builder::Role::Agent,
+            "## Summary\n\n- Supports **bold**, *italic*, `code`, and tables.\n\n| Col | Val |\n|---|---|\n| A | 1 |\n\n> Quoted note",
+        ),
+    ]);
+    let _ = frame(&ctx, &mut app, [1440.0, 900.0], vec![]);
+    let dock_rect = ctx
+        .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("ai_agent_dock_rect")))
+        .expect("ai_agent_dock_rect must be recorded");
+    let border_x = dock_rect.right();
+    let drag_y = dock_rect.center().y;
+    let target_x = border_x + 560.0;
+    let _ = frame(
+        &ctx,
+        &mut app,
+        [1440.0, 900.0],
+        vec![
+            egui::Event::PointerMoved(egui::pos2(border_x, drag_y)),
+            egui::Event::PointerButton {
+                pos: egui::pos2(border_x, drag_y),
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    let _ = frame(
+        &ctx,
+        &mut app,
+        [1440.0, 900.0],
+        vec![egui::Event::PointerMoved(egui::pos2(target_x, drag_y))],
+    );
+    let _ = frame(
+        &ctx,
+        &mut app,
+        [1440.0, 900.0],
+        vec![egui::Event::PointerButton {
+            pos: egui::pos2(target_x, drag_y),
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    let _ = frame(&ctx, &mut app, [1440.0, 900.0], vec![]);
+    assert!(
+        app.layout.provider_width >= 800.0,
+        "dragging chat panel right border must widen it past 480px (got {})",
+        app.layout.provider_width
+    );
+}
+
+#[test]
+fn settings_toggle_activation_and_deactivation_have_no_leaks_or_conflicts() {
+    use fullapp_agent::provider::ProviderId;
+    use fullapp_build_core::core::project_setting::{self as ps, admob, appwrite, firebase, fullrevenue, ga, local, push, supabase};
+    use fullapp_build_core::setting::app_setting::{auth, push as push_setting};
+    use fullapp_build_core::setting::integration::appwrite as appwrite_setting;
+    use fullapp_build_core::setting::integration::payment::fullrevenue as fullrevenue_setting;
+    use fullapp_build_core::setting::integration::supabase::page as supabase_setting;
+    use fullapp_build_core::setting::project_setup::firebase::export as firebase_export;
+
+    let ctx = egui::Context::default();
+    let mut app = crate::studio::FlowApp::for_test_sample(&ctx);
+
+    // 1. Firebase with local emulator flag: disabling Firebase must stay OFF and clear local emulator flags.
+    firebase::ENABLED.set(app.project.scope(), true);
+    local::FIREBASE.set(app.project.scope(), true);
+    local::FIREBASE_REFS.set(app.project.scope(), "1");
+    assert!(firebase_export::enabled(&app.project));
+    crate::setting::project_setup::firebase::page::switch_to(&mut app, &ctx, false);
+    assert!(!firebase_export::enabled(&app.project), "Firebase must stay OFF after deactivation even if local emulator was enabled");
+    assert!(!local::FIREBASE.on(&app.project), "local.firebase must be cleared on Firebase deactivation");
+    assert!(local::FIREBASE_REFS.raw(&app.project).is_none(), "local.firebase_refs must be cleared on Firebase deactivation");
+
+    // 2. Supabase & Appwrite deactivation must clear dependent push & local flags.
+    supabase::ENABLED.set(app.project.scope(), true);
+    supabase::PUSH.set(app.project.scope(), true);
+    local::SUPABASE.set(app.project.scope(), true);
+    assert!(push_setting::supabase_push_active(&app.project));
+    crate::setting::integration::supabase::page::turn_off(app.project.scope(), &ctx);
+    assert!(!supabase::ENABLED.on(&app.project));
+    assert!(!supabase::PUSH.on(&app.project));
+    assert!(!local::SUPABASE.on(&app.project));
+    assert!(!push_setting::supabase_push_active(&app.project));
+
+    supabase::ENABLED.set(app.project.scope(), true);
+    supabase::PUSH.set(app.project.scope(), true);
+    local::SUPABASE.set(app.project.scope(), true);
+    supabase_setting::reset(app.project.scope());
+    assert!(!supabase::ENABLED.on(&app.project));
+    assert!(!supabase::PUSH.on(&app.project));
+    assert!(!local::SUPABASE.on(&app.project));
+
+    appwrite_setting::turn_on(app.project.scope(), true);
+    appwrite::PUSH.set(app.project.scope(), true);
+    assert!(push_setting::appwrite_push_active(&app.project));
+    appwrite_setting::turn_on(app.project.scope(), false);
+    assert!(!appwrite::ENABLED.on(&app.project));
+    assert!(!appwrite::PUSH.on(&app.project));
+    assert!(!push_setting::appwrite_push_active(&app.project));
+
+    // 3. Push Notifications deactivation must clear ALL dependent push sub-flags (FCM, scheduling, auto-prompt, Supabase/Appwrite push).
+    firebase_export::connect_for_tests(app.project.scope(), "demo-clean-push");
+    supabase::ENABLED.set(app.project.scope(), true);
+    appwrite::ENABLED.set(app.project.scope(), true);
+    push_setting::set_enabled(app.project.scope(), true);
+    push::BACKEND.set(app.project.scope(), "Supabase");
+    push::SCHEDULING.set(app.project.scope(), true);
+    push::PERMISSION_ON_LAUNCH.set(app.project.scope(), true);
+    push::USE_FCM_TRANSPORT.set(app.project.scope(), true);
+    supabase::PUSH.set(app.project.scope(), true);
+    appwrite::PUSH.set(app.project.scope(), true);
+    assert!(push_setting::uses_fcm_transport(&app.project));
+    assert!(push_setting::fcm_bridge_active(&app.project));
+    assert!(push_setting::ios_push_active(&app.project));
+    assert!(push_setting::auto_prompt(&app.project));
+    push_setting::set_enabled(app.project.scope(), false);
+    assert!(!push_setting::enabled(&app.project));
+    assert!(!push_setting::uses_fcm_transport(&app.project));
+    assert!(!push_setting::fcm_bridge_active(&app.project));
+    assert!(!push_setting::supabase_push_active(&app.project));
+    assert!(!push_setting::appwrite_push_active(&app.project));
+    assert!(!push_setting::ios_push_active(&app.project));
+    assert!(!push_setting::auto_prompt(&app.project));
+    assert!(!push_setting::scheduling(&app.project));
+    assert!(push_setting::issues(&app.project).is_empty());
+
+    // 4. FullRevenue deactivation must NOT leak NATIVE_PAYWALLS into uses_fork() or exports_service().
+    fullrevenue::ENABLED.set(app.project.scope(), true);
+    fullrevenue::NATIVE_PAYWALLS.set(app.project.scope(), true);
+    assert!(fullrevenue_setting::active(&app.project));
+    assert!(fullrevenue_setting::uses_fork(&app.project));
+    assert!(fullrevenue_setting::exports_service(&app.project));
+    fullrevenue::ENABLED.set(app.project.scope(), false);
+    assert!(!fullrevenue_setting::active(&app.project));
+    assert!(!fullrevenue_setting::uses_fork(&app.project), "FullRevenue disabled must never leak uses_fork via NATIVE_PAYWALLS");
+    assert!(!fullrevenue_setting::exports_service(&app.project), "FullRevenue disabled must never leak exports_service via NATIVE_PAYWALLS");
+
+    // 5. Auth type switch (Firebase Auth -> Appwrite) must clear unsupported providers (no APPWRITE_UNSUPPORTED conflict).
+    ps::auth::ENABLED.set(app.project.scope(), true);
+    auth::set_type(app.project.scope(), "Firebase Auth");
+    for prov in ["Email", "Google", "Facebook", "Phone", "GitHub"] {
+        ps::auth::provider(prov).set(app.project.scope(), true);
+    }
+    auth::set_type(app.project.scope(), "Appwrite");
+    assert!(ps::auth::provider("Email").on(&app.project));
+    assert!(ps::auth::provider("Google").on(&app.project));
+    assert!(!ps::auth::provider("Facebook").on(&app.project), "Facebook must be cleared when switching to Appwrite");
+    assert!(!ps::auth::provider("Phone").on(&app.project), "Phone must be cleared when switching to Appwrite");
+    assert!(!ps::auth::provider("GitHub").on(&app.project), "GitHub must be cleared when switching to Appwrite");
+    assert!(
+        !auth::issues(&app.project)
+            .iter()
+            .any(|(_, msg)| msg.contains("Appwrite authentication does not support")),
+        "switching Auth type to Appwrite must leave zero unsupported provider conflicts"
+    );
+
+    // 6. Exported project YAML must never emit true sub-flags when parent features are disabled.
+    ga::ENABLED.set(app.project.scope(), false);
+    ga::PAGE_VIEW.set(app.project.scope(), true);
+    admob::ENABLED.set(app.project.scope(), false);
+    admob::TEST_ADS.set(app.project.scope(), true);
+    push::ENABLED.set(app.project.scope(), false);
+    push::PERMISSION_ON_LAUNCH.set(app.project.scope(), true);
+    let yaml_files = fullapp_build_core::export::project_yaml::files(&app.project);
+    let ga_yaml = &yaml_files.iter().find(|f| f.0 == "firebase-analytics.yaml").unwrap().1;
+    assert!(ga_yaml.contains("onPageLoad: false"), "disabled GA must emit onPageLoad: false, got:\n{ga_yaml}");
+    let admob_yaml = &yaml_files.iter().find(|f| f.0 == "ad-mob.yaml").unwrap().1;
+    assert!(admob_yaml.contains("showTestAds: false"), "disabled AdMob must emit showTestAds: false, got:\n{admob_yaml}");
+    let push_yaml = &yaml_files.iter().find(|f| f.0 == "push-notifications.yaml").unwrap().1;
+    assert!(
+        push_yaml.contains("autoPromptUsersForNotificationsPermission: false"),
+        "disabled Push must emit autoPromptUsersForNotificationsPermission: false, got:\n{push_yaml}"
+    );
+
+    // 7. AI Providers: hiding/removing the active model clears pcfg.model, and disabling active provider syncs sel & active.
+    app.ai.config.set_enabled(ProviderId::Claude, true);
+    app.ai.config.set_enabled(ProviderId::Codex, true);
+    app.ai.select_provider(ProviderId::Claude);
+    app.ai.config.provider_mut(ProviderId::Claude).add_custom_model("claude-custom-test");
+    app.ai.config.provider_mut(ProviderId::Claude).model = "claude-custom-test".into();
+    app.ai.config.provider_mut(ProviderId::Claude).set_hidden("claude-custom-test", true);
+    assert!(
+        app.ai.config.provider(ProviderId::Claude).model.is_empty(),
+        "hiding the active model must clear pcfg.model"
+    );
+    app.ai.config.provider_mut(ProviderId::Claude).set_hidden("claude-custom-test", false);
+    app.ai.config.provider_mut(ProviderId::Claude).model = "claude-custom-test".into();
+    app.ai.config.provider_mut(ProviderId::Claude).remove_custom_model("claude-custom-test");
+    assert!(
+        app.ai.config.provider(ProviderId::Claude).model.is_empty(),
+        "removing the active custom model must clear pcfg.model"
+    );
+    app.ai.config.set_enabled(ProviderId::Claude, false);
+    app.ai.reconcile_active();
+    assert_ne!(app.ai.config.active, ProviderId::Claude, "disabling active provider must switch active to an enabled provider");
+    assert_eq!(app.ai.sel, app.ai.config.active.index(), "ai.sel must stay synchronized with ai.config.active");
 }

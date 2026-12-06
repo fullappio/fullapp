@@ -564,7 +564,7 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
         let i = provider.index();
         let pcfg = ai.config.provider(provider);
         let enabled = pcfg.enabled;
-        let is_active = ai.sel == i;
+        let is_active = ai.sel == i && ai.config.is_enabled(provider);
         let is_inspected = ai.inspect_provider == i;
         let (subtitle, sub_color) = provider_status_subtitle(ai, provider, &statuses[i], ui);
         let ver = compact_version(&statuses[i].version);
@@ -580,18 +580,8 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
         if switch.clicked() {
             let next = !enabled;
             ai.config.set_enabled(provider, next);
-            if !next && ai.sel == i {
-                if let Some(other) = ai
-                    .config
-                    .enabled_providers()
-                    .into_iter()
-                    .find(|&p| p != provider)
-                {
-                    ai.select_provider(other);
-                } else {
-                    ai.save_config();
-                }
-            } else if next && !ai.config.enabled_providers().iter().any(|&p| p != provider) {
+            ai.reconcile_active();
+            if next && ai.config.enabled_providers().len() == 1 {
                 ai.select_provider(provider);
             } else {
                 ai.save_config();
@@ -815,7 +805,7 @@ fn provider_detail(
 ) {
     let i = provider.index();
     let cli = provider.cli();
-    let is_active = ai.sel == i;
+    let is_active = ai.sel == i && ai.config.is_enabled(provider);
     let w = (right - x).max(240.0);
     let mut cfg_changed = false;
 

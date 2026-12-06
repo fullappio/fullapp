@@ -1520,3 +1520,7 @@ build-ai-no-providers-yet = No provider is enabled yet. Enable one in Settings.
 build-ai-custom-model-placeholder = e.g. { $example }
 build-ai-remove-provider = Remove provider
 build-ai-no-visible-providers = No providers yet. Click "+ Add provider" to add one.
+build-ai-show-full-message = Show full message
+build-ai-show-less = Show less
+build-ai-copy = Copy
+build-ai-copied = Copied

@@ -14,9 +14,19 @@ pub const WORKSPACE_DEFAULT: f32 = 200.0;
 pub const WORKSPACE_MIN: f32 = 180.0;
 pub const WORKSPACE_MAX: f32 = 300.0;
 
-pub const PROVIDER_DEFAULT: f32 = 310.0;
+pub const PROVIDER_DEFAULT: f32 = 340.0;
 pub const PROVIDER_MIN: f32 = 260.0;
-pub const PROVIDER_MAX: f32 = 480.0;
+pub const PROVIDER_MAX: f32 = 1600.0;
+
+/// Maximum resizable width of the chat Provider pane for the current viewport.
+/// Allows expanding freely across almost the entire window while keeping the icon rail & workspace reachable.
+pub fn provider_max_width(viewport_w: f32) -> f32 {
+    if viewport_w > 0.0 {
+        (viewport_w - 220.0).max(PROVIDER_MIN)
+    } else {
+        PROVIDER_MAX
+    }
+}
 
 pub const LEFT_DEFAULT: f32 = 268.0;
 pub const LEFT_MIN: f32 = 256.0;

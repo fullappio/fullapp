@@ -196,6 +196,8 @@ pub fn reset(p: &mut Project) {
     let fields: [&setting::Key; 7] = [&supabase::URL, &supabase::ANON_KEY, &supabase::URL_VARIABLE, &supabase::ANON_KEY_VARIABLE, &supabase::PROJECT_REF, &supabase::PROJECT_NAME, &supabase::ORGANIZATION];
     p.settings.retain(|k, _| !fields.iter().any(|f| k == f.name() || (k.starts_with(crate::core::project_setting::environment::PREFIX) && k.ends_with(&format!(".{}", f.name())))));
     supabase::ENABLED.set(p, false);
+    supabase::PUSH.set(p, false);
+    crate::core::project_setting::local::SUPABASE.clear(p);
 }
 
 pub fn issues(p: &Project) -> Vec<(u8, String)> {

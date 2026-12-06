@@ -71,7 +71,13 @@ fn logo(ui: &Ui, provider: Provider, rect: Rect) {
 
 fn enabled(app: &FlowApp, provider: Provider) -> bool { pay::enabled(&app.project, provider) }
 
-fn turn(app: &mut FlowApp, provider: Provider, on: bool) { provider.enabled_key().set(app.project.scope(), on); }
+fn turn(app: &mut FlowApp, provider: Provider, on: bool) {
+    let p = app.project.scope();
+    provider.enabled_key().set(p, on);
+    if !on && provider == Provider::FullRevenue {
+        crate::core::project_setting::fullrevenue::NATIVE_PAYWALLS.set(p, false);
+    }
+}
 
 fn list(app: &mut FlowApp, ui: &mut Ui, view: &mut View) {
     let width = ui.available_width();
@@ -86,10 +92,15 @@ fn list(app: &mut FlowApp, ui: &mut Ui, view: &mut View) {
     let mut reorder: Option<(usize, usize)> = None;
     for (index, provider) in order.iter().copied().enumerate() {
         let rect = Rect::from_min_size(pos2(ui.cursor().left() + 8.0, top + index as f32 * LIST_ROW), vec2(width - 16.0, LIST_ROW));
-        let row = ui.interact(rect, ui.id().with(("purchase-row", provider.name())), Sense::click());
         let track = Rect::from_min_size(pos2(rect.right() - 12.0 - 30.0, rect.center().y - 8.5), vec2(30.0, 17.0));
-        let switch = ui.interact(track.expand(3.0), Id::new(("purchase-enable", provider.name())), Sense::click());
         let grip = Rect::from_center_size(pos2(rect.left() + 14.0, rect.top() + 19.0), vec2(16.0, 22.0));
+        // Strictly disjoint hit rects so row clicks never steal switch toggles or drag grips.
+        let row_hit = Rect::from_min_max(
+            pos2(grip.right() + 2.0, rect.top()),
+            pos2((track.left() - 6.0).max(grip.right() + 40.0), rect.bottom()),
+        );
+        let row = ui.interact(row_hit, ui.id().with(("purchase-row", provider.name())), Sense::click());
+        let switch = ui.interact(track.expand(3.0), Id::new(("purchase-enable", provider.name())), Sense::click());
         let drag = ui.interact(grip, Id::new(("purchase-drag-handle", provider.name())), Sense::click_and_drag());
         let on = enabled(app, provider);
         if switch.clicked() {

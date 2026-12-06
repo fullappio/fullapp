@@ -116,6 +116,22 @@ pub fn set_enabled(p: &mut Project, on: bool) {
     }
 }
 
+/// Switches the authentication provider type. When switching to a concrete provider-based
+/// auth type (Firebase Auth, Supabase, Appwrite), clears any provider flags not supported by
+/// that backend so stale providers cannot cause conflicts; switching to Custom/Unset preserves
+/// hidden provider settings (which are inert while Custom/Unset is active).
+pub fn set_type(p: &mut Project, kind: &str) {
+    setting::auth::TYPE.set(p, kind);
+    let supported: Vec<&str> = providers_of(kind).iter().map(|pr| pr.name).collect();
+    if !supported.is_empty() {
+        for all_name in ["Google", "Apple", "Email", "Facebook", "Phone", "GitHub", "Anonymous"] {
+            if !supported.contains(&all_name) && provider_enabled(p, all_name) {
+                set_provider_enabled(p, all_name, false);
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PageRef { Page(u64), Library(String, String) }
 pub const LIBRARY_REF: &str = "library:";

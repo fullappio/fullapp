@@ -1557,3 +1557,7 @@ build-ai-no-providers-yet = Aucun fournisseur n’est activé. Activez-en un dan
 build-ai-custom-model-placeholder = ex. { $example }
 build-ai-remove-provider = Supprimer le fournisseur
 build-ai-no-visible-providers = Aucun fournisseur. Cliquez sur « + Ajouter un fournisseur » pour en ajouter un.
+build-ai-show-full-message = Afficher tout le message
+build-ai-show-less = Réduire
+build-ai-copy = Copier
+build-ai-copied = Copié

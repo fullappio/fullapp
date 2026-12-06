@@ -40,7 +40,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let labels: Vec<String> = TYPES.iter().map(|(_, l)| type_label(l)).collect();
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     if let Some(i) = select_with(ui, Rect::from_min_size(pos2(x, r.top()), vec2(240.0, FIELD)), Id::new(setting::auth::TYPE.name()), current, &labels, &t!("build-setting-auth-unset"), SelectStyle::AUTHENTICATION) {
-        setting::auth::TYPE.set(app.project.scope(), TYPES[i].0);
+        set_type(app.project.scope(), TYPES[i].0);
     }
     let banner_text = match kind.as_str() {
         UNSET => Some((t!("build-setting-auth-choose-type"), String::new(), "")),

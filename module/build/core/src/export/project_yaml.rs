@@ -361,11 +361,15 @@ fn settings_files(files: &mut Vec<(String, String)>, project: &Project) {
     files.push(("environment-settings.yaml".into(), format!("currentEnvironment:\n  name: {}\n  key: {env_key}\n", quote(&env))));
     files.push(("download-code-settings.yaml".into(), format!("applyFixesToGithub: {}\napplyFixesToDownload: {}\n", setting::github::DART_FIX.on(project), setting::download::DART_FIX.on(project))));
     files.push(("tests.yaml".into(), if project.test_groups.is_empty() { "rootGroup: {}\n".into() } else { format!("rootGroup:\n  groups: {}\n", project.test_groups.len()) }));
+    let push_on = setting::push::ENABLED.on(project);
+    let ga_on = setting::ga::ENABLED.on(project);
+    let admob_on = setting::admob::ENABLED.on(project);
+    let rc_on = setting::revenuecat::ENABLED.on(project);
     files.push(("authentication.yaml".into(), format!("active: {}\nfirebase: {{}}\n", setting::auth::ENABLED.on(project))));
-    files.push(("push-notifications.yaml".into(), format!("autoPromptUsersForNotificationsPermission: {}\n", setting::push::PERMISSION_ON_LAUNCH.on(project))));
-    files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\nautomaticEventSettings:\n  onPageLoad: {}\n  onActionsStart: {}\n  onIndividualActions: {}\n  onAuth: {}\n", setting::ga::ENABLED.on(project), setting::ga::PAGE_VIEW.on(project), setting::ga::ACTION_START.on(project), setting::ga::ACTIONS.on(project), setting::ga::AUTH.on(project))));
-    files.push(("ad-mob.yaml".into(), format!("showTestAds: {}\nenabled: {}\n", setting::admob::TEST_ADS.on(project), setting::admob::ENABLED.on(project))));
-    files.push(("revenue-cat.yaml".into(), format!("enabled: {}\nloadDataAfterAppLaunch: {}\n", setting::revenuecat::ENABLED.on(project), setting::revenuecat::LOAD_ON_LAUNCH.on(project))));
+    files.push(("push-notifications.yaml".into(), format!("autoPromptUsersForNotificationsPermission: {}\n", push_on && setting::push::PERMISSION_ON_LAUNCH.on(project))));
+    files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\nautomaticEventSettings:\n  onPageLoad: {}\n  onActionsStart: {}\n  onIndividualActions: {}\n  onAuth: {}\n", ga_on, ga_on && setting::ga::PAGE_VIEW.on(project), ga_on && setting::ga::ACTION_START.on(project), ga_on && setting::ga::ACTIONS.on(project), ga_on && setting::ga::AUTH.on(project))));
+    files.push(("ad-mob.yaml".into(), format!("showTestAds: {}\nenabled: {}\n", admob_on && setting::admob::TEST_ADS.on(project), admob_on)));
+    files.push(("revenue-cat.yaml".into(), format!("enabled: {}\nloadDataAfterAppLaunch: {}\n", rc_on, rc_on && setting::revenuecat::LOAD_ON_LAUNCH.on(project))));
     files.push(("sqlite.yaml".into(), format!("enabled: {}\n", setting::sqlite::ENABLED.on(project))));
 }
 

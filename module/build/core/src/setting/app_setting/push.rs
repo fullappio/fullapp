@@ -30,6 +30,19 @@ pub const DEPLOY_MESSAGE: &str = "Deploying the push notification functions need
 
 pub fn enabled(p: &Project) -> bool { setting::push::ENABLED.on(p) }
 
+/// Switches Push Notifications on or off. Turning it off also clears dependent push sub-flags
+/// so disabled push notifications never leak FCM/Supabase/Appwrite push transport or iOS APNs flags.
+pub fn set_enabled(p: &mut Project, on: bool) {
+    setting::push::ENABLED.set(p, on);
+    if !on {
+        setting::push::SCHEDULING.set(p, false);
+        setting::push::PERMISSION_ON_LAUNCH.set(p, false);
+        setting::push::USE_FCM_TRANSPORT.set(p, false);
+        setting::supabase::PUSH.set(p, false);
+        setting::appwrite::PUSH.set(p, false);
+    }
+}
+
 pub fn backend(p: &Project) -> &'static str {
     let raw = setting::push::BACKEND.get(p);
     BACKENDS
@@ -58,7 +71,7 @@ pub fn uses_fcm_transport(p: &Project) -> bool {
 }
 
 pub fn scheduling(p: &Project) -> bool { enabled(p) && setting::push::SCHEDULING.on(p) }
-pub fn auto_prompt(p: &Project) -> bool { setting::push::PERMISSION_ON_LAUNCH.on(p) }
+pub fn auto_prompt(p: &Project) -> bool { enabled(p) && setting::push::PERMISSION_ON_LAUNCH.on(p) }
 
 pub fn firebase_push_active(p: &Project) -> bool {
     let fb_on = crate::setting::project_setup::firebase::export::enabled(p);

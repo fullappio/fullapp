@@ -260,7 +260,15 @@ impl AiBuilder {
         self.config = fullapp_agent::provider::load_config();
         self.config_loaded = true;
         self.sel = self.config.active.index();
-        self.inspect_provider = self.sel;
+        self.reconcile_active_inner(false);
+        let visible = self.config.visible_providers();
+        if visible.contains(&self.config.active) {
+            self.inspect_provider = self.config.active.index();
+        } else if let Some(&first) = visible.first() {
+            self.inspect_provider = first.index();
+        } else {
+            self.inspect_provider = self.sel;
+        }
     }
 
     pub fn save_config(&self) {
@@ -269,11 +277,42 @@ impl AiBuilder {
         }
     }
 
+    /// Keeps `self.sel` and `self.config.active` canonically aligned with enabled providers:
+    /// if the active provider was disabled or removed, switches to the first remaining enabled
+    /// provider so stale/disabled provider state never lingers in the chat dock or model picker.
+    pub fn reconcile_active(&mut self) {
+        self.reconcile_active_inner(true);
+    }
+
+    fn reconcile_active_inner(&mut self, persist: bool) {
+        let enabled = self.config.enabled_providers();
+        let current = fullapp_agent::provider::ProviderId::from_index(self.sel);
+        let target = if enabled.contains(&self.config.active) {
+            self.config.active
+        } else if enabled.contains(&current) {
+            current
+        } else if let Some(&first) = enabled.first() {
+            first
+        } else {
+            self.config.active
+        };
+        let changed = self.config.active != target || self.sel != target.index();
+        if self.sel != target.index() {
+            self.turns = 0;
+        }
+        self.config.active = target;
+        self.sel = target.index();
+        if changed && persist {
+            self.save_config();
+        }
+    }
+
     pub fn select_provider(&mut self, id: fullapp_agent::provider::ProviderId) {
         let idx = id.index();
         if self.sel != idx {
             self.turns = 0;
         }
+        self.config.set_enabled(id, true);
         self.config.active = id;
         self.sel = idx;
         self.save_config();

@@ -30,7 +30,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 12.5);
     let on = enabled(&app.project);
     if let Some(v) = crate::setting::app_setting::auth::top_switch(ui, x, Id::new(setting::push::ENABLED.name()), &t!("build-setting-push-enable"), on, None) {
-        setting::push::ENABLED.set(app.project.scope(), v);
+        set_enabled(app.project.scope(), v);
     }
     if !enabled(&app.project) {
         space(ui, 20.0);

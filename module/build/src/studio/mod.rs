@@ -2066,10 +2066,7 @@ impl FlowApp {
     }
 
     pub fn sync_ai_config(&mut self) {
-        let active_from_sel = fullapp_agent::provider::ProviderId::from_index(self.ai.sel);
-        if self.ai.config.active != active_from_sel {
-            self.ai.config.active = active_from_sel;
-        }
+        self.ai.reconcile_active();
         if self.last_synced_ai_config.as_ref() != Some(&self.ai.config) {
             self.design.set_ai_config(self.ai.config.clone());
             self.screens.set_ai_config(self.ai.config.clone());
