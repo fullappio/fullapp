@@ -1,8 +1,13 @@
 pub mod onboarding;
 pub mod paywall;
+pub mod phone;
 
 pub use onboarding::page as onboarding_page;
 pub use paywall::page as paywall_page;
+pub use phone::{
+    color_picker_row, contrast_ink, draw_device_toolbar, draw_studio_phone, hex_of, is_dark_color,
+    AppDesignTokens, StudioPhoneConfig,
+};
 
 use crate::core::project_setting::fullrevenue as fr_setting;
 use crate::setting::integration::payment::fullrevenue as fr;

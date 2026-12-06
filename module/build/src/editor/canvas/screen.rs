@@ -353,6 +353,44 @@ pub struct ScreenArgs<'a> {
     pub device: &'a Device,
 }
 
+/// Paints the phone status bar (clock, cellular bars, wifi, battery) inside `screen`.
+pub fn draw_status_bar(clip: &Painter, screen: Rect, status_h: f32, s: f32, on_dark: bool, time_label: &str) {
+    let sc = if on_dark { Color32::WHITE } else { super::content::STATUS_TEXT };
+    let sy = screen.top() + status_h * 0.55;
+    let sf = FontId::new(15.0 * s, bold_family());
+    clip.text(pos2(screen.left() + 34.0 * s, sy), Align2::LEFT_CENTER, time_label, sf, sc);
+    let bx = screen.right() - 32.0 * s;
+    let bat = Rect::from_center_size(pos2(bx, sy), vec2(25.0 * s, 13.0 * s));
+    let level = 0.76;
+    clip.rect_filled(bat, CornerRadius::same((4.0 * s) as u8), sc.gamma_multiply(0.4));
+    clip.rect_filled(Rect::from_min_size(bat.min, vec2(bat.width() * level, bat.height())), CornerRadius { nw: (4.0 * s) as u8, sw: (4.0 * s) as u8, ne: 0, se: 0 }, sc);
+    clip.rect_filled(Rect::from_center_size(pos2(bat.right() + 2.0 * s, sy), vec2(2.0 * s, 5.0 * s)), CornerRadius::same(1), sc.gamma_multiply(0.4));
+    let digits = if sc == Color32::WHITE { super::content::STATUS_TEXT } else { Color32::WHITE };
+    clip.text(bat.center(), Align2::CENTER_CENTER, "76", FontId::new(10.0 * s, bold_family()), digits);
+    for i in 0..4 {
+        let h = (4.0 + i as f32 * 2.5) * s;
+        clip.rect_filled(
+            Rect::from_min_size(pos2(bx - 50.0 * s + i as f32 * 4.5 * s, sy + 5.0 * s - h), vec2(3.0 * s, h)),
+            CornerRadius::same(1),
+            sc,
+        );
+    }
+    clip.text(pos2(bx - 22.0 * s, sy), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("wifi").to_string(), crate::render::nav_icons::font(15.0 * s), sc);
+}
+
+/// Paints the phone home indicator and Dynamic Island (if applicable) over `screen`.
+pub fn draw_phone_overlay(clip: &Painter, screen: Rect, device: &Device, s: f32, on_dark: bool) {
+    if device.kind != DeviceKind::Phone {
+        return;
+    }
+    let ind = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 9.0 * s), vec2(130.0 * s, 5.0 * s));
+    clip.rect_filled(ind, CornerRadius::same(3), if on_dark { super::content::HOME_INDICATOR_ON_DARK } else { super::content::HOME_INDICATOR_ON_LIGHT });
+    if device.island {
+        let isl = Rect::from_center_size(pos2(screen.center().x, screen.top() + 22.0 * s), vec2(118.0 * s, 34.0 * s));
+        clip.rect_filled(isl, CornerRadius::same((17.0 * s) as u8), Color32::BLACK);
+    }
+}
+
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
     let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], overflows: vec![], hits: vec![], slots: vec![] };
@@ -476,28 +514,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     }
 
     if a.page.is_some() && show_status && status_h > 0.0 {
-        let clip = &system_clip;
-        let sc = if status_on_dark || (a.dark && a.page.map(|p| p.app_bar.is_none()).unwrap_or(false)) { Color32::WHITE } else { super::content::STATUS_TEXT };
-        let sy = screen.top() + status_h * 0.55;
-        let sf = FontId::new(15.0 * s, bold_family());
-        clip.text(pos2(screen.left() + 34.0 * s, sy), Align2::LEFT_CENTER, "5:13", sf, sc);
-        let bx = screen.right() - 32.0 * s;
-        let bat = Rect::from_center_size(pos2(bx, sy), vec2(25.0 * s, 13.0 * s));
-        let level = 0.76;
-        clip.rect_filled(bat, CornerRadius::same((4.0 * s) as u8), sc.gamma_multiply(0.4));
-        clip.rect_filled(Rect::from_min_size(bat.min, vec2(bat.width() * level, bat.height())), CornerRadius { nw: (4.0 * s) as u8, sw: (4.0 * s) as u8, ne: 0, se: 0 }, sc);
-        clip.rect_filled(Rect::from_center_size(pos2(bat.right() + 2.0 * s, sy), vec2(2.0 * s, 5.0 * s)), CornerRadius::same(1), sc.gamma_multiply(0.4));
-        let digits = if sc == Color32::WHITE { super::content::STATUS_TEXT } else { Color32::WHITE };
-        clip.text(bat.center(), Align2::CENTER_CENTER, "76", FontId::new(10.0 * s, bold_family()), digits);
-        for i in 0..4 {
-            let h = (4.0 + i as f32 * 2.5) * s;
-            clip.rect_filled(
-                Rect::from_min_size(pos2(bx - 50.0 * s + i as f32 * 4.5 * s, sy + 5.0 * s - h), vec2(3.0 * s, h)),
-                CornerRadius::same(1),
-                sc,
-            );
-        }
-        clip.text(pos2(bx - 22.0 * s, sy), Align2::CENTER_CENTER, crate::render::nav_icons::glyph("wifi").to_string(), crate::render::nav_icons::font(15.0 * s), sc);
+        let on_dark = status_on_dark || (a.dark && a.page.map(|p| p.app_bar.is_none()).unwrap_or(false));
+        draw_status_bar(&system_clip, screen, status_h, s, on_dark, "5:13");
     }
 
     let mut bottom = screen.bottom();
@@ -607,10 +625,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     }
 
     if framed && phone && a.page.is_some() {
-        let ind = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 9.0 * s), vec2(130.0 * s, 5.0 * s));
-        system_clip.rect_filled(ind, CornerRadius::same(3), if a.dark { super::content::HOME_INDICATOR_ON_DARK } else { super::content::HOME_INDICATOR_ON_LIGHT });
-    }
-    if framed && a.device.island && phone {
+        draw_phone_overlay(&system_clip, screen, a.device, s, a.dark);
+    } else if framed && a.device.island && phone {
         let isl = Rect::from_center_size(pos2(screen.center().x, screen.top() + 22.0 * s), vec2(118.0 * s, 34.0 * s));
         system_clip.rect_filled(isl, CornerRadius::same((17.0 * s) as u8), Color32::BLACK);
     }

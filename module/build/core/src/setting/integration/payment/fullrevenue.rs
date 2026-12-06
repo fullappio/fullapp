@@ -116,7 +116,7 @@ pub struct ConnectOffering {
     pub packages: Vec<ConnectPackage>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ConnectPaywall {
     pub id: String,
@@ -127,6 +127,8 @@ pub struct ConnectPaywall {
     pub has_published: bool,
     pub published_at: Option<Value>,
     pub created_at: Option<Value>,
+    pub template: Option<Value>,
+    pub components: Option<Value>,
 }
 
 impl ConnectPaywall {
@@ -157,7 +159,7 @@ pub struct OnboardingTemplate {
     pub screen_count: u32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ConnectOnboarding {
     pub id: String,
@@ -167,6 +169,7 @@ pub struct ConnectOnboarding {
     pub status: String,
     pub revision: u32,
     pub has_published: bool,
+    pub document: Option<Value>,
 }
 
 impl ConnectOnboarding {
@@ -210,7 +213,7 @@ pub struct ProjectManifest {
     pub deep_links: Option<ConnectDeepLinks>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AutoPaywallRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub template_id: Option<String>,
@@ -227,13 +230,27 @@ pub struct AutoPaywallRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub background_color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub text_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub muted_text_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corner_radius: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub terms_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub privacy_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_state: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub components_config: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub components_localizations: Option<Value>,
     pub publish: bool,
     pub replace_existing: bool,
 }
@@ -251,7 +268,7 @@ pub struct AutoPaywallResult {
     pub manifest: Option<ProjectManifest>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AutoOnboardingRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub template_id: Option<String>,
@@ -264,9 +281,23 @@ pub struct AutoOnboardingRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit_offering_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub primary_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub accent_color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub secondary_accent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub background_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub muted_text_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corner_radius: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<String>,
     pub publish: bool,
     pub replace_existing: bool,
 }
@@ -327,26 +358,26 @@ pub struct SyncSummary {
 }
 
 pub fn default_paywall_templates() -> Vec<PaywallTemplate> {
-    let mk = |id: &str, name: &str, desc: &str, evidence: &str, tags: &[&str]| PaywallTemplate {
+    let mk = |id: &str, name: &str, desc: &str, evidence: &str, tags: &[&str], pkgs: &[&str]| PaywallTemplate {
         id: id.into(),
         name: name.into(),
         description: desc.into(),
         screens: Some(json!(1)),
-        packages: vec!["$rc_annual".into(), "$rc_monthly".into()],
+        packages: pkgs.iter().map(|s| (*s).into()).collect(),
         tags: tags.iter().map(|s| (*s).into()).collect(),
         evidence: Some(evidence.into()),
     };
     vec![
-        mk("trial_timeline", "Trial Timeline", "Visual 3-step free trial timeline (Today, Reminder, Renewal) that reduces trial anxiety.", "+28% trial start rate", &["trial", "timeline", "popular"]),
-        mk("feature_comparison", "Feature Comparison", "Free vs Pro checklist table with highlighted annual best-value card.", "+19% annual mix", &["comparison", "saas"]),
-        mk("minimal_cards", "Minimal Cards", "Clean dual-plan cards with bold savings badge and zero visual clutter.", "Fast scannability", &["minimal", "clean"]),
-        mk("social_proof", "Social Proof & Reviews", "5-star user ratings, subscriber count and testimonials above the plans.", "+22% trust lift", &["reviews", "social"]),
-        mk("carousel_benefits", "Benefits Carousel", "Swipeable value highlights paired with sticky bottom plan selector.", "High engagement", &["carousel", "visual"]),
-        mk("single_annual_hero", "Annual Hero", "Focused single-hero annual offer with subtle monthly fallback.", "+34% LTV", &["annual", "focused"]),
-        mk("discount_banner", "Limited-Time Offer", "Introductory promo banner with strikethrough original price.", "+25% promo conversion", &["promo", "discount"]),
-        mk("tiered_pro_ultra", "Multi-Tier (Pro / Ultra)", "Two-tier segmented plans for power users and teams.", "Higher ARPU", &["tiers", "teams"]),
-        mk("dark_luxury", "Dark Luxury", "High-contrast dark surface with luminous accent CTA and sleek badges.", "Premium feel", &["dark", "premium"]),
-        mk("soft_editorial", "Soft Editorial", "Warm typography-led layout ideal for wellness, reading, and learning apps.", "Calm conversion", &["editorial", "wellness"]),
+        mk("trial_timeline", "Trial Timeline", "Visual 3-step free trial timeline (Today, Day 5 Reminder, Day 7 Billing) that eliminates trial anxiety.", "+28% trial start rate", &["trial", "timeline", "popular"], &["$rc_annual", "$rc_monthly"]),
+        mk("annual_two_plan", "Annual Two-Plan", "High-converting dual Annual / Monthly cards with Best Value ribbon and clear savings anchor.", "+34% annual mix", &["annual", "classic"], &["$rc_annual", "$rc_monthly"]),
+        mk("feature_hero", "Feature Hero", "Bold hero illustration header with crisp benefit checklist and sticky plan selector.", "+21% day-1 conversion", &["hero", "benefits"], &["$rc_annual", "$rc_monthly"]),
+        mk("carousel_value", "Value Carousel", "Multi-card feature highlights paired with compact bottom plans and instant CTA.", "High engagement", &["carousel", "visual"], &["$rc_annual", "$rc_monthly"]),
+        mk("comparison_table", "Comparison Table", "Side-by-side Free vs Pro feature matrix making the upgrade value unmistakable.", "+19% SaaS upgrades", &["comparison", "matrix"], &["$rc_annual", "$rc_monthly"]),
+        mk("social_proof", "Social Proof & Reviews", "5-star rating badge, community proof and featured user testimonials above the plans.", "+22% trust lift", &["reviews", "social"], &["$rc_annual", "$rc_monthly"]),
+        mk("countdown_offer", "Countdown Offer", "Limited-time introductory discount banner with strikethrough anchor price.", "+25% promo conversion", &["promo", "urgency"], &["$rc_annual", "$rc_monthly"]),
+        mk("minimal_sheet", "Minimal Sheet", "Ultra-clean distraction-free bottom sheet designed for fast feature-gate upgrades.", "Fast scannability", &["minimal", "sheet"], &["$rc_annual", "$rc_monthly"]),
+        mk("multi_tier", "Multi-Tier (Pro / Ultra)", "Segmented Pro and Ultra tiers with distinct perks to maximize power-user ARPU.", "+31% ARPU", &["tiers", "teams"], &["$rc_annual", "$rc_monthly", "$rc_lifetime"]),
+        mk("video_hero", "Video / Visual Hero", "Immersive full-bleed media hero with gradient overlay and floating glass plan cards.", "+26% consumer conversion", &["video", "immersive"], &["$rc_annual", "$rc_monthly"]),
     ]
 }
 
@@ -754,6 +785,36 @@ pub fn delete_paywall(base_url: &str, project_id: &str, paywall_id: &str, secret
     let url = format!("{base}/v2/projects/{pid}/paywalls/{}", paywall_id.trim());
     admin::call("DELETE", &url, &headers, None)?;
     Ok(())
+}
+
+pub fn get_paywall_template(
+    base_url: &str,
+    project_id: &str,
+    paywall_id: &str,
+    secret_key: &str,
+) -> Result<Value, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, false)?;
+    let url = format!("{base}/v2/projects/{pid}/paywalls/{}/template", paywall_id.trim());
+    let reply = admin::call("GET", &url, &headers, None)?;
+    serde_json::from_str(&reply.body).map_err(|e| format!("Invalid paywall template JSON: {e}"))
+}
+
+pub fn put_paywall_template(
+    base_url: &str,
+    project_id: &str,
+    paywall_id: &str,
+    secret_key: &str,
+    template: Value,
+) -> Result<Value, String> {
+    let base = normalize_base_url(base_url)?;
+    let pid = checked_pid(project_id)?;
+    let headers = auth_headers(secret_key, true)?;
+    let url = format!("{base}/v2/projects/{pid}/paywalls/{}/template", paywall_id.trim());
+    let body = serde_json::to_string(&template).map_err(|e| e.to_string())?;
+    let reply = admin::call("PUT", &url, &headers, Some(body))?;
+    Ok(serde_json::from_str(&reply.body).unwrap_or(Value::Null))
 }
 
 pub fn list_onboardings(base_url: &str, project_id: &str, secret_key: &str) -> Result<Vec<ConnectOnboarding>, String> {
@@ -1690,5 +1751,54 @@ mod tests {
         assert!(s2.contains("https://custom.cloudflare.workers.dev") && s2.contains("proj_two") && s2.contains("appl_two"));
         assert!(!s1.contains("custom.cloudflare.workers.dev"));
         assert!(!s2.contains("up.fullapp.io"));
+    }
+
+    #[test]
+    fn canonical_paywall_templates_and_extended_design_requests_serialize_cleanly() {
+        let templates = default_paywall_templates();
+        assert_eq!(templates.len(), 10);
+        let ids: Vec<&str> = templates.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec![
+                "trial_timeline",
+                "annual_two_plan",
+                "feature_hero",
+                "carousel_value",
+                "comparison_table",
+                "social_proof",
+                "countdown_offer",
+                "minimal_sheet",
+                "multi_tier",
+                "video_hero",
+            ]
+        );
+        let pw_req = AutoPaywallRequest {
+            template_id: Some("trial_timeline".into()),
+            accent_color: Some("#4B39EF".into()),
+            surface_color: Some("#F8FAFC".into()),
+            corner_radius: Some(14.0),
+            template_state: Some(json!({ "sections": ["hero", "timeline", "packages"] })),
+            publish: true,
+            replace_existing: true,
+            ..Default::default()
+        };
+        let pw_val = serde_json::to_value(&pw_req).unwrap();
+        assert_eq!(pw_val["surface_color"], "#F8FAFC");
+        assert_eq!(pw_val["template_state"]["sections"][0], "hero");
+
+        let onb_req = AutoOnboardingRequest {
+            template_id: Some("fitness_quiz".into()),
+            primary_color: Some("#4B39EF".into()),
+            surface_color: Some("#FFFFFF".into()),
+            corner_radius: Some(16.0),
+            font_family: Some("Outfit".into()),
+            publish: true,
+            replace_existing: true,
+            ..Default::default()
+        };
+        let onb_val = serde_json::to_value(&onb_req).unwrap();
+        assert_eq!(onb_val["primary_color"], "#4B39EF");
+        assert_eq!(onb_val["font_family"], "Outfit");
     }
 }
