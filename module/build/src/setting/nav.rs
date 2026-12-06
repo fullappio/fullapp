@@ -12,9 +12,10 @@ pub const SEARCH_BORDER: Role = Role::BuildSettingNavSearchEdge;
 pub const SEARCH_FOCUS: Role = Role::BuildSettingNavSearchFocus;
 pub const SEARCH_HOVER: Role = Role::BuildSettingNavRow;
 
-pub const GROUPS: [(&str, &str); 2] = [
+pub const GROUPS: [(&str, &str); 3] = [
     ("GENERAL", "GENERAL"),
     ("PROJECT SETUP", "PROJECT SETUP"),
+    ("AGENTS", "AGENTS"),
 ];
 
 pub const PAGES: &[(&str, &str, char, &[&str])] = &[
@@ -35,10 +36,10 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("PROJECT SETUP", "Project Dependencies", '\u{e0ff}', &["dependency"]),
     ("PROJECT SETUP", "Collaboration", '\u{e1a4}', &["team", "invite"]),
     ("PROJECT SETUP", "Dev Environments", '\u{e1b1}', &["environment"]),
-    ("PROJECT SETUP", "Agents Providers", '\u{e164}', &["ai", "agent", "providers", "claude", "codex", "antigravity", "chat", "composer", "models", "api key"]),
     ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
     ("PROJECT SETUP", "Live Activities", '\u{e038}', &[]),
     ("PROJECT SETUP", "Publish as Library", '\u{e0e8}', &["dependency"]),
+    ("AGENTS", "Providers", '\u{e164}', &["ai", "agent", "providers", "claude", "codex", "antigravity", "chat", "composer", "models", "api key"]),
 ];
 
 const LUCIDE_SEARCH: char = '\u{e151}';
@@ -251,7 +252,7 @@ mod tests {
 
     #[test]
     fn the_column_lists_the_originals_pages_in_its_order() {
-        assert_eq!(GROUPS.map(|(g, _)| g), ["GENERAL", "PROJECT SETUP"]);
+        assert_eq!(GROUPS.map(|(g, _)| g), ["GENERAL", "PROJECT SETUP", "AGENTS"]);
         let all = listed("");
         let shown: Vec<&str> = all.iter().map(|(i, _)| SECTIONS[*i].name).collect();
         let expected = [
@@ -272,15 +273,16 @@ mod tests {
             "Project Dependencies",
             "Collaboration",
             "Dev Environments",
-            "Agents Providers",
             "Best practices",
             "Live Activities",
             "Publish as Library",
+            "Providers",
         ];
         assert_eq!(shown.len(), 21);
         assert_eq!(shown, expected);
         assert!(all[..4].iter().all(|(_, g)| *g == "GENERAL"));
-        assert!(all[4..].iter().all(|(_, g)| *g == "PROJECT SETUP"));
+        assert!(all[4..20].iter().all(|(_, g)| *g == "PROJECT SETUP"));
+        assert!(all[20..].iter().all(|(_, g)| *g == "AGENTS"));
         for omitted in [
             "Web Deployment",
             "Mux Livestream",
@@ -324,9 +326,9 @@ mod tests {
         }
         assert_eq!(names("dependency"), ["Project Dependencies", "Publish as Library"]);
         assert_eq!(names("live"), ["Live Activities"]);
-        assert_eq!(names("agent"), ["Agents Providers", "Best practices"]);
+        assert_eq!(names("agent"), ["Best practices", "Providers"]);
         for q in ["providers", "claude", "codex", "antigravity", "composer"] {
-            assert_eq!(names(q), ["Agents Providers"], "{q}");
+            assert_eq!(names(q), ["Providers"], "{q}");
         }
         for q in ["mux", "web deployment", "gemini", "openai", "llm", "mapbox", "custom code", "zzz", &"a".repeat(110)] {
             assert!(names(q).is_empty(), "{q}: {:?}", names(q));
