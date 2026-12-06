@@ -292,6 +292,8 @@ pub struct ChatConfig {
 pub struct ProviderConfig {
     #[serde(default = "default_true")]
     pub enabled: bool,
+    #[serde(default)]
+    pub removed: bool,
     pub display_name: String,
     pub accent_color: Option<String>,
     pub model: String,
@@ -310,6 +312,7 @@ impl Default for ProviderConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            removed: false,
             display_name: String::new(),
             accent_color: None,
             model: String::new(),
@@ -735,11 +738,53 @@ impl AiConfig {
     }
 
     pub fn is_enabled(&self, id: ProviderId) -> bool {
-        self.provider(id).enabled
+        let p = self.provider(id);
+        p.enabled && !p.removed
     }
 
     pub fn set_enabled(&mut self, id: ProviderId, enabled: bool) {
-        self.provider_mut(id).enabled = enabled;
+        let p = self.provider_mut(id);
+        p.enabled = enabled;
+        if enabled {
+            p.removed = false;
+        }
+    }
+
+    pub fn is_removed(&self, id: ProviderId) -> bool {
+        self.provider(id).removed
+    }
+
+    pub fn visible_providers(&self) -> Vec<ProviderId> {
+        ALL_PROVIDERS
+            .iter()
+            .copied()
+            .filter(|&p| !self.is_removed(p))
+            .collect()
+    }
+
+    pub fn enabled_providers(&self) -> Vec<ProviderId> {
+        ALL_PROVIDERS
+            .iter()
+            .copied()
+            .filter(|&p| self.is_enabled(p))
+            .collect()
+    }
+
+    pub fn remove_provider(&mut self, id: ProviderId) {
+        let mut p = ProviderConfig::default();
+        p.enabled = false;
+        p.removed = true;
+        self.providers.insert(id.key().to_string(), p);
+        if self.active == id {
+            if let Some(next) = self
+                .enabled_providers()
+                .into_iter()
+                .next()
+                .or_else(|| self.visible_providers().into_iter().next())
+            {
+                self.active = next;
+            }
+        }
     }
 
     pub fn active_model(&self) -> String {

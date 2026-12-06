@@ -435,31 +435,55 @@ fn providers_split_card(
     let detail_x = divider + 20.0;
     let detail_right = block.right() - 12.0;
     let detail_rect = Rect::from_min_max(pos2(detail_x, block.top() + 1.0), pos2(detail_right, block.bottom() - 1.0));
-    let inspected = ProviderId::from_index(ai.inspect_provider);
+    let visible = ai.config.visible_providers();
+    let inspected_opt = {
+        let cur = ProviderId::from_index(ai.inspect_provider);
+        if visible.contains(&cur) {
+            Some(cur)
+        } else if let Some(&first) = visible.first() {
+            ai.inspect_provider = first.index();
+            Some(first)
+        } else {
+            None
+        }
+    };
     ui.scope_builder(egui::UiBuilder::new().max_rect(detail_rect), |ui| {
         ui.set_clip_rect(ui.clip_rect().intersect(detail_rect));
-        egui::ScrollArea::vertical()
-            .id_salt(("ai-provider-detail", inspected.key()))
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                let w = (detail_rect.width() - 16.0).max(220.0);
-                ui.set_width(w);
-                kit::space(ui, 18.0);
-                provider_detail(
-                    ai,
-                    &statuses[inspected.index()],
-                    inspected,
-                    &dir,
-                    project_context,
-                    detail_x,
-                    detail_x + w,
-                    &mut do_test,
-                    ui,
-                );
-                kit::space(ui, 36.0);
-            });
+        if let Some(inspected) = inspected_opt {
+            egui::ScrollArea::vertical()
+                .id_salt(("ai-provider-detail", inspected.key()))
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                    let w = (detail_rect.width() - 16.0).max(220.0);
+                    ui.set_width(w);
+                    kit::space(ui, 18.0);
+                    provider_detail(
+                        ai,
+                        &statuses[inspected.index()],
+                        inspected,
+                        &dir,
+                        project_context,
+                        detail_x,
+                        detail_x + w,
+                        &mut do_test,
+                        ui,
+                    );
+                    kit::space(ui, 36.0);
+                });
+        } else {
+            let msg = t!("build-ai-no-visible-providers");
+            kit::paragraph(
+                ui,
+                pos2(detail_x, detail_rect.top() + 28.0),
+                &msg,
+                kit::regular(12.5),
+                color(ui, Tone::FormTextMuted),
+                (detail_rect.width() - 16.0).max(160.0),
+                18.0,
+            );
+        }
     });
 
     if let Some(provider) = do_test {
@@ -481,7 +505,8 @@ fn providers_stacked(
     let dir = project_dir(local, editor);
     let mut do_test: Option<ProviderId> = None;
 
-    let list_h = ALL_PROVIDERS.len() as f32 * LIST_ROW + 62.0;
+    let visible = ai.config.visible_providers();
+    let list_h = visible.len().max(1) as f32 * LIST_ROW + 62.0;
     let list_r = kit::row(ui, list_h);
     let list_rect = Rect::from_min_size(pos2(x, list_r.top()), vec2(width, list_h));
     kit::filled_card(ui, list_rect);
@@ -491,26 +516,52 @@ fn providers_stacked(
         provider_list(ai, &statuses, ui, list_rect.left(), list_rect.width());
     });
     kit::space(ui, 14.0);
-    let inspected = ProviderId::from_index(ai.inspect_provider);
-    provider_detail(
-        ai,
-        &statuses[inspected.index()],
-        inspected,
-        &dir,
-        project_context,
-        x,
-        x + width,
-        &mut do_test,
-        ui,
-    );
+    let cur = ProviderId::from_index(ai.inspect_provider);
+    let inspected_opt = if visible.contains(&cur) {
+        Some(cur)
+    } else if let Some(&first) = visible.first() {
+        ai.inspect_provider = first.index();
+        Some(first)
+    } else {
+        None
+    };
+    if let Some(inspected) = inspected_opt {
+        provider_detail(
+            ai,
+            &statuses[inspected.index()],
+            inspected,
+            &dir,
+            project_context,
+            x,
+            x + width,
+            &mut do_test,
+            ui,
+        );
+    }
     if let Some(provider) = do_test {
         test_provider(ai, provider, &ctx);
     }
 }
 
 fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32, width: f32) {
+    let visible = ai.config.visible_providers();
     kit::space(ui, 8.0);
-    for (i, provider) in ALL_PROVIDERS.iter().copied().enumerate() {
+    if visible.is_empty() {
+        let msg = t!("build-ai-no-visible-providers");
+        let h = kit::paragraph_height(ui, &msg, kit::regular(11.5), (width - 28.0).max(100.0), 16.0).max(20.0);
+        let r = kit::row(ui, h + 16.0);
+        kit::paragraph(
+            ui,
+            pos2(left + 14.0, r.top() + 8.0),
+            &msg,
+            kit::regular(11.5),
+            color(ui, Tone::FormTextMuted),
+            (width - 28.0).max(100.0),
+            16.0,
+        );
+    }
+    for (row_idx, provider) in visible.iter().copied().enumerate() {
+        let i = provider.index();
         let pcfg = ai.config.provider(provider);
         let enabled = pcfg.enabled;
         let is_active = ai.sel == i;
@@ -530,16 +581,17 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
             let next = !enabled;
             ai.config.set_enabled(provider, next);
             if !next && ai.sel == i {
-                if let Some(other) = ALL_PROVIDERS
-                    .iter()
-                    .copied()
-                    .find(|&p| p != provider && ai.config.provider(p).enabled)
+                if let Some(other) = ai
+                    .config
+                    .enabled_providers()
+                    .into_iter()
+                    .find(|&p| p != provider)
                 {
                     ai.select_provider(other);
                 } else {
                     ai.save_config();
                 }
-            } else if next && !ALL_PROVIDERS.iter().any(|&p| p != provider && ai.config.provider(p).enabled) {
+            } else if next && !ai.config.enabled_providers().iter().any(|&p| p != provider) {
                 ai.select_provider(provider);
             } else {
                 ai.save_config();
@@ -561,7 +613,7 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
             };
             ui.painter().rect_filled(bg, 7, tint);
         }
-        if i > 0 {
+        if row_idx > 0 {
             ui.painter().hline(
                 (rect.left() + 8.0)..=(rect.right() - 8.0),
                 rect.top(),
@@ -632,8 +684,12 @@ fn provider_list(ai: &mut AiBuilder, statuses: &[Status], ui: &mut Ui, left: f32
     )
     .clicked()
     {
-        let active = ProviderId::from_index(ai.inspect_provider);
-        ai.add_wizard = Some(AddProviderWizard::open_for(active, &ai.config));
+        let initial = ALL_PROVIDERS
+            .iter()
+            .copied()
+            .find(|&p| ai.config.is_removed(p))
+            .unwrap_or_else(|| ProviderId::from_index(ai.inspect_provider));
+        ai.add_wizard = Some(AddProviderWizard::open_for(initial, &ai.config));
     }
     kit::space(ui, 10.0);
 }
@@ -886,6 +942,35 @@ fn provider_detail(
     let wr = place_btn(ui, &mut act_row, &mut bx, ww);
     if kit::button_look(ui, wr, '\0', &web_lbl, Id::new(("ai-web", i)), true, kit::regular(12.0), kit::ButtonLook::outlined()).clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(cli.docs()));
+    }
+
+    let rm_lbl = t!("build-ai-remove-provider");
+    let rm_w = kit::width(ui, &rm_lbl, kit::regular(12.0)) + 40.0;
+    let rm_r = place_btn(ui, &mut act_row, &mut bx, rm_w);
+    if kit::button_look(
+        ui,
+        rm_r,
+        kit::icon::TRASH,
+        &rm_lbl,
+        Id::new(("ai-remove-provider", i)),
+        true,
+        kit::regular(12.0),
+        kit::ButtonLook::outlined(),
+    )
+    .clicked()
+    {
+        clear_api_key(provider);
+        ai.api_key_drafts[i].clear();
+        ai.api_key_stored[i] = false;
+        ai.api_key_feedback[i] = None;
+        ai.status.lock().unwrap()[i].api_key = None;
+        ai.config.remove_provider(provider);
+        ai.sel = ai.config.active.index();
+        if let Some(first) = ai.config.visible_providers().into_iter().next() {
+            ai.inspect_provider = first.index();
+        }
+        ai.save_config();
+        return;
     }
 
     if provider == ProviderId::Gemini && project_context && status.path.is_some() {
@@ -2825,6 +2910,7 @@ fn add_provider_wizard_modal(ai: &mut AiBuilder, ctx: &egui::Context) {
         let idx = p.index();
         {
             let pcfg = ai.config.provider_mut(p);
+            pcfg.removed = false;
             pcfg.enabled = true;
             pcfg.display_name = wiz.display_name.trim().to_string();
             pcfg.accent_color = wiz.accent_color;

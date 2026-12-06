@@ -1518,3 +1518,5 @@ build-ai-provider-sign-in-needed = { $provider } requires sign in
 build-ai-open-provider-settings = Configure in Settings
 build-ai-no-providers-yet = No provider is enabled yet. Enable one in Settings.
 build-ai-custom-model-placeholder = e.g. { $example }
+build-ai-remove-provider = Remove provider
+build-ai-no-visible-providers = No providers yet. Click "+ Add provider" to add one.

@@ -1555,3 +1555,5 @@ build-ai-provider-sign-in-needed = { $provider } nécessite une connexion
 build-ai-open-provider-settings = Configurer dans Réglages
 build-ai-no-providers-yet = Aucun fournisseur n’est activé. Activez-en un dans les réglages.
 build-ai-custom-model-placeholder = ex. { $example }
+build-ai-remove-provider = Supprimer le fournisseur
+build-ai-no-visible-providers = Aucun fournisseur. Cliquez sur « + Ajouter un fournisseur » pour en ajouter un.

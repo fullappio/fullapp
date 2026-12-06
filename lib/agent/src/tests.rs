@@ -183,6 +183,13 @@ fn rules_and_command_lines_follow_each_agent() {
     let ae = args(Cli::Antigravity, &turn(Mode::Edit));
     assert!(ae.contains(&"auto".into()) && ae.windows(2).any(|w| w == ["--effort", "medium"]));
     assert!(args(Cli::Antigravity, &turn(Mode::Plan)).windows(2).any(|w| w == ["--effort", "low"]));
+    let agy_with_effort_model = Turn { model: "gemini-4-neon-high", ..turn(Mode::Edit) };
+    let agy_args = args(Cli::Antigravity, &agy_with_effort_model);
+    assert!(agy_args.windows(2).any(|w| w == ["--model", "gemini-4-neon-high"]));
+    assert!(
+        !agy_args.contains(&"--effort".into()),
+        "Antigravity must not pass --effort when model already encodes effort suffix: {agy_args:?}"
+    );
     let custom_extra = vec!["--verbose-flag".to_string()];
     let custom_turn = Turn { effort: Some("high"), extra_args: &custom_extra, ..turn(Mode::Edit) };
     let cx_custom = args(Cli::Codex, &custom_turn);

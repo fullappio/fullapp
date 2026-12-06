@@ -343,4 +343,14 @@ fn chat_provider_never_hijacks_dock_and_redirects_setup_to_settings_providers() 
         !pop_texts.iter().any(|t| t.contains("gemini")),
         "disabled Gemini models must NOT appear in chat model picker: {pop_texts:?}"
     );
+
+    // Removing a provider hides it from Settings › Providers & chat picker, switches active provider,
+    // and re-enabling/adding restores it cleanly.
+    app.ai.config.remove_provider(ProviderId::Gemini);
+    assert!(app.ai.config.is_removed(ProviderId::Gemini));
+    assert!(!app.ai.config.visible_providers().contains(&ProviderId::Gemini));
+    assert!(!app.ai.config.enabled_providers().contains(&ProviderId::Gemini));
+    app.ai.config.set_enabled(ProviderId::Gemini, true);
+    assert!(!app.ai.config.is_removed(ProviderId::Gemini));
+    assert!(app.ai.config.visible_providers().contains(&ProviderId::Gemini));
 }

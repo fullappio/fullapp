@@ -816,11 +816,7 @@ fn t3_model_picker_popover(
     let statuses = ai.status.lock().unwrap().clone();
     let mut close = false;
 
-    let enabled_providers: Vec<ProviderId> = ALL_PROVIDERS
-        .iter()
-        .copied()
-        .filter(|&p| ai.config.provider(p).enabled)
-        .collect();
+    let enabled_providers = ai.config.enabled_providers();
     if rail_tab != 0 {
         let selected_enabled = ALL_PROVIDERS
             .get(rail_tab - 1)
@@ -1507,12 +1503,8 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
         _ => (StudioTarget::Build, None, false),
     };
     let cur_provider = fullapp_agent::provider::ProviderId::from_index(app.ai.sel);
-    if !app.ai.config.provider(cur_provider).enabled {
-        if let Some(first_enabled) = fullapp_agent::provider::ALL_PROVIDERS
-            .iter()
-            .copied()
-            .find(|&p| app.ai.config.provider(p).enabled)
-        {
+    if !app.ai.config.is_enabled(cur_provider) {
+        if let Some(first_enabled) = app.ai.config.enabled_providers().into_iter().next() {
             app.ai.select_provider(first_enabled);
         }
     }

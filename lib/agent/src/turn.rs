@@ -48,6 +48,13 @@ pub struct Turn<'a> {
     pub extra_args: &'a [String],
 }
 
+pub(crate) fn model_embeds_effort(model: &str) -> bool {
+    let lower = model.trim().to_ascii_lowercase();
+    ["-low", "-medium", "-high", "-xhigh", "-max", "-minimal", "-ultrathink"]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+}
+
 pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
     let edit = turn.mode != Mode::Plan;
     let full = turn.mode == Mode::Full;
@@ -141,7 +148,13 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
             if !model.is_empty() {
                 v.extend([s("--model"), s(model)]);
             }
-            v.extend([s("--effort"), s(resolved_effort)]);
+            let extra_has_effort = turn
+                .extra_args
+                .iter()
+                .any(|a| a == "--effort" || a.starts_with("--effort="));
+            if !model_embeds_effort(model) && !extra_has_effort {
+                v.extend([s("--effort"), s(resolved_effort)]);
+            }
             v.extend(turn.extra_args.iter().cloned());
         }
     }
