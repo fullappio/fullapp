@@ -1,6 +1,7 @@
 use fullapp_i18n::t;
-use egui::{pos2, vec2, Align2, Id, Key, KeyboardShortcut, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_theme::{color, Role};
+use fullapp_ui as kit;
 
 use crate::design::app::{Action, App};
 use crate::design::icons::{self, Ic};
@@ -211,14 +212,65 @@ impl App {
         let c = |role: Role| color(&dark_ui, role);
         let area = ui.max_rect();
         let cx = area.center().x;
-        let top = area.min.y + (area.height() / 2.0 - 154.0).max(40.0);
+        let top = area.min.y + (area.height() / 2.0 - 150.0).max(48.0);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        let tabs = Rect::from_center_size(pos2(cx, top + 12.0), vec2(338.0, 24.0));
+
+        ui.painter().text(
+            pos2(cx, top + 16.0),
+            Align2::CENTER_CENTER,
+            t!("design-what-kind-of-app"),
+            icons::ui_font(20.0, 600),
+            c(Role::Text),
+        );
+        ui.painter().text(
+            pos2(cx, top + 44.0),
+            Align2::CENTER_CENTER,
+            t!("design-instant-generation-tip"),
+            icons::ui_font(12.5, 400),
+            c(Role::TextMuted),
+        );
+
+        let btn_h = 38.0;
+        let btn_w = 188.0;
+        let gap = 12.0;
+        let btn_y = top + 74.0;
+        let total_w = btn_w * 2.0 + gap;
+
+        let blank_r = Rect::from_min_size(pos2(cx - total_w / 2.0, btn_y), vec2(btn_w, btn_h));
+        let blank_resp = ui.interact(blank_r, Id::new("home_new_blank"), Sense::click());
+        ui.painter().rect_filled(
+            blank_r,
+            8,
+            c(if blank_resp.hovered() { Role::Hover } else { Role::SurfaceRaised }),
+        );
+        ui.painter().rect_stroke(blank_r, 8, Stroke::new(1.0, c(Role::Line)), StrokeKind::Inside);
+        let blank_label = t!("design-blank-design");
+        let blank_gal = ui.painter().layout_no_wrap(blank_label.clone(), icons::ui_font(13.0, 500), c(Role::Text));
+        let blank_start = blank_r.center().x - (18.0 + blank_gal.size().x) / 2.0;
+        icons::lucide(ui.painter(), pos2(blank_start + 7.0, blank_r.center().y), 14.0, "file", c(Role::Text));
+        ui.painter().galley(pos2(blank_start + 18.0, blank_r.center().y - blank_gal.size().y / 2.0), blank_gal, c(Role::Text));
+        let blank_tip = blank_label.clone();
+        blank_resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Button, true, blank_tip.clone()));
+
+        let ai_r = Rect::from_min_size(pos2(blank_r.max.x + gap, btn_y), vec2(btn_w, btn_h));
+        let ai_resp = ui.interact(ai_r, Id::new("home_generate_ai"), Sense::click());
+        let ai_glyph = (icons::lucide_char("sparkles"), egui::FontFamily::Name("design:lucide".into()));
+        let ai_label = t!("design-generate-an-app-title");
+        kit::paint_accent_button(ui, ai_r, &ai_resp, Some(ai_glyph), &ai_label);
+        let ai_tip = t!("design-ai-generation");
+        ai_resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Button, true, ai_tip.clone()));
+
+        let controls_y = btn_y + btn_h + 20.0;
+        let tabs_w = 280.0;
+        let dev_w = 66.0;
+        let row_w = tabs_w + 10.0 + dev_w;
+        let tabs = Rect::from_min_size(pos2(cx - row_w / 2.0, controls_y), vec2(tabs_w, 26.0));
         ui.painter().rect_filled(tabs, 7, c(Role::SegmentWell));
         let labels = [t!("design-explore-styles"), t!("design-instant-generation")];
         let tips = [t!("design-explore-styles-tip"), t!("design-instant-generation-tip")];
+        let cell_w = (tabs_w - 4.0) / 2.0;
         for k in 0..2 {
-            let cell = Rect::from_min_size(pos2(tabs.min.x + 2.0 + k as f32 * 167.0, tabs.min.y + 2.0), vec2(167.0, 20.0));
+            let cell = Rect::from_min_size(pos2(tabs.min.x + 2.0 + k as f32 * cell_w, tabs.min.y + 2.0), vec2(cell_w, 22.0));
             let resp = ui.interact(cell, Id::new(("home_mode", k)), Sense::click());
             let on = self.generation_mode == k;
             if on {
@@ -231,108 +283,7 @@ impl App {
                 self.generation_mode = k;
             }
         }
-        let dropped: Vec<std::path::PathBuf> = ui.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
-        if !dropped.is_empty() {
-            if let Err(error) = self.add_attachments(dropped) {
-                self.notify(ui.ctx(), error);
-            }
-        }
-        let dragging_files = ui.input(|i| !i.raw.hovered_files.is_empty());
-        let extra = if self.generation_attachments.is_empty() { 0.0 } else { 64.0 };
-        let bw = 750.0_f32.min(area.width() - 60.0);
-        let bx = Rect::from_min_size(pos2(cx - bw / 2.0, top + 32.0), vec2(bw, 114.0 + extra));
-        ui.painter().rect_filled(bx, 14, c(Role::FieldFill));
-        ui.painter().rect_stroke(bx, 14, Stroke::new(if dragging_files { 2.0 } else { 1.0 }, c(if dragging_files { Role::Accent } else { Role::FieldEdge })), StrokeKind::Inside);
-        let text_r = Rect::from_min_max(pos2(bx.min.x + 17.0, bx.min.y + 16.0), pos2(bx.max.x - 17.0, bx.min.y + 70.0));
-        let mut remove: Option<usize> = None;
-        for (k, path) in self.generation_attachments.clone().iter().enumerate() {
-            let r = Rect::from_min_size(pos2(bx.min.x + 17.0 + k as f32 * 60.0, bx.min.y + 72.0), vec2(52.0, 52.0));
-            if let Some(tex) = self.thumb(ui.ctx(), path) {
-                let px = tex.size();
-                let uv = crate::design::images::cover_uv(px, r.size());
-                ui.painter().add(egui::epaint::RectShape::filled(r, 8, c(Role::SurfacePanel)).with_texture(tex.id(), uv));
-            } else {
-                ui.painter().rect_filled(r, 8, c(Role::SegmentWell));
-                icons::lucide(ui.painter(), r.center(), 14.0, "image", c(Role::TextMuted));
-            }
-            ui.painter().rect_stroke(r, 8, Stroke::new(1.0, c(Role::Line)), StrokeKind::Inside);
-            let xr = Rect::from_center_size(pos2(r.max.x - 4.0, r.min.y + 4.0), vec2(16.0, 16.0));
-            let xresp = ui.interact(xr, Id::new(("home_attach_x", k)), Sense::click());
-            ui.painter().circle_filled(xr.center(), 8.0, c(if xresp.hovered() { Role::Text } else { Role::TextMuted }));
-            icons::lucide(ui.painter(), xr.center(), 9.0, "x", c(Role::SurfacePanel));
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-            if xresp.on_hover_text(t!("design-remove-name", name = name.as_str())).clicked() {
-                remove = Some(k);
-            }
-        }
-        if let Some(k) = remove {
-            self.generation_attachments.remove(k);
-        }
-        if dragging_files {
-            ui.painter().text(pos2(bx.max.x - 60.0, bx.max.y - 24.0), Align2::RIGHT_CENTER, t!("design-drop-pictures"), icons::ui_font(11.5, 400), c(Role::Accent));
-        }
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_r));
-        let mut go = false;
-        let te = child.add(
-            egui::TextEdit::multiline(&mut self.generation_prompt)
-                .id(Id::new("home_prompt"))
-                .frame(false)
-                .hint_text(RichText::new(t!("design-what-kind-of-app")).color(c(Role::TextMuted)).font(icons::ui_font(13.0, 400)))
-                .font(icons::ui_font(13.0, 400))
-                .text_color(c(Role::Text))
-                .desired_width(text_r.width())
-                .desired_rows(2)
-                .margin(vec2(0.0, 0.0))
-                .return_key(Some(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))),
-        );
-        if te.has_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !self.generation_prompt.trim().is_empty() {
-            go = true;
-        }
-        let row_y = bx.max.y - 24.0;
-        let plus = Rect::from_center_size(pos2(bx.min.x + 24.0, row_y), vec2(26.0, 26.0));
-        let presp = ui.interact(plus, Id::new("home_plus"), Sense::click());
-        if presp.hovered() {
-            ui.painter().rect_filled(plus, 6, c(Role::SegmentWell));
-        }
-        icons::lucide(ui.painter(), plus.center(), 13.0, "plus", c(Role::TextMuted));
-        let mut blank = false;
-        let mut attach = false;
-        egui::Popup::menu(&presp)
-            .align(egui::RectAlign::TOP_START)
-            .gap(8.0)
-            .width(180.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(c(Role::SurfacePanel))
-                    .stroke(Stroke::new(1.0, c(Role::Line)))
-                    .corner_radius(8)
-                    .inner_margin(egui::Margin::same(4))
-                    .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: c(Role::Shadow) }),
-            )
-            .show(|ui| {
-                ui.set_style(self.ui_style());
-                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                for (icon, label, is_attach) in [("image", t!("design-attach-image-short"), true), ("file", t!("design-blank-design"), false)] {
-                    let (r, resp) = ui.allocate_exact_size(vec2(172.0, 28.0), Sense::click());
-                    if resp.hovered() {
-                        ui.painter().rect_filled(r, 6, c(Role::Hover));
-                    }
-                    icons::lucide(ui.painter(), pos2(r.min.x + 16.0, r.center().y), 12.0, icon, c(Role::Text));
-                    ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, &label, icons::ui_font(11.5, 400), c(Role::Text));
-                    if resp.clicked() {
-                        if is_attach {
-                            attach = true;
-                        } else {
-                            blank = true;
-                        }
-                        ui.close();
-                    }
-                }
-            });
-        if attach {
-            self.choose_attachments();
-        }
-        let tr = Rect::from_min_size(pos2(bx.min.x + 45.0, row_y - 13.0), vec2(66.0, 26.0));
+        let tr = Rect::from_min_size(pos2(tabs.max.x + 10.0, controls_y), vec2(dev_w, 26.0));
         ui.painter().rect_filled(tr, 7, c(Role::SegmentWell));
         for (k, glyph) in ["smartphone", "monitor"].iter().enumerate() {
             let cell = Rect::from_min_size(pos2(tr.min.x + 2.0 + 31.0 * k as f32, tr.min.y + 2.0), vec2(31.0, 22.0));
@@ -346,20 +297,14 @@ impl App {
                 self.generation_desktop = k == 1;
             }
         }
-        let has = !self.generation_prompt.trim().is_empty();
-        let send = Rect::from_center_size(pos2(bx.max.x - 24.0, row_y), vec2(28.0, 28.0));
-        let sresp = ui.interact(send, Id::new("home_send"), Sense::click());
-        ui.painter().rect_filled(send, 7, c(if has { Role::Text } else { Role::SurfaceRaised }));
-        icons::lucide(ui.painter(), send.center(), 13.0, "arrow-up", c(if has { Role::BgWindow } else { Role::TextMuted }));
-        if sresp.clicked() && has {
-            go = true;
-        }
+
         let suggestions: Vec<String> = SUGGESTION_KEYS.iter().map(|key| fullapp_i18n::tr(&crate::design::LOCALE, key)).collect();
-        let mut y = bx.max.y + 38.0;
+        let mut y = controls_y + 56.0;
         let font = egui::FontId::monospace(11.5);
         let gal: Vec<_> = suggestions.iter().map(|s| ui.painter().layout_no_wrap(s.clone(), font.clone(), c(Role::Text))).collect();
         let mut i = 0;
-        let maxw = bx.width() + 40.0;
+        let maxw = (area.width() - 60.0).min(760.0);
+        let mut picked_suggestion: Option<String> = None;
         while i < gal.len() {
             let mut row = vec![i];
             let mut w = gal[i].size().x + 22.0;
@@ -376,24 +321,24 @@ impl App {
                 ui.painter().rect_stroke(r, 6, Stroke::new(1.0, c(Role::Line)), StrokeKind::Inside);
                 ui.painter().galley(pos2(r.min.x + 11.0, r.center().y - gal[*k].size().y / 2.0), gal[*k].clone(), c(Role::Text));
                 if resp.clicked() {
-                    self.generation_prompt = suggestions[*k].clone();
+                    picked_suggestion = Some(suggestions[*k].clone());
                 }
                 x += cw + 6.0;
             }
             i += row.len();
             y += 38.0;
         }
-        let ar = Rect::from_center_size(pos2(cx, y + 6.0), vec2(220.0, 30.0));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(ar).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        child.add_space(((ar.width() - 190.0) / 2.0).max(0.0));
-        self.agent_chip(&mut child);
-        if go || blank {
-            if blank {
-                self.generation_prompt.clear();
-            }
-            blank = blank && !go;
+
+        if blank_resp.clicked() {
+            self.generation_prompt.clear();
             let ctx = ui.ctx().clone();
-            self.create_design_from_home(&ctx, blank);
+            self.create_design_from_home(&ctx, true);
+        } else if ai_resp.clicked() {
+            self.request_focus_provider = true;
+        } else if let Some(prompt) = picked_suggestion {
+            self.generation_prompt = prompt;
+            let ctx = ui.ctx().clone();
+            self.create_design_from_home(&ctx, false);
         }
     }
 }

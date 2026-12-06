@@ -150,12 +150,16 @@ fn composer_now(app: &mut FlowApp, ui: &mut Ui) {
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
                 let statuses = app.ai.status.lock().unwrap().clone();
-                egui::ComboBox::from_id_salt("home_ai_agent").width(140.0)
-                    .selected_text(ai_builder::AGENTS[app.ai.sel].name()).show_ui(ui, |ui| {
-                    for (i, agent) in ai_builder::AGENTS.iter().enumerate() {
-                        ui.selectable_value(&mut app.ai.sel, i, agent.name());
+                let mut active = fullapp_agent::provider::ProviderId::from_index(app.ai.sel);
+                egui::ComboBox::from_id_salt("home_ai_agent").width(150.0)
+                    .selected_text(active.label()).show_ui(ui, |ui| {
+                    for provider in fullapp_agent::provider::ALL_PROVIDERS {
+                        ui.selectable_value(&mut active, provider, provider.label());
                     }
                 });
+                if active.index() != app.ai.sel {
+                    app.ai.select_provider(active);
+                }
                 let status = &statuses[app.ai.sel];
                 let (label, color) = if !status.looked { (t!("build-ai-checking"), hue(ui, Role::TextMuted)) }
                     else if status.path.is_none() { (t!("build-ai-set-up-to-generate"), hue(ui, Role::TextMuted)) }

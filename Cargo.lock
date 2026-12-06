@@ -1517,7 +1517,11 @@ dependencies = [
 name = "fullapp-agent"
 version = "0.0.10"
 dependencies = [
+ "base64 0.22.1",
+ "fullapp-account",
  "fullapp-platform",
+ "fullapp-store",
+ "serde",
  "serde_json",
 ]
 

@@ -129,6 +129,7 @@ pub enum AiTarget {
 }
 
 pub struct PendingAi {
+    pub engine: ai::Engine,
     pub req: ai::Request,
     pub target: AiTarget,
     pub label: String,
@@ -144,7 +145,6 @@ pub struct App {
     pub import_error: Option<String>,
     pub import_path: String,
     pub show_import: bool,
-    pub show_generation: bool,
     pub photos: crate::design::images::Photos,
     ui_style: Arc<egui::Style>,
     pub view: View,
@@ -162,6 +162,9 @@ pub struct App {
     pub generation_desktop: bool,
     pub generation_theme: usize,
     pub settings: Settings,
+    pub ai_config: fullapp_agent::provider::AiConfig,
+    provider_log: Vec<(bool, String)>,
+    pub(crate) request_focus_provider: bool,
     request_preferences: bool,
     request_toggle_light: bool,
     pub settings_status: Option<ModuleResult>,
@@ -171,7 +174,6 @@ pub struct App {
     pub insert_query: String,
     pub comment_mode: bool,
     pub open_comment: Option<u64>,
-    pub history_open: bool,
     pub inline_edit: Option<(u64, String, Rect)>,
     pub clipboard: Option<Clip>,
     pub history: fullapp_store::History<Design>,
@@ -187,11 +189,6 @@ pub struct App {
     pub title_buttons: Vec<(u64, Rect, Rect)>,
     pub skel_born: std::collections::HashMap<u64, f64>,
     pub ai_last: String,
-    pub claude: crate::design::agents::AgentStatus,
-    pub codex: crate::design::agents::AgentStatus,
-    pub agent_rx: Option<std::sync::mpsc::Receiver<(crate::design::agents::AgentStatus, crate::design::agents::AgentStatus)>>,
-    pub agent_next_check: f64,
-    pub agent_watch_until: f64,
     pub last_rects: HashMap<u64, Rect>,
     pub canvas_rect: Rect,
     pub drag_frame: Option<u64>,
@@ -226,7 +223,6 @@ impl App {
             import_error: None,
             import_path: String::new(),
             show_import: false,
-            show_generation: false,
             photos: Default::default(),
             ui_style: Arc::new(design_style(false)),
             view: View::Home,
@@ -244,6 +240,9 @@ impl App {
             generation_desktop: false,
             generation_theme: 0,
             settings: Settings::default(),
+            ai_config: fullapp_agent::provider::AiConfig::default(),
+            provider_log: Vec::new(),
+            request_focus_provider: false,
             request_preferences: false,
             request_toggle_light: false,
             settings_status: None,
@@ -253,7 +252,6 @@ impl App {
             insert_query: String::new(),
             comment_mode: false,
             open_comment: None,
-            history_open: false,
             inline_edit: None,
             clipboard: None,
             history: fullapp_store::History::new(UNDO_DEPTH),
@@ -269,11 +267,6 @@ impl App {
             title_buttons: Vec::new(),
             skel_born: std::collections::HashMap::new(),
             ai_last: String::new(),
-            claude: Default::default(),
-            codex: Default::default(),
-            agent_rx: None,
-            agent_next_check: 0.0,
-            agent_watch_until: 0.0,
             last_rects: HashMap::new(),
             canvas_rect: Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0)),
             drag_frame: None,
@@ -353,72 +346,141 @@ impl App {
         self.toast = Some((msg.into(), t + 4.5));
     }
 
+    pub fn set_ai_config(&mut self, cfg: fullapp_agent::provider::AiConfig) {
+        self.ai_config = cfg;
+    }
+
+    pub fn is_ai_running(&self) -> bool {
+        !self.ai_jobs.is_empty() || !self.ai_queue.is_empty()
+    }
+
+    pub fn take_provider_log(&mut self) -> Vec<(bool, String)> {
+        std::mem::take(&mut self.provider_log)
+    }
+
+    pub fn provider_context_label(&self) -> String {
+        match self.view {
+            View::Home => "Design · New screen".to_string(),
+            View::Explorer => {
+                if let Some(ex) = &self.explorer {
+                    if let Some(name) = ex.change_for.and_then(|i| ex.variants.get(i)).map(|v| v.name.as_str()) {
+                        return format!("Design · {name}");
+                    }
+                }
+                "Design · Style Explorer".to_string()
+            }
+            View::Editor => {
+                if let Some(cid) = self.studio {
+                    let comp_name = self.design().and_then(|d| d.component(cid)).map(|c| c.name.as_str()).unwrap_or("Component");
+                    let node_name = self
+                        .sel_node
+                        .and_then(|nid| self.design().and_then(|d| d.component(cid)).and_then(|c| (nid != c.root.id).then(|| c.root.find(nid)).flatten()))
+                        .map(|n| n.name.as_str());
+                    return match node_name {
+                        Some(n) if !n.is_empty() => format!("Design · {comp_name} / {n}"),
+                        _ => format!("Design · {comp_name}"),
+                    };
+                }
+                if let Some(fid) = self.sel_frame {
+                    let frames = self.selected_frames();
+                    let root_id = self.design().and_then(|d| d.frame(fid)).map(|f| f.root.id);
+                    let sel_child = self.sel_node.filter(|n| Some(*n) != root_id);
+                    if frames.len() > 1 && sel_child.is_none() {
+                        return format!("Design · {} screens", frames.len());
+                    }
+                    let frame_name = self.design().and_then(|d| d.frame(fid)).map(|f| f.name.as_str()).unwrap_or("Screen");
+                    let node_name = sel_child
+                        .and_then(|nid| self.design().and_then(|d| d.frame(fid)).and_then(|f| f.root.find(nid)))
+                        .map(|n| {
+                            if n.kind == Kind::Instance {
+                                format!("@{}", n.name.to_lowercase().replace(' ', "_"))
+                            } else {
+                                n.name.clone()
+                            }
+                        });
+                    return match node_name {
+                        Some(n) if !n.is_empty() => format!("Design · {frame_name} / {n}"),
+                        _ => format!("Design · {frame_name}"),
+                    };
+                }
+                "Design · New screen".to_string()
+            }
+        }
+    }
+
+    pub fn submit_external_prompt(&mut self, ctx: &egui::Context, text: &str) -> String {
+        let trimmed = text.trim().to_string();
+        if trimmed.is_empty() {
+            return String::new();
+        }
+        self.prompt = trimmed.clone();
+        match self.view {
+            View::Home => {
+                self.generation_prompt = trimmed;
+                self.create_design_from_home(ctx, false);
+                if self.is_ai_running() {
+                    "Generating design...".to_string()
+                } else {
+                    "Design created from templates.".to_string()
+                }
+            }
+            View::Explorer => {
+                if let Some(i) = self.explorer.as_ref().and_then(|e| e.change_for) {
+                    let (name, base) = {
+                        let ex = self.explorer.as_mut().unwrap();
+                        ex.change_for = None;
+                        (
+                            ex.variants.get(i).map(|v| v.name.clone()).unwrap_or_else(|| "style".into()),
+                            ex.variants.get(i).and_then(|v| v.root.clone()),
+                        )
+                    };
+                    self.request_variant(i, base, Some(trimmed));
+                    if self.is_ai_running() {
+                        format!("Updating {name}...")
+                    } else {
+                        "No AI provider configured.".to_string()
+                    }
+                } else {
+                    self.generation_prompt = trimmed;
+                    self.create_design_from_home(ctx, false);
+                    if self.is_ai_running() {
+                        "Generating design...".to_string()
+                    } else {
+                        "Design created from templates.".to_string()
+                    }
+                }
+            }
+            View::Editor => {
+                let target = self
+                    .provider_context_label()
+                    .strip_prefix("Design · ")
+                    .unwrap_or("screen")
+                    .to_string();
+                let had_target = self.studio.is_some() || self.sel_frame.is_some();
+                self.submit_prompt(ctx);
+                if self.is_ai_running() {
+                    if had_target {
+                        format!("Updating {target}...")
+                    } else {
+                        "Generating screen...".to_string()
+                    }
+                } else if let Some((msg, _)) = &self.toast {
+                    msg.clone()
+                } else if had_target {
+                    format!("Updated {target}.")
+                } else {
+                    "Screen created from templates.".to_string()
+                }
+            }
+        }
+    }
+
     pub fn ai_enabled(&self) -> bool {
         self.engine().is_some()
     }
 
     pub fn engine(&self) -> Option<ai::Engine> {
-        use crate::design::agents::Provider::*;
-        let claude = || {
-            (self.claude.logged_in).then(|| self.claude.path.clone()).flatten().map(|path| ai::Engine::Agent { provider: Claude, path, model: self.settings.claude_model.clone() })
-        };
-        let codex = || {
-            (self.codex.logged_in).then(|| self.codex.path.clone()).flatten().map(|path| ai::Engine::Agent { provider: Codex, path, model: self.settings.codex_model.clone() })
-        };
-        let api = || (!self.settings.ai_key.trim().is_empty()).then(|| ai::Engine::Api { key: self.settings.ai_key.clone(), model: self.settings.ai_model.clone() });
-        match self.settings.provider {
-            Auto => claude().or_else(codex).or_else(api),
-            Claude => claude(),
-            Codex => codex(),
-            ApiKey => api(),
-            Offline => None,
-        }
-    }
-
-    pub fn quick_engine(&self) -> Option<ai::Engine> {
-        use crate::design::agents::Provider::*;
-        if self.settings.provider == Auto && self.codex.logged_in {
-            if let Some(path) = self.codex.path.clone() {
-                return Some(ai::Engine::Agent { provider: Codex, path, model: self.settings.codex_model.clone() });
-            }
-        }
-        self.engine()
-    }
-
-    pub fn check_agents(&mut self, now: f64) {
-        if self.agent_rx.is_some() {
-            return;
-        }
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let c = crate::design::agents::check_claude();
-            let x = crate::design::agents::check_codex();
-            let _ = tx.send((c, x));
-        });
-        self.agent_rx = Some(rx);
-        self.agent_next_check = now + 120.0;
-    }
-
-    fn poll_agents(&mut self, ctx: &Context) {
-        let now = ctx.input(|i| i.time);
-        if let Some(rx) = &self.agent_rx {
-            if let Ok((c, x)) = rx.try_recv() {
-                let was = (self.claude.logged_in, self.codex.logged_in);
-                self.claude = c;
-                self.codex = x;
-                self.agent_rx = None;
-                let newly = (!was.0 && self.claude.logged_in) || (!was.1 && self.codex.logged_in);
-                if newly && self.claude.checked && now > 5.0 {
-                    let who = if self.claude.logged_in && !was.0 { "Claude Code" } else { "Codex" };
-                    self.notify(ctx, t!("design-agent-connected", agent = who));
-                    self.agent_watch_until = 0.0;
-                }
-            } else {
-                ctx.request_repaint_after(std::time::Duration::from_millis(250));
-            }
-        } else if now >= self.agent_next_check || (self.agent_watch_until > now && now >= self.agent_next_check - 116.0) {
-            self.check_agents(now);
-        }
+        fullapp_agent::complete::resolve(&self.ai_config, false)
     }
 
     pub fn ai_parallel(&self) -> usize {
@@ -426,10 +488,13 @@ impl App {
     }
 
     pub fn start_ai(&mut self, req: ai::Request, target: AiTarget, label: String) {
-        let quick = matches!(req, ai::Request::Variant { .. } | ai::Request::Plan { .. } | ai::Request::Page { .. });
-        let Some(engine) = (if quick { self.quick_engine() } else { self.engine() }) else { return };
+        let Some(engine) = self.engine() else { return };
+        self.start_ai_with(engine, req, target, label);
+    }
+
+    pub(crate) fn start_ai_with(&mut self, engine: ai::Engine, req: ai::Request, target: AiTarget, label: String) {
         if self.ai_jobs.len() >= self.ai_parallel() {
-            self.ai_queue.push(PendingAi { req, target, label });
+            self.ai_queue.push(PendingAi { engine, req, target, label });
             return;
         }
         let skip = match &target {
@@ -443,18 +508,21 @@ impl App {
     }
 
     pub fn stop_ai(&mut self) {
-        for (job, _) in &self.ai_jobs {
+        let had_work = !self.ai_jobs.is_empty() || !self.ai_queue.is_empty();
+        let running: Vec<_> = self.ai_jobs.drain(..).collect();
+        for (job, target) in running {
             job.stop();
+            self.drop_placeholders(&target);
+            self.variant_failed(&target, &t!("design-stopped"));
         }
         let queued: Vec<PendingAi> = self.ai_queue.drain(..).collect();
         for q in queued {
             self.drop_placeholders(&q.target);
-            if let (AiTarget::Variant(i), Some(ex)) = (&q.target, self.explorer.as_mut()) {
-                if let Some(v) = ex.variants.get_mut(*i) {
-                    v.busy = false;
-                    v.error = Some(t!("design-stopped"));
-                }
-            }
+            self.variant_failed(&q.target, &t!("design-stopped"));
+        }
+        if had_work {
+            self.ai_last = t!("design-generation-stopped");
+            self.provider_log.push((false, self.ai_last.clone()));
         }
     }
 
@@ -1098,14 +1166,14 @@ impl App {
         }
         self.prompt.clear();
         let desktop = self.selected_desktop();
-        let ai_on = self.ai_enabled();
+        let engine = self.engine();
         if let Some(cid) = self.studio {
-            if ai_on {
+            if let Some(engine) = engine {
                 if let Some(c) = self.design().and_then(|d| d.component(cid)).cloned() {
                     let nid = self.sel_node.filter(|n| c.root.find(*n).is_some()).unwrap_or(c.root.id);
                     let node = c.root.find(nid).cloned().unwrap_or(c.root.clone());
                     let where_ = format!("the shared component \"{}\"", c.name);
-                    self.start_ai(ai::Request::EditNode { prompt: text.clone(), where_, node }, AiTarget::ComponentNode(cid, nid), text);
+                    self.start_ai_with(engine, ai::Request::EditNode { prompt: text.clone(), where_, node }, AiTarget::ComponentNode(cid, nid), text);
                 }
                 return;
             }
@@ -1129,21 +1197,21 @@ impl App {
         let frames = self.selected_frames();
         match self.sel_frame {
             Some(fid) => {
-                if ai_on {
+                if let Some(engine) = engine {
                     let root_id = self.design().and_then(|d| d.frame(fid)).map(|f| f.root.id);
                     match self.sel_node.filter(|n| Some(*n) != root_id) {
                         Some(nid) => {
                             let found = self.design().and_then(|d| d.frame(fid)).and_then(|f| f.root.find(nid).cloned().map(|n| (f.name.clone(), n)));
                             if let Some((fname, node)) = found {
                                 let where_ = format!("the screen \"{}\"", fname);
-                                self.start_ai(ai::Request::EditNode { prompt: text.clone(), where_, node }, AiTarget::Node(fid, nid), text);
+                                self.start_ai_with(engine, ai::Request::EditNode { prompt: text.clone(), where_, node }, AiTarget::Node(fid, nid), text);
                             }
                         }
                         None => {
                             for f in frames {
                                 let found = self.design().and_then(|d| d.frame(f)).map(|fr| (fr.name.clone(), fr.root.clone(), fr.is_desktop()));
                                 if let Some((name, screen, desk)) = found {
-                                    self.start_ai(ai::Request::EditScreen { prompt: text.clone(), desktop: desk, name, screen }, AiTarget::Frame(f), text.clone());
+                                    self.start_ai_with(engine.clone(), ai::Request::EditScreen { prompt: text.clone(), desktop: desk, name, screen }, AiTarget::Frame(f), text.clone());
                                 }
                             }
                         }
@@ -1167,10 +1235,10 @@ impl App {
                 }
             }
             None => {
-                if ai_on {
+                if let Some(engine) = engine {
                     let name = self.next_new_screen_name();
                     let ids = self.add_placeholders(&[name], desktop);
-                    self.start_ai(ai::Request::NewScreens { prompt: text.clone(), desktop }, AiTarget::NewFrames(ids), text);
+                    self.start_ai_with(engine, ai::Request::NewScreens { prompt: text.clone(), desktop }, AiTarget::NewFrames(ids), text);
                 } else {
                     self.add_frames_local(&text, desktop);
                     let n = self.design().map(|d| d.frames.len()).unwrap_or(0);
@@ -1183,8 +1251,8 @@ impl App {
     pub fn regenerate_frame(&mut self, ctx: &Context, fid: u64) {
         let Some((prompt, name, screen, desk)) = self.design().and_then(|d| d.frame(fid)).map(|f| (f.prompt.clone(), f.name.clone(), f.root.clone(), f.is_desktop())) else { return };
         let ask = if prompt.trim().is_empty() { format!("Redesign the screen \"{}\" with a fresh, polished layout, keeping its content and purpose.", name) } else { format!("Generate this screen again from scratch, differently: {}", prompt) };
-        if self.ai_enabled() {
-            self.start_ai(ai::Request::EditScreen { prompt: ask.clone(), desktop: desk, name, screen }, AiTarget::Frame(fid), ask);
+        if let Some(engine) = self.engine() {
+            self.start_ai_with(engine, ai::Request::EditScreen { prompt: ask.clone(), desktop: desk, name, screen }, AiTarget::Frame(fid), ask);
         } else if !prompt.trim().is_empty() {
             let made = generator::frames_for_prompt(&prompt, desk);
             if let Some((_, body)) = made.into_iter().next() {
@@ -1234,11 +1302,14 @@ impl App {
 
     pub fn create_design_from_home(&mut self, ctx: &Context, blank: bool) {
         let text = self.generation_prompt.trim().to_string();
-        if !blank && !text.is_empty() && self.generation_mode == 0 && self.ai_enabled() {
-            self.generation_prompt.clear();
-            let desktop = self.generation_desktop;
-            self.start_explorer(&text, desktop);
-            return;
+        let engine = if !blank && !text.is_empty() { self.engine() } else { None };
+        if !blank && !text.is_empty() && self.generation_mode == 0 {
+            if let Some(engine) = engine {
+                self.generation_prompt.clear();
+                let desktop = self.generation_desktop;
+                self.start_explorer_with(engine, &text, desktop);
+                return;
+            }
         }
         let th = theme::presets().get(self.generation_theme).cloned().unwrap_or_else(theme::default_theme);
         let name = if text.is_empty() || blank { "Untitled design".to_string() } else { generator::title_from_prompt(&text) };
@@ -1257,9 +1328,9 @@ impl App {
                 self.sel_frame = Some(id);
             }
             self.open_editor();
-        } else if self.ai_enabled() {
+        } else if let Some(engine) = engine {
             let refs = self.take_attachments();
-            self.start_app_generation(&text, desktop, None, None, refs);
+            self.start_app_generation_with(engine, &text, desktop, None, None, refs);
         } else {
             self.add_frames_local(&text, desktop);
             self.notify(ctx, t!("design-created-offline"));
@@ -1282,9 +1353,12 @@ impl App {
         if text.is_empty() {
             return;
         }
-        if self.generation_mode == 0 && self.ai_enabled() {
-            self.start_explorer(text, self.generation_desktop);
-            return;
+        let engine = self.engine();
+        if self.generation_mode == 0 {
+            if let Some(engine) = engine {
+                self.start_explorer_with(engine, text, self.generation_desktop);
+                return;
+            }
         }
         if self.design.frames.is_empty() {
             if let Some(theme) = theme::presets().into_iter().nth(self.generation_theme) {
@@ -1293,9 +1367,9 @@ impl App {
             }
         }
         self.design.prompts.insert(0, text.to_owned());
-        if self.ai_enabled() {
+        if let Some(engine) = engine {
             let refs = self.take_attachments();
-            self.start_app_generation(text, self.generation_desktop, None, None, refs);
+            self.start_app_generation_with(engine, text, self.generation_desktop, None, None, refs);
         } else {
             self.add_frames_local(text, self.generation_desktop);
             self.notify(ctx, &t!("design-frames-generated-from-built-in-templates"));
@@ -1303,13 +1377,19 @@ impl App {
     }
 
     pub fn start_app_generation(&mut self, idea: &str, desktop: bool, style: Option<String>, first: Option<u64>, refs: Vec<std::path::PathBuf>) {
+        let Some(engine) = self.engine() else { return };
+        self.start_app_generation_with(engine, idea, desktop, style, first, refs);
+    }
+
+    pub(crate) fn start_app_generation_with(&mut self, engine: ai::Engine, idea: &str, desktop: bool, style: Option<String>, first: Option<u64>, refs: Vec<std::path::PathBuf>) {
         self.view = View::Editor;
         let n = if first.is_some() { 3 } else { 4 };
         let names: Vec<String> = (1..=n).map(|i| format!("Screen {}", i + usize::from(first.is_some()))).collect();
         let ids = self.add_placeholders(&names, desktop);
         self.want.push(Action::FitAll);
         let first_name = first.and_then(|f| self.design().and_then(|d| d.frame(f)).map(|f| f.name.clone()));
-        self.start_ai(
+        self.start_ai_with(
+            engine,
             ai::Request::Plan { prompt: idea.to_string(), desktop, style, first: first_name, refs: refs.clone() },
             AiTarget::Plan { skeletons: ids, first, idea: idea.to_string(), desktop, refs },
             idea.to_string(),
@@ -1319,7 +1399,7 @@ impl App {
     fn poll_ai(&mut self, ctx: &Context) {
         while !self.ai_queue.is_empty() && self.ai_jobs.len() < self.ai_parallel() {
             let next = self.ai_queue.remove(0);
-            self.start_ai(next.req, next.target, next.label);
+            self.start_ai_with(next.engine, next.req, next.target, next.label);
         }
         if self.ai_jobs.is_empty() {
             return;
@@ -1356,20 +1436,29 @@ impl App {
             Ok(reply) => {
                 let msg = self.apply_ai(reply, target, &job.label);
                 self.ai_last = format!("{} ({} s, {})", msg, secs, job.engine);
-                if !msg.is_empty() && self.ai_jobs.is_empty() && self.ai_queue.is_empty() {
-                    self.notify(ctx, msg);
+                if !msg.is_empty() {
+                    self.provider_log.push((false, format!("{} ({} s, {})", msg, secs, job.engine)));
+                    if self.ai_jobs.is_empty() && self.ai_queue.is_empty() {
+                        self.notify(ctx, msg);
+                    }
+                } else if self.ai_jobs.is_empty() && self.ai_queue.is_empty() {
+                    if let Some(ex) = &self.explorer {
+                        self.provider_log.push((false, format!("Style Explorer ready ({} variants, {} s, {})", ex.ready(), secs, job.engine)));
+                    }
                 }
             }
             Err(e) if e == "stopped" => {
                 self.drop_placeholders(&target);
                 self.variant_failed(&target, &t!("design-stopped"));
                 self.ai_last = t!("design-generation-stopped");
+                self.provider_log.push((false, self.ai_last.clone()));
                 self.notify(ctx, &t!("design-generation-stopped"));
             }
             Err(e) => {
                 self.drop_placeholders(&target);
                 self.variant_failed(&target, &e);
                 self.ai_last = t!("design-failed", error = e.to_string());
+                self.provider_log.push((true, self.ai_last.clone()));
                 self.notify(ctx, t!("design-failed-nothing-changed", error = e.to_string()));
             }
         }
@@ -1573,12 +1662,15 @@ impl App {
                     }
                 }
                 let n = ids.len();
-                for (id, (sname, brief)) in ids.into_iter().zip(plan) {
-                    self.start_ai(
-                        ai::Request::Page { idea: idea.clone(), desktop, app: name.clone(), name: sname.clone(), brief, nav: nav.clone(), refs: refs.clone() },
-                        AiTarget::NewFrames(vec![id]),
-                        format!("{name} · {sname}"),
-                    );
+                if let Some(engine) = self.engine() {
+                    for (id, (sname, brief)) in ids.into_iter().zip(plan) {
+                        self.start_ai_with(
+                            engine.clone(),
+                            ai::Request::Page { idea: idea.clone(), desktop, app: name.clone(), name: sname.clone(), brief, nav: nav.clone(), refs: refs.clone() },
+                            AiTarget::NewFrames(vec![id]),
+                            format!("{name} · {sname}"),
+                        );
+                    }
                 }
                 self.want.push(Action::FitAll);
                 format!("\"{name}\": {n} screens on the way")
@@ -1620,7 +1712,7 @@ impl App {
         if self.view != View::Editor {
             return out;
         }
-        if self.show_import || self.show_generation {
+        if self.show_import {
             return out;
         }
         let typing = ctx.wants_keyboard_input();
@@ -1723,7 +1815,9 @@ impl App {
     }
 
     pub(crate) fn reset(&mut self, name: &str) {
+        let ai_config = self.ai_config.clone();
         *self = Self::new();
+        self.ai_config = ai_config;
         self.design.name = name.to_string();
     }
 
@@ -1790,7 +1884,6 @@ impl App {
             View::Editor => self.editor_ui(ui),
         }
         self.overlays(&ctx);
-        self.generation_ui(&ctx);
         self.track_change(&ctx, before);
         self.import_ui(&ctx);
 
@@ -1801,6 +1894,9 @@ impl App {
             self.commit_pending();
         }
 
+        if std::mem::take(&mut self.request_focus_provider) {
+            shell.request(Request::FocusProvider);
+        }
         if std::mem::take(&mut self.request_preferences) {
             shell.request(Request::Preferences(ModuleId::Design));
         }
@@ -1831,7 +1927,6 @@ impl App {
         if let Some(msg) = self.photos.take_notice() {
             self.notify(ctx, msg);
         }
-        self.poll_agents(ctx);
 
         if let Some(action) = self.history_action.take() {
             self.run(ctx, action);
@@ -1899,7 +1994,9 @@ impl App {
 
     pub(crate) fn close(&mut self) {
         self.stop_ai();
+        let ai_config = self.ai_config.clone();
         *self = Self::new();
+        self.ai_config = ai_config;
     }
 }
 

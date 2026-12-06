@@ -150,7 +150,15 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
-    let model = crate::core::project_setting::ai::model(a.key()).get(&editor.project);
+    let provider = fullapp_agent::provider::ProviderId::from_cli(a);
+    let model = {
+        let unified = ai.config.model_for(provider);
+        if unified.is_empty() {
+            crate::core::project_setting::ai::model(a.key()).get(&editor.project)
+        } else {
+            unified
+        }
+    };
     let mode = crate::core::project_setting::ai::MODE.get(&editor.project);
     let cont = a.can_continue() && ai.turns > 0 && crate::core::project_setting::ai::CONTINUE.on(&editor.project);
     let (mut allow, deny) = effective_rules(&editor.project, once);
@@ -198,6 +206,9 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         let before = snapshot(&dir);
         let mut cmd = Command::new(&bin);
         cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1");
+        for (k, v) in fullapp_agent::provider::cli_env_for(provider) {
+            cmd.env(k, v);
+        }
         if !flutter_root.is_empty() {
             cmd.env("FLUTTER_ROOT", &flutter_root);
         }
@@ -295,41 +306,22 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     });
 }
 
-pub(crate) fn test(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, i: usize, ctx: &egui::Context) {
-    let a = AGENTS[i];
-    let Some(bin) = ai.status.lock().unwrap()[i].path.clone() else { return };
-    let dir = project_dir(local, editor);
-    let _ = std::fs::create_dir_all(&dir);
-    let model = crate::core::project_setting::ai::model(a.key()).get(&editor.project);
-    let argv = args(a, "Reply with the single word OK and nothing else.", &dir, &model, false, false);
+pub(crate) fn test_provider(ai: &mut AiBuilder, provider: fullapp_agent::provider::ProviderId, ctx: &egui::Context) {
+    let i = provider.index();
     ai.status.lock().unwrap()[i].testing = true;
+    let cfg = ai.config.clone();
     let (status, ctx) = (ai.status.clone(), ctx.clone());
     std::thread::spawn(move || {
-        let mut cmd = Command::new(&bin);
-        cmd.args(&argv).current_dir(&dir).env("NO_COLOR", "1");
-        let res = fullapp_agent::run::run(cmd, fullapp_agent::run::Options::timeout(Duration::from_secs(180)));
-        let r = match res {
-            Err(_) => (false, "No answer within 3 minutes.".to_string()),
-            Ok(output) => {
-                let (code, out) = (output.code.unwrap_or(-1), output.text());
-                let text: String = out.lines().flat_map(|l| parse(a, l)).filter(|l| matches!(l.role, Role::Agent | Role::Delta)).map(|l| l.text).collect::<Vec<_>>().join(" ");
-                if code == 0 && text.to_uppercase().contains("OK") {
-                    (true, "Connected: the agent answered.".to_string())
-                } else if model_refused(&out) {
-                    (false, "Signed in, but the model was refused: choose another model below.".to_string())
-                } else if needs_sign_in(&out) {
-                    (false, "Not signed in.".to_string())
-                } else {
-                    (false, short(out.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("No answer."), 200))
-                }
-            }
+        let result = match fullapp_agent::complete::test_provider(provider, &cfg) {
+            Ok(msg) => (true, msg),
+            Err(err) => (false, err),
         };
         let mut s = status.lock().unwrap();
         s[i].testing = false;
-        if r.0 {
+        if result.0 && !result.1.contains("(API)") {
             s[i].signed_in = Some(true);
         }
-        s[i].test = Some(r);
+        s[i].test = Some(result);
         ctx.request_repaint();
     });
 }

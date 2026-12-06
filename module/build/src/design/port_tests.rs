@@ -106,8 +106,7 @@ fn arriving_without_a_design_shows_the_home_page_until_creation() {
     }
     assert_eq!(module.view, View::Home);
 
-    module.generation_prompt = "A fitness tracking app".into();
-    let _ = ctx.run(Default::default(), |ctx| module.generate_app(ctx));
+    module.add_frames_local("A fitness tracking app", false);
     assert_eq!(module.view, View::Editor);
     assert!(!module.design().unwrap().frames.is_empty());
 

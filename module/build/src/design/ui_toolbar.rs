@@ -69,9 +69,8 @@ impl App {
                 let mut tui = ui.new_child(UiBuilder::new().max_rect(top));
                 self.top_bar(&mut tui, &snap);
             });
-        self.prompt_bar(&ctx, &snap);
+        self.studio_guide_pill(&ctx);
         self.minimap(&ctx, &snap);
-        self.agent_pill(&ctx);
 
     }
 
@@ -119,8 +118,7 @@ impl App {
         let zoom_text = format!("{:.0}%", self.zoom * 100.0);
         let zoom_font = kit::bold(kit::SECTION_SIZE);
         let zoom_w = ui.painter().layout_no_wrap(zoom_text.clone(), zoom_font.clone(), Color32::WHITE).size().x + 36.0;
-        let model_w = 48.0;
-        let width = 8.0 + (28.0 + 2.0) * 4.0 + zoom_w + 2.0 + model_w + 2.0 + 9.0 * 3.0 + 6.0;
+        let width = 8.0 + (28.0 + 2.0) * 4.0 + zoom_w + 2.0 + 9.0 * 3.0 + 6.0;
         let pill = Rect::from_min_size(pos2(right - width, y), vec2(width, PILL_H));
         kit::pill(ui, pill);
         let mut x = pill.min.x + 8.0;
@@ -165,14 +163,6 @@ impl App {
                 }
             }
         });
-        let mr = cell(model_w);
-        let mresp = kit::pill_button(ui, mr, Id::new("design_model"), "", kit::body(kit::BODY_SIZE));
-        let prov = self.active_provider();
-        let mc = color(ui, if self.ai_enabled() { Role::AccentHover } else { Role::TextMuted });
-        icons::lucide(ui.painter(), pos2(mr.min.x + 15.0, mr.center().y), 16.0, crate::design::ui_agents::provider_icon(prov), mc);
-        ui.painter().text(mr.right_center() - vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), color(ui, Role::Text));
-        let mresp = mresp.on_hover_text(t!("design-generation-engine", engine = self.engine_label()));
-        egui::Popup::menu(&mresp).show(|ui| self.agent_menu(ui));
         let d3 = cell(5.0);
         kit::pill_divider(ui, pill, d3.center().x);
         let cr = cell(28.0);

@@ -197,6 +197,7 @@ pub struct FlowApp {
     pub offline: bool,
     pub local: crate::run::localrun::LocalRun,
     pub ai: crate::ai::builder::AiBuilder,
+    last_synced_ai_config: Option<fullapp_agent::provider::AiConfig>,
     pub home_ai: crate::ai::home::HomeAi,
     pub dashboard: crate::dashboard::Dashboard,
     pub schema: crate::editor::data::schema::SchemaUi,
@@ -306,6 +307,10 @@ impl FlowApp {
             }
         };
         let mut app = Self::launched(&cc.egui_ctx, launch, start_preview, args);
+        if app.screenshot.is_none() && !cfg!(test) {
+            app.ai.load_config();
+        }
+        app.sync_ai_config();
         if app.screenshot.is_none() {
             if let Some(storage) = cc.storage {
                 app.ai.window_geometry = crate::ai::window::Geometry::load(storage);
@@ -382,6 +387,7 @@ impl FlowApp {
             offline: scene,
             local: Default::default(),
             ai: Default::default(),
+            last_synced_ai_config: None,
             home_ai: Default::default(),
             dashboard: crate::dashboard::Dashboard::new(),
             schema: Default::default(),
@@ -2019,6 +2025,20 @@ impl FlowApp {
                     ctx.request_repaint();
                     Ok(())
                 }
+                Request::FocusProvider => {
+                    let viewport_w = ctx.content_rect().width();
+                    self.layout.set_open(
+                        crate::studio::layout::Pane::Provider,
+                        &mut self.ai.open,
+                        true,
+                        viewport_w,
+                    );
+                    self.ai.setup = false;
+                    self.ai.thread_list_open = false;
+                    self.ai.focus_composer = true;
+                    ctx.request_repaint();
+                    Ok(())
+                }
                 Request::Dashboard => {
                     if self.close_project(true) && !self.editor.no_save {
                         self.reload_projects();
@@ -2337,16 +2357,49 @@ impl FlowApp {
         studios(self, &mut row);
     }
 
+    pub fn sync_ai_config(&mut self) {
+        let active_from_sel = fullapp_agent::provider::ProviderId::from_index(self.ai.sel);
+        if self.ai.config.active != active_from_sel {
+            self.ai.config.active = active_from_sel;
+        }
+        if self.last_synced_ai_config.as_ref() != Some(&self.ai.config) {
+            self.design.set_ai_config(self.ai.config.clone());
+            self.screens.set_ai_config(self.ai.config.clone());
+            self.last_synced_ai_config = Some(self.ai.config.clone());
+        }
+    }
+
+    fn drain_external_provider_logs(&mut self) {
+        let mut logs = self.design.take_provider_log();
+        logs.extend(self.screens.take_provider_log());
+        if !logs.is_empty() {
+            {
+                let mut chat = self.ai.chat.lock().unwrap();
+                for (is_error, text) in logs {
+                    let role = if is_error {
+                        crate::ai::builder::Role::Error
+                    } else {
+                        crate::ai::builder::Role::Agent
+                    };
+                    chat.push(crate::ai::builder::line(role, text));
+                }
+            }
+            self.ai.sync_active_thread();
+        }
+    }
+
     pub fn draw_ui(&mut self, ctx: &egui::Context) {
         if !self.begin_frame(ctx) {
             return;
         }
+        self.sync_ai_config();
         let mut shell = Shell::new(self.dashboard.light);
         if !self.creating() {
             if self.view == View::Editor {
                 self.dispatch_shell(ctx, &mut shell);
                 self.design.tick(ctx, &mut shell);
                 self.screens.tick(ctx, &mut shell);
+                self.drain_external_provider_logs();
             }
             self.shortcuts(ctx);
         }
@@ -2367,6 +2420,7 @@ impl FlowApp {
         }
         self.overlays(ctx, true);
         self.draw_agent_preferences(ctx, &mut shell);
+        self.sync_ai_config();
         self.end_frame(ctx);
         self.dispatch_shell(ctx, &mut shell);
         self.finish_frame(ctx, true);
@@ -2386,19 +2440,15 @@ impl FlowApp {
         crate::ai::builder::agents_panel(&mut self.local, &mut self.ai, &mut self.editor, ui);
     }
 
-    fn draw_agent_preferences(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+    fn draw_agent_preferences(&mut self, ctx: &egui::Context, _shell: &mut Shell) {
         let Some(studio) = self.agent_preferences else { return };
         let response = crate::studio::look::over(ctx, || egui::Modal::new(egui::Id::new("fullapp-agent-preferences")).show(ctx, |ui| {
-            ui.set_width(520.0);
+            ui.set_width(640.0);
             ui.heading(t!("build-studio-agents-and-api-keys"));
             ui.separator();
-            egui::ScrollArea::vertical().id_salt(studio as u8)
-                .max_height((ctx.content_rect().height() - 190.0).max(250.0))
-                .show(ui, |ui| match studio {
-                    ModuleId::Build => self.agents_panel(ui),
-                    ModuleId::Design => self.design.preferences(ui, shell),
-                    ModuleId::Screen => self.screens.preferences(ui, shell),
-                });
+            egui::ScrollArea::vertical().id_salt("fullapp-unified-ai-providers")
+                .max_height((ctx.content_rect().height() - 190.0).max(280.0))
+                .show(ui, |ui| self.agents_panel(ui));
             ui.separator();
             ui.button(t!("done")).clicked()
         }));

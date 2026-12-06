@@ -5,5 +5,9 @@ edition = "2021"
 description = "The coding agents a person already uses (Claude Code, Codex, Gemini CLI, Antigravity): finding them, their sign-in and models, running them, reading what they say; and the MCP protocol FullApp serves them."
 
 [dependencies]
+fullapp-account.workspace = true
 fullapp-platform.workspace = true
+fullapp-store.workspace = true
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"

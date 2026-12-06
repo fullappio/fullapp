@@ -1,7 +1,7 @@
 use fullapp_i18n::t;
 use fullapp_theme::{color, Role};
 use egui::{
-    pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, KeyboardShortcut, Modifiers, Painter,
+    pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, Painter,
     PointerButton, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui,
 };
 
@@ -691,151 +691,27 @@ impl App {
         }
     }
 
-    pub fn prompt_bar(&mut self, ctx: &Context, snap: &Design) {
+    pub fn studio_guide_pill(&mut self, ctx: &Context) {
+        if self.studio.is_none() {
+            return;
+        }
         let dark_ui = self.settings.dark_ui;
         let cr = self.canvas_rect;
-        let mut w = (cr.width() - 48.0).clamp(300.0, 578.0);
-        if self.studio.is_none() && !snap.frames.is_empty() {
-            let room = 2.0 * (cr.max.x - 13.0 - 157.0 - 10.0 - cr.center().x);
-            w = w.min(room).max(300.0);
-        }
-        let pos = pos2(cr.center().x - w / 2.0, cr.max.y - 24.0 - 92.0);
-        let frame_name = self.sel_frame.and_then(|f| snap.frame(f)).map(|f| f.name.clone());
-        let node = self.sel_node.and_then(|n| self.current_root().and_then(|r| r.find(n))).cloned();
-        let comp_name = self.studio.and_then(|c| snap.component(c)).map(|c| c.name.clone());
-        let node_tag = node.as_ref().map(|n| {
-            if n.kind == Kind::Instance {
-                format!("@{}", n.name.to_lowercase().replace(' ', "_"))
-            } else {
-                n.name.clone()
-            }
+        let gpos = pos2(cr.min.x + 14.0, cr.max.y - 44.0);
+        egui::Area::new(Id::new("design_studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
+            ui.set_style(self.ui_style());
+            let font = kit::bold(kit::SECTION_SIZE);
+            let tw = ui.painter().layout_no_wrap(t!("design-studio-guide"), font.clone(), color(&dark_ui, Role::Text)).size().x;
+            let (pill, _) = ui.allocate_exact_size(vec2(tw + 32.0, crate::design::ui_toolbar::PILL_H), Sense::hover());
+            kit::pill(ui, pill);
+            let r = kit::pill_button(ui, pill.shrink(4.0), Id::new("design_studio_guide_button"), &t!("design-studio-guide"), font);
+            egui::Popup::menu(&r).show(|ui| {
+                ui.set_max_width(300.0);
+                ui.label(RichText::new(&t!("design-variants-toggles")).font(kit::bold(kit::SECTION_SIZE)));
+                ui.label(&t!("design-each-dashed-group-is-one-variant"));
+                ui.label(&t!("design-variant-help"));
+            });
         });
-        let n_frames = self.selected_frames().len();
-        let hint = match (&comp_name, &frame_name, &node_tag) {
-            (None, Some(_), None) if n_frames > 1 => t!("design-describe-changes-frames", count = n_frames),
-            (Some(c), _, Some(n)) => t!("design-describe-changes-to-part", target = c.as_str(), part = n.as_str()),
-            (Some(c), _, None) => t!("design-describe-changes-to", target = c.as_str()),
-            (None, Some(f), Some(n)) => t!("design-describe-changes-to-part", target = f.as_str(), part = n.as_str()),
-            (None, Some(f), None) => t!("design-describe-changes-to", target = f.as_str()),
-            _ => t!("design-describe-a-new-screen-to-add"),
-        };
-        let mut submit = false;
-        let style = self.ui_style();
-        egui::Area::new(Id::new("design_prompt_bar"))
-            .fixed_pos(pos)
-            .order(egui::Order::Middle)
-            .show(ctx, |ui| {
-                ui.set_style(style);
-                egui::Frame::new()
-                    .fill(color(&dark_ui, Role::SurfacePanel))
-                    .stroke(Stroke::new(1.0, color(&dark_ui, Role::Line)))
-                    .corner_radius(fullapp_ui::chrome::PANEL_RADIUS)
-                    .inner_margin(egui::Margin { left: 14, right: 10, top: 12, bottom: 10 })
-                    .show(ui, |ui| {
-                        ui.set_width(w - 24.0);
-                        let te = egui::TextEdit::multiline(&mut self.prompt)
-                            .hint_text(RichText::new(hint).font(kit::body(kit::BODY_SIZE)).color(color(&dark_ui, Role::TextMuted)))
-                            .font(kit::body(kit::BODY_SIZE))
-                            .desired_rows(1)
-                            .frame(false)
-                            .desired_width(f32::INFINITY)
-                            .return_key(Some(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)));
-                        let r = ui.add(te);
-                        if r.has_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                            submit = true;
-                        }
-                        ui.add_space(10.0);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            let plus = crate::design::ui_left::icon_button(ui, "plus", &t!("add"));
-                            egui::Popup::menu(&plus).show(|ui| {
-                                if ui.button(&t!("design-new-blank-frame")).clicked() {
-                                    self.want.push(Action::NewBlankFrame);
-                                    ui.close();
-                                }
-                                if ui.button(&t!("design-generate-an-app")).clicked() {
-                                    self.show_generation = true;
-                                    ui.close();
-                                }
-                                if ui.button(&t!("design-browse-recent-edit-prompts")).clicked() {
-                                    self.history_open = true;
-                                    ui.close();
-                                }
-                            });
-                            let font = crate::design::ui_left::glyph_font(15.0);
-                            let (mobile, desktop) = (t!("design-mobile"), t!("design-desktop"));
-                            let options = [(icons::lucide_char("smartphone"), font.clone(), mobile.as_str()), (icons::lucide_char("monitor"), font, desktop.as_str())];
-                            let picked = ui.allocate_ui(vec2(70.0, kit::FIELD_HEIGHT), |ui| {
-                                ui.set_width(70.0);
-                                kit::segmented_icons(ui, "devtoggle", &options, self.generation_desktop as usize)
-                            }).inner;
-                            if let Some(i) = picked {
-                                self.generation_desktop = i == 1;
-                            }
-                            let chip = |ui: &mut Ui, ic: Ic, t: &str| {
-                                egui::Frame::new()
-                                    .fill(color(&dark_ui, Role::SurfaceRaised))
-                                    .corner_radius(fullapp_ui::chrome::CONTROL_RADIUS)
-                                    .inner_margin(egui::Margin::symmetric(8, 6))
-                                    .show(ui, |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.spacing_mut().item_spacing.x = 4.0;
-                                            let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                                            match ic {
-                                                Ic::Phone => icons::lucide(ui.painter(), r.center(), 12.0, "smartphone", color(&dark_ui, Role::TextMuted)),
-                                                _ => icons::paint(ui.painter(), r, ic, color(&dark_ui, Role::TextMuted)),
-                                            }
-                                            let short: String = if t.chars().count() > 16 { t.chars().take(15).collect::<String>() + "…" } else { t.to_string() };
-                                            ui.label(RichText::new(short).size(kit::LABEL_SIZE).color(color(&dark_ui, Role::TextMuted))).on_hover_text(t);
-                                        });
-                                    });
-                            };
-                            if let Some(c) = &comp_name {
-                                chip(ui, Ic::Diamond, c);
-                            } else if let (Some(f), true) = (&frame_name, n_frames <= 1) {
-                                chip(ui, Ic::Phone, f);
-                            }
-                            if let (Some(n), Some(t)) = (&node, &node_tag) {
-                                let ic = if n.kind == Kind::Instance { Ic::Diamond } else { Ic::Frame };
-                                chip(ui, ic, t);
-                            }
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                let (sr, sresp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
-                                let has = !self.prompt.trim().is_empty();
-                                let fill = if !has { color(&dark_ui, Role::SurfaceRaised) } else if sresp.hovered() { color(&dark_ui, Role::AccentHover) } else { color(&dark_ui, Role::Accent) };
-                                ui.painter().rect_filled(sr, kit::FIELD_RADIUS, fill);
-                                icons::lucide(ui.painter(), sr.center(), 16.0, "arrow-up", if has { color(&dark_ui, Role::AccentText) } else { color(&dark_ui, Role::TextMuted) });
-                                if sresp.on_hover_text(&t!("design-send")).clicked() {
-                                    submit = true;
-                                }
-                                let (mr, mresp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
-                                icons::lucide(ui.painter(), mr.center(), 16.0, "mic", color(&dark_ui, Role::TextMuted));
-                                mresp.on_hover_text(&t!("design-voice-input-is-not-available-in"));
-                                self.agent_chip(ui);
-                            });
-                        });
-                    });
-            });
-        if submit {
-            self.submit_prompt(ctx);
-        }
-        if self.studio.is_some() {
-            let gpos = pos2(cr.min.x + 14.0, cr.max.y - 44.0);
-            egui::Area::new(Id::new("design_studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
-                ui.set_style(self.ui_style());
-                let font = kit::bold(kit::SECTION_SIZE);
-                let tw = ui.painter().layout_no_wrap(t!("design-studio-guide"), font.clone(), color(&dark_ui, Role::Text)).size().x;
-                let (pill, _) = ui.allocate_exact_size(vec2(tw + 32.0, crate::design::ui_toolbar::PILL_H), Sense::hover());
-                kit::pill(ui, pill);
-                let r = kit::pill_button(ui, pill.shrink(4.0), Id::new("design_studio_guide_button"), &t!("design-studio-guide"), font);
-                egui::Popup::menu(&r).show(|ui| {
-                    ui.set_max_width(300.0);
-                    ui.label(RichText::new(&t!("design-variants-toggles")).font(kit::bold(kit::SECTION_SIZE)));
-                    ui.label(&t!("design-each-dashed-group-is-one-variant"));
-                    ui.label(&t!("design-variant-help"));
-                });
-            });
-        }
     }
 }
 

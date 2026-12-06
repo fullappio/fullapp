@@ -9,7 +9,6 @@ pub(super) mod glyph {
     pub(in crate::screen::app) const CHEVRON_UP: char = '\u{e070}';
     pub(in crate::screen::app) const CHEVRON_DOWN: char = '\u{e06d}';
     pub(in crate::screen::app) const DOWNLOAD: char = '\u{e0b2}';
-    pub(in crate::screen::app) const EYE: char = '\u{e0ba}';
     pub(in crate::screen::app) const ELLIPSIS_VERTICAL: char = '\u{e0b7}';
     pub(in crate::screen::app) const FOLDER_OPEN: char = '\u{e247}';
     pub(in crate::screen::app) const GRIP_VERTICAL: char = '\u{e0eb}';

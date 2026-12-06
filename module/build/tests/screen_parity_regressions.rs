@@ -50,21 +50,36 @@ fn style_transfer_keeps_the_target_popout_crop() {
 }
 #[test]
 fn switching_ai_providers_restores_each_key_and_model() {
-    let mut settings = Settings {
-        api_key: "test-anthropic".into(),
-        model: "chosen-claude-model".into(),
-        ..Default::default()
-    };
-    settings.select_provider("openai", "default-gpt");
-    assert!(settings.api_key.is_empty());
-    settings.api_key = "test-openai".into();
-    settings.model = "chosen-gpt-model".into();
-    settings.select_provider("anthropic", "default-claude");
-    assert_eq!(settings.api_key, "test-anthropic");
-    assert_eq!(settings.model, "chosen-claude-model");
-    settings.select_provider("openai", "default-gpt");
-    assert_eq!(settings.api_key, "test-openai");
-    assert_eq!(settings.model, "chosen-gpt-model");
+    use fullapp_agent::provider::{ALL_PROVIDERS, AiConfig, ProviderId, Transport};
+    assert_eq!(ALL_PROVIDERS.len(), 4);
+    let mut cfg = AiConfig::default();
+    cfg.set_model(ProviderId::Claude, "claude-sonnet-4-5-20250929");
+    cfg.set_model(ProviderId::Codex, "gpt-5-mini");
+    cfg.set_model(ProviderId::Gemini, "gemini-2.5-pro");
+    cfg.set_model(ProviderId::Antigravity, "gemini-3.8-flash");
+    cfg.set_transport(ProviderId::Codex, Transport::Api);
+
+    cfg.active = ProviderId::Codex;
+    assert_eq!(cfg.active_model(), "gpt-5-mini");
+    assert_eq!(cfg.transport_for(ProviderId::Codex), Transport::Api);
+    assert_eq!(cfg.active_label(), "Codex · gpt-5-mini");
+
+    cfg.active = ProviderId::Claude;
+    assert_eq!(cfg.active_model(), "claude-sonnet-4-5-20250929");
+    assert_eq!(cfg.transport_for(ProviderId::Claude), Transport::Auto);
+
+    cfg.active = ProviderId::Gemini;
+    assert_eq!(cfg.active_model(), "gemini-2.5-pro");
+
+    cfg.active = ProviderId::Antigravity;
+    assert_eq!(cfg.active_model(), "gemini-3.8-flash");
+
+    let legacy: Settings = serde_json::from_str(
+        r#"{"provider":"openai","api_key":"sk-legacy","model":"gpt-5","source_language":"fr","title_context":"Fitness app"}"#,
+    )
+    .unwrap();
+    assert_eq!(legacy.source_language, "fr");
+    assert_eq!(legacy.title_context, "Fitness app");
 }
 #[test]
 fn crop_source_and_thumbnails_preserve_the_original_aspect_ratio() {

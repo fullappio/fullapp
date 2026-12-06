@@ -1,5 +1,5 @@
 use fullapp_i18n::t;
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use fullapp_theme::{color, Role};
 
 use crate::design::ai;
@@ -36,7 +36,6 @@ pub struct Explorer {
     pub generations: usize,
     pub dark: bool,
     pub change_for: Option<usize>,
-    pub change_text: String,
     pub refs: Vec<std::path::PathBuf>,
 }
 
@@ -51,9 +50,15 @@ fn preset_theme(name: &str) -> Theme {
 }
 
 impl App {
+    #[allow(dead_code)]
     pub fn start_explorer(&mut self, idea: &str, desktop: bool) {
+        let Some(engine) = self.engine() else { return };
+        self.start_explorer_with(engine, idea, desktop);
+    }
+
+    pub(crate) fn start_explorer_with(&mut self, engine: ai::Engine, idea: &str, desktop: bool) {
         let refs = self.take_attachments();
-        let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec![t!("design-original-styles")], generations: 0, dark: false, change_for: None, change_text: String::new(), refs };
+        let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec![t!("design-original-styles")], generations: 0, dark: false, change_for: None, refs };
         for (name, preset, direction) in crate::design::prompts::pick_directions(0, FIRST_BATCH) {
             let mut th = preset_theme(preset);
             th.name = name.to_string();
@@ -63,21 +68,27 @@ impl App {
         self.explorer = Some(ex);
         self.view = View::Explorer;
         for i in 0..FIRST_BATCH {
-            self.request_variant(i, None, None);
+            self.request_variant_with(engine.clone(), i, None, None);
         }
     }
 
-    fn request_variant(&mut self, i: usize, base: Option<Node>, change: Option<String>) {
+    pub(crate) fn request_variant(&mut self, i: usize, base: Option<Node>, change: Option<String>) {
+        let Some(engine) = self.engine() else { return };
+        self.request_variant_with(engine, i, base, change);
+    }
+
+    fn request_variant_with(&mut self, engine: ai::Engine, i: usize, base: Option<Node>, change: Option<String>) {
         let Some(ex) = self.explorer.as_mut() else { return };
         let Some(v) = ex.variants.get_mut(i) else { return };
         v.busy = true;
         v.error = None;
         let req = ai::Request::Variant { idea: ex.idea.clone(), desktop: ex.desktop, direction: format!("{} — {}", v.name, v.direction), theme: v.theme.clone(), base, change, refs: ex.refs.clone() };
         let label = t!("design-style-label", name = v.name.as_str());
-        self.start_ai(req, AiTarget::Variant(i), label);
+        self.start_ai_with(engine, req, AiTarget::Variant(i), label);
     }
 
     fn more_like(&mut self, i: usize) {
+        let Some(engine) = self.engine() else { return };
         let Some(ex) = self.explorer.as_mut() else { return };
         let Some(src) = ex.variants.get(i) else { return };
         let (name, direction, preset, th, root) = (src.name.clone(), src.direction.clone(), src.preset.clone(), src.theme.clone(), src.root.clone());
@@ -93,7 +104,7 @@ impl App {
             ex.variants.push(Variant { name: format!("{name} {}", k + 1), direction: direction.clone(), preset: preset.clone(), theme: t, root: None, busy: true, error: None, group: g });
         }
         for k in 0..MORE_BATCH {
-            self.request_variant(first + k, root.clone(), None);
+            self.request_variant_with(engine.clone(), first + k, root.clone(), None);
         }
     }
 
@@ -291,40 +302,6 @@ impl App {
                 ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, &t!("design-photos-pixabay"), kit::body(kit::SMALL_SIZE), color(&dark_ui, Role::TextMuted));
             }
         });
-        if let Some(i) = self.explorer.as_ref().and_then(|e| e.change_for) {
-            let mut submit = false;
-            let mut close = false;
-            egui::Area::new(Id::new("design_ex_change")).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -40.0)).order(egui::Order::Foreground).show(&ctx, |ui| {
-                ui.set_style(self.ui_style());
-                egui::Frame::new().fill(color(&dark_ui, Role::SurfacePanel)).stroke(Stroke::new(1.0, color(&dark_ui, Role::Line))).corner_radius(fullapp_ui::chrome::PANEL_RADIUS).inner_margin(12).shadow(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: color(&dark_ui, Role::DesignShadowSoft) }).show(ui, |ui| {
-                    ui.set_width(560.0);
-                    let name = self.explorer.as_ref().and_then(|e| e.variants.get(i)).map(|v| v.name.clone()).unwrap_or_default();
-                    kit::field_label(ui, &t!("design-changes-to", name = name.as_str()));
-                    if let Some(ex) = self.explorer.as_mut() {
-                        let te = ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut ex.change_text).hint_text(&t!("design-describe-what-to-change")).vertical_align(egui::Align::Center));
-                        te.request_focus();
-                        if ui.input(|k| k.key_pressed(Key::Enter)) && !ex.change_text.trim().is_empty() {
-                            submit = true;
-                        }
-                        if ui.input(|k| k.key_pressed(Key::Escape)) {
-                            close = true;
-                        }
-                    }
-                });
-            });
-            if submit {
-                let (text, base) = {
-                    let ex = self.explorer.as_mut().unwrap();
-                    ex.change_for = None;
-                    (std::mem::take(&mut ex.change_text), ex.variants.get(i).and_then(|v| v.root.clone()))
-                };
-                self.request_variant(i, base, Some(text));
-            } else if close {
-                if let Some(ex) = self.explorer.as_mut() {
-                    ex.change_for = None;
-                }
-            }
-        }
         if let Some((i, what)) = act {
             match what {
                 "more" => self.more_like(i),
@@ -336,8 +313,8 @@ impl App {
                 "prompt" => {
                     if let Some(ex) = self.explorer.as_mut() {
                         ex.change_for = Some(i);
-                        ex.change_text.clear();
                     }
+                    self.request_focus_provider = true;
                 }
                 "regen" => {
                     if let Some(v) = self.explorer.as_mut().and_then(|e| e.variants.get_mut(i)) {

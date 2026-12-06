@@ -1,4 +1,3 @@
-mod agents;
 mod ai;
 mod app;
 mod generator;
@@ -22,7 +21,6 @@ mod export;
 mod ui_panels;
 mod ui_left;
 mod ui_toolbar;
-mod ui_agents;
 mod ui_theme;
 mod ui_explorer;
 #[cfg(test)]

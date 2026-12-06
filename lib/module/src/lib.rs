@@ -90,6 +90,7 @@ pub struct SharedTextStyle {
 pub enum Request {
     Activate(ModuleId),
     Preferences(ModuleId),
+    FocusProvider,
     Dashboard,
     ToggleLight,
     Undo,

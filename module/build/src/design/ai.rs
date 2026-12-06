@@ -1,26 +1,14 @@
-use std::process::Child;
 use std::sync::mpsc::{channel, Receiver};
-use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use crate::design::agents::{self, Provider};
+use fullapp_agent::complete::{complete_with, CompletionRequest, ImageInput, ResolvedRoute};
+use fullapp_agent::run::ChildSlot;
+
 use crate::design::model::{Component, Design, Kind, Node};
 
-pub const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
+pub type Engine = ResolvedRoute;
 
-#[derive(Clone, Debug)]
-pub enum Engine {
-    Api { key: String, model: String },
-    Agent { provider: Provider, path: std::path::PathBuf, model: String },
-}
-
-impl Engine {
-    pub fn label(&self) -> String {
-        match self {
-            Engine::Api { .. } => "your API key".into(),
-            Engine::Agent { provider, .. } => provider.label().to_string(),
-        }
-    }
-}
+const PICTURES: &str = "follow their look, layout and content (colours still from the theme's tokens).";
 
 #[derive(Clone, Debug)]
 pub enum Request {
@@ -47,7 +35,7 @@ pub struct Job {
     pub started: std::time::Instant,
     pub label: String,
     pub engine: String,
-    pub child: Arc<Mutex<Option<Child>>>,
+    pub child: ChildSlot,
 }
 
 impl Job {
@@ -103,7 +91,7 @@ fn component_line(c: &Component) -> String {
 
 pub fn start(engine: Engine, req: Request, context: String, components: Vec<Component>, label: String) -> Job {
     let (tx, rx) = channel();
-    let child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
+    let child = ChildSlot::default();
     let slot = child.clone();
     let engine_label = engine.label();
     std::thread::spawn(move || {
@@ -234,62 +222,28 @@ pub fn media_type(p: &std::path::Path) -> Option<&'static str> {
     }
 }
 
-pub fn base64(data: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
-        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
-        out.push(T[(n >> 18) as usize & 63] as char);
-        out.push(T[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { T[n as usize & 63] as char } else { '=' });
-    }
-    out
-}
-
-fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot: &Arc<Mutex<Option<Child>>>) -> Result<String, String> {
+fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot: &ChildSlot) -> Result<String, String> {
     let user = user_message(req, context, comps);
     let system = system_for(req);
-    let effort = matches!(req, Request::Variant { .. } | Request::Plan { .. } | Request::Page { .. }).then_some("low");
-    let refs: Vec<std::path::PathBuf> = match req {
-        Request::Plan { refs, .. } | Request::Page { refs, .. } | Request::Variant { refs, .. } => refs.iter().filter(|p| p.exists()).cloned().collect(),
+    let effort = matches!(req, Request::Variant { .. } | Request::Plan { .. } | Request::Page { .. })
+        .then(|| "low".to_string());
+    let images: Vec<ImageInput> = match req {
+        Request::Plan { refs, .. } | Request::Page { refs, .. } | Request::Variant { refs, .. } => {
+            refs.iter().filter(|p| p.exists()).cloned().map(ImageInput::Path).collect()
+        }
         _ => Vec::new(),
     };
-    match engine {
-        Engine::Agent { provider, path, model } => agents::ask(*provider, path, model, effort, &system, &user, &refs, slot),
-        Engine::Api { key, model } => {
-            let mut content: Vec<serde_json::Value> = Vec::new();
-            for r in &refs {
-                if let (Ok(bytes), Some(mt)) = (std::fs::read(r), media_type(r)) {
-                    content.push(serde_json::json!({"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64(&bytes)}}));
-                }
-            }
-            let text = if content.is_empty() { user.clone() } else { format!("{user}\n\nThe pictures above are references from the person: follow their look, layout and content (colours still from the theme's tokens).") };
-            content.push(serde_json::json!({"type": "text", "text": text}));
-            let body = serde_json::json!({
-                "model": if model.trim().is_empty() { DEFAULT_MODEL } else { model.trim() },
-                "max_tokens": 16000,
-                "system": system,
-                "messages": [{"role": "user", "content": content}],
-            });
-
-            let client = fullapp_platform::http::client().map_err(|error| error.to_string())?;
-            let response = client.post("https://api.anthropic.com/v1/messages")
-                .header("x-api-key", key.trim())
-                .header("anthropic-version", "2023-06-01")
-                .json(&body)
-                .send()
-                .and_then(|response| response.error_for_status())
-                .map_err(|error| format!("AI request failed: {}", error.without_url()))?;
-            let v: serde_json::Value = response.json().map_err(|error| format!("AI reply unreadable: {}", error.without_url()))?;
-            v["content"]
-                .as_array()
-                .and_then(|a| a.iter().find_map(|c| c["text"].as_str()))
-                .map(|s| s.to_string())
-                .ok_or_else(|| "AI reply had no text".to_string())
-        }
-    }
+    let request = CompletionRequest {
+        system,
+        user,
+        images,
+        images_note: PICTURES.to_string(),
+        json_only: true,
+        effort,
+        max_tokens: 16000,
+        timeout: Duration::from_secs(600),
+    };
+    complete_with(engine, &request, Some(slot))
 }
 
 fn json_in(text: &str) -> Result<serde_json::Value, String> {

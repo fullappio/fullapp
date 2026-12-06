@@ -11,219 +11,13 @@ use std::time::{Duration, Instant};
 use crate::ai::builder::AiBuilder;
 use crate::editor::Editor;
 use crate::run::localrun::LocalRun;
-use fullapp_build_core::ai::providers as providers_core;
 
 pub fn agents_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui) {
-    agents_panel_for(local, ai, editor, ui, true);
+    crate::ai::providers_ui::panel(local, ai, editor, ui, true);
 }
 
 pub fn home_agents_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui) {
-    agents_panel_for(local, ai, editor, ui, false);
-}
-
-pub(crate) fn agents_panel_for(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui, project_context: bool) {
-    let ctx = ui.ctx().clone();
-    if !ai.checked {
-        check_all(ai, &ctx);
-    }
-    ui.label(RichText::new(t!("build-ai-set-up-your-ai-agent")).strong().size(15.0));
-    ui.label(RichText::new(t!("build-ai-build-and-edit-this-project")).color(hue(ui, Tone::TextMuted)).size(12.0));
-    ui.horizontal(|ui| {
-        let checking = *ai.checking.lock().unwrap();
-        if ui.add_enabled(!checking, egui::Button::new(t!("build-ai-check-again"))).clicked() {
-            check_all(ai, &ctx);
-        }
-        if checking {
-            ui.spinner();
-        }
-    });
-    ui.add_space(6.0);
-    let statuses = ai.status.lock().unwrap().clone();
-    let dir = project_dir(local, editor);
-    let mut do_test = None;
-    for (i, a) in AGENTS.iter().enumerate() {
-        let s = &statuses[i];
-        let on = ai.sel == i;
-        let r = egui::Frame::new()
-            .fill(if on { hue(ui, Tone::BuildStudioChipOn) } else { hue(ui, Tone::SurfaceRaised) })
-            .stroke(Stroke::new(1.0, if on { hue(ui, Tone::AccentHover) } else { hue(ui, Tone::Line) }))
-            .corner_radius(8)
-            .inner_margin(egui::Margin::same(10))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(a.name()).strong());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let (t, c) = match (&s.path, s.signed_in) {
-                            (None, _) if !s.looked => (t!("build-ai-checking"), hue(ui, Tone::TextMuted)),
-                            (None, _) => (t!("build-ai-not-installed"), hue(ui, Tone::TextMuted)),
-                            (_, Some(true)) => (t!("build-ai-signed-in"), hue(ui, Tone::Success)),
-                            (_, Some(false)) => (t!("build-ai-not-signed-in"), hue(ui, Tone::BuildStudioYellow)),
-                            (_, None) => (t!("build-ai-sign-in-unknown"), hue(ui, Tone::TextMuted)),
-                        };
-                        ui.label(RichText::new(t).color(c).size(11.5));
-                    });
-                });
-                ui.label(RichText::new(if !s.looked { t!("build-ai-looking-for-it-on-this").to_string() } else if s.path.is_some() { if s.version.is_empty() { t!("build-ai-installed").to_string() } else { t!("build-ai-installed-version", version = short(&s.version, 40)) } } else { a.install().to_string() }).color(hue(ui, Tone::TextMuted)).size(11.0).monospace());
-                ui.horizontal_wrapped(|ui| {
-                    if !s.looked {
-                        ui.add(egui::Spinner::new().size(12.0));
-                    } else if s.path.is_none() {
-                        if ui.small_button(t!("build-ai-install-in-terminal")).clicked() {
-                            in_terminal(&dir, a.install());
-                        }
-                        if ui.small_button(t!("build-ai-copy-command")).clicked() {
-                            ui.ctx().copy_text(a.install().to_string());
-                        }
-                    } else {
-                        if s.signed_in != Some(true) && ui.small_button(t!("build-ai-sign-in-to", agent = a.name())).on_hover_text(a.sign_in().1).clicked() {
-                            in_terminal(&dir, a.sign_in().0);
-                        }
-                        if ui.add_enabled(!s.testing, egui::Button::new(t!("build-ai-test-connection")).small()).on_hover_text(t!("build-ai-sends-one-tiny-read-only")).clicked() {
-                            do_test = Some(i);
-                        }
-                        if s.testing {
-                            ui.add(egui::Spinner::new().size(12.0));
-                        }
-                    }
-                    if ui.small_button(t!("build-ai-docs")).clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(a.docs()));
-                    }
-                });
-                if let Some((ok, msg)) = &s.test {
-                    ui.label(RichText::new(if *ok { format!("✔ {msg}") } else { format!("✗ {msg}") }).color(if *ok { hue(ui, Tone::Success) } else { hue(ui, Tone::BuildStudioYellow) }).size(11.5));
-                }
-            });
-        if r.response.interact(egui::Sense::click()).clicked() {
-            ai.sel = i;
-        }
-        ui.add_space(6.0);
-    }
-    if let Some(i) = do_test {
-        test(local, ai, editor, i, &ctx);
-    }
-    let a = AGENTS[ai.sel];
-    ui.separator();
-    ui.label(RichText::new(t!("build-ai-agent-settings", agent = a.name())).strong());
-    let key = crate::core::project_setting::ai::model(a.key());
-    let mut model = key.get(&editor.project);
-    let options = ai.status.lock().unwrap()[ai.sel].models.clone();
-    ui.label(RichText::new(t!("build-ai-model")).color(hue(ui, Tone::TextMuted)).size(12.0));
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt(("ai_model", a.key())).width(170.0).selected_text(if model.is_empty() { t!("build-ai-default") } else { model.clone() }).show_ui(ui, |ui| {
-            ui.selectable_value(&mut model, String::new(), t!("build-ai-default-the-agent-s-own"));
-            for m in &options {
-                ui.selectable_value(&mut model, m.clone(), m);
-            }
-        });
-        ui.add(egui::TextEdit::singleline(&mut model).hint_text(t!("build-ai-or-type-a-model")).desired_width(ui.available_width()));
-    });
-    if model.trim() != key.str(&editor.project) {
-        key.set(editor.project.scope(), model.trim().to_string());
-    }
-    ui.label(RichText::new(t!("build-ai-providers")).color(hue(ui, Tone::TextMuted)).size(12.0));
-    let current_provider = providers_core::selected(&editor.project, a.key());
-    let mut chosen = current_provider.clone();
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt(("ai_provider", a.key())).width(170.0)
-            .selected_text(providers_core::find(&chosen).map(|p| p.label.to_string()).unwrap_or_else(|| chosen.clone()))
-            .show_ui(ui, |ui| {
-                for provider in providers_core::PROVIDERS {
-                    ui.selectable_value(&mut chosen, provider.id.to_string(), provider.label);
-                }
-            });
-        let mut typed = chosen.clone();
-        if ui.add(egui::TextEdit::singleline(&mut typed).hint_text(t!("build-ai-provider-id")).desired_width(ui.available_width())).changed() {
-            chosen = typed.trim().to_string();
-        }
-    });
-    if chosen != current_provider && !chosen.is_empty() {
-        if providers_core::find(&chosen).is_some() {
-            providers_core::choose(editor.project.scope(), a.key(), &chosen);
-        } else {
-            crate::core::project_setting::ai::provider(a.key()).set(editor.project.scope(), chosen.clone());
-        }
-    }
-    if let Some(provider) = providers_core::find(&providers_core::selected(&editor.project, a.key())) {
-        ui.label(RichText::new(t!("build-ai-provider-default-model", model = provider.default_model)).color(hue(ui, Tone::TextMuted)).size(11.5));
-        if ui.small_button(t!("build-ai-provider-docs")).clicked() {
-            ui.ctx().open_url(egui::OpenUrl::new_tab(provider.docs));
-        }
-    }
-    ui.label(RichText::new(t!("build-ai-provider-config")).color(hue(ui, Tone::TextMuted)).size(12.0));
-    let config_key = crate::core::project_setting::ai::provider_config(a.key());
-    let mut provider_config = config_key.get(&editor.project);
-    if ui.add(egui::TextEdit::multiline(&mut provider_config).hint_text(t!("build-ai-provider-config-hint")).desired_rows(2).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace)).changed() {
-        config_key.set(editor.project.scope(), provider_config.trim().to_string());
-    }
-    if a == Agent::Gemini && project_context {
-        let dir = project_dir(local, editor);
-        if gemini_trusts(&dir) {
-            ui.label(RichText::new(t!("build-ai-gemini-trusts-the-project-folder")).color(hue(ui, Tone::Success)).size(12.0));
-        } else if ui.button(t!("build-ai-trust-this-folder-for-gemini")).on_hover_text(t!("build-ai-gemini-cli-only-edits-files")).clicked() {
-            let msg = match trust_for_gemini(&dir) {
-                Ok(()) => line(Role::Info, t!("build-ai-gemini-now-trusts", folder = dir.display().to_string())),
-                Err(e) => line(Role::Error, t!("build-ai-gemini-trust-failed", error = e.to_string())),
-            };
-            ai.chat.lock().unwrap().push(msg);
-        }
-    }
-    let mut mode = crate::core::project_setting::ai::MODE.get(&editor.project);
-    ui.label(RichText::new(t!("build-ai-permissions")).color(hue(ui, Tone::TextMuted)).size(12.0));
-    ui.radio_value(&mut mode, "edit".to_string(), t!("build-ai-mode-edit")).on_hover_text(t!("build-ai-edits-files-and-runs-flutter"));
-    ui.radio_value(&mut mode, "full".to_string(), t!("build-ai-mode-full")).on_hover_text(t!("build-ai-never-asks-the-agent-may"));
-    ui.radio_value(&mut mode, "plan".to_string(), t!("build-ai-mode-plan")).on_hover_text(t!("build-ai-read-only-the-agent-answers"));
-    ui.add_space(4.0);
-    egui::CollapsingHeader::new(RichText::new(t!("build-ai-permission-rules")).strong()).id_salt("ai_rules").show(ui, |ui| {
-        let _ = RULES_HELP;
-        ui.label(RichText::new(t!("build-ai-rules-help")).color(hue(ui, Tone::TextMuted)).size(11.5));
-        for (list, title) in [("allow", "build-ai-rules-allow"), ("ask", "build-ai-rules-ask"), ("deny", "build-ai-rules-deny")] {
-            ui.label(RichText::new(fullapp_i18n::tr(&crate::LOCALE, title)).size(12.5).strong());
-            let mut text = rules(&editor.project, list).join("\n");
-            let hint = match list {
-                "allow" => "command(flutter)",
-                "ask" => "command(git push)",
-                _ => "command(rm)",
-            };
-            if ui.add(egui::TextEdit::multiline(&mut text).hint_text(hint).desired_rows(if list == "allow" { 4 } else { 2 }).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace)).changed() {
-                rules_key(list).set(editor.project.scope(), text);
-            }
-            let bad: Vec<String> = rules(&editor.project, list).into_iter().filter(|r| split_rule(r).is_none() && r.contains(' ')).collect();
-            if !bad.is_empty() {
-                ui.label(RichText::new(t!("build-ai-not-a-rule", rules = bad.join(", "))).color(hue(ui, Tone::BuildStudioYellow)).size(11.5));
-            }
-        }
-        if ui.small_button(t!("build-ai-reset-to-the-defaults")).clicked() {
-            for l in ["allow", "ask", "deny"] {
-                rules_key(l).clear(editor.project.scope());
-            }
-            crate::core::project_setting::ai::ALLOWED.clear(editor.project.scope());
-        }
-    });
-    if mode != crate::core::project_setting::ai::MODE.str(&editor.project) {
-        crate::core::project_setting::ai::MODE.set(editor.project.scope(), mode);
-    }
-    let mut chime = crate::core::project_setting::ai::CHIME.on(&editor.project);
-    if ui.checkbox(&mut chime, t!("build-ai-play-a-chime")).changed() {
-        crate::core::project_setting::ai::CHIME.set(editor.project.scope(), chime);
-    }
-    #[cfg(target_os = "macos")]
-    if chime {
-        let mut name = crate::core::project_setting::ai::CHIME_NAME.or(&editor.project, fullapp_platform::sound::DEFAULT_SOUND);
-        ui.horizontal(|ui| {
-            ui.label(t!("build-ai-completion-sound"));
-            if ui.add(egui::TextEdit::singleline(&mut name).desired_width(140.0))
-                .on_hover_text(t!("build-ai-a-macos-sound-name-such")).changed() {
-                crate::core::project_setting::ai::CHIME_NAME.set(editor.project.scope(), name);
-            }
-        });
-    }
-    let mut cont = crate::core::project_setting::ai::CONTINUE.on(&editor.project);
-    ui.add_enabled_ui(a.can_continue(), |ui| {
-        if ui.checkbox(&mut cont, t!("build-ai-continue-the-conversation")).on_disabled_hover_text(t!("build-ai-starts-each-message-fresh")).changed() {
-            crate::core::project_setting::ai::CONTINUE.set(editor.project.scope(), cont);
-        }
-    });
+    crate::ai::providers_ui::panel(local, ai, editor, ui, false);
 }
 
 pub(crate) fn is_shell(line: &Line) -> bool {
@@ -336,18 +130,56 @@ fn small_icon_btn(ui: &mut Ui, id: &str, enabled: bool, tip: &str, paint: impl F
     resp.on_hover_text(tip)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StudioTarget {
+    Build,
+    Design,
+    Screens,
+}
+
+enum ComposerAction {
+    None,
+    Send(String),
+    Stop,
+}
+
 pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
+    match chat_panel_with_context(local, ai, editor, ui, StudioTarget::Build, None, false) {
+        ComposerAction::None => {}
+        ComposerAction::Stop => ai.stop(),
+        ComposerAction::Send(_) => {
+            send(local, ai, editor, &ctx);
+            ai.sync_active_thread();
+        }
+    }
+}
+
+fn chat_panel_with_context(
+    local: &mut LocalRun,
+    ai: &mut AiBuilder,
+    editor: &mut Editor,
+    ui: &mut Ui,
+    target: StudioTarget,
+    context_label: Option<&str>,
+    external_running: bool,
+) -> ComposerAction {
+    let ctx = ui.ctx().clone();
     let a = AGENTS[ai.sel];
+    let active_provider = fullapp_agent::provider::ProviderId::from_index(ai.sel);
     let dir = project_dir(local, editor);
-    let running = *ai.running.lock().unwrap();
+    let build_running = *ai.running.lock().unwrap();
+    let running = build_running || external_running;
     let installed = ai.status.lock().unwrap()[ai.sel].path.is_some();
+    let can_send_env = target != StudioTarget::Build || installed;
     let chat = ai.chat.lock().unwrap().clone();
     let [bg, surface, raised, border, text, muted, faint, ok] = fullapp_theme::colors(ui, [
         Tone::BgWindow, Tone::SurfacePanel, Tone::SurfaceRaised, Tone::Line, Tone::Text, Tone::TextMuted, Tone::TextFaint, Tone::Success,
     ]);
-    let composer_reserve = 104.0;
+    let has_badge = context_label.is_some_and(|s| !s.trim().is_empty());
+    let composer_reserve = if has_badge { 128.0 } else { 104.0 };
     let h = (ui.available_height() - composer_reserve).max(140.0);
+    let mut action = ComposerAction::None;
 
     egui::ScrollArea::vertical()
         .id_salt("ai_chat")
@@ -484,9 +316,14 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                 if running {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        let secs = ai.started.map(|s| s.elapsed().as_secs()).unwrap_or(0);
-                        ui.label(RichText::new(t!("build-ai-working", agent = a.name(), time = format!("{}:{:02}", secs / 60, secs % 60))).size(11.5).color(muted));
-                        ui.ctx().request_repaint_after(Duration::from_secs(1));
+                        if build_running {
+                            let secs = ai.started.map(|s| s.elapsed().as_secs()).unwrap_or(0);
+                            ui.label(RichText::new(t!("build-ai-working", agent = a.name(), time = format!("{}:{:02}", secs / 60, secs % 60))).size(11.5).color(muted));
+                            ui.ctx().request_repaint_after(Duration::from_secs(1));
+                        } else {
+                            ui.label(RichText::new(format!("{} is working…", active_provider.short_label())).size(11.5).color(muted));
+                            ui.ctx().request_repaint_after(Duration::from_millis(200));
+                        }
                     });
                 }
                 if !running && !ai.kept.is_empty() {
@@ -575,6 +412,9 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
 
     // Bottom framed composer box (Dreamflow / v13 style)
     let composer_id = ui.make_persistent_id("ai_composer");
+    if std::mem::take(&mut ai.focus_composer) {
+        ui.memory_mut(|m| m.request_focus(composer_id));
+    }
     #[cfg(target_os = "macos")]
     {
         let paste = ui.memory(|memory| memory.has_focus(composer_id))
@@ -586,11 +426,41 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
     let has_focus = ui.memory(|m| m.has_focus(composer_id));
     let send_now = has_focus
         && ui.input(|i| i.key_pressed(egui::Key::Enter) && (i.modifiers.command || !i.modifiers.shift));
-    if send_now && installed && !running && !ai.prompt.trim().is_empty() {
+    if send_now && can_send_env && !running && !ai.prompt.trim().is_empty() {
         ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(t) if t == "\n" || t == "\r")));
     }
 
+    let hint_text = match target {
+        StudioTarget::Design => "Describe a design or edit to apply…".to_string(),
+        StudioTarget::Screens => "Describe a screenshot or caption update…".to_string(),
+        StudioTarget::Build => {
+            if installed {
+                t!("build-ai-composer-hint")
+            } else {
+                t!("build-ai-set-up-the-agent-first")
+            }
+        }
+    };
+
     egui::Frame::new().inner_margin(egui::Margin::same(6)).show(ui, |ui| {
+        if let Some(label) = context_label.filter(|s| !s.trim().is_empty()) {
+            let accent = hue(ui, Tone::Accent);
+            egui::Frame::new()
+                .fill(raised)
+                .stroke(Stroke::new(1.0, border))
+                .corner_radius(6)
+                .inner_margin(egui::Margin::symmetric(8, 3))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let (dot, _) = ui.allocate_exact_size(vec2(6.0, 6.0), egui::Sense::hover());
+                        ui.painter().circle_filled(dot.center(), 3.0, accent);
+                        ui.add(egui::Label::new(RichText::new(label).size(11.0).color(muted)).truncate());
+                    });
+                });
+            ui.add_space(4.0);
+        }
         egui::Frame::new()
             .fill(raised)
             .stroke(Stroke::new(1.0, if has_focus { muted } else { border }))
@@ -602,7 +472,7 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                     egui::TextEdit::multiline(&mut ai.prompt)
                         .id(composer_id)
                         .frame(false)
-                        .hint_text(if installed { t!("build-ai-composer-hint") } else { t!("build-ai-set-up-the-agent-first") })
+                        .hint_text(hint_text)
                         .font(egui::FontId::proportional(11.5))
                         .desired_rows(2)
                         .desired_width(f32::INFINITY),
@@ -629,11 +499,10 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
 
                     // Provider switcher pill
                     let statuses = ai.status.lock().unwrap().clone();
-                    let cur = AGENTS[ai.sel];
                     let prov_resp = ui.add_enabled(
                         !running,
                         egui::Button::new((
-                            RichText::new(cur.name()).size(11.0).color(muted),
+                            RichText::new(active_provider.short_label()).size(11.0).color(muted),
                             crate::studio::lucide(crate::studio::LUCIDE_CHEVRON_DOWN, 11.0).color(faint),
                         ))
                         .fill(bg)
@@ -642,20 +511,22 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                         .min_size(vec2(0.0, 22.0)),
                     ).on_hover_text(t!("build-ai-switch-provider"));
                     egui::Popup::menu(&prov_resp).show(|ui| {
-                        for (i, ag) in AGENTS.iter().enumerate() {
+                        for provider in fullapp_agent::provider::ALL_PROVIDERS {
+                            ai.ensure_api_key_loaded(provider);
+                            let i = provider.index();
                             let s = &statuses[i];
+                            let has_key = ai.api_key_stored[i]
+                                || (ai.config_loaded && fullapp_agent::provider::env_api_key(provider).is_some());
                             let tag = match (&s.path, s.signed_in) {
-                                (None, _) if !s.looked => "",
-                                (None, _) => "build-ai-tag-not-installed",
-                                (_, Some(false)) => "build-ai-tag-not-signed-in",
-                                _ => "",
+                                (None, _) if has_key => " (API key)".to_string(),
+                                (None, _) if !s.looked => String::new(),
+                                (None, _) => fullapp_i18n::tr(&crate::LOCALE, "build-ai-tag-not-installed"),
+                                (_, Some(false)) if has_key => " (API key)".to_string(),
+                                (_, Some(false)) => fullapp_i18n::tr(&crate::LOCALE, "build-ai-tag-not-signed-in"),
+                                _ => String::new(),
                             };
-                            let tag = if tag.is_empty() { String::new() } else { fullapp_i18n::tr(&crate::LOCALE, tag) };
-                            if ui.add_enabled(!running, egui::Button::selectable(ai.sel == i, format!("{}{tag}", ag.name()))).clicked() {
-                                if ai.sel != i {
-                                    ai.sel = i;
-                                    ai.turns = 0;
-                                }
+                            if ui.add_enabled(!running, egui::Button::selectable(ai.sel == i, format!("{}{tag}", provider.label()))).clicked() {
+                                ai.select_provider(provider);
                                 ui.close();
                             }
                         }
@@ -684,10 +555,10 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                             ui.painter().rect_filled(sr, egui::CornerRadius::same(5), hue(ui, Tone::BuildStudioRed));
                             crate::studio::layout::paint_stop_icon(ui.painter(), sr.center(), hue(ui, Tone::AccentText));
                             if stop.on_hover_text(t!("build-ai-stop")).clicked() {
-                                ai.stop();
+                                action = ComposerAction::Stop;
                             }
                         } else {
-                            let can_send = installed && !ai.prompt.trim().is_empty();
+                            let can_send = can_send_env && !ai.prompt.trim().is_empty();
                             let (sr, send_resp) = ui.allocate_exact_size(vec2(22.0, 22.0), if can_send { egui::Sense::click() } else { egui::Sense::hover() });
                             ui.painter().rect(
                                 sr,
@@ -698,8 +569,7 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
                             );
                             paint_up_arrow(ui.painter(), sr.center(), if can_send { text } else { faint });
                             if (can_send && send_resp.on_hover_text(t!("build-ai-send-tip")).clicked()) || (send_now && can_send) {
-                                send(local, ai, editor, &ctx);
-                                ai.sync_active_thread();
+                                action = ComposerAction::Send(ai.prompt.trim().to_string());
                             }
                         }
                     });
@@ -707,6 +577,7 @@ pub fn chat_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Editor,
             });
     });
     let _ = mode_label;
+    action
 }
 
 #[cfg(target_os = "macos")]
@@ -760,7 +631,10 @@ impl AiBuilder {
 
 pub(crate) fn ready(ai: &AiBuilder) -> bool {
     let s = &ai.status.lock().unwrap()[ai.sel];
-    s.path.is_some() && s.signed_in != Some(false)
+    let provider = fullapp_agent::provider::ProviderId::from_index(ai.sel);
+    let has_key = ai.api_key_stored[ai.sel]
+        || (ai.config_loaded && fullapp_agent::provider::env_api_key(provider).is_some());
+    s.path.is_some() && (s.signed_in != Some(false) || has_key)
 }
 
 pub(crate) fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
@@ -983,8 +857,27 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
         thread_list_view(app, ui);
         return;
     }
+    let (target, context_label, external_running) = match app.editor.left {
+        LeftTab::Design => (
+            StudioTarget::Design,
+            Some(app.design.provider_context_label()),
+            app.design.is_ai_running(),
+        ),
+        LeftTab::Screens => (
+            StudioTarget::Screens,
+            Some(app.screens.provider_context_label()),
+            app.screens.is_ai_running(),
+        ),
+        _ => (StudioTarget::Build, None, false),
+    };
     let looked = app.ai.status.lock().unwrap()[app.ai.sel].looked;
-    if app.ai.setup || (looked && !ready(&app.ai) && app.ai.chat.lock().unwrap().is_empty()) {
+    app.ai.ensure_api_key_loaded(fullapp_agent::provider::ProviderId::from_index(app.ai.sel));
+    let show_setup = app.ai.setup
+        || (target == StudioTarget::Build
+            && looked
+            && !ready(&app.ai)
+            && app.ai.chat.lock().unwrap().is_empty());
+    if show_setup {
         egui::ScrollArea::vertical().id_salt("ai_setup").auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::new().inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 agents_panel(&mut app.local, &mut app.ai, &mut app.editor, ui);
@@ -992,13 +885,63 @@ pub(crate) fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
                     app.ai.setup = false;
                 }
                 ui.add_space(8.0);
-                if ui.add_enabled(ready(&app.ai), egui::Button::new(t!("build-ai-start-chatting"))).clicked() {
+                let can_chat = ready(&app.ai) || target != StudioTarget::Build;
+                if ui.add_enabled(can_chat, egui::Button::new(t!("build-ai-start-chatting"))).clicked() {
                     app.ai.setup = false;
                 }
             });
         });
     } else {
-        chat_panel(&mut app.local, &mut app.ai, &mut app.editor, ui);
+        let action = chat_panel_with_context(
+            &mut app.local,
+            &mut app.ai,
+            &mut app.editor,
+            ui,
+            target,
+            context_label.as_deref(),
+            external_running,
+        );
+        match action {
+            ComposerAction::None => {}
+            ComposerAction::Stop => {
+                if *app.ai.running.lock().unwrap() {
+                    app.ai.stop();
+                }
+                if target == StudioTarget::Design && app.design.is_ai_running() {
+                    app.design.stop_ai();
+                }
+            }
+            ComposerAction::Send(prompt) => match target {
+                StudioTarget::Build => {
+                    send(&mut app.local, &mut app.ai, &mut app.editor, &ctx);
+                    app.ai.sync_active_thread();
+                }
+                StudioTarget::Design => {
+                    app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
+                    let status = app.design.submit_external_prompt(&ctx, &prompt);
+                    if !status.trim().is_empty() {
+                        app.ai.chat.lock().unwrap().push(line(Role::Info, status));
+                    }
+                    app.ai.prompt.clear();
+                    app.ai.sync_active_thread();
+                }
+                StudioTarget::Screens => {
+                    app.ai.chat.lock().unwrap().push(line(Role::User, prompt.clone()));
+                    match app.screens.submit_external_prompt(&ctx, &prompt) {
+                        Ok(status) => {
+                            if !status.trim().is_empty() {
+                                app.ai.chat.lock().unwrap().push(line(Role::Info, status));
+                            }
+                        }
+                        Err(err) => {
+                            app.ai.chat.lock().unwrap().push(line(Role::Error, err));
+                        }
+                    }
+                    app.ai.prompt.clear();
+                    app.ai.sync_active_thread();
+                }
+            },
+        }
     }
     if std::mem::take(&mut app.ai.open_rules) {
         app.agent_preferences = Some(fullapp_module::ModuleId::Build);

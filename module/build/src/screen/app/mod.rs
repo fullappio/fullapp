@@ -101,7 +101,6 @@ pub struct Studio {
     settings_draft: Option<Settings>,
     settings_frame: Option<u64>,
     settings_error: Option<String>,
-    show_api_key: bool,
     about_open: bool,
     languages_open: bool,
     translations_open: bool,
@@ -138,6 +137,8 @@ pub struct Studio {
     emoji_textures: HashMap<String, TextureHandle>,
     ai_confirm: Option<bool>,
     ai_running: bool,
+    pub ai_config: fullapp_agent::provider::AiConfig,
+    provider_log: Vec<(bool, String)>,
 }
 fn image_data(image: &image::RgbaImage) -> ColorImage {
     ColorImage::from_rgba_unmultiplied(
@@ -180,7 +181,6 @@ impl Studio {
             settings_draft: None,
             settings_frame: None,
             settings_error: None,
-            show_api_key: false,
             about_open: false,
             languages_open: false,
             translations_open: false,
@@ -217,6 +217,8 @@ impl Studio {
             emoji_textures: HashMap::new(),
             ai_confirm: None,
             ai_running: false,
+            ai_config: fullapp_agent::provider::AiConfig::default(),
+            provider_log: Vec::new(),
         }
     }
     fn project(&self) -> &Project {
@@ -265,8 +267,65 @@ impl Studio {
     pub fn preferences(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
         ui.scope(|ui| {
             theme::apply(ui, shell.light());
-            self.settings_form(ui);
+            self.settings_form(ui, shell);
         });
+    }
+
+    pub fn set_ai_config(&mut self, cfg: fullapp_agent::provider::AiConfig) {
+        self.ai_config = cfg;
+    }
+
+    pub fn is_ai_running(&self) -> bool {
+        self.ai_running
+    }
+
+    pub fn provider_context_label(&self) -> String {
+        format!("Screens · {} screenshots", self.project().screenshots.len())
+    }
+
+    pub fn submit_external_prompt(
+        &mut self,
+        ctx: &egui::Context,
+        text: &str,
+    ) -> Result<String, String> {
+        if self.ai_running {
+            return Err("Screens AI is already running.".into());
+        }
+        let trimmed = text.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        let is_translate =
+            lower.contains("translat") || lower.contains("tradui") || lower.contains("lang");
+        if !is_translate && !trimmed.is_empty() {
+            self.settings.title_context = trimmed.to_string();
+        }
+        let project = self.project().clone();
+        let settings = self.settings.clone();
+        let ai = self.ai_config.clone();
+        let rev = self.revision;
+        self.ai_running = true;
+        if is_translate {
+            self.job(ctx, &t!("screen-translating-text"), move || {
+                Ok(Event::Ai(
+                    project.id.clone(),
+                    rev,
+                    services::translate(&project, &settings, &ai),
+                ))
+            });
+            Ok("Translating screenshots...".into())
+        } else {
+            self.job(ctx, &t!("screen-generating-titles"), move || {
+                Ok(Event::Ai(
+                    project.id.clone(),
+                    rev,
+                    services::generate_titles(&project, &settings, &ai),
+                ))
+            });
+            Ok("Generating App Store titles...".into())
+        }
+    }
+
+    pub fn take_provider_log(&mut self) -> Vec<(bool, String)> {
+        std::mem::take(&mut self.provider_log)
     }
 
     pub fn tick(&mut self, ctx: &egui::Context, _shell: &mut Shell) {
@@ -385,7 +444,9 @@ impl Studio {
         if let Some(worker) = self.save_thread.take() {
             let _ = worker.join();
         }
+        let ai_config = self.ai_config.clone();
         *self = Self::new();
+        self.ai_config = ai_config;
     }
 }
 

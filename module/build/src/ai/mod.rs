@@ -3,6 +3,7 @@ pub mod builder;
 pub mod dsl;
 pub mod home;
 pub mod mcp_tools;
+pub mod providers_ui;
 pub mod skills;
 pub mod tool_groups;
 pub mod window;

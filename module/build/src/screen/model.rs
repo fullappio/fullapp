@@ -663,51 +663,14 @@ pub fn filename_language(name: &str) -> (String, String) {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub provider: String,
-    pub model: String,
-    pub api_key: String,
     pub source_language: String,
     pub title_context: String,
-    pub provider_credentials: BTreeMap<String, ProviderCredential>,
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ProviderCredential {
-    pub api_key: String,
-    pub model: String,
-}
-impl Settings {
-    pub fn select_provider(&mut self, provider: &str, default_model: &str) {
-        self.provider_credentials.insert(
-            self.provider.clone(),
-            ProviderCredential {
-                api_key: self.api_key.clone(),
-                model: self.model.clone(),
-            },
-        );
-        let credentials = self
-            .provider_credentials
-            .get(provider)
-            .cloned()
-            .unwrap_or_default();
-        self.provider = provider.into();
-        self.api_key = credentials.api_key;
-        self.model = if credentials.model.is_empty() {
-            default_model.into()
-        } else {
-            credentials.model
-        };
-    }
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            provider: "anthropic".into(),
-            model: "claude-sonnet-4-5-20250929".into(),
-            api_key: String::new(),
             source_language: "en".into(),
             title_context: String::new(),
-            provider_credentials: BTreeMap::new(),
         }
     }
 }

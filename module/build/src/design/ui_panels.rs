@@ -882,17 +882,6 @@ impl App {
 
     pub fn settings_ui(&mut self, ui: &mut Ui) {
         let dark_ui = self.settings.dark_ui;
-        ui.label(RichText::new(&t!("design-ai-generation")).font(kit::bold(kit::SECTION_SIZE)));
-        ui.label(RichText::new(&t!("design-use-an-anthropic-api-key-to")).size(kit::LABEL_SIZE).color(color(&dark_ui, Role::TextMuted)));
-        ui.horizontal(|ui| {
-            ui.label(&t!("design-api-key"));
-            ui.add(egui::TextEdit::singleline(&mut self.settings.ai_key).password(true).desired_width(240.0));
-        });
-        ui.horizontal(|ui| {
-            ui.label(&t!("design-model"));
-            ui.add(egui::TextEdit::singleline(&mut self.settings.ai_model).hint_text(crate::design::ai::DEFAULT_MODEL).desired_width(240.0));
-        });
-        ui.separator();
         ui.label(RichText::new(&t!("design-free-photos-pixabay")).font(kit::bold(kit::SECTION_SIZE)));
         ui.label(RichText::new(&t!("design-image-layers-can-fetch-stock-photos")).size(kit::LABEL_SIZE).color(color(&dark_ui, Role::TextMuted)));
         ui.horizontal(|ui| {
@@ -924,34 +913,6 @@ impl App {
         let dark_ui = self.settings.dark_ui;
         if self.palette.is_some() {
             self.palette_ui(ctx);
-        }
-
-        if self.history_open && self.view == View::Editor {
-            let prompts = self.design().map(|d| d.prompts.clone()).unwrap_or_default();
-            let pos = pos2(self.canvas_rect.max.x - 330.0, self.canvas_rect.min.y + 6.0);
-            let mut open = true;
-            let mut pick: Option<String> = None;
-            egui::Window::new(&t!("design-prompt-history")).id(Id::new("design_prompt_history")).frame(egui::Frame::window(&self.ui_style())).open(&mut open).fixed_pos(pos).collapsible(false).resizable(false).default_width(300.0).show(ctx, |ui| {
-                ui.set_style(self.ui_style());
-                if prompts.is_empty() {
-                    ui.label(RichText::new(&t!("design-no-prompts-yet")).color(color(&dark_ui, Role::TextMuted)));
-                }
-                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    for pr in &prompts {
-                        if ui.add(egui::Button::new(RichText::new(pr.as_str()).size(kit::BODY_SIZE)).frame(false).wrap()).on_hover_text(&t!("design-use-this-prompt-again")).clicked() {
-                            pick = Some(pr.clone());
-                        }
-                        ui.separator();
-                    }
-                });
-            });
-            if let Some(pr) = pick {
-                self.prompt = pr;
-                self.history_open = false;
-            }
-            if !open {
-                self.history_open = false;
-            }
         }
 
         if let Some(cid) = self.open_comment {

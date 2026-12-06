@@ -27,6 +27,12 @@ fn last_line(s: &str) -> &str {
 
 pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
     let _ = std::fs::create_dir_all(q.dir);
+    let extra_env = crate::provider::cli_env_for(crate::provider::ProviderId::from_cli(cli));
+    let apply_env = |cmd: &mut Command| {
+        for (k, v) in &extra_env {
+            cmd.env(k, v);
+        }
+    };
     static SEQ: AtomicU64 = AtomicU64::new(0);
     match cli {
         Cli::Claude => {
@@ -41,6 +47,7 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             }
             let tools = if copies.is_empty() { "" } else { "Read" };
             let mut c = Command::new(bin);
+            apply_env(&mut c);
             c.current_dir(q.dir).args(["-p", "--output-format", "json", "--tools", tools, "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "", "--system-prompt", q.system]);
             if !copies.is_empty() {
                 c.args(["--allowedTools", "Read"]);
@@ -73,6 +80,7 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             let out_file = q.dir.join(format!("codex-{}-{n}.txt", std::process::id()));
             let _ = std::fs::remove_file(&out_file);
             let mut c = Command::new(bin);
+            apply_env(&mut c);
             c.current_dir(q.dir).args(["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-C"]);
             c.arg(q.dir);
             c.arg("-o").arg(&out_file);
@@ -96,6 +104,51 @@ pub fn ask(cli: Cli, bin: &Path, q: &Question) -> Result<String, String> {
             }
             Ok(text)
         }
-        other => Err(format!("{} can't answer a single request", other.name())),
+        Cli::Gemini => {
+            let prompt = if q.system.trim().is_empty() {
+                q.user.to_string()
+            } else {
+                format!("{}\n\n{}", q.system, q.user)
+            };
+            let mut c = Command::new(bin);
+            apply_env(&mut c);
+            c.current_dir(q.dir).args(["-p", &prompt, "--approval-mode", "plan", "--output-format", "json"]);
+            if !q.model.is_empty() {
+                c.args(["-m", q.model]);
+            }
+            let o = run(c, Options { stdin: None, timeout: q.timeout, slot: Some(q.slot) })?;
+            let v: serde_json::Value = o.stdout.find('{').and_then(|i| serde_json::from_str(&o.stdout[i..]).ok()).unwrap_or_default();
+            if !o.success() {
+                let msg = v["error"]["message"].as_str().or_else(|| v["result"].as_str()).map(|s| s.to_string()).unwrap_or_else(|| first_line(&o.stderr).to_string());
+                return Err(format!("Gemini: {}", if msg.is_empty() { "no answer".into() } else { msg }));
+            }
+            v["response"].as_str().or_else(|| v["result"].as_str()).map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).or_else(|| {
+                let t = o.stdout.trim();
+                (!t.is_empty()).then(|| t.to_string())
+            }).ok_or_else(|| "Gemini gave no text".to_string())
+        }
+        Cli::Antigravity => {
+            let prompt = if q.system.trim().is_empty() {
+                q.user.to_string()
+            } else {
+                format!("{}\n\n{}", q.system, q.user)
+            };
+            let mut c = Command::new(bin);
+            apply_env(&mut c);
+            c.current_dir(q.dir).args(["-p", &prompt, "--mode", "plan", "--output-format", "json"]);
+            if !q.model.is_empty() {
+                c.args(["--model", q.model]);
+            }
+            let o = run(c, Options { stdin: None, timeout: q.timeout, slot: Some(q.slot) })?;
+            let v: serde_json::Value = o.stdout.find('{').and_then(|i| serde_json::from_str(&o.stdout[i..]).ok()).unwrap_or_default();
+            if !o.success() {
+                let msg = v["result"].as_str().map(|s| s.to_string()).unwrap_or_else(|| first_line(&o.stderr).to_string());
+                return Err(format!("Antigravity: {}", if msg.is_empty() { "no answer".into() } else { msg }));
+            }
+            v["result"].as_str().or_else(|| v["response"].as_str()).map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).or_else(|| {
+                let t = o.stdout.trim();
+                (!t.is_empty()).then(|| t.to_string())
+            }).ok_or_else(|| "Antigravity gave no text".to_string())
+        }
     }
 }

@@ -65,7 +65,7 @@ pub use turn::send_generation;
 pub use turn::turn_prompt;
 pub use turn::export_note;
 pub use turn::prepare_turn;
-pub(crate) use turn::test;
+pub(crate) use turn::test_provider;
 pub use ui::agents_panel;
 pub use ui::home_agents_panel;
 pub(crate) use ui::is_shell;
@@ -121,6 +121,14 @@ impl Thread {
 
 pub struct AiBuilder {
     pub sel: usize,
+    pub config: fullapp_agent::provider::AiConfig,
+    pub config_loaded: bool,
+    pub api_key_drafts: [String; 4],
+    pub api_key_loaded: [bool; 4],
+    pub api_key_stored: [bool; 4],
+    pub api_key_feedback: [Option<(bool, String)>; 4],
+    pub inspect_provider: usize,
+    pub focus_composer: bool,
     pub status: Shared<Vec<Status>>,
     pub checking: Shared<bool>,
     pub checked: bool,
@@ -158,6 +166,14 @@ impl Default for AiBuilder {
     fn default() -> Self {
         AiBuilder {
             sel: 0,
+            config: fullapp_agent::provider::AiConfig::default(),
+            config_loaded: false,
+            api_key_drafts: std::array::from_fn(|_| String::new()),
+            api_key_loaded: [false; 4],
+            api_key_stored: [false; 4],
+            api_key_feedback: std::array::from_fn(|_| None),
+            inspect_provider: 0,
+            focus_composer: false,
             status: Arc::new(Mutex::new(vec![Status::default(); AGENTS.len()])),
             checking: Default::default(),
             checked: false,
@@ -194,6 +210,45 @@ impl Default for AiBuilder {
 }
 
 impl AiBuilder {
+    pub fn load_config(&mut self) {
+        self.config = fullapp_agent::provider::load_config();
+        self.config_loaded = true;
+        self.sel = self.config.active.index();
+        self.inspect_provider = self.sel;
+    }
+
+    pub fn save_config(&self) {
+        if self.config_loaded {
+            let _ = fullapp_agent::provider::save_config(&self.config);
+        }
+    }
+
+    pub fn select_provider(&mut self, id: fullapp_agent::provider::ProviderId) {
+        let idx = id.index();
+        if self.sel != idx {
+            self.turns = 0;
+        }
+        self.config.active = id;
+        self.sel = idx;
+        self.save_config();
+    }
+
+    pub fn ensure_api_key_loaded(&mut self, id: fullapp_agent::provider::ProviderId) {
+        let i = id.index();
+        if self.api_key_loaded[i] {
+            return;
+        }
+        self.api_key_loaded[i] = true;
+        if self.config_loaded {
+            if let Some(key) = fullapp_agent::provider::load_api_key(id) {
+                self.api_key_drafts[i] = key;
+                self.api_key_stored[i] = true;
+            } else {
+                self.api_key_stored[i] = false;
+            }
+        }
+    }
+
     pub fn stop(&mut self) {
         *self.stop_requested.lock().unwrap() = true;
         if let Some(child) = self.child.lock().unwrap().as_mut() { fullapp_agent::run::terminate(child); }

@@ -595,7 +595,10 @@ fn image_layers_search_pixabay_with_their_words() {
     assert!((uv.height() - 1.0).abs() < 1e-6 && (uv.width() - 427.0 / 640.0).abs() < 1e-3 && (uv.center().x - 0.5).abs() < 1e-6);
     let uv = cover_uv([640, 427], egui::vec2(400.0, 100.0));
     assert!((uv.width() - 1.0).abs() < 1e-6 && (uv.center().y - 0.5).abs() < 1e-6);
-    let s: crate::design::storage::Settings = serde_json::from_str(r#"{"ai_key":"","dark_ui":false}"#).unwrap();
+    let s: crate::design::storage::Settings = serde_json::from_str(
+        r#"{"ai_key":"sk-ant-legacy","ai_model":"claude-sonnet-5-5","provider":"Claude","claude_model":"opus","codex_model":"gpt-5","dark_ui":false}"#,
+    )
+    .unwrap();
     assert!(s.pixabay_key.is_empty());
 }
 
@@ -607,14 +610,57 @@ fn attached_pictures_go_to_the_ai() {
     assert_eq!(crate::design::ai::media_type(Path::new("c.webp")), Some("image/webp"));
     assert_eq!(crate::design::ai::media_type(Path::new("d.heic")), None);
     assert_eq!(crate::design::ai::media_type(Path::new("e.pdf")), None);
-    assert_eq!(crate::design::ai::base64(b""), "");
-    assert_eq!(crate::design::ai::base64(b"f"), "Zg==");
-    assert_eq!(crate::design::ai::base64(b"fo"), "Zm8=");
-    assert_eq!(crate::design::ai::base64(b"foobar"), "Zm9vYmFy");
     let pic = std::path::PathBuf::from("/tmp/ref.png");
     let plan = crate::design::ai::Request::Plan { prompt: "x".into(), desktop: false, style: None, first: None, refs: vec![pic.clone()] };
     let crate::design::ai::Request::Plan { refs, .. } = &plan else { panic!() };
     assert_eq!(refs, &vec![pic]);
+}
+
+#[test]
+fn unified_provider_bridge_reports_context_and_focus_request() {
+    use fullapp_agent::provider::{AiConfig, ProviderId, Transport};
+    use fullapp_module::{Request, Shell};
+
+    let mut app = crate::design::app::App::new();
+    assert!(!app.is_ai_running());
+    assert_eq!(app.provider_context_label(), "Design · New screen");
+    assert!(app.take_provider_log().is_empty());
+
+    let mut cfg = AiConfig::default();
+    cfg.active = ProviderId::Gemini;
+    cfg.set_model(ProviderId::Gemini, "gemini-2.5-flash");
+    cfg.set_transport(ProviderId::Gemini, Transport::Api);
+    app.set_ai_config(cfg.clone());
+    assert_eq!(app.ai_config, cfg);
+
+    let mut design = Design::new("Bridge", theme::default_theme());
+    let mut title = Node::new(Kind::Text);
+    title.name = "Hero".into();
+    let title_id = title.id;
+    let mut body = Node::new(Kind::Column);
+    body.children.push(title);
+    let frame = Frame::new("Home", "iphone-16", body);
+    let frame_id = frame.id;
+    design.frames.push(frame);
+    app.import_design(design).unwrap();
+
+    assert_eq!(app.provider_context_label(), "Design · New screen");
+    app.sel_frame = Some(frame_id);
+    assert_eq!(app.provider_context_label(), "Design · Home");
+    app.sel_node = Some(title_id);
+    assert_eq!(app.provider_context_label(), "Design · Home / Hero");
+
+    app.stop_ai();
+    assert!(!app.is_ai_running());
+
+    app.request_focus_provider = true;
+    let ctx = egui::Context::default();
+    let mut fonts = egui::FontDefinitions::default();
+    crate::design::register_fonts(&mut fonts);
+    ctx.set_fonts(fonts);
+    let mut shell = Shell::new(true);
+    let _ = ctx.run(Default::default(), |ctx| app.ui(ctx, &mut shell));
+    assert!(matches!(shell.pop(), Some(Request::FocusProvider)));
 }
 
 #[test]

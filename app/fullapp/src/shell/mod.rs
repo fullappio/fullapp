@@ -82,35 +82,23 @@ impl App {
         let light = self.build.dashboard.light;
         let mut window = std::mem::take(&mut self.window);
         let mut shell = Shell::new(light);
-        window.show(ctx, light, |ui, section, agents| match section {
+        window.show(ctx, light, |ui, section, _agents| match section {
             Section::Appearance => preference::window::appearance(ui, &mut self.preferences),
             Section::Language => preference::window::language(ui, &mut self.preferences),
-            Section::Agents => self.agents_section(ui, agents, &mut shell),
+            Section::Agents => self.agents_section(ui),
             Section::Account => preference::account::section(ui, &mut self.build.dashboard.account),
         });
         self.window = window;
+        self.build.sync_ai_config();
         self.build.dispatch_shell(ctx, &mut shell);
     }
 
-    fn agents_section(&mut self, ui: &mut Ui, agents: &mut ModuleId, shell: &mut Shell) {
+    fn agents_section(&mut self, ui: &mut Ui) {
         preference::window::section_head(ui, &t!("preferences-agents"), &t!("preferences-agents-help"));
-        let studios = [ModuleId::Build, ModuleId::Design, ModuleId::Screen];
-        let names = studios.map(|studio| match studio {
-            ModuleId::Build => t!("studio-build"),
-            ModuleId::Design => t!("studio-design"),
-            ModuleId::Screen => t!("studio-screen"),
-        });
-        let labels: Vec<(Option<(char, egui::FontFamily)>, &str)> = names.iter().map(|name| (None, name.as_str())).collect();
-        let current = studios.iter().position(|studio| studio == agents).unwrap_or(0);
-        *agents = studios[fullapp_ui::segmented(ui, "preferences-agents-studio", &labels, current)];
-        ui.add_space(10.0);
-        let studio = *agents;
         let ctx = ui.ctx().clone();
-        let height = (ctx.content_rect().height() - 330.0).clamp(160.0, 300.0);
-        egui::ScrollArea::vertical().id_salt(("preferences-agents", studio as u8)).max_height(height).show(ui, |ui| match studio {
-            ModuleId::Build => self.build.agents_panel(ui),
-            ModuleId::Design => self.build.design.preferences(ui, shell),
-            ModuleId::Screen => self.build.screens.preferences(ui, shell),
+        let height = (ctx.content_rect().height() - 280.0).clamp(200.0, 380.0);
+        egui::ScrollArea::vertical().id_salt("preferences-agents").max_height(height).show(ui, |ui| {
+            self.build.agents_panel(ui);
         });
     }
 

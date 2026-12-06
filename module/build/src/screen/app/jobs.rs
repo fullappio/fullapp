@@ -100,16 +100,23 @@ impl Studio {
                     let patches = match patches {
                         Ok(p) => p,
                         Err(e) => {
-                            self.message(format!("{e:#}"), true);
+                            let msg = format!("{e:#}");
+                            self.provider_log.push((true, msg.clone()));
+                            self.message(msg, true);
                             continue;
                         }
                     };
                     if rev != self.revision {
-                        self.message(&t!("screen-project-changed-during-generation-ai-result"),true)
+                        let msg = t!("screen-project-changed-during-generation-ai-result");
+                        self.provider_log.push((true, msg.clone()));
+                        self.message(msg, true)
                     } else if self.project().id == project {
+                        let count = patches.len();
                         services::apply_patches(&mut self.document.project, patches);
                         self.changed(true);
-                        self.message(&t!("screen-ai-text-applied-undo-is-available"), false)
+                        let msg = t!("screen-ai-text-applied-undo-is-available");
+                        self.provider_log.push((false, format!("{msg} ({count})")));
+                        self.message(msg, false)
                     }
                 }
                 Ok(Event::Translation(patches)) => match patches {

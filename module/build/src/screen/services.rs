@@ -1,162 +1,26 @@
 use crate::screen::{model::*, storage};
-use anyhow::{Context, Result, bail, ensure};
-use fullapp_platform::http::{Response, client};
+use anyhow::{Context, Result, ensure};
+use fullapp_agent::{
+    complete::{self, CompletionRequest, ImageInput},
+    provider::AiConfig,
+};
+use fullapp_platform::http::client;
 use serde_json::{Value, json};
 use std::io::Cursor;
-
-fn embedded_image(src: &str) -> Result<(&str, &str)> {
-    let (prefix, data) = src.split_once(',').context("Invalid AI image")?;
-    let mime = prefix
-        .strip_prefix("data:")
-        .and_then(|prefix| prefix.strip_suffix(";base64"))
-        .filter(|mime| mime.starts_with("image/"))
-        .context("Expected an embedded base64 image")?;
-    Ok((mime, data))
-}
-
-fn response_json(response: Response) -> Result<Value> {
-    let status = response.status();
-    let body: Value = response
-        .json()
-        .context("Provider returned a non-JSON response")?;
-    ensure!(
-        status.is_success(),
-        "Provider error {status}: {}",
-        body.pointer("/error/message")
-            .and_then(Value::as_str)
-            .unwrap_or("Request rejected")
-    );
-    Ok(body)
-}
-pub fn ask_ai(settings: &Settings, prompt: &str, images: &[String]) -> Result<Value> {
-    let env = match settings.provider.as_str() {
-        "anthropic" => "ANTHROPIC_API_KEY",
-        "openai" => "OPENAI_API_KEY",
-        "google" => "GEMINI_API_KEY",
-        _ => bail!("Unknown AI provider"),
-    };
-    let key = if settings.api_key.is_empty() {
-        std::env::var(env).unwrap_or_default()
-    } else {
-        settings.api_key.clone()
-    };
-    ensure!(!key.is_empty(), "Add an API key in Settings or set {env}");
-    ensure!(!settings.model.trim().is_empty(), "Enter a model ID");
-    let c = client()?;
-    let response = match settings.provider.as_str() {
-        "anthropic" => {
-            let mut content = vec![json!({"type": "text", "text": prompt})];
-            for src in images {
-                let (mime, data) = embedded_image(src)?;
-                content.push(json!({
-                    "type": "image",
-                    "source": {"type": "base64", "media_type": mime, "data": data}
-                }));
-            }
-            c.post("https://api.anthropic.com/v1/messages")
-                .header("x-api-key", &key)
-                .header("anthropic-version", "2023-06-01")
-                .json(&json!({
-                    "model": settings.model,
-                    "max_tokens": 8192,
-                    "messages": [{"role": "user", "content": content}]
-                }))
-                .send()
-        }
-        "openai" => {
-            let mut content = vec![json!({"type": "text", "text": prompt})];
-            for src in images {
-                content.push(json!({"type": "image_url", "image_url": {"url": src}}));
-            }
-            c.post("https://api.openai.com/v1/chat/completions")
-                .bearer_auth(&key)
-                .json(&json!({
-                    "model": settings.model,
-                    "max_completion_tokens": 8192,
-                    "messages": [{"role": "user", "content": content}]
-                }))
-                .send()
-        }
-        _ => {
-            let mut parts = vec![json!({"text": prompt})];
-            for src in images {
-                let (mime, data) = embedded_image(src)?;
-                parts.push(json!({"inlineData": {"mimeType": mime, "data": data}}));
-            }
-            ensure!(
-                settings
-                    .model
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')),
-                "Invalid Gemini model ID"
-            );
-            c.post(format!(
-                "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-                settings.model
-            ))
-            .header("x-goog-api-key", &key)
-            .json(&json!({
-                "contents": [{"parts": parts}],
-                "generationConfig": {"responseMimeType": "application/json"}
-            }))
-            .send()
-        }
-    }
-    .map_err(|e| anyhow::anyhow!("Provider request failed: {}", e.without_url()))?;
-    let body = response_json(response)?;
-    let text = match settings.provider.as_str() {
-        "anthropic" => body.get("content").and_then(Value::as_array).map(|c| {
-            c.iter()
-                .filter_map(|x| x.get("text").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join("\n")
-        }),
-        "openai" => body
-            .pointer("/choices/0/message/content")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        _ => body
-            .pointer("/candidates/0/content/parts")
-            .and_then(Value::as_array)
-            .map(|c| {
-                c.iter()
-                    .filter_map(|x| x.get("text").and_then(Value::as_str))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            }),
-    }
-    .context("Provider returned no text")?;
-    parse_ai_json(&text)
-}
-
-fn parse_ai_json(text: &str) -> Result<Value> {
-    let start = text.find('{').context("Provider returned no JSON object")?;
-    let end = text.rfind('}').context("Incomplete JSON response")?;
-    let json = text.get(start..=end).context("Incomplete JSON response")?;
-    serde_json::from_str(json).context("Provider returned invalid JSON")
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn provider_json_accepts_wrappers_and_rejects_malformed_responses() {
-        assert_eq!(
-            parse_ai_json("```json\n{\"titles\":[]}\n```").unwrap(),
-            json!({"titles": []})
-        );
-        for text in ["no result", "} incomplete {", "{invalid}", "{"] {
-            assert!(
-                parse_ai_json(text).is_err(),
-                "Malformed provider response: {text}"
-            );
-        }
-        assert_eq!(
-            embedded_image("data:image/png;base64,AA==").unwrap(),
-            ("image/png", "AA==")
-        );
-        assert!(embedded_image("file:text/plain,AA==").is_err());
+    fn ai_actions_validate_inputs_before_calling_provider() {
+        let project = Project::default();
+        let settings = Settings::default();
+        let ai = AiConfig::default();
+        let err = translate(&project, &settings, &ai).unwrap_err().to_string();
+        assert!(err.contains("target language"), "{err}");
+        let err = generate_titles(&project, &settings, &ai).unwrap_err().to_string();
+        assert!(err.contains("Import screenshot images"), "{err}");
     }
 }
 
@@ -168,7 +32,7 @@ pub struct TextPatch {
     pub subheadline: Option<String>,
     pub elements: Vec<(String, String)>,
 }
-pub fn translate(project: &Project, settings: &Settings) -> Result<Vec<TextPatch>> {
+pub fn translate(project: &Project, settings: &Settings, ai: &AiConfig) -> Result<Vec<TextPatch>> {
     let source = &settings.source_language;
     let targets: Vec<_> = project
         .project_languages
@@ -200,7 +64,17 @@ pub fn translate(project: &Project, settings: &Settings) -> Result<Vec<TextPatch
         serde_json::to_string(&targets)?,
         serde_json::to_string(&entries)?
     );
-    let result = ask_ai(settings, &prompt, &[])?;
+    let result = complete::complete_json(
+        ai,
+        &CompletionRequest {
+            user: prompt,
+            images: Vec::new(),
+            json_only: true,
+            ..Default::default()
+        },
+        None,
+    )
+    .map_err(anyhow::Error::msg)?;
     let mut patches = vec![];
     for lang in targets {
         let screens = result
@@ -252,7 +126,7 @@ pub fn translate(project: &Project, settings: &Settings) -> Result<Vec<TextPatch
     }
     Ok(patches)
 }
-pub fn generate_titles(project: &Project, settings: &Settings) -> Result<Vec<TextPatch>> {
+pub fn generate_titles(project: &Project, settings: &Settings, ai: &AiConfig) -> Result<Vec<TextPatch>> {
     let mut images = vec![];
     let mut ids = vec![];
     for s in &project.screenshots {
@@ -261,7 +135,10 @@ pub fn generate_titles(project: &Project, settings: &Settings) -> Result<Vec<Tex
             let img = crate::screen::render::thumbnail(img.as_ref(), 1200, 1600);
             let mut out = Cursor::new(vec![]);
             img.write_to(&mut out, image::ImageFormat::Png)?;
-            images.push(storage::data_url(out.get_ref(), "image/png"));
+            images.push(ImageInput::DataUrl(storage::data_url(
+                out.get_ref(),
+                "image/png",
+            )));
             ids.push(s.id.clone())
         }
     }
@@ -272,7 +149,17 @@ pub fn generate_titles(project: &Project, settings: &Settings) -> Result<Vec<Tex
         settings.source_language,
         settings.title_context
     );
-    let result = ask_ai(settings, &prompt, &images)?;
+    let result = complete::complete_json(
+        ai,
+        &CompletionRequest {
+            user: prompt,
+            images,
+            json_only: true,
+            ..Default::default()
+        },
+        None,
+    )
+    .map_err(anyhow::Error::msg)?;
     let titles = result
         .get("titles")
         .and_then(Value::as_array)

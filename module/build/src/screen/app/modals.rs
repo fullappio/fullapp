@@ -5,34 +5,16 @@ use super::{
 };
 use crate::screen::{model::*, services, storage};
 use egui::{Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use fullapp_module::{ModuleId, Request, Shell};
 use fullapp_theme::{color, Role};
 use fullapp_ui as kit;
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::collections::BTreeMap;
 
 pub(super) struct TranslationDraft {
     screen_id: String,
     target: FontTarget,
     source: String,
     texts: BTreeMap<String, String>,
-}
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Provider {
-    name: String,
-    default_model: String,
-    models: Vec<Model>,
-}
-#[derive(serde::Deserialize)]
-struct Model {
-    id: String,
-    name: String,
-}
-fn providers() -> &'static BTreeMap<String, Provider> {
-    static PROVIDERS: OnceLock<BTreeMap<String, Provider>> = OnceLock::new();
-    PROVIDERS.get_or_init(|| {
-        serde_json::from_str(include_str!("../asset/ai-providers.json"))
-            .expect("bundled providers")
-    })
 }
 fn modal<T>(
     ctx: &egui::Context,
@@ -470,7 +452,7 @@ impl Studio {
             });
         }
     }
-    pub(super) fn settings_form(&mut self, ui: &mut Ui) {
+    pub(super) fn settings_form(&mut self, ui: &mut Ui, shell: &mut Shell) {
         let frame = ui.ctx().cumulative_frame_nr();
         if self
             .settings_frame
@@ -479,145 +461,51 @@ impl Studio {
             self.reset_settings_form();
         }
         self.settings_frame = Some(frame);
-        let providers = providers();
+        let active_provider = self.ai_config.active_label();
         let s = self
             .settings_draft
             .get_or_insert_with(|| self.settings.clone());
-        if !providers.contains_key(&s.provider) {
-            s.select_provider("anthropic", &providers["anthropic"].default_model);
-        }
         let p = fullapp_theme::of(ui.visuals().dark_mode);
         card(ui, |ui| {
             section_title(ui, &t!("screen-ai-translation-provider"), "provider-icon");
             paragraph(
                 ui,
-                &t!("screen-choose-which-ai-provider-to-use"),
+                &format!(
+                    "Active AI provider: {active_provider} — configure providers, CLI sign-in, models and API keys in Preferences › AI Providers."
+                ),
                 13.,
                 p.get(Role::TextMuted),
                 false,
             );
-            ui.add_space(16.);
-            let width = (ui.available_width() - 8.) / 2.;
-            let mut selected = None;
-            for (index, row) in [vec!["anthropic", "openai"], vec!["google"]]
-                .into_iter()
-                .enumerate()
-            {
-                ui.horizontal(|ui| {
-                    for key in row {
-                        let (r, res) = ui.allocate_exact_size(
-                            Vec2::new(
-                                if key == "google" {
-                                    width * 2. + 8.
-                                } else {
-                                    width
-                                },
-                                38.,
-                            ),
-                            Sense::click(),
-                        );
-                        ui.painter().rect(
-                            r,
-                            8.,
-                            p.get(Role::BgWindow),
-                            Stroke::new(1., if res.hovered() { p.get(Role::Accent) } else { p.get(Role::Line) }),
-                            StrokeKind::Inside,
-                        );
-                        let center = r.left_center() + Vec2::new(22., 0.);
-                        let active = s.provider == key;
-                        ui.painter().circle_filled(
-                            center,
-                            8.,
-                            if active { p.get(Role::Accent) } else { p.get(Role::Text) },
-                        );
-                        if active {
-                            ui.painter().circle_filled(center, 5., color(ui, Role::Knob));
-                            ui.painter().circle_filled(center, 3., p.get(Role::Accent));
-                        }
-                        theme::text(
-                            ui,
-                            center + Vec2::new(16., 0.),
-                            Align2::LEFT_CENTER,
-                            &providers[key].name,
-                            13.,
-                            if active { p.get(Role::Accent) } else { p.get(Role::Text) },
-                        );
-                        if res.clicked() {
-                            selected = Some(key);
-                        }
-                    }
-                });
-                if index == 0 {
-                    ui.add_space(8.);
-                }
-            }
-            if let Some(key) = selected {
-                s.select_provider(key, &providers[key].default_model);
+            ui.add_space(10.);
+            if action(
+                ui,
+                "Configure in AI Providers",
+                ui.available_width(),
+                p.get(Role::SurfaceRaised),
+            ) {
+                shell.request(Request::Preferences(ModuleId::Build));
             }
         });
-        let (label, placeholder, site, url) = match s.provider.as_str() {
-            "openai" => (
-                &t!("screen-openai-api-key"),
-                "sk-...",
-                "OpenAI Platform",
-                "https://platform.openai.com/api-keys",
-            ),
-            "google" => (
-                &t!("screen-google-ai-api-key"),
-                "AIza...",
-                "Google AI Studio",
-                "https://aistudio.google.com/app/apikey",
-            ),
-            _ => (
-                &t!("screen-claude-api-key"),
-                "sk-ant-api03-...",
-                "Anthropic Console",
-                "https://console.anthropic.com/settings/keys",
-            ),
-        };
         card(ui, |ui| {
-            section_title(ui, label, "api-key-icon");
-            ui.horizontal(|ui| {
-                let width = ui.available_width() - 40.;
-                ui.add_sized(
-                    Vec2::new(width, 32.),
-                    egui::TextEdit::singleline(&mut s.api_key)
-                        .password(!self.show_api_key)
-                        .hint_text(placeholder)
-                        .vertical_align(egui::Align::Center),
-                );
-                if kit::outlined_icon_button(ui, theme::glyph::EYE, &t!("screen-show-hide-key")).clicked() {
-                    self.show_api_key = !self.show_api_key;
-                }
-            });
+            section_title(ui, &t!("screen-settings"), "settings-btn");
+            kit::field_label(ui, &t!("screen-source-language"));
+            let all_languages: Vec<String> =
+                LANGUAGES.iter().map(|(code, _)| (*code).into()).collect();
+            language_select(
+                ui,
+                "settings-source-language",
+                &mut s.source_language,
+                &all_languages,
+            );
             ui.add_space(12.);
-            kit::field_label(ui, &t!("screen-model"));
-            let provider = &providers[&s.provider];
-            let selected = provider
-                .models
-                .iter()
-                .find(|m| m.id == s.model)
-                .map_or(s.model.as_str(), |m| m.name.as_str())
-                .to_owned();
-            select_menu(ui, "settings-model", &selected, 38., |ui| {
-                for model in &provider.models {
-                    if ui
-                        .selectable_value(&mut s.model, model.id.clone(), &model.name)
-                        .clicked()
-                    {
-                        ui.close();
-                    }
-                }
-            });
-            ui.add_space(12.);
-            ui.add(
-                egui::Hyperlink::from_label_and_url(
-                    egui::RichText::new(t!("screen-get-api-key", site = site))
-                        .size(13.)
-                        .color(p.get(Role::Accent)),
-                    url,
-                )
-                .open_in_new_tab(true),
+            kit::field_label(ui, &t!("screen-additional-details"));
+            ui.add_sized(
+                Vec2::new(ui.available_width(), 64.),
+                egui::TextEdit::multiline(&mut s.title_context)
+                    .desired_rows(2)
+                    .hint_text(&t!("screen-enter-text"))
+                    .margin(Vec2::new(12., 10.)),
             );
         });
         ui.add_space(20.);
@@ -642,7 +530,6 @@ impl Studio {
 
     fn reset_settings_form(&mut self) {
         self.settings_draft = None;
-        self.show_api_key = false;
         self.settings_error = None;
     }
 
@@ -968,8 +855,11 @@ impl Studio {
                     }
                 }
             }
+            let ai_cfg = self.ai_config.clone();
             self.job(ctx, &t!("screen-translating-text"), move || {
-                Ok(Event::Translation(services::translate(&project, &settings)))
+                Ok(Event::Translation(services::translate(
+                    &project, &settings, &ai_cfg,
+                )))
             });
         }
         if response.inner.1 {
@@ -1089,13 +979,13 @@ impl Studio {
                             format!(
                                 "Screenshots: {} · Provider: {}",
                                 self.project().screenshots.len(),
-                                providers()[&self.settings.provider].name
+                                self.ai_config.active_label()
                             )
                         } else {
                             format!(
                                 "Texts to translate: {count}\nTarget languages: {}\nProvider: {}",
                                 self.project().project_languages.len().saturating_sub(1),
-                                providers()[&self.settings.provider].name
+                                self.ai_config.active_label()
                             )
                         },
                         13.,
@@ -1117,6 +1007,7 @@ impl Studio {
         if response.inner.1 {
             let project = self.project().clone();
             let settings = self.settings.clone();
+            let ai = self.ai_config.clone();
             let rev = self.revision;
             self.ai_running = true;
             self.job(
@@ -1128,9 +1019,9 @@ impl Studio {
                 },
                 move || {
                     let patches = if titles {
-                        services::generate_titles(&project, &settings)
+                        services::generate_titles(&project, &settings, &ai)
                     } else {
-                        services::translate(&project, &settings)
+                        services::translate(&project, &settings, &ai)
                     };
                     Ok(Event::Ai(project.id, rev, patches))
                 },

@@ -11,13 +11,8 @@ use crate::design::model::Design;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub ai_key: String,
-    pub ai_model: String,
     #[serde(skip_serializing)]
     pub dark_ui: bool,
-    pub provider: crate::design::agents::Provider,
-    pub claude_model: String,
-    pub codex_model: String,
     pub pixabay_key: String,
     pub sample_added: bool,
 }
