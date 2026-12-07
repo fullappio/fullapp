@@ -34,6 +34,25 @@ fn structured_tool_lifecycles_keep_outputs_in_one_collapsed_call() {
     }
     assert_eq!(answer.len(), 1);
     assert_eq!(answer[0].text, "Hello world");
+
+    // Antigravity step_update events (ACTIVE -> DONE, with or without step IDs) must merge into ONE row per tool call
+    // and collapse cleanly into compact WorkLog groups (Read 4 files + Ran 6 shell commands), never 20 duplicate rows.
+    let mut agy_chat = vec![line(Role::User, "Fix the project")];
+    for i in 0..4 {
+        append_lines(&mut agy_chat, parse(Agent::Antigravity, &format!(r#"{{"event":"step_update","step_update":{{"step_type":"read_file","state":"ACTIVE","step_index":{i},"input":{{"Path":"lib/page_{i}.dart"}}}}}}"#)), false);
+        append_lines(&mut agy_chat, parse(Agent::Antigravity, &format!(r#"{{"event":"step_update","step_update":{{"step_type":"read_file","state":"DONE","step_index":{i},"output":"ok"}}}}"#)), false);
+    }
+    for _ in 0..6 {
+        // Also verify fallback merge when Antigravity omits any step/call ID!
+        append_lines(&mut agy_chat, parse(Agent::Antigravity, r#"{"event":"step_update","step_update":{"step_type":"run_command","state":"ACTIVE","input":{"CommandLine":"cargo check"}}}"#), false);
+        append_lines(&mut agy_chat, parse(Agent::Antigravity, r#"{"event":"step_update","step_update":{"step_type":"run_command","state":"DONE","output":"ok"}}"#), false);
+    }
+    assert_eq!(agy_chat.len(), 11, "ACTIVE+DONE pairs must merge into 10 tool calls + 1 user message (got {})", agy_chat.len());
+    assert!(agy_chat[1..].iter().all(|l| l.tool.as_ref().is_some_and(|t| t.state == ToolState::Complete)), "No tool call may stay stuck in Running state");
+    let agy_groups = crate::ai::tool_groups::group_burst(&agy_chat, 1, agy_chat.len());
+    assert_eq!(agy_groups.len(), 2, "4 read_file + 6 run_command must collapse into 2 WorkLog groups: {agy_groups:?}");
+    assert_eq!(crate::ai::tool_groups::summary(&agy_groups[0], &agy_chat).as_deref(), Some("Read 4 files"));
+    assert_eq!(crate::ai::tool_groups::summary(&agy_groups[1], &agy_chat).as_deref(), Some("Ran 6 shell commands"));
 }
 
 #[test]
@@ -331,6 +350,63 @@ fn speed_prepare_turn_and_mcp_page_roundtrip_stay_fast() {
     assert!(dart.contains("HomePage"), "{dart}");
     assert!(!diag.is_empty());
     assert!(mcp_elapsed < std::time::Duration::from_millis(500), "MCP project/page/diagnostics roundtrip too slow: {mcp_elapsed:?}");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn providers_cannot_modify_generated_dart_files_and_unauthorized_edits_are_reverted() {
+    let dir = std::env::temp_dir().join(format!("fullapp-provider-guard-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let project = crate::core::model::Project::blank("Guard Test");
+    let prepared = prepare_turn(&dir, &project, None).expect("prepare_turn");
+    assert!(prepared.export.is_ok());
+
+    // 1. CLI-level deny rules always protect lib/** and pubspec.yaml for Claude.
+    let claude_argv = args_rules(Agent::Claude, "Fix", &dir, "", "edit", false, &[], &[]);
+    assert!(claude_argv.contains(&"--disallowedTools".to_string()), "{claude_argv:?}");
+    assert!(claude_argv.contains(&"Edit(lib/**)".to_string()), "{claude_argv:?}");
+    assert!(claude_argv.contains(&"Write(lib/**)".to_string()), "{claude_argv:?}");
+    assert!(claude_argv.contains(&"Edit(pubspec.yaml)".to_string()), "{claude_argv:?}");
+    assert!(claude_argv.contains(&"Write(pubspec.yaml)".to_string()), "{claude_argv:?}");
+
+    // 2. Filesystem read-only lock protects lib/ and pubspec.yaml while keeping fullapp/ writable.
+    let before = crate::export::codegen::snapshot_generated_bytes(&dir);
+    assert!(before.contains_key("lib/main.dart"));
+    assert!(before.contains_key("pubspec.yaml"));
+    let orig_main = before["lib/main.dart"].clone();
+
+    crate::export::codegen::set_generated_readonly(&dir, true);
+    assert!(std::fs::metadata(dir.join("lib/main.dart")).unwrap().permissions().readonly());
+    assert!(std::fs::metadata(dir.join("pubspec.yaml")).unwrap().permissions().readonly());
+    assert!(!std::fs::metadata(dir.join(PROJECT_FILE)).unwrap().permissions().readonly());
+
+    // 3. FullApp's own exporter can still update locked generated files cleanly.
+    let mut updated = project.clone();
+    updated.name = "Guard Test Updated".into();
+    assert!(crate::export::codegen::export_report(&updated, &dir).is_ok());
+    crate::export::codegen::set_generated_readonly(&dir, true);
+    let after_fullapp_export = std::fs::read(dir.join("lib/main.dart")).unwrap();
+
+    // 4. Simulate a rogue provider bypassing read-only to tamper with pubspec.yaml and create a stray lib/rogue.dart.
+    crate::export::codegen::ensure_writable(&dir.join("pubspec.yaml"));
+    std::fs::write(dir.join("pubspec.yaml"), "# hacked by provider\n").unwrap();
+    std::fs::write(dir.join("lib/rogue.dart"), "void rogue() {}\n").unwrap();
+
+    let reverted = crate::export::codegen::restore_unauthorized_generated_edits(&dir, &before);
+    assert!(reverted.contains(&"pubspec.yaml".to_string()), "tampered pubspec.yaml must be reverted: {reverted:?}");
+    assert!(reverted.contains(&"lib/rogue.dart".to_string()), "stray lib/rogue.dart must be removed: {reverted:?}");
+    assert!(!dir.join("lib/rogue.dart").exists());
+    assert_eq!(std::fs::read(dir.join("pubspec.yaml")).unwrap(), before["pubspec.yaml"]);
+    // Legitimate FullApp export to lib/main.dart must be preserved untouched (not reverted to old bytes!).
+    assert_eq!(std::fs::read(dir.join("lib/main.dart")).unwrap(), after_fullapp_export);
+    assert_ne!(orig_main, after_fullapp_export);
+    // And after the turn, generated files are unlocked again so Flutter tools work normally.
+    assert!(!std::fs::metadata(dir.join("lib/main.dart")).unwrap().permissions().readonly());
+    // Re-exporting produces zero hand-edit errors!
+    let (_, kept) = crate::export::codegen::export_report(&updated, &dir).unwrap();
+    assert!(crate::export::codegen::hand_edit_errors(&kept).is_empty(), "kept: {kept:?}");
 
     let _ = std::fs::remove_dir_all(&dir);
 }

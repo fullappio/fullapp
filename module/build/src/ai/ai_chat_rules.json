@@ -1,14 +1,14 @@
 {
   "minimum_group_size": 2,
   "path_tail_segments": 2,
-  "tile_left_padding": 14,
-  "tile_top_padding": 6,
-  "commands": ["Bash", "Run command"],
-  "exploration": ["Grep", "Glob", "LS", "ToolSearch", "WebFetch", "WebSearch", "Search", "Fetch", "TodoWrite", "Todowrite", "todowrite"],
-  "reads": ["Read", "Read file"],
-  "edits": ["Edit", "Write", "Edit file", "Delete file", "Move file"],
+  "tile_left_padding": 0,
+  "tile_top_padding": 2,
+  "commands": ["Bash", "Run command", "run_command", "run_shell_command", "shell_command", "command_execution", "exec_command", "shell"],
+  "exploration": ["Grep", "Glob", "LS", "ToolSearch", "WebFetch", "WebSearch", "Search", "Fetch", "TodoWrite", "Todowrite", "todowrite", "grep_search", "find_by_name", "list_dir", "search_web", "tool_search"],
+  "reads": ["Read", "Read file", "read_file", "view_file", "view_file_outline", "view_code_item", "read_url_content"],
+  "edits": ["Edit", "Write", "Edit file", "Delete file", "Move file", "edit_file", "write_file", "replace_file_content", "multi_replace_file_content", "write_to_file"],
   "inspection": ["query_nodes", "search", "describe", "open_screen", "open_tab"],
   "screen_keys": ["screen", "name", "target"],
-  "path_keys": ["filePath", "file_path", "path", "file"],
+  "path_keys": ["filePath", "file_path", "Path", "TargetFile", "AbsolutePath", "DirectoryPath", "path", "file"],
   "edit_kinds": {"edit_widgets":"widget", "edit_actions":"action", "edit_pages":"page", "edit_schema":"schema", "edit_state":"state", "edit_theme":"theme", "edit_custom_code":"code"}
 }

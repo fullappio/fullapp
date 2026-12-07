@@ -55,7 +55,7 @@ pub fn send_generation(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut Ed
 
 pub const DEFAULT_BUILD_PLAN_PROMPT: &str = "Inspect the editable builder project with read-only tools (prefer fullapp MCP get_page_dart/get_project directly when available) and explain your proposed changes concisely. Keep the project unchanged during this planning turn.";
 
-pub const DEFAULT_BUILD_EDIT_PROMPT: &str = "Apply requested changes directly and concisely to the editable builder project. When fullapp MCP tools are available, prefer get_page_dart and apply_page_dart directly (apply_page_dart validates and applies atomically in one step without shell commands); otherwise edit fullapp/dsl/ and run --apply-dart (see AGENTS.md) or edit fullapp/project.json. Match the requested scope without over-engineering unrequested pages, avoid redundant check/read calls once apply succeeds, and finish promptly as soon as changes are applied and clean. Keep UI in the builder project. For builder-only edits, skip Flutter dependency installs, analysis and builds. Never start flutter run, a server, a watcher or another persistent command during this turn.";
+pub const DEFAULT_BUILD_EDIT_PROMPT: &str = "Apply requested changes directly and concisely to the editable builder project. When fullapp MCP tools are available, prefer get_page_dart and apply_page_dart directly (apply_page_dart validates and applies atomically in one step without shell commands); otherwise edit fullapp/dsl/ and run --apply-dart (see AGENTS.md) or edit fullapp/project.json (including custom_code[] for custom Dart actions/functions/widgets). NEVER edit, create, or delete ANY file under lib/ or pubspec.yaml — they are locked read-only generated output owned by FullApp and any direct edit is blocked and reverted. Match the requested scope without over-engineering unrequested pages, avoid redundant check/read calls once apply succeeds, and finish promptly as soon as changes are applied and clean. Keep UI in the builder project. For builder-only edits, skip Flutter dependency installs, analysis and builds. Never start flutter run, a server, a watcher or another persistent command during this turn.";
 
 pub fn turn_prompt(project: &crate::core::model::Project, prompt: &str, mode: &str, export_note: Option<&str>) -> Result<String, String> {
     turn_prompt_with(project, prompt, mode, export_note, &fullapp_agent::provider::PromptsConfig::default())
@@ -171,15 +171,9 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         }
         Err(e) => chat.push(line(Role::Info, format!("The code in {} wasn't updated, the project can't be exported yet: {e}\nThe agent works on the builder's project.", dir.display()))),
     }
-    if ai.turns == 0 && a != Agent::Antigravity {
-        chat.push(line(Role::Info, format!("Registering the MCP server ({})", crate::ai::mcp_tools::SERVER)));
-    }
     *ai.project_hash.lock().unwrap() = prepared.project_hash;
     if flutter.is_none() && ai.turns == 0 {
         chat.push(line(Role::Info, "No Flutter SDK found: set one up in Local Run so the agent can check and build the app."));
-    }
-    if !prepared.written.is_empty() {
-        chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
     let model = {
@@ -243,7 +237,8 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
     }
     std::thread::spawn(move || {
         note_custom_code_errors(&dir, &base_project);
-        let before = snapshot(&dir);
+        let before_generated = crate::export::codegen::snapshot_generated_bytes(&dir);
+        crate::export::codegen::set_generated_readonly(&dir, true);
         let mut cmd = Command::new(&bin);
         cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1");
         for (k, v) in &extra_env {
@@ -272,6 +267,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         let streaming = match fullapp_agent::run::stream(cmd, &child_slot, on_out, on_err) {
             Ok(s) => s,
             Err(e) => {
+                crate::export::codegen::set_generated_readonly(&dir, false);
                 chat.lock().unwrap().push(line(Role::Error, format!("Failed to start {}: {e}", a.name())));
                 *running.lock().unwrap() = false;
                 ctx.request_repaint();
@@ -299,6 +295,7 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         publish_project(&dir, &base_project, &mut observed_hash, &pending, true);
         let errs = errs.lock().unwrap().clone();
         let mut c = chat.lock().unwrap();
+        fullapp_agent::output::finalize_running_tools(&mut c, cancelled || timeout || code.is_some_and(|n| n != 0));
         let reported: Vec<String> = errs.iter().cloned().chain(c.iter().rev().take(20).filter(|l| l.role == Role::Error).map(|l| l.text.clone())).collect();
         if a == Agent::Gemini && reported.iter().any(|e| e.contains("not trusted")) {
             c.push(line(Role::Info, "Gemini only edits files in folders you trust: use \"Trust this folder\" in ⚙ Set up your AI agent."));
@@ -326,10 +323,22 @@ pub(crate) fn send_turn(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut E
         if c.iter().rev().take_while(|l| l.role != Role::User).any(|l| l.role == Role::Blocked) {
             c.push(line(Role::Info, format!("{} needed your permission to continue.", a.name())));
         }
-        let after = snapshot(&dir);
-        let changed: Vec<String> = after.iter().filter(|(k, v)| before.get(*k) != Some(*v)).map(|(k, _)| k.clone()).chain(before.keys().filter(|k| !after.contains_key(*k)).cloned()).collect();
-        if !changed.is_empty() {
-            c.push(line(Role::Info, format!("Changed {} file{}: {}. Run it with Local Run to try it.", changed.len(), if changed.len() == 1 { "" } else { "s" }, changed.join(", "))));
+        let reverted = crate::export::codegen::restore_unauthorized_generated_edits(&dir, &before_generated);
+        if !reverted.is_empty() {
+            let preview = if reverted.len() <= 5 {
+                reverted.join(", ")
+            } else {
+                format!("{} (+{} more)", reverted[..5].join(", "), reverted.len() - 5)
+            };
+            c.push(line(
+                Role::Info,
+                format!(
+                    "Blocked direct edit to {} generated file{} ({}) and restored from the builder project. Providers must only edit fullapp/dsl/ or fullapp/project.json.",
+                    reverted.len(),
+                    if reverted.len() == 1 { "" } else { "s" },
+                    preview
+                ),
+            ));
         }
         if require_changes && code == Some(0) && !cancelled && !timeout && observed_hash == written_hash {
             c.push(line(Role::Error, format!("The agent finished without applying changes to the editable builder project. Ask it to use the fullapp tools or {PROJECT_FILE}; Dart-only files do not create pages in the builder.")));

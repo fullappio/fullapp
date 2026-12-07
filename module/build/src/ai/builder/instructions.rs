@@ -82,15 +82,20 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - Add to the existing project; never replace or remove what's there unless asked.\n\
 - Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (or get_diagnostics). It prints OK or each\n\
   problem with its page and widget; fix yours, and leave those listed as already there unless asked.\n\
-- Don't write screens as Flutter code under lib/ and don't edit generated files (lib/main.dart, lib/pages/,\n\
-  lib/app_state.dart, lib/{support_dir}/, pubspec.yaml): they're rewritten from the builder's project. Only logic the\n\
-  builder can't express goes in new files under lib/custom_code/; say so to the person.\n\n{sdk}\
+- **NEVER edit, create, or delete ANY file under `lib/` (including `lib/pages/`, `lib/components/`, `lib/custom_code/`,\n\
+  `lib/main.dart`, `lib/app_state.dart`, `lib/{support_dir}/`) or `pubspec.yaml`**: all files under `lib/` and `pubspec.yaml`\n\
+  are read-only generated output owned by FullApp and locked during your turn (any direct edit is blocked and reverted).\n\
+  Put custom Dart actions, functions, and widgets in `custom_code[]` inside `{PROJECT_FILE}` (or via MCP tools) — FullApp\n\
+  regenerates `lib/custom_code/` automatically from `{PROJECT_FILE}`.\n\n{sdk}\
 - The code is refreshed from the builder before each message, so it matches what the person sees there.\n\
 - Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
 - Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
-- For builder-only edits, use the checks above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
-- FullApp writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .fullapp/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
-- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FullApp when ready. Finish after applying and checking the project.\n",
+- For builder-only edits, use the checks above (`--check-dart`, `--apply-dart`, `--check-project`). Flutter dependency\n\
+  installation, analysis and builds are unnecessary unless you edited `custom_code[]` in `{PROJECT_FILE}`.\n\
+- FullApp automatically regenerates `lib/` and `pubspec.yaml` from the builder project whenever you update `fullapp/dsl/`\n\
+  or `{PROJECT_FILE}`. Never touch generated files directly.\n\
+- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n\
+  Preview or Local Run in FullApp when ready. Finish after applying and checking the project.\n",
         support_dir = names.support_dir,
     );
     let block = format!("{AGENTS_START}\n{agents}{AGENTS_END}\n");

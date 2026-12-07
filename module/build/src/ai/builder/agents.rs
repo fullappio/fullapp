@@ -85,6 +85,11 @@ pub fn mode_label(mode: &str) -> &'static str {
 
 pub const RULES_HELP: &str = "Rules are action(target).\n\nFor example: command(git), command(npm run (build|lint|test)), write_file(src/), read_url(google.com), mcp(fullapp/*).\n\nDeny wins over ask, and ask over allow. Anything unlisted defaults to ask, which a panel turn cannot answer, so allow what the agent should be able to run.";
 
+pub const PROTECTED_DENY: [&str; 2] = [
+    "write_file(lib/)",
+    "write_file(pubspec.yaml)",
+];
+
 pub const DEFAULT_ALLOW: [&str; 28] = [
     "mcp(fullapp/*)",
     "command(flutter)", "command(dart)", "command(ls)", "command(cat)", "command(grep)", "command(find)", "command(mkdir)",
@@ -160,6 +165,12 @@ pub fn args_rules_with(
 ) -> Vec<String> {
     let claude_tools: Vec<&str> = DEV_TOOLS.iter().copied().filter(|t| !t.starts_with("Bash(")).collect();
     let server = mcp_server(dir);
+    let mut effective_deny: Vec<String> = deny.to_vec();
+    for protected in PROTECTED_DENY {
+        if !effective_deny.iter().any(|r| r == protected) {
+            effective_deny.push(protected.to_string());
+        }
+    }
     fullapp_agent::turn::args(
         a,
         &Turn {
@@ -169,7 +180,7 @@ pub fn args_rules_with(
             mode: Mode::from_setting(mode),
             cont,
             allow,
-            deny,
+            deny: &effective_deny,
             claude_tools: &claude_tools,
             mcp: server.as_ref(),
             effort,

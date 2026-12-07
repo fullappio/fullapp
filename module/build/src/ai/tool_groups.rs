@@ -7,7 +7,9 @@ use std::{collections::HashSet, sync::OnceLock};
 pub(crate) struct Rules {
     minimum_group_size: usize,
     path_tail_segments: usize,
+    #[allow(dead_code)]
     pub tile_left_padding: i8,
+    #[allow(dead_code)]
     pub tile_top_padding: i8,
     commands: Vec<String>,
     exploration: Vec<String>,
@@ -89,8 +91,11 @@ fn subject(line: &Line, edited_paths: &HashSet<String>, current_screen: Option<&
     }
     if rules().commands.iter().any(|n| n == tool) { return Some("#command".into()); }
     if rules().exploration.iter().any(|n| n == tool) { return Some("#explore".into()); }
-    if rules().reads.iter().chain(&rules().edits).any(|n| n == tool) {
-        return path(line).map(|p| if edited_paths.contains(&p) { p } else { "#explore".into() });
+    if rules().reads.iter().any(|n| n == tool) {
+        return Some(path(line).filter(|p| edited_paths.contains(p)).unwrap_or_else(|| "#explore".into()));
+    }
+    if rules().edits.iter().any(|n| n == tool) {
+        return Some(path(line).unwrap_or_else(|| "#edits".into()));
     }
     None
 }
@@ -130,15 +135,17 @@ pub(crate) fn summary(group: &Group, chat: &[Line]) -> Option<String> {
     let calls: Vec<_> = group.indices.iter().map(|i| &chat[*i]).collect();
     let text = match group.subject.as_deref()? {
         "#command" => format!("Ran {}", count(calls.len(), "shell command", "shell commands")),
+        "#edits" => format!("Edited {}", count(calls.len(), "file", "files")),
         "#explore" => {
             let mut counts = [0usize; 7];
             for call in &calls {
                 let n = name(call);
                 let category = if mcp_name(n).is_some_and(|n| inspection(&n)) { 5 } else {
                     match n {
-                        "Grep" | "Glob" | "Search" => 0,
-                        "Read" | "Read file" => 1, "LS" => 2,
-                        "WebFetch" | "WebSearch" | "Fetch" => 3,
+                        "Grep" | "Glob" | "Search" | "grep_search" | "find_by_name" => 0,
+                        "Read" | "Read file" | "read_file" | "view_file" | "view_file_outline" | "view_code_item" => 1,
+                        "LS" | "list_dir" => 2,
+                        "WebFetch" | "WebSearch" | "Fetch" | "search_web" | "read_url_content" => 3,
                         "TodoWrite" | "Todowrite" | "todowrite" => 4, _ => 6,
                     }
                 };

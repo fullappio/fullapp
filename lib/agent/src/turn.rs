@@ -1,5 +1,5 @@
 use crate::cli::Cli;
-use crate::rules::{to_claude, to_gemini};
+use crate::rules::{to_claude, to_claude_deny, to_gemini};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub fn args(cli: Cli, turn: &Turn) -> Vec<String> {
                     v.extend(turn.allow.iter().filter_map(|r| to_claude(r)));
                 }
             }
-            let d: Vec<String> = turn.deny.iter().filter_map(|r| to_claude(r)).collect();
+            let d: Vec<String> = turn.deny.iter().flat_map(|r| to_claude_deny(r)).collect();
             if !d.is_empty() {
                 v.push(s("--disallowedTools"));
                 v.extend(d);

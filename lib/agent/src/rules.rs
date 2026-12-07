@@ -25,6 +25,22 @@ pub fn to_claude(rule: &str) -> Option<String> {
     })
 }
 
+/// Expands a deny rule into Claude `--disallowedTools` patterns.
+/// For `write_file(...)`, blocks BOTH `Edit(...)` and `Write(...)` so generated files cannot be overwritten.
+pub fn to_claude_deny(rule: &str) -> Vec<String> {
+    if let Some((action, target)) = split_rule(rule) {
+        if action == "write_file" && !target.is_empty() {
+            let glob = if target.ends_with('/') {
+                format!("{target}**")
+            } else {
+                target
+            };
+            return vec![format!("Edit({glob})"), format!("Write({glob})")];
+        }
+    }
+    to_claude(rule).into_iter().collect()
+}
+
 pub fn to_gemini(rule: &str) -> Option<String> {
     let (action, target) = split_rule(rule)?;
     (action == "command" && !target.is_empty()).then(|| format!("run_shell_command({target})"))

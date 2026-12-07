@@ -22,12 +22,29 @@ pub fn home_agents_panel(local: &mut LocalRun, ai: &mut AiBuilder, editor: &mut 
 
 pub(crate) fn is_shell(line: &Line) -> bool {
     line.role == Role::Tool && line.tool.as_ref().map(|t| t.shell).unwrap_or_else(||
-        ["run ", "Bash ", "shell_command ", "run_shell_command "].iter().any(|p| line.text.starts_with(p)))
+        ["run ", "Bash ", "run_command ", "shell_command ", "run_shell_command "].iter().any(|p| line.text.starts_with(p)))
+}
+
+fn short_tail_path(raw: &str) -> String {
+    let trimmed = raw.trim().trim_matches('"').trim_matches('\'');
+    let parts: Vec<&str> = trimmed.split(['/', '\\']).filter(|p| !p.is_empty()).collect();
+    if parts.len() <= 2 {
+        trimmed.to_string()
+    } else {
+        parts[parts.len() - 2..].join("/")
+    }
 }
 
 pub(crate) fn tool_title(line: &Line) -> String {
     let Some(tool) = &line.tool else { return line.text.clone() };
-    if tool.shell { return t!("build-ai-shell-command"); }
+    if tool.shell {
+        let arg = line.text.strip_prefix(&tool.name).unwrap_or("").trim();
+        return if arg.is_empty() {
+            t!("build-ai-shell-command")
+        } else {
+            format!("{} · {}", t!("build-ai-shell-command"), short(arg, 72))
+        };
+    }
     fn words(name: &str) -> String {
         name.split('_').filter(|s| !s.is_empty()).map(|s| {
             let mut chars = s.chars();
@@ -45,7 +62,46 @@ pub(crate) fn tool_title(line: &Line) -> String {
             return format!("{} · {} {}", server, words(name), argument).trim_end().into();
         }
     }
-    if tool.name.is_empty() { t!("build-ai-tool-result") } else { line.text.clone() }
+    if tool.name.is_empty() {
+        return t!("build-ai-tool-result");
+    }
+    let arg = line.text.strip_prefix(&tool.name).unwrap_or("").trim();
+    match tool.name.as_str() {
+        "read_file" | "view_file" | "view_file_outline" | "view_code_item" | "Read" | "Read file" => {
+            if arg.is_empty() { t!("build-ai-read-file") } else { format!("{} · {}", t!("build-ai-read-file"), short_tail_path(arg)) }
+        }
+        "edit_file" | "replace_file_content" | "multi_replace_file_content" | "Edit" | "Edit file" => {
+            if arg.is_empty() { t!("build-ai-edit-file") } else { format!("{} · {}", t!("build-ai-edit-file"), short_tail_path(arg)) }
+        }
+        "write_file" | "write_to_file" | "Write" => {
+            if arg.is_empty() { t!("build-ai-write-file") } else { format!("{} · {}", t!("build-ai-write-file"), short_tail_path(arg)) }
+        }
+        "grep_search" | "find_by_name" | "Grep" | "Glob" | "search_web" | "WebSearch" => {
+            if arg.is_empty() { t!("build-ai-search-files") } else { format!("{} · {}", t!("build-ai-search-files"), short(arg, 64)) }
+        }
+        "list_dir" | "LS" => {
+            if arg.is_empty() { t!("build-ai-list-dir") } else { format!("{} · {}", t!("build-ai-list-dir"), short_tail_path(arg)) }
+        }
+        _ => {
+            if arg.is_empty() { words(&tool.name) } else { format!("{} · {}", words(&tool.name), short(arg, 72)) }
+        }
+    }
+}
+
+fn tool_icon_name(line: &Line, active: bool) -> &'static str {
+    if active {
+        return "hourglass_top";
+    }
+    if is_shell(line) {
+        return "terminal";
+    }
+    match line.tool.as_ref().map(|t| t.name.as_str()).unwrap_or("") {
+        "read_file" | "view_file" | "view_file_outline" | "view_code_item" | "Read" | "Read file" => "description",
+        "edit_file" | "write_file" | "replace_file_content" | "multi_replace_file_content" | "write_to_file" | "Edit" | "Write" | "Edit file" => "edit",
+        "grep_search" | "find_by_name" | "Grep" | "Glob" | "search_web" | "WebSearch" | "Search" => "search",
+        "list_dir" | "LS" => "folder_open",
+        _ => "build",
+    }
 }
 
 /// T3 Code-style WorkLog row: lightweight, scannable inline row when collapsed;
@@ -70,7 +126,7 @@ pub(crate) fn tool_group(ui: &mut Ui, chat: &[Line], group: &crate::ai::tool_gro
         ],
     );
 
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), egui::Sense::hover());
     let response = ui.interact(rect, ui.id().with(("tool_group", start)), egui::Sense::click());
     if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -79,39 +135,39 @@ pub(crate) fn tool_group(ui: &mut Ui, chat: &[Line], group: &crate::ai::tool_gro
         let fill = if failed {
             red_col.gamma_multiply(0.10)
         } else if open {
-            hover_bg.gamma_multiply(0.75)
+            hover_bg.gamma_multiply(0.70)
         } else {
-            hover_bg.gamma_multiply(0.55)
+            hover_bg.gamma_multiply(0.50)
         };
-        ui.painter().rect_filled(rect, 6, fill);
+        ui.painter().rect_filled(rect, 5, fill);
         if failed {
-            ui.painter().rect_stroke(rect, 6, Stroke::new(1.0, red_col.gamma_multiply(0.4)), egui::StrokeKind::Inside);
+            ui.painter().rect_stroke(rect, 5, Stroke::new(1.0, red_col.gamma_multiply(0.4)), egui::StrokeKind::Inside);
         }
     }
-    let icon = if active { "hourglass_top" } else if is_shell(&chat[start]) { "terminal" } else { "grid_view" };
+    let icon = tool_icon_name(&chat[start], active);
     let glyph = crate::editor::left::material_icon(icon)
         .or_else(|| crate::editor::left::material_icon("build"))
         .unwrap_or('•');
     let icon_col = if failed { red_col } else if active { accent_col } else { faint_col };
     ui.painter().text(
-        egui::pos2(rect.left() + 12.0, rect.center().y),
+        egui::pos2(rect.left() + 10.0, rect.center().y),
         egui::Align2::CENTER_CENTER,
         glyph,
-        egui::FontId::new(13.0, egui::FontFamily::Name("material".into())),
+        egui::FontId::new(12.5, egui::FontFamily::Name("material".into())),
         icon_col,
     );
     let fg = if failed { red_col } else if response.hovered() || open { text_col } else { muted_col };
-    let mut job = egui::text::LayoutJob::simple(title.clone(), egui::FontId::proportional(12.0), fg, (rect.width() - 48.0).max(1.0));
+    let mut job = egui::text::LayoutJob::simple(title.clone(), egui::FontId::proportional(11.5), fg, (rect.width() - 42.0).max(1.0));
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;
     job.wrap.overflow_character = Some('…');
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
-    ui.painter().galley(egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0), galley, fg);
+    ui.painter().galley(egui::pos2(rect.left() + 24.0, rect.center().y - galley.size().y / 2.0), galley, fg);
     ui.painter().text(
-        egui::pos2(rect.right() - 12.0, rect.center().y),
+        egui::pos2(rect.right() - 10.0, rect.center().y),
         egui::Align2::CENTER_CENTER,
         if open { "⌄" } else { "›" },
-        egui::FontId::proportional(14.5),
+        egui::FontId::proportional(13.5),
         faint_col,
     );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &title));
@@ -306,8 +362,9 @@ fn chat_panel_with_context(
                     let l = &chat[index];
                     if l.role == Role::Tool {
                         let end = index + chat[index..].iter().take_while(|l| l.role == Role::Tool).count();
-                        for group in crate::ai::tool_groups::group_burst(&chat, index, end) {
-                            let show_group = match tool_visibility {
+                        let visible_groups: Vec<_> = crate::ai::tool_groups::group_burst(&chat, index, end)
+                            .into_iter()
+                            .filter(|group| match tool_visibility {
                                 fullapp_agent::provider::ToolCallsDisplay::ShowAll => true,
                                 fullapp_agent::provider::ToolCallsDisplay::HideSuccessful => group
                                     .indices
@@ -317,18 +374,51 @@ fn chat_panel_with_context(
                                     .indices
                                     .iter()
                                     .any(|&idx| chat[idx].tool.as_ref().is_some_and(|t| t.state == ToolState::Failed)),
-                            };
-                            if !show_group {
-                                continue;
-                            }
-                            let grouped = group.indices.len() >= 2;
-                            let rules = crate::ai::tool_groups::rules();
-                            egui::Frame::new().inner_margin(egui::Margin {
-                                left: if grouped { rules.tile_left_padding } else { 0 },
-                                top: if grouped { rules.tile_top_padding } else { 0 },
-                                right: 0,
-                                bottom: 0,
-                            }).show(ui, |ui| tool_group(ui, &chat, &group, &mut ai.expanded_tools, running));
+                            })
+                            .collect();
+                        if !visible_groups.is_empty() {
+                            // T3 Code WorkLog cap: show at most the last 6 work-log rows by default,
+                            // collapsing earlier steps behind a single clean toggle.
+                            const MAX_VISIBLE_WORK_LOG_ENTRIES: usize = 6;
+                            let burst_expand_id = ui.id().with(("worklog_burst_expanded", index));
+                            let burst_expanded = ui.ctx().data(|d| d.get_temp::<bool>(burst_expand_id)).unwrap_or(false);
+                            let hidden_count = visible_groups.len().saturating_sub(MAX_VISIBLE_WORK_LOG_ENTRIES);
+                            let any_early_expanded = hidden_count > 0
+                                && visible_groups[..hidden_count]
+                                    .iter()
+                                    .any(|g| ai.expanded_tools.contains(&g.indices[0]));
+                            let show_all = burst_expanded || any_early_expanded;
+                            let start_slice = if show_all { 0 } else { hidden_count };
+                            let worklog_frame = egui::Frame::new()
+                                .inner_margin(egui::Margin { left: 8, right: 0, top: 2, bottom: 2 })
+                                .show(ui, |ui| {
+                                    ui.spacing_mut().item_spacing.y = 2.0;
+                                    if hidden_count > 0 {
+                                        let toggle_lbl = if show_all {
+                                            t!("build-ai-hide-earlier-steps")
+                                        } else {
+                                            t!("build-ai-show-earlier-steps", count = hidden_count)
+                                        };
+                                        let btn = ui.add(
+                                            egui::Button::new(RichText::new(toggle_lbl).size(11.0).color(faint)).frame(false),
+                                        );
+                                        if btn.hovered() {
+                                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                        }
+                                        if btn.clicked() {
+                                            ui.ctx().data_mut(|d| d.insert_temp(burst_expand_id, !show_all));
+                                        }
+                                    }
+                                    for group in &visible_groups[start_slice..] {
+                                        tool_group(ui, &chat, group, &mut ai.expanded_tools, running);
+                                    }
+                                });
+                            // Subtle T3 Code left hairline grouping the WorkLog burst
+                            ui.painter().vline(
+                                worklog_frame.response.rect.left() + 1.0,
+                                worklog_frame.response.rect.y_range().shrink(2.0),
+                                Stroke::new(1.5, border),
+                            );
                         }
                         index = end;
                         continue;
@@ -462,10 +552,16 @@ fn chat_panel_with_context(
                             }
                         }
                         Role::Info => {
-                            let is_redundant_done = (l.text == "Done" || l.text.starts_with("Done · "))
-                                && index > 0
-                                && chat[index - 1].role == Role::Agent;
-                            if !is_redundant_done {
+                            let is_noise = l.text == "Session started"
+                                || l.text.starts_with("Session started · ")
+                                || l.text.starts_with("Wrote ") && l.text.ends_with(" for the agent")
+                                || l.text.starts_with("Registering the MCP server ")
+                                || l.text.starts_with("Exported the project (")
+                                || l.text.starts_with("Updated ") && l.text.ends_with(" from the builder")
+                                || ((l.text == "Done" || l.text.starts_with("Done · "))
+                                    && index > 0
+                                    && chat[index - 1].role == Role::Agent);
+                            if !is_noise {
                                 ui.add(egui::Label::new(RichText::new(&l.text).size(11.5).color(faint)).wrap().selectable(true));
                             }
                         }
@@ -753,7 +849,14 @@ fn chat_panel_with_context(
         }
         let composer_frame = egui::Frame::new()
             .fill(raised)
-            .stroke(Stroke::new(1.0, if has_focus { hue(ui, Tone::Accent).gamma_multiply(0.8) } else { border }))
+            .stroke(Stroke::new(
+                1.0,
+                if has_focus && !running {
+                    hue(ui, Tone::Accent).gamma_multiply(0.55)
+                } else {
+                    border
+                },
+            ))
             .corner_radius(egui::CornerRadius::same(12))
             .inner_margin(egui::Margin { left: 10, right: 8, top: 8, bottom: 7 })
             .show(ui, |ui| {

@@ -45,6 +45,9 @@ pub fn apply_pending(local: &mut LocalRun, ai: &mut AiBuilder, code_check: &mut 
                 editor.project.replace(p);
                 editor.fix_editing();
                 let _ = crate::export::codegen::export_report(&editor.project, &dir);
+                if *ai.running.lock().unwrap() {
+                    crate::export::codegen::set_generated_readonly(&dir, true);
+                }
                 if code_changed {
                     crate::editor::code::check::request_for_app(local, code_check, editor, false, None);
                 }

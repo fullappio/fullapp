@@ -55,33 +55,164 @@ pub fn value_text(value: &serde_json::Value) -> String {
     value.as_str().map(String::from).unwrap_or_else(|| serde_json::to_string_pretty(value).unwrap_or_default())
 }
 
+fn extract_what(input: &serde_json::Value) -> &str {
+    const KEYS: &[&str] = &[
+        "toolSummary",
+        "summary",
+        "title",
+        "description",
+        "command",
+        "CommandLine",
+        "command_line",
+        "file_path",
+        "filePath",
+        "Path",
+        "TargetFile",
+        "AbsolutePath",
+        "path",
+        "file",
+        "DirectoryPath",
+        "query",
+        "Query",
+        "pattern",
+        "Pattern",
+        "name",
+        "page",
+        "widget_id",
+        "url",
+        "Url",
+    ];
+    if let Some(s) = input.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+        return s;
+    }
+    if let Some(found) = KEYS
+        .iter()
+        .find_map(|key| input.get(*key).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()))
+    {
+        return found;
+    }
+    for nested in ["input", "arguments", "parameters", "args", "metadata"] {
+        if let Some(sub) = input.get(nested) {
+            let found = extract_what(sub);
+            if !found.is_empty() {
+                return found;
+            }
+        }
+    }
+    ""
+}
+
+fn step_id(su: &serde_json::Value) -> String {
+    for key in ["id", "step_id", "call_id", "tool_call_id", "step_index", "index"] {
+        if let Some(v) = su.get(key) {
+            if let Some(s) = v.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                return s.to_string();
+            }
+            if let Some(n) = v.as_u64() {
+                return format!("step-{n}");
+            }
+            if let Some(n) = v.as_i64() {
+                return format!("step-{n}");
+            }
+        }
+    }
+    String::new()
+}
+
+fn is_shell_tool_name(name: &str) -> bool {
+    matches!(
+        name,
+        "Bash"
+            | "bash"
+            | "run_command"
+            | "run_shell_command"
+            | "shell_command"
+            | "command_execution"
+            | "exec_command"
+            | "shell"
+            | "Run command"
+    )
+}
+
 fn tool_line(project_tool: ProjectTool, id: &str, name: &str, input: &serde_json::Value, output: String, state: ToolState) -> Line {
-    let shell = matches!(name, "Bash" | "bash" | "run_shell_command" | "shell_command" | "command_execution" | "exec_command" | "shell");
+    let shell = is_shell_tool_name(name);
     let detail = input.as_str().map(String::from).unwrap_or_else(|| serde_json::to_string_pretty(input).unwrap_or_default());
-    let what = ["command", "file_path", "path", "name", "page", "widget_id", "pattern", "url"]
-        .iter().find_map(|key| input.get(*key).and_then(|v| v.as_str())).unwrap_or_else(|| input.as_str().unwrap_or(""));
+    let what = extract_what(input);
     let title = project_tool(name).map(|t| format!("✦ {t}")).unwrap_or_else(|| name.to_string());
     Line { role: Role::Tool, text: format!("{title} {}", short(what, 120)).trim_end().to_string(),
         tool: Some(ToolCall { id: id.into(), name: name.into(), shell, input: detail, output, state }) }
 }
 
+pub fn finalize_running_tools(chat: &mut [Line], failed: bool) {
+    let target = if failed { ToolState::Failed } else { ToolState::Complete };
+    for l in chat.iter_mut().rev().take_while(|l| l.role != Role::User) {
+        if let Some(tool) = l.tool.as_mut() {
+            if tool.state == ToolState::Running {
+                tool.state = target;
+            }
+        }
+    }
+}
+
 pub fn append_lines(chat: &mut Vec<Line>, lines: Vec<Line>, plain: bool) {
     for incoming in lines {
         if let Some(tool) = &incoming.tool {
-            if !tool.id.is_empty() {
-                let previous = chat.iter_mut().rev().take_while(|l| l.role != Role::User)
-                    .find(|l| l.tool.as_ref().is_some_and(|t| t.id == tool.id));
-                if let Some(previous) = previous {
-                    let old = previous.tool.as_mut().unwrap();
-                    if !tool.name.is_empty() {
-                        old.name = tool.name.clone(); old.shell = tool.shell;
-                        old.input = tool.input.clone(); previous.text = incoming.text;
-                    }
-                    old.state = tool.state;
-                    if !tool.output.is_empty() { old.output = tool.output.clone(); }
-                    continue;
-                }
+            let turn_start = chat
+                .iter()
+                .rposition(|l| l.role == Role::User)
+                .map(|i| i + 1)
+                .unwrap_or(0);
+            let prev_idx = if !tool.id.is_empty() {
+                chat[turn_start..]
+                    .iter()
+                    .rposition(|l| l.tool.as_ref().is_some_and(|t| t.id == tool.id))
+                    .map(|off| turn_start + off)
+            } else {
+                None
             }
+            .or_else(|| {
+                // Fallback when a CLI omits step/call IDs (e.g. Antigravity ACTIVE -> DONE):
+                // merge completion/update into the most recent still-running tool of the same name.
+                if tool.state != ToolState::Running || tool.id.is_empty() {
+                    chat[turn_start..]
+                        .iter()
+                        .rposition(|l| {
+                            l.tool.as_ref().is_some_and(|t| {
+                                t.state == ToolState::Running
+                                    && (tool.name.is_empty() || t.name == tool.name)
+                            })
+                        })
+                        .map(|off| turn_start + off)
+                } else {
+                    None
+                }
+            });
+            if let Some(previous) = prev_idx.and_then(|idx| chat.get_mut(idx)) {
+                let old = previous.tool.as_mut().unwrap();
+                if !tool.id.is_empty() && old.id.is_empty() {
+                    old.id = tool.id.clone();
+                }
+                if !tool.name.is_empty() {
+                    old.name = tool.name.clone();
+                    old.shell = tool.shell;
+                    if !tool.input.is_empty() && tool.input != "null" && tool.input != "{}" {
+                        old.input = tool.input.clone();
+                    }
+                    if incoming.text.len() >= previous.text.len() || previous.text == old.name {
+                        previous.text = incoming.text;
+                    }
+                }
+                old.state = tool.state;
+                if !tool.output.is_empty() {
+                    old.output = tool.output.clone();
+                }
+                continue;
+            }
+        }
+        if matches!(incoming.role, Role::Agent | Role::Delta)
+            || (incoming.role == Role::Info && (incoming.text == "Done" || incoming.text.starts_with("Done · ")))
+        {
+            finalize_running_tools(chat, false);
         }
         match chat.last_mut() {
             Some(last) if incoming.role == Role::Delta && last.role == Role::Agent => last.text.push_str(&incoming.text),
@@ -107,25 +238,47 @@ pub fn parse(cli: Cli, raw: &str, project_tool: ProjectTool) -> Vec<Line> {
     let mut out = vec![];
     if cli == Cli::Antigravity { if let Some(ev) = v.get("event").and_then(|x| x.as_str()) {
         match ev {
-            "init" => out.push(line(Role::Info, "Session started")),
+            "init" => {}
             "step_update" => {
                 let su = v.get("step_update").cloned().unwrap_or_default();
                 let kind = su.get("step_type").and_then(|x| x.as_str()).unwrap_or("");
                 let state = su.get("state").and_then(|x| x.as_str()).unwrap_or("");
                 match kind {
-                    "agent_response" => {
+                    "agent_response" | "planner_response" => {
                         if let Some(d) = su.get("text_delta").and_then(|x| x.as_str()) {
                             if !d.is_empty() {
                                 out.push(line(Role::Delta, d));
                             }
+                        } else if state == "DONE" {
+                            if let Some(txt) = su.get("text").or_else(|| su.get("content")).and_then(|x| x.as_str()) {
+                                if !txt.trim().is_empty() {
+                                    out.push(line(Role::Agent, txt));
+                                }
+                            }
                         }
                     }
-                    "user_input" | "" => {}
+                    "user_input" | "thinking" | "thought" | "status" | "checkpoint" | "metadata" | "" => {}
                     other if state == "ACTIVE" || state == "DONE" || state == "ERROR" => {
                         let name = su.get("tool_name").and_then(|x| x.as_str()).unwrap_or(other);
-                        out.push(tool_line(su.get("id").and_then(|x| x.as_str()).unwrap_or(""), name,
-                            su.get("input").unwrap_or(&su), su.get("output").map(value_text).unwrap_or_default(),
-                            if state == "ACTIVE" { ToolState::Running } else if state == "ERROR" { ToolState::Failed } else { ToolState::Complete }));
+                        let sid = step_id(&su);
+                        let input_val = su
+                            .get("input")
+                            .or_else(|| su.get("arguments"))
+                            .or_else(|| su.get("parameters"))
+                            .unwrap_or(&su);
+                        let output_val = su
+                            .get("output")
+                            .or_else(|| su.get("result"))
+                            .or_else(|| su.get("error"))
+                            .map(value_text)
+                            .unwrap_or_default();
+                        out.push(tool_line(
+                            &sid,
+                            name,
+                            input_val,
+                            output_val,
+                            if state == "ACTIVE" { ToolState::Running } else if state == "ERROR" { ToolState::Failed } else { ToolState::Complete },
+                        ));
                     }
                     _ => {}
                 }
