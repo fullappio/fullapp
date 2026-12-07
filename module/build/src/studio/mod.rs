@@ -768,6 +768,8 @@ impl FlowApp {
             self.dialogs.code_rewrites = rewritten;
             self.dialogs.code_rewrite_undo = true;
         }
+        #[cfg(not(test))]
+        crate::editor::code::check::request_for_app(&mut self.local, &mut self.code_check, &mut self.editor, false, None);
     }
 
     fn open_studio_documents(&mut self) {
@@ -800,12 +802,22 @@ impl FlowApp {
         if !busy {
             editor.project.settle();
         }
+        let mut saved = false;
         if let Some(t) = editor.dirty_at {
             if editor.time - t > 0.8 && !busy {
-                if editor.save() { editor.dirty_at = None; }
+                if editor.save() {
+                    editor.dirty_at = None;
+                    saved = true;
+                }
                 else { editor.dirty_at = Some(editor.time); }
             }
         }
+        #[cfg(not(test))]
+        if saved {
+            crate::editor::code::check::request_for_app(&mut self.local, &mut self.code_check, &mut self.editor, false, Some(ctx.clone()));
+        }
+        #[cfg(test)]
+        let _ = saved;
         self.palette.follow(self.editor.path.as_deref());
     }
 
@@ -884,6 +896,14 @@ impl FlowApp {
         };
         for pg in &p.pages {
             check_actions(&pg.on_load, pg.id, 0, &mut v);
+            check_actions(&pg.on_dispose, pg.id, 0, &mut v);
+            for slot in pg.slots() {
+                slot.walk(&mut |n| {
+                    for f in &n.flows {
+                        check_actions(&f.actions, pg.id, n.id, &mut v);
+                    }
+                });
+            }
             pg.root.walk(&mut |n| {
                 for f in &n.flows {
                     check_actions(&f.actions, pg.id, n.id, &mut v);

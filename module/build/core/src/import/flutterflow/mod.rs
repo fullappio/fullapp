@@ -1019,15 +1019,23 @@ impl Reader<'_> {
         }
         if source == "FUNCTION_CALL" {
             let call = var.get("functionCall")?;
-            let function = text_of(call, "customFunction.name")?;
+            let function = text_of(call, "customFunction.key")
+                .and_then(|k| yaml(self.files, &format!("custom-functions/id-{k}.yaml")))
+                .and_then(|d| text_of(&d, "identifier.name"))
+                .or_else(|| text_of(call, "customFunction.name"))?;
             let arguments = self.custom_function_arguments(&function);
             let mut b = Binding::new(Source::CustomFunction, &function);
             b.ty = Some(ty);
             let types = self.custom_function_types(&function);
-            for ((argument, value), ty) in arguments.iter().zip(call.get("values").and_then(Value::as_array).cloned().unwrap_or_default()).zip(types.into_iter().chain(std::iter::repeat(VarType::String))) {
+            for ((argument, value), arg_ty) in arguments.iter().zip(call.get("values").and_then(Value::as_array).cloned().unwrap_or_default()).zip(types.into_iter().chain(std::iter::repeat(VarType::String))) {
                 let input = match value.get("variable") {
-                    Some(v) => self.passed_variable(v, owner, VarType::String)?,
-                    None => Input::literal(ty, text_of(&value, "inputValue.serializedValue").unwrap_or_default()),
+                    Some(v) => {
+                        let has_ops = v.get("operations").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+                        let i = self.passed_variable(v, owner, arg_ty)?;
+                        if has_ops && i.variable.is_none() { return None; }
+                        i
+                    }
+                    None => Input::literal(arg_ty, text_of(&value, "inputValue.serializedValue").unwrap_or_default()),
                 };
                 b.args.insert(argument.clone(), input);
             }
@@ -1264,9 +1272,22 @@ impl Reader<'_> {
                     let value = value.or_else(|| {
                         let var = pass.get("variable")?;
                         let input = self.passed_variable(var, owner, VarType::String)?;
-                        input.variable.map(|b| crate::core::bindings::bound_value(&b))
+                        if let Some(b) = input.variable {
+                            Some(crate::core::bindings::bound_value(&b))
+                        } else if text_of(var, "source").as_deref() == Some("ENUMS") || text_of(var, "source").as_deref() == Some("CONSTANTS") || text_of(var, "source").as_deref() == Some("DESIGN_TOKENS") {
+                            Some(input.value)
+                        } else {
+                            None
+                        }
                     });
-                    if let Some(value) = value { n.props.custom_args_mut().insert(param, value); }
+                    if let Some(value) = value {
+                        n.props.custom_args_mut().insert(param, value);
+                    } else if let Some(var) = pass.get("variable").filter(|v| {
+                        let s = text_of(v, "source").unwrap_or_default();
+                        !s.is_empty() && s != "WIDGET_BUILDER"
+                    }) {
+                        n.props.spec.insert(crate::import::flutterflow::action::raw_custom_arg_key(&param), var.to_string());
+                    }
                 }
             }
             self.widget_keys.insert(key.clone(), n.id);
@@ -1290,8 +1311,15 @@ impl Reader<'_> {
                     let ty = declared.iter().find(|v| v.name == name).map(|v| v.ty).unwrap_or(VarType::String);
                     let value = if ty == VarType::ImagePath { value.map(|v| self.asset(&v)) } else { value };
                     if let Some(value) = value { n.inspector.component_arguments.insert(name, Input::literal(ty, value)); }
-                    else if let Some(input) = pass.get("variable").and_then(|var| self.passed_variable(var, owner, ty)) {
-                        n.inspector.component_arguments.insert(name, input);
+                    else if let Some(var) = pass.get("variable") {
+                        let passed = self.passed_variable(var, owner, ty);
+                        let has_ops = var.get("operations").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+                        let usable = passed.as_ref().is_some_and(|i| i.variable.is_some() || !has_ops);
+                        if usable {
+                            if let Some(input) = passed { n.inspector.component_arguments.insert(name, input); }
+                        } else if !text_of(var, "source").unwrap_or_default().is_empty() {
+                            n.props.spec.insert(crate::import::flutterflow::action::raw_comp_arg_key(&name, ty), var.to_string());
+                        }
                     }
                 }
                 self.common(&mut n.props, file.get("props").unwrap_or(&Value::Null));
@@ -1497,9 +1525,24 @@ impl Reader<'_> {
                     }
                     for b in c.props.bindings.values_mut() { each_binding(b, &mut |b| bind(b)); }
                     for value in c.props.custom_args_mut().values_mut() {
-                        let Some(mut b) = crate::core::bindings::bound(value) else { continue };
-                        each_binding(&mut b, &mut |b| bind(b));
-                        *value = crate::core::bindings::bound_value(&b);
+                        if let Some(mut b) = crate::core::bindings::bound(value) {
+                            each_binding(&mut b, &mut |b| bind(b));
+                            *value = crate::core::bindings::bound_value(&b);
+                        } else if let Some(mut spec) = value.strip_prefix("{{builder:").and_then(|v| v.strip_suffix("}}")).and_then(|j| serde_json::from_str::<Value>(j).ok()) {
+                            if let Some(args) = spec.get_mut("args").and_then(Value::as_object_mut) {
+                                let mut changed = false;
+                                for v in args.values_mut() {
+                                    if let Some(s) = v.as_str() {
+                                        if let Some(mut b) = crate::core::bindings::bound(s) {
+                                            each_binding(&mut b, &mut |b| bind(b));
+                                            *v = Value::String(crate::core::bindings::bound_value(&b));
+                                            changed = true;
+                                        }
+                                    }
+                                }
+                                if changed { *value = format!("{{{{builder:{spec}}}}}"); }
+                            }
+                        }
                     }
                     for input in c.inspector.component_arguments.values_mut() {
                         if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| bind(b)); }
@@ -2475,7 +2518,9 @@ pub fn custom_widgets(project: &mut Project, files: &BTreeMap<String, String>) {
                 if scalar == "WidgetProperty" && !icon { continue; }
                 let structure = (scalar == "DataStruct" || text_of(p, "dataType.listType.scalarType").as_deref() == Some("DataStruct"))
                     .then(|| text_of(p, "dataType.subType.dataStructIdentifier.name")).flatten().map(|n| format!("{}Struct", crate::export::codegen::pascal(&n)));
-                let ty = match scalar.as_str() { _ if icon => "Icon", _ if structure.is_some() => structure.as_deref().unwrap_or("dynamic"), "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", "Action" if category == "Widgets" => "Action", _ => "dynamic" };
+                let enum_name = (scalar == "Enum" || text_of(p, "dataType.listType.scalarType").as_deref() == Some("Enum"))
+                    .then(|| text_of(p, "dataType.subType.enumIdentifier.name")).flatten().map(|n| crate::export::codegen::pascal(&n));
+                let ty = match scalar.as_str() { _ if icon => "Icon", _ if structure.is_some() => structure.as_deref().unwrap_or("dynamic"), _ if enum_name.is_some() => enum_name.as_deref().unwrap_or("dynamic"), "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime", "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", "Action" if category == "Widgets" => "Action", _ => "dynamic" };
                 parameters.push(crate::editor::code::custom::Parameter {
                     name: text_of(p, "identifier.name").unwrap_or_default(),
                     ty: ty.into(),

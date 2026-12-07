@@ -48,12 +48,8 @@ pub fn has_dart_code(p: &Project) -> bool {
 }
 
 fn code_key(p: &Project) -> u64 {
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    p.package_name.hash(&mut h);
-    for f in dart_files(p) {
-        (&f.category, &f.name, &f.source).hash(&mut h);
-    }
-    h.finish()
+    let fp = crate::export::gen_cache::project_fingerprint(p);
+    (fp as u64) ^ ((fp >> 64) as u64)
 }
 
 static KNOWN: Mutex<Vec<(u64, Vec<CodeError>)>> = Mutex::new(Vec::new());
@@ -75,9 +71,6 @@ fn remember(p: &Project, errors: &[CodeError]) {
 }
 
 pub fn known_errors(p: &Project) -> Vec<CodeError> {
-    if !has_dart_code(p) {
-        return vec![];
-    }
     let key = code_key(p);
     KNOWN.lock().unwrap().iter().find(|(k, _)| *k == key).map(|(_, e)| e.clone()).unwrap_or_default()
 }
@@ -140,10 +133,6 @@ struct Saved {
 }
 
 pub fn check(project: &Project, sdk: Option<&Path>, dir: &Path, cancel: &AtomicBool, force: bool) -> Outcome {
-    if !has_dart_code(project) {
-        remember(project, &[]);
-        return Outcome::Checked { errors: vec![], skipped: true };
-    }
     let Some(sdk) = sdk else { return Outcome::NoSdk };
     let _one = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
     if cancel.load(Ordering::Relaxed) {
@@ -177,7 +166,7 @@ fn fingerprint(files: &[crate::export::codegen::CodeFile], sdk: &Path) -> String
     let mut h = std::collections::hash_map::DefaultHasher::new();
     sdk.hash(&mut h);
     crate::run::localrun::REQUIRED_FLUTTER.hash(&mut h);
-    for f in files.iter().filter(|f| !f.path.starts_with("lib/pages/") && !f.path.starts_with("lib/components/")) {
+    for f in files {
         (&f.path, &f.text).hash(&mut h);
     }
     format!("{:016x}", h.finish())
@@ -203,8 +192,26 @@ fn analyze(project: &Project, files: &[crate::export::codegen::CodeFile], sdk: &
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".into());
             }
-            run(sdk, "flutter", &["pub", "get"], dir, cancel, Duration::from_secs(300))
-                .map_err(|e| format!("flutter pub get failed: {}", last_lines(&e)))?;
+            if let Err(e) = run(sdk, "flutter", &["pub", "get"], dir, cancel, Duration::from_secs(300)) {
+                let relaxed = std::fs::read_to_string(dir.join("pubspec.yaml")).ok().and_then(|t| crate::export::codegen::relaxed_pubspec(&t, project));
+                let retried = match relaxed {
+                    Some(text) => {
+                        let _ = std::fs::write(dir.join("pubspec.yaml"), text);
+                        run(sdk, "flutter", &["pub", "get"], dir, cancel, Duration::from_secs(300)).is_ok()
+                    }
+                    None => false,
+                };
+                if !retried {
+                    return Ok(vec![CodeError {
+                        path: "pubspec.yaml".into(),
+                        source: None,
+                        line: 1,
+                        column: 1,
+                        message: format!("Package resolution failed (flutter pub get): {}", last_lines(&e)),
+                        code: "pub_get_failed".into(),
+                    }]);
+                }
+            }
         }
     }
     let out = match run(sdk, "dart", &["analyze", "--format=machine", "."], dir, cancel, Duration::from_secs(300)) {
@@ -248,7 +255,6 @@ fn remove_others(dir: &Path, wanted: &std::collections::HashSet<PathBuf>) {
 
 fn errors_of(project: &Project, files: &[crate::export::codegen::CodeFile], dir: &Path, out: &str) -> Vec<CodeError> {
     let sources: HashMap<String, &SourceFile> = dart_files(project).map(|f| (crate::editor::data::sources::source_path(f), f)).collect();
-    let names: Vec<String> = dart_files(project).map(|f| if f.category == "Widgets" { crate::export::codegen::pascal(&f.name) } else { f.name.clone() }).collect();
     let texts: HashMap<&str, &str> = files.iter().map(|f| (f.path.as_str(), f.text.as_str())).collect();
     let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let mut errors = vec![];
@@ -271,14 +277,7 @@ fn errors_of(project: &Project, files: &[crate::export::codegen::CodeFile], dir:
                 };
                 (Some(f.name.clone()), origins.get(line.wrapping_sub(1)).copied().unwrap_or(line))
             }
-            None if path.starts_with("lib/custom_code/") => (None, line),
-            None => {
-                let text = texts.get(path.as_str()).and_then(|t| t.lines().nth(line.wrapping_sub(1))).unwrap_or("");
-                if !names.iter().any(|n| names_word(text, n)) {
-                    continue;
-                }
-                (None, line)
-            }
+            None => (None, line),
         };
         let error = CodeError { path, source, line: shown, column, message: fields[7].clone(), code: fields[2].to_lowercase() };
         if !errors.contains(&error) {
@@ -288,6 +287,7 @@ fn errors_of(project: &Project, files: &[crate::export::codegen::CodeFile], dir:
     errors
 }
 
+#[cfg(test)]
 fn names_word(text: &str, name: &str) -> bool {
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
     text.match_indices(name).any(|(i, _)| {
@@ -434,15 +434,15 @@ pub fn request_for_app(local: &mut LocalRun, code_check: &mut Checker, editor: &
 }
 
 pub fn check_for_agent(project: &Project, file: &Path) -> Option<String> {
-    if !has_dart_code(project) {
+    let sdk = sdk(agent_sdk(file).as_deref());
+    if sdk.is_none() && !has_dart_code(project) {
         return None;
     }
-    let sdk = sdk(agent_sdk(file).as_deref());
     let dir = work_dir(project, &owner_of_agent_file(project, file));
     match check(project, sdk.as_deref(), &dir, &AtomicBool::new(false), false) {
         Outcome::Checked { .. } | Outcome::Cancelled => None,
         Outcome::NoSdk => Some(format!("Note: {NO_SDK_NOTE}")),
-        Outcome::Failed(e) => Some(format!("Note: the custom code couldn't be checked by Dart's analyzer ({e}); only brackets and strings were checked.")),
+        Outcome::Failed(e) => Some(format!("Note: the project couldn't be checked by Dart's analyzer ({e}); only static checks ran.")),
     }
 }
 
@@ -485,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn the_analyzer_output_is_read_and_kept_to_the_custom_code() {
+    fn the_analyzer_output_is_read_for_the_whole_project() {
         let p = sample_with_a_type_error();
         let files = crate::export::codegen::all_files(&p);
         let dir = std::env::temp_dir().join(format!("fullapp-check-parse-{}", std::process::id()));
@@ -493,14 +493,15 @@ mod tests {
         let out = [
             format!("ERROR|COMPILE_TIME_ERROR|UNDEFINED_IDENTIFIER|{}|6|10|6|Undefined name 'mesage'.", at("lib/custom_code/actions/uppercase_message.dart")),
             format!("WARNING|STATIC_WARNING|UNUSED_IMPORT|{}|1|8|31|Unused import: 'package:flutter/material.dart'.", at("lib/main.dart")),
-            format!("ERROR|COMPILE_TIME_ERROR|SOMETHING|{}|1|1|1|An error of the generator, not of the custom code.", at("lib/main.dart")),
+            format!("ERROR|COMPILE_TIME_ERROR|SOMETHING|{}|1|1|1|An error in generated main.dart.", at("lib/main.dart")),
             format!("ERROR|COMPILE_TIME_ERROR|X|{}|2|1|1|A message with a \\| in it.", at("lib/custom_code/actions/index.dart")),
         ].join("\n");
         let errors = errors_of(&p, &files, &dir, &out);
-        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert_eq!(errors.len(), 3, "{errors:?}");
         assert_eq!(errors[0].source.as_deref(), Some("uppercaseMessage"));
         assert_eq!(errors[0].describe(), "lib/custom_code/actions/uppercase_message.dart:6:10: Undefined name 'mesage'. (undefined_identifier)");
-        assert_eq!(errors[1].message, "A message with a | in it.");
+        assert_eq!(errors[1].path, "lib/main.dart");
+        assert_eq!(errors[2].message, "A message with a | in it.");
         assert!(names_word("await actions.uppercaseMessage(context)", "uppercaseMessage"));
         assert!(!names_word("uppercaseMessages", "uppercaseMessage"));
     }

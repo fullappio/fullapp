@@ -435,7 +435,7 @@ pub fn palette_defaults(n: &mut Node) {
 pub fn special_argument(key: &str, value: &str, _code: &mut String) -> Option<String> {
     match key {
         "hideCounter" if value == "true" => Some("buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,".into()),
-        "filter" if !value.is_empty() && value != "custom" => Some(format!("inputFormatters: [FilteringTextInputFormatter.allow(RegExp('{value}'))],")),
+        "filter" if !value.is_empty() && value != "custom" => Some(format!("inputFormatters: [FilteringTextInputFormatter.allow(RegExp({}))],", crate::localization::dart_string(value))),
         "mask" if !value.is_empty() && value != "custom" => Some(format!("inputFormatters: [MaskTextInputFormatter(mask: '{value}')],")),
         "cursorColor" if !value.is_empty() => Some(format!("cursorColor: {},", crate::export::codegen::color(&crate::editor::property::widget_specs::decode_color(value)))),
         _ => None,

@@ -219,6 +219,9 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
         visit(&page.on_load);
         visit(&page.on_dispose);
         page.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
+        for slot in page.slots() {
+            slot.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
+        }
     }
     for component in &p.components {
         visit(&component.root.inspector.component_on_init);

@@ -31,6 +31,8 @@ impl Outcome {
 pub const RAW_VISIBLE: &str = "ff_import.visible";
 pub const RAW_CONDITION: &str = "ff_import.condition@";
 pub const RAW_BIND: &str = "ff_import.bind@";
+pub const RAW_CUSTOM_ARG: &str = "ff_import.custom_arg@";
+pub const RAW_COMP_ARG: &str = "ff_import.comp_arg@";
 
 pub fn raw_bind_key(prop: &str, ty: VarType) -> String {
     format!("{RAW_BIND}{prop}#{}", serde_json::to_string(&ty).unwrap_or_default().trim_matches('"'))
@@ -41,7 +43,30 @@ pub fn raw_bind_target(key: &str) -> Option<(String, VarType)> {
     Some((prop.to_string(), serde_json::from_str(&format!("\"{ty}\"")).ok()?))
 }
 
-pub fn is_raw(key: &str) -> bool { key == RAW_VISIBLE || key.starts_with(RAW_CONDITION) || key.starts_with(RAW_BIND) }
+pub fn raw_custom_arg_key(param: &str) -> String {
+    format!("{RAW_CUSTOM_ARG}{param}")
+}
+
+pub fn raw_custom_arg_target(key: &str) -> Option<String> {
+    key.strip_prefix(RAW_CUSTOM_ARG).map(str::to_string)
+}
+
+pub fn raw_comp_arg_key(param: &str, ty: VarType) -> String {
+    format!("{RAW_COMP_ARG}{param}#{}", serde_json::to_string(&ty).unwrap_or_default().trim_matches('"'))
+}
+
+pub fn raw_comp_arg_target(key: &str) -> Option<(String, VarType)> {
+    let (param, ty) = key.strip_prefix(RAW_COMP_ARG)?.split_once('#')?;
+    Some((param.to_string(), serde_json::from_str(&format!("\"{ty}\"")).ok()?))
+}
+
+pub fn is_raw(key: &str) -> bool {
+    key == RAW_VISIBLE
+        || key.starts_with(RAW_CONDITION)
+        || key.starts_with(RAW_BIND)
+        || key.starts_with(RAW_CUSTOM_ARG)
+        || key.starts_with(RAW_COMP_ARG)
+}
 
 pub const RAW_GENERATOR: &str = "ff_import.generator";
 
@@ -236,6 +261,12 @@ pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Ke
                         }
                     }
                     n.props.bindings.insert(prop, b.clone());
+                }
+                else if let Some(param) = raw_custom_arg_target(&key) {
+                    n.props.custom_args_mut().insert(param, bound_value(b));
+                }
+                else if let Some((param, ty)) = raw_comp_arg_target(&key) {
+                    n.inspector.component_arguments.insert(param, Input { ty, value: String::new(), variable: Some(Box::new(b.clone())) });
                 }
                 else if let Ok(i) = key[RAW_CONDITION.len()..].parse::<usize>() { n.props.bindings.insert(crate::widget::conditional_builder::condition_key(i), b.clone()); }
             }
@@ -555,10 +586,11 @@ impl<'a> Reader<'a> {
         }
         let mut out = HashMap::new();
         for (owner, id, key, text) in raw {
-            let target = raw_bind_target(&key);
+            let target = raw_bind_target(&key).or_else(|| raw_comp_arg_target(&key)).or_else(|| raw_custom_arg_target(&key).map(|p| (p, VarType::Json)));
             self.at = match &target { Some((prop, _)) => format!("the {prop} of widget {id}"), None => format!("the condition of widget {id}") };
             let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
-            match self.bound(&v, owner, Some(target.as_ref().map(|(_, ty)| *ty).unwrap_or(VarType::Boolean))) {
+            let wrapped = if v.get("variable").is_none() && v.get("source").is_some() { serde_json::json!({ "variable": v }) } else { v };
+            match self.bound(&wrapped, owner, Some(target.as_ref().map(|(_, ty)| *ty).unwrap_or(VarType::Boolean))) {
                 Some(mut b) => {
                     if b.source == Source::CustomExpression && target.as_ref().is_some_and(|(prop, _)| prop == "text" || prop == "label") {
                         if let Some(e) = b.args.get_mut("expression") { e.value = format!("(({})?.toString() ?? '')", e.value); }
@@ -567,9 +599,9 @@ impl<'a> Reader<'a> {
                 }
                 None => {
                     self.outcome.values_unread += 1;
-                    let source = text_of(v.get("variable").unwrap_or(&v), "source").unwrap_or_default();
+                    let source = text_of(wrapped.get("variable").unwrap_or(&wrapped), "source").unwrap_or_default();
                     self.note(if target.is_some() { format!("a widget's value from {source} couldn't be read") } else { "a widget's condition couldn't be read".into() });
-                    if key.starts_with(RAW_CONDITION) { out.insert((id, key), shown_condition(&v)); }
+                    if key.starts_with(RAW_CONDITION) { out.insert((id, key), shown_condition(&wrapped)); }
                 }
             }
         }
@@ -1796,7 +1828,7 @@ impl<'a> Reader<'a> {
             }
             "DATA_STRUCTS" => {
                 let d = var.pointer("/baseVariable/createDataStruct")?;
-                let name = text_of(d, "dataStructIdentifier.name")?;
+                let name = d.get("dataStructIdentifier").and_then(|id| self.named("data-structs", id)).or_else(|| text_of(d, "dataStructIdentifier.name"))?;
                 let struct_key = text_of(d, "dataStructIdentifier.key").unwrap_or_default();
                 let mut fields = vec![];
                 for f in d.get("fields").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -1804,12 +1836,50 @@ impl<'a> Reader<'a> {
                     let field = self.struct_field_keys.get(&(struct_key.clone(), key.clone())).or_else(|| self.struct_fields.get(&key)).cloned()
                         .or_else(|| text_of(&f, "fieldIdentifier.name"))?;
                     let value = self.dart(f.get("value")?, owner, args, lambdas)?;
-                    let ty = self.project.data_types.iter().find(|t| t.name == name).and_then(|t| t.fields.iter().find(|x| x.name == field)).filter(|x| !x.is_list).map(|x| x.ty);
+                    let field_def = self.project.data_types.iter().find(|t| t.name == name).and_then(|t| t.fields.iter().find(|x| x.name == field));
                     let literal = f.get("value").and_then(|v| v.get("inputValue")).map(literal);
-                    let value = match (ty, literal) {
-                        (Some(VarType::Integer), Some(l)) if l.trim().parse::<i64>().is_ok() => l.trim().to_string(),
-                        (Some(VarType::Double), Some(l)) if l.trim().parse::<f64>().is_ok() => l.trim().to_string(),
-                        (Some(VarType::Boolean), Some(l)) if l == "true" || l == "false" => l,
+                    let value = match (field_def, literal) {
+                        (Some(x), Some(l)) if !x.is_list && x.ty == VarType::Integer && l.trim().parse::<i64>().is_ok() => l.trim().to_string(),
+                        (Some(x), Some(l)) if !x.is_list && x.ty == VarType::Double && l.trim().parse::<f64>().is_ok() => l.trim().to_string(),
+                        (Some(x), Some(l)) if !x.is_list && x.ty == VarType::Boolean && (l == "true" || l == "false") => l,
+                        (Some(x), Some(l)) if !x.is_list && x.ty == VarType::DateTime => {
+                            if let Ok(n) = l.trim().parse::<i64>() {
+                                if n.abs() > 10_000_000_000_000 { format!("DateTime.fromMicrosecondsSinceEpoch({n})") }
+                                else if n.abs() > 10_000_000_000 { format!("DateTime.fromMillisecondsSinceEpoch({n})") }
+                                else { format!("DateTime.fromMillisecondsSinceEpoch({} * 1000)", n) }
+                            } else {
+                                format!("DateTime.tryParse({value})")
+                            }
+                        }
+                        (Some(x), _) if !x.is_list && x.ty == VarType::Color => {
+                            let iv = f.get("value").and_then(|v| v.get("inputValue"));
+                            if let Some(tc) = iv.and_then(|v| text_of(v, "color.themeColor").or_else(|| text_of(v, "themeColor"))) {
+                                format!("context.appColors.{}", crate::export::codegen::camel(&crate::import::flutterflow::words(&tc)))
+                            } else if let Some(c) = iv.and_then(|v| text_of(v, "color.value").or_else(|| text_of(v, "value"))).and_then(|s| crate::import::flutterflow::argb(&s)) {
+                                format!("const Color(0x{:02X}{:02X}{:02X}{:02X})", c[0], c[1], c[2], c[3])
+                            } else if value.starts_with('\'') {
+                                let clean = value.trim_matches('\'').trim();
+                                if let Some(c) = crate::import::flutterflow::argb(clean) {
+                                    format!("const Color(0x{:02X}{:02X}{:02X}{:02X})", c[0], c[1], c[2], c[3])
+                                } else {
+                                    "const Color(0x00000000)".into()
+                                }
+                            } else {
+                                value
+                            }
+                        }
+                        (Some(x), _) if x.is_list => match x.ty {
+                            VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath =>
+                                format!("((({value}) as List?) ?? const []).map((e) => e.toString()).toList()"),
+                            VarType::Integer => format!("((({value}) as List?) ?? const []).map((e) => (e as num).toInt()).toList()"),
+                            VarType::Double => format!("((({value}) as List?) ?? const []).map((e) => (e as num).toDouble()).toList()"),
+                            VarType::Boolean => format!("((({value}) as List?) ?? const []).map((e) => e == true).toList()"),
+                            VarType::DataType if !x.data_type.trim().is_empty() => {
+                                let s = format!("{}Struct", crate::export::codegen::pascal(&x.data_type));
+                                format!("((({value}) as List?) ?? const []).map((e) => e is {s} ? e : {s}.fromMap(Map<String, dynamic>.from(e as Map))).toList()")
+                            }
+                            _ => value,
+                        },
                         _ => value,
                     };
                     fields.push(format!("{}: {value}", crate::export::codegen::camel(&field)));

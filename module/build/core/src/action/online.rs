@@ -503,7 +503,17 @@ pub fn dart_lines(c: &ActionCall, g: &crate::export::codegen::Gen, out: &str) ->
                 .variables
                 .iter()
                 .filter(|v| !c.get(&format!("arg:{}", v.name)).trim().is_empty())
-                .map(|v| format!("{}: {}", camel(&v.name), value(c, &format!("arg:{}", v.name), &api_parameter(v), p)))
+                .map(|v| {
+                    let mut expr = value(c, &format!("arg:{}", v.name), &api_parameter(v), p);
+                    if matches!(v.ty, VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath)
+                        && !v.is_list
+                        && !expr.starts_with('\'')
+                        && expr != "null"
+                    {
+                        expr = format!("((v) => v is DateTime ? v.toIso8601String() : (v?.toString() ?? ''))({expr})");
+                    }
+                    format!("{}: {expr}", camel(&v.name))
+                })
                 .collect();
             let call_dart = format!("{}Call.call({})", pascal(&call.name), args.join(", "));
             let mut lines = vec![format!("final {out} = await {call_dart};")];

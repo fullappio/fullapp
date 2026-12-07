@@ -28,6 +28,7 @@ pub struct Words<'a> {
     pub paths: Vec<(String, String)>,
     pub colors: HashSet<String>,
     pub styles: HashSet<String>,
+    pub state_members: HashMap<String, String>,
     pub texts: std::cell::OnceCell<BTreeMap<String, String>>,
     pub declared: HashSet<String>,
 }
@@ -73,12 +74,21 @@ pub fn words(project: &Project) -> Words<'_> {
         declared.insert(pascal(&file.name));
         declared.extend(top_level_names(&file.source));
     }
+    let mut state_members: HashMap<String, String> = HashMap::new();
+    for v in project.app_state.iter().chain(&project.constants) {
+        let orig = v.name.trim();
+        let dart = camel(orig);
+        if !orig.is_empty() && orig != dart && orig.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            state_members.insert(orig.to_string(), dart);
+        }
+    }
     Words {
         project,
         rename,
         paths,
         colors: project.theme.colors.iter().map(|c| camel(&c.name)).collect(),
         styles: project.theme.styles.iter().map(|s| camel(&s.name)).collect(),
+        state_members,
         texts: std::cell::OnceCell::new(),
         declared,
     }
@@ -139,7 +149,7 @@ impl<'a> Scan<'a> {
     }
 
     pub fn after_dot(&self, i: usize) -> bool {
-        i > 0 && self.b[i - 1] == b'.'
+        i > 0 && self.b[i - 1] == b'.' && !(i >= 3 && &self.b[i - 3..i] == b"...")
     }
 
     pub fn eat(&self, i: usize, s: &str) -> Option<usize> {
@@ -304,8 +314,25 @@ pub fn imports(src: &str, paths: &[(String, String)], log: &mut Log) -> String {
             line[start + 1..].find(q as char).map(|len| start + 1..start + 1 + len)
         });
         match quoted.filter(|_| directive) {
-            Some(range) if !line[range.clone()].starts_with("package:") && !line[range.clone()].starts_with("dart:") => {
-                let uri = &line[range.clone()];
+            Some(range) if !line[range.clone()].starts_with("dart:") => {
+                let raw_uri = &line[range.clone()];
+                let owned_uri: String;
+                let uri = if let Some(rest) = raw_uri.strip_prefix("package:") {
+                    if let Some((_, sub)) = rest.split_once('/') {
+                        if ["flutter_flow/", "backend/", "custom_code/", "pages/", "components/", "core/", "app_state.dart", "app_constants.dart"].iter().any(|p| sub.starts_with(p)) {
+                            owned_uri = format!("/{sub}");
+                            owned_uri.as_str()
+                        } else {
+                            out.push_str(line);
+                            continue;
+                        }
+                    } else {
+                        out.push_str(line);
+                        continue;
+                    }
+                } else {
+                    raw_uri
+                };
                 let root = |at: usize| { let before = &uri[..at]; before.is_empty() || before == "/" || before.split('/').all(|p| p == ".." || p.is_empty()) && before.ends_with('/') };
                 let found = paths.iter().find_map(|(from, to)| {
                     let at = uri.match_indices(from.as_str()).map(|(at, _)| at).find(|&at| root(at))?;
@@ -313,8 +340,12 @@ pub fn imports(src: &str, paths: &[(String, String)], log: &mut Log) -> String {
                 });
                 match found {
                     Some(new) => {
-                        log.add(&format!("'{uri}'"), &format!("'{new}'"));
+                        log.add(&format!("'{raw_uri}'"), &format!("'{new}'"));
                         out.push_str(&format!("{}{new}{}", &line[..range.start], &line[range.end..]));
+                    }
+                    None if uri != raw_uri => {
+                        log.add(&format!("'{raw_uri}'"), &format!("'{uri}'"));
+                        out.push_str(&format!("{}{uri}{}", &line[..range.start], &line[range.end..]));
                     }
                     None => out.push_str(line),
                 }
@@ -344,10 +375,33 @@ pub fn standard_words(w: &Words, src: &str, log: &mut Log) -> String {
             out.push_str(&to);
             from_end
         };
-        if !member && word == old.app_state {
+        if !member && (word == old.app_state || word == new.app_state) {
             if let Some(after) = s.eat(end, "()") {
-                i = put(&mut out, format!("{}.instance", new.app_state), after, log);
+                let mut target = format!("{}.instance", new.app_state);
+                if let Some((m_end, m)) = s.eat(after, ".").and_then(|at| s.word(at)) {
+                    if let Some(fixed) = w.state_members.get(m) {
+                        target.push('.');
+                        target.push_str(fixed);
+                        i = put(&mut out, target, m_end, log);
+                        continue;
+                    }
+                }
+                i = put(&mut out, target, after, log);
                 continue;
+            }
+            if let Some((m_end, m)) = s.eat(end, ".instance.").and_then(|at| s.word(at)) {
+                if let Some(fixed) = w.state_members.get(m) {
+                    i = put(&mut out, format!("{}.instance.{fixed}", new.app_state), m_end, log);
+                    continue;
+                }
+            }
+        }
+        if !member && (word == old.app_constants || word == new.app_constants) {
+            if let Some((m_end, m)) = s.eat(end, ".").and_then(|at| s.word(at)) {
+                if let Some(fixed) = w.state_members.get(m) {
+                    i = put(&mut out, format!("{}.{fixed}", new.app_constants), m_end, log);
+                    continue;
+                }
             }
         }
         if !member && word == old.theme && s.eat(end, ".of(").is_some() {
@@ -387,6 +441,14 @@ pub fn standard_words(w: &Words, src: &str, log: &mut Log) -> String {
             } else if let Some((_, m)) = s.eat(end, ".").and_then(|at| s.word(at)) {
                 if LANGUAGE_MEMBERS.contains(&m) {
                     i = put(&mut out, "AppLanguage".into(), end, log);
+                    continue;
+                }
+            }
+        }
+        if !member && word == "ParamType" {
+            if let Some((m_end, m)) = s.eat(end, ".").and_then(|at| s.word(at)) {
+                if m == old.uploaded_file {
+                    i = put(&mut out, format!("ParamType.{}", new.uploaded_file), m_end, log);
                     continue;
                 }
             }

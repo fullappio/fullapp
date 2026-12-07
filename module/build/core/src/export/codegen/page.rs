@@ -192,9 +192,16 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() };
         format!("  final {} {};\n", nullable(&ty), camel(&v.name))
     }).collect::<String>();
+    let has_dynamic_field = page.state.iter().any(|v| camel(&v.name) == "dynamic");
+    if has_dynamic_field {
+        t.push_str("typedef _FullAppDynamic = dynamic;\n\n");
+    }
     t.push_str(&format!("class {class} extends StatefulWidget {{\n  const {class}({{super.key{parameter_args}}});\n{parameter_fields}\n\n  static String routeName = '{}';\n  static String routePath = '{}';\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\n", pascal(&page.name), page.route));
     t.push_str(&format!("class _{class}State extends State<{class}> {{\n  final scaffoldKey = GlobalKey<ScaffoldState>();\n\n"));
     let mut fields = crate::editor::data::variable_sources::widget_fields(&all, project);
+    if has_dynamic_field {
+        fields = fields.replace("Map<String, dynamic>", "Map<String, _FullAppDynamic>");
+    }
     if !page.on_dispose.is_empty() {
         let mut dg = Gen { page: Some(page.id), ..Gen::new(project) };
         dg.actions(3, &page.on_dispose);
@@ -340,6 +347,13 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str("    )");
     if opacity.is_some() { t.push_str(",\n    )"); }
     t.push_str(";\n  }\n}\n");
+    if has_dynamic_field {
+        t = t
+            .replace("final dynamic ", "final _FullAppDynamic ")
+            .replace("as dynamic)", "as _FullAppDynamic)")
+            .replace("<String, dynamic>", "<String, _FullAppDynamic>")
+            .replace("List<dynamic>", "List<_FullAppDynamic>");
+    }
     let t = struct_imports(project, t);
     CodeFile { path: format!("lib/{}", n.page_path(&page.name)), text: t }
 }
@@ -458,9 +472,58 @@ fn struct_imports(project: &Project, text: String) -> String {
         if used && !text.contains(line.trim_end()) { imports.push_str(&line); }
     }
     let enums = "import '/backend/schema/enums/enums.dart';\n";
-    let names_enum = project.enums.iter().map(|e| format!("{}.", crate::export::codegen::pascal(&e.name)))
+    let n = &Names::STANDARD;
+    let shadowed_enums: Vec<String> = project
+        .enums
+        .iter()
+        .map(|e| crate::export::codegen::pascal(&e.name))
+        .filter(|e_name| {
+            text.contains(&format!("class {e_name} extends StatefulWidget"))
+                || project.components.iter().any(|c| n.component_class(&c.name) == *e_name)
+                || project.pages.iter().any(|pg| n.page_class(&pg.name) == *e_name)
+        })
+        .collect();
+    let mut text = text;
+    if !shadowed_enums.is_empty() {
+        let mut aliased = false;
+        for e_name in &shadowed_enums {
+            let needle = format!("{e_name}.");
+            let mut out = String::with_capacity(text.len() + 64);
+            let mut pos = 0;
+            while let Some(rel) = text[pos..].find(&needle) {
+                let at = pos + rel;
+                let before_ok = !text[..at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+                let after = &text[at + needle.len()..];
+                let is_route = after.starts_with("routeName") || after.starts_with("routePath");
+                out.push_str(&text[pos..at]);
+                if before_ok && !is_route {
+                    out.push_str("app_enums.");
+                    aliased = true;
+                }
+                out.push_str(&needle);
+                pos = at + needle.len();
+            }
+            out.push_str(&text[pos..]);
+            text = out;
+        }
+        if aliased {
+            let aliased_import = "import '/backend/schema/enums/enums.dart' as app_enums;\n";
+            if !text.contains(aliased_import.trim_end()) {
+                imports.push_str(aliased_import);
+            }
+        }
+    }
+    let names_enum = project.enums.iter().map(|e| crate::export::codegen::pascal(&e.name))
+        .filter(|e_name| !shadowed_enums.contains(e_name))
+        .map(|e_name| format!("{e_name}."))
         .any(|e| text.match_indices(&e).any(|(i, _)| !text[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')));
-    if names_enum && !text.contains(enums.trim_end()) { imports.push_str(enums); }
+    if names_enum && !text.contains("import '/backend/schema/enums/enums.dart'") {
+        if shadowed_enums.is_empty() {
+            imports.push_str(enums);
+        } else {
+            imports.push_str(&format!("import '/backend/schema/enums/enums.dart' hide {};\n", shadowed_enums.join(", ")));
+        }
+    }
     if imports.is_empty() { text } else { format!("{imports}{text}") }
 }
 

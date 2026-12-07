@@ -56,6 +56,26 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
 pub fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     let names = &Names::STANDARD;
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
+    let icon_rows = crate::core::project_setting::theme::ICONS.rows(project);
+    if !icon_rows.is_empty() {
+        let mut t = format!("import 'package:flutter/widgets.dart';\n\nclass {} {{\n  {}._();\n\n", names.custom_icons, names.custom_icons);
+        let mut seen = std::collections::BTreeSet::new();
+        for row in &icon_rows {
+            if row.len() < 3 { continue; }
+            let raw_name = row[0].trim();
+            let family = row[1].trim();
+            let code = row[2].trim().trim_start_matches("0x").trim_start_matches("0X");
+            if raw_name.is_empty() || family.is_empty() || u32::from_str_radix(code, 16).is_err() { continue; }
+            let clean: String = raw_name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if clean.is_empty() { continue; }
+            let field = format!("k{clean}");
+            if seen.insert(field.clone()) {
+                t.push_str(&format!("  static const IconData {field} = IconData(0x{code}, fontFamily: {});\n", crate::localization::dart_string(family)));
+            }
+        }
+        t.push_str("}\n");
+        v.push(CodeFile { path: format!("lib/{}", names.support("custom_icons.dart")), text: t });
+    }
     v.extend(crate::widget::support::files(project));
     let (pages, components) = crate::export::gen_cache::tree_files(project);
     v.extend(pages);
@@ -79,10 +99,21 @@ pub fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     let (acts, blocks) = crate::action::custom_code_names(project);
     let mut a = String::from("import 'package:flutter/material.dart';\n\n// Custom actions called from the action flows. Write their code here.\n");
     let action_files: Vec<_> = project.custom_code.iter().filter(|f| f.category == "Actions" && crate::editor::data::sources::source_error(f, &project.custom_code).is_none() && !f.exclude).collect();
-    static TYPE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^(?:(?:abstract|final|base|sealed|interface)\s+)*(?:class|enum|mixin|typedef)\s+([A-Za-z_]\w*)").unwrap());
-    let declared: Vec<std::collections::BTreeSet<String>> = action_files.iter().map(|f| TYPE.captures_iter(&f.source).map(|c| c[1].to_string()).collect()).collect();
+    let declared: Vec<std::collections::BTreeSet<String>> = action_files
+        .iter()
+        .map(|f| {
+            crate::export::codegen::custom_rewrite::top_level_names(&f.source)
+                .into_iter()
+                .filter(|n| !n.starts_with('_'))
+                .collect()
+        })
+        .collect();
     for (i, file) in action_files.iter().enumerate() {
-        let twice: Vec<&String> = declared[i].iter().filter(|n| declared.iter().enumerate().any(|(j, d)| j != i && d.contains(*n))).collect();
+        let primary = camel(&file.name);
+        let twice: Vec<&String> = declared[i]
+            .iter()
+            .filter(|n| **n != primary && declared.iter().enumerate().any(|(j, d)| j != i && d.contains(*n)))
+            .collect();
         let hide = if twice.is_empty() { String::new() } else { format!(" hide {}", twice.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", ")) };
         a.push_str(&format!("export '{}.dart'{hide};\n", snake(&file.name)));
     }

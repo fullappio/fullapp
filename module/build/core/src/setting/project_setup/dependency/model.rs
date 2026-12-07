@@ -713,8 +713,11 @@ pub fn imports(source: &str) -> Vec<String> {
                     .get(start..i)
                     .and_then(|s| s.strip_prefix("package:"))
                 {
-                    if let Some((name, _)) = uri.split_once('/') {
-                        if !result.iter().any(|s| s == name) {
+                    if let Some((name, rest)) = uri.split_once('/') {
+                        let local_ff = ["flutter_flow/", "backend/", "custom_code/", "pages/", "components/", "core/", "app_state.dart", "app_constants.dart", "index.dart", "main.dart"]
+                            .iter()
+                            .any(|p| rest.starts_with(p));
+                        if !local_ff && !result.iter().any(|s| s == name) {
                             result.push(name.into());
                         }
                     }
@@ -826,6 +829,13 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
         for name in imports(&file.source) {
             let version = match name.as_str() { "google_sign_in" => "^6.2.1", _ => "any" };
             add(&name, version, crate::editor::data::sources::source_path(file));
+        }
+        if file.source.match_indices("GoRouter").any(|(i, _)| {
+            let before = file.source[..i].chars().next_back();
+            let after = file.source[i + "GoRouter".len()..].chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_') && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+        }) {
+            add("go_router", "^14.6.2", crate::editor::data::sources::source_path(file));
         }
     }
     for row in crate::core::project_setting::deps::DETECTED.rows(p) {

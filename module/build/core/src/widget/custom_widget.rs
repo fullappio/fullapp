@@ -77,7 +77,15 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let args: Vec<String> = file.parameters.iter().filter(|arg| arg.ty != "Action").filter_map(|arg| {
         let value = p.custom_args().get(&arg.name).map(String::as_str).unwrap_or("");
         if arg.ty == "Icon" {
-            return Some(format!("{}: {}", arg.name, if value.trim().is_empty() { "const SizedBox.shrink()".to_string() } else { format!("Icon({})", crate::export::codegen::icon(value)) }));
+            let icon_expr = if value.trim().is_empty() {
+                "const SizedBox.shrink()".to_string()
+            } else if value.contains("{{") {
+                let expr = crate::editor::code::custom::argument_dart(value, arg, project);
+                format!("((v) => v is Widget ? v : (v is IconData ? Icon(v) : const SizedBox.shrink()))({expr})")
+            } else {
+                format!("Icon({})", crate::export::codegen::icon(value))
+            };
+            return Some(format!("{}: {icon_expr}", arg.name));
         }
         if value.trim().is_empty() && has_default(&file.source, &arg.name) { return None; }
         let value = builder_callbacks(g, n, value, project);

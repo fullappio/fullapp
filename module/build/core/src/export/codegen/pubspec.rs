@@ -12,6 +12,9 @@ const KNOWN_BREAKS: &[(&str, &str, &str)] = &[
     ("pdf", "archive", "^4.6.0"),
     ("printing", "archive", "^4.6.0"),
     ("simple_animation_progress_bar", "simple_animation_progress_bar", "1.9.1"),
+    ("easybeam_flutter", "intl", "any"),
+    ("link_preview_generator", "http", "^1.2.2"),
+    ("wave", "wave", "0.2.2"),
 ];
 
 pub const FLUTTER_LINTS: &str = "^6.0.0";
@@ -23,19 +26,28 @@ pub fn pubspec(project: &Project) -> CodeFile {
         if matches!(dependency.name.as_str(), "flutter" | "flutter_localizations") {continue;}
         if let Some(spec) = dependency.version.strip_prefix("git ") {
             let mut parts = spec.split_whitespace();
-            let url = parts.next().unwrap_or("");
+            let url = parts.next().unwrap_or("").trim_matches(['\'', '"']);
             let mut git_ref = "";
             let mut git_path = "";
             for token in parts {
                 if let Some(p) = token.strip_prefix("path=") {
-                    git_path = p;
+                    git_path = p.trim_matches(['\'', '"']);
                 } else if git_ref.is_empty() {
-                    git_ref = token;
+                    git_ref = token.trim_matches(['\'', '"']);
                 }
             }
             deps.push_str(&format!("  {}:\n    git:\n      url: {url}\n", dependency.name));
             if !git_ref.is_empty() { deps.push_str(&format!("      ref: {git_ref}\n")); }
             if !git_path.is_empty() { deps.push_str(&format!("      path: {git_path}\n")); }
+            continue;
+        }
+        let ver_trimmed = dependency.version.trim();
+        if ver_trimmed.contains('\n') && (ver_trimmed.starts_with("git:") || ver_trimmed.starts_with("path:") || ver_trimmed.starts_with("hosted:")) {
+            deps.push_str(&format!("  {}:\n", dependency.name));
+            for sub in ver_trimmed.lines() {
+                let cleaned = sub.trim_end().trim_end_matches('\'');
+                deps.push_str(&format!("    {cleaned}\n"));
+            }
             continue;
         }
         deps.push_str(&format!("  {}: {}\n",dependency.name,yaml_version(&dependency.version)));
@@ -53,6 +65,24 @@ pub fn pubspec(project: &Project) -> CodeFile {
     if (deps.contains("\n  internet_file:") || old_http) && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
     for (when, package, version) in KNOWN_BREAKS {
         if deps.contains(&format!("\n  {when}:")) && !overrides.contains(&format!("  {package}:")) { overrides.push_str(&format!("  {package}: {version}\n")); }
+    }
+    let custom_uses = |needle: &str| project.custom_code.iter().any(|f| !f.exclude && f.source.contains(needle));
+    for (pkg, needle, version) in [
+        ("internet_connection_checker_plus", "InternetConnectionCheckerPlus", "1.0.1"),
+        ("image_cropper", "aspectRatioPresets:", "5.0.1"),
+        ("tutorial_coach_mark", "onSkip:", "1.2.9"),
+        ("pushfire_sdk", "PushFireSDK", "0.1.2"),
+        ("zo_animated_border", "maxRadius:", "1.0.1"),
+    ] {
+        if deps.contains(&format!("\n  {pkg}:")) && custom_uses(needle) && !overrides.contains(&format!("  {pkg}:")) {
+            overrides.push_str(&format!("  {pkg}: {version}\n"));
+            if pkg == "internet_connection_checker_plus" && !overrides.contains("  google_fonts:") {
+                overrides.push_str("  google_fonts: any\n");
+            }
+        }
+    }
+    if deps.contains("\n  mistralai_") && !overrides.contains("  google_fonts:") {
+        overrides.push_str("  google_fonts: any\n");
     }
     if deps.contains("\n  geocoding: any\n") && !overrides.contains("  geocoding:") { overrides.push_str("  geocoding: ^4.0.0\n"); }
     if deps.contains("\n  purchases_ui_flutter:\n") && deps.contains(crate::setting::integration::payment::fullrevenue::FORK_URL) && !overrides.contains("  purchases_flutter:") {
@@ -225,16 +255,43 @@ pub fn description(project: &Project) -> String {
 }
 
 pub fn relaxed_pubspec(text: &str, project: &Project) -> Option<String> {
-    let names: Vec<String> = crate::setting::project_setup::dependency::model::custom_dependencies(project).into_iter().map(|(n, _)| n).collect();
+    let mut names: Vec<String> = crate::setting::project_setup::dependency::model::custom_dependencies(project).into_iter().map(|(n, _)| n).collect();
+    for std_pkg in [
+        "http",
+        "firebase_core",
+        "firebase_storage",
+        "firebase_auth",
+        "cloud_firestore",
+        "firebase_app_check",
+        "firebase_app_check_web",
+        "firebase_vertexai",
+    ] {
+        if !names.iter().any(|n| n == std_pkg) {
+            names.push(std_pkg.to_string());
+        }
+    }
     if names.is_empty() { return None; }
-    let (mut out, mut changed, mut in_deps) = (String::with_capacity(text.len()), false, false);
+    let (mut out, mut changed, mut in_deps, mut skip_sub) = (String::with_capacity(text.len()), false, false, false);
     for line in text.split_inclusive('\n') {
-        if line.starts_with("dependencies:") { in_deps = true; } else if !line.starts_with(' ') && !line.trim().is_empty() { in_deps = false; }
+        if line.starts_with("dependencies:") {
+            in_deps = true;
+            skip_sub = false;
+        } else if !line.starts_with(' ') && !line.trim().is_empty() {
+            in_deps = false;
+            skip_sub = false;
+        }
+        if in_deps && skip_sub {
+            if line.starts_with("    ") {
+                continue;
+            }
+            skip_sub = false;
+        }
         let entry = line.strip_prefix("  ").filter(|l| !l.starts_with(' ')).and_then(|l| l.trim_end().split_once(": "));
         if let Some((name, version)) = entry.filter(|_| in_deps) {
             if names.iter().any(|n| n == name) && version.trim() != "any" {
                 out.push_str(&format!("  {name}: any\n"));
                 changed = true;
+                skip_sub = true;
                 continue;
             }
         }

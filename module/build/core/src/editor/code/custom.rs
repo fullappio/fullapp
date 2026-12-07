@@ -479,10 +479,30 @@ pub fn quote(value: &str) -> String {
 pub fn struct_argument(code: String, p: &Parameter, project: &Project) -> String {
     let ty = p.ty.trim().trim_end_matches('?');
     let (inner, list) = match ty.strip_prefix("List<").and_then(|t| t.strip_suffix('>')) { Some(t) => (t.trim().trim_end_matches('?'), true), None => (ty, p.is_list) };
+    if let Some(e) = project.enums.iter().find(|e| crate::export::codegen::pascal(&e.name) == inner) {
+        let class = crate::export::codegen::pascal(&e.name);
+        if list {
+            return format!("((({code}) as List?) ?? const []).map((v) => v is {class} ? v : deserializeEnum<{class}>(v?.toString())).whereType<{class}>().toList()");
+        }
+        if !code.starts_with(&format!("{class}.")) && code != "null" {
+            return if p.nullable {
+                format!("((v) => v is {class} ? v : deserializeEnum<{class}>(v?.toString()))({code})")
+            } else {
+                format!("((v) => v is {class} ? v : (deserializeEnum<{class}>(v?.toString()) ?? {class}.values.first))({code})")
+            };
+        }
+        return code;
+    }
     let Some(d) = project.data_types.iter().find(|d| { let class = crate::export::codegen::pascal(&d.name); inner == format!("{class}Struct") || inner == class || inner == d.name }) else {
+        if list && inner == "dynamic" && (code.contains("uploadedFileUrls[") || code.starts_with('\'')) {
+            return format!("((v) => v is List ? v : (v == null || v == '' ? <dynamic>[] : <dynamic>[v]))({code})");
+        }
         let element = match inner { "int" => "(e as num).toInt()", "double" => "(e as num).toDouble()", "num" => "e as num", "String" => "e.toString()", "bool" => "e == true", _ => return code };
-        if !list || !code.contains("as List?") { return code; }
-        return format!("((({code}) as List?) ?? const []).map((e) => {element}).toList()");
+        if !list { return code; }
+        if code.contains("as List?") || code.contains("getJsonField(") || code.starts_with("(() {") {
+            return format!("((v) => v is List<{inner}> ? v : ((v as List?) ?? const []).map((e) => {element}).toList())({code})");
+        }
+        return code;
     };
     let inner = format!("{}Struct", crate::export::codegen::pascal(&d.name));
     let one = format!("(e is {inner} ? e : {inner}.fromMap(Map<String, dynamic>.from(e as Map)))");
@@ -590,8 +610,17 @@ pub fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             .collect::<Vec<_>>()
             .join(".");
     }
-    if value.is_empty() && p.nullable {
-        return "null".into();
+    if value.is_empty() {
+        if p.nullable {
+            return "null".into();
+        }
+        if let Some(d) = project.data_types.iter().find(|d| {
+            let class = crate::export::codegen::pascal(&d.name);
+            let ty = p.ty.trim().trim_end_matches('?');
+            ty == format!("{class}Struct") || ty == class || ty == d.name
+        }) {
+            return format!("{}Struct()", crate::export::codegen::pascal(&d.name));
+        }
     }
     if p.is_list {
         return if value.trim_start().starts_with('[') {

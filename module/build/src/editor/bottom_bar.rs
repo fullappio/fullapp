@@ -264,7 +264,7 @@ fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: 
         match place {
             Place::Settings(name) => open_settings(schema, editor, name),
             Place::Widget(owner, node) => {
-                editor.editing = Editing::Page(owner);
+                editor.editing = if editor.project.component(owner).is_some() { Editing::Component(owner) } else { Editing::Page(owner) };
                 editor.selected = if node == 0 { None } else { Some(node) };
             }
             Place::File(path, line) => { crate::editor::code::file_editor::open_at(schema, editor, &path, line); }

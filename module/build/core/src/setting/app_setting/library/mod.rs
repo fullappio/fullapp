@@ -193,14 +193,25 @@ pub fn values_file(p: &crate::core::model::Project) -> Option<crate::export::cod
     let mut t = if imports.is_empty() { String::new() } else { format!("{}\n\n", imports.join("\n")) };
     t.push_str("/// The values each project using this library sets for itself (Publish as Library › Library Values).\n");
     t.push_str("class LibraryValues {\n  static LibraryValues _instance = LibraryValues._internal();\n  factory LibraryValues() => _instance;\n  LibraryValues._internal();\n\n  static void reset() => _instance = LibraryValues._internal();\n");
+    let mut aliases = std::collections::BTreeSet::new();
     for ((name, ty, init), v) in typed.iter().zip(&list) {
         let ty = if v.nullable && ty != "dynamic" { format!("{ty}?") } else { ty.clone() };
         match init {
             Some(init) => t.push_str(&format!("\n  {ty} {name} = {init};\n")),
             None => t.push_str(&format!("\n  {ty} {name};\n")),
         }
+        let orig = v.name.trim();
+        if !orig.is_empty()
+            && orig != name
+            && !declared.contains(orig)
+            && orig.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && orig.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && aliases.insert(orig.to_string())
+        {
+            t.push_str(&format!("  {ty} get {orig} => {name};\n  set {orig}({ty} val) => {name} = val;\n"));
+        }
     }
-    for name in &read { t.push_str(&format!("\n  dynamic {name};\n")); }
+    for name in read.iter().filter(|n| !aliases.contains(*n)) { t.push_str(&format!("\n  dynamic {name};\n")); }
     t.push_str("}\n");
     Some(crate::export::codegen::CodeFile { path: "lib/library_values.dart".into(), text: t })
 }

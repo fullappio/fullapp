@@ -13,8 +13,15 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         .chain(crate::editor::property::inspector::widget_errors(p).into_iter().map(|(owner, node, message)| Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true, file: None }))
         .collect();
     v.extend(reference_errors_keyed(p, Some(key)));
-    for e in crate::editor::code::check::known_errors(p) {
+    let known = crate::editor::code::check::known_errors(p);
+    for e in &known {
         v.push(Diagnostic { severity: Severity::Error, message: e.describe(), at: None, blocks_export: false, file: Some((e.path.clone(), e.line)) });
+    }
+    for d in custom_code_reference_errors(p) {
+        let already = d.file.as_ref().is_some_and(|(path, line)| known.iter().any(|e| e.path == *path && e.line == *line));
+        if !already {
+            v.push(d);
+        }
     }
     for (_, path, line, message) in crate::export::codegen::custom_rewrite::project_leftovers(p) {
         v.push(Diagnostic { severity: Severity::Warning, message: format!("{path}:{line}: {message}"), at: None, blocks_export: false, file: Some((path, line)) });
@@ -250,6 +257,54 @@ mod tests {
         let e = entry(&p, &Diagnostic { at: Some((page, 0)), ..d(Severity::Warning, "Layout: something") });
         assert_eq!((e.title.as_str(), e.message.as_str(), e.place), ("HomePage", "something", Place::Widget(page, 0)));
         let e = entry(&p, &Diagnostic { file: Some(("lib/custom_code/actions/a.dart".into(), 3)), ..d(Severity::Error, "lib/custom_code/actions/a.dart:3:7: Undefined name (undefined_identifier)") });
-        assert_eq!((e.title.as_str(), e.message.as_str()), ("a.dart", "Undefined name (undefined_identifier)"));
+        assert_eq!((e.title.as_str(), e.message.as_str()), ("custom_code/actions/a.dart:3", "Undefined name (undefined_identifier)"));
+    }
+
+    #[test]
+    fn fullapp_detects_missing_auth_custom_code_refs_and_maps_generated_files() {
+        use crate::core::bindings::{Binding, Source};
+        use crate::core::model::{Kind, Node};
+        let mut p = crate::core::model::project_from_template("Blank", "robustcheck");
+        // 1. Custom Auth variable used when Custom Auth is NOT active
+        let mut txt = Node::new(Kind::Text);
+        txt.name = "TokenText".into();
+        txt.props.bindings.insert("text".into(), Binding::new(Source::Global, "Auth Token"));
+        p.pages[0].root.children.push(txt);
+        // 2. Deleted ComponentRef and missing CustomWidget
+        let mut missing_comp = Node::new(Kind::ComponentRef);
+        *missing_comp.props.component_mut() = 999_999;
+        p.pages[0].root.children.push(missing_comp);
+        let mut missing_cw = Node::new(Kind::CustomWidget);
+        *missing_cw.props.custom_name_mut() = "DeletedWidget".into();
+        p.pages[0].root.children.push(missing_cw);
+        // 3. Custom code with deleted Struct, missing Record, missing local import, uploadData, Wakelock
+        let mut f = crate::editor::code::custom::new_file(&p, "Actions");
+        f.name = "brokenAction".into();
+        f.source = "import 'package:wakelock_plus/wakelock_plus.dart';\nimport '/custom_code/MissingHelper.dart';\nFuture<GhostStruct?> brokenAction() async {\n  PlacesRecord? r;\n  await uploadData('a', []);\n  Wakelock.disable();\n  return null;\n}\n".into();
+        p.custom_code.push(f);
+
+        let all = of_project(&p);
+        let msgs: Vec<String> = all.iter().map(|d| d.message.clone()).collect();
+        assert!(msgs.iter().any(|m| m.contains("Custom Auth variable") && m.contains("Auth Token")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("Component reference #999999")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("Custom Widget « DeletedWidget »")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("Data Type « Ghost »")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("PlacesRecord")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("MissingHelper.dart")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("uploadData")), "{msgs:?}");
+        assert!(msgs.iter().any(|m| m.contains("WakelockPlus")), "{msgs:?}");
+
+        // 4. Generated page Dart error maps back to the Page with Place::Widget
+        let page_id = p.pages[0].id;
+        let page_path = format!("lib/{}", crate::export::codegen::Names::STANDARD.page_path(&p.pages[0].name));
+        let e = entry(&p, &Diagnostic {
+            severity: Severity::Error,
+            message: format!("{page_path}:42:7: Undefined name 'foo'."),
+            at: None,
+            blocks_export: false,
+            file: Some((page_path, 42)),
+        });
+        assert_eq!(e.place, Place::Widget(page_id, 0));
+        assert!(e.title.contains("HomePage") && e.title.contains(":42"), "{e:?}");
     }
 }

@@ -752,8 +752,8 @@ fn prune_imports(files: &mut [CodeFile]) {
                 if let Some(show) = &import.show { given.extend(show.iter().cloned()); continue; }
                 if import.prefix.is_some() { continue; }
                 match resolve(&file.path, &import.uri, &library.package) {
-                    Some(target) => { let p = library.provides(&target, &mut HashSet::new()); given.extend(p.names); for pkg in &p.packages { if let Some(n) = package_names(pkg) { given.extend(n.iter().map(|s| s.to_string())) } } }
-                    None => if let Some(n) = sdk_names(&import.uri) { given.extend(n.iter().map(|s| s.to_string())) },
+                    Some(target) => { let p = library.provides(&target, &mut HashSet::new()); given.extend(p.names.into_iter().filter(|n| !import.hide.contains(n))); for pkg in &p.packages { if let Some(n) = package_names(pkg) { given.extend(n.iter().filter(|s| !import.hide.iter().any(|h| h == **s)).map(|s| s.to_string())) } } }
+                    None => if let Some(n) = sdk_names(&import.uri) { given.extend(n.iter().filter(|s| !import.hide.iter().any(|h| h == **s)).map(|s| s.to_string())) },
                 }
             }
             let material = imports.iter().position(|i| i.uri == MATERIAL && i.prefix.is_none() && i.show.is_none());
@@ -770,11 +770,11 @@ fn prune_imports(files: &mut [CodeFile]) {
                 let Some(target) = resolve(&file.path, &imports[k].uri, &library.package) else { continue };
                 let p = library.provides(&target, &mut HashSet::new());
                 if p.unknown || !p.packages.is_empty() { continue; }
-                let used: Vec<&String> = p.names.iter().filter(|n| usage.free.contains(*n)).chain(p.members.iter().filter(|n| usage.all.contains(*n))).collect();
+                let used: Vec<&String> = p.names.iter().filter(|n| usage.free.contains(*n) && !imports[k].hide.contains(*n)).chain(p.members.iter().filter(|n| usage.all.contains(*n))).collect();
                 let members_used = p.members.iter().any(|n| usage.all.contains(n));
                 let covered = (0..imports.len()).any(|o| o != k && keep[o] && imports[o].prefix.is_none() && imports[o].show.is_none() && match resolve(&file.path, &imports[o].uri, &library.package) {
-                    Some(t) => { let q = library.provides(&t, &mut HashSet::new()); used.iter().all(|n| q.names.contains(*n) || q.members.contains(*n)) && (!members_used || p.names.iter().all(|n| q.names.contains(n))) }
-                    None => sdk_names(&imports[o].uri).is_some_and(|q| used.iter().all(|n| q.contains(&n.as_str()))),
+                    Some(t) => { let q = library.provides(&t, &mut HashSet::new()); used.iter().all(|n| !imports[o].hide.contains(*n) && (q.names.contains(*n) || q.members.contains(*n))) && (!members_used || p.names.iter().all(|n| !imports[o].hide.contains(n) && q.names.contains(n))) }
+                    None => sdk_names(&imports[o].uri).is_some_and(|q| used.iter().all(|n| !imports[o].hide.contains(*n) && q.contains(&n.as_str()))),
                 });
                 if covered { keep[k] = false; }
             }
@@ -811,7 +811,7 @@ const SDK_NAMES: &[(&str, &[&str])] = &[
     ("package:flutter/semantics.dart", &["SemanticsService", "AnnounceSemanticsEvent", "TooltipSemanticsEvent", "Assertiveness"]),
     ("package:flutter/scheduler.dart", &["SchedulerBinding", "timeDilation", "SchedulerPhase"]),
     ("package:flutter/gestures.dart", &["Drag", "EagerGestureRecognizer", "HorizontalDragGestureRecognizer", "OneSequenceGestureRecognizer", "TapGestureRecognizer", "VerticalDragGestureRecognizer", "LongPressGestureRecognizer", "PanGestureRecognizer", "ScaleGestureRecognizer", "PointerDeviceKind"]),
-    ("package:flutter/foundation.dart", &["Factory", "Float32List", "SynchronousFuture", "Uint8List", "clampDouble", "compute", "debugDefaultTargetPlatformOverride", "defaultTargetPlatform", "TargetPlatform", "kDebugMode", "kIsWeb", "kReleaseMode", "kProfileMode", "precisionErrorTolerance", "listEquals", "mapEquals", "setEquals", "describeEnum"]),
+    ("package:flutter/foundation.dart", &["Factory", "Float32List", "SynchronousFuture", "Uint8List", "clampDouble", "compute", "consolidateHttpClientResponseBytes", "debugDefaultTargetPlatformOverride", "defaultTargetPlatform", "TargetPlatform", "kDebugMode", "kIsWeb", "kReleaseMode", "kProfileMode", "precisionErrorTolerance", "listEquals", "mapEquals", "setEquals", "describeEnum"]),
     ("package:flutter/rendering.dart", &["ScrollDirection", "RenderBox", "RenderRepaintBoundary", "RenderProxyBox", "RenderObject", "Constraints", "BoxParentData", "ParentData", "Layer", "SliverConstraints", "RenderSliver", "RenderParagraph", "RenderEditable"]),
     ("package:flutter/cupertino.dart", &["CupertinoLocalizations", "DefaultCupertinoLocalizations", "CupertinoPageRoute", "CupertinoSwitch", "CupertinoButton", "CupertinoIcons", "CupertinoActivityIndicator", "CupertinoAlertDialog", "CupertinoDialogAction", "CupertinoDatePicker", "CupertinoDatePickerMode", "CupertinoPicker", "CupertinoColors", "CupertinoTheme", "CupertinoThemeData", "CupertinoSlider", "CupertinoTextField", "CupertinoNavigationBar", "CupertinoPageScaffold", "CupertinoSliverRefreshControl", "CupertinoTimerPicker", "CupertinoScrollbar", "CupertinoSegmentedControl", "CupertinoSlidingSegmentedControl", "showCupertinoDialog", "showCupertinoModalPopup", "CupertinoActionSheet", "CupertinoActionSheetAction", "CupertinoContextMenu", "CupertinoTabBar"]),
     ("package:provider/provider.dart", &["Provider", "ChangeNotifierProvider", "MultiProvider", "Consumer", "Selector", "ProxyProvider", "FutureProvider", "StreamProvider", "ListenableProvider", "ValueListenableProvider", "watch", "read", "select"]),

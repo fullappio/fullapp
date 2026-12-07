@@ -192,6 +192,14 @@ pub fn exported_source(names: &crate::export::codegen::Names, source: &str) -> S
     const ADS: &str = "import 'package:google_mobile_ads/google_mobile_ads.dart';";
     let hide_ads = source.contains(ADS) && source.contains(&format!("{}.", names.app_state));
     let source = if hide_ads { source.replace(ADS, "import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;") } else { source.to_string() };
+    let source = if source.contains("package:carousel_slider/carousel_slider.dart") {
+        source
+            .replace("import 'package:flutter/material.dart';", "import 'package:flutter/material.dart' hide CarouselController;")
+            .replace("import 'package:flutter/material.dart' hide RepeatMode;", "import 'package:flutter/material.dart' hide RepeatMode, CarouselController;")
+    } else {
+        source
+    };
+    let source = source.replace("'/custom_code/custom_widget/", "'/custom_code/widgets/");
     if !source.lines().any(|line| unresolved_import(names, line)) { return source; }
     source.split_inclusive('\n').filter(|line| !unresolved_import(names, line)).collect()
 }
@@ -215,7 +223,7 @@ pub fn rooted_imports(path: &str, source: &str) -> String {
 }
 
 pub fn unresolved_import(names: &crate::export::codegen::Names, line: &str) -> bool {
-    let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart"].map(|f| format!("import '{}'", names.support_import(f)));
+    let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart", "custom_icons.dart"].map(|f| format!("import '{}'", names.support_import(f)));
     let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/", "import '/backend/schema/enums/enums.dart'", "import '/custom_code/ff_uploaded_file.dart'", "import '/library_values.dart'"]).collect();
     let l = line.trim_start();
     if ["import '/custom_code/", "import '../widgets/", "import '../actions/", "import '../functions/"].iter().any(|p| l.starts_with(p)) { return false; }
@@ -259,8 +267,27 @@ pub fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> Strin
     if text.contains("math.") { wanted.push("import 'dart:math' as math;".into()); }
     if any(&["Uint8List", "ByteData", "Int32List", "Float64List"]) { wanted.push("import 'dart:typed_data';".into()); }
     if any(&["Timer", "Completer", "StreamSubscription", "StreamController"]) { wanted.push("import 'dart:async';".into()); }
-    if function { wanted.push("import 'package:flutter/material.dart';".into()); }
+    if function
+        || any(&["StatefulWidget", "StatelessWidget", "BuildContext", "Widget", "Colors", "MediaQuery", "Navigator", "EdgeInsets", "Scaffold", "Theme"])
+    {
+        if text.contains("package:carousel_slider/carousel_slider.dart") {
+            wanted.push("import 'package:flutter/material.dart' hide CarouselController;".into());
+        } else {
+            wanted.push("import 'package:flutter/material.dart';".into());
+        }
+    }
+    if any(&["consolidateHttpClientResponseBytes", "kIsWeb", "kDebugMode", "kReleaseMode", "defaultTargetPlatform", "TargetPlatform"]) {
+        wanted.push("import 'package:flutter/foundation.dart';".into());
+    }
     if any(&["DateFormat", "NumberFormat"]) { wanted.push("import 'package:intl/intl.dart';".into()); }
+    if word("AppState") { wanted.push("import '/app_state.dart';".into()); }
+    if word("AppConstants") && !project.constants.is_empty() { wanted.push("import '/app_constants.dart';".into()); }
+    if word("GoRouter") && crate::setting::project_setup::dependency::model::detected_dependencies(project).iter().any(|d| d.name == "go_router") {
+        wanted.push("import 'package:go_router/go_router.dart';".into());
+    }
+    if word("SupaFlow") && crate::setting::integration::supabase::page::ready(project) {
+        wanted.push("import '/backend/supabase/supabase.dart';".into());
+    }
     let extension = |m: &str| text.contains(&format!(".{m}("));
     if ["mapIndexed", "forEachIndexed", "whereIndexed", "expandIndexed", "firstWhereOrNull", "lastWhereOrNull", "singleWhereOrNull", "sortedBy", "sortedByCompare", "groupListsBy", "groupFoldBy", "whereNotIndexed", "slices", "splitBefore", "splitAfter"].iter().any(|m| extension(m))
         || any(&["ListEquality", "DeepCollectionEquality", "MapEquality", "SetEquality", "IterableEquality", "PriorityQueue", "HeapPriorityQueue", "groupBy", "mergeSort", "lowerBound", "binarySearch"]) {
@@ -286,8 +313,26 @@ pub fn custom_imports(project: &Project, file: &SourceFile, text: &str) -> Strin
     if project.data_types.iter().any(|t| t.folder == "Supabase" && (word(&format!("{}Row", crate::export::codegen::pascal(&t.name))) || word(&format!("{}Table", crate::export::codegen::pascal(&t.name))))) {
         wanted.push("import '/backend/supabase/supabase.dart';".into());
     }
-    if any(&["dateTimeFormat", "launchURL", "showSnackbar", "isMobileWidth", "responsiveVisibility", "getCurrentTimestamp", "safeSetState"]) {
+    if any(&["dateTimeFormat", "launchURL", "showSnackbar", "isMobileWidth", "responsiveVisibility", "getCurrentTimestamp", "safeSetState", "isWeb", "isAndroid", "isiOS", "valueOrDefault", "appNavigatorKey", "ParamType", "serializeParam", "withoutNulls", "getCurrentLocation"]) {
         wanted.push(format!("import '{}';", names.support_import(names.util_file)));
+    }
+    if word(names.custom_icons) && !crate::core::project_setting::theme::ICONS.rows(project).is_empty() {
+        wanted.push(format!("import '{}';", names.support_import("custom_icons.dart")));
+    }
+    if !project.api_calls.is_empty() && (word("getJsonField") || project.api_calls.iter().any(|c| {
+        let call_cls = format!("{}Call", crate::export::codegen::pascal(&c.name));
+        let group_cls = (!c.group.trim().is_empty()).then(|| format!("{}Group", crate::export::codegen::pascal(&c.group)));
+        word(&call_cls) || group_cls.as_deref().is_some_and(&word)
+    })) {
+        wanted.push("import '/backend/api_requests/api_calls.dart';".into());
+    }
+    if !function {
+        let has_fn_call = project.custom_code.iter()
+            .filter(|f| f.category == "Functions" && f.name != file.name && exportable(f, &project.custom_code))
+            .any(|f| text.contains(&format!("{}(", f.name)) && word(&f.name));
+        if has_fn_call {
+            wanted.push("import '/custom_code/functions/index.dart';".into());
+        }
     }
     if !function {
         for c in &project.components {
@@ -351,7 +396,7 @@ pub fn import_code_files(project: &Project, files: &mut [crate::export::codegen:
 }
 
 pub const UPLOADED_FILE_IMPORT: &str = "/custom_code/ff_uploaded_file.dart";
-pub const UPLOADED_FILE: &str = "import 'dart:typed_data';\n\nclass FFUploadedFile {\n  const FFUploadedFile({this.name, this.bytes, this.height, this.width, this.blurHash});\n\n  final String? name;\n  final Uint8List? bytes;\n  final double? height;\n  final double? width;\n  final String? blurHash;\n}\n";
+pub const UPLOADED_FILE: &str = "import 'dart:typed_data';\n\nclass FFUploadedFile {\n  const FFUploadedFile({this.name, this.bytes, this.height, this.width, this.blurHash, this.originalFilename});\n\n  final String? name;\n  final Uint8List? bytes;\n  final double? height;\n  final double? width;\n  final String? blurHash;\n  final String? originalFilename;\n}\n";
 
 pub fn export_files(project: &Project) -> Vec<crate::export::codegen::CodeFile> {
     use crate::export::codegen::CodeFile;
@@ -360,7 +405,12 @@ pub fn export_files(project: &Project) -> Vec<crate::export::codegen::CodeFile> 
         if exportable(file, &project.custom_code) {
             let text = if crate::export::codegen::custom_rewrite::is_dart(file) { exported_custom_code(project, &file.source) } else { file.source.clone() };
             let text = if crate::export::codegen::custom_rewrite::is_dart(file) { rooted_imports(&source_path(file), &text) } else { text };
-            let text = if crate::export::codegen::custom_rewrite::is_dart(file) { custom_imports(project, file, &text) + &exported_source(&crate::export::codegen::Names::STANDARD, &text) } else { exported_source(&crate::export::codegen::Names::STANDARD, &text) };
+            let text = if crate::export::codegen::custom_rewrite::is_dart(file) {
+                let cleaned = exported_source(&crate::export::codegen::Names::STANDARD, &text);
+                custom_imports(project, file, &cleaned) + &cleaned
+            } else {
+                exported_source(&crate::export::codegen::Names::STANDARD, &text)
+            };
             files.push(CodeFile { path: source_path(file), text });
         }
     }
@@ -368,11 +418,40 @@ pub fn export_files(project: &Project) -> Vec<crate::export::codegen::CodeFile> 
         .any(|f| f.source.contains("FFUploadedFile") && !f.source.contains("class FFUploadedFile"));
     if uploaded { files.push(CodeFile { path: format!("lib{UPLOADED_FILE_IMPORT}"), text: UPLOADED_FILE.into() }); }
     for category in ["Functions", "Widgets"] {
-        let exports = project
+        let cat_files: Vec<_> = project
             .custom_code
             .iter()
             .filter(|f| f.category == category && exportable(f, &project.custom_code))
-            .map(|f| format!("export '{}.dart';\n", crate::export::codegen::snake(&f.name)))
+            .collect();
+        let declared: Vec<std::collections::BTreeSet<String>> = cat_files
+            .iter()
+            .map(|f| {
+                crate::export::codegen::custom_rewrite::top_level_names(&f.source)
+                    .into_iter()
+                    .filter(|n| !n.starts_with('_'))
+                    .collect()
+            })
+            .collect();
+        let exports = cat_files
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let primary = if category == "Widgets" {
+                    crate::export::codegen::pascal(&f.name)
+                } else {
+                    crate::export::codegen::camel(&f.name)
+                };
+                let twice: Vec<&String> = declared[i]
+                    .iter()
+                    .filter(|n| **n != primary && declared.iter().enumerate().any(|(j, d)| j != i && d.contains(*n)))
+                    .collect();
+                let hide = if twice.is_empty() {
+                    String::new()
+                } else {
+                    format!(" hide {}", twice.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", "))
+                };
+                format!("export '{}.dart'{hide};\n", crate::export::codegen::snake(&f.name))
+            })
             .collect::<String>();
         {
             files.push(CodeFile {

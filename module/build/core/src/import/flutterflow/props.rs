@@ -250,8 +250,10 @@ impl Reader<'_> {
                     Some("FF_IMAGE_TYPE_BYTES") => put(p, "image_type", "Uploaded file"),
                     _ => {}
                 }
-                if let Some(file) = i.get("localFileVariable").filter(|f| f.get("source").is_some()) {
-                    p.spec.insert(crate::import::flutterflow::action::raw_bind_key("uploaded_file", VarType::UploadedFile), file.to_string());
+                if matches!(text_of(&i, "type").as_deref(), Some("FF_IMAGE_TYPE_BYTES") | None) {
+                    if let Some(file) = i.get("localFileVariable").filter(|f| f.get("source").is_some()) {
+                        p.spec.insert(crate::import::flutterflow::action::raw_bind_key("uploaded_file", VarType::UploadedFile), file.to_string());
+                    }
                 }
                 match text_of(&i, "format").as_deref() {
                     Some("FF_IMAGE_FORMAT_SVG") => put(p, "image_format", "SVG"),

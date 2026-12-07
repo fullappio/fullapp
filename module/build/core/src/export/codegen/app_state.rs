@@ -111,15 +111,27 @@ pub fn app_state_file(project: &Project) -> CodeFile {
 
 pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
     let class = format!("{}Struct", pascal(&dt.name));
+    let self_snake = snake(&dt.name);
     let mut t = String::from("import 'package:flutter/material.dart';\n");
     if dt.fields.iter().any(|f| f.ty == VarType::LatLng) { t.push_str(&format!("import '{}';\n", names.support_import("lat_lng.dart"))); }
     let enum_of = |f: &Variable| (f.ty == VarType::Enum && !f.data_type.trim().is_empty()).then(|| pascal(&f.data_type));
+    let struct_of = |f: &Variable| (f.ty == VarType::DataType && !f.data_type.trim().is_empty()).then(|| format!("{}Struct", pascal(&f.data_type)));
     if dt.fields.iter().any(|f| enum_of(f).is_some()) { t.push_str("import '/backend/schema/enums/enums.dart';\n"); }
+    let mut imported_structs = std::collections::BTreeSet::new();
+    for f in &dt.fields {
+        if f.ty == VarType::DataType && !f.data_type.trim().is_empty() {
+            let s = snake(&f.data_type);
+            if s != self_snake && imported_structs.insert(s.clone()) {
+                t.push_str(&format!("import '/backend/schema/structs/{s}_struct.dart';\n"));
+            }
+        }
+    }
     t.push('\n');
     t.push_str(&format!("class {class} {{\n"));
-    let ty_of = |f: &Variable| { let item = enum_of(f).unwrap_or_else(|| f.ty.dart().to_string()); if f.is_list { format!("List<{item}>") } else { item } };
+    let ty_of = |f: &Variable| { let item = enum_of(f).or_else(|| struct_of(f)).unwrap_or_else(|| f.ty.dart().to_string()); if f.is_list { format!("List<{item}>") } else { item } };
     let default_of = |f: &Variable| -> Option<String> {
         if f.is_list { return Some("const []".into()); }
+        if let Some(s) = struct_of(f) { return Some(format!("{s}()")); }
         if let Some(e) = enum_of(f).filter(|_| !f.default.trim().is_empty() && f.default.chars().all(|c| c.is_alphanumeric() || c == '_')) {
             return Some(format!("{e}.{}", f.default.trim()));
         }
@@ -159,6 +171,13 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
             t.push_str(&format!("        {n}: {read},\n", n = camel(&f.name)));
             continue;
         }
+        if let Some(s) = struct_of(f) {
+            let one = format!("(v is {s} ? v : (v is Map ? {s}.fromMap(Map<String, dynamic>.from(v)) : null))");
+            let read = if f.is_list { format!("(data[{key}] as List?)?.map((v) => {one}).whereType<{s}>().toList()", key = crate::localization::dart_string(&f.name)) }
+                else { format!("((v) => {one})(data[{key}])", key = crate::localization::dart_string(&f.name)) };
+            t.push_str(&format!("        {n}: {read},\n", n = camel(&f.name)));
+            continue;
+        }
         t.push_str(&format!("        {n}: data[{key}],\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
     }
     t.push_str("      );\n\n  Map<String, dynamic> toMap() => {\n");
@@ -169,6 +188,11 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
         }
         if enum_of(f).is_some() {
             let write = if f.is_list { format!("{}?.map((e) => e.serialize()).toList()", field_of(f)) } else { format!("{}?.serialize()", field_of(f)) };
+            t.push_str(&format!("        {key}: {write},\n", key = crate::localization::dart_string(&f.name)));
+            continue;
+        }
+        if struct_of(f).is_some() {
+            let write = if f.is_list { format!("{}?.map((e) => e.toMap()).toList()", field_of(f)) } else { format!("{}?.toMap()", field_of(f)) };
             t.push_str(&format!("        {key}: {write},\n", key = crate::localization::dart_string(&f.name)));
             continue;
         }

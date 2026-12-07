@@ -88,11 +88,9 @@ pub(crate) fn use_media_project(known_issues: &Path) {
 }
 
 pub fn note_custom_code_errors(dir: &Path, base_project: &crate::core::model::Project) {
-    if crate::editor::code::check::has_dart_code(base_project) {
-        let file = dir.join(PROJECT_FILE);
-        if crate::editor::code::check::check_for_agent(base_project, &file).is_none() && !crate::editor::code::check::known_errors(base_project).is_empty() {
-            let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(base_project));
-        }
+    let file = dir.join(PROJECT_FILE);
+    if crate::editor::code::check::check_for_agent(base_project, &file).is_none() && !crate::editor::code::check::known_errors(base_project).is_empty() {
+        let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(base_project));
     }
 }
 

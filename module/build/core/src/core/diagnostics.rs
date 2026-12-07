@@ -18,7 +18,7 @@ pub struct Diagnostic {
 
 pub fn export_groups(p: &Project) -> Vec<Vec<String>> {
     let mut groups = blocking_groups(p);
-    groups.push(reference_errors(p).iter().map(|d| describe(p, d)).collect());
+    groups.push(reference_errors(p).iter().filter(|d| d.blocks_export).map(|d| describe(p, d)).collect());
     groups
 }
 
@@ -105,11 +105,39 @@ pub fn generation_failures(p: &Project) -> Vec<Diagnostic> {
         check(&pg.on_load, pg.id, 0, &pg.name);
         check(&pg.on_dispose, pg.id, 0, &pg.name);
         pg.root.walk(&mut |n| for f in &n.flows { check(&f.actions, pg.id, n.id, &n.display_name()) });
+        for slot in pg.slots() {
+            slot.walk(&mut |n| for f in &n.flows { check(&f.actions, pg.id, n.id, &n.display_name()) });
+        }
     }
     for c in &p.components {
         check(&c.root.inspector.component_on_init, c.id, 0, &c.name);
         check(&c.root.inspector.component_on_dispose, c.id, 0, &c.name);
         c.root.walk(&mut |n| for f in &n.flows { check(&f.actions, c.id, n.id, &n.display_name()) });
+    }
+    for (owner, root) in p.owned_roots() {
+        root.walk(&mut |n| {
+            if n.kind == crate::core::model::Kind::ComponentRef && n.props.component() != 0 && p.component(n.props.component()).is_none() {
+                v.push(Diagnostic {
+                    severity: Severity::Error,
+                    message: format!("Component reference #{} points to a component that no longer exists: delete this widget or choose another component.", n.props.component()),
+                    at: Some((owner, n.id)),
+                    blocks_export: false,
+                    file: None,
+                });
+            }
+            if n.kind == crate::core::model::Kind::CustomWidget {
+                let name = n.props.custom_name().trim();
+                if !name.is_empty() && crate::editor::code::custom::find(p, "Widgets", name).filter(|f| !f.exclude).is_none() {
+                    v.push(Diagnostic {
+                        severity: Severity::Error,
+                        message: format!("Custom Widget « {name} » does not exist or is excluded in Custom Code › Widgets."),
+                        at: Some((owner, n.id)),
+                        blocks_export: false,
+                        file: None,
+                    });
+                }
+            }
+        });
     }
     v
 }
@@ -455,19 +483,212 @@ impl serde::ser::SerializeStructVariant for &mut ThemeNames {
 }
 
 pub fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
-    use crate::core::bindings::Source;
+    use crate::core::bindings::{Binding, Source};
+    let custom_auth = crate::editor::data::variable_sources::custom_auth(p);
     let mut v = vec![];
+    let mut check_binding = |key: &str, b: &Binding, at: Option<(u64, u64)>, blocks: bool| {
+        let checked = matches!(b.source, Source::AppState | Source::Constant | Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState);
+        let resolved = if b.page.is_none() && matches!(b.source, Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState) {
+            let mut copy = b.clone();
+            copy.page = at.map(|(owner, _)| owner);
+            Some(copy)
+        } else {
+            None
+        };
+        let target = resolved.as_ref().unwrap_or(b);
+        if checked && crate::core::bindings::declared(p, target).is_none() {
+            let message = format!("{key} is set from {} « {} », which doesn't exist: choose its variable again", b.source.label(), b.name);
+            if !v.iter().any(|d: &Diagnostic| d.at == at && d.message == message) {
+                v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: blocks, file: None });
+            }
+        } else if b.source == Source::Global && !custom_auth && matches!(b.name.as_str(), "Auth Token" | "Auth Refresh Token" | "Auth Token Expiration" | "Auth User ID" | "Auth User Data") {
+            let message = format!("{key} reads Custom Auth variable « {} », but Custom Authentication is not active (Settings › Authentication): switch this binding to App State or enable Custom Auth.", b.name);
+            if !v.iter().any(|d: &Diagnostic| d.at == at && d.message == message) {
+                v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: false, file: None });
+            }
+        }
+    };
+    fn walk_binding(key: &str, b: &Binding, f: &mut dyn FnMut(&str, &Binding)) {
+        f(key, b);
+        for input in b.args.values() {
+            if let Some(inner) = input.variable.as_deref() {
+                walk_binding(key, inner, f);
+            }
+        }
+    }
     let owners = p.owned_roots().into_iter();
     for (owner, root) in owners {
         root.walk(&mut |n| {
             for (key, b) in &n.props.bindings {
-                let checked = matches!(b.source, Source::AppState | Source::Constant | Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState);
-                if checked && crate::core::bindings::declared(p, b).is_none() {
-                    let message = format!("{key} is set from {} « {} », which doesn't exist: choose its variable again", b.source.label(), b.name);
-                    v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true, file: None });
+                check_binding(key, b, Some((owner, n.id)), true);
+            }
+            for (key, input) in &n.inspector.component_arguments {
+                if let Some(b) = input.variable.as_deref() {
+                    walk_binding(key, b, &mut |k, inner| check_binding(k, inner, Some((owner, n.id)), false));
+                }
+            }
+            for (key, val) in n.props.custom_args() {
+                if let Some(b) = crate::core::bindings::bound(val) {
+                    walk_binding(key, &b, &mut |k, inner| check_binding(k, inner, Some((owner, n.id)), false));
+                }
+            }
+            if let Some(b) = n.inspector.dynamic.as_ref().and_then(|d| d.value.as_ref()) {
+                walk_binding("dynamic children", b, &mut |k, inner| check_binding(k, inner, Some((owner, n.id)), false));
+            }
+            for flow in &n.flows {
+                crate::action::walk(&flow.actions, &mut |a| {
+                    if let crate::core::model::Action::Do(c) = a {
+                        if c.disabled { return; }
+                        for (param, val) in &c.params {
+                            if let Some(b) = crate::core::bindings::bound(val) {
+                                let label = format!("action {} ({param})", c.kind);
+                                walk_binding(&label, &b, &mut |k, inner| check_binding(k, inner, Some((owner, n.id)), false));
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+    for pg in &p.pages {
+        for list in [&pg.on_load, &pg.on_dispose] {
+            crate::action::walk(list, &mut |a| {
+                if let crate::core::model::Action::Do(c) = a {
+                    if c.disabled { return; }
+                    for (param, val) in &c.params {
+                        if let Some(b) = crate::core::bindings::bound(val) {
+                            let label = format!("action {} ({param})", c.kind);
+                            walk_binding(&label, &b, &mut |k, inner| check_binding(k, inner, Some((pg.id, 0)), false));
+                        }
+                    }
+                }
+            });
+        }
+    }
+    for block in &p.action_blocks {
+        crate::action::walk(&block.actions, &mut |a| {
+            if let crate::core::model::Action::Do(c) = a {
+                if c.disabled { return; }
+                for (param, val) in &c.params {
+                    if let Some(b) = crate::core::bindings::bound(val) {
+                        let label = format!("Action Block « {} » › {} ({param})", block.name, c.kind);
+                        walk_binding(&label, &b, &mut |k, inner| check_binding(k, inner, block.page.map(|id| (id, 0)), false));
+                    }
                 }
             }
         });
+    }
+    v
+}
+
+pub fn custom_code_reference_errors(p: &Project) -> Vec<Diagnostic> {
+    use crate::editor::data::sources::{exportable, is_server, source_path, UPLOADED_FILE_IMPORT};
+    use crate::export::codegen::{custom_rewrite, pascal, standard::{parts, Part}};
+    use std::collections::HashSet;
+
+    let mut v = vec![];
+    let dart_files: Vec<_> = p.custom_code.iter().filter(|f| !f.exclude && !is_server(f) && exportable(f, &p.custom_code)).collect();
+    if dart_files.is_empty() { return v; }
+
+    let known_structs: HashSet<String> = p.data_types.iter().map(|d| format!("{}Struct", pascal(&d.name))).collect();
+    let known_records: HashSet<String> = p.collections.iter().map(|c| crate::action::export::record_class(&c.name)).collect();
+    let firebase_ready = crate::setting::project_setup::firebase::export::ready(p);
+    let uploads_ready = crate::action::export::uploads_exported(p);
+
+    let mut declared_custom: HashSet<String> = HashSet::new();
+    let mut exported_paths: HashSet<String> = HashSet::from([
+        "/custom_code/actions/index.dart".into(),
+        "/custom_code/widgets/index.dart".into(),
+        "/custom_code/functions/index.dart".into(),
+        UPLOADED_FILE_IMPORT.into(),
+    ]);
+    for f in &dart_files {
+        let sp = source_path(f);
+        exported_paths.insert(format!("/{}", sp.trim_start_matches("lib/")));
+        declared_custom.insert(f.name.clone());
+        declared_custom.insert(pascal(&f.name));
+        declared_custom.extend(custom_rewrite::top_level_names(&f.source));
+    }
+
+    let line_of = |src: &str, byte_idx: usize| -> usize {
+        src[..byte_idx.min(src.len())].bytes().filter(|&b| b == b'\n').count() + 1
+    };
+
+    for file in &dart_files {
+        let path = source_path(file);
+        let src = &file.source;
+        let mut seen_msgs: HashSet<String> = HashSet::new();
+        let mut push = |line: usize, msg: String| {
+            if seen_msgs.insert(msg.clone()) {
+                v.push(Diagnostic {
+                    severity: Severity::Error,
+                    message: format!("{path}:{line}: {msg}"),
+                    at: None,
+                    blocks_export: false,
+                    file: Some((path.clone(), line)),
+                });
+            }
+        };
+
+        // 1. Check local /custom_code/... imports
+        for (idx, line_str) in src.lines().enumerate() {
+            let trimmed = line_str.trim_start();
+            let Some(rest) = trimmed.strip_prefix("import '").or_else(|| trimmed.strip_prefix("import \"")) else { continue };
+            let Some((uri, _)) = rest.split_once(['\'', '"']) else { continue };
+            let normalized = uri.replace("/custom_code/custom_widget/", "/custom_code/widgets/");
+            if normalized.starts_with("/custom_code/") && !exported_paths.contains(&normalized) {
+                push(idx + 1, format!("Imported file '{uri}' does not exist in Custom Code: add it under Code Files or remove the import."));
+            }
+        }
+
+        // 2. Check package:wakelock_plus + legacy Wakelock.
+        let imports_wakelock_plus = src.contains("package:wakelock_plus/");
+
+        // 3. Scan Dart code tokens (ignoring strings & comments)
+        for (range, part) in parts(src) {
+            if part != Part::Code { continue; }
+            let chunk = &src[range.clone()];
+            let bytes = chunk.as_bytes();
+            let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i].is_ascii_alphabetic() || bytes[i] == b'_' {
+                    let start = i;
+                    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') { i += 1; }
+                    let word = &chunk[start..i];
+                    let abs = range.start + start;
+                    let after_dot = start > 0 && bytes[start - 1] == b'.';
+                    if !after_dot {
+                        if let Some(base) = word.strip_suffix("Struct").filter(|b| !b.is_empty() && b.starts_with(|c: char| c.is_ascii_uppercase())) {
+                            if !known_structs.contains(word) && !declared_custom.contains(word) && word != "FFStruct" && word != "BaseStruct" {
+                                push(line_of(src, abs), format!("Data Type « {base} » does not exist (referenced as '{word}'): recreate it in Data Types or remove this reference."));
+                            }
+                        } else if let Some(base) = word.strip_suffix("Record").filter(|b| !b.is_empty() && b.starts_with(|c: char| c.is_ascii_uppercase())) {
+                            if !declared_custom.contains(word) && word != "FirestoreRecord" && (!firebase_ready || !known_records.contains(word)) {
+                                let why = if !firebase_ready {
+                                    "Firebase is not enabled/configured in Settings › Backend › Firebase"
+                                } else {
+                                    "no matching Firestore collection exists in Firestore"
+                                };
+                                push(line_of(src, abs), format!("'{word}' cannot be resolved ({why}): configure Firestore collection « {base} » or remove this reference."));
+                            }
+                        } else if word == "uploadData" && bytes.get(i).copied() == Some(b'(') && !uploads_ready && !declared_custom.contains("uploadData") {
+                            push(line_of(src, abs), "Calls 'uploadData(...)', which requires Firebase Storage, Supabase Storage, or Appwrite Storage enabled in Settings › Backend.".into());
+                        } else if imports_wakelock_plus && word == "Wakelock" && bytes.get(i).copied() == Some(b'.') && !declared_custom.contains("Wakelock") {
+                            push(line_of(src, abs), "Calls 'Wakelock.*' while importing 'wakelock_plus': rename 'Wakelock' to 'WakelockPlus'.".into());
+                        }
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+        }
+
+        // 4. Check unrewritten FFButtonWidget (incompatible with FullButton when async loading wasn't rewritten)
+        let (rewritten, _) = custom_rewrite::to_standard(p, src);
+        let ff_btn = crate::export::codegen::Names::FLUTTERFLOW.button;
+        if let Some(pos) = rewritten.find(ff_btn) {
+            push(line_of(&rewritten, pos), format!("Uses legacy '{ff_btn}' which could not be auto-converted (async loading indicator): replace with ElevatedButton or pass showLoadingIndicator: false."));
+        }
     }
     v
 }
@@ -550,8 +771,10 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
     ("Publish as Library", Some("Publish as Library")),
     ("Dynamic Links", Some("DYNAMIC LINKS > Setup")),
     ("Supabase Setup", Some("Supabase")),
+    ("Appwrite Setup", Some("Appwrite")),
     ("SQLite Configuration", Some("SQLite")),
     ("Algolia Config", Some("Algolia")),
+    ("Gemini Config", Some("Dev Environments")),
     ("GenUI Chat Configuration", Some("Firebase")),
     ("AdMob Config", Some("AdMob")),
     ("One Signal Config", Some("OneSignal")),
@@ -563,6 +786,7 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
 pub const STARTS: &[(&str, &str)] = &[
     ("Permission message is missing for ", "Permissions"),
     ("Dynamic Links needs ", "Dynamic Links"),
+    ("Missing API Key for Gemini", "Gemini Config"),
 ];
 
 pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
@@ -584,16 +808,47 @@ pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
         if crate::widget::data_table::ISSUES.contains(&message) {
             return Entry { title: "Data Table Config".into(), message: message.to_string(), place: Place::Widget(owner, node) };
         }
-        let name = p.page(owner).map(|pg| pg.name.clone()).or_else(|| p.component(owner).map(|c| c.name.clone())).unwrap_or_else(|| "Project".into());
+        let owner_info = p
+            .page(owner)
+            .map(|pg| (pg.name.clone(), pg.root.find(node).or_else(|| pg.slots().into_iter().find_map(|s| s.find(node)))))
+            .or_else(|| p.component(owner).map(|c| (c.name.clone(), c.root.find(node))));
+        let title = match owner_info {
+            Some((name, Some(n))) if node != 0 => {
+                if !n.name.trim().is_empty() {
+                    format!("{name} › {} « {} »", n.kind.label(), n.name.trim())
+                } else {
+                    format!("{name} › {} #{node}", n.kind.label())
+                }
+            }
+            Some((name, _)) => name,
+            None => "Project".into(),
+        };
         let message = message.strip_prefix("Layout: ").unwrap_or(message);
-        return Entry { title: name, message: message.to_string(), place: Place::Widget(owner, node) };
+        return Entry { title, message: message.to_string(), place: Place::Widget(owner, node) };
     }
     if let Some((path, line)) = &d.file {
-        let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
-        let message = message.strip_prefix(path.as_str())
+        let short = path.strip_prefix("lib/").unwrap_or(path);
+        let raw = message.strip_prefix(path.as_str())
             .map(|rest| rest.trim_start_matches(|c: char| c == ':' || c.is_ascii_digit()).trim_start())
             .filter(|rest| !rest.is_empty()).unwrap_or(message);
-        return Entry { title: name, message: message.to_string(), place: Place::File(path.clone(), *line) };
+        if path == "pubspec.yaml" {
+            return Entry {
+                title: "Project Dependencies (pubspec.yaml)".into(),
+                message: explain_analyzer_message(raw),
+                place: Place::Settings("Project Dependencies"),
+            };
+        }
+        let names = &crate::export::codegen::Names::STANDARD;
+        if let Some(pg) = p.pages.iter().find(|pg| format!("lib/{}", names.page_path(&pg.name)) == *path) {
+            let title = if *line > 0 { format!("{} ({short}:{line})", pg.name) } else { format!("{} ({short})", pg.name) };
+            return Entry { title, message: explain_analyzer_message(raw), place: Place::Widget(pg.id, 0) };
+        }
+        if let Some(c) = p.components.iter().find(|c| format!("lib/{}", names.component_path(&c.name)) == *path) {
+            let title = if *line > 0 { format!("{} ({short}:{line})", c.name) } else { format!("{} ({short})", c.name) };
+            return Entry { title, message: explain_analyzer_message(raw), place: Place::Widget(c.id, 0) };
+        }
+        let title = if *line > 0 { format!("{short}:{line}") } else { short.to_string() };
+        return Entry { title, message: explain_analyzer_message(raw), place: Place::File(path.clone(), *line) };
     }
     if let Some((name, rest)) = message.split_once(": ").filter(|(name, _)| !name.is_empty() && name.len() <= 48 && !name.contains(['.', '«', '\n'])) {
         return Entry { title: name.to_string(), message: rest.to_string(), place: Place::Nowhere };
@@ -601,12 +856,42 @@ pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
     Entry { title: "Project".into(), message: message.to_string(), place: Place::Nowhere }
 }
 
+pub fn explain_analyzer_message(message: &str) -> String {
+    if let Some(rest) = message.strip_prefix("Target of URI doesn't exist: '") {
+        if let Some((uri, _)) = rest.split_once('\'') {
+            if let Some(pkg) = uri.strip_prefix("package:").and_then(|u| u.split('/').next()) {
+                return format!("{message} — package « {pkg} » is missing or incompatible (check Settings › Project Dependencies).");
+            }
+            if uri.starts_with("/custom_code/") {
+                return format!("{message} — imported file is missing from Custom Code › Code Files.");
+            }
+        }
+    }
+    for prefix in ["The name '", "Undefined name '", "Undefined class '"] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            if let Some((sym, _)) = rest.split_once('\'') {
+                if let Some(base) = sym.strip_suffix("Struct").filter(|b| !b.is_empty()) {
+                    return format!("{message} — Data Type « {base} » is missing or was deleted in Data Types.");
+                }
+                if let Some(base) = sym.strip_suffix("Record").filter(|b| !b.is_empty()) {
+                    return format!("{message} — Firestore collection « {base} » is missing or Firebase is not enabled in Settings › Backend.");
+                }
+            }
+        }
+    }
+    message.to_string()
+}
+
 pub fn describe(p: &Project, d: &Diagnostic) -> String {
     let Some((owner, node)) = d.at else { return d.message.clone() };
-    let Some((name, root)) = p.page(owner).map(|pg| (&pg.name, &pg.root)).or_else(|| p.component(owner).map(|c| (&c.name, &c.root))) else {
+    let found = p
+        .page(owner)
+        .map(|pg| (&pg.name, pg.root.find(node).or_else(|| pg.slots().into_iter().find_map(|s| s.find(node)))))
+        .or_else(|| p.component(owner).map(|c| (&c.name, c.root.find(node))));
+    let Some((name, n)) = found else {
         return d.message.clone();
     };
-    match root.find(node) {
+    match n {
         Some(n) if node != 0 => format!("{name} › {:?} #{node}: {}", n.kind, d.message),
         _ => format!("{name}: {}", d.message),
     }

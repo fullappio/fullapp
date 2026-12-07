@@ -19,11 +19,15 @@ fn standard_theme(project: &Project, t: &mut String) {
     let n = &Names::STANDARD;
     let colors: Vec<String> = th.colors.iter().map(|c| camel(&c.name)).collect();
     let styles: Vec<String> = th.styles.iter().map(|s| camel(&s.name)).collect();
-    let extensions = if styles.is_empty() { "[AppColors.MODE]" } else { "[AppColors.MODE, AppTextStyles.MODE]" };
+    let color_collides = colors.iter().any(|c| c == "light" || c == "dark");
+    let (colors_light, colors_dark) = if color_collides { ("lightTheme", "darkTheme") } else { ("light", "dark") };
+    let style_collides = styles.iter().any(|s| s == "light" || s == "dark");
+    let (styles_light, styles_dark) = if style_collides { ("lightTheme", "darkTheme") } else { ("light", "dark") };
     t.push_str(&format!("/// The app's light and dark themes (Theme in the editor), given to MaterialApp in main.dart.\n///\n/// Material's colour scheme and text theme are Flutter's defaults, which the Material widgets use where the app\n/// sets no colour or style of its own. The project's colours and text styles are theme extensions, read from the\n/// theme of the mode the app is in: `context.appColors.primary`, `context.appTextStyles.bodyMedium`.\nabstract final class {theme} {{\n", theme = n.theme));
-    for (mode, brightness, dark) in [("light", "light", false), ("dark", "dark", true)] {
+    for (mode, brightness, dark, c_const, s_const) in [("light", "light", false, colors_light, styles_light), ("dark", "dark", true, colors_dark, styles_dark)] {
         let scrollbar = scrollbar_theme(project, dark).map(|s| format!("scrollbarTheme: {s}, ")).unwrap_or_default();
-        t.push_str(&format!("  static ThemeData get {mode} => ThemeData(brightness: Brightness.{brightness}, {scrollbar}extensions: {});\n", extensions.replace("MODE", mode)));
+        let ext = if styles.is_empty() { format!("[AppColors.{c_const}]") } else { format!("[AppColors.{c_const}, AppTextStyles.{s_const}]") };
+        t.push_str(&format!("  static ThemeData get {mode} => ThemeData(brightness: Brightness.{brightness}, {scrollbar}extensions: {ext});\n"));
     }
     t.push_str("}\n\n");
     t.push_str("/// The project's colours and text styles in the theme around a widget.\nextension AppThemeContext on BuildContext {\n  /// The project's colours (Theme › Colors) in the app's mode: `context.appColors.primary`.\n  AppColors get appColors => Theme.of(this).extension<AppColors>()!;\n");
@@ -37,7 +41,7 @@ fn standard_theme(project: &Project, t: &mut String) {
     } else {
         t.push_str(&format!("  const AppColors({{\n{}  }});\n\n", colors.iter().map(|c| format!("    required this.{c},\n")).collect::<String>()));
         for c in &colors { t.push_str(&format!("  final Color {c};\n")); }
-        for (mode, dark) in [("light", false), ("dark", true)] {
+        for (mode, dark) in [(colors_light, false), (colors_dark, true)] {
             t.push_str(&format!("\n  static const {mode} = AppColors(\n"));
             for (c, color) in colors.iter().zip(&th.colors) {
                 t.push_str(&format!("    {c}: {},\n", hex(if dark { color.dark } else { color.light })));
@@ -62,7 +66,7 @@ fn standard_theme(project: &Project, t: &mut String) {
             t.push_str(&format!("        {name}: TextStyle(fontFamily: {}, color: {primary_text}, fontSize: {:.1}, fontWeight: FontWeight.{weight}),\n", serde_json::to_string(font).unwrap_or_default().replace('"', "'"), s.size));
         }
     }
-    t.push_str("      );\n\n  static final light = AppTextStyles.inColors(AppColors.light);\n  static final dark = AppTextStyles.inColors(AppColors.dark);\n");
+    t.push_str(&format!("      );\n\n  static final {styles_light} = AppTextStyles.inColors(AppColors.{colors_light});\n  static final {styles_dark} = AppTextStyles.inColors(AppColors.{colors_dark});\n"));
     t.push_str(&format!("\n  @override\n  AppTextStyles copyWith({{{}}}) => AppTextStyles(\n{}      );\n", styles.iter().map(|s| format!("TextStyle? {s}")).collect::<Vec<_>>().join(", "), styles.iter().map(|s| format!("        {s}: {s} ?? this.{s},\n")).collect::<String>()));
     t.push_str(&format!("\n  @override\n  AppTextStyles lerp(AppTextStyles? other, double t) {{\n    if (other is! AppTextStyles) return this;\n    return AppTextStyles(\n{}    );\n  }}\n}}\n\n", styles.iter().map(|s| format!("      {s}: TextStyle.lerp({s}, other.{s}, t)!,\n")).collect::<String>()));
 }

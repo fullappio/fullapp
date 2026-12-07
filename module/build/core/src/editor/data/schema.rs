@@ -265,6 +265,7 @@ pub fn dart_simple(ty: VarType) -> &'static str {
         VarType::Integer => "int",
         VarType::Double => "double",
         VarType::Boolean => "bool",
+        VarType::UploadedFile => "dynamic",
         _ => "String",
     }
 }
@@ -294,14 +295,16 @@ pub const API_BASE: &str = r#"import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiCallResponse {
-  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = ''});
+  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = '', this.exception});
 
   final dynamic jsonBody;
   final Map<String, String> headers;
   final int statusCode;
   final String bodyText;
+  final Object? exception;
 
   bool get succeeded => statusCode >= 200 && statusCode < 300;
+  String get exceptionMessage => exception?.toString() ?? '';
 }
 
 /// Reads a JSON path such as `$.data[:].name`.
@@ -372,7 +375,7 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
     if crate::action::online::has_streaming_api(p) {
         t = t.replacen("import 'dart:convert';\n", "import 'dart:async';\nimport 'dart:convert';\n", 1)
             .replacen("import 'package:http/http.dart' as http;\n", "import 'package:http/http.dart' as http;\n\nimport 'api_streaming.dart';\nimport 'get_streamed_response.dart';\n\nexport 'api_streaming.dart' show ResponseStreamMessage;\n", 1)
-            .replacen("  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = ''});", "  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = '', this.streamedResponse});", 1)
+            .replacen("  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = '', this.exception});", "  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = '', this.exception, this.streamedResponse});", 1)
             .replacen("  final String bodyText;\n", "  final String bodyText;\n  final http.StreamedResponse? streamedResponse;\n", 1)
             .replacen("class ApiManager {\n", &format!("class ApiManager {{\n{}", crate::action::online::API_MANAGER_STREAMING), 1)
             .replacen("    bool cache = false,\n  }) async {\n", "    bool cache = false,\n    bool isStreamingApi = false,\n  }) async {\n", 1)
@@ -391,12 +394,16 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
         let mut params = vec![];
         for v in &c.variables {
             let n = crate::export::codegen::camel(&v.name);
+            let ty = dart_simple(v.ty);
             if v.is_list {
-                params.push(format!("List<{}>? {n}", dart_simple(v.ty)));
+                params.push(format!("List<{ty}>? {n}"));
             } else if v.default.is_empty() {
-                params.push(format!("{}? {n}", dart_simple(v.ty)));
+                let q = if ty == "dynamic" { "" } else { "?" };
+                params.push(format!("{ty}{q} {n}"));
+            } else if ty == "dynamic" {
+                params.push(format!("dynamic {n}"));
             } else {
-                params.push(format!("{} {n} = {}", dart_simple(v.ty), dart_value(v.ty, &v.default)));
+                params.push(format!("{ty} {n} = {}", dart_value(v.ty, &v.default)));
             }
         }
         let fill = |s: &str| -> String {
@@ -436,6 +443,46 @@ pub fn api_file(p: &Project) -> Option<crate::export::codegen::CodeFile> {
             t.push_str(&format!("\n  static {class}? dataType(dynamic response) => response is Map<String, dynamic> ? {class}.fromMap(response) : null;\n"));
         }
         t.push_str("}\n");
+    }
+    for g in &p.api_groups {
+        let group_calls: Vec<&ApiCall> = p.api_calls.iter().filter(|c| c.group == g.name).collect();
+        if group_calls.is_empty() { continue; }
+        let gclass = format!("{}Group", crate::export::codegen::pascal(&g.name));
+        t.push_str(&format!("\nclass {gclass} {{\n  static String getBaseUrl() => {};\n", dart_str(&g.base_url)));
+        for c in &group_calls {
+            let field = format!("{}Call", crate::export::codegen::camel(&c.name));
+            let wrapper = format!("_{}{}Call", crate::export::codegen::pascal(&g.name), crate::export::codegen::pascal(&c.name));
+            t.push_str(&format!("  static {wrapper} {field} = {wrapper}();\n"));
+        }
+        t.push_str("}\n");
+        for c in &group_calls {
+            let class = format!("{}Call", crate::export::codegen::pascal(&c.name));
+            let wrapper = format!("_{}{}Call", crate::export::codegen::pascal(&g.name), crate::export::codegen::pascal(&c.name));
+            let mut params = vec![];
+            let mut pass = vec![];
+            for v in &c.variables {
+                let n = crate::export::codegen::camel(&v.name);
+                let ty = dart_simple(v.ty);
+                if v.is_list {
+                    params.push(format!("List<{ty}>? {n}"));
+                } else if v.default.is_empty() {
+                    let q = if ty == "dynamic" { "" } else { "?" };
+                    params.push(format!("{ty}{q} {n}"));
+                } else if ty == "dynamic" {
+                    params.push(format!("dynamic {n}"));
+                } else {
+                    params.push(format!("{ty} {n} = {}", dart_value(v.ty, &v.default)));
+                }
+                pass.push(format!("{n}: {n}"));
+            }
+            let sig = if params.is_empty() { String::new() } else { format!("{{{}}}", params.join(", ")) };
+            t.push_str(&format!("\nclass {wrapper} {{\n  Future<ApiCallResponse> call({sig}) => {class}.call({});\n", pass.join(", ")));
+            for jp in c.json_paths.iter().filter(|j| !j.key.is_empty()) {
+                let jn = crate::export::codegen::camel(&jp.key);
+                t.push_str(&format!("  dynamic {jn}(dynamic response) => {class}.{jn}(response);\n"));
+            }
+            t.push_str("}\n");
+        }
     }
     let mut imports = String::new();
     if p.api_calls.iter().any(|c| p.api_groups.iter().filter(|g| g.name == c.group).map(|g| g.base_url.as_str()).chain([c.url.as_str()]).chain(c.headers.iter().map(|h| h.value.as_str())).chain(c.body.lines()).any(|s| s.contains("{{env."))) {
