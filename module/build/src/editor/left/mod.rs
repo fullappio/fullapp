@@ -1608,6 +1608,28 @@ fn widget_tree(ai: &mut AiBuilder, schema: &mut SchemaUi, editor: &mut Editor, u
             if let Some(parent) = root.find(parent) { parent.walk(&mut |n| { group.insert(n.id); }); }
         }
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_selection_group"), std::sync::Arc::new(group)));
+        use crate::core::diagnostics::DocDiagnostics;
+        let active_owner = match editor.editing { Editing::Page(id) | Editing::Component(id) => id };
+        let diags = editor.project.diagnostics();
+        let mut issue_map: std::collections::HashMap<u64, (crate::core::diagnostics::Severity, usize, String)> = std::collections::HashMap::new();
+        for d in diags.iter() {
+            if let Some((owner, node)) = d.at {
+                if owner == active_owner && node != 0 && matches!(d.severity, crate::core::diagnostics::Severity::Error | crate::core::diagnostics::Severity::Warning) {
+                    let msg = || crate::editor::visual_issues::present(&editor.project, d).message;
+                    issue_map
+                        .entry(node)
+                        .and_modify(|(sev, cnt, first)| {
+                            *cnt += 1;
+                            if d.severity > *sev {
+                                *sev = d.severity;
+                                *first = msg();
+                            }
+                        })
+                        .or_insert_with(|| (d.severity, 1, msg()));
+                }
+            }
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_widget_issues"), std::sync::Arc::new(issue_map)));
         let hovered_row = ui.ctx().data_mut(|d| d.get_temp::<usize>(egui::Id::new("tree_hovered_row")));
         let mut lit_until: Option<usize> = None;
         let mut hovered_now = None;
@@ -2093,6 +2115,22 @@ fn tree_node(ai: &mut AiBuilder, schema: &mut SchemaUi, editor: &mut Editor, ui:
     }
     if !n.animations.is_empty() {
         painter.text(egui::pos2(end.next(), r.center().y), Align2::CENTER_CENTER, "▶", FontId::proportional(11.0), fullapp_theme::color(ui, Role::AccentHover));
+    }
+    if let Some((sev, cnt, first)) = ui
+        .ctx()
+        .data(|d| d.get_temp::<std::sync::Arc<std::collections::HashMap<u64, (crate::core::diagnostics::Severity, usize, String)>>>(egui::Id::new("tree_widget_issues")))
+        .and_then(|m| m.get(&n.id).cloned())
+    {
+        let (glyph, role) = if sev == crate::core::diagnostics::Severity::Error {
+            ('\u{e077}', Role::BuildEditorError)
+        } else {
+            ('\u{e193}', Role::BuildEditorWarning)
+        };
+        let pos = egui::pos2(end.next(), r.center().y);
+        painter.text(pos, Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), fullapp_theme::color(ui, role));
+        let badge_rect = egui::Rect::from_center_size(pos, vec2(16.0, 16.0));
+        let badge_resp = ui.interact(badge_rect, ui.id().with(("tree_issue", n.id)), Sense::hover());
+        tip_at(ui, &badge_resp, &t!("build-issue-widget-error-tip", count = cnt, first = first), egui::pos2(pos.x, r.bottom() + 4.0), Align2::CENTER_TOP, 280.0);
     }
     if resp.hovered() {
         editor.hovered_tree = Some(n.id);

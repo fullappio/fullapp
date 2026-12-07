@@ -15,7 +15,33 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
     v.extend(reference_errors_keyed(p, Some(key)));
     let known = crate::editor::code::check::known_errors(p);
     for e in &known {
-        v.push(Diagnostic { severity: Severity::Error, message: e.describe(), at: None, blocks_export: false, file: Some((e.path.clone(), e.line)) });
+        use crate::export::codegen::source_map::CodeOrigin;
+        let at = match &e.origin {
+            Some(CodeOrigin::Widget { owner, node, .. }) => Some((*owner, *node)),
+            _ => None,
+        };
+        // Suppress cascading Dart errors in generated code when a visual diagnostic already explains the same widget or resource.
+        if e.source.is_none() {
+            let already_explained_visually = match &e.origin {
+                Some(CodeOrigin::Widget { owner, node, .. }) if *node != 0 => {
+                    v.iter().any(|d| d.file.is_none() && d.severity == Severity::Error && d.at == Some((*owner, *node)))
+                }
+                Some(CodeOrigin::Widget { owner, node: 0, .. }) => {
+                    v.iter().any(|d| d.file.is_none() && d.blocks_export && d.at.is_some_and(|(o, _)| o == *owner))
+                }
+                Some(CodeOrigin::Theme) => {
+                    v.iter().any(|d| d.file.is_none() && d.severity == Severity::Error && d.message.contains("theme"))
+                }
+                Some(CodeOrigin::AppState { name: Some(name) }) => {
+                    v.iter().any(|d| d.file.is_none() && d.severity == Severity::Error && d.message.contains(&format!("« {name} »")))
+                }
+                _ => false,
+            };
+            if already_explained_visually {
+                continue;
+            }
+        }
+        v.push(Diagnostic { severity: Severity::Error, message: e.describe(), at, blocks_export: false, file: Some((e.path.clone(), e.line)) });
     }
     for d in custom_code_reference_errors(p) {
         let already = d.file.as_ref().is_some_and(|(path, line)| known.iter().any(|e| e.path == *path && e.line == *line));

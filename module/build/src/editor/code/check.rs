@@ -23,6 +23,8 @@ pub struct CodeError {
     pub column: usize,
     pub message: String,
     pub code: String,
+    #[serde(default)]
+    pub origin: Option<crate::export::codegen::source_map::CodeOrigin>,
 }
 
 impl CodeError {
@@ -73,6 +75,10 @@ fn remember(p: &Project, errors: &[CodeError]) {
 pub fn known_errors(p: &Project) -> Vec<CodeError> {
     let key = code_key(p);
     KNOWN.lock().unwrap().iter().find(|(k, _)| *k == key).map(|(_, e)| e.clone()).unwrap_or_default()
+}
+
+pub fn known_error_at(p: &Project, path: &str, line: usize) -> Option<CodeError> {
+    known_errors(p).into_iter().find(|e| e.path == path && e.line == line)
 }
 
 fn root() -> PathBuf {
@@ -139,7 +145,7 @@ pub fn check(project: &Project, sdk: Option<&Path>, dir: &Path, cancel: &AtomicB
         return Outcome::Cancelled;
     }
     let files: Vec<crate::export::codegen::CodeFile> = crate::export::codegen::all_files(project).into_iter()
-        .filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml" || f.path == "analysis_options.yaml").collect();
+        .filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml" || f.path == "analysis_options.yaml" || f.path == "l10n.yaml").collect();
     let fingerprint = fingerprint(&files, sdk);
     let saved_path = dir.join(".fullapp/check.json");
     let saved: Saved = std::fs::read_to_string(&saved_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -176,6 +182,10 @@ fn analyze(project: &Project, files: &[crate::export::codegen::CodeFile], sdk: &
     std::fs::create_dir_all(dir).map_err(|e| format!("can't create {}: {e}", dir.display()))?;
     touch_and_tidy(dir);
     let pubspec_changed = std::fs::read_to_string(dir.join("pubspec.yaml")).ok().as_deref() != files.iter().find(|f| f.path == "pubspec.yaml").map(|f| f.text.as_str());
+    let has_l10n = files.iter().any(|f| f.path == "l10n.yaml");
+    let l10n_changed = has_l10n && files.iter()
+        .filter(|f| f.path == "l10n.yaml" || (f.path.starts_with("lib/l10n/") && f.path.ends_with(".arb")))
+        .any(|f| std::fs::read_to_string(dir.join(&f.path)).ok().as_deref() != Some(f.text.as_str()));
     for f in files {
         let path = dir.join(&f.path);
         if std::fs::read_to_string(&path).ok().as_deref() != Some(f.text.as_str()) {
@@ -185,7 +195,23 @@ fn analyze(project: &Project, files: &[crate::export::codegen::CodeFile], sdk: &
             std::fs::write(&path, &f.text).map_err(|e| format!("can't write {}: {e}", path.display()))?;
         }
     }
-    let wanted: std::collections::HashSet<PathBuf> = files.iter().map(|f| dir.join(&f.path)).collect();
+    if !has_l10n {
+        let _ = std::fs::remove_file(dir.join("l10n.yaml"));
+    }
+    let mut wanted: std::collections::HashSet<PathBuf> = files.iter().map(|f| dir.join(&f.path)).collect();
+    let stale_arb = has_l10n && std::fs::read_dir(dir.join("lib/l10n")).ok().into_iter().flatten().flatten()
+        .map(|e| e.path())
+        .any(|p| p.extension().is_some_and(|ext| ext == "arb") && !wanted.contains(&p));
+    let needs_l10n = has_l10n && (l10n_changed || stale_arb || pubspec_changed || !dir.join("lib/l10n/app_localizations.dart").exists());
+    if has_l10n && !needs_l10n {
+        if let Ok(entries) = std::fs::read_dir(dir.join("lib/l10n")) {
+            for p in entries.flatten().map(|e| e.path()) {
+                if p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("app_localizations") && n.ends_with(".dart")) {
+                    wanted.insert(p);
+                }
+            }
+        }
+    }
     remove_others(&dir.join("lib"), &wanted);
     if pubspec_changed || !dir.join(".dart_tool/package_config.json").exists() {
         if run(sdk, "flutter", &["pub", "get", "--offline"], dir, cancel, Duration::from_secs(300)).is_err() {
@@ -209,9 +235,26 @@ fn analyze(project: &Project, files: &[crate::export::codegen::CodeFile], sdk: &
                         column: 1,
                         message: format!("Package resolution failed (flutter pub get): {}", last_lines(&e)),
                         code: "pub_get_failed".into(),
+                        origin: Some(crate::export::codegen::source_map::CodeOrigin::Dependencies),
                     }]);
                 }
             }
+        }
+    }
+    if needs_l10n && (l10n_changed || stale_arb || !dir.join("lib/l10n/app_localizations.dart").exists()) {
+        if let Err(e) = run(sdk, "flutter", &["gen-l10n"], dir, cancel, Duration::from_secs(120)) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("cancelled".into());
+            }
+            return Ok(vec![CodeError {
+                path: "l10n.yaml".into(),
+                source: None,
+                line: 1,
+                column: 1,
+                message: format!("Localization generation failed (flutter gen-l10n): {}", last_lines(&e)),
+                code: "gen_l10n_failed".into(),
+                origin: Some(crate::export::codegen::source_map::CodeOrigin::Languages),
+            }]);
         }
     }
     let out = match run(sdk, "dart", &["analyze", "--format=machine", "."], dir, cancel, Duration::from_secs(300)) {
@@ -254,9 +297,11 @@ fn remove_others(dir: &Path, wanted: &std::collections::HashSet<PathBuf>) {
 }
 
 fn errors_of(project: &Project, files: &[crate::export::codegen::CodeFile], dir: &Path, out: &str) -> Vec<CodeError> {
+    use crate::export::codegen::source_map::{CodeOrigin, ProjectMap};
     let sources: HashMap<String, &SourceFile> = dart_files(project).map(|f| (crate::editor::data::sources::source_path(f), f)).collect();
     let texts: HashMap<&str, &str> = files.iter().map(|f| (f.path.as_str(), f.text.as_str())).collect();
     let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let mut source_map: Option<ProjectMap> = None;
     let mut errors = vec![];
     for line in out.lines() {
         let fields = split_machine(line);
@@ -268,18 +313,23 @@ fn errors_of(project: &Project, files: &[crate::export::codegen::CodeFile], dir:
         let Ok(relative) = file.strip_prefix(&dir) else { continue };
         let path = relative.to_string_lossy().replace('\\', "/");
         let (Ok(line), Ok(column)) = (fields[4].parse::<usize>(), fields[5].parse::<usize>()) else { continue };
-        let (source, shown) = match sources.get(&path) {
+        let (source, shown, origin) = match sources.get(&path) {
             Some(f) => {
                 let code = crate::editor::data::sources::exported_custom_code(project, &f.source);
                 let origins = match texts.get(path.as_str()) {
                     Some(exported) => crate::editor::data::sources::line_origins(&code, exported),
                     None => crate::editor::data::sources::exported_lines(&crate::export::codegen::Names::STANDARD, &code),
                 };
-                (Some(f.name.clone()), origins.get(line.wrapping_sub(1)).copied().unwrap_or(line))
+                let shown = origins.get(line.wrapping_sub(1)).copied().unwrap_or(line);
+                (Some(f.name.clone()), shown, Some(CodeOrigin::CustomCode { name: f.name.clone() }))
             }
-            None => (None, line),
+            None => {
+                let map = source_map.get_or_insert_with(|| ProjectMap::build(project));
+                let origin = map.locate(project, &path, line);
+                (None, line, Some(origin))
+            }
         };
-        let error = CodeError { path, source, line: shown, column, message: fields[7].clone(), code: fields[2].to_lowercase() };
+        let error = CodeError { path, source, line: shown, column, message: fields[7].clone(), code: fields[2].to_lowercase(), origin };
         if !errors.contains(&error) {
             errors.push(error);
         }
@@ -642,6 +692,71 @@ mod tests {
         let (_, report) = crate::ai::builder::check_report(&file);
         assert!(report.contains(NO_SDK_NOTE), "{report}");
         let _ = std::fs::remove_dir_all(&work);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn localized_projects_keep_l10n_yaml_and_generated_localizations() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("fullapp-check-l10n-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let sdk = base.join("sdk");
+        let work = base.join("work");
+        std::fs::create_dir_all(sdk.join("bin")).unwrap();
+        let log = sdk.join("calls.log");
+        let flutter = format!(
+            "#!/bin/sh\necho \"flutter $*\" >> '{}'\ncase \"$*\" in\n  *\"pub get\"*) mkdir -p .dart_tool && echo '{{}}' > .dart_tool/package_config.json ;;\n  *\"gen-l10n\"*) mkdir -p lib/l10n && echo '// generated' > lib/l10n/app_localizations.dart ;;\nesac\nexit 0\n",
+            log.display()
+        );
+        let dart = format!(
+            "#!/bin/sh\necho \"dart $*\" >> '{}'\ntest -f l10n.yaml || {{ echo 'missing l10n.yaml' >&2; exit 2; }}\ntest -f lib/l10n/app_localizations.dart || {{ echo 'missing app_localizations.dart' >&2; exit 2; }}\nexit 0\n",
+            log.display()
+        );
+        for (name, text) in [("flutter", flutter), ("dart", dart)] {
+            std::fs::write(sdk.join("bin").join(name), text).unwrap();
+            std::fs::set_permissions(sdk.join("bin").join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        use crate::core::model::{Kind, Node};
+        let mut p = Project::blank("MultiLang");
+        crate::core::project_setting::lang::LIST.set_rows(&mut p, &[vec!["en".into()], vec!["fr".into()]]);
+        p.pages[0].root.children.push(Node::new(Kind::Text).with(|pr| *pr.text_mut() = "Hello".into()));
+        let Outcome::Checked { errors, skipped } = check(&p, Some(&sdk), &work, &AtomicBool::new(false), false) else {
+            panic!("first check failed");
+        };
+        assert!(!skipped && errors.is_empty(), "{errors:?}");
+        assert!(work.join("l10n.yaml").is_file(), "l10n.yaml doit être copié");
+        assert!(work.join("lib/l10n/app_localizations.dart").is_file(), "app_localizations.dart doit être généré");
+        let calls = std::fs::read_to_string(&log).unwrap();
+        assert!(calls.contains("gen-l10n"), "{calls}");
+
+        // Second check after editing a page widget (without changing .arb or pubspec):
+        // generated app_localizations.dart must be preserved and gen-l10n should not need to re-run.
+        std::fs::write(&log, "").unwrap();
+        p.pages[0].root.children.push(Node::new(Kind::Spacer));
+        let Outcome::Checked { errors, skipped } = check(&p, Some(&sdk), &work, &AtomicBool::new(false), false) else {
+            panic!("second check failed");
+        };
+        assert!(!skipped && errors.is_empty(), "{errors:?}");
+        assert!(work.join("lib/l10n/app_localizations.dart").is_file(), "app_localizations.dart doit être conservé");
+        let calls2 = std::fs::read_to_string(&log).unwrap();
+        assert!(!calls2.contains("gen-l10n"), "gen-l10n ne doit pas tourner inutilement: {calls2}");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn check_report_resolves_sibling_media_folder_for_standalone_project() {
+        let base = std::env::temp_dir().join(format!("fullapp-check-media-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("app.media")).unwrap();
+        std::fs::write(base.join("app.media/logo.png"), b"\x89PNG\r\n\x1a\n").unwrap();
+        let mut p = Project::blank("MediaCheck");
+        p.assets.push("app.media/logo.png".into());
+        let file = base.join("app.json");
+        std::fs::write(&file, crate::core::model::project_to_json(&p)).unwrap();
+        let (_, report) = crate::ai::builder::check_report(&file);
+        assert!(!report.contains("Image unavailable"), "{report}");
         let _ = std::fs::remove_dir_all(&base);
     }
 

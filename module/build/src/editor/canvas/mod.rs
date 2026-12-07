@@ -1070,6 +1070,28 @@ fn editor_body(ai: &mut AiBuilder, schema: &mut SchemaUi, canvas: &mut CanvasVie
     if let Some((_, r)) = hovered {
         body_clip.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, hover_edge), StrokeKind::Outside);
     }
+    {
+        use crate::core::diagnostics::{DocDiagnostics, Severity};
+        let active_owner = match editor.editing { crate::studio::Editing::Page(id) | crate::studio::Editing::Component(id) => id };
+        let diags = editor.project.diagnostics();
+        let error_nodes: std::collections::HashSet<u64> = diags
+            .iter()
+            .filter_map(|d| (d.severity == Severity::Error).then_some(d.at).flatten())
+            .filter(|(owner, node)| *owner == active_owner && *node != 0)
+            .map(|(_, node)| node)
+            .collect();
+        if !error_nodes.is_empty() {
+            let err_col = fullapp_theme::color(ui, Role::BuildEditorError);
+            for placed in &out.placed {
+                if error_nodes.contains(&placed.id) && placed.rect.width() >= 1.0 && placed.rect.height() >= 1.0 {
+                    body_clip.rect_stroke(placed.rect, CornerRadius::same(2), Stroke::new(1.5, err_col), StrokeKind::Outside);
+                    let badge = pos2(placed.rect.right() - 2.0, placed.rect.top() + 2.0);
+                    body_clip.circle_filled(badge, 6.5, err_col);
+                    body_clip.text(badge, Align2::CENTER_CENTER, "!", FontId::new(10.0, crate::render::bold_family()), Color32::WHITE);
+                }
+            }
+        }
+    }
     let outlined = editor.selected.map(|id| match editor.root().and_then(|r| r.find(id)) {
         Some(n) if matches!(n.kind, crate::core::model::Kind::RichTextSpan | crate::core::model::Kind::Tab | crate::core::model::Kind::PlaceholderWidget | crate::core::model::Kind::SlidableActionWidget) => editor.root().and_then(|r| r.parent_of(id)).map(|(p, _)| p).unwrap_or(id),
         _ => id,

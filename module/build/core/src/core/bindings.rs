@@ -156,6 +156,53 @@ pub fn field(kind: Kind, label: &str) -> Option<(&'static str, VarType)> {
     })
 }
 
+pub fn expected_type(key: &str) -> Option<VarType> {
+    use VarType::*;
+    Some(match key {
+        "text" | "label" | "hint" | "subtitle" | "title" => String,
+        "image_path" => ImagePath,
+        "visible" | "checked" | "flex_horizontal" => Boolean,
+        "width" | "height" | "font_size" | "icon_size" | "radius" | "elevation"
+        | "border_width" | "spacing" | "min" | "max" | "value" | "aspect" | "opacity" => Double,
+        "columns" | "flex" | "num_columns" => Integer,
+        "color" | "fill" | "border_color" | "gradient_to" | "background" => Color,
+        _ => return None,
+    })
+}
+
+pub fn resolved_type(project: &Project, b: &Binding) -> Option<(VarType, bool)> {
+    match b.operation.as_str() {
+        "" => {
+            if let Some(v) = declared(project, b) {
+                return Some((v.ty, v.is_list));
+            }
+            if b.source == Source::Environment {
+                if let Some(v) = project.env_values.iter().find(|v| v.name == b.name) {
+                    return Some((v.ty, false));
+                }
+            }
+            b.ty.map(|t| (t, false))
+        }
+        "Number of Items" => Some((VarType::Integer, false)),
+        "Is Set and Not Empty" | "Is Empty" | "Contains Item" => Some((VarType::Boolean, false)),
+        _ => None,
+    }
+}
+
+pub fn types_compatible(expected: VarType, actual: VarType, actual_is_list: bool) -> bool {
+    if actual_is_list {
+        return false;
+    }
+    expected == actual
+        || matches!((expected, actual),
+            (VarType::Double, VarType::Integer)
+            | (VarType::Integer, VarType::Double)
+            | (VarType::String, _)
+            | (VarType::ImagePath, VarType::String)
+            | (VarType::VideoPath, VarType::String)
+            | (VarType::AudioPath, VarType::String))
+}
+
 #[cfg(any(test, feature = "test-support"))]
 pub fn compatible(expected: VarType, choice: &Choice) -> bool {
     !choice.is_list && (expected == choice.ty
@@ -201,6 +248,19 @@ impl<T: std::fmt::Display> std::fmt::Display for Number<T> {
     }
 }
 pub fn number<T: std::fmt::Display>(project: &Project, props: &WidgetProps, key: &str, value: T) -> Number<T> {
-    let expression = dart_value(project, props, key).map(|s| if matches!(key, "columns" | "flex" | "num_columns") { format!("({s}).toInt()") } else { format!("({s}).toDouble()") });
+    let int_key = matches!(key, "columns" | "flex" | "num_columns");
+    let expression = dart_value(project, props, key).map(|s| {
+        let resolved = props.bindings.get(key).and_then(|b| resolved_type(project, b));
+        match resolved {
+            Some((VarType::Integer | VarType::Double, false)) | None => {
+                if int_key { format!("({s}).toInt()") } else { format!("({s}).toDouble()") }
+            }
+            Some((VarType::String | VarType::Enum, false)) => {
+                if int_key { format!("(int.tryParse(({s}).toString()) ?? {value})") }
+                else { format!("(double.tryParse(({s}).toString()) ?? {value})") }
+            }
+            Some(_) => format!("{value}"),
+        }
+    });
     Number { value, expression }
 }

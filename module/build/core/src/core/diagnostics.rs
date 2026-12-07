@@ -52,6 +52,9 @@ pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
 pub fn reference_errors_keyed(p: &Project, key: Option<u128>) -> Vec<Diagnostic> {
     let mut v = code_expression_errors(p);
     v.extend(missing_variable_errors(p));
+    v.extend(binding_type_errors(p));
+    v.extend(action_state_errors(p));
+    v.extend(template_reference_errors(p));
     v.extend(unknown_icon_errors(p));
     v.extend(match key {
         Some(key) => theme_reference_errors_keyed(p, key),
@@ -581,6 +584,198 @@ pub fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
     v
 }
 
+pub fn binding_type_errors(p: &Project) -> Vec<Diagnostic> {
+    use crate::core::bindings::{expected_type, resolved_type, types_compatible, Source};
+    let mut v = vec![];
+    for (owner, root) in p.owned_roots() {
+        root.walk(&mut |n| {
+            for (key, b) in &n.props.bindings {
+                let Some(expected) = expected_type(key) else { continue };
+                if !matches!(b.source, Source::AppState | Source::Constant | Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState | Source::Environment) {
+                    continue;
+                }
+                let mut resolved_binding = b.clone();
+                if resolved_binding.page.is_none() && matches!(b.source, Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState) {
+                    resolved_binding.page = Some(owner);
+                }
+                let Some((actual, is_list)) = resolved_type(p, &resolved_binding) else { continue };
+                if !types_compatible(expected, actual, is_list) {
+                    let got = if is_list { format!("List<{}>", actual.label()) } else { actual.label().to_string() };
+                    let message = format!(
+                        "{key} expects {}, but {} « {} » is {}: choose a compatible variable or remove this binding.",
+                        expected.label(), b.source.label(), b.name, got
+                    );
+                    v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: false, file: None });
+                }
+            }
+        });
+    }
+    v
+}
+
+pub fn action_state_errors(p: &Project) -> Vec<Diagnostic> {
+    use crate::core::model::{Action, StateOp, VarType};
+    let mut v = vec![];
+    let mut check = |actions: &[Action], at: Option<(u64, u64)>| {
+        crate::action::walk(actions, &mut |a| {
+            let Action::UpdateAppState { variable, op, .. } = a else { return };
+            let name = variable.trim();
+            if name.is_empty() { return; }
+            let Some(var) = p.app_state.iter().find(|x| x.name == name) else {
+                let message = format!("Update App State targets App State « {name} », which doesn't exist: recreate it in App State or select another field.");
+                if !v.iter().any(|d: &Diagnostic| d.at == at && d.message == message) {
+                    v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: false, file: None });
+                }
+                return;
+            };
+            let problem = if *op == StateOp::Toggle && (var.ty != VarType::Boolean || var.is_list) {
+                Some(format!("Update App State (Toggle) requires a Boolean field, but « {name} » is {}.", var.ty.label()))
+            } else if matches!(op, StateOp::Increment | StateOp::Decrement) && (!matches!(var.ty, VarType::Integer | VarType::Double) || var.is_list) {
+                Some(format!("Update App State ({}) requires a numeric field, but « {name} » is {}.", op.label(), var.ty.label()))
+            } else if op.is_list_op() && !var.is_list {
+                Some(format!("Update App State ({}) requires a List field, but « {name} » is not a list.", op.label()))
+            } else {
+                None
+            };
+            if let Some(message) = problem {
+                if !v.iter().any(|d: &Diagnostic| d.at == at && d.message == message) {
+                    v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: false, file: None });
+                }
+            }
+        });
+    };
+    for pg in &p.pages {
+        check(&pg.on_load, Some((pg.id, 0)));
+        check(&pg.on_dispose, Some((pg.id, 0)));
+        pg.root.walk(&mut |n| for f in &n.flows { check(&f.actions, Some((pg.id, n.id))); });
+        for slot in pg.slots() {
+            slot.walk(&mut |n| for f in &n.flows { check(&f.actions, Some((pg.id, n.id))); });
+        }
+    }
+    for c in &p.components {
+        check(&c.root.inspector.component_on_init, Some((c.id, 0)));
+        check(&c.root.inspector.component_on_dispose, Some((c.id, 0)));
+        c.root.walk(&mut |n| for f in &n.flows { check(&f.actions, Some((c.id, n.id))); });
+    }
+    for block in &p.action_blocks {
+        check(&block.actions, block.page.map(|id| (id, 0)));
+    }
+    v
+}
+
+pub fn template_reference_errors(p: &Project) -> Vec<Diagnostic> {
+    use std::collections::HashSet;
+    let mut v = vec![];
+    let mut global_names: HashSet<String> = HashSet::new();
+    for var in p.app_state.iter().chain(&p.constants) {
+        global_names.insert(var.name.clone());
+        global_names.insert(crate::export::codegen::camel(&var.name));
+    }
+    for builtin in [
+        "searchResults", "algoliaResults", "focused", "value", "v", "val", "c", "data",
+        "currentUserUid", "currentUserEmail", "currentUserDisplayName", "currentUserPhoto",
+        "currentPhoneNumber", "currentUserEmailVerified", "loggedIn", "currentJwtToken",
+    ] {
+        global_names.insert(builtin.to_string());
+    }
+    let is_bare_ident = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !s.starts_with(|c: char| c.is_ascii_digit());
+    let collect_outputs = |actions: &[crate::core::model::Action], set: &mut HashSet<String>| {
+        crate::action::walk(actions, &mut |a| {
+            if let crate::core::model::Action::Do(c) = a {
+                if !c.output.trim().is_empty() {
+                    set.insert(c.output.trim().to_string());
+                    set.insert(crate::action::ident(&c.output));
+                    set.insert(crate::action::ident_public(&c.output));
+                }
+            }
+        });
+    };
+
+    let check_owner = |owner: u64, root: &crate::core::model::Node, local: HashSet<String>, out: &mut Vec<Diagnostic>| {
+        fn walk_node(
+            owner: u64,
+            n: &crate::core::model::Node,
+            known: &HashSet<String>,
+            dynamic_vars: &mut Vec<String>,
+            is_bare_ident: &dyn Fn(&str) -> bool,
+            out: &mut Vec<Diagnostic>,
+        ) {
+            let mut pushed = false;
+            if let Some(d) = &n.inspector.dynamic {
+                let var = d.variable.trim();
+                if !var.is_empty() {
+                    dynamic_vars.push(var.to_string());
+                    dynamic_vars.push(crate::export::codegen::camel(var));
+                    dynamic_vars.push(format!("{}Index", crate::export::codegen::camel(var)));
+                    pushed = true;
+                }
+            }
+            for (field, text) in [("text", n.props.text().as_str()), ("label", n.props.label().as_str()), ("hint", n.props.hint().as_str())] {
+                if !text.contains("{{") { continue; }
+                let mut rest = text;
+                while let Some((_, after)) = rest.split_once("{{") {
+                    let Some((raw_key, tail)) = after.split_once("}}") else { break };
+                    rest = tail;
+                    let key = raw_key.trim();
+                    if !is_bare_ident(key) || key.starts_with("query") || key.starts_with("onGestureDetector") {
+                        continue;
+                    }
+                    let camel_key = crate::export::codegen::camel(key);
+                    let found = known.contains(key) || known.contains(&camel_key)
+                        || dynamic_vars.iter().any(|d| d == key || d == &camel_key);
+                    if !found {
+                        let message = format!("{field} references variable « {key} », which doesn't exist: create it in App State or edit the text.");
+                        if !out.iter().any(|d| d.at == Some((owner, n.id)) && d.message == message) {
+                            out.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: false, file: None });
+                        }
+                    }
+                }
+            }
+            for child in &n.children {
+                walk_node(owner, child, known, dynamic_vars, is_bare_ident, out);
+            }
+            if pushed {
+                dynamic_vars.truncate(dynamic_vars.len().saturating_sub(3));
+            }
+        }
+        let mut dynamic_vars = vec![];
+        walk_node(owner, root, &local, &mut dynamic_vars, &is_bare_ident, out);
+    };
+
+    for pg in &p.pages {
+        let mut known = global_names.clone();
+        for var in pg.state.iter().chain(&pg.params) {
+            known.insert(var.name.clone());
+            known.insert(crate::export::codegen::camel(&var.name));
+        }
+        collect_outputs(&pg.on_load, &mut known);
+        collect_outputs(&pg.on_dispose, &mut known);
+        pg.root.walk(&mut |n| for f in &n.flows { collect_outputs(&f.actions, &mut known); });
+        for slot in pg.slots() {
+            slot.walk(&mut |n| for f in &n.flows { collect_outputs(&f.actions, &mut known); });
+        }
+        for block in p.action_blocks.iter().filter(|b| b.page == Some(pg.id)) {
+            collect_outputs(&block.actions, &mut known);
+        }
+        check_owner(pg.id, &pg.root, known, &mut v);
+    }
+    for c in &p.components {
+        let mut known = global_names.clone();
+        for var in c.root.inspector.component_state.iter().chain(&c.root.inspector.component_parameters) {
+            known.insert(var.name.clone());
+            known.insert(crate::export::codegen::camel(&var.name));
+        }
+        collect_outputs(&c.root.inspector.component_on_init, &mut known);
+        collect_outputs(&c.root.inspector.component_on_dispose, &mut known);
+        c.root.walk(&mut |n| for f in &n.flows { collect_outputs(&f.actions, &mut known); });
+        for block in p.action_blocks.iter().filter(|b| b.page == Some(c.id)) {
+            collect_outputs(&block.actions, &mut known);
+        }
+        check_owner(c.id, &c.root, known, &mut v);
+    }
+    v
+}
+
 pub fn custom_code_reference_errors(p: &Project) -> Vec<Diagnostic> {
     use crate::editor::data::sources::{exportable, is_server, source_path, UPLOADED_FILE_IMPORT};
     use crate::export::codegen::{custom_rewrite, pascal, standard::{parts, Part}};
@@ -740,6 +935,10 @@ pub enum Place {
     Widget(u64, u64),
     File(String, usize),
     Settings(&'static str),
+    AppState,
+    DataTypes,
+    ApiCalls,
+    Theme,
     Nowhere,
 }
 
@@ -846,6 +1045,33 @@ pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
         if let Some(c) = p.components.iter().find(|c| format!("lib/{}", names.component_path(&c.name)) == *path) {
             let title = if *line > 0 { format!("{} ({short}:{line})", c.name) } else { format!("{} ({short})", c.name) };
             return Entry { title, message: explain_analyzer_message(raw), place: Place::Widget(c.id, 0) };
+        }
+        if path == "lib/app_state.dart" {
+            return Entry { title: "App State".into(), message: explain_analyzer_message(raw), place: Place::AppState };
+        }
+        if path.starts_with("lib/backend/schema/structs/") {
+            return Entry { title: "Data Types".into(), message: explain_analyzer_message(raw), place: Place::DataTypes };
+        }
+        if path.starts_with("lib/backend/api_requests/") {
+            return Entry { title: "API Calls".into(), message: explain_analyzer_message(raw), place: Place::ApiCalls };
+        }
+        if path == &format!("lib/{}", names.support(names.theme_file)) {
+            return Entry { title: "Theme".into(), message: explain_analyzer_message(raw), place: Place::Theme };
+        }
+        if path.starts_with("lib/l10n/") || path == &format!("lib/{}", names.support("internationalization.dart")) {
+            return Entry { title: "Languages".into(), message: explain_analyzer_message(raw), place: Place::Settings("Languages") };
+        }
+        if path == "lib/firebase_options.dart" || path.starts_with("lib/backend/firebase") || path.starts_with("lib/auth/firebase_auth/") {
+            return Entry { title: "Firebase Setup".into(), message: explain_analyzer_message(raw), place: Place::Settings("Firebase") };
+        }
+        if path.starts_with("lib/backend/supabase/") || path.starts_with("lib/auth/supabase_auth/") {
+            return Entry { title: "Supabase Setup".into(), message: explain_analyzer_message(raw), place: Place::Settings("Supabase") };
+        }
+        if path.starts_with("lib/backend/appwrite/") || path.starts_with("lib/auth/appwrite_auth/") {
+            return Entry { title: "Appwrite Setup".into(), message: explain_analyzer_message(raw), place: Place::Settings("Appwrite") };
+        }
+        if path.starts_with("lib/backend/sqlite/") {
+            return Entry { title: "SQLite Configuration".into(), message: explain_analyzer_message(raw), place: Place::Settings("SQLite") };
         }
         let title = if *line > 0 { format!("{short}:{line}") } else { short.to_string() };
         return Entry { title, message: explain_analyzer_message(raw), place: Place::File(path.clone(), *line) };

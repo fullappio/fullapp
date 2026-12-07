@@ -3430,3 +3430,48 @@ ff-custom-variables = Custom Variables
 
 build-left-rail-onboarding = Onboarding
 build-left-rail-paywall = Paywall
+
+build-issue-area-actions = Actions
+build-issue-area-backend = Backend Query
+build-issue-area-dynamic = Dynamic Children
+build-issue-area-animations = Animations
+build-issue-area-state = Local State
+build-issue-kind-custom-code = Custom Code
+build-issue-kind-generator = Code Generator
+build-issue-generator-section = Internal generation issues ({ $count })
+build-issue-technical-show = Technical details
+build-issue-technical-hide = Hide details
+build-issue-fix = Fix
+build-issue-fix-applied = Issue fixed (⌘Z to undo).
+build-issue-dart-undefined-struct = Data Type “{ $name }” no longer exists. Recreate it in Data Types or remove this reference.
+build-issue-dart-undefined-record = Firestore collection “{ $name }” is missing or Firebase is not enabled in Settings › Backend.
+build-issue-dart-undefined-name = The variable or property “{ $name }” no longer exists here. Choose another variable or remove the binding.
+build-issue-dart-type-mismatch = Type mismatch: this setting expects “{ $expected }”, but receives “{ $actual }”. Choose a compatible variable.
+build-issue-dart-nullable = This value can be empty. Set a default value on the variable or binding.
+build-issue-dart-method = This operation is not compatible with the type of the variable bound to this widget.
+build-issue-dart-params = A required parameter is missing or no longer matches (check component or widget parameters).
+build-issue-dart-missing-pkg = Package “{ $name }” is missing or incompatible. Check Settings › Project Dependencies.
+build-issue-dart-missing-custom-file = An imported Custom Code file is missing. Add it or remove the import.
+build-issue-dart-pub-get = Could not resolve Flutter dependencies. Check versions in Settings › Project Dependencies.
+build-issue-dart-const = Internal generator issue on a constant value of this widget (not caused by your settings).
+build-issue-dart-widget-generic = A setting on this widget caused a generation error. Check its bindings and actions.
+build-issue-dart-generator-generic = Internal code generation error (not caused by your visual settings).
+build-issue-type-text = Text
+build-issue-type-number = Number
+build-issue-type-boolean = Boolean (Yes/No)
+build-issue-type-color = Color
+build-issue-type-list = List
+build-issue-type-date = Date
+build-issue-type-image = Image
+build-issue-line = Line { $line }
+build-issue-app-state-title = App State
+build-issue-data-types-title = Data Types
+build-issue-api-calls-title = API Calls
+build-issue-theme-title = Theme
+build-issue-languages-title = Languages
+build-issue-dependencies-title = Project Dependencies
+build-issue-action-block-title = Action Block › { $name }
+build-issue-widget-error-tip = { $count ->
+    [one] This widget has 1 issue: { $first }
+   *[other] This widget has { $count } issues: { $first }
+}

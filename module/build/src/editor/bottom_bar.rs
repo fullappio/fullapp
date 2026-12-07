@@ -1,5 +1,7 @@
-use crate::studio::{Editing, LeftTab};
+use crate::studio::LeftTab;
 use crate::core::diagnostics::{Diagnostic, Place, Severity};
+use crate::editor::visual_issues::{self, IssueKind, QuickFix, VisualIssue};
+use crate::export::codegen::source_map::VisualArea;
 use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 use crate::editor::Editor;
 use crate::editor::data::schema::SchemaUi;
@@ -175,7 +177,10 @@ fn issues_body(schema: &mut SchemaUi, editor: &mut Editor, ui: &mut Ui, diagnost
 }
 
 fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: Rect, state: &mut Open, title: &str, count: Option<usize>, tabs: Option<(usize, usize, bool)>, list: &[&Diagnostic]) {
-    let mut go = None;
+    let mut go: Option<(Place, Option<VisualArea>)> = None;
+    let mut run_fix: Option<QuickFix> = None;
+    let tech_id = Id::new("bottom-bar-issues-tech-open");
+    let mut tech_open = ctx.data(|d| d.get_temp::<std::collections::HashSet<String>>(tech_id).unwrap_or_default());
     egui::Area::new(Id::new("bottom-bar-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.allocate_rect(rect, Sense::click());
         let [ink, muted, surface, edge, hover, rule, tab_well, tab_on, red, green, orange] = fullapp_theme::colors(ui, [Role::FormText, Role::FormTextMuted, Role::FormSurface, Role::BuildPanelEdge, Role::FormHover, Role::FormCardLine, Role::BuildEditorTabs, Role::BuildEditorTabOn, Role::BuildEditorError, Role::BuildEditorSuccess, Role::BuildEditorWarning]);
@@ -227,15 +232,41 @@ fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: 
             ui.painter().text(pos2(area.center().x, mid + 26.5), Align2::CENTER_CENTER, sub, regular(12.0), muted);
             return;
         }
-        let entries: Vec<_> = list.iter().map(|d| (crate::core::diagnostics::entry(&editor.project, d), d.severity)).collect();
+        let mut entries: Vec<VisualIssue> = list.iter().map(|d| visual_issues::present(&editor.project, d)).collect();
+        entries.sort_by_key(|e| match e.kind {
+            IssueKind::Visual => 0u8,
+            IssueKind::CustomCode => 1u8,
+            IssueKind::GeneratorBug => 2u8,
+        });
+        let gen_count = entries.iter().filter(|e| e.kind == IssueKind::GeneratorBug).count();
         let wrap = rect.width() - 88.0;
-        let galleys: Vec<_> = entries.iter().map(|(e, _)| {
+        let galleys: Vec<_> = entries.iter().map(|e| {
             let mut job = egui::text::LayoutJob::single_section(e.message.clone(), egui::TextFormat { font_id: regular(12.0), color: muted, line_height: Some(17.0), ..Default::default() });
             job.wrap.max_width = wrap;
             ui.fonts_mut(|f| f.layout_job(job))
         }).collect();
-        let heights: Vec<f32> = galleys.iter().map(|g| 54.0 + 17.0 * (g.rows.len().max(1) - 1) as f32).collect();
-        let total: f32 = heights.iter().sum::<f32>() + 4.0 + 8.0;
+        let tech_galleys: Vec<_> = entries.iter().map(|e| {
+            let key = e.technical.as_deref().unwrap_or("");
+            if !key.is_empty() && tech_open.contains(key) {
+                let mut job = egui::text::LayoutJob::single_section(key.to_string(), egui::TextFormat { font_id: FontId::monospace(10.5), color: muted, line_height: Some(14.5), ..Default::default() });
+                job.wrap.max_width = wrap;
+                Some(ui.fonts_mut(|f| f.layout_job(job)))
+            } else {
+                None
+            }
+        }).collect();
+        let heights: Vec<f32> = entries.iter().enumerate().map(|(i, e)| {
+            let mut h = 54.0 + 17.0 * (galleys[i].rows.len().max(1) - 1) as f32;
+            if e.fix.is_some() || e.technical.is_some() {
+                h += 24.0;
+            }
+            if let Some(tg) = &tech_galleys[i] {
+                h += 6.0 + tg.size().y;
+            }
+            h
+        }).collect();
+        let header_h = if gen_count > 0 { 26.0 } else { 0.0 };
+        let total: f32 = heights.iter().sum::<f32>() + header_h + 12.0;
         let mut scroll = ctx.data(|d| d.get_temp::<f32>(scroll_id()).unwrap_or(0.0));
         if ui.rect_contains_pointer(area) {
             scroll -= ctx.input(|i| i.smooth_scroll_delta.y);
@@ -244,32 +275,86 @@ fn panel(schema: &mut SchemaUi, editor: &mut Editor, ctx: &egui::Context, rect: 
         ctx.data_mut(|d| d.insert_temp(scroll_id(), scroll));
         let painter = ui.painter().with_clip_rect(area);
         let mut y = top + 5.0 - scroll;
-        for (i, ((e, severity), galley)) in entries.iter().zip(galleys).enumerate() {
+        let mut drew_gen_header = false;
+        let fix_label = t!("build-issue-fix");
+        let show_tech_label = t!("build-issue-technical-show");
+        let hide_tech_label = t!("build-issue-technical-hide");
+        let accent = color(ui, Role::Accent);
+        for (i, ((e, galley), tech_galley)) in entries.iter().zip(galleys).zip(tech_galleys).enumerate() {
+            if e.kind == IssueKind::GeneratorBug && !drew_gen_header {
+                drew_gen_header = true;
+                let hdr = Rect::from_min_size(pos2(rect.left() + 5.0, y), vec2(rect.width() - 10.0, 24.0));
+                if hdr.bottom() >= area.top() && hdr.top() <= area.bottom() {
+                    painter.hline(hdr.x_range().shrink(8.0), hdr.top() + 3.0, Stroke::new(1.0, rule));
+                    painter.text(pos2(hdr.left() + 12.0, hdr.center().y + 2.0), Align2::LEFT_CENTER, t!("build-issue-generator-section", count = gen_count), semibold(11.0), muted);
+                }
+                y += 26.0;
+            }
             let row = Rect::from_min_size(pos2(rect.left() + 5.0, y), vec2(rect.width() - 10.0, heights[i] - 1.0));
             y += heights[i];
             if row.bottom() < area.top() || row.top() > area.bottom() { continue; }
             let response = ui.interact(row.intersect(area), Id::new(("bottom-bar-issue", i)), Sense::click());
-            if response.hovered() {
-                painter.rect_filled(row, 6, hover);
-                painter.text(pos2(row.right() - 19.0, row.top() + 16.0), Align2::CENTER_CENTER, CHEVRON_RIGHT.to_string(), lucide(14.0), muted);
+            let mut action_clicked = false;
+            let actions_y = row.top() + 30.5 + galley.size().y + 5.0;
+            let mut ax = row.left() + 34.0;
+            let mut fix_btn: Option<Rect> = None;
+            if let Some(fix) = &e.fix {
+                let w = ui.painter().layout_no_wrap(fix_label.clone(), semibold(11.0), accent).size().x + 16.0;
+                let r = Rect::from_min_size(pos2(ax, actions_y), vec2(w, 20.0));
+                fix_btn = Some(r);
+                let r_hit = ui.interact(r.intersect(area), Id::new(("bottom-bar-issue-fix", i)), Sense::click());
+                if r_hit.clicked() {
+                    run_fix = Some(fix.clone());
+                    action_clicked = true;
+                }
+                ax = r.right() + 8.0;
             }
-            let (glyph, color) = match severity { Severity::Error => (CIRCLE_ALERT, red), Severity::Warning => (TRIANGLE_ALERT, orange), Severity::Suggestion => (LIGHTBULB, muted) };
-            painter.text(pos2(row.left() + 19.0, row.top() + 16.0), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), color);
+            let mut tech_btn: Option<(Rect, bool)> = None;
+            if let Some(tech) = &e.technical {
+                let is_open = tech_open.contains(tech);
+                let lbl = if is_open { &hide_tech_label } else { &show_tech_label };
+                let w = ui.painter().layout_no_wrap(lbl.clone(), regular(11.0), muted).size().x + 6.0;
+                let r = Rect::from_min_size(pos2(ax, actions_y), vec2(w, 20.0));
+                tech_btn = Some((r, is_open));
+                let r_hit = ui.interact(r.intersect(area), Id::new(("bottom-bar-issue-tech", i)), Sense::click());
+                if r_hit.clicked() {
+                    if is_open { tech_open.remove(tech); } else { tech_open.insert(tech.clone()); }
+                    action_clicked = true;
+                }
+            }
+            if response.hovered() && !action_clicked {
+                painter.rect_filled(row, 6, hover);
+                if e.place != Place::Nowhere {
+                    painter.text(pos2(row.right() - 19.0, row.top() + 16.0), Align2::CENTER_CENTER, CHEVRON_RIGHT.to_string(), lucide(14.0), muted);
+                }
+            }
+            let (glyph, col) = match e.severity { Severity::Error => (CIRCLE_ALERT, red), Severity::Warning => (TRIANGLE_ALERT, orange), Severity::Suggestion => (LIGHTBULB, muted) };
+            painter.text(pos2(row.left() + 19.0, row.top() + 16.0), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), col);
             painter.text(pos2(row.left() + 35.0, row.top() + 16.5), Align2::LEFT_CENTER, &e.title, semibold(13.0), ink);
             painter.galley(pos2(row.left() + 34.0, row.top() + 30.5), galley, muted);
-            if response.clicked() { go = Some(e.place.clone()); }
+            if let Some(r) = fix_btn {
+                painter.rect(r, 4, tab_well, Stroke::new(1.0, accent), StrokeKind::Inside);
+                painter.text(r.center(), Align2::CENTER_CENTER, &fix_label, semibold(11.0), accent);
+            }
+            if let Some((r, is_open)) = tech_btn {
+                let lbl = if is_open { &hide_tech_label } else { &show_tech_label };
+                painter.text(pos2(r.left() + 2.0, r.center().y), Align2::LEFT_CENTER, lbl, regular(11.0), muted);
+            }
+            if let Some(tg) = tech_galley {
+                painter.galley(pos2(row.left() + 34.0, actions_y + 24.0), tg, muted);
+            }
+            if response.clicked() && !action_clicked && e.place != Place::Nowhere {
+                go = Some((e.place.clone(), e.area));
+            }
         }
     });
-    if let Some(place) = go {
-        match place {
-            Place::Settings(name) => open_settings(schema, editor, name),
-            Place::Widget(owner, node) => {
-                editor.editing = if editor.project.component(owner).is_some() { Editing::Component(owner) } else { Editing::Page(owner) };
-                editor.selected = if node == 0 { None } else { Some(node) };
-            }
-            Place::File(path, line) => { crate::editor::code::file_editor::open_at(schema, editor, &path, line); }
-            Place::Nowhere => {}
-        }
+    ctx.data_mut(|d| d.insert_temp(tech_id, tech_open));
+    if let Some(fix) = run_fix {
+        visual_issues::apply_fix(editor, &fix);
+        return;
+    }
+    if let Some((place, area)) = go {
+        visual_issues::navigate(schema, editor, ctx, &place, area);
         *state = Open::None;
     }
 }
@@ -349,5 +434,30 @@ mod tests {
         assert_eq!(count(0, "Warning", "Warnings"), "0 Warnings");
         assert_eq!(count(1, "Error", "Errors"), "1 Error");
         assert_eq!(count(7, "Error", "Errors"), "7 Errors");
+    }
+
+    #[test]
+    fn quick_fix_and_visual_navigation_work_from_issues_panel() {
+        use crate::core::bindings::{Binding, Source};
+        use crate::core::model::{Kind, Node, VarType, Variable};
+        let mut p = crate::gate::settings_parity::start_project("mytesta");
+        p.app_state.push(Variable::new("title", VarType::String, "Hello"));
+        let mut box_node = Node::new(Kind::Container);
+        box_node.name = "HeroBox".into();
+        box_node.props.bindings.insert("width".into(), Binding::new(Source::AppState, "title"));
+        let box_id = box_node.id;
+        p.pages[0].root.children.push(box_node);
+        let (ctx, mut app) = editor(p, "OneSignal");
+        let shown = texts(&ctx, &mut app);
+        assert!(shown.iter().any(|s| s == "1 Error"), "{shown:?}");
+        click(&ctx, &mut app, SIZE, "1 Error");
+        let shown = texts(&ctx, &mut app);
+        assert!(shown.iter().any(|s| s.contains("HeroBox")), "{shown:?}");
+        assert!(shown.iter().any(|s| s == "Fix"), "{shown:?}");
+        // Click Fix: removes broken binding in place
+        click(&ctx, &mut app, SIZE, "Fix");
+        assert!(!app.editor.project.pages[0].root.find(box_id).unwrap().props.bindings.contains_key("width"));
+        let shown = texts(&ctx, &mut app);
+        assert!(shown.iter().any(|s| s == "No errors"), "{shown:?}");
     }
 }

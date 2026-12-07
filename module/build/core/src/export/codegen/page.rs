@@ -213,7 +213,8 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     for v in &page.state {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
         let init = if v.is_list { list_literal(v.ty, &v.default) } else { literal(v.ty, &v.default) };
-        t.push_str(&format!("  {ty} {} = {init};\n", camel(&v.name)));
+        let (so, sc) = (super::source_map::open('s', 0), super::source_map::close('s', 0));
+        t.push_str(&format!("{so}  {ty} {} = {init};{sc}\n", camel(&v.name)));
     }
     if !page.state.is_empty() {
         t.push('\n');
@@ -452,7 +453,8 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     text = text.replace("({super.key})", &format!("({{super.key{args}}})"));
     let fields = parameters.iter().map(|v| format!("  final {} {};\n", nullable(&if v.ty == VarType::Action { v.action_dart() } else if v.is_list { format!("List<{}>", v.ty.dart()) } else if v.ty == VarType::Enum { "dynamic".into() } else { v.ty.dart().into() }), camel(&v.name))).collect::<String>();
     text = text.replace("  @override\n  State<", &format!("{fields}\n  @override\n  State<"));
-    let mut state = c.root.inspector.component_state.iter().map(|v| format!("  {} {} = {};\n", if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })).collect::<String>();
+    let (so, sc) = (super::source_map::open('s', 0), super::source_map::close('s', 0));
+    let mut state = c.root.inspector.component_state.iter().map(|v| format!("{so}  {} {} = {};{sc}\n", if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })).collect::<String>();
     state.push_str(&block_methods(project, c.id, true));
     text = text.replace(&marker, &format!("{marker}{state}"));
     let referenced = crate::widget::support::referenced_components(&c.root);
@@ -463,7 +465,7 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     CodeFile { path: format!("lib/{}", n.component_path(&c.name)), text }
 }
 
-fn struct_imports(project: &Project, text: String) -> String {
+pub(crate) fn struct_imports(project: &Project, text: String) -> String {
     let mut imports = String::new();
     for d in &project.data_types {
         let class = format!("{}Struct", crate::export::codegen::pascal(&d.name));
@@ -515,8 +517,11 @@ fn struct_imports(project: &Project, text: String) -> String {
     }
     let names_enum = project.enums.iter().map(|e| crate::export::codegen::pascal(&e.name))
         .filter(|e_name| !shadowed_enums.contains(e_name))
-        .map(|e_name| format!("{e_name}."))
-        .any(|e| text.match_indices(&e).any(|(i, _)| !text[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')));
+        .any(|e_name| {
+            [format!("{e_name}."), format!("deserializeEnum<{e_name}>"), format!("is {e_name} ")]
+                .iter()
+                .any(|needle| text.match_indices(needle).any(|(i, _)| !text[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
+        });
     if names_enum && !text.contains("import '/backend/schema/enums/enums.dart'") {
         if shadowed_enums.is_empty() {
             imports.push_str(enums);

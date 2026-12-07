@@ -13,6 +13,7 @@ pub mod names;
 pub mod page;
 pub mod pubspec;
 pub mod samples;
+pub mod source_map;
 pub mod standard;
 pub mod standard_const;
 pub mod standard_mounted;

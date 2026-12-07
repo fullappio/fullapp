@@ -658,6 +658,15 @@ pub fn value_dart_raw(value: &str, p: &Parameter, project: &Project) -> String {
             })
         ),
         "Color" => {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() && !trimmed.starts_with('#') && !trimmed.starts_with("0x") {
+                if let Some(c) = project.theme.colors.iter().find(|c| {
+                    c.name.eq_ignore_ascii_case(trimmed)
+                        || crate::export::codegen::camel(&c.name).eq_ignore_ascii_case(trimmed)
+                }) {
+                    return crate::export::codegen::theme_color(&c.name);
+                }
+            }
             let s = value
                 .trim_start_matches('#')
                 .trim_start_matches("0x")

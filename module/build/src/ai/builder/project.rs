@@ -126,6 +126,7 @@ pub fn check_report(file: &Path) -> (bool, String) {
         Ok(loaded) => loaded,
         Err(e) => return (false, format!("ERROR: {e}")),
     };
+    crate::render::media::set_project_file(Some(file));
     let note = crate::editor::code::check::check_for_agent(&p, file);
     let (ok, mut report) = project_report(&p, unknown, &file.with_file_name(KNOWN_ISSUES_FILE));
     if let Some(note) = note {

@@ -3476,3 +3476,48 @@ ff-custom-variables = Variables personnalisées
 
 build-left-rail-onboarding = Onboarding
 build-left-rail-paywall = Paywall
+
+build-issue-area-actions = Actions
+build-issue-area-backend = Requête backend
+build-issue-area-dynamic = Enfants dynamiques
+build-issue-area-animations = Animations
+build-issue-area-state = État local
+build-issue-kind-custom-code = Code personnalisé
+build-issue-kind-generator = Générateur de code
+build-issue-generator-section = Erreurs internes de génération ({ $count })
+build-issue-technical-show = Détails techniques
+build-issue-technical-hide = Masquer les détails
+build-issue-fix = Corriger
+build-issue-fix-applied = Problème corrigé (⌘Z pour annuler).
+build-issue-dart-undefined-struct = Le type de données « { $name } » n’existe plus. Recréez-le dans Types de données ou retirez cette référence.
+build-issue-dart-undefined-record = La collection Firestore « { $name } » est introuvable ou Firebase n’est pas activé dans Réglages › Backend.
+build-issue-dart-undefined-name = La variable ou propriété « { $name } » n’existe plus ici. Choisissez une autre variable ou supprimez la liaison.
+build-issue-dart-type-mismatch = Type incompatible : ce réglage attend « { $expected } », mais reçoit « { $actual } ». Choisissez une variable compatible.
+build-issue-dart-nullable = Cette valeur peut être vide. Ajoutez une valeur par défaut sur la variable ou la liaison.
+build-issue-dart-method = L’opération demandée n’est pas compatible avec le type de la variable liée sur ce widget.
+build-issue-dart-params = Un paramètre requis manque ou ne correspond plus (vérifiez les paramètres du composant ou du widget).
+build-issue-dart-missing-pkg = Le paquet « { $name } » est manquant ou incompatible. Vérifiez Réglages › Dépendances du projet.
+build-issue-dart-missing-custom-file = Un fichier de Code personnalisé importé est introuvable. Ajoutez-le ou retirez l’import.
+build-issue-dart-pub-get = Impossible de résoudre les dépendances Flutter. Vérifiez les versions dans Réglages › Dépendances du projet.
+build-issue-dart-const = Erreur interne du générateur sur une valeur constante de ce widget (ne vient pas de vos réglages).
+build-issue-dart-widget-generic = Un réglage de ce widget pose problème à la génération. Vérifiez ses liaisons et actions.
+build-issue-dart-generator-generic = Erreur interne lors de la génération du code (ne vient pas de vos réglages visuels).
+build-issue-type-text = Texte
+build-issue-type-number = Nombre
+build-issue-type-boolean = Booléen (Oui/Non)
+build-issue-type-color = Couleur
+build-issue-type-list = Liste
+build-issue-type-date = Date
+build-issue-type-image = Image
+build-issue-line = Ligne { $line }
+build-issue-app-state-title = État de l’app
+build-issue-data-types-title = Types de données
+build-issue-api-calls-title = Appels d’API
+build-issue-theme-title = Thème
+build-issue-languages-title = Langues
+build-issue-dependencies-title = Dépendances du projet
+build-issue-action-block-title = Bloc d’actions › { $name }
+build-issue-widget-error-tip = { $count ->
+    [one] Ce widget contient 1 problème : { $first }
+   *[other] Ce widget contient { $count } problèmes : { $first }
+}

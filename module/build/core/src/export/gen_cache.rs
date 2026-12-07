@@ -23,12 +23,16 @@ pub fn last_made() -> usize {
     LAST_MADE.with(|m| m.get())
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub fn without<R>(f: impl FnOnce() -> R) -> R {
+pub(crate) fn without_cache<R>(f: impl FnOnce() -> R) -> R {
     let before = DISABLED.with(|d| d.replace(true));
     let r = f();
     DISABLED.with(|d| d.set(before));
     r
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub fn without<R>(f: impl FnOnce() -> R) -> R {
+    without_cache(f)
 }
 
 #[allow(dead_code)]

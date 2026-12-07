@@ -34,6 +34,7 @@ pub struct Gen<'a> {
     pub names: &'static Names,
     pub page: Option<u64>,
     pub component: Option<u64>,
+    pub current_node: Option<u64>,
     pub in_action_block: bool,
     pub output_names: Option<std::collections::HashMap<usize, String>>,
     pub mark_nodes: bool,
@@ -53,6 +54,7 @@ impl<'a> Gen<'a> {
             names: &Names::STANDARD,
             page: None,
             component: None,
+            current_node: None,
             in_action_block: false,
             output_names: None,
             mark_nodes: false,
@@ -60,7 +62,7 @@ impl<'a> Gen<'a> {
     }
 
     pub fn child(&self) -> Gen<'a> {
-        Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), mark_nodes: self.mark_nodes, ..Gen::new(self.project) }
+        Gen { page: self.page, component: self.component, current_node: self.current_node, in_action_block: self.in_action_block, output_names: self.output_names.clone(), mark_nodes: self.mark_nodes, ..Gen::new(self.project) }
     }
 
     pub fn rebuilds_after_app_state(&self) -> bool {
@@ -101,7 +103,17 @@ impl<'a> Gen<'a> {
     }
 
     pub fn integer<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> String {
-        crate::core::bindings::dart_value(self.project, p, key).map(|v| format!("({v}).toInt()")).unwrap_or_else(|| value.to_string())
+        match crate::core::bindings::dart_value(self.project, p, key) {
+            Some(v) => {
+                let resolved = p.bindings.get(key).and_then(|b| crate::core::bindings::resolved_type(self.project, b));
+                match resolved {
+                    Some((VarType::Integer | VarType::Double, false)) | None => format!("({v}).toInt()"),
+                    Some((VarType::String | VarType::Enum, false)) => format!("(int.tryParse(({v}).toString()) ?? {value})"),
+                    Some(_) => format!("{value}"),
+                }
+            }
+            None => value.to_string(),
+        }
     }
 
     pub fn dimension(&self, p: &WidgetProps, key: &str, mode: SizeMode, value: f32) -> Option<String> {
@@ -146,7 +158,13 @@ impl<'a> Gen<'a> {
 
     fn visibility_condition(&self, n: &Node) -> Option<String> {
         let mut conditions = vec![];
-        if let Some(value) = crate::core::bindings::dart_value(self.project, &n.props, "visible") { conditions.push(value); }
+        if let Some(value) = crate::core::bindings::dart_value(self.project, &n.props, "visible") {
+            let resolved = n.props.bindings.get("visible").and_then(|b| crate::core::bindings::resolved_type(self.project, b));
+            match resolved {
+                Some((VarType::Boolean, false)) | None => conditions.push(value),
+                Some(_) => conditions.push(format!("({value}) == true")),
+            }
+        }
         else if !n.props.visible { return Some("false".into()); }
         if !n.props.visible_if.is_empty() {
             let parameter = self.project.components.iter().find(|c| c.root.find(n.id).is_some())
@@ -179,6 +197,11 @@ impl<'a> Gen<'a> {
     }
 
     fn node_inner(&mut self, n: &Node, ind: usize, check_visibility: bool) {
+        let prev_node = self.current_node.replace(n.id);
+        let tracking = super::source_map::is_tracking();
+        if tracking {
+            self.out.push_str(&super::source_map::open('n', n.id));
+        }
         let callbacks = crate::widget::custom_widget::callback_triggers(self.project, n);
         let own = crate::widget::own_wrappers(n.kind);
         let tap: Option<Vec<Action>> = n
@@ -203,6 +226,7 @@ impl<'a> Gen<'a> {
             self.line(ind, &format!("/*@node {}*/", n.id));
         }
         if let Some(query) = &n.inspector.backend {
+            if tracking { self.out.push_str(&super::source_map::open('q', n.id)); }
             let values = crate::editor::property::inspector_export::query_values(query, self.project);
             let cache_name=if query.cache.enabled&&!query.cache.name.is_empty(){format!("{:?}:{}:{}",query.kind,query.source,query.cache.name)}else{format!("{}:{:?}:{}",n.id,query.kind,query.source)};
             if crate::action::export::targets(self.project, &["refresh_database_request"]).contains(&n.id) {
@@ -221,10 +245,13 @@ impl<'a> Gen<'a> {
                 self.line(ind + 1, "},");
             }
             self.line(ind + 1, &format!("builder: (context, query{}) =>",n.id));
+            if tracking { super::source_map::push_before_eol(&mut self.out, &super::source_map::close('q', n.id)); }
             ind += 1;
         }
         if !n.animations.is_empty() {
+            if tracking { self.out.push_str(&super::source_map::open('m', n.id)); }
             self.line(ind, &format!("{}(id: '{}', {} child:", self.names.animated_widget, n.id, crate::editor::property::inspector_export::animation_groups(n,self.project)));
+            if tracking { super::source_map::push_before_eol(&mut self.out, &super::source_map::close('m', n.id)); }
             ind += 1;
         }
         for line in n.inspector.documentation.lines() { self.line(ind, &format!("// {line}")); }
@@ -371,6 +398,10 @@ impl<'a> Gen<'a> {
             ind -= 1;
             self.line(ind, "),");
         }
+        if tracking {
+            super::source_map::push_before_eol(&mut self.out, &super::source_map::close('n', n.id));
+        }
+        self.current_node = prev_node;
     }
 
     pub fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
@@ -470,12 +501,15 @@ impl<'a> Gen<'a> {
     pub fn dynamic_list(&mut self, n: &Node, ind: usize, prefix: &str, sep: Option<String>) -> bool {
         let Some((list, variable)) = self.dynamic_items(n) else { return false };
         let template = &n.children[0];
+        let tracking = super::source_map::is_tracking();
+        if tracking { self.out.push_str(&super::source_map::open('d', n.id)); }
         self.line(ind, &format!("{prefix}(() {{"));
         self.line(ind + 1, &format!("final items{} = {list};", n.id));
         self.line(ind + 1, &format!("return List<Widget>.generate(items{}.length, ({variable}Index) {{", n.id));
         let item = self.out.len();
         self.line(ind + 2, &format!("final {variable} = items{}[{variable}Index];", n.id));
         self.line(ind + 2, "return [");
+        if tracking { super::source_map::push_before_eol(&mut self.out, &super::source_map::close('d', n.id)); }
         self.collection_node(template, ind + 3);
         self.allow_unused_item(item, ind + 2, &variable);
         self.line(ind + 2, "].first;");

@@ -1261,9 +1261,17 @@ impl Reader<'_> {
                 }
                 for param in names {
                     let Some(pass) = pass_of(&param) else { continue };
+                    let theme_colour = text_of(pass, "inputValue.color.themeColor")
+                        .or_else(|| text_of(pass, "inputValue.themeColor"))
+                        .map(|c| words(&c))
+                        .or_else(|| text_of(pass, "inputValue.color.paletteColorName").map(|c| palette_name(&c)));
+                    let custom_colour = text_of(pass, "inputValue.color.value")
+                        .and_then(|v| v.trim().parse::<u64>().ok())
+                        .map(|v| format!("#{:08X}", v as u32));
                     let value = text_of(pass, "inputValue.serializedValue").or_else(|| text_of(pass, "inputValue.translatableText.textValue.inputValue"))
                         .or_else(|| text_of(pass, "inputValue.textValue.inputValue"))
-                        .or_else(|| text_of(pass, "inputValue.color.value").and_then(|v| v.trim().parse::<u64>().ok()).map(|v| format!("#{:08X}", v as u32)))
+                        .or(theme_colour)
+                        .or(custom_colour)
                         .or_else(|| at(pass, "widgetProperty.icon.iconDataValue.inputValue").and_then(icon_value));
                     let value = value.or_else(|| {
                         let var = pass.get("variable").filter(|v| text_of(v, "source").as_deref() == Some("WIDGET_BUILDER"))?;

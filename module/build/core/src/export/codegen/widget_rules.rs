@@ -369,9 +369,10 @@ fn split_builds(class: &str, root: &Node, state: &[String], text: String) -> Str
     for (i, part) in parts.iter().enumerate() {
         let Some(out) = &part.out else { continue };
         let code = reindent(&written(&text, &parts, i), "    ");
+        let (so, sc) = (super::source_map::open('n', part.id), super::source_map::close('n', part.id));
         match out {
-            Out::Widget(name) => classes.push_str(&format!("\nclass _{name} extends StatelessWidget {{\n  const _{name}();\n\n  @override\n  Widget build(BuildContext context) {{\n    return {code};\n  }}\n}}\n")),
-            Out::Method(name) => methods.push_str(&format!("\n\n  Widget _build{name}(BuildContext context) {{\n    return {code};\n  }}")),
+            Out::Widget(name) => classes.push_str(&format!("\nclass _{name} extends StatelessWidget {{\n  const _{name}();\n\n  @override\n  Widget build(BuildContext context) {{\n    return {so}{code}{sc};\n  }}\n}}\n")),
+            Out::Method(name) => methods.push_str(&format!("\n\n  Widget _build{name}(BuildContext context) {{\n    return {so}{code}{sc};\n  }}")),
         }
     }
     let tops: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].parent.is_none()).collect();

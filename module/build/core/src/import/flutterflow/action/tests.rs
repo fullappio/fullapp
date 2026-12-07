@@ -138,6 +138,33 @@ fn callbacks_of_a_custom_widget_get_their_flows_and_arguments() {
 }
 
 #[test]
+fn custom_widget_theme_and_custom_color_parameters_import_and_export() {
+    let extra = vec![
+        (
+            "custom-widgets/id-cw1.yaml".to_string(),
+            "identifier:\n  name: Player\n  key: cw1\nparameters:\n  - identifier:\n      name: progressColor\n      key: col1\n    dataType:\n      scalarType: Color\n      nonNullable: true\n  - identifier:\n      name: backgroundColor\n      key: col2\n    dataType:\n      scalarType: Color\n      nonNullable: true\n  - identifier:\n      name: accentColor\n      key: col3\n    dataType:\n      scalarType: Color\n      nonNullable: true\n".to_string(),
+        ),
+        (
+            "custom-widgets/id-cw1/widget-code.dart".to_string(),
+            "class Player extends StatefulWidget {\n  const Player({super.key, this.width, this.height, required this.progressColor, required this.backgroundColor, required this.accentColor});\n  final double? width;\n  final double? height;\n  final Color progressColor;\n  final Color backgroundColor;\n  final Color accentColor;\n  @override\n  State<Player> createState() => _PlayerState();\n}\n\nclass _PlayerState extends State<Player> {\n  @override\n  Widget build(BuildContext context) => const SizedBox();\n}\n".to_string(),
+        ),
+        (
+            format!("{HOME}/id-Container_w1.yaml"),
+            "key: Container_w1\ntype: Container\nparameterValues:\n  parameterPasses:\n    col1:\n      paramIdentifier:\n        name: progressColor\n        key: col1\n      inputValue:\n        color:\n          themeColor: PRIMARY\n    col2:\n      paramIdentifier:\n        name: backgroundColor\n        key: col2\n      inputValue:\n        color:\n          value: \"4294967295\"\n    col3:\n      paramIdentifier:\n        name: accentColor\n        key: col3\n      inputValue:\n        color:\n          themeColor: SECONDARY_BACKGROUND\n  customWidgetIdentifier:\n    name: Player\n    key: cw1\ncustomWidgetIdentifier:\n  name: Player\n  key: cw1\n".to_string(),
+        ),
+    ];
+    let (project, _) = import(&extra);
+    let player = &page(&project, "Home").root.children[1];
+    assert_eq!(player.props.custom_args().get("progressColor").map(String::as_str), Some("Primary"));
+    assert_eq!(player.props.custom_args().get("backgroundColor").map(String::as_str), Some("#FFFFFFFF"));
+    assert_eq!(player.props.custom_args().get("accentColor").map(String::as_str), Some("Secondary Background"));
+    let code = crate::export::codegen::page_file(&project, page(&project, "Home")).text;
+    assert!(code.contains("progressColor: context.appColors.primary"), "{code}");
+    assert!(code.contains("backgroundColor: Color(0xFFFFFFFF)"), "{code}");
+    assert!(code.contains("accentColor: context.appColors.secondaryBackground"), "{code}");
+}
+
+#[test]
 fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
     let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\n    followUpAction:\n      key: s3\n      action:\n        key: a3\n      followUpAction:\n        key: s4\n        action:\n          key: a4\n        followUpAction:\n          key: s5\n          action:\n            key: a5\ntrigger:\n  triggerType: ON_LONG_PRESS\n";
     let extra = trigger("Button_b1", "ON_LONG_PRESS", chain, &[

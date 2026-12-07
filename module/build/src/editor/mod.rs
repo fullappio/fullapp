@@ -653,6 +653,7 @@ pub mod test_pilot;
 pub mod theme;
 pub mod tone;
 pub mod versions;
+pub mod visual_issues;
 
 #[cfg(test)]
 mod tests;

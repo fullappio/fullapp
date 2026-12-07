@@ -147,6 +147,7 @@ pub fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     for n in blocks.iter().filter(|n| !project.action_blocks.iter().any(|b| crate::action::ident(&b.name) == **n)) {
         b.push_str(&format!("\nFuture {n}(BuildContext context, {{dynamic data}}) async {{\n  // TODO: the actions of this block\n}}\n"));
     }
+    let b = struct_imports(project, b);
     v.push(CodeFile { path: "lib/actions/action_blocks.dart".into(), text: b });
     v.push(app_events_file(project));
     v.push(crate::editor::data::variable_sources::export_file(project));
@@ -186,4 +187,74 @@ pub fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     crate::setting::app_setting::library::export(project, &mut v);
     v.push(CodeFile { path: "analysis_options.yaml".into(), text: "include: package:flutter_lints/flutter.yaml\n".into() });
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn action_blocks_import_referenced_structs_and_enums() {
+        use crate::core::bindings::{Binding, Source, bound_value};
+        use crate::editor::code::custom::Parameter;
+        use crate::editor::data::sources::SourceFile;
+
+        let mut p = Project::blank("Blocks");
+        p.data_types.push(DataType {
+            name: "appVocals".into(),
+            fields: vec![Variable::new("id", VarType::String, "")],
+            folder: String::new(),
+        });
+        p.enums.push(crate::editor::data::schema::EnumDef {
+            name: "vocalMode".into(),
+            values: vec!["fast".into(), "pro".into()],
+            folder: String::new(),
+        });
+        p.app_state.push(Variable::new("rawList", VarType::Json, "[]"));
+        p.custom_code.push(SourceFile {
+            name: "sortVocals".into(),
+            category: "Functions".into(),
+            parameters: vec![Parameter {
+                name: "items".into(),
+                ty: "AppVocalsStruct".into(),
+                is_list: true,
+                nullable: false,
+            }],
+            return_type: "List<AppVocalsStruct>".into(),
+            source: "List<AppVocalsStruct> sortVocals(List<AppVocalsStruct> items) => items;".into(),
+            ..Default::default()
+        });
+        let mut expr_binding = Binding::new(Source::CustomExpression, "__dart");
+        expr_binding.args.insert(
+            "expression".into(),
+            crate::core::bindings::Input::literal(
+                VarType::String,
+                "functions.sortVocals(((appState.rawList as List?) ?? const []).map((e) => (e is AppVocalsStruct ? e : AppVocalsStruct.fromMap(Map<String, dynamic>.from(e as Map)))).toList(), deserializeEnum<VocalMode>('fast'))",
+            ),
+        );
+        let mut call = crate::action::new_call(crate::action::def("update_app_state").unwrap());
+        call.params.insert("variable".into(), "rawList".into());
+        call.params.insert("value".into(), bound_value(&expr_binding));
+        p.action_blocks.push(ActionBlock {
+            id: 1,
+            name: "refreshVocals".into(),
+            description: String::new(),
+            params: vec![],
+            actions: vec![Action::Do(call)],
+            page: None,
+            callback: false,
+        });
+        let files = all_files(&p);
+        let blocks = files.iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap();
+        assert!(
+            blocks.text.contains("import '/backend/schema/structs/app_vocals_struct.dart';"),
+            "action_blocks.dart doit importer AppVocalsStruct:\n{}",
+            blocks.text
+        );
+        assert!(
+            blocks.text.contains("import '/backend/schema/enums/enums.dart';"),
+            "action_blocks.dart doit importer enums.dart pour deserializeEnum<VocalMode>:\n{}",
+            blocks.text
+        );
+    }
 }

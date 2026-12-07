@@ -484,10 +484,17 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             project.initial_page = sign_in;
         }
     }
-    if let Some(web) = at(&auth, "firebaseConfigFileInfos.0.webConfig").and_then(Value::as_str) {
-        let field = |name: &str| web.split(&format!("\"{name}\": \"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string);
-        if let Some(id) = field("projectId") { set(project, &setting::firebase::PROJECT_ID, id); }
-        if let Some(bucket) = field("storageBucket") { set(project, &setting::firebase::STORAGE_BUCKET, bucket); }
+    if let Some(web) = at(&auth, "firebaseConfigFileInfos").and_then(Value::as_array)
+        .and_then(|a| a.iter().find_map(|e| e.get("webConfig").and_then(Value::as_str).filter(|s| !s.trim().is_empty())))
+    {
+        if let Ok(fields) = crate::setting::project_setup::firebase::export::parse_web_config(web) {
+            crate::setting::project_setup::firebase::export::set_options(project, "web", fields);
+            set(project, &setting::firebase::ENABLED, true);
+        } else {
+            let field = |name: &str| web.split(&format!("\"{name}\": \"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string);
+            if let Some(id) = field("projectId") { set(project, &setting::firebase::PROJECT_ID, id); }
+            if let Some(bucket) = field("storageBucket") { set(project, &setting::firebase::STORAGE_BUCKET, bucket); }
+        }
     }
     for (name, key) in [("firebase-crashlytics.yaml", setting::firebase::CRASHLYTICS), ("firebase-app-check.yaml", setting::firebase::APP_CHECK),
         ("firebase-performance-monitoring.yaml", setting::firebase::PERF), ("firebase-remote-config.yaml", setting::firebase::REMOTE_CONFIG),
@@ -1008,5 +1015,22 @@ mod tests {
         assert_eq!(setting::assets::ERROR_IMAGE.str(&project), project.assets[0]);
         assert!(dir.join(&project.assets[0]).is_file());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn complete_firebase_web_config_populates_options_and_readiness() {
+        let files = archive(&[(
+            "authentication.yaml",
+            "active: true\nfirebaseConfigFileInfos:\n  - webConfig: \"firebase.initializeApp({\\n  \\\"projectId\\\": \\\"demo-app\\\",\\n  \\\"appId\\\": \\\"1:123456:web:abcdef\\\",\\n  \\\"storageBucket\\\": \\\"demo-app.firebasestorage.app\\\",\\n  \\\"apiKey\\\": \\\"AIzaFakeTestKey\\\",\\n  \\\"authDomain\\\": \\\"demo-app.firebaseapp.com\\\",\\n  \\\"messagingSenderId\\\": \\\"123456\\\",\\n  \\\"measurementId\\\": \\\"G-TEST123\\\"\\n});\"\n",
+        )]);
+        let mut project = Project::blank("FirebaseWeb");
+        let mut notes = vec![];
+        settings(&files, &mut project, &Keys::default(), &HashMap::new(), &|p| p.to_string(), &mut notes);
+        assert!(crate::setting::project_setup::firebase::export::ready(&project), "Firebase doit être prêt avec webConfig complet");
+        assert_eq!(setting::firebase::PROJECT_ID.str(&project), "demo-app");
+        assert_eq!(setting::firebase::STORAGE_BUCKET.str(&project), "demo-app.firebasestorage.app");
+        let opts = crate::setting::project_setup::firebase::export::options(&project);
+        assert_eq!(opts.get("web").and_then(|w| w.get("apiKey")).map(String::as_str), Some("AIzaFakeTestKey"));
+        assert_eq!(opts.get("web").and_then(|w| w.get("appId")).map(String::as_str), Some("1:123456:web:abcdef"));
     }
 }

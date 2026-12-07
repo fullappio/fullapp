@@ -29,7 +29,14 @@ impl Gen<'_> {
             }
             FLOWS.with(|f| if let Some(v) = f.borrow_mut().as_mut() { v.push(flow.clone()) });
             self.out.truncate(start);
-            self.out.push_str(&flow);
+            if super::source_map::is_tracking() && !flow.is_empty() {
+                let node_id = self.current_node.unwrap_or(0);
+                self.out.push_str(&super::source_map::open('a', node_id));
+                self.out.push_str(&flow);
+                super::source_map::push_before_eol(&mut self.out, &super::source_map::close('a', node_id));
+            } else {
+                self.out.push_str(&flow);
+            }
         }
     }
 
@@ -62,10 +69,22 @@ impl Gen<'_> {
                     }
                 }
                 Action::UpdateAppState { variable, op, value, .. } => {
+                    let Some(var) = self.project.app_state.iter().find(|x| &x.name == variable) else {
+                        self.line(ind, &format!("// Update App State: field '{}' does not exist", variable));
+                        continue;
+                    };
+                    let ty = var.ty;
+                    let list = var.is_list;
+                    if *op == StateOp::Toggle && (ty != VarType::Boolean || list) {
+                        self.line(ind, &format!("// Update App State: Toggle requires a Boolean field ('{}' is {:?})", variable, ty));
+                        continue;
+                    }
+                    if matches!(op, StateOp::Increment | StateOp::Decrement) && (!matches!(ty, VarType::Integer | VarType::Double) || list) {
+                        self.line(ind, &format!("// Update App State: {} requires a numeric field ('{}' is {:?})", op.label(), variable, ty));
+                        continue;
+                    }
                     self.uses_state.set(true);
                     let v = camel(variable);
-                    let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
-                    let list = self.project.app_state.iter().any(|x| &x.name == variable && x.is_list);
                     let lit = if let Some(binding) = crate::editor::code::custom::decode(value) { crate::editor::code::custom::function_dart(&binding, self.project) }
                         else if list && crate::core::bindings::bound(value).is_none() && !value.trim().starts_with("{{") { list_literal(ty, value) }
                         else { state_value(self.project, ty, value) };
@@ -79,9 +98,8 @@ impl Gen<'_> {
                         StateOp::Increment => format!("{target} = {value} + {lit};"),
                         StateOp::Decrement => format!("{target} = {value} - {lit};"),
                         StateOp::Clear => {
-                            let var = self.project.app_state.iter().find(|x| &x.name == variable);
-                            let default = var.map(|x| x.default.clone()).unwrap_or_default();
-                            format!("{target} = {};", if var.is_some_and(|x| x.is_list) { list_literal(ty, &default) } else { literal(ty, &default) })
+                            let default = var.default.clone();
+                            format!("{target} = {};", if var.is_list { list_literal(ty, &default) } else { literal(ty, &default) })
                         }
                         _ => unreachable!("list operations are written by list_update_dart"),
                     };
